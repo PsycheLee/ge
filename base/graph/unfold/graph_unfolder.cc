@@ -18,19 +18,18 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"
 
-using namespace ge;
 namespace gert {
 namespace {
 constexpr uint32_t kHybridSubgraphIndex = 0U;
 constexpr uint32_t kHybridSubgraphRecursion = 32U;
-const std::set<std::string> kHybridMergeInputSkipTypes{STREAMACTIVE, STREAMSWITCH, CONSTANT, CONSTANTOP};
-bool IsFftsGraphNode(const OpDesc &op_desc) {
-  return op_desc.HasAttr(ATTR_NAME_FFTS_SUB_GRAPH) || op_desc.HasAttr(ATTR_NAME_FFTS_PLUS_SUB_GRAPH);
+const std::set<std::string> kHybridMergeInputSkipTypes{ge::STREAMACTIVE, ge::STREAMSWITCH, ge::CONSTANT, ge::CONSTANTOP};
+bool IsFftsGraphNode(const ge::OpDesc &op_desc) {
+  return op_desc.HasAttr(ge::ATTR_NAME_FFTS_SUB_GRAPH) || op_desc.HasAttr(ge::ATTR_NAME_FFTS_PLUS_SUB_GRAPH);
 }
 }  // namespace
 
-ge::Status GraphUnfolder::DoUnlinkDataAnchors(const OutDataAnchorPtr &out_data_anchor,
-                                              const InDataAnchorPtr &in_data_anchor) {
+ge::Status GraphUnfolder::DoUnlinkDataAnchors(const ge::OutDataAnchorPtr &out_data_anchor,
+                                              const ge::InDataAnchorPtr &in_data_anchor) {
   GE_CHK_GRAPH_STATUS_RET(
       out_data_anchor->Unlink(in_data_anchor), "[Invoke][Unlink] failed to unlink %s(%s):%d from %s(%s):%d",
       out_data_anchor->GetOwnerNode()->GetName().c_str(), out_data_anchor->GetOwnerNode()->GetType().c_str(),
@@ -42,8 +41,8 @@ ge::Status GraphUnfolder::DoUnlinkDataAnchors(const OutDataAnchorPtr &out_data_a
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::DoLinkDataAnchors(const OutDataAnchorPtr &out_data_anchor,
-                                            const InDataAnchorPtr &in_data_anchor) {
+ge::Status GraphUnfolder::DoLinkDataAnchors(const ge::OutDataAnchorPtr &out_data_anchor,
+                                            const ge::InDataAnchorPtr &in_data_anchor) {
   GE_CHK_GRAPH_STATUS_RET(
       out_data_anchor->LinkTo(in_data_anchor), "[Invoke][LinkTo]Failed to link %s(%s):%d to %s(%s):%d",
       out_data_anchor->GetOwnerNode()->GetName().c_str(), out_data_anchor->GetOwnerNode()->GetType().c_str(),
@@ -55,25 +54,25 @@ ge::Status GraphUnfolder::DoLinkDataAnchors(const OutDataAnchorPtr &out_data_anc
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ComputeGraphPtr &sub_graph,
-                                                        ComputeGraphPtr &merged_graph,
-                                                        const ComputeGraphPtr &root_graph,
-                                                        const NodePtr &node,
+ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ge::ComputeGraphPtr &sub_graph,
+                                                        ge::ComputeGraphPtr &merged_graph,
+                                                        const ge::ComputeGraphPtr &root_graph,
+                                                        const ge::NodePtr &node,
                                                         const uint32_t &depth) {
   GE_ASSERT_NOTNULL(sub_graph);
   if (!sub_graph->GetGraphUnknownFlag()) {
     (void)merged_graph->AddNode(node);
     GE_ASSERT_SUCCESS(node->SetOwnerComputeGraph(merged_graph));
     GELOGI("[%s] Known shape partitioned call added to merged graph.", node->GetName().c_str());
-    return SUCCESS;
+    return ge::SUCCESS;
   }
-  if (node->GetOpDesc()->HasAttr(ATTR_STAGE_LEVEL)) {
+  if (node->GetOpDesc()->HasAttr(ge::ATTR_STAGE_LEVEL)) {
     int64_t stage_level = std::numeric_limits<int64_t>::max();
-    if (AttrUtils::GetInt(node->GetOpDesc(), ATTR_STAGE_LEVEL, stage_level)) {
+    if (ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_STAGE_LEVEL, stage_level)) {
       for (const auto &stage_node : sub_graph->GetAllNodes()) {
         GELOGD("Set ATTR_STAGE_LEVEL on node %s, stage_level="
           "%" PRId64 "", stage_node->GetName().c_str(), stage_level);
-        (void) AttrUtils::SetInt(stage_node->GetOpDesc(), ATTR_STAGE_LEVEL, stage_level);
+        (void)ge::AttrUtils::SetInt(stage_node->GetOpDesc(), ge::ATTR_STAGE_LEVEL, stage_level);
       }
     }
   }
@@ -87,7 +86,7 @@ ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ComputeGraphPtr &s
   GE_CHK_STATUS_RET_NOLOG(UnfoldSubgraph(root_graph, sub_graph, merged_graph, depth + 1U));
   GELOGD("[%s] Done merging subgraph. remove it from root graph", sub_graph->GetName().c_str());
   auto anchors = node->GetAllInDataAnchors();
-  std::for_each(anchors.begin(), anchors.end(), [](InDataAnchorPtr &anchor) {
+  std::for_each(anchors.begin(), anchors.end(), [](ge::InDataAnchorPtr &anchor)->void {
     anchor->UnlinkAll();
   });
   root_graph->RemoveSubgraph(sub_graph->GetName());
@@ -95,9 +94,9 @@ ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ComputeGraphPtr &s
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::UnfoldControlNodeSubgraph(const std::vector<ComputeGraphPtr> &subgraphs,
-                                                    const ComputeGraphPtr &root_graph,
-                                                    const NodePtr &node,
+ge::Status GraphUnfolder::UnfoldControlNodeSubgraph(const std::vector<ge::ComputeGraphPtr> &subgraphs,
+                                                    const ge::ComputeGraphPtr &root_graph,
+                                                    const ge::NodePtr &node,
                                                     const uint32_t &depth) {
   for (size_t i = 0UL; i < subgraphs.size(); i++) {
     GE_CHECK_NOTNULL(subgraphs[i]);
@@ -108,18 +107,18 @@ ge::Status GraphUnfolder::UnfoldControlNodeSubgraph(const std::vector<ComputeGra
     GELOGI("Start unfold subgraph graph: %s of node: %s",
         subgraphs[i]->GetName().c_str(), node->GetName().c_str());
     std::string merged_graph_name = subgraphs[i]->GetName() + "_merged_graph";
-    ComputeGraphPtr temp_graph = MakeShared<ComputeGraph>(merged_graph_name);
+    ge::ComputeGraphPtr temp_graph = ge::MakeShared<ge::ComputeGraph>(merged_graph_name);
     GE_CHECK_NOTNULL(temp_graph);
     GE_ASSERT_SUCCESS(UnfoldSubgraph(root_graph, subgraphs[i], temp_graph, depth + 1U));
     GE_ASSERT_SUCCESS(MarkGraphNodeIndex(temp_graph));
-    GE_ASSERT_SUCCESS(NodeUtils::SetSubgraph(*node, i, temp_graph));
+    GE_ASSERT_SUCCESS(ge::NodeUtils::SetSubgraph(*node, i, temp_graph));
     root_graph->RemoveSubgraph(subgraphs[i]->GetName());
   }
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, const ComputeGraphPtr &origin_sub_graph,
-                                         ComputeGraphPtr &merged_graph,
+ge::Status GraphUnfolder::UnfoldSubgraph(const ge::ComputeGraphPtr &root_graph, const ge::ComputeGraphPtr &origin_sub_graph,
+                                         ge::ComputeGraphPtr &merged_graph,
                                          const uint32_t depth) {
   if (depth >= kHybridSubgraphRecursion) {
     GELOGE(ge::FAILED, "[Invoke][Unfold]There are too much recursion:%u > max:%u", depth, kHybridSubgraphRecursion);
@@ -128,26 +127,26 @@ ge::Status GraphUnfolder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, cons
   }
   GE_ASSERT_NOTNULL(root_graph);
   GE_ASSERT_NOTNULL(origin_sub_graph);
-  bool is_need_merge_subgraph =
+  const bool is_need_merge_subgraph =
       ((origin_sub_graph->GetParentNode() != nullptr) &&
-      (origin_sub_graph->GetParentNode()->GetType() == PARTITIONEDCALL));
+      (origin_sub_graph->GetParentNode()->GetType() == ge::PARTITIONEDCALL));
   if (!is_need_merge_subgraph) {
     merged_graph->SetGraphUnknownFlag(root_graph->GetGraphUnknownFlag());
     merged_graph->SetGraphID(root_graph->GetGraphID());
     merged_graph->SetSessionID(root_graph->GetSessionID());
     merged_graph->SetNeedIteration(root_graph->GetNeedIteration());
-    GraphUtils::InheritOriginalAttr(origin_sub_graph, merged_graph);
+    ge::GraphUtils::InheritOriginalAttr(origin_sub_graph, merged_graph);
   }
   for (const auto &node : origin_sub_graph->GetDirectNode()) {
-    if (((node->GetType() == DATA_TYPE) || (node->GetType() == NETOUTPUT)) &&
+    if (((node->GetType() == ge::DATA_TYPE) || (node->GetType() == ge::NETOUTPUT)) &&
         (is_need_merge_subgraph)) {
       continue;
     }
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
-    std::vector<ComputeGraphPtr> subgraphs;
-    GE_ASSERT_SUCCESS(NodeUtils::GetDirectSubgraphs(node, subgraphs));
-    if (op_desc->GetType() != PARTITIONEDCALL) {
+    std::vector<ge::ComputeGraphPtr> subgraphs;
+    GE_ASSERT_SUCCESS(ge::NodeUtils::GetDirectSubgraphs(node, subgraphs));
+    if (op_desc->GetType() != ge::PARTITIONEDCALL) {
       if ((!subgraphs.empty()) && (!IsFftsGraphNode(*op_desc))) {
         GE_ASSERT_SUCCESS(UnfoldControlNodeSubgraph(subgraphs, root_graph, node, depth));
       }
@@ -163,7 +162,7 @@ ge::Status GraphUnfolder::UnfoldSubgraph(const ComputeGraphPtr &root_graph, cons
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::MarkGraphNodeIndex(const ComputeGraphPtr &merged_graph) {
+ge::Status GraphUnfolder::MarkGraphNodeIndex(const ge::ComputeGraphPtr &merged_graph) {
   int64_t index = 0;
   int64_t pre_node_id = -1;
   for (const auto &node : merged_graph->GetDirectNode()) {
@@ -175,8 +174,8 @@ ge::Status GraphUnfolder::MarkGraphNodeIndex(const ComputeGraphPtr &merged_graph
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::UnfoldSubgraphs(const ComputeGraphPtr &root_graph, ComputeGraphPtr &merged_graph) {
-  merged_graph = MakeShared<ComputeGraph>(root_graph->GetName());
+ge::Status GraphUnfolder::UnfoldSubgraphs(const ge::ComputeGraphPtr &root_graph, ge::ComputeGraphPtr &merged_graph) {
+  merged_graph = ge::MakeShared<ge::ComputeGraph>(root_graph->GetName());
   GE_CHECK_NOTNULL(merged_graph);
   GE_ASSERT_SUCCESS(UnfoldSubgraph(root_graph, root_graph, merged_graph));
   GE_ASSERT_SUCCESS(MarkGraphNodeIndex(merged_graph));
@@ -192,9 +191,9 @@ ge::Status GraphUnfolder::UnfoldSubgraphs(const ComputeGraphPtr &root_graph, Com
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::MergeInputNodes(ComputeGraph &compute_graph) {
+ge::Status GraphUnfolder::MergeInputNodes(ge::ComputeGraph &compute_graph) {
   const auto &wrapped_node = compute_graph.GetParentNode();
-  std::set<NodePtr> root_nodes;
+  std::set<ge::NodePtr> root_nodes;
   for (const auto &node : compute_graph.GetDirectNode()) {
     GE_CHK_STATUS_RET_NOLOG(MergeInputInData(node, wrapped_node, root_nodes));
   }
@@ -202,7 +201,7 @@ ge::Status GraphUnfolder::MergeInputNodes(ComputeGraph &compute_graph) {
   // transfer in control edges to all root nodes
   for (const auto &root_node : root_nodes) {
     const auto &in_nodes = root_node->GetInAllNodes();
-    const std::set<NodePtr> in_node_set(in_nodes.begin(), in_nodes.end());
+    const std::set<ge::NodePtr> in_node_set(in_nodes.begin(), in_nodes.end());
     for (const auto &in_control_node : wrapped_node->GetInControlNodes()) {
       if ((in_node_set.count(in_control_node) == 0U) &&
           (kHybridMergeInputSkipTypes.count(root_node->GetType()) == 0U)) {
@@ -217,10 +216,10 @@ ge::Status GraphUnfolder::MergeInputNodes(ComputeGraph &compute_graph) {
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::MergeInputInData(const NodePtr &node, const NodePtr &wrapped_node,
-                                           std::set<NodePtr> &root_nodes) {
+ge::Status GraphUnfolder::MergeInputInData(const ge::NodePtr &node, const ge::NodePtr &wrapped_node,
+                                           std::set<ge::NodePtr> &root_nodes) {
   GE_CHECK_NOTNULL(node);
-  if (node->GetType() != DATA_TYPE) {
+  if (node->GetType() != ge::DATA_TYPE) {
     if (node->GetInAllNodes().empty()) {
       (void) root_nodes.emplace(node);
     }
@@ -231,11 +230,11 @@ ge::Status GraphUnfolder::MergeInputInData(const NodePtr &node, const NodePtr &w
   GE_CHECK_NOTNULL(data_op_desc);
 
   int32_t parent_index = 0;
-  if (!AttrUtils::GetInt(data_op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
+  if (!ge::AttrUtils::GetInt(data_op_desc, ge::ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
     GELOGE(ge::FAILED, "[Invoke][GetInt] failed, node:[%s(%s)] attr:[%s]", data_op_desc->GetName().c_str(),
-           data_op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
+           data_op_desc->GetType().c_str(), ge::ATTR_NAME_PARENT_NODE_INDEX.c_str());
     REPORT_CALL_ERROR("E19999", "GetInt failed, node:[%s(%s)] attr:[%s]", data_op_desc->GetName().c_str(),
-                      data_op_desc->GetType().c_str(), ATTR_NAME_PARENT_NODE_INDEX.c_str());
+                      data_op_desc->GetType().c_str(), ge::ATTR_NAME_PARENT_NODE_INDEX.c_str());
     return ge::FAILED;
   }
 
@@ -255,7 +254,7 @@ ge::Status GraphUnfolder::MergeInputInData(const NodePtr &node, const NodePtr &w
       const auto &dst_node = peer_in_data_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(dst_node);
       const auto &in_nodes = dst_node->GetInAllNodes();
-      if (std::all_of(in_nodes.begin(), in_nodes.end(), [](const NodePtr &n) { return n->GetType() == DATA; })) {
+      if (std::all_of(in_nodes.begin(), in_nodes.end(), [](const ge::NodePtr &n) { return n->GetType() == ge::DATA; })) {
         (void) root_nodes.emplace(dst_node);
       }
       GE_CHK_STATUS_RET_NOLOG(DoUnlinkDataAnchors(out_data_anchor, peer_in_data_anchor));
@@ -271,13 +270,13 @@ ge::Status GraphUnfolder::MergeInputInData(const NodePtr &node, const NodePtr &w
     GE_ASSERT_SUCCESS(parent_control_anchor->LinkTo(dst_anchor));
   }
   // Data may have in control edges which should also be unlinked.
-  NodeUtils::UnlinkAll(*node);
+  ge::NodeUtils::UnlinkAll(*node);
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::MergeNetOutputNode(ComputeGraph &compute_graph) {
+ge::Status GraphUnfolder::MergeNetOutputNode(ge::ComputeGraph &compute_graph) {
   const auto &parent_node = compute_graph.GetParentNode();
-  const NodePtr &net_output_node = compute_graph.FindFirstNodeMatchType(NETOUTPUT);
+  const ge::NodePtr &net_output_node = compute_graph.FindFirstNodeMatchType(ge::NETOUTPUT);
   if (net_output_node == nullptr) {
     GELOGD("Graph has no netoutput no need to merge");
     return ge::SUCCESS;
@@ -287,7 +286,8 @@ ge::Status GraphUnfolder::MergeNetOutputNode(ComputeGraph &compute_graph) {
 
   const auto all_in_nodes = net_output_node->GetInAllNodes();
   const auto all_out_nodes = parent_node->GetOutAllNodes();
-  net_output_node->GetInControlAnchor()->UnlinkAll();
+  auto in_anchor = net_output_node->GetInControlAnchor();
+  in_anchor->UnlinkAll();
   parent_node->GetOutControlAnchor()->UnlinkAll();
 
   for (const auto &in_data_anchor : net_output_node->GetAllInDataAnchors()) {
@@ -295,12 +295,12 @@ ge::Status GraphUnfolder::MergeNetOutputNode(ComputeGraph &compute_graph) {
   }
 
   // transfer out control edges
-  const std::set<NodePtr> in_node_set(all_in_nodes.begin(), all_in_nodes.end());
-  const std::set<NodePtr> out_node_set(all_out_nodes.begin(), all_out_nodes.end());
+  const std::set<ge::NodePtr> in_node_set(all_in_nodes.begin(), all_in_nodes.end());
+  const std::set<ge::NodePtr> out_node_set(all_out_nodes.begin(), all_out_nodes.end());
   for (const auto &src_node : in_node_set) {
     GELOGD("[%s] process in node.", src_node->GetName().c_str());
     const auto &out_nodes = src_node->GetOutAllNodes();
-    const std::set<NodePtr> node_set(out_nodes.begin(), out_nodes.end());
+    const std::set<ge::NodePtr> node_set(out_nodes.begin(), out_nodes.end());
     for (auto &dst_node : out_node_set) {
       if (node_set.count(dst_node) == 0U) {
         (void) src_node->GetOutControlAnchor()->LinkTo(dst_node->GetInControlAnchor());
@@ -312,8 +312,8 @@ ge::Status GraphUnfolder::MergeNetOutputNode(ComputeGraph &compute_graph) {
   return ge::SUCCESS;
 }
 
-ge::Status GraphUnfolder::MergeNetOutputInData(const NodePtr &parent_node, const OpDescPtr &net_output_desc,
-                                               const InDataAnchorPtr &in_data_anchor) {
+ge::Status GraphUnfolder::MergeNetOutputInData(const ge::NodePtr &parent_node, const ge::OpDescPtr &net_output_desc,
+                                               const ge::InDataAnchorPtr &in_data_anchor) {
   const auto &src_out_anchor = in_data_anchor->GetPeerOutAnchor();
   GE_CHECK_NOTNULL(src_out_anchor);
   GE_CHECK_NOTNULL(src_out_anchor->GetOwnerNodeBarePtr());
@@ -322,23 +322,23 @@ ge::Status GraphUnfolder::MergeNetOutputInData(const NodePtr &parent_node, const
   const auto anchor_index = in_data_anchor->GetIdx();
   const auto &input_desc = net_output_desc->MutableInputDesc(static_cast<uint32_t>(anchor_index));
   if (input_desc == nullptr) {
-    GELOGE(INTERNAL_ERROR, "[Invoke][MutableInputDesc][%s(%s)] Failed to get input desc[%d]",
+    GELOGE(ge::INTERNAL_ERROR, "[Invoke][MutableInputDesc][%s(%s)] Failed to get input desc[%d]",
            net_output_desc->GetName().c_str(), net_output_desc->GetType().c_str(), anchor_index);
     REPORT_CALL_ERROR("E19999", "[%s(%s)] Failed to get input desc[%d].", net_output_desc->GetName().c_str(),
                       net_output_desc->GetType().c_str(), anchor_index);
-    return INTERNAL_ERROR;
+    return ge::INTERNAL_ERROR;
   }
 
   int32_t parent_index = 0;
-  if (!AttrUtils::GetInt(input_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
+  if (!ge::AttrUtils::GetInt(input_desc, ge::ATTR_NAME_PARENT_NODE_INDEX, parent_index)) {
     GELOGW("SubGraph: %s NetOutput input tensor %d, attr %s not found.", net_output_desc->GetName().c_str(),
-           anchor_index, ATTR_NAME_PARENT_NODE_INDEX.c_str());
+           anchor_index, ge::ATTR_NAME_PARENT_NODE_INDEX.c_str());
     return ge::SUCCESS;
   }
 
-  const OutDataAnchorPtr &parent_out_anchor = parent_node->GetOutDataAnchor(parent_index);
+  const ge::OutDataAnchorPtr &parent_out_anchor = parent_node->GetOutDataAnchor(parent_index);
   GE_CHECK_NOTNULL(parent_out_anchor);
-  for (InDataAnchorPtr &dst_in_anchor : parent_out_anchor->GetPeerInDataAnchors()) {
+  for (ge::InDataAnchorPtr &dst_in_anchor : parent_out_anchor->GetPeerInDataAnchors()) {
     if (dst_in_anchor == nullptr) {
       continue;
     }
@@ -353,13 +353,13 @@ ge::Status GraphUnfolder::MergeNetOutputInData(const NodePtr &parent_node, const
 
 bool GraphUnfolder::IsGraphNeedUnfold(const ge::ComputeGraphPtr &root_graph) {
   for (const auto &node : root_graph->GetDirectNode()) {
-    if (node->GetType() != PARTITIONEDCALL) {
+    if (node->GetType() != ge::PARTITIONEDCALL) {
       continue;
     }
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
 
-    const auto &subgraph = NodeUtils::GetSubgraph(*node, 0U);
+    const auto &subgraph = ge::NodeUtils::GetSubgraph(*node, 0U);
     if ((subgraph != nullptr) && (!IsFftsGraphNode(*op_desc)) && IsGraphDynamicCompiled(subgraph)) {
       GELOGI("Graph: %s need to be unfolded.", root_graph->GetName().c_str());
       return true;
@@ -393,16 +393,17 @@ bool GraphUnfolder::IsDataNotNeedRefConst(const ge::Node *node) {
     GELOGD("Node %s is not DATA type.", node->GetName().c_str());
     return false;
   }
-  const auto &parent_input_node = NodeUtils::GetParentInput(*node);
+  const auto &parent_input_node = ge::NodeUtils::GetParentInput(*node);
   std::string const_type;
-  if (!NodeUtils::GetConstOpType(parent_input_node, const_type)) {
+  if (!ge::NodeUtils::GetConstOpType(parent_input_node, const_type)) {
+    GE_ASSERT_NOTNULL(parent_input_node);
     GELOGD("Parent input node %s is not const type.", parent_input_node->GetName().c_str());
     return false;
   }
   const auto &owner = parent_input_node->GetOwnerComputeGraph();
   bool dynamic_shape_partition = false;
-  (void)AttrUtils::GetBool(owner, ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, dynamic_shape_partition);
-  bool dynamic_flag = (owner->GetGraphUnknownFlag()) || dynamic_shape_partition;
+  (void)ge::AttrUtils::GetBool(owner, ge::ATTR_NAME_DYNAMIC_SHAPE_PARTITIONED, dynamic_shape_partition);
+  const bool dynamic_flag = (owner->GetGraphUnknownFlag()) || dynamic_shape_partition;
   if (dynamic_flag) {
     GELOGD("This is model input node: %s.", node->GetName().c_str());
     return true;

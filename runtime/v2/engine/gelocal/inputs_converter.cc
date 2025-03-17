@@ -223,6 +223,7 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
     return LoweringConstPlaceHolderNode(node, lower_input);
   }
   const int64_t logic_stream_id = op_desc->GetStreamId();
+  GE_ASSERT_NOTNULL(feed_tensor);
   auto allocator = lower_input.global_data->GetOrCreateAllocator(
       {static_cast<TensorPlacement>(feed_tensor->GetPlacement()), AllocatorUsage::kAllocNodeWorkspace});
   auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitDataTensor, {feed_tensor, allocator},
@@ -346,6 +347,7 @@ DevMemValueHolderPtr CreateShapeDataAddr(const ge::NodePtr &node, const LowerInp
   }
   auto cur_shape_value_holder = bg::DevMemValueHolder::CreateSingleDataOutput("GetCurDynamicShape",
       input_value_holder, node_desc->GetStreamId());
+  GE_ASSERT_NOTNULL(cur_shape_value_holder);
   cur_shape_value_holder->SetPlacement(kOnHost);
   return cur_shape_value_holder;
 }

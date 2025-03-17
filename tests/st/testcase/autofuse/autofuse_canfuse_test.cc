@@ -622,6 +622,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_bro_vertical_fusion) {
     node_types_to_count0.emplace("AscBackend", 1);
     node_types_to_count0.emplace("Const", 1);
     node_types_to_count0.emplace("NetOutput", 1);
+    node_types_to_count0.emplace("ReduceMax", 1);
     std::string str = gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0);
     EXPECT_EQ(str, "success");
   };
@@ -635,7 +636,6 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_bro_vertical_fusion) {
   std::map<std::string, size_t> node_types_to_count;
   node_types_to_count.emplace("Data", 2);
   node_types_to_count.emplace("Load", 2);
-  node_types_to_count.emplace("Max", 1);
   node_types_to_count.emplace("Broadcast", 1);
   node_types_to_count.emplace("Add", 1);
   node_types_to_count.emplace("Relu", 1);

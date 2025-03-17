@@ -34,26 +34,33 @@ class DataTransferTaskGenerator {
       : num_tensors_(num_tensors), num_buffers_(num_buffers), buffer_size_(buffer_size) {
   }
 
+  // for continous
   std::vector<TransferBlocksTask> GenerateTasks(int64_t tensor_size,
-                                                uint32_t block_size) const;
+                                                uint32_t block_size);
 
   std::vector<TransferBlocksTask> GenerateTasks(uint32_t block_size,
                                                 uint32_t num_block_indices,
-                                                const uint64_t *block_indices) const;
+                                                const uint64_t *block_indices,
+                                                const uint64_t *remote_block_indices = nullptr);
 
  private:
   std::vector<TransferBlocksTask> DoGenerate(uint32_t block_size,
                                              uint32_t tail_block_size,
                                              uint32_t num_block_indices,
-                                             const uint64_t *block_indices) const;
+                                             const uint64_t *block_indices);
+  std::vector<TransferBlocksTask> DoGenerateForClientBlocks(uint32_t block_size, uint32_t tail_block_size,
+                                                            uint32_t num_block_indices, const uint64_t *block_indices,
+                                                            const uint64_t *remote_block_indices);
   std::vector<TransferBlocksTask> DoGenerateForLargeBlock(uint32_t block_size,
                                                           uint32_t num_block_indices,
                                                           const uint64_t *block_indices) const;
+  void GetNextBufBlockNum(uint32_t buffer_task_index, uint32_t &remote_buffer_block_num);
 
   uint32_t num_tensors_;
   uint32_t num_buffers_;
   uint32_t buffer_size_;
   uint32_t max_block_size_ = 4 * 1024 * 1024;
+  std::vector<uint32_t> buffer_block_nums_;
 };
 
 class D2HDataTransferJob : public DataTransferJob {
@@ -114,7 +121,8 @@ class D2HDataTransferClient {
   std::vector<uint8_t *> tensor_addresses_;
   std::vector<SyncFlag> recv_flags_;
   std::vector<uint8_t *> remote_receive_flag_addresses_;
-  std::vector<uint8_t *> send_flags_buffers_;
+  // device addr
+  uint8_t *send_dev_flag_ = nullptr;
   uint32_t buffer_size_ = 0U;
   uint32_t num_buffers_ = 2U;
   uint32_t block_size_ = 0U;

@@ -235,6 +235,7 @@ void PrintCompareInfo(const NodePtr &node, const CompareInfo &info) {
 }
 
 graphStatus CopyTensorDesc(const GeTensorDesc &src_desc, GeTensorDescPtr &dst_desc) {
+  GE_ASSERT_NOTNULL(dst_desc);
   dst_desc->SetFormat(src_desc.GetFormat());
   dst_desc->SetOriginFormat(src_desc.GetOriginFormat());
   dst_desc->SetShape(src_desc.GetShape());
@@ -273,8 +274,10 @@ graphStatus UpdateTransdataDtype(const Node *trans, const OutDataAnchorPtr &head
 
   trans_op_desc->MutableInputDesc(0)->SetDataType(head_tensor_desc.GetDataType());
   trans_op_desc->MutableInputDesc(0)->SetOriginDataType(head_tensor_desc.GetOriginDataType());
-  trans_op_desc->MutableOutputDesc(0)->SetDataType(head_tensor_desc.GetDataType());
-  trans_op_desc->MutableOutputDesc(0)->SetOriginDataType(head_tensor_desc.GetOriginDataType());
+  auto trans_output_desc = trans_op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(trans_output_desc);
+  trans_output_desc->SetDataType(head_tensor_desc.GetDataType());
+  trans_output_desc->SetOriginDataType(head_tensor_desc.GetOriginDataType());
   return GRAPH_SUCCESS;
 }
 
@@ -327,6 +330,7 @@ graphStatus ConnetToFusedAnchors(std::vector<InDataAnchorPtr> &fused_anchors, co
     if ((fused_in_anchor->GetOwnerNode()->GetOwnerComputeGraphBarePtr() == sub_graph)
         && (fused_in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetType() == DATA)) {
       GE_ASSERT_SUCCESS(fused_in_anchor->Unlink(fused_in_anchor->GetPeerOutAnchor()));
+      GE_ASSERT_NOTNULL(new_data_out_anchor);
       GE_ASSERT_SUCCESS(new_data_out_anchor->LinkTo(fused_in_anchor));
       iter = fused_anchors.erase(iter);
     } else {
@@ -960,7 +964,9 @@ graphStatus SameTransdataBreadthFusionPass::UpdateTensorDescForConnectData(
   const auto owner_graph = owner_node->GetOwnerComputeGraphBarePtr();
   GE_ASSERT_NOTNULL(owner_graph->GetParentNode());
 
-  const auto data_op_desc = link_node.in_anchor->GetPeerOutAnchor()->GetOwnerNode()->GetOpDesc();
+  auto out_anchor = link_node.in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(out_anchor);
+  const auto data_op_desc = out_anchor->GetOwnerNode()->GetOpDesc();
   GE_ASSERT_NOTNULL(data_op_desc);
 
   auto data_in_tensor_desc = data_op_desc->MutableInputDesc(0U);
@@ -1171,7 +1177,9 @@ graphStatus SameTransdataBreadthFusionPass::CollectFusedInAnchors(
 graphStatus SameTransdataBreadthFusionPass::DeleteTransdata(const Path &path) const {
   auto trans_in_anchor = path.back().in_anchor;
   auto trans = trans_in_anchor->GetOwnerNode();
-  auto trans_pre = path.back().in_anchor->GetPeerOutAnchor()->GetOwnerNode();
+  auto trans_out_anchor = path.back().in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(trans_out_anchor);
+  auto trans_pre = trans_out_anchor->GetOwnerNode();
 
   GE_ASSERT_SUCCESS(MoveTransdataInCtrlEdge(trans));
   GE_ASSERT_SUCCESS(GraphUtils::MoveOutCtrlEdges(trans, trans_pre));

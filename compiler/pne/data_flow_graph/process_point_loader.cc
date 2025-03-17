@@ -750,6 +750,7 @@ Status ProcessPointLoader::UpdateGraphInputsDesc(const CompileConfigJson::GraphP
                            "The op[%s] attr[%s] value[%ld] is out of range [0, %zu).", op_desc->GetName().c_str(),
                            ATTR_NAME_INDEX.c_str(), index, graph_pp_cfg.inputs_tensor_desc_config.size());
     auto input_desc = op_desc->MutableInputDesc(0);
+    GE_CHECK_NOTNULL(input_desc);
     if (std::get<0>(graph_pp_cfg.inputs_tensor_desc_config[index].dtype_config)) {
       input_desc->SetDataType(std::get<1>(graph_pp_cfg.inputs_tensor_desc_config[index].dtype_config));
     }

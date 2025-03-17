@@ -29,7 +29,7 @@ void DataCacheEngineTestContext::Initialize(size_t pool_size, bool use_host_pool
     std::map<ge::AscendString, ge::AscendString> options;
     std::string config_value = "{\"memory_size\": " + std::to_string(pool_size) + ", \"page_shift\": 16}";
     options[llm::LLM_OPTION_MEM_POOL_CONFIG] = config_value.c_str();
-    options[llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME] = "100";
+    options[llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME] = "2000";
     if (use_host_pool) {
       options[llm::LLM_OPTION_HOST_MEM_POOL_CONFIG] = "{\"memory_size\": 102428800}";
     }

@@ -68,7 +68,7 @@ LowerResult LoweringOpTiling(const ge::NodePtr &node, const LowerInput &lower_in
   }
   auto &task_def = compile_result->task_defs.back();
   auto launch_arg = bg::AllocRtArg(tiling_node, task_def.kernel_with_handle(), bg::kMaxTilingSize);
-
+  GE_ASSERT_NOTNULL(bg::ValueHolder::GetCurrentFrame());
   auto current_node = bg::ValueHolder::GetCurrentFrame()->GetCurrentComputeNode();
   bg::ValueHolder::GetCurrentFrame()->SetCurrentComputeNode(tiling_node);
   auto output_shapes = bg::InferStorageShape(tiling_node, lower_input.input_shapes, *(lower_input.global_data));

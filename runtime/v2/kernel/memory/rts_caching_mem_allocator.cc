@@ -17,7 +17,6 @@
 #include "rts_caching_mem_allocator.h"
 
 #include "runtime/rt.h"
-#include "runtime/kernel.h"
 
 #include "framework/common/debug/ge_log.h"
 #include "common/checker.h"

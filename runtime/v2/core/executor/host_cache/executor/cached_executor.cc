@@ -181,6 +181,7 @@ KernelStatus ExecuteWithCacheWithCallback(int sub_graph_type, void *ed, Executor
   rcm->AddCache(cached_execution_data);
   // set a free ed to exe_graph_executor
   auto new_ced = rcm->GetFreeCachedExecutionData();
+  GE_ASSERT_NOTNULL(new_ced);
   execution_data_with_cm->current_cache_ed = new_ced;
   execution_data_with_cm->cache_ed = *new_ced;
   es->callback(sub_graph_type, es->arg, kModelEnd, nullptr, kStatusSuccess);

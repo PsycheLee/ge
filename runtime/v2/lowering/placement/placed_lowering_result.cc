@@ -144,6 +144,7 @@ ge::graphStatus MakeSureAtHostDDR(const ge::Node *node, LoweringGlobalData &glob
 
   dst.shape = src.shape;
   dst.address = dst_address;
+  GE_ASSERT_NOTNULL(dst.address);
   dst.address->SetPlacement(kOnHost);
   dst.has_init = true;
   dst.order_holders.emplace_back(dst_address);
