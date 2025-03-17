@@ -73,8 +73,8 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
     GE_ASSERT_NOTNULL(new_node);
     GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(compute_graph, new_node, node->GetAllInDataAnchorsSize()));
 
-    std::vector<uint32_t> node_output_index(node->GetOutDataNodesSize());
-    std::iota(node_output_index.begin(), node_output_index.end(), 0);
+    std::vector<uint32_t> node_output_index;
+    GE_ASSERT_SUCCESS(GetNodeOutputIndex(node, node_output_index));
     GE_ASSERT_SUCCESS(
         BackendUtils::CreateSubGraphOutput(compute_graph, new_node, node->GetOutDataNodesSize(), node_output_index));
   } else if (node->GetType() == kFusedAscBackendType) {
@@ -150,4 +150,21 @@ Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &comput
   output = json_obj.dump();
   return SUCCESS;
 }
+
+Status AutofuseUtils::GetNodeOutputIndex(const NodePtr &node, std::vector<uint32_t> &node_output_index) {
+  const auto node_out_node_size = node->GetOutDataNodesSize();
+  node_output_index.resize(node_out_node_size);
+  auto index = 0U;
+  for (auto node_output = 0U; node_output < node->GetAllOutDataAnchorsSize(); node_output++) {
+    const auto node_out_anchor = node->GetOutDataAnchor(node_output);
+    GE_ASSERT_NOTNULL(node_out_anchor);
+    const auto out_size = node_out_anchor->GetPeerInDataAnchors().size();
+    for (size_t i = 0U; i < out_size; i++) {
+      GE_ASSERT_TRUE(index < node_out_node_size, "size %zu VS size %zu", index, node_out_node_size);
+      node_output_index[index++] = node_output;
+    }
+  }
+  return SUCCESS;
+}
+
 }  // namespace ge

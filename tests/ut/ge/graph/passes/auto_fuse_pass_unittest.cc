@@ -59,7 +59,7 @@ TEST_F(AutoFuseTestPass, test_auto_fuse_base) {
   node_types_to_count.emplace("Relu", 1);
   node_types_to_count.emplace("Abs", 1);
   node_types_to_count.emplace("Store", 1);
-  node_types_to_count.emplace("Output", 2);
+  node_types_to_count.emplace("Output", 1);
 
   EXPECT_EQ(gert::AscGraphSummaryChecker(asc_graph).StrictDirectNodeTypes(node_types_to_count), "success");
 }

@@ -127,6 +127,33 @@ class BackendUtils {
                                      const std::vector<uint32_t> &node_output_index);
 
   /**
+   * 该函数判断指定的节点（node）是否asc graph的输出节点。
+   * 如果节点的类型为 kOutputType，则返回 true。
+   *
+   * @param node 需要判断的节点指针
+   * @return 返回布尔值，true 表示节点是asc graph的输出节点，false 表示不是asc graph的输出节点
+   */
+  static bool IsOutputNode(const NodePtr &node);
+
+  /**
+   * 该函数判断指定的节点（node）是否输入节点。
+   * 如果节点的类型为 kDataType 或 kScalarType，则返回 true。
+   *
+   * @param node 需要判断的节点指针
+   * @return 返回布尔值，true 表示节点是输入节点，false 表示不是输入节点
+   */
+  static bool IsInputNode(const NodePtr &node);
+
+  /**
+   * 该函数判断指定的节点（node）是否原图的输出节点。
+   * 如果节点的类型为 kNetOutputType，则返回 true。
+   *
+   * @param node 需要判断的节点指针
+   * @return 返回布尔值，true 表示节点是原图的输出节点，false 表示不是原图的输出节点
+   */
+  static bool IsNetOutputNode(const NodePtr &node);
+
+  /**
    * 该函数判断指定的节点（node）是否在融合黑名单中。
    * 如果节点的类型为 kNetOutputType 或 kDataType，则返回 true，表示该节点不需要进行融合。
    *

@@ -13,25 +13,33 @@
 #include "common/checker.h"
 #include "graph/optimize/autofuse/post_process/post_process_util.h"
 #include "graph/optimize/autofuse/lowering/loop_ascir_ops.h"
+#include "graph/debug/ge_attr_define.h"
 
 namespace ge {
 namespace asc_adapt {
+inline Status SetDataIndex(const NodePtr &data_node, int64_t index) {
+  GE_ASSERT_NOTNULL(data_node);
+  GE_ASSERT_NOTNULL(data_node->GetOpDesc());
+  const auto &attr = data_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  auto *data_attr = dynamic_cast<AscDataIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(data_attr);
+  GE_ASSERT_SUCCESS(data_attr->SetIndex(index));
+  GELOGD("node: %s(%s) set index=%ld", data_node->GetNamePtr(), data_node->GetType().c_str(), index);
+  return SUCCESS;
+}
+
 inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   // asc graph输入输出index值对应设置
   int64_t index = -1;
   auto input_nodes = asc_graph.GetInputNodes();
   for (const auto &input_node : input_nodes) {
-    if (input_node->GetType() != kDataType) {
+    if (!BackendUtils::IsInputNode(input_node)) {
       GELOGW("input_node %s(%s) is not data type", input_node->GetNamePtr(), input_node->GetType().c_str());
       continue;
     }
     // data添加index
-    const auto attr = input_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-    GE_ASSERT_NOTNULL(attr);
-    auto *data_attr = dynamic_cast<AscDataIrAttrDef *>(attr->ir_attr.get());
-    GE_ASSERT_NOTNULL(data_attr);
-    GE_ASSERT_SUCCESS(data_attr->SetIndex(++index));
-    GELOGD("node: %s(%s) now index=%ld", input_node->GetNamePtr(), input_node->GetType().c_str(), index);
+    GE_ASSERT_SUCCESS(SetDataIndex(input_node, ++index));
   }
   auto &inter_attrs = GetInterAttrs(asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>());
   GE_ASSERT_NOTNULL(&inter_attrs);
@@ -42,7 +50,7 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
 
   index = -1;
   for (const auto &output_node : output_nodes) {
-    if (output_node->GetType() != kOutputType) {
+    if (!BackendUtils::IsOutputNode(output_node)) {
       GELOGW("output_node %s(%s) is not output type", output_node->GetNamePtr(), output_node->GetType().c_str());
       continue;
     }
@@ -57,8 +65,58 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   return SUCCESS;
 }
 
+inline Status UpdateIndexForFusedAscBackendNode(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
+  for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
+    if (node->GetType() != kFusedAscBackendType) {
+      continue;
+    }
+    GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+    GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+    const auto &attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
+    GE_ASSERT_NOTNULL(attr);
+    auto &fused_compute_graph = attr->GetFuseComputeGraph();
+    GE_ASSERT_NOTNULL(fused_compute_graph);
+
+    // step 1: find input data node link to AscBackends
+    // step 2: update AscGraph data node index by anchor i
+    for (const auto &input_node : fused_compute_graph->GetInputNodes()) {
+      for (auto &out_data_anchor : input_node->GetAllOutDataAnchors()) {
+        GE_ASSERT_NOTNULL(out_data_anchor);
+        for (auto &peer_in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
+          GE_ASSERT_NOTNULL(peer_in_data_anchor);
+          int32_t node_index = peer_in_data_anchor->GetIdx();
+          const auto &asc_node = peer_in_data_anchor->GetOwnerNode();
+          GE_ASSERT_NOTNULL(asc_node);
+          GE_ASSERT_TRUE(asc_node->GetType() == kAscBackendType,
+                         "peer out node:%s(%s) of input node:%s(%s) on FusedAscBackend subgraph is not AscBackend node",
+                         asc_node->GetNamePtr(), asc_node->GetType().c_str(), input_node->GetNamePtr(),
+                         input_node->GetType().c_str());
+          GE_ASSERT_NOTNULL(asc_node->GetOpDesc());
+          const auto &sub_auto_fuse_attr = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+          GE_ASSERT_NOTNULL(sub_auto_fuse_attr);
+          auto &sub_asc_graph = sub_auto_fuse_attr->GetAscGraph();
+          GE_ASSERT_NOTNULL(sub_asc_graph);
+          GE_ASSERT_TRUE(
+              (node_index >= 0) && (static_cast<size_t>(node_index) <
+                                    AscGraphUtils::GetComputeGraph(*(sub_asc_graph))->GetInputNodes().size()),
+              "peer_in_data_anchor idx=%d is over peer_in_data_anchors size %d", node_index,
+              out_data_anchor->GetPeerInDataAnchors().size());
+          auto sub_data_node = AscGraphUtils::GetComputeGraph(*(sub_asc_graph))->GetInputNodes().at(node_index);
+          int64_t index = -1;
+          AttrUtils::GetInt(input_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, index);
+          GE_ASSERT_SUCCESS(SetDataIndex(sub_data_node, index));
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
+
 inline Status CompleteIndexAttrForAscGraph(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, CompleteAscIoIndex, "complete_asc_io_index"));
+
+  // 针对FusedAscBackendNode节点，同步其子图data节点index至图上其余AscBackend节点的AscGraph
+  GE_ASSERT_SUCCESS(UpdateIndexForFusedAscBackendNode(ge_or_fused_asc_backend_graph));
   return SUCCESS;
 }
 }  // namespace asc_adapt

@@ -202,7 +202,7 @@ Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, const uint32_t node
 }
 
 void NodeFuseInfo::RollbackNode2InputMap(int32_t data_input) {
-  // node2_input_map_是升序的数组，如何的时候默认是删除node2子图上的节点，回退时只需要回退node2
+  // node2_input_map_是升序的数组，融合的时候默认是删除node2子图上的节点，回退时只需要回退node2
   GELOGD("origin node2 input map %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
   auto insert_pos = std::lower_bound(node2_input_map_.begin(), node2_input_map_.end(), data_input);
   node2_input_map_.insert(insert_pos, data_input);

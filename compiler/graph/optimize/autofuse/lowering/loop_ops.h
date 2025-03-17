@@ -167,8 +167,8 @@ class PointwiseOp : public LoopOp {
 
 class LoadOp : public LoopOp {
  public:
-  explicit LoadOp(const ge::OutDataAnchor *src) : src_(src) {}
-  explicit LoadOp(const ge::OutDataAnchorPtr &src) : LoadOp(src.get()) {}
+  explicit LoadOp(const ge::OutDataAnchor *src, const ge::InDataAnchor *dst) : src_(src), dst_(dst) {}
+  explicit LoadOp(const ge::OutDataAnchorPtr &src, const ge::InDataAnchorPtr &dst) : LoadOp(src.get(), dst.get()) {}
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
 
@@ -197,8 +197,13 @@ class LoadOp : public LoopOp {
     return src_;
   }
 
+  [[nodiscard]] std::pair<const ge::OutDataAnchor *, const ge::InDataAnchor *> Edge() const {
+    return {src_, dst_};
+  }
+
  private:
   const ge::OutDataAnchor *src_;
+  const ge::InDataAnchor *dst_;
 };
 
 class StoreOp : public LoopOp {
