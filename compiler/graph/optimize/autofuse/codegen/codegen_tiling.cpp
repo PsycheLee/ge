@@ -82,13 +82,6 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   ss << TilingFuncDef(graph, shape_info);
   ss << std::endl;
 
-/*
-  ss << InferShapeDef(graph);
-  ss << std::endl;
-
-  ss << OpDef(graph);
-  ss << std::endl;
-*/
   ss << "#endif" << std::endl;
 
   return ss.str();

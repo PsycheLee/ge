@@ -2162,14 +2162,6 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
     }
   }
 
-  // 生成concat输出参数
-  // template<typename T, int dim_size>
-  // struct ConcatParams {
-  //   uint32_t shape[dim_size];
-  //   uint32_t stride[dim_size];
-  //   LocalTensor<T>& tensor;
-  // };
-
   ge::Expression y_first_shape_expr = One;
   ge::Expression y_first_stride_expr = One;
   ge::Expression y_last_shape_expr = One;

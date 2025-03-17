@@ -27,8 +27,6 @@ OpProto OpProto::FromGraph(const ascir::HintGraph &graph) {
 
   for (auto output : graph.GetAllNodes()) {
     if (IsOps<ge::ascir_op::Output>(output)) {
-      // proto.output_desc.emplace_back(
-      //     OpParamDesc(output->GetName(), "required", {output->outputs[0].dtype}, {ge::FORMAT_ND}));
     }
   }
   return proto;
