@@ -2117,4 +2117,60 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
     ASSERT_EQ(res_index, index);
   }
 }
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputIndexFusedComputeGraph_Ok) {
+  MockFusedAscBackendFusionDecider decider;
+  ComputeGraphPtr compute_graph = BuildGraph3("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 7);
+  auto add1 = compute_graph->FindNode("add1");
+  ASSERT_NE(add1, nullptr);
+  auto huber_loss1 = compute_graph->FindNode("huberLoss1");
+  ASSERT_NE(huber_loss1, nullptr);
+  auto shape1 = compute_graph->FindNode("shape1");
+  ASSERT_NE(shape1, nullptr);
+
+  auto op_desc1 = add1->GetOpDescBarePtr();
+  auto op_desc2 = huber_loss1->GetOpDescBarePtr();
+  auto op_desc3 = shape1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  ASSERT_NE(op_desc3, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  auto attr3 = GetOrCreateAutoFuseAttrs(op_desc3);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+  ASSERT_NE(attr3, nullptr);
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
+  ge::AscGraph calcRstd_graph2("calcRstd");
+  attr2->SetAscGraph(CreatCalcRstdAscGraph(calcRstd_graph2));
+  ge::AscGraph abs_graph2("abs");
+  attr3->SetAscGraph(CreatAbsBroadcastAscGraph(abs_graph2));
+
+  ASSERT_EQ(decider.CanFuseVertical(huber_loss1, add1), true);
+  auto fused_node = decider.Fuse(huber_loss1, add1);
+  fused_node = decider.Fuse(fused_node, shape1);
+  ASSERT_NE(fused_node, nullptr);
+  auto fused_desc = fused_node->GetOpDescBarePtr();
+  ASSERT_NE(fused_desc, nullptr);
+  auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attr, nullptr);
+  ASSERT_NE(fused_attr->GetFuseComputeGraph(), nullptr);
+  EXPECT_EQ(fused_attr->GetFuseComputeGraph()->GetAllNodesSize(), 7);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 校验data节点加上index
+  int64_t index = -1;
+  int64_t res_index = -1;
+  for (const auto &input_node : fused_attr->GetAscGraph()->GetInputNodes()) {
+    const auto &attr = input_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    ASSERT_NE(attr, nullptr);
+    attr->ir_attr->GetAttrValue("index", res_index);
+    ASSERT_EQ(res_index, ++index);
+  }
+}
 }  // namespace ge

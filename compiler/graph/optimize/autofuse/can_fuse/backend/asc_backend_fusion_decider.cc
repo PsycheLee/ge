@@ -16,6 +16,7 @@
 #include "graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "graph/utils/type_utils.h"
 #include "graph/debug/ge_util.h"
+#include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 
@@ -617,6 +618,18 @@ Status AscBackendFusionDecider::GetAllFusePossibilityNodes(const ComputeGraphPtr
   return SUCCESS;
 }
 
+Status AscBackendFusionDecider::AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph) {
+  // FusedAscBackend子图中的data添加对应index属性
+  int64_t index = -1;
+  auto input_nodes = merged_subgraph->GetInputNodes();
+  for (const auto &input_node : input_nodes) {
+    GE_ASSERT_TRUE(AttrUtils::SetInt(input_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, ++index),
+                   "[Set][Attr] %s on subgraph node:%s(%s) failed.", ATTR_NAME_PARENT_NODE_INDEX.c_str(),
+                   input_node->GetNamePtr(), input_node->GetType().c_str());
+  }
+  return SUCCESS;
+}
+
 ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const ComputeGraphPtr &subgraph1,
                                                                          const ComputeGraphPtr &subgraph2,
                                                                          const NodePtr &node1, const NodePtr &node2,
@@ -660,6 +673,9 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
          merged_subgraph->GetName().c_str(), fused_node->GetNamePtr(), fused_node->GetType().c_str());
   ge::GraphUtils::DumpGEGraphToOnnx(*merged_subgraph, fused_node->GetName() + "_AscBackend_subgraph_merged");
   merged_subgraph->Dump();
+
+  // FusedAscBackend子图中的data添加对应index属性
+  GE_ASSERT_SUCCESS(AddIndexForFusedAscBackendNode(merged_subgraph));
 
   // 准备再次融合数据
   if (!fuse_possibility_map.empty()) {

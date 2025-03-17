@@ -1237,13 +1237,13 @@ TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_FAILED) {
       op_desc->SetType(type);
       auto attr = GetOrCreateAutoFuseAttrs(op_desc);
       ASSERT_NE(attr, nullptr);
-      attr->SetAscGraph(asc_graph_fuse1);
+      attr->SetFuseComputeGraph(AscGraphUtils::GetComputeGraph(*asc_graph_fuse1));
     }
     loop_cnt++;
   }
 
   AscBackendPostProcessor post_processor;
-  ASSERT_EQ(post_processor.Do(graph), SUCCESS);
+  ASSERT_NE(post_processor.Do(graph), SUCCESS);
 }
 
 TEST_F(AscBackendPostProcessorTest, AdapterAndPass_OK) {
