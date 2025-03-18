@@ -7,11 +7,12 @@ add_library(e2e_com SHARED
     ./e2e_load_abs_store.cpp
     # ./e2e_load_sub_store.cpp
     # ./e2e_softmax.cpp
-    # ./e2e_broadcast.cpp
-    # ./e2e_rmax.cpp
+    ./e2e_broadcast.cpp
+    ./e2e_rmax.cpp
+    ./e2e_rmean.cpp
     # ./e2e_constant_load_gt_store.cpp
     # ./e2e_multi_vectorize_axis.cpp
-    # ./e2e_rmin.cpp
+    ./e2e_rmin.cpp
     # ./e2e_load_concat_store.cpp
     ./e2e_rprod.cpp
     ./e2e_broadcast_force_merge.cpp
@@ -47,3 +48,6 @@ add_subdirectory(discrete_store)
 add_subdirectory(discrete_store_merge_axis)
 add_subdirectory(store_scalar)
 add_subdirectory(broadcast_force_merge)
+add_subdirectory(load_rmax_store)
+add_subdirectory(load_rmean_store)
+add_subdirectory(load_rmin_store)

@@ -14,3 +14,19 @@ void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph>& impl_graph
   }
   schedule_results[0].schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
 }
+
+void AssignDefaultIoIndex(ge::AscGraph &graph) {
+  int32_t data_index = 0;
+  int32_t output_index = 0;
+  for (const auto &node : graph.GetAllNodes()) {
+    if (node->GetType() == "Data") {
+      auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+      attr.SetIndex(data_index++);
+    } else if (node->GetType() == "Output") {
+      node->attr.ir_attr = ge::AscDataIrAttrDef().Clone();
+      auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+      attr.SetIndex(output_index++);
+    } else {
+    }
+  }
+}
