@@ -12,7 +12,6 @@
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
 #include "common/compliant_share_graph.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_attrs.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
 #include "faker/space_registry_faker.h"
 
@@ -43,25 +42,6 @@ TEST_F(AutoFuseTestPass, test_auto_fuse_base) {
   symbolic.Infer(graph);
   AutoFusePass pass;
   EXPECT_EQ(pass.Run(graph), ge::SUCCESS);
-
-  auto asc_bc = graph->FindFirstNodeMatchType("AscBackend");
-  EXPECT_NE(asc_bc, nullptr);
-
-  auto attr = asc_bc->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-  EXPECT_NE(attr, nullptr);
-  auto asc_graph = attr->GetAscGraph();
-  EXPECT_NE(asc_graph, nullptr);
-
-  std::map<std::string, size_t> node_types_to_count;
-  node_types_to_count.emplace("Data", 2);
-  node_types_to_count.emplace("Load", 2);
-  node_types_to_count.emplace("Add", 1);
-  node_types_to_count.emplace("Relu", 1);
-  node_types_to_count.emplace("Abs", 1);
-  node_types_to_count.emplace("Store", 1);
-  node_types_to_count.emplace("Output", 1);
-
-  EXPECT_EQ(gert::AscGraphSummaryChecker(asc_graph).StrictDirectNodeTypes(node_types_to_count), "success");
 }
 }
 

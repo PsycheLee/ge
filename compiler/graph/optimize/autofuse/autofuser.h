@@ -9,11 +9,19 @@
 
 #ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_AUTOFUSER_H_
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_AUTOFUSER_H_
-#include "lowering/asc_ir_lowerer.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
-#include "can_fuse/fusion_strategy_solver.h"
-#include "post_process/asc_backend_post_processor.h"
+#include "common/plugin/ge_util.h"
+#include "framework/common/debug/ge_log.h"
+#include "framework/common/ge_inner_error_codes.h"
+#include "graph/ge_context.h"
+#include "graph/ge_local_context.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/op_desc_utils_ex.h"
+#include "common/omg_util.h"
+#include "mmpa/mmpa_api.h"
+#include "graph/node.h"
 
 namespace ge {
 class GE_FUNC_VISIBILITY Autofuser {
@@ -21,9 +29,7 @@ class GE_FUNC_VISIBILITY Autofuser {
   Status Fuse(const ComputeGraphPtr &graph);
 
  private:
-  AscIrLowerer lowerer_;
-  FusionStrategySolver fusion_strategy_solver_;
-  AscBackendPostProcessor post_processor_;
+  bool has_fused_;
 };
 }  // namespace ge
 
