@@ -45,11 +45,15 @@ int32_t BufQueAllocator::AllocateForIoNodes(::ascir::ImplGraph &impl_graph) {
       int64_t tensor_id;
       if (it != index_to_tensor_id.cend()) {
         tensor_id = it->second;
-        LOG_PRINT("same index, node: %s", node->GetName().c_str());
+        LOG_PRINT("same index, cur_node: %s", node->GetName().c_str());
+        auto &index_to_node = node_type_to_index_to_node_[node->GetType()];
+        if (node->GetName().size() < index_to_node[index]->GetName().size()) {
+          index_to_node[index] = node;
+        }
       } else {
         tensor_id = prev_tensor_id_++;
         index_to_tensor_id[index] = tensor_id;
-        node_type_to_index_to_node_[node->GetType()][tensor_id] = node;
+        node_type_to_index_to_node_[node->GetType()][index] = node;
       }
       auto &tensor = IsOps<Data>(node) ? node->outputs[0] : node->inputs[0];
       SetGlobalMemInfo(tensor, tensor_id);

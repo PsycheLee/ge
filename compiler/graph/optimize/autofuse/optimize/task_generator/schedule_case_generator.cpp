@@ -163,6 +163,9 @@ Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, 
   GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(peer_out_anchor, concat_in_anchor), "Failed to RemoveEdge");
   GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(peer_out_anchor, store_node->GetInDataAnchor(0)), "Failed to RemoveEdge");
   auto output_op_name = ori_output_node_->GetName();
+  if (in_index > 0) {
+    output_op_name += ("_" + std::to_string(in_index));
+  }
   ge::ascir_op::Output output_op(output_op_name.c_str());
   output_op.x = store_op.y;
   new_store_nodes_.emplace_back(store_node);
