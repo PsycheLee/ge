@@ -344,6 +344,10 @@ TEST_F(UTEST_nano_dbg_data, empty_tlv_list) {
   EXPECT_EQ(dbg.SaveDbgOutputDescTlv(dbg_empty_op.output_list), ge::SUCCESS);
   EXPECT_EQ(dbg.SaveDbgWorkspaceDescTlv(dbg_empty_op.workspace_list), ge::SUCCESS);
   EXPECT_EQ(dbg.SaveDbgVecTlv(dbg_empty_op.original_op_names, DBG_L2_TLV_TYPE_ORI_OP_NAME), ge::SUCCESS);
+
+  // 空vector<int>需要拷贝tlv头，未初始化dbg buf，拷贝内存不足报错
+  auto shape = GeShape();
+  EXPECT_NE(dbg.SaveDbgVecTlv(shape.GetDims(), DBG_INPUT_DESC_L3_TLV_TYPE_SHAPE_DIMS), ge::SUCCESS);
 }
 
 TEST_F(UTEST_nano_dbg_data, AddDbg) {

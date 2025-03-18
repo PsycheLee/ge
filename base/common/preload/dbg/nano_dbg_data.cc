@@ -587,11 +587,6 @@ Status NanoDbgData::SaveDbgVecTlv(const std::vector<string> &vec, const uint32_t
 }
 
 Status NanoDbgData::SaveDbgVecTlv(const std::vector<int64_t> &vec, const uint32_t type) {
-  if (vec.size() == 0U) {
-    GELOGD("[DbgData] vec size is zero, type:%u", type);
-    return SUCCESS;
-  }
-
   GELOGD("[DbgData]begin save, des_addr_:%p, des_size_:%u", des_addr_, des_size_);
   TlvHead tlv_head;
   tlv_head.type = type;
@@ -600,6 +595,10 @@ Status NanoDbgData::SaveDbgVecTlv(const std::vector<int64_t> &vec, const uint32_
   GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "memcpy_s ret:%d", ret);
   des_addr_ = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(des_addr_) + sizeof(tlv_head)));
   des_size_ -= sizeof(tlv_head);
+  if (vec.size() == 0U) {
+    GELOGD("[DbgData] vec size is zero, type:%u", type);
+    return SUCCESS;
+  }
   ret = memcpy_s(des_addr_, des_size_, vec.data(), static_cast<size_t>(tlv_head.len));
   GE_CHK_BOOL_RET_STATUS(ret == EOK, FAILED, "memcpy_s ret:%d", ret);
   des_addr_ = PtrToPtr<void, uint8_t>(ValueToPtr(PtrToValue(des_addr_) + tlv_head.len));
