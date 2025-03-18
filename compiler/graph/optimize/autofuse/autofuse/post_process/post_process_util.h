@@ -53,12 +53,11 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == kFusedAscBackendType) {
       GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
-      GE_ASSERT_NOTNULL(node->GetOpDesc());
-      const auto attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(node->GetOpDescBarePtr());
+      const auto attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(attr);
-      GE_ASSERT_NOTNULL(attr->GetAscGraph());
-      GE_ASSERT_SUCCESS(
-          ProcessAscBackendNodes(AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph())), adatper_func, proc_name));
+      GE_ASSERT_NOTNULL(attr->GetFuseComputeGraph());
+      GE_ASSERT_SUCCESS(ProcessAscBackendNodes(attr->GetFuseComputeGraph(), adatper_func, proc_name));
     }
   }
   return SUCCESS;
