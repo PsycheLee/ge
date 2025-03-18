@@ -23,6 +23,7 @@
 #include <list>
 #include <sstream>
 #include <string>
+#include <queue>
 #include "ascir.h"
 #include "ascir_utils.h"
 #include "schedule_utils.h"
@@ -30,15 +31,6 @@
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 
 namespace optimize::autoschedule {
-static void PrintTilingCase(const TilingCase &tiling_case) {
-  std::cout << "TilingCase: {\n";
-  std::cout << "  ub_tiling_id_x: " << tiling_case.ub_tiling_id_x << "\n";
-  std::cout << "  ub_tiling_id_y: " << tiling_case.ub_tiling_id_y << "\n";
-  std::cout << "  ub_tiling_id_r: " << tiling_case.ub_tiling_id_r << "\n";
-  std::cout << "  block_tiling_id: " << tiling_case.block_tiling_id << "\n";
-  std::cout << "}\n";
-}
-
 // Ensure the exeorder starts from 0 and increments sequentially.
 static void NormalizeAxisOrder(AxisGroup &axes_group_) {
   std::vector<size_t> temp = axes_group_.axes_order_;
@@ -297,28 +289,26 @@ bool IsWriteNode(const ascir::NodeView &node_view) {
   return false;
 }
 
-int32_t SetReuseIdByPriority(std::vector<std::list<int32_t> *> free_budget, int32_t &cur_id) {
-  int32_t reuse_id;
-  for (size_t i = 0; i < free_budget.size(); i++) {
-    if (!free_budget[i]->empty()) {
-      reuse_id = free_budget[i]->back();
-      free_budget[i]->pop_back();
-      return reuse_id;
-    }
+int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) {
+  int64_t reuse_id;
+  if (!free_budget.empty()) {
+    reuse_id = free_budget.front();
+    free_budget.pop();
+    return reuse_id;
   }
   reuse_id = cur_id++;
   return reuse_id;
 }
 
 void Scheduler::AssignGroupId() {
-  std::array<std::list<int32_t>, kQueueSize> vec_free;
-  std::array<std::list<int32_t>, kQueueSize> vecin_free;
-  std::array<std::list<int32_t>, kQueueSize> vecout_free;
+  std::array<std::queue<int64_t>, kQueueSize> vecin_free;
+  std::array<std::queue<int64_t>, kQueueSize> vec_free;
+  std::array<std::queue<int64_t>, kQueueSize> vecout_free;
 
   std::set<ascir::Identifier> vecin_used;
   std::set<ascir::Identifier> vecout_used;
 
-  int32_t cur_id = 0;
+  int64_t cur_id = 0;
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -330,20 +320,16 @@ void Scheduler::AssignGroupId() {
       tensor_attr_to_sch_attr_[&output->attr].depends = output->anchor.GetPeerInDataNodesSize();
       auto group = tensor_attr_to_sch_attr_[&output->attr].group_id;
       if (ScheduleUtils::IsLoad(node)) {
-        // vecin复用vecin > vec
-        std::vector<std::list<int32_t> *> free_budget = {&(vecin_free[group]), &(vec_free[group])};
-        output->attr.opt.reuse_id = SetReuseIdByPriority(free_budget, cur_id);
+        // vecin复用vecin
+        output->attr.opt.reuse_id = SetReuseIdByPriority(vecin_free[group], cur_id);
         vecin_used.insert(output->attr.opt.reuse_id);
       } else if (IsWriteNode(node)) {
-        // vecout复用vecout > vec
-        std::vector<std::list<int32_t> *> free_budget = {&(vecout_free[group]), &(vec_free[group])};
-        output->attr.opt.reuse_id = SetReuseIdByPriority(free_budget, cur_id);
+        // vecout复用vecout
+        output->attr.opt.reuse_id = SetReuseIdByPriority(vecout_free[group], cur_id);
         vecout_used.insert(output->attr.opt.reuse_id);
       } else {
-        // vec复用vec > vecin > vecout
-        std::vector<std::list<int32_t> *> free_budget = {&(vec_free[group]), &(vecout_free[group]),
-                                                         &(vecin_free[group])};
-        output->attr.opt.reuse_id = SetReuseIdByPriority(free_budget, cur_id);
+        // vec复用vec
+        output->attr.opt.reuse_id = SetReuseIdByPriority(vec_free[group], cur_id);
       }
     }
     for (auto &input : node->inputs()) {
@@ -354,11 +340,11 @@ void Scheduler::AssignGroupId() {
       auto group = tensor_attr_to_sch_attr_[&input->attr].group_id;
       auto reuse_id = input->attr.opt.reuse_id;
       if (vecin_used.count(reuse_id)) {
-        vecin_free[group].push_back(reuse_id);
+        vecin_free[group].push(reuse_id);
       } else if (vecout_used.count(reuse_id)) {
-        vecout_free[group].push_back(reuse_id);
+        vecout_free[group].push(reuse_id);
       } else {
-        vec_free[group].push_back(reuse_id);
+        vec_free[group].push(reuse_id);
       }
     }
   }
@@ -634,8 +620,7 @@ Status AutoSchedule::DoAutoSchedule() {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);
     Scheduler scheduler(optimize_graph, axes_group_, tiling_case);
-    GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].",
-                             optimize_graph.GetName().c_str());
+    GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].", optimize_graph.GetName().c_str());
     this->sch_graphs_.emplace_back(optimize_graph);
   }
   return ge::SUCCESS;

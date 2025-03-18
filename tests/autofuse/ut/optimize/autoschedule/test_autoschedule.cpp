@@ -667,8 +667,12 @@ TEST(AutoSchedulerUT, Autoschedule_number_of_node) {
   abs2.x = abs1.y;
   abs2.attr.api.compute_type = ComputeType::kComputeElewise;
 
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = abs2.y;
+  abs3.attr.api.compute_type = ComputeType::kComputeElewise;
+
   ge::ascir_op::Store store("store");
-  store.x = abs2.y;
+  store.x = abs3.y;
   store.attr.api.compute_type = ComputeType::kComputeStore;
 
   ge::ascir_op::Output y("y");
@@ -681,14 +685,16 @@ TEST(AutoSchedulerUT, Autoschedule_number_of_node) {
   Scheduler autoSchedule(graph, axes_group, tiling_case);
   autoSchedule.NodeNumber();
 
-  auto load_result = graph.FindNode(load.GetName().c_str());
+  auto load_result = graph.FindNode(load.GetName().c_str()); // vec in
   EXPECT_EQ(load_result->outputs[0].attr.opt.reuse_id, 0);
-  auto abs0_result = graph.FindNode(abs0.GetName().c_str());
+  auto abs0_result = graph.FindNode(abs0.GetName().c_str()); // vec calc
   EXPECT_EQ(abs0_result->outputs[0].attr.opt.reuse_id, 1);
-  auto abs1_result = graph.FindNode(abs1.GetName().c_str());
-  EXPECT_EQ(abs1_result->outputs[0].attr.opt.reuse_id, 0);
-  auto abs2_result = graph.FindNode(abs2.GetName().c_str());
+  auto abs1_result = graph.FindNode(abs1.GetName().c_str()); // vec calc
+  EXPECT_EQ(abs1_result->outputs[0].attr.opt.reuse_id, 2);
+  auto abs2_result = graph.FindNode(abs2.GetName().c_str()); //vec calc
   EXPECT_EQ(abs2_result->outputs[0].attr.opt.reuse_id, 1);
+  auto abs3_result = graph.FindNode(abs3.GetName().c_str());  // vecout
+  EXPECT_EQ(abs3_result->outputs[0].attr.opt.reuse_id, 3);
 }
 
 TEST(AutoSchedulerUT, Autoschedule_number_of_node_no_reuse_input) {
