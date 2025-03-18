@@ -798,6 +798,7 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
 
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
+REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
 REGISTER_POINTWISE_LOWER(Erf, loop::Erf);
@@ -814,6 +815,7 @@ REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
 REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
 REGISTER_POINTWISE_LOWER(NotEqual, loop::Ne);
 REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
+REGISTER_POINTWISE_LOWER(Pow, loop::Pow);
 REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
 REGISTER_POINTWISE_LOWER(Reciprocal, loop::Reciprocal);
 REGISTER_POINTWISE_LOWER(Relu, loop::Relu);

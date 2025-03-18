@@ -20,8 +20,8 @@
 // Defined at ascir_builtin_ops.cpp:24
 namespace ge {
 REG_OP(Data)
-.REQUIRED_ATTR(index, Int)
-.OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(index, Int)
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Data)
 }
 namespace ge {
@@ -33,11 +33,11 @@ struct Data : public ge::op::Data {
   AscDataIrAttrDef &ir_attr;
   AscOpOutput y;
   inline Data(const char *name, AscGraph &graph) : ge::op::Data(name), attr(AscNodeAttr::Create<AscDataIrAttrDef>(*this)), ir_attr(dynamic_cast<AscDataIrAttrDef&>(*(attr.ir_attr))),
-                                                   y(this, 0) {
+    y(this, 0) {
     graph.AddNode(*this) ;
   }
   inline Data(const char *name) : ge::op::Data(name), attr(AscNodeAttr::Create<AscDataIrAttrDef>(*this)), ir_attr(dynamic_cast<AscDataIrAttrDef&>(*(attr.ir_attr))),
-                                  y(this, 0) {}
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -45,26 +45,15 @@ struct Data : public ge::op::Data {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了跟所有input不一样的sym_T
-      // 此输出如果有多个可能的类型，无法推导
-      GE_ASSERT_EQ(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().size(), 1U);
-      expect_output_dtypes.push_back(*(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().begin()));
-      return SUCCESS;
+      GELOGW("Output ir_index [0] has multi result {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64}, can not infer.");
+      return FAILED;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了跟所有input不一样的sym_T
-    GE_ASSERT_TRUE(0 < expect_output_dtypes.size());
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(expect_output_dtypes[0]));
-    given_dtypes_of_sym_T.insert(expect_output_dtypes[0]);
-    // sym_T只有输出持有时，校验持有sym的输出的dtype一致
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
-
+    static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(expect_output_dtypes[0]) != support_dtypes_of_sym_T.end());
     return SUCCESS;
   };
 };
@@ -74,8 +63,8 @@ struct Data : public ge::op::Data {
 // Defined at ascir_builtin_ops.cpp:27
 namespace ge {
 REG_OP(Scalar)
-.REQUIRED_ATTR(value, String)
-.OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(value, String)
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Scalar)
 }
 namespace ge {
@@ -99,11 +88,11 @@ struct Scalar : public ge::op::Scalar {
   AscScalarIrAttrDef &ir_attr;
   AscOpOutput y;
   inline Scalar(const char *name, AscGraph &graph) : ge::op::Scalar(name), attr(AscNodeAttr::Create<AscScalarIrAttrDef>(*this)), ir_attr(dynamic_cast<AscScalarIrAttrDef&>(*(attr.ir_attr))),
-                                                     y(this, 0) {
+    y(this, 0) {
     graph.AddNode(*this) ;
   }
   inline Scalar(const char *name) : ge::op::Scalar(name), attr(AscNodeAttr::Create<AscScalarIrAttrDef>(*this)), ir_attr(dynamic_cast<AscScalarIrAttrDef&>(*(attr.ir_attr))),
-                                    y(this, 0) {}
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -111,26 +100,15 @@ struct Scalar : public ge::op::Scalar {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了跟所有input不一样的sym_T
-      // 此输出如果有多个可能的类型，无法推导
-      GE_ASSERT_EQ(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().size(), 1U);
-      expect_output_dtypes.push_back(*(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().begin()));
-      return SUCCESS;
+      GELOGW("Output ir_index [0] has multi result {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64}, can not infer.");
+      return FAILED;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了跟所有input不一样的sym_T
-    GE_ASSERT_TRUE(0 < expect_output_dtypes.size());
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(expect_output_dtypes[0]));
-    given_dtypes_of_sym_T.insert(expect_output_dtypes[0]);
-    // sym_T只有输出持有时，校验持有sym的输出的dtype一致
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
-
+    static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(expect_output_dtypes[0]) != support_dtypes_of_sym_T.end());
     return SUCCESS;
   };
 };
@@ -140,8 +118,8 @@ struct Scalar : public ge::op::Scalar {
 // Defined at ascir_builtin_ops.cpp:30
 namespace ge {
 REG_OP(IndexExpr)
-.REQUIRED_ATTR(expr, Int)
-.OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(expr, Int)
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(IndexExpr)
 }
 namespace ge {
@@ -165,11 +143,11 @@ struct IndexExpr : public ge::op::IndexExpr {
   AscIndexExprIrAttrDef &ir_attr;
   AscOpOutput y;
   inline IndexExpr(const char *name, AscGraph &graph) : ge::op::IndexExpr(name), attr(AscNodeAttr::Create<AscIndexExprIrAttrDef>(*this)), ir_attr(dynamic_cast<AscIndexExprIrAttrDef&>(*(attr.ir_attr))),
-                                                        y(this, 0) {
+    y(this, 0) {
     graph.AddNode(*this) ;
   }
   inline IndexExpr(const char *name) : ge::op::IndexExpr(name), attr(AscNodeAttr::Create<AscIndexExprIrAttrDef>(*this)), ir_attr(dynamic_cast<AscIndexExprIrAttrDef&>(*(attr.ir_attr))),
-                                       y(this, 0) {}
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -177,115 +155,27 @@ struct IndexExpr : public ge::op::IndexExpr {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了跟所有input不一样的sym_T
-      // 此输出如果有多个可能的类型，无法推导
-      GE_ASSERT_EQ(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().size(), 1U);
-      expect_output_dtypes.push_back(*(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().begin()));
-      return SUCCESS;
+      GELOGW("Output ir_index [0] has multi result {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64}, can not infer.");
+      return FAILED;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了跟所有input不一样的sym_T
-    GE_ASSERT_TRUE(0 < expect_output_dtypes.size());
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(expect_output_dtypes[0]));
-    given_dtypes_of_sym_T.insert(expect_output_dtypes[0]);
-    // sym_T只有输出持有时，校验持有sym的输出的dtype一致
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
-
+    static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(expect_output_dtypes[0]) != support_dtypes_of_sym_T.end());
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:35
-namespace ge {
-REG_OP(Constant)
-.REQUIRED_ATTR(value, Float)
-.REQUIRED_ATTR(dtype, Int)
-.OUTPUT(y, TensorType::ALL())
-.OP_END_FACTORY_REG_WITHOUT_REGISTER(Constant)
-}
-namespace ge {
-namespace ascir_op {
-struct Constant : public ge::op::Constant {
-  static constexpr const char *Type = "Constant";
-  AscNodeAttr &attr;
-  struct AscConstantIrAttrDef: public AscIrAttrDefBase {
-    ~AscConstantIrAttrDef() override = default;
-    graphStatus GetValue(float&  value) const {
-      auto attr_value = attr_store_.GetAnyValue("value");
-      GE_WARN_ASSERT(attr_value != nullptr);
-      return attr_value->GetValue(value);
-    }
-    graphStatus SetValue(float value) {
-      auto attr_value = attr_store_.GetOrCreateAnyValue("value");
-      ASCIR_ASSERT_NOTNULL(attr_value);
-      return attr_value->SetValue(value);
-    }
-    graphStatus GetDtype(ge::DataType&  dtype) const {
-      auto attr_value = attr_store_.GetAnyValue("dtype");
-      GE_WARN_ASSERT(attr_value != nullptr);
-      return attr_value->GetValue(dtype);
-    }
-    graphStatus SetDtype(ge::DataType dtype) {
-      auto attr_value = attr_store_.GetOrCreateAnyValue("dtype");
-      ASCIR_ASSERT_NOTNULL(attr_value);
-      return attr_value->SetValue(dtype);
-    }
-  };
-  AscConstantIrAttrDef &ir_attr;
-  AscOpOutput y;
-  inline Constant(const char *name, AscGraph &graph) : ge::op::Constant(name), attr(AscNodeAttr::Create<AscConstantIrAttrDef>(*this)), ir_attr(dynamic_cast<AscConstantIrAttrDef&>(*(attr.ir_attr))),
-                                                       y(this, 0) {
-    graph.AddNode(*this) ;
-  }
-  inline Constant(const char *name) : ge::op::Constant(name), attr(AscNodeAttr::Create<AscConstantIrAttrDef>(*this)), ir_attr(dynamic_cast<AscConstantIrAttrDef&>(*(attr.ir_attr))),
-                                      y(this, 0) {}
-  inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
-                                     std::vector<DataType>& expect_output_dtypes) {
-    // 校验入参容器的元素个数是否合法
-    GE_ASSERT_EQ(input_dtypes.size(), 0U);
-    GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
-
-    // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-
-    // 输出外部不指定的时候，生成推导的代码
-    if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了跟所有input不一样的sym_T
-      // 此输出如果有多个可能的类型，无法推导
-      GE_ASSERT_EQ(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().size(), 1U);
-      expect_output_dtypes.push_back(*(support_dtypes_of_sym_T.tensor_type_impl_->GetMutableDateTypeSet().begin()));
-      return SUCCESS;
-    }
-    // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了跟所有input不一样的sym_T
-    GE_ASSERT_TRUE(0 < expect_output_dtypes.size());
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(expect_output_dtypes[0]));
-    given_dtypes_of_sym_T.insert(expect_output_dtypes[0]);
-    // sym_T只有输出持有时，校验持有sym的输出的dtype一致
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
-
-    return SUCCESS;
-  };
-};
-}
-}
-
-// Defined at ascir_builtin_ops.cpp:39
+// Defined at ascir_builtin_ops.cpp:34
 namespace ge {
 REG_OP(Output)
-.REQUIRED_ATTR(index, Int)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(index, Int)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Output)
 }
 namespace ge {
@@ -310,8 +200,8 @@ struct Output : public ge::op::Output {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Output(const char *name) : ge::op::Output(name), attr(AscNodeAttr::Create<AscOutputIrAttrDef>(*this)), ir_attr(dynamic_cast<AscOutputIrAttrDef&>(*(attr.ir_attr))),
-                                    x(this),
-                                    y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -319,37 +209,27 @@ struct Output : public ge::op::Output {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:42
+// Defined at ascir_builtin_ops.cpp:37
 namespace ge {
 REG_OP(Workspace)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Workspace)
 }
 namespace ge {
@@ -360,13 +240,13 @@ struct Workspace : public ge::op::Workspace {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Workspace(const char *name, AscGraph &graph) : ge::op::Workspace(name), attr(AscNodeAttr::Create(*this)),
-                                                        x(this),
-                                                        y(this, 0) {
+    x(this),
+    y(this, 0) {
     graph.AddNode(*this) ;
   }
   inline Workspace(const char *name) : ge::op::Workspace(name), attr(AscNodeAttr::Create(*this)),
-                                       x(this),
-                                       y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -374,38 +254,28 @@ struct Workspace : public ge::op::Workspace {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:45
+// Defined at ascir_builtin_ops.cpp:40
 namespace ge {
 REG_OP(Load)
-.REQUIRED_ATTR(offset, String)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(offset, String)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Load)
 }
 namespace ge {
@@ -430,8 +300,8 @@ struct Load : public ge::op::Load {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Load(const char *name) : ge::op::Load(name), attr(AscNodeAttr::Create<AscLoadIrAttrDef>(*this)), ir_attr(dynamic_cast<AscLoadIrAttrDef&>(*(attr.ir_attr))),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -439,38 +309,28 @@ struct Load : public ge::op::Load {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:48
+// Defined at ascir_builtin_ops.cpp:43
 namespace ge {
 REG_OP(Store)
-.REQUIRED_ATTR(offset, String)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .REQUIRED_ATTR(offset, String)
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Store)
 }
 namespace ge {
@@ -495,8 +355,8 @@ struct Store : public ge::op::Store {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Store(const char *name) : ge::op::Store(name), attr(AscNodeAttr::Create<AscStoreIrAttrDef>(*this)), ir_attr(dynamic_cast<AscStoreIrAttrDef&>(*(attr.ir_attr))),
-                                   x(this),
-                                   y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -504,37 +364,27 @@ struct Store : public ge::op::Store {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:51
+// Defined at ascir_builtin_ops.cpp:46
 namespace ge {
 REG_OP(Broadcast)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Broadcast)
 }
 namespace ge {
@@ -545,8 +395,8 @@ struct Broadcast : public ge::op::Broadcast {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Broadcast(const char *name) : ge::op::Broadcast(name), attr(AscNodeAttr::Create(*this)),
-                                       x(this),
-                                       y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -554,37 +404,27 @@ struct Broadcast : public ge::op::Broadcast {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_UINT8, DT_INT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_UINT8, DT_INT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:53
+// Defined at ascir_builtin_ops.cpp:48
 namespace ge {
 REG_OP(Nop)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Nop)
 }
 namespace ge {
@@ -595,8 +435,8 @@ struct Nop : public ge::op::Nop {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Nop(const char *name) : ge::op::Nop(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -604,37 +444,27 @@ struct Nop : public ge::op::Nop {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:56
+// Defined at ascir_builtin_ops.cpp:51
 namespace ge {
 REG_OP(Cast)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Cast)
 }
 namespace ge {
@@ -645,48 +475,35 @@ struct Cast : public ge::op::Cast {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Cast(const char *name) : ge::op::Cast(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
     GE_ASSERT_EQ(input_dtypes.size(), 1U);
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
-    // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static OrderedTensorTypeList support_dtypes_of_sym_T1 = {DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_BF16, DT_BF16, DT_INT4, DT_UINT8, DT_INT8, DT_INT16, DT_INT16, DT_INT32, DT_INT32, DT_INT32, DT_INT32, DT_INT64, DT_INT64};
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    auto input_0_type_indices = support_dtypes_of_sym_T1.GetDtypeIndexs(input_dtypes[0]);
-    GELOGD("Ir input 0, input dtype %d, found indices %s", input_dtypes[0], ViewMemberToString(input_0_type_indices).c_str());
-    GE_WARN_ASSERT(input_0_type_indices.size() > 0U, "input_0 dtype %d not support by supperted dtype list {DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_BF16, DT_BF16, DT_INT4, DT_UINT8, DT_INT8, DT_INT16, DT_INT16, DT_INT32, DT_INT32, DT_INT32, DT_INT32, DT_INT64, DT_INT64}", input_dtypes[0]);
-    static OrderedTensorTypeList support_dtypes_of_sym_T2 = {DT_FLOAT, DT_FLOAT16, DT_INT64, DT_INT32, DT_INT16, DT_BF16, DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_UINT8, DT_INT4, DT_FLOAT, DT_INT32, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT, DT_FLOAT, DT_INT64, DT_INT16, DT_FLOAT16, DT_INT32, DT_FLOAT};
-    std::vector<size_t> result = input_0_type_indices;
-    std::vector<size_t> temp;
-
+    const static std::map<ge::DataType, std::set<ge::DataType>> results = {
+        {DT_FLOAT, {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64, DT_BF16}},
+        {DT_FLOAT16, {DT_FLOAT, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_INT4}},
+        {DT_INT8, {DT_FLOAT16}},
+        {DT_INT32, {DT_FLOAT, DT_FLOAT16, DT_INT16, DT_INT64}},
+        {DT_UINT8, {DT_FLOAT16}},
+        {DT_INT16, {DT_FLOAT, DT_FLOAT16}},
+        {DT_INT64, {DT_FLOAT, DT_INT32}},
+        {DT_BF16, {DT_FLOAT, DT_INT32}},
+        {DT_INT4, {DT_FLOAT16}}
+    };
+    auto iter = results.find(input_dtypes[0]);
+    GE_WARN_ASSERT(iter != results.end());
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了跟所有input不一样的sym_T2
-      // 根据之前推导的输入的indices交集result来推导输出，输出如果有多个可能的类型，无法推导
-      std::set<ge::DataType> output_0_dtype_infered;
-      for (const auto index : result) {
-        output_0_dtype_infered.insert(support_dtypes_of_sym_T2.GetOrderedDtypes().begin()[index]);
-        GE_WARN_ASSERT(output_0_dtype_infered.size() == 1U);
-      }
-      expect_output_dtypes.push_back(*output_0_dtype_infered.begin());
+      GE_WARN_ASSERT(iter->second.size() == 1U);
+      expect_output_dtypes.push_back(*(iter->second.begin()));
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了跟所有input不一样的sym_T2
-    auto output_0_type_indices = support_dtypes_of_sym_T2.GetDtypeIndexs(expect_output_dtypes[0]);
-    std::set_intersection(result.begin(), result.end(),output_0_type_indices.begin(), output_0_type_indices.end(),std::back_inserter(temp));
-    result.swap(temp);
-    temp.clear();
-    if (result.empty()) {
-      GELOGW("output_0 dtype %ld, indices: %s has no common indices with input indices", expect_output_dtypes[0], ViewMemberToString(output_0_type_indices).c_str());
-      return GRAPH_FAILED;
-    }
+    GE_WARN_ASSERT(iter->second.find(expect_output_dtypes[0]) != iter->second.end());
 
     return SUCCESS;
   };
@@ -694,11 +511,11 @@ struct Cast : public ge::op::Cast {
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:60
+// Defined at ascir_builtin_ops.cpp:55
 namespace ge {
 REG_OP(Abs)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Abs)
 }
 namespace ge {
@@ -709,8 +526,8 @@ struct Abs : public ge::op::Abs {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Abs(const char *name) : ge::op::Abs(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -718,37 +535,27 @@ struct Abs : public ge::op::Abs {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:62
+// Defined at ascir_builtin_ops.cpp:57
 namespace ge {
 REG_OP(Exp)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Exp)
 }
 namespace ge {
@@ -759,8 +566,8 @@ struct Exp : public ge::op::Exp {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Exp(const char *name) : ge::op::Exp(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -768,37 +575,27 @@ struct Exp : public ge::op::Exp {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:64
+// Defined at ascir_builtin_ops.cpp:59
 namespace ge {
 REG_OP(Sqrt)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Sqrt)
 }
 namespace ge {
@@ -809,8 +606,8 @@ struct Sqrt : public ge::op::Sqrt {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Sqrt(const char *name) : ge::op::Sqrt(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -818,37 +615,27 @@ struct Sqrt : public ge::op::Sqrt {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:66
+// Defined at ascir_builtin_ops.cpp:61
 namespace ge {
 REG_OP(Rsqrt)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Rsqrt)
 }
 namespace ge {
@@ -859,8 +646,8 @@ struct Rsqrt : public ge::op::Rsqrt {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Rsqrt(const char *name) : ge::op::Rsqrt(name), attr(AscNodeAttr::Create(*this)),
-                                   x(this),
-                                   y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -868,37 +655,27 @@ struct Rsqrt : public ge::op::Rsqrt {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:68
+// Defined at ascir_builtin_ops.cpp:63
 namespace ge {
 REG_OP(Reciprocal)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Reciprocal)
 }
 namespace ge {
@@ -909,8 +686,8 @@ struct Reciprocal : public ge::op::Reciprocal {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Reciprocal(const char *name) : ge::op::Reciprocal(name), attr(AscNodeAttr::Create(*this)),
-                                        x(this),
-                                        y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -918,37 +695,27 @@ struct Reciprocal : public ge::op::Reciprocal {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:70
+// Defined at ascir_builtin_ops.cpp:65
 namespace ge {
 REG_OP(Erf)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Erf)
 }
 namespace ge {
@@ -959,8 +726,8 @@ struct Erf : public ge::op::Erf {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Erf(const char *name) : ge::op::Erf(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -968,37 +735,27 @@ struct Erf : public ge::op::Erf {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:72
+// Defined at ascir_builtin_ops.cpp:67
 namespace ge {
 REG_OP(Sign)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Sign)
 }
 namespace ge {
@@ -1009,8 +766,8 @@ struct Sign : public ge::op::Sign {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Sign(const char *name) : ge::op::Sign(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1018,37 +775,27 @@ struct Sign : public ge::op::Sign {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:74
+// Defined at ascir_builtin_ops.cpp:69
 namespace ge {
 REG_OP(Tanh)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Tanh)
 }
 namespace ge {
@@ -1059,8 +806,8 @@ struct Tanh : public ge::op::Tanh {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Tanh(const char *name) : ge::op::Tanh(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1068,37 +815,27 @@ struct Tanh : public ge::op::Tanh {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:76
+// Defined at ascir_builtin_ops.cpp:71
 namespace ge {
 REG_OP(Isnan)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Isnan)
 }
 namespace ge {
@@ -1109,8 +846,8 @@ struct Isnan : public ge::op::Isnan {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Isnan(const char *name) : ge::op::Isnan(name), attr(AscNodeAttr::Create(*this)),
-                                   x(this),
-                                   y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1118,37 +855,27 @@ struct Isnan : public ge::op::Isnan {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:78
+// Defined at ascir_builtin_ops.cpp:73
 namespace ge {
 REG_OP(Relu)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Relu)
 }
 namespace ge {
@@ -1159,8 +886,8 @@ struct Relu : public ge::op::Relu {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Relu(const char *name) : ge::op::Relu(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1168,37 +895,27 @@ struct Relu : public ge::op::Relu {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:80
+// Defined at ascir_builtin_ops.cpp:75
 namespace ge {
 REG_OP(Neg)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Neg)
 }
 namespace ge {
@@ -1209,8 +926,8 @@ struct Neg : public ge::op::Neg {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Neg(const char *name) : ge::op::Neg(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1218,37 +935,27 @@ struct Neg : public ge::op::Neg {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:82
+// Defined at ascir_builtin_ops.cpp:77
 namespace ge {
 REG_OP(LogicalNot)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(LogicalNot)
 }
 namespace ge {
@@ -1259,8 +966,8 @@ struct LogicalNot : public ge::op::LogicalNot {
   AscOpInput<0> x;
   AscOpOutput y;
   inline LogicalNot(const char *name) : ge::op::LogicalNot(name), attr(AscNodeAttr::Create(*this)),
-                                        x(this),
-                                        y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1268,37 +975,27 @@ struct LogicalNot : public ge::op::LogicalNot {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:85
+// Defined at ascir_builtin_ops.cpp:80
 namespace ge {
 REG_OP(Max)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Max)
 }
 namespace ge {
@@ -1309,8 +1006,8 @@ struct Max : public ge::op::Max {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Max(const char *name) : ge::op::Max(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1318,37 +1015,27 @@ struct Max : public ge::op::Max {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:87
+// Defined at ascir_builtin_ops.cpp:82
 namespace ge {
 REG_OP(Sum)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Sum)
 }
 namespace ge {
@@ -1359,8 +1046,8 @@ struct Sum : public ge::op::Sum {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Sum(const char *name) : ge::op::Sum(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1368,37 +1055,27 @@ struct Sum : public ge::op::Sum {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:89
+// Defined at ascir_builtin_ops.cpp:84
 namespace ge {
 REG_OP(Min)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Min)
 }
 namespace ge {
@@ -1409,8 +1086,8 @@ struct Min : public ge::op::Min {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Min(const char *name) : ge::op::Min(name), attr(AscNodeAttr::Create(*this)),
-                                 x(this),
-                                 y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1418,37 +1095,27 @@ struct Min : public ge::op::Min {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:91
+// Defined at ascir_builtin_ops.cpp:86
 namespace ge {
 REG_OP(Mean)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Mean)
 }
 namespace ge {
@@ -1459,8 +1126,8 @@ struct Mean : public ge::op::Mean {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Mean(const char *name) : ge::op::Mean(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1468,37 +1135,27 @@ struct Mean : public ge::op::Mean {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:93
+// Defined at ascir_builtin_ops.cpp:88
 namespace ge {
 REG_OP(Prod)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Prod)
 }
 namespace ge {
@@ -1509,8 +1166,8 @@ struct Prod : public ge::op::Prod {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Prod(const char *name) : ge::op::Prod(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1518,37 +1175,27 @@ struct Prod : public ge::op::Prod {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:95
+// Defined at ascir_builtin_ops.cpp:90
 namespace ge {
 REG_OP(Sigmoid)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Sigmoid)
 }
 namespace ge {
@@ -1559,8 +1206,8 @@ struct Sigmoid : public ge::op::Sigmoid {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Sigmoid(const char *name) : ge::op::Sigmoid(name), attr(AscNodeAttr::Create(*this)),
-                                     x(this),
-                                     y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1568,38 +1215,28 @@ struct Sigmoid : public ge::op::Sigmoid {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:98
+// Defined at ascir_builtin_ops.cpp:93
 namespace ge {
 REG_OP(Add)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Add)
 }
 namespace ge {
@@ -1611,9 +1248,9 @@ struct Add : public ge::op::Add {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Add(const char *name) : ge::op::Add(name), attr(AscNodeAttr::Create(*this)),
-                                 x1(this),
-                                 x2(this),
-                                 y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1621,42 +1258,29 @@ struct Add : public ge::op::Add {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:100
+// Defined at ascir_builtin_ops.cpp:95
 namespace ge {
 REG_OP(Sub)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Sub)
 }
 namespace ge {
@@ -1668,9 +1292,9 @@ struct Sub : public ge::op::Sub {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Sub(const char *name) : ge::op::Sub(name), attr(AscNodeAttr::Create(*this)),
-                                 x1(this),
-                                 x2(this),
-                                 y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1678,42 +1302,29 @@ struct Sub : public ge::op::Sub {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:102
+// Defined at ascir_builtin_ops.cpp:97
 namespace ge {
 REG_OP(Div)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Div)
 }
 namespace ge {
@@ -1725,9 +1336,9 @@ struct Div : public ge::op::Div {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Div(const char *name) : ge::op::Div(name), attr(AscNodeAttr::Create(*this)),
-                                 x1(this),
-                                 x2(this),
-                                 y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1735,42 +1346,29 @@ struct Div : public ge::op::Div {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:104
+// Defined at ascir_builtin_ops.cpp:99
 namespace ge {
 REG_OP(Mul)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Mul)
 }
 namespace ge {
@@ -1782,9 +1380,9 @@ struct Mul : public ge::op::Mul {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Mul(const char *name) : ge::op::Mul(name), attr(AscNodeAttr::Create(*this)),
-                                 x1(this),
-                                 x2(this),
-                                 y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1792,42 +1390,29 @@ struct Mul : public ge::op::Mul {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:106
+// Defined at ascir_builtin_ops.cpp:101
 namespace ge {
 REG_OP(Minimum)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Minimum)
 }
 namespace ge {
@@ -1839,9 +1424,9 @@ struct Minimum : public ge::op::Minimum {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Minimum(const char *name) : ge::op::Minimum(name), attr(AscNodeAttr::Create(*this)),
-                                     x1(this),
-                                     x2(this),
-                                     y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1849,42 +1434,29 @@ struct Minimum : public ge::op::Minimum {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:108
+// Defined at ascir_builtin_ops.cpp:103
 namespace ge {
 REG_OP(Maximum)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Maximum)
 }
 namespace ge {
@@ -1896,9 +1468,9 @@ struct Maximum : public ge::op::Maximum {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Maximum(const char *name) : ge::op::Maximum(name), attr(AscNodeAttr::Create(*this)),
-                                     x1(this),
-                                     x2(this),
-                                     y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1906,42 +1478,29 @@ struct Maximum : public ge::op::Maximum {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:110
+// Defined at ascir_builtin_ops.cpp:105
 namespace ge {
 REG_OP(TrueDiv)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(TrueDiv)
 }
 namespace ge {
@@ -1953,9 +1512,9 @@ struct TrueDiv : public ge::op::TrueDiv {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline TrueDiv(const char *name) : ge::op::TrueDiv(name), attr(AscNodeAttr::Create(*this)),
-                                     x1(this),
-                                     x2(this),
-                                     y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -1963,42 +1522,29 @@ struct TrueDiv : public ge::op::TrueDiv {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:112
+// Defined at ascir_builtin_ops.cpp:107
 namespace ge {
 REG_OP(LogicalOr)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(LogicalOr)
 }
 namespace ge {
@@ -2010,9 +1556,9 @@ struct LogicalOr : public ge::op::LogicalOr {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline LogicalOr(const char *name) : ge::op::LogicalOr(name), attr(AscNodeAttr::Create(*this)),
-                                       x1(this),
-                                       x2(this),
-                                       y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2020,42 +1566,29 @@ struct LogicalOr : public ge::op::LogicalOr {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
 }
 }
 
-// Defined at ascir_builtin_ops.cpp:114
+// Defined at ascir_builtin_ops.cpp:109
 namespace ge {
 REG_OP(LogicalAnd)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(LogicalAnd)
 }
 namespace ge {
@@ -2067,9 +1600,9 @@ struct LogicalAnd : public ge::op::LogicalAnd {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline LogicalAnd(const char *name) : ge::op::LogicalAnd(name), attr(AscNodeAttr::Create(*this)),
-                                        x1(this),
-                                        x2(this),
-                                        y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2077,30 +1610,109 @@ struct LogicalAnd : public ge::op::LogicalAnd {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
+    return SUCCESS;
+  };
+};
+}
+}
 
+// Defined at ascir_builtin_ops.cpp:111
+namespace ge {
+REG_OP(Pow)
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+.OP_END_FACTORY_REG_WITHOUT_REGISTER(Pow)
+}
+namespace ge {
+namespace ascir_op {
+struct Pow : public ge::op::Pow {
+  static constexpr const char *Type = "Pow";
+  AscNodeAttr &attr;
+  AscOpInput<0> x1;
+  AscOpInput<1> x2;
+  AscOpOutput y;
+  inline Pow(const char *name) : ge::op::Pow(name), attr(AscNodeAttr::Create(*this)),
+    x1(this),
+    x2(this),
+    y(this, 0) {}
+  inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
+                                     std::vector<DataType>& expect_output_dtypes) {
+    // 校验入参容器的元素个数是否合法
+    GE_ASSERT_EQ(input_dtypes.size(), 2U);
+    GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
+
+    // 校验同sym的输入的dtype是否在注册范围内并且一致
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
+
+    // 输出外部不指定的时候，生成推导的代码
+    if (expect_output_dtypes.empty()) {
+      expect_output_dtypes.push_back(input_dtypes[0]);
+      return SUCCESS;
+    }
+    // 输出外部指定，生成校验的代码
+    GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
+    return SUCCESS;
+  };
+};
+}
+}
+
+// Defined at ascir_builtin_ops.cpp:114
+namespace ge {
+REG_OP(ClipByValue)
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .INPUT(x3, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
+.OP_END_FACTORY_REG_WITHOUT_REGISTER(ClipByValue)
+}
+namespace ge {
+namespace ascir_op {
+struct ClipByValue : public ge::op::ClipByValue {
+  static constexpr const char *Type = "ClipByValue";
+  AscNodeAttr &attr;
+  AscOpInput<0> x1;
+  AscOpInput<1> x2;
+  AscOpInput<2> x3;
+  AscOpOutput y;
+  inline ClipByValue(const char *name) : ge::op::ClipByValue(name), attr(AscNodeAttr::Create(*this)),
+    x1(this),
+    x2(this),
+    x3(this),
+    y(this, 0) {}
+  inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
+                                     std::vector<DataType>& expect_output_dtypes) {
+    // 校验入参容器的元素个数是否合法
+    GE_ASSERT_EQ(input_dtypes.size(), 3U);
+    GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
+
+    // 校验同sym的输入的dtype是否在注册范围内并且一致
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    GE_WARN_ASSERT(input_dtypes[1] == input_dtypes[2]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
+
+    // 输出外部不指定的时候，生成推导的代码
+    if (expect_output_dtypes.empty()) {
+      expect_output_dtypes.push_back(input_dtypes[0]);
+      return SUCCESS;
+    }
+    // 输出外部指定，生成校验的代码
+    GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
     return SUCCESS;
   };
 };
@@ -2110,9 +1722,9 @@ struct LogicalAnd : public ge::op::LogicalAnd {
 // Defined at ascir_builtin_ops.cpp:117
 namespace ge {
 REG_OP(Ge)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Ge)
 }
 namespace ge {
@@ -2124,9 +1736,9 @@ struct Ge : public ge::op::Ge {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Ge(const char *name) : ge::op::Ge(name), attr(AscNodeAttr::Create(*this)),
-                                x1(this),
-                                x2(this),
-                                y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2134,30 +1746,17 @@ struct Ge : public ge::op::Ge {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2167,9 +1766,9 @@ struct Ge : public ge::op::Ge {
 // Defined at ascir_builtin_ops.cpp:119
 namespace ge {
 REG_OP(Eq)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Eq)
 }
 namespace ge {
@@ -2181,9 +1780,9 @@ struct Eq : public ge::op::Eq {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Eq(const char *name) : ge::op::Eq(name), attr(AscNodeAttr::Create(*this)),
-                                x1(this),
-                                x2(this),
-                                y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2191,30 +1790,17 @@ struct Eq : public ge::op::Eq {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2224,9 +1810,9 @@ struct Eq : public ge::op::Eq {
 // Defined at ascir_builtin_ops.cpp:121
 namespace ge {
 REG_OP(Ne)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Ne)
 }
 namespace ge {
@@ -2238,9 +1824,9 @@ struct Ne : public ge::op::Ne {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Ne(const char *name) : ge::op::Ne(name), attr(AscNodeAttr::Create(*this)),
-                                x1(this),
-                                x2(this),
-                                y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2248,30 +1834,17 @@ struct Ne : public ge::op::Ne {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2281,9 +1854,9 @@ struct Ne : public ge::op::Ne {
 // Defined at ascir_builtin_ops.cpp:123
 namespace ge {
 REG_OP(Gt)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Gt)
 }
 namespace ge {
@@ -2295,9 +1868,9 @@ struct Gt : public ge::op::Gt {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Gt(const char *name) : ge::op::Gt(name), attr(AscNodeAttr::Create(*this)),
-                                x1(this),
-                                x2(this),
-                                y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2305,30 +1878,17 @@ struct Gt : public ge::op::Gt {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2338,9 +1898,9 @@ struct Gt : public ge::op::Gt {
 // Defined at ascir_builtin_ops.cpp:125
 namespace ge {
 REG_OP(Le)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Le)
 }
 namespace ge {
@@ -2352,9 +1912,9 @@ struct Le : public ge::op::Le {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Le(const char *name) : ge::op::Le(name), attr(AscNodeAttr::Create(*this)),
-                                x1(this),
-                                x2(this),
-                                y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2362,30 +1922,17 @@ struct Le : public ge::op::Le {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2395,8 +1942,8 @@ struct Le : public ge::op::Le {
 // Defined at ascir_builtin_ops.cpp:128
 namespace ge {
 REG_OP(Muls)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Muls)
 }
 namespace ge {
@@ -2407,8 +1954,8 @@ struct Muls : public ge::op::Muls {
   AscOpInput<0> x;
   AscOpOutput y;
   inline Muls(const char *name) : ge::op::Muls(name), attr(AscNodeAttr::Create(*this)),
-                                  x(this),
-                                  y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2422,7 +1969,6 @@ struct Muls : public ge::op::Muls {
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-
     return SUCCESS;
   };
 };
@@ -2432,8 +1978,8 @@ struct Muls : public ge::op::Muls {
 // Defined at ascir_builtin_ops.cpp:130
 namespace ge {
 REG_OP(Concat)
-.DYNAMIC_INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .DYNAMIC_INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Concat)
 }
 namespace ge {
@@ -2444,8 +1990,8 @@ struct Concat : public ge::op::Concat {
   AscOpDynamicInput<0> x;
   AscOpOutput y;
   inline Concat(const char *name) : ge::op::Concat(name), attr(AscNodeAttr::Create(*this)),
-                                    x(this),
-                                    y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2453,26 +1999,16 @@ struct Concat : public ge::op::Concat {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2482,10 +2018,10 @@ struct Concat : public ge::op::Concat {
 // Defined at ascir_builtin_ops.cpp:133
 namespace ge {
 REG_OP(Select)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.INPUT(x3, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .INPUT(x3, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Select)
 }
 namespace ge {
@@ -2498,10 +2034,10 @@ struct Select : public ge::op::Select {
   AscOpInput<2> x3;
   AscOpOutput y;
   inline Select(const char *name) : ge::op::Select(name), attr(AscNodeAttr::Create(*this)),
-                                    x1(this),
-                                    x2(this),
-                                    x3(this),
-                                    y(this, 0) {}
+    x1(this),
+    x2(this),
+    x3(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2509,34 +2045,18 @@ struct Select : public ge::op::Select {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    GE_ASSERT_TRUE(2 < input_dtypes.size());
-    // 输入2的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[2]));
-    given_dtypes_of_sym_T.insert(input_dtypes[2]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    GE_WARN_ASSERT(input_dtypes[1] == input_dtypes[2]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2546,10 +2066,10 @@ struct Select : public ge::op::Select {
 // Defined at ascir_builtin_ops.cpp:135
 namespace ge {
 REG_OP(Where)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.INPUT(x3, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .INPUT(x3, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Where)
 }
 namespace ge {
@@ -2562,10 +2082,10 @@ struct Where : public ge::op::Where {
   AscOpInput<2> x3;
   AscOpOutput y;
   inline Where(const char *name) : ge::op::Where(name), attr(AscNodeAttr::Create(*this)),
-                                   x1(this),
-                                   x2(this),
-                                   x3(this),
-                                   y(this, 0) {}
+    x1(this),
+    x2(this),
+    x3(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2573,34 +2093,18 @@ struct Where : public ge::op::Where {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    GE_ASSERT_TRUE(1 < input_dtypes.size());
-    // 输入1的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[1]));
-    given_dtypes_of_sym_T.insert(input_dtypes[1]);
-    GE_ASSERT_TRUE(2 < input_dtypes.size());
-    // 输入2的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[2]));
-    given_dtypes_of_sym_T.insert(input_dtypes[2]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    GE_WARN_ASSERT(input_dtypes[1] == input_dtypes[2]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT32, DT_INT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2610,8 +2114,8 @@ struct Where : public ge::op::Where {
 // Defined at ascir_builtin_ops.cpp:137
 namespace ge {
 REG_OP(ZerosLike)
-.INPUT(x, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(ZerosLike)
 }
 namespace ge {
@@ -2622,8 +2126,8 @@ struct ZerosLike : public ge::op::ZerosLike {
   AscOpInput<0> x;
   AscOpOutput y;
   inline ZerosLike(const char *name) : ge::op::ZerosLike(name), attr(AscNodeAttr::Create(*this)),
-                                       x(this),
-                                       y(this, 0) {}
+    x(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2631,26 +2135,16 @@ struct ZerosLike : public ge::op::ZerosLike {
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    static TensorType support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
-    std::set<ge::DataType> given_dtypes_of_sym_T;
-    GE_ASSERT_TRUE(0 < input_dtypes.size());
-    // 输入0的dtype要在注册的范围内
-    GE_WARN_ASSERT(support_dtypes_of_sym_T.tensor_type_impl_->IsDataTypeInRange(input_dtypes[0]));
-    given_dtypes_of_sym_T.insert(input_dtypes[0]);
-    // 共sym_T的输入dytpe唯一
-    GE_WARN_ASSERT(given_dtypes_of_sym_T.size() == 1U);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
     if (expect_output_dtypes.empty()) {
-      // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype作为输出的dtype
       expect_output_dtypes.push_back(input_dtypes[0]);
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-    GE_ASSERT_EQ(expect_output_dtypes.size(), 1U);
-    // 走到这里说明out_0使用了input的sym T, 因为前面校验过共sym的输入dtypes是一样的，所以我们用此sym的第一个输入ir的dtype跟out的dtype比对
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
-
     return SUCCESS;
   };
 };
@@ -2660,9 +2154,9 @@ struct ZerosLike : public ge::op::ZerosLike {
 // Defined at ascir_builtin_ops.cpp:141
 namespace ge {
 REG_OP(Dropout)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(Dropout)
 }
 namespace ge {
@@ -2674,9 +2168,9 @@ struct Dropout : public ge::op::Dropout {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline Dropout(const char *name) : ge::op::Dropout(name), attr(AscNodeAttr::Create(*this)),
-                                     x1(this),
-                                     x2(this),
-                                     y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2690,7 +2184,6 @@ struct Dropout : public ge::op::Dropout {
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-
     return SUCCESS;
   };
 };
@@ -2700,12 +2193,12 @@ struct Dropout : public ge::op::Dropout {
 // Defined at ascir_builtin_ops.cpp:143
 namespace ge {
 REG_OP(FlashSoftmax)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.INPUT(x3, TensorType::ALL())
-.OUTPUT(y1, TensorType::ALL())
-.OUTPUT(y2, TensorType::ALL())
-.OUTPUT(y3, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .INPUT(x3, TensorType::ALL())
+    .OUTPUT(y1, TensorType::ALL())
+    .OUTPUT(y2, TensorType::ALL())
+    .OUTPUT(y3, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(FlashSoftmax)
 }
 namespace ge {
@@ -2720,12 +2213,12 @@ struct FlashSoftmax : public ge::op::FlashSoftmax {
   AscOpOutput y2;
   AscOpOutput y3;
   inline FlashSoftmax(const char *name) : ge::op::FlashSoftmax(name), attr(AscNodeAttr::Create(*this)),
-                                          x1(this),
-                                          x2(this),
-                                          x3(this),
-                                          y1(this, 0),
-                                          y2(this, 1),
-                                          y3(this, 2) {}
+    x1(this),
+    x2(this),
+    x3(this),
+    y1(this, 0),
+    y2(this, 1),
+    y3(this, 2) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2739,7 +2232,6 @@ struct FlashSoftmax : public ge::op::FlashSoftmax {
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-
     return SUCCESS;
   };
 };
@@ -2749,7 +2241,7 @@ struct FlashSoftmax : public ge::op::FlashSoftmax {
 // Defined at ascir_builtin_ops.cpp:147
 namespace ge {
 REG_OP(TbufData)
-.OUTPUT(y, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(TbufData)
 }
 namespace ge {
@@ -2759,11 +2251,11 @@ struct TbufData : public ge::op::TbufData {
   AscNodeAttr &attr;
   AscOpOutput y;
   inline TbufData(const char *name, AscGraph &graph) : ge::op::TbufData(name), attr(AscNodeAttr::Create(*this)),
-                                                       y(this, 0) {
+    y(this, 0) {
     graph.AddNode(*this) ;
   }
   inline TbufData(const char *name) : ge::op::TbufData(name), attr(AscNodeAttr::Create(*this)),
-                                      y(this, 0) {}
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2777,7 +2269,6 @@ struct TbufData : public ge::op::TbufData {
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-
     return SUCCESS;
   };
 };
@@ -2787,9 +2278,9 @@ struct TbufData : public ge::op::TbufData {
 // Defined at ascir_builtin_ops.cpp:149
 namespace ge {
 REG_OP(MatMul)
-.INPUT(x1, TensorType::ALL())
-.INPUT(x2, TensorType::ALL())
-.OUTPUT(y, TensorType::ALL())
+    .INPUT(x1, TensorType::ALL())
+    .INPUT(x2, TensorType::ALL())
+    .OUTPUT(y, TensorType::ALL())
 .OP_END_FACTORY_REG_WITHOUT_REGISTER(MatMul)
 }
 namespace ge {
@@ -2801,9 +2292,9 @@ struct MatMul : public ge::op::MatMul {
   AscOpInput<1> x2;
   AscOpOutput y;
   inline MatMul(const char *name) : ge::op::MatMul(name), attr(AscNodeAttr::Create(*this)),
-                                    x1(this),
-                                    x2(this),
-                                    y(this, 0) {}
+    x1(this),
+    x2(this),
+    y(this, 0) {}
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
@@ -2817,7 +2308,6 @@ struct MatMul : public ge::op::MatMul {
       return SUCCESS;
     }
     // 输出外部指定，生成校验的代码
-
     return SUCCESS;
   };
 };
@@ -3147,121 +2637,6 @@ inline AscOpOutput  IndexExpr(const char *name, ge::AscGraph &graph, ge::DataTyp
 }
 inline AscOpOutput ContiguousIndexExpr(const char *name, ge::AscGraph &graph, ge::DataType dt, const std::vector<ge::Axis> &axes) {
   const auto &op_ptr = std::make_shared<ge::ascir_op::IndexExpr>(name, graph);
-  auto &op = *op_ptr;
-  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  desc->SetExtAttr(RELATED_OP, op_ptr);
-
-  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
-
-  op.y.dtype = dt;
-  op.y.SetContiguousView(axes);
-
-  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
-  THROW(PadOutputViewToSched(op.y));
-  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
-
-  return op.y;
-}
-inline AscOpOutput Constant(const char* name, ge::AscGraph &graph, const float &value, const ge::DataType &dtype) {
-  const auto &op_ptr = std::make_shared<ge::ascir_op::Constant>(name, graph);
-  auto &op = *op_ptr;
-  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  desc->SetExtAttr(RELATED_OP, op_ptr);
-
-  op.ir_attr.SetValue(value);
-  op.ir_attr.SetDtype(dtype);
-
-  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
-
-  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
-  THROW(PadOutputViewToSched(op.y));
-  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
-
-  return op.y;
-}
-inline AscOpOutput  Constant(const char *name, ge::AscGraph &graph, ge::DataType dt, const std::vector<ge::AxisId> &axis_ids, const std::vector<ge::Expression> &repeats, const std::vector<ge::Expression> &strides, const float &value, const ge::DataType &dtype) {
-  const auto &op_ptr = std::make_shared<ge::ascir_op::Constant>(name, graph);
-  auto &op = *op_ptr;
-  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  desc->SetExtAttr(RELATED_OP, op_ptr);
-
-  op.ir_attr.SetValue(value);
-  op.ir_attr.SetDtype(dtype);
-
-  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
-
-  op.y.dtype = dt;
-  *op.y.axis = axis_ids;
-  *op.y.repeats = repeats;
-  *op.y.strides = strides;
-
-  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
-  THROW(PadOutputViewToSched(op.y));
-  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
-
-  return op.y;
-}
-inline AscOpOutput ContiguousConstant(const char *name, ge::AscGraph &graph, ge::DataType dt, const std::vector<ge::Axis> &axes, const float &value, const ge::DataType &dtype) {
-  const auto &op_ptr = std::make_shared<ge::ascir_op::Constant>(name, graph);
-  auto &op = *op_ptr;
-  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  desc->SetExtAttr(RELATED_OP, op_ptr);
-
-  op.ir_attr.SetValue(value);
-  op.ir_attr.SetDtype(dtype);
-
-  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
-
-  op.y.dtype = dt;
-  op.y.SetContiguousView(axes);
-
-  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
-  THROW(PadOutputViewToSched(op.y));
-  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
-
-  return op.y;
-}
-inline AscOpOutput Constant(const char* name, ge::AscGraph &graph) {
-  const auto &op_ptr = std::make_shared<ge::ascir_op::Constant>(name, graph);
-  auto &op = *op_ptr;
-  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  desc->SetExtAttr(RELATED_OP, op_ptr);
-
-  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
-
-  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
-  THROW(PadOutputViewToSched(op.y));
-  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
-
-  return op.y;
-}
-inline AscOpOutput  Constant(const char *name, ge::AscGraph &graph, ge::DataType dt, const std::vector<ge::AxisId> &axis_ids, const std::vector<ge::Expression> &repeats, const std::vector<ge::Expression> &strides) {
-  const auto &op_ptr = std::make_shared<ge::ascir_op::Constant>(name, graph);
-  auto &op = *op_ptr;
-  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-  desc->SetExtAttr(RELATED_OP, op_ptr);
-
-  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
-
-  op.y.dtype = dt;
-  *op.y.axis = axis_ids;
-  *op.y.repeats = repeats;
-  *op.y.strides = strides;
-
-  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
-  THROW(PadOutputViewToSched(op.y));
-  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
-
-  return op.y;
-}
-inline AscOpOutput ContiguousConstant(const char *name, ge::AscGraph &graph, ge::DataType dt, const std::vector<ge::Axis> &axes) {
-  const auto &op_ptr = std::make_shared<ge::ascir_op::Constant>(name, graph);
   auto &op = *op_ptr;
   const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   desc->SetExtAttr(RELATED_OP, op_ptr);
@@ -3976,6 +3351,43 @@ inline AscOpOutput LogicalAnd(const char* name, const ge::AscOpOutput &x1_in, co
 
   return op.y;
 }
+inline AscOpOutput Pow(const char* name, const ge::AscOpOutput &x1_in, const ge::AscOpOutput &x2_in) {
+  const auto &op_ptr = std::make_shared<ge::ascir_op::Pow>(name);
+  auto &op = *op_ptr;
+  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  desc->SetExtAttr(RELATED_OP, op_ptr);
+
+  op.x1 = x1_in;
+  op.x2 = x2_in;
+
+  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
+  SET_SCHED_AXIS_IF_IN_CONTEXT();
+
+  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
+  THROW(PadOutputViewToSched(op.y));
+  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
+
+  return op.y;
+}
+inline AscOpOutput ClipByValue(const char* name, const ge::AscOpOutput &x1_in, const ge::AscOpOutput &x2_in, const ge::AscOpOutput &x3_in) {
+  const auto &op_ptr = std::make_shared<ge::ascir_op::ClipByValue>(name);
+  auto &op = *op_ptr;
+  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  desc->SetExtAttr(RELATED_OP, op_ptr);
+
+  op.x1 = x1_in;
+  op.x2 = x2_in;
+  op.x3 = x3_in;
+
+  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
+  SET_SCHED_AXIS_IF_IN_CONTEXT();
+
+  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
+  THROW(PadOutputViewToSched(op.y));
+  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
+
+  return op.y;
+}
 inline AscOpOutput Ge(const char* name, const ge::AscOpOutput &x1_in, const ge::AscOpOutput &x2_in) {
   const auto &op_ptr = std::make_shared<ge::ascir_op::Ge>(name);
   auto &op = *op_ptr;
@@ -4086,6 +3498,22 @@ inline AscOpOutput Muls(const char* name, const ge::AscOpOutput &x_in) {
     const auto &[axes, repeats, strides] = AxisUtils::UpdateViewIfCrossLoop(trans_infos, y_in_api_sched_axis, op.attr.sched.axis, std::move(x_tmp)).second;
     std::tie(*op.y.axis, *op.y.repeats, *op.y.strides) = std::make_tuple(axes, repeats, strides);
   }
+
+  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
+  THROW(PadOutputViewToSched(op.y));
+  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
+
+  return op.y;
+}
+inline AscOpOutput Concat(const char* name) {
+  const auto &op_ptr = std::make_shared<ge::ascir_op::Concat>(name);
+  auto &op = *op_ptr;
+  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  desc->SetExtAttr(RELATED_OP, op_ptr);
+
+
+  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
+  SET_SCHED_AXIS_IF_IN_CONTEXT();
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -4275,4 +3703,3 @@ inline AscOpOutput MatMul(const char* name, const ge::AscOpOutput &x1_in, const 
 }
 
 #endif  // ASCIR_OPS_ASCIR_OPS_H_
-

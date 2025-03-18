@@ -1039,8 +1039,10 @@ TEST_F_LOWER_INST2(Maximum, Maximum)
 TEST_F_LOWER_INST2(Minimum, Minimum)
 TEST_F_LOWER_INST2(Mul, Mul)
 TEST_F_LOWER_INST2(Ne, NotEqual)
+TEST_F_LOWER_INST2(Pow, Pow)
 TEST_F_LOWER_INST2(Sub, Sub)
 TEST_F_LOWER_INST2(TrueDiv, RealDiv)
 
 TEST_F_LOWER_INST3(Where, Select)
+TEST_F_LOWER_INST3(ClipByValue, ClipByValue)
 }  // namespace ge
