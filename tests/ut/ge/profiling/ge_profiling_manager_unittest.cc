@@ -535,6 +535,10 @@ TEST_F(UtestGeProfilingManager, ProfOpDetailProfiling_Ok) {
   ProfilingManager::Instance().RecordLoadedModelId(2005U);
   Status ret = ProfilingManager::Instance().ProfStartProfiling(module, config_para, 1);
   EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_TRUE(ProfilingProperties::Instance().IsOpDetailProfiling());
+  ret = ProfilingManager::Instance().ProfStopProfiling(module, config_para);
+  EXPECT_EQ(ret, ge::SUCCESS);
+  EXPECT_FALSE(ProfilingProperties::Instance().IsOpDetailProfiling());
 }
 
 TEST_F(UtestGeProfilingManager, StopTaskEventProfiling_Ok) {
