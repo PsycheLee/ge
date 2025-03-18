@@ -214,7 +214,7 @@ class PhysicalMemoryAllocator {
 
  private:
   void FreePhysicalPage(PhysicalMemoryInfo &physical_memory);
-  Status MallocPhysicalPage(const std::string &purpose, size_t &pa_index, void *const va, bool reuse);
+  Status MallocPhysicalPage(const std::string &purpose, size_t &pa_index, const void *const va, bool reuse);
  private:
   uint32_t device_id_;
   rtMemType_t memory_type_;

@@ -389,21 +389,21 @@ class VarManager {
     return IsGeUseExtendSizeMemory(false) && IsGeUseExtendSizeMemory(true);
   }
 
-  static size_t IsVariableUse1gHugePageOnly() {
+  static bool IsVariableUse1gHugePageOnly() {
     std::string use_1g_huge_page = "0";
     (void)GetThreadLocalContext().GetOption(ge::OPTION_VARIABLE_USE_1G_HUGE_PAGE, use_1g_huge_page);
     GELOGI("option ge.variableUse1gHugePage is %s.", use_1g_huge_page.c_str());
     return (use_1g_huge_page == "1");
   }
 
-  static size_t IsVariableUse1gHugePageFirst() {
+  static bool IsVariableUse1gHugePageFirst() {
     std::string use_1g_huge_page = "0";
     (void)GetThreadLocalContext().GetOption(ge::OPTION_VARIABLE_USE_1G_HUGE_PAGE, use_1g_huge_page);
     GELOGI("option ge.variableUse1gHugePage is %s.", use_1g_huge_page.c_str());
     return (use_1g_huge_page == "2");
   }
 
-  static size_t IsVariableUse1gHugePage() {
+  static bool IsVariableUse1gHugePage() {
     return IsVariableUse1gHugePageOnly() || IsVariableUse1gHugePageFirst();
   }
 

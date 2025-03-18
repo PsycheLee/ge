@@ -676,7 +676,7 @@ ge::Status GlobalProfilingWrapper::ReportLogicStreamInfo(
 ge::Status GlobalProfilingWrapper::ReportStaticOpMemInfo(const ge::ComputeGraphPtr &graph, const ge::OpDescPtr &op_desc,
                                                          const uint64_t mem_size, const uint64_t life_start,
                                                          const uint64_t life_end) {
-  const uint32_t aging = 0U;
+  constexpr uint32_t aging = 0U;
   MsprofAdditionalInfo info{};
   static_assert(sizeof(MsprofStaticOpMem) <= MSPROF_ADDTIONAL_INFO_DATA_LENGTH,
                 "size of MsprofStaticOpMem is bigger than MSPROF_ADDTIONAL_INFO_DATA_LENGTH");

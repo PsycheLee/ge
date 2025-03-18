@@ -1066,7 +1066,7 @@ void PhysicalMemoryAllocator::FreePhysicalPage(PhysicalMemoryInfo &physical_memo
   }
 }
 
-Status PhysicalMemoryAllocator::MallocPhysicalPage(const std::string &purpose, size_t &pa_index, void *const va,
+Status PhysicalMemoryAllocator::MallocPhysicalPage(const std::string &purpose, size_t &pa_index, const void *const va,
                                                    bool reuse) {
   PhysicalMemoryInfo malloc_physical_memory;
   pa_index = physical_memorys_.size();
