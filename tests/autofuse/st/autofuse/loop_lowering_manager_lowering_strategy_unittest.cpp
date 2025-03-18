@@ -1085,6 +1085,27 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
+TEST_F(LoopGraphLoweringStrategyUT, DropLowerResultForScalarGraph) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Abs(Abs_0, [tmp0])
+tmp2 = ge.NetOutput(NetOutput, [tmp1])
+)");
+}
+
 TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);

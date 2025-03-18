@@ -221,6 +221,8 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   std::string graph_name = loop::BufferName(anchor) + "_graph";
   auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
   GE_WARN_ASSERT(asc_graph != nullptr, "Realize AscendC IR graph for kernel box %s failed", kernel_box.Name().c_str());
+  GE_WARN_ASSERT(!asc_graph->IsScalarGraph(), "Unsupported scalar AscendC IR graph for kernel box %s",
+                 kernel_box.Name().c_str());
   origin_inputs = asc_graph->GetInputs();
   GELOGI("Realize AscendC IR graph %s for kernel box %s", graph_name.c_str(), kernel_box.DebugString().c_str());
   std::string asc_op_name = loop::BufferName(anchor) + "_asc";
