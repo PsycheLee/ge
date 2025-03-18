@@ -472,11 +472,7 @@ Status TilingCodeGenImpl::GenCheckAttr() {
   tiling_func_.AddLine("  bool TilingAttrCheck(gert::TilingContext *context) {");
   tiling_func_.AddLine("    auto attrs = context->GetAttrs();");
   tiling_func_.AddLine("    if (attrs == nullptr) {");
-  if (is_uniq_group_) {
-    tiling_func_.AddLine("      OP_LOGE(OP_NAME, \"Pointer context->GetAttrs() is null.\");");
-  } else {
-    tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Pointer context->GetAttrs() is null.\");");
-  }
+  ATT_CHK_STATUS_RET(GenOpLog("      ", "Pointer context->GetAttrs() is null."));
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("    }");
   uint32_t idx = 0;
@@ -610,11 +606,7 @@ Status TilingCodeGenImpl::GenGetPlatformInfo() {
                        " &tiling_data, gert::TilingContext *context) {");
     tiling_func_.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
     tiling_func_.AddLine("  if (platformInfoPtr == nullptr) {");
-    if (is_uniq_group_) {
-      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Pointer platformInfoPtr is null.\");");
-    } else {
-      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"Pointer platformInfoPtr is null.\");");
-    }
+    ATT_CHK_STATUS_RET(GenOpLog("    ", "Pointer platformInfoPtr is null."));
     tiling_func_.AddLine("    return false;");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);");
@@ -631,11 +623,7 @@ Status TilingCodeGenImpl::GenGetPlatformInfo() {
       set_func += "  OP_LOGD(OP_NAME, \"Set " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
     }
     tiling_func_.AddLine("  if (" + check_cond + ") {");
-    if (is_uniq_group_) {
-      tiling_func_.AddLine("      OP_LOGE(OP_NAME, \"Get incorrect platform value.\");");
-    } else {
-      tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Get incorrect platform value.\");");
-    }
+    ATT_CHK_STATUS_RET(GenOpLog("      ", "Get incorrect platform value."));
     tiling_func_.AddLine("    return false;");
     tiling_func_.AddLine("  } ");
     tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"PlatformInfo is valid.\");");
@@ -752,93 +740,87 @@ Status TilingCodeGenImpl::GenImplPtr() {
 
 Status TilingCodeGenImpl::CheckImplPtr(const std::string &indent) {
   tiling_func_.AddLine(indent + "if (tilingCaseImplPtr == nullptr) {");
-  if (is_uniq_group_) {
-    tiling_func_.AddLine(indent + "  OP_LOGE(OP_NAME, \"Pointer for tilingCaseId is null.\");");
-  } else {
-    tiling_func_.AddLine(indent + "  OP_LOGW(OP_NAME, \"Pointer for tilingCaseId is null.\");");
-  }
+  ATT_CHK_STATUS_RET(GenOpLog(indent + "  ", "Pointer for tilingCaseId is null."));
   tiling_func_.AddLine(indent + "  return false;");
   tiling_func_.AddLine(indent + "}");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenCtxGetTilingImpl() {
+  tiling_func_.AddLine("ge::graphStatus GetTiling(gert::TilingContext *context) {");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
+  tiling_func_.AddLine("  ge::graphStatus status = GetCtxTiling(context, -1);");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
+  tiling_func_.AddLine("  return status;");
+  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenOpLog(const std::string &indent, const std::string &log) {
+  if (is_uniq_group_) {
+    tiling_func_.AddLine(indent + "OP_LOGE(OP_NAME, \"" + log + "\");");
+  } else {
+    tiling_func_.AddLine(indent + "OP_LOGW(OP_NAME, \"" + log + "\");");
+  }
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenOpLog(const std::string &indent, const std::string &uniq_log, const std::string &sched_log) {
+  if (is_uniq_group_) {
+    tiling_func_.AddLine(indent + "OP_LOGI(OP_NAME, \"" + uniq_log + "\");");
+  } else {
+    tiling_func_.AddLine(indent + "OP_LOGI(OP_NAME, \"" + sched_log + "\");");
+  }
   return SUCCESS;
 }
 
 Status TilingCodeGenImpl::GenGetTilingImpl() {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("ge::graphStatus GetCtxTiling(gert::TilingContext *context, int32_t tilingCaseId) {");
-    ATT_CHK_STATUS_RET(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-      "Generate duration begin code failed.");
+    ATT_CHK_STATUS_RET(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration begin code failed.");
     tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tiling_data;");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start context tiling.\");");
     tiling_func_.AddLine("  if (!GetPlatformInfo(tiling_data, context)) {");
-    if (is_uniq_group_) {
-      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Get platform info Failed.\");");
-    } else {
-      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"Get platform info Failed.\");");
-    }
+    ATT_CHK_STATUS_RET(GenOpLog("    ", "Get platform info Failed."));
     tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Calculating the tiling data.\");");
     tiling_func_.AddLine("  if (!GetTilingKey(tiling_data, context, tilingCaseId)) {");
-    if (is_uniq_group_) {
-      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
-    } else {
-      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"GetTiling Failed.\");");
-    }
+    ATT_CHK_STATUS_RET(GenOpLog("    ", "GetTiling Failed."));
     tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
   } else {
     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId) {");
-    ATT_CHK_STATUS_RET(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-      "Generate duration begin code failed.");
-    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
-    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Start tiling. Calculating the tiling data.\");");
+    ATT_CHK_STATUS_RET(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration begin code failed.");
+    ATT_CHK_STATUS_RET(GenOpLog("  ", "[PROF]Start GetTiling.", "[PROF]Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
     tiling_func_.AddLine("  if (!GetTilingKey(tiling_data, tilingCaseId)) {");
-    if (is_uniq_group_) {
-      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
-    } else {
-      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"GetTiling Failed.\");");
-    }
+    ATT_CHK_STATUS_RET(GenOpLog("    ", "GetTiling Failed."));
     tiling_func_.AddLine("    return false;");
   }
   tiling_func_.AddLine("  }");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Filing the calculated tiling data in the context.\");");
     tiling_func_.AddLine("  if (PostTiling(tiling_data, context) != true) {");
-    if (is_uniq_group_) {
-      tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"PostTiling Failed.\");");
-    } else {
-      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"PostTiling Failed.\");");
-    }
+    ATT_CHK_STATUS_RET(GenOpLog("    ", "PostTiling Failed."));
     tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"End context tiling.\");");
-    ATT_CHK_STATUS_RET(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-      "Generate duration end code failed.");
-    ATT_CHK_STATUS_RET(GenDurationPrintCode("  "),
-      "Generate print code failed.");
-    ATT_CHK_STATUS_RET(GenDurationClearCode("  "),
-      "Generate clear code failed.");
+    ATT_CHK_STATUS_RET(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration end code failed.");
+    ATT_CHK_STATUS_RET(GenDurationPrintCode("  "), "Generate print code failed.");
+    ATT_CHK_STATUS_RET(GenDurationClearCode("  "), "Generate clear code failed.");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Filing the calculated tiling data in the context. End tiling.\");");
     tiling_func_.AddLine("  return ge::GRAPH_SUCCESS;");
   } else {
-    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
-    ATT_CHK_STATUS_RET(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-      "Generate duration end code failed.");
-    ATT_CHK_STATUS_RET(GenDurationPrintCode("  "),
-      "Generate print code failed.");
-    ATT_CHK_STATUS_RET(GenDurationClearCode("  "),
-      "Generate clear code failed.");
+    ATT_CHK_STATUS_RET(GenOpLog("  ", "[PROF]End GetTiling.", "[PROF]End tiling for sched group."));
+    ATT_CHK_STATUS_RET(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration end code failed.");
+    ATT_CHK_STATUS_RET(GenDurationPrintCode("  "), "Generate print code failed.");
+    ATT_CHK_STATUS_RET(GenDurationClearCode("  "), "Generate clear code failed.");
     tiling_func_.AddLine("  return true;");
   }
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
   if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine("ge::graphStatus GetTiling(gert::TilingContext *context) {");
-    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
-    tiling_func_.AddLine("  ge::graphStatus status = GetCtxTiling(context, -1);");
-    tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
-    tiling_func_.AddLine("  return status;");
-    tiling_func_.AddLine("}");
-    tiling_func_.AddLine("");
+    ATT_CHK_STATUS_RET(GenCtxGetTilingImpl(),"Generate context GetTiling failed.");
   }
   return SUCCESS;
 }
@@ -1241,11 +1223,6 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
     if (iter != g_pipetype_name_map.end()) {
       funcs.emplace_back(pair.second);
       expression = CreateExpr(iter->second.c_str());
-      if (!is_uniq_group_) {
-        codes += "    OP_LOGD(OP_NAME, \"[PROF]The expression " + Str(expression) + " of " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + " is " + Str(pair.second) + "\");\n";
-      } else {
-        codes += "    OP_LOGD(OP_NAME, \"[PROF]The expression " + Str(expression) + " is " + Str(pair.second) + "\");\n";
-      }
       codes += "    double " + Str(expression) + " = " + Str(pair.second) + ";\n";
       expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
     }
@@ -1388,7 +1365,7 @@ Status TilingCodeGenImpl::GenGetTilingKey() {
   tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
   ATT_CHK_STATUS_RET(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
   tiling_func_.AddLine("  if (!ret) {");
-  tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"Failed to execute tiling func.\");");
+  ATT_CHK_STATUS_RET(GenOpLog("    ", "Failed to execute tiling func."));
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  return ret;");
   tiling_func_.AddLine("}");

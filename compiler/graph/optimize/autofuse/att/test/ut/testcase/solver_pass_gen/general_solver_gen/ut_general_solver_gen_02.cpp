@@ -116,7 +116,8 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    double AIC_MTE1 = (x0 + x1);\n";
-  expect_codes += "    OP_LOGD(OP_NAME, \"AIC_MTE1 = %f\", AIC_MTE1);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"[PROF]AIC_MTE1 = %f\", AIC_MTE1);\n";
+  expect_codes += "    OP_LOGD(OP_NAME, \"[PROF]The expression of AIC_MTE1 is (x0 + x1)\");\n";
   expect_codes += "    return (1 + AIC_MTE1);\n";
   expect_codes += "}\n";
   EXPECT_EQ(solver_->implCodes_, expect_codes);
@@ -354,7 +355,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_run_solver) {
   expect_codes += "            if (solver -> Run(solution_num, solution)) {\n";
   expect_codes += "                solver -> GetResult(solution_num, solution, tiling_data);\n";
   expect_codes += "                free(memory_pool);\n";
-  expect_codes += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
+  expect_codes += "                OP_LOGD(OP_NAME, \"[PROF]The solver executed successfully.\");\n";
   expect_codes += "                return true;\n";
   expect_codes += "            }\n";
   expect_codes += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";

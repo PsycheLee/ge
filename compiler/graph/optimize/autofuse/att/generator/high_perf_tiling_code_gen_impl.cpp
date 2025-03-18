@@ -209,6 +209,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
   ObtainInnerParams(hardware_map, namespace_map);
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, "
      + (config_.with_tiling_ctx ? "gert::TilingContext *context, " : "") + "int32_t tilingCaseId) {");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
   tiling_func_.AddLine("  double cur_perf;");
   tiling_func_.AddLine("  double best_pref = -1;");
   tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
@@ -246,6 +247,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
     tiling_func_.AddLine("  }"); 
   }
   ATT_CHK_STATUS_RET(GenSetSummary(namespace_map), "Gen SetSummary failed.");
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");
   return SUCCESS;

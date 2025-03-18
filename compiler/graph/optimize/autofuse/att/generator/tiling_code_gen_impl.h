@@ -172,10 +172,14 @@ class TilingCodeGenImpl {
 
   // -----------------------生成固定的入口函数---------------------------
   Status GenGetTilingImpl();
+  Status GenCtxGetTilingImpl();
   Status GenPostTilingImpl();
   Status GenParseInfo();
   Status GenTilingFuncCallEntrance();
   Status GenGeneralTiling(const ModelInfo &model_info);
+
+  Status GenOpLog(const std::string &indent, const std::string &log);
+  Status GenOpLog(const std::string &indent, const std::string &uniq_log, const std::string &sched_log);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

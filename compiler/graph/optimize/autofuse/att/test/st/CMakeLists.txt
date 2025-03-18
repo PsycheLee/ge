@@ -35,6 +35,7 @@ testcase/decision_tree/graphs/fa/*.cpp
 testcase/decision_tree/*.cpp
 testcase/add_layer_norm/add_layer_norm.cpp
 testcase/e2e_st_test/*.cpp
+testcase/profiler_e2e/*.cpp
 #testcase/check_input/*.cpp
 #testcase/add_layer_norm/*.cpp
 #testcase/decision_tree/graphs/add_layer_norm/*.cpp

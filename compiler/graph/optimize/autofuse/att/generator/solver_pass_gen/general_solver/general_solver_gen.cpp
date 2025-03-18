@@ -451,7 +451,8 @@ bool GeneralSolverGen::GenSubFunc(const std::map<std::string, Expr> &funcs) {
       continue;
     }
     implCodes_ += "    double " + pair.first + " = " + Str(pair.second) + ";\n";
-    implCodes_ += "    OP_LOGD(OP_NAME, \"" + pair.first + " = %f\", " + pair.first + ");\n";
+    implCodes_ += "    OP_LOGD(OP_NAME, \"[PROF]" + pair.first + " = %f\", " + pair.first + ");\n";
+    implCodes_ += "    OP_LOGD(OP_NAME, \"[PROF]The expression of " + pair.first + " is " + Str(pair.second) + "\");\n";
   }
   return true;
 }
@@ -1008,7 +1009,7 @@ bool GeneralSolverGen::RunSolver(bool is_dt) {
     }
   }
   invoke_codes_ += "                free(memory_pool);\n";
-  invoke_codes_ += "                OP_LOGD(OP_NAME, \"The solver executed successfully.\");\n";
+  invoke_codes_ += "                OP_LOGD(OP_NAME, \"[PROF]The solver executed successfully.\");\n";
   invoke_codes_ += "                return true;\n";
   invoke_codes_ += "            }\n";
   invoke_codes_ += "            OP_LOGW(OP_NAME, \"Failed to find any solution.\");\n";
