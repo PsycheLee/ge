@@ -7,16 +7,22 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
-#define AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
 #include <sstream>
 #include "ge_common/ge_api_types.h"
 #include "graph/symbolic.h"
 #include "graph/utils/op_type_utils.h"
-#include "graph/type_utils.h"
 #include "graph/node.h"
+#include "graph/operator_reg.h"
 
 namespace ge {
+REG_OP(AscGraph)
+    .DYNAMIC_INPUT(inputs, TensorType::ALL())
+    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+    .ATTR(ascgraph, String, "")
+    .OP_END_FACTORY_REG(AscGraph);
+
 class AutofuseUtils {
  public:
   static int64_t GenUniqueNumber();
@@ -73,14 +79,14 @@ class AutofuseUtils {
 
   static Status SerilizeAscBackend(Node *node_ptr, std::string &output);
 
-private:
+ private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 
   static Status SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph, const NodePtr &node,
-    std::string &output);
+                                             std::string &output);
 
   static Status GetNodeOutputIndex(const NodePtr &node, std::vector<uint32_t> &node_output_index);
 };
 }  // namespace ge
 
-#endif  // AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_UTILS_H_

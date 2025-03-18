@@ -65,7 +65,7 @@ else ()
                ascend_protobuf
                c_sec
                json
-               symbolic_expr
+               aihac_symbolizer
                aihac_codegen
         )
 endif ()

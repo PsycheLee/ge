@@ -19,29 +19,29 @@
 
 namespace ge {
 namespace loop {
-std::string BufferName(const ge::Anchor *anchor) {
-  auto *buffer = const_cast<ge::Anchor *>(anchor);
+std::string BufferName(const Anchor *anchor) {
+  auto *buffer = const_cast<Anchor *>(anchor);
   if (buffer == nullptr) {
     return "nullptr";
   }
   std::string node_name = buffer->GetOwnerNode()->GetName();
   int32_t index = buffer->GetIdx();
-  if (ge::Anchor::DynamicAnchorPtrCast<ge::OutDataAnchor>(buffer)) {
+  if (Anchor::DynamicAnchorPtrCast<OutDataAnchor>(buffer)) {
     return node_name + "_out" + std::to_string(index);
   }
-  if (ge::Anchor::DynamicAnchorPtrCast<ge::InDataAnchor>(buffer)) {
+  if (Anchor::DynamicAnchorPtrCast<InDataAnchor>(buffer)) {
     return node_name + "_in" + std::to_string(index);
   }
-  if (ge::Anchor::DynamicAnchorPtrCast<ge::OutControlAnchor>(buffer)) {
+  if (Anchor::DynamicAnchorPtrCast<OutControlAnchor>(buffer)) {
     return node_name + "_out_ctrl";
   }
-  if (ge::Anchor::DynamicAnchorPtrCast<ge::InControlAnchor>(buffer)) {
+  if (Anchor::DynamicAnchorPtrCast<InControlAnchor>(buffer)) {
     return node_name + "_in_ctrl";
   }
   return node_name + "_unknown" + std::to_string(index);
 }
 
-std::string BufferName(const ge::AnchorPtr &buffer) {
+std::string BufferName(const AnchorPtr &buffer) {
   return BufferName(buffer.get());
 }
 

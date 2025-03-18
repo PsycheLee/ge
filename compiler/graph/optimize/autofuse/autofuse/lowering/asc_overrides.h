@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
-#define AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
 
 #include <cstddef>
 #include <memory>
@@ -604,7 +604,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar Pow(const CseVar &x1, const CseVar &x2) override {
-    return AscOp<ascir_op::Pow>(x1, x2);
+    GE_WARN_ASSERT(false, "Pow %s", CseKey<UnimplementOp>(x1, x2).c_str());
   }
 
   CseVar Rand(const CseVar &x1, const CseVar &x2) override {
@@ -632,7 +632,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar ClipByValue(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
-    return AscOp<ascir_op::ClipByValue>(x1, x2, x3);
+    GE_WARN_ASSERT(false, "ClipByValue %s", CseKey<UnimplementOp>(x1, x2, x3).c_str());
   }
 
   CseVar Fma(const CseVar &x1, const CseVar &x2, const CseVar &x3) override {
@@ -980,4 +980,4 @@ class AscOverrides final : public OpOverrides {
 }  // namespace loop
 }  // namespace ge
 
-#endif  // AUTOFUSE_LOWERING_ASC_OVERRIDES_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_OVERRIDES_H_

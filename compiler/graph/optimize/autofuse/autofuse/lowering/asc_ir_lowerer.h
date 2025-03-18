@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
-#define AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
 
 #include <functional>
 #include <memory>
@@ -28,9 +28,8 @@ class AscIrLowerer {
   graphStatus RemoveUnusedEdges(const ComputeGraphPtr &graph);
   graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
   graphStatus DfxForAscBackendOp(const ComputeGraphPtr &graph) const;
-  std::set<std::pair<OutDataAnchorPtr, InDataAnchorPtr>> removed_edges_;
   std::set<NodePtr> replaced_nodes_;
 };
 }  // namespace ge
 
-#endif  // AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_ASC_IR_LOWERER_H_

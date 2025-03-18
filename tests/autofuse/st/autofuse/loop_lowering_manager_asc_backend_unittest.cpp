@@ -837,7 +837,7 @@ TEST_F(LoopLoweringToAscBackendUT, BiasAddLowering) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s0"});
-    auto bias_add = es::BiasAdd(data0, data1);
+    auto bias_add = es::BiasAdd(data0, data1, "NCHW");
     bias_add.SetSymbolShape({"s0", "s1", "s2"});
     es_graph_->SetOutput(bias_add, 0);
   }();
@@ -871,7 +871,7 @@ TEST_F(LoopLoweringToAscBackendUT, ZerosLikeLowering) {
     auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     data1.SetSymbolShape({"s0"});
-    auto bias_add = es::BiasAdd(data0, data1);
+    auto bias_add = es::BiasAdd(data0, data1, "NCHW");
     bias_add.SetSymbolShape({"s0", "s1", "s2"});
     auto zeroslike = es::ZerosLike(bias_add);
     zeroslike.SetSymbolShape({"s0", "s1", "s2"});
@@ -1413,6 +1413,108 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 
+EsbTensor *EsPartitionedCall(EsbTensor *x1) {
+  GE_ASSERT_NOTNULL(x1);
+  auto &graph = x1->GetOwner();
+
+  auto desc = ge::CompliantOpDescBuilder()
+                  .OpType(PARTITIONEDCALL)
+                  .Name(("PartitionedCall_" + std::to_string(graph.NextNodeIndex())).c_str())
+                  .IrDefInputs({
+                      {"x1", ge::kIrInputRequired, ""},
+                  })
+                  .IrDefOutputs({
+                      {"y", ge::kIrOutputRequired, ""},
+                  })
+                  .IrDefAttrs({})
+                  .Build();
+  GE_ASSERT_NOTNULL(desc);
+  auto node = graph.GetComputeGraph()->AddNode(desc);
+  GE_ASSERT_NOTNULL(node);
+
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(x1->GetAnchor(), node->GetInDataAnchor(0)));
+  return graph.GetEsbTensorFromNode(std::move(node), 0);
+}
+
+es::Tensor PartitionedCall(es::Tensor &t) {
+  auto out = EsPartitionedCall(t.GetEsbTensor());
+  return out;
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleSubgraph) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data0);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    // auto abs = es::Abs(add);
+    auto abs = PartitionedCall(add);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto subgraph_name = "subgraph1";
+  auto sub_graph_ = std::unique_ptr<es::Graph>(new es::Graph(subgraph_name));
+  auto sub_data_s0 = sub_graph_->CreateInput(0, "data0", nullptr);
+  sub_data_s0.SetSymbolShape({"s0", "s1", "s2"});
+  auto sub_add = es::Add(sub_data_s0, sub_data_s0);
+  sub_add.SetSymbolShape({"s0", "s1", "s2"});
+  auto sub_abs = es::Abs(sub_add);
+  sub_abs.SetSymbolShape({"s0", "s1", "s2"});
+  sub_graph_->SetOutput(sub_abs, 0);
+  auto sub_graph_cg = GraphUtilsEx::GetComputeGraph(*sub_graph_->Build());
+
+  // add subgraph
+  auto parent_node = cg->FindNode("PartitionedCall_1");
+  ASSERT_NE(parent_node, nullptr);
+  ASSERT_EQ(parent_node->GetOpDesc()->AddSubgraphName(subgraph_name), GRAPH_SUCCESS);
+  ASSERT_EQ(parent_node->GetOpDesc()->SetSubgraphInstanceName(0, subgraph_name), GRAPH_SUCCESS);
+  sub_graph_cg->SetParentNode(parent_node);
+  sub_graph_cg->SetParentGraph(cg);
+  ASSERT_EQ(cg->AddSubgraph(sub_graph_cg), GRAPH_SUCCESS);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto exp = cg->FindNode("Exp_2");
+  ASSERT_NE(exp, nullptr);
+  auto fused_exp = cg->FindNode(loop::BufferName(exp->GetOutDataAnchor(0)) + "_asc");
+  ASSERT_NE(fused_exp, nullptr);
+  EXPECT_EQ(ReadableAscGraph(*fused_exp->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
+            R"(AscGraph(Exp_2_out0_graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Exp(Exp_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+
+  auto sg_abs = sub_graph_cg->FindNode("Abs_1");
+  ASSERT_NE(sg_abs, nullptr);
+  auto fused_sg_abs = sub_graph_cg->FindNode(loop::BufferName(sg_abs->GetOutDataAnchor(0)) + "_asc");
+  ASSERT_NE(fused_sg_abs, nullptr);
+  EXPECT_EQ(ReadableAscGraph(*fused_sg_abs->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
+            R"(AscGraph(Abs_1_out0_graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Add(Add_0, [tmp1, tmp1])
+tmp3 = ascir.Abs(Abs_0, [tmp2])
+tmp4 = ascir.Store(Store_0, [tmp3])
+tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp5 = ascir.Output(Output_0, [tmp4])
+)");
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
@@ -1616,12 +1718,10 @@ TEST_F_LOWER_ASCBACKEND_INST2(Maximum, Maximum)
 TEST_F_LOWER_ASCBACKEND_INST2(Minimum, Minimum)
 TEST_F_LOWER_ASCBACKEND_INST2(Mul, Mul)
 TEST_F_LOWER_ASCBACKEND_INST2(Ne, NotEqual)
-TEST_F_LOWER_ASCBACKEND_INST2(Pow, Pow)
 TEST_F_LOWER_ASCBACKEND_INST2(Sub, Sub)
 TEST_F_LOWER_ASCBACKEND_INST2(TrueDiv, RealDiv)
 
 TEST_F_LOWER_ASCBACKEND_INST3(Where, Select)
-TEST_F_LOWER_ASCBACKEND_INST3(ClipByValue, ClipByValue)
 
 TEST_F_NOTIMPLEMENT_INST1(Acos, Acos)
 TEST_F_NOTIMPLEMENT_INST1(Acosh, Acosh)
@@ -1653,6 +1753,7 @@ TEST_F_NOTIMPLEMENT_INST2(FloorDiv, FloorDiv)
 TEST_F_NOTIMPLEMENT_INST2(Fmod, FloorMod)
 TEST_F_NOTIMPLEMENT_INST2(Lt, Less)
 TEST_F_NOTIMPLEMENT_INST2(NextAfter, NextAfter)
+TEST_F_NOTIMPLEMENT_INST2(Pow, Pow)
 TEST_F_NOTIMPLEMENT_INST2(TruncDiv, TruncateDiv)
 
 TEST_F_NOTIMPLEMENT_INST3(Fma, FusedMulAdd)

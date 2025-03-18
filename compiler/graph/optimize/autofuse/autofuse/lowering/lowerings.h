@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_LOWERING_LOWERING_H_
-#define AUTOFUSE_LOWERING_LOWERING_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOWERING_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOWERING_H_
 
 #include <functional>
 #include <memory>
@@ -83,4 +83,4 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type);
   }
 }  // namespace ge
 
-#endif  // AUTOFUSE_LOWERING_LOWERING_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOWERING_H_

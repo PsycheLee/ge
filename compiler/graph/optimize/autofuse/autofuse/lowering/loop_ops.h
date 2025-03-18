@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_LOWERING_LOOP_OPS_H_
-#define AUTOFUSE_LOWERING_LOOP_OPS_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_OPS_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_OPS_H_
 
 #include <cstddef>
 #include <functional>
@@ -167,8 +167,8 @@ class PointwiseOp : public LoopOp {
 
 class LoadOp : public LoopOp {
  public:
-  explicit LoadOp(const ge::OutDataAnchor *src) : src_(src) {}
-  explicit LoadOp(const ge::OutDataAnchorPtr &src) : LoadOp(src.get()) {}
+  explicit LoadOp(const ge::OutDataAnchor *src, const ge::InDataAnchor *dst) : src_(src), dst_(dst) {}
+  explicit LoadOp(const ge::OutDataAnchorPtr &src, const ge::InDataAnchorPtr &dst) : LoadOp(src.get(), dst.get()) {}
 
   [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
 
@@ -197,8 +197,13 @@ class LoadOp : public LoopOp {
     return src_;
   }
 
+  [[nodiscard]] std::pair<const ge::OutDataAnchor *, const ge::InDataAnchor *> Edge() const {
+    return {src_, dst_};
+  }
+
  private:
   const ge::OutDataAnchor *src_;
+  const ge::InDataAnchor *dst_;
 };
 
 class StoreOp : public LoopOp {
@@ -555,4 +560,4 @@ class UnsqueezeOp : public LoopOp {
 }  // namespace loop
 }  // namespace ge
 
-#endif  // AUTOFUSE_LOWERING_LOOP_OPS_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_OPS_H_

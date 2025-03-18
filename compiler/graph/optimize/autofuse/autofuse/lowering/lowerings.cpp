@@ -175,7 +175,21 @@ graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const g
 
 graphStatus LiftingAscBackendOp(const NodePtr &node) {
   const auto asc_output = node->GetOutDataAnchor(0);
-  const auto origin_output = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetOriginOutputBuffers()[0];
+  const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  GE_WARN_ASSERT(fuse_attr != nullptr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
+
+  const std::map<size_t, std::set<const ge::InDataAnchor *>> &concrete_edges = fuse_attr->GetConcreteEdges();
+  for (auto &edges : concrete_edges) {
+    auto src = node->GetInDataAnchor(static_cast<int32_t>(edges.first))->GetPeerOutAnchor();
+    for (auto &dst : edges.second) {
+      if (!dst->IsLinkedWith(src)) {
+        GELOGI("Lifting recover edge %s->%s", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(src, const_cast<ge::InDataAnchor *>(dst)->shared_from_this()));
+      }
+    }
+  }
+
+  const auto origin_output = fuse_attr->GetOriginOutputBuffers()[0];
   for (auto &peer : asc_output->GetPeerAnchors()) {
     GELOGD("Replace src of edge %s->%s to %s", loop::BufferName(asc_output).c_str(), loop::BufferName(peer).c_str(),
            loop::BufferName(origin_output).c_str());
@@ -235,6 +249,19 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_NOTNULL(sym_attr);
   GE_ASSERT_GRAPH_SUCCESS(
       loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
+
+  const auto &concrete_edges = kernel_box.GetConcreteEdges();
+  std::map<const ge::OutDataAnchor *, size_t> input_index;
+  for (size_t i = 0U; i < origin_inputs.size(); ++i) {
+    input_index[origin_inputs[i]] = i;
+  }
+  for (const auto &edge : concrete_edges) {
+    auto iter = input_index.find(edge.first);
+    GE_WARN_ASSERT(iter != input_index.end(), "Edge %s->%s consumed by kernel box %s is not input",
+                   loop::BufferName(edge.first).c_str(), kernel_box.Name().c_str());
+    fuse_attrs->AddConcreteEdges(iter->second, edge.second);
+  }
+
   return asc_desc;
 }
 
@@ -348,6 +375,9 @@ graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<co
 }
 
 graphStatus LowerConcat(const NodePtr &node) {
+  GE_WARN_ASSERT(AutoFuseConfig::LoweringConfig().experimental_lowering_concat,
+                 "Skip lowering %s(%s) as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_CONCAT=1",
+                 node->GetTypePtr(), node->GetNamePtr());
   int64_t concat_dim = 0;
   int64_t concat_dim_tensor_index = -1L;
   if (!AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim)) {
@@ -451,11 +481,9 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
   return graph;
 }
 
-graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
-  GE_ASSERT_NOTNULL(graph);
-  GELOGI("Start fuse lowered graph %s to AscendC IR", graph->GetName().c_str());
-  std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> ascend_out_to_asc_out;
-  for (auto &node : graph->GetAllNodes()) {
+graphStatus FusedSubgraphLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config,
+                                            std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> &ascend_out_to_asc_out) {
+  for (auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
     NodePtr expect_position = node;  // Start position for Asc op
@@ -491,6 +519,20 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
       }
       GE_ASSERT_GRAPH_SUCCESS(MoveControlEdges(node, asc_node));
     }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
+  GE_ASSERT_NOTNULL(graph);
+  GELOGI("Start fuse lowered graph %s to AscendC IR", graph->GetName().c_str());
+  std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> ascend_out_to_asc_out;
+  auto graphs = graph->GetAllSubgraphs();
+  if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
+    graphs.insert(graphs.begin(), graph);
+  }
+  for (auto subgraph: graphs) {
+    GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out));
   }
   return GRAPH_SUCCESS;
 }
@@ -720,6 +762,9 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
 }
 
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
+  GE_WARN_ASSERT(AutoFuseConfig::LoweringConfig().experimental_lowering_reduce,
+                 "Skip lowering %s(%s) as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_REDUCE=1",
+                 node->GetTypePtr(), node->GetNamePtr());
   std::vector<int64_t> reduce_axes;
   GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
   GE_WARN_ASSERT(reduce_axes.size() == 1U, "Only support reduce sum with one axis now");
@@ -753,7 +798,6 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
 
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
-REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
 REGISTER_POINTWISE_LOWER(Erf, loop::Erf);
@@ -762,7 +806,6 @@ REGISTER_POINTWISE_LOWER(GreaterEqual, loop::Ge);
 REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
 REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
-REGISTER_POINTWISE_LOWER(Log, loop::Log);
 REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
 REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
 REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
@@ -771,7 +814,6 @@ REGISTER_POINTWISE_LOWER(Minimum, loop::Minimum);
 REGISTER_POINTWISE_LOWER(Mul, loop::Mul);
 REGISTER_POINTWISE_LOWER(NotEqual, loop::Ne);
 REGISTER_POINTWISE_LOWER(Neg, loop::Neg);
-REGISTER_POINTWISE_LOWER(Pow, loop::Pow);
 REGISTER_POINTWISE_LOWER(RealDiv, loop::TrueDiv);
 REGISTER_POINTWISE_LOWER(Reciprocal, loop::Reciprocal);
 REGISTER_POINTWISE_LOWER(Relu, loop::Relu);
@@ -807,9 +849,9 @@ REGISTER_LOWERING(BiasAdd) {
 
   int32_t offset = -1;
   if (data_format == "NHWC") {
-    offset = dims.size() - 3;
-  } else if (data_format == "NCHW") {
     offset = dims.size() - 1;
+  } else if (data_format == "NCHW") {
+    offset = dims.size() - 3;
   } else {
     GELOGI("biasAdd data format can only be NHCW or NCHW.");
     return GRAPH_FAILED;

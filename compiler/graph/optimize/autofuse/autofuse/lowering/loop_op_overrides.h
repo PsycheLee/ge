@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_LOWERING_LOOP_OP_OVERRIDES_H_
-#define AUTOFUSE_LOWERING_LOOP_OP_OVERRIDES_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_OP_OVERRIDES_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_OP_OVERRIDES_H_
 
 #include <memory>
 
@@ -197,4 +197,4 @@ class OpsGuard {
 }  // namespace loop
 }  // namespace ge
 
-#endif  // AUTOFUSE_LOWERING_LOOP_OP_OVERRIDES_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_OP_OVERRIDES_H_

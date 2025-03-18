@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
-#define AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
 
 #include <memory>
 #include <vector>
@@ -22,6 +22,8 @@ namespace ge {
 struct AutofuseInnerAttrs {
   std::vector<const ge::Node *> origin_nodes;       // Asc节点对应的原始节点，用于Dfx打印、获取融合前ComputeGraph片段等
   std::vector<ge::OutDataAnchor *> output_buffers;  // Asc节点负责写入的原始输出anchor，用于lifting
+  // Asc输入anchor对应的原始Edge，由于Asc会在Lowering阶段，进行Load的Case，因此一个输出可能对应多个原始Edge
+  std::map<size_t, std::set<const ge::InDataAnchor *>> concrete_edges;
   std::set<std::pair<ge::NodePtr, ge::NodePtr>> possible_fusion_nodes;   // 两个fused subgraph融合后可能出现的循环合并的nodes
   std::unique_ptr<FusionDecider> decider;
   std::vector<ge::NodePtr> fused_subgraph_outputs;  // 字图融合记录的保序输出信息
@@ -41,22 +43,22 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
  public:
   AutoFuseAttrs() = default;
   AutoFuseAttrs(const AutoFuseAttrs &other) : fuse_type_(other.fuse_type_), asc_graph_(other.asc_graph_) {}
-  [[nodiscard]] const std::shared_ptr<ge::AscGraph> &GetAscGraph() const {
+  [[nodiscard]] const std::shared_ptr<AscGraph> &GetAscGraph() const {
     return asc_graph_;
   }
 
-  void SetAscGraph(const std::shared_ptr<ge::AscGraph> &asc_graph,
+  void SetAscGraph(const std::shared_ptr<AscGraph> &asc_graph,
                    const loop::FuseType fuse_type = loop::FuseType::kExtern) {
     asc_graph_ = asc_graph;
     fuse_type_ = fuse_type;
     inner_attrs_.fuse_type = (1UL << static_cast<uint64_t>(fuse_type));
   }
 
-  [[nodiscard]] const ge::ComputeGraphPtr &GetFuseComputeGraph() const {
+  [[nodiscard]] const ComputeGraphPtr &GetFuseComputeGraph() const {
     return fused_compute_graph_;
   }
 
-  void SetFuseComputeGraph(const ge::ComputeGraphPtr &fused_compute_graph) {
+  void SetFuseComputeGraph(const ComputeGraphPtr &fused_compute_graph) {
     fused_compute_graph_ = fused_compute_graph;
   }
 
@@ -66,6 +68,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   void SetOriginNodes(const std::vector<const ge::Node *> &nodes) {
     inner_attrs_.origin_nodes = nodes;
+  }
+
+  void AddConcreteEdges(const size_t index, const ge::InDataAnchor *dst) {
+    inner_attrs_.concrete_edges[index].insert(dst);
+  }
+
+  [[nodiscard]] const std::map<size_t, std::set<const ge::InDataAnchor *>> &GetConcreteEdges() const {
+    return inner_attrs_.concrete_edges;
   }
 
   void SetOriginOutputBuffers(const std::vector<ge::OutDataAnchor *> &buffers) {
@@ -98,22 +108,22 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
  private:
   loop::FuseType fuse_type_ = loop::FuseType::kExtern;
-  std::shared_ptr<ge::AscGraph> asc_graph_;  // 融合节点对应的AscIR图
-  ge::ComputeGraphPtr fused_compute_graph_;  // 融合后的计算图，concat场景
+  std::shared_ptr<AscGraph> asc_graph_;  // 融合节点对应的AscIR图
+  ComputeGraphPtr fused_compute_graph_;  // 融合后的计算图，concat场景
   AutofuseInnerAttrs inner_attrs_;
 };
 
-inline AutoFuseAttrs *GetOrCreateAutoFuseAttrs(const ge::OpDescPtr &op_desc) {
+inline AutoFuseAttrs *GetOrCreateAutoFuseAttrs(const OpDescPtr &op_desc) {
   auto attr = op_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   return attr;
 }
 
-inline AutoFuseAttrs *GetOrCreateAutoFuseAttrs(ge::OpDesc* op_desc) {
+inline AutoFuseAttrs *GetOrCreateAutoFuseAttrs(OpDesc* op_desc) {
   auto attr = op_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   return attr;
 }
 
-inline AutoFuseAttrs *GetOrCreateAutoFuseAttrs(const ge::ComputeGraphPtr& graph) {
+inline AutoFuseAttrs *GetOrCreateAutoFuseAttrs(const ComputeGraphPtr& graph) {
   auto attr = graph->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   return attr;
 }
@@ -127,4 +137,4 @@ inline uint64_t MergeFuseType(uint64_t fuse_type1, uint64_t fuse_type2) {
 }
 }  // namespace ge
 
-#endif  // AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTOFUSE_ATTRS_H_

@@ -1,5 +1,5 @@
 /* Copyright (c) 2024 Huawei Technologies Co., Ltd.
-* This file is a part of the CANN Open Software.
+ * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
  * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
@@ -223,115 +223,116 @@ std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph) {
 
 // 这里将decider中的FuseNode函数及其相关函数移植过来，用于生成一个类型是FusedAscBackend的节点
 class MockAscBackendFusionDecider {
-  public:
+ public:
   Status UpdateNewNodeAttrInTest(const OpDescPtr op, const NodePtr &node1, const NodePtr &node2,
-                                                  const NodeFuseInfo &node_fuse_info) {
-  auto attr = GetOrCreateAutoFuseAttrs(op);
-  GE_ASSERT_NOTNULL(attr);
-  auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
-  GE_ASSERT_NOTNULL(autofuse_attr1);
-  auto autofuse_attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
-  GE_ASSERT_NOTNULL(autofuse_attr2);
-  GetInterAttrs(attr).origin_nodes = GetInterAttrs(autofuse_attr1).origin_nodes;
-  GetInterAttrs(attr).origin_nodes.insert(GetInterAttrs(attr).origin_nodes.end(),
-                                          GetInterAttrs(autofuse_attr2).origin_nodes.begin(),
-                                          GetInterAttrs(autofuse_attr2).origin_nodes.end());
-  GetInterAttrs(autofuse_attr1).origin_nodes.clear();
-  GetInterAttrs(autofuse_attr2).origin_nodes.clear();
+                                 const NodeFuseInfo &node_fuse_info) {
+    auto attr = GetOrCreateAutoFuseAttrs(op);
+    GE_ASSERT_NOTNULL(attr);
+    auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+    GE_ASSERT_NOTNULL(autofuse_attr1);
+    auto autofuse_attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+    GE_ASSERT_NOTNULL(autofuse_attr2);
+    GetInterAttrs(attr).origin_nodes = GetInterAttrs(autofuse_attr1).origin_nodes;
+    GetInterAttrs(attr).origin_nodes.insert(GetInterAttrs(attr).origin_nodes.end(),
+                                            GetInterAttrs(autofuse_attr2).origin_nodes.begin(),
+                                            GetInterAttrs(autofuse_attr2).origin_nodes.end());
+    GetInterAttrs(autofuse_attr1).origin_nodes.clear();
+    GetInterAttrs(autofuse_attr2).origin_nodes.clear();
 
-  auto merge_output_buffer = [](const std::vector<ge::OutDataAnchor *> &vec, const std::vector<int32_t> &indices,
-                                std::vector<ge::OutDataAnchor *> &result) -> Status {
-    if (vec.empty()) {
-      return SUCCESS;
-    }
-    for (const auto &index : indices) {
-      if (index == -1) {
-        continue;
+    auto merge_output_buffer = [](const std::vector<ge::OutDataAnchor *> &vec, const std::vector<int32_t> &indices,
+                                  std::vector<ge::OutDataAnchor *> &result) -> Status {
+      if (vec.empty()) {
+        return SUCCESS;
       }
-      GE_ASSERT_TRUE(static_cast<size_t>(index) < vec.size());
-      result.push_back(vec[index]);
-    }
+      for (const auto &index : indices) {
+        if (index == -1) {
+          continue;
+        }
+        GE_ASSERT_TRUE(static_cast<size_t>(index) < vec.size());
+        result.push_back(vec[index]);
+      }
+      return SUCCESS;
+    };
+    GE_ASSERT_SUCCESS(merge_output_buffer(GetInterAttrs(autofuse_attr1).output_buffers,
+                                          node_fuse_info.GetNode1OutputMap(), GetInterAttrs(attr).output_buffers));
+    GE_ASSERT_SUCCESS(merge_output_buffer(GetInterAttrs(autofuse_attr2).output_buffers,
+                                          node_fuse_info.GetNode2OutputMap(), GetInterAttrs(attr).output_buffers));
+
+    auto &subgraph1_output_nodes = GetInterAttrs(autofuse_attr1).fused_subgraph_outputs;
+    auto &subgraph2_output_nodes = GetInterAttrs(autofuse_attr2).fused_subgraph_outputs;
+    GetInterAttrs(attr).fused_subgraph_outputs = subgraph1_output_nodes;
+    GetInterAttrs(attr).fused_subgraph_outputs.insert(GetInterAttrs(attr).fused_subgraph_outputs.end(),
+                                                      subgraph2_output_nodes.begin(), subgraph2_output_nodes.end());
+
+    auto fuse_type = MergeFuseType(GetInterAttrs(autofuse_attr1).fuse_type, GetInterAttrs(autofuse_attr1).fuse_type);
+    attr->SetAscGraph(BackendUtils::GetNodeFusedAscGraph(node1));
+    GetInterAttrs(attr).fuse_type = fuse_type;
+
     return SUCCESS;
-  };
-  GE_ASSERT_SUCCESS(merge_output_buffer(GetInterAttrs(autofuse_attr1).output_buffers,
-                                        node_fuse_info.GetNode1OutputMap(), GetInterAttrs(attr).output_buffers));
-  GE_ASSERT_SUCCESS(merge_output_buffer(GetInterAttrs(autofuse_attr2).output_buffers,
-                                        node_fuse_info.GetNode2OutputMap(), GetInterAttrs(attr).output_buffers));
-
-  auto &subgraph1_output_nodes = GetInterAttrs(autofuse_attr1).fused_subgraph_outputs;
-  auto &subgraph2_output_nodes = GetInterAttrs(autofuse_attr2).fused_subgraph_outputs;
-  GetInterAttrs(attr).fused_subgraph_outputs = subgraph1_output_nodes;
-  GetInterAttrs(attr).fused_subgraph_outputs.insert(GetInterAttrs(attr).fused_subgraph_outputs.end(),
-                                                    subgraph2_output_nodes.begin(), subgraph2_output_nodes.end());
-
-  auto fuse_type =
-      MergeFuseType(GetInterAttrs(autofuse_attr1).fuse_type, GetInterAttrs(autofuse_attr1).fuse_type);
-  attr->SetAscGraph(BackendUtils::GetNodeFusedAscGraph(node1));
-  GetInterAttrs(attr).fuse_type = fuse_type;
-
-  return SUCCESS;
-}
-
-NodePtr FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_graph, const NodeFuseInfo &node_fuse_info) {
-  auto graph = node1->GetOwnerComputeGraph();
-  GE_ASSERT_EQ(graph, node2->GetOwnerComputeGraph());
-
-  // 创建一个融合node
-  auto node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
-  auto op = ComGraphMakeShared<OpDesc>(node_name, ((merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType));
-  GE_ASSERT_NOTNULL(op);
-  if (merged_graph != nullptr) {
-    merged_graph->SetName(node_name);
   }
-  GE_ASSERT_SUCCESS(UpdateNewNodeAttrInTest(op, node1, node2, node_fuse_info));
-  auto new_node = graph->AddNode(op);
-  GE_ASSERT_NOTNULL(new_node);
-  GE_ASSERT_SUCCESS(new_node->SetOwnerComputeGraph(graph));
 
-  GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendInputAnchor(new_node, node_fuse_info.GetNode2InputMap().size()));
-  GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendOutputAnchor(new_node, node_fuse_info.GetNode2OutputMap().size()));
+  NodePtr FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_graph,
+                   const NodeFuseInfo &node_fuse_info) {
+    auto graph = node1->GetOwnerComputeGraph();
+    GE_ASSERT_EQ(graph, node2->GetOwnerComputeGraph());
 
-  GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map %s.", node1->GetNamePtr(),
-         node1->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str(),
-         AutofuseUtils::VectorToStr(node_fuse_info.GetNode1InputMap()).c_str(),
-         AutofuseUtils::VectorToStr(node_fuse_info.GetNode1OutputMap()).c_str());
-  GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map %s.", node2->GetNamePtr(),
-         node2->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str(),
-         AutofuseUtils::VectorToStr(node_fuse_info.GetNode2InputMap()).c_str(),
-         AutofuseUtils::VectorToStr(node_fuse_info.GetNode2OutputMap()).c_str());
-  // 为新节点的每个输出描述创建属性组
-  GE_ASSERT_SUCCESS(BackendUtils::CreateNewNodeOutputDescAttr(
-      new_node, node1, node2, node_fuse_info.GetNode1OutputMap(), node_fuse_info.GetNode2OutputMap()));
+    // 创建一个融合node
+    auto node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
+    auto op =
+        ComGraphMakeShared<OpDesc>(node_name, ((merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType));
+    GE_ASSERT_NOTNULL(op);
+    if (merged_graph != nullptr) {
+      merged_graph->SetName(node_name);
+    }
+    GE_ASSERT_SUCCESS(UpdateNewNodeAttrInTest(op, node1, node2, node_fuse_info));
+    auto new_node = graph->AddNode(op);
+    GE_ASSERT_NOTNULL(new_node);
+    GE_ASSERT_SUCCESS(new_node->SetOwnerComputeGraph(graph));
 
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, node1, node_fuse_info.GetNode1InputMap(),
-                                                             node_fuse_info.GetNode1OutputMap()));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, node2, node_fuse_info.GetNode2InputMap(),
-                                                             node_fuse_info.GetNode2OutputMap()));
-  GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node1, node2));
-  GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node2, node1));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node1, new_node));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node2, new_node));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveOutCtrlEdges(node1, new_node));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveOutCtrlEdges(node2, new_node));
-  GELOGI("node %s(%s) and node %s(%s) fuse success.", node1->GetNamePtr(), node1->GetType().c_str(),
-         node2->GetNamePtr(), node2->GetType().c_str());
-  // 原图上清理掉融合后的节点
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNodes(graph, {node1, node2}));
-  NodeUtils::UnlinkAll(*node1);
-  NodeUtils::UnlinkAll(*node2);
-  return new_node;
-}
+    GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendInputAnchor(new_node, node_fuse_info.GetNode2InputMap().size()));
+    GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendOutputAnchor(new_node, node_fuse_info.GetNode2OutputMap().size()));
 
-ComputeGraphPtr CreateAscBackendNodeSubGraph(const NodePtr &node, uint32_t in_nums, uint32_t out_nums,
-                                                 const std::vector<uint32_t> &node_output_index) {
-  const auto &sub_graph =
-      ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
-  GE_ASSERT_NOTNULL(sub_graph);
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveNodeToGraph(node, *sub_graph));
-  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums));
-  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphOutput(sub_graph, node, out_nums, node_output_index));
-  return sub_graph;
-}
+    GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map %s.", node1->GetNamePtr(),
+           node1->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str(),
+           AutofuseUtils::VectorToStr(node_fuse_info.GetNode1InputMap()).c_str(),
+           AutofuseUtils::VectorToStr(node_fuse_info.GetNode1OutputMap()).c_str());
+    GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map %s.", node2->GetNamePtr(),
+           node2->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str(),
+           AutofuseUtils::VectorToStr(node_fuse_info.GetNode2InputMap()).c_str(),
+           AutofuseUtils::VectorToStr(node_fuse_info.GetNode2OutputMap()).c_str());
+    // 为新节点的每个输出描述创建属性组
+    GE_ASSERT_SUCCESS(BackendUtils::CreateNewNodeOutputDescAttr(
+        new_node, node1, node2, node_fuse_info.GetNode1OutputMap(), node_fuse_info.GetNode2OutputMap()));
+
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, node1, node_fuse_info.GetNode1InputMap(),
+                                                               node_fuse_info.GetNode1OutputMap()));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, node2, node_fuse_info.GetNode2InputMap(),
+                                                               node_fuse_info.GetNode2OutputMap()));
+    GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node1, node2));
+    GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node2, node1));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node1, new_node));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node2, new_node));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveOutCtrlEdges(node1, new_node));
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveOutCtrlEdges(node2, new_node));
+    GELOGI("node %s(%s) and node %s(%s) fuse success.", node1->GetNamePtr(), node1->GetType().c_str(),
+           node2->GetNamePtr(), node2->GetType().c_str());
+    // 原图上清理掉融合后的节点
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveJustNodes(graph, {node1, node2}));
+    NodeUtils::UnlinkAll(*node1);
+    NodeUtils::UnlinkAll(*node2);
+    return new_node;
+  }
+
+  ComputeGraphPtr CreateAscBackendNodeSubGraph(const NodePtr &node, uint32_t in_nums, uint32_t out_nums,
+                                               const std::vector<uint32_t> &node_output_index) {
+    const auto &sub_graph = ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" +
+                                                             std::to_string(AutofuseUtils::GenUniqueNumber()));
+    GE_ASSERT_NOTNULL(sub_graph);
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveNodeToGraph(node, *sub_graph));
+    GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums));
+    GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphOutput(sub_graph, node, out_nums, node_output_index));
+    return sub_graph;
+  }
 };
 
 // node是AscBackendNode的场景
@@ -392,13 +393,14 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
   auto attr3 = BackendUtils::GetNodeAutoFuseAttr(fused_node);
   ASSERT_NE(attr3, nullptr);
   attr3->SetFuseComputeGraph(fusion_decider.CreateAscBackendNodeSubGraph(addn1, node_fuse_info.GetNode1InDataSize(),
-    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex()));
+                                                                         node_fuse_info.GetNode1OutNodeSize(),
+                                                                         node_fuse_info.GetNode1OutputIndex()));
 
   auto attr4 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(attr4, nullptr);
   // 这里加上symbol_to_source是为了覆盖序列化symbol_info部分代码
-  std::unordered_map<ge::Symbol, InputSource, HashSymbol> symbol_to_source = {{ge::Symbol("const1"),
-    InputSource(0, 0)}};
+  std::unordered_map<ge::Symbol, InputSource, HashSymbol> symbol_to_source = {
+      {ge::Symbol("const1"), InputSource(0, 0)}};
   attr4->symbol_to_source = symbol_to_source;
   std::string output;
   EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node.get(), output), SUCCESS);

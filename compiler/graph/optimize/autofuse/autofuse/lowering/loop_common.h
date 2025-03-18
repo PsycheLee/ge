@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AUTOFUSE_LOWERING_LOOP_COMMON_H_
-#define AUTOFUSE_LOWERING_LOOP_COMMON_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_COMMON_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_COMMON_H_
 #include <functional>
 #include <memory>
 #include <utility>
@@ -26,10 +26,10 @@ namespace loop {
  */
 struct LoopAxis {
   std::vector<std::string> names;   // 轴的名字
-  std::vector<ge::Expression> axis;     // 轴的循环变量，类似for (int i = 0; i < N; i++) 中的i
-  std::vector<ge::Expression> repeats;  // 轴的遍历范围，类似for (int i = 0; i < N; i++) 中的N
+  std::vector<Expression> axis;     // 轴的循环变量，类似for (int i = 0; i < N; i++) 中的i
+  std::vector<Expression> repeats;  // 轴的遍历范围，类似for (int i = 0; i < N; i++) 中的N
 
-  static LoopAxis FromDims(const std::vector<ge::Expression> &dims, const std::string &prefix = "z") {
+  static LoopAxis FromDims(const std::vector<Expression> &dims, const std::string &prefix = "z") {
     LoopAxis loop_axis;
     for (size_t i = 0U; i < dims.size(); i++) {
       std::string axis_name = prefix + std::to_string(i);
@@ -217,4 +217,4 @@ std::vector<Expression> ContiguousStrides(const std::vector<Expression> &dims);
 }  // namespace loop
 }  // namespace ge
 
-#endif  // AUTOFUSE_LOWERING_LOOP_COMMON_H_
+#endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_LOWERING_LOOP_COMMON_H_

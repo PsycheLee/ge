@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "autofuse_utils.h"
-#include <stdexcept>
 #include <queue>
 #include <numeric>
 #include <google/protobuf/text_format.h>
@@ -114,7 +113,7 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
 }
 
 Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &compute_graph,
-  const NodePtr &node, std::string &output) {
+                                                   const NodePtr &node, std::string &output) {
   // 序列化compute graph
   proto::GraphDef graph_proto;
   const ModelSerializeImp serialize_imp;
@@ -168,4 +167,5 @@ Status AutofuseUtils::GetNodeOutputIndex(const NodePtr &node, std::vector<uint32
   }
   return SUCCESS;
 }
+
 }  // namespace ge

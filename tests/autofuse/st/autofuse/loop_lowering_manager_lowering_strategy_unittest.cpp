@@ -22,13 +22,19 @@
 #include "lowering/loop_api.h"
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
-#include "lowering/asc_ir_lowerer.h"
+#include "utils/auto_fuse_config.h"
 #include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
 
 using namespace std;
 using namespace testing;
 
 namespace ge {
+const static bool _ = []() {
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
+  return true;
+}();
+
 template <typename T>
 es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<int64_t> &dims, std::vector<T> value) {
   auto result = es::FileConstant(graph, dims, dtype);
