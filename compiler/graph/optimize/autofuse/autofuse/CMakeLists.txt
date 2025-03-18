@@ -9,22 +9,27 @@
 
 #########
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
-add_library(bautofusion SHARED
+add_library(aihacb_autofusion SHARED
         ${SOURCES}
 )
 
-add_dependencies(bautofusion metadef_graph_protos_obj)
+add_dependencies(aihacb_autofusion metadef_graph_protos_obj)
 
-target_compile_definitions(bautofusion PRIVATE
+target_compile_definitions(aihacb_autofusion PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
     google=ascend_private
 )
+if (ENABLE_OPEN_SRC)
+        target_include_directories(aihacb_autofusion PUBLIC
+               ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+else ()
+        target_include_directories(aihacb_autofusion PRIVATE
+               ${CMAKE_CURRENT_SOURCE_DIR}
+        )
+endif ()
 
-target_include_directories(bautofusion PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}
-)
-
-target_compile_options(bautofusion PRIVATE
+target_compile_options(aihacb_autofusion PRIVATE
         -fvisibility=default
         -O2
         -Werror
@@ -33,17 +38,34 @@ target_compile_options(bautofusion PRIVATE
         -Wfloat-equal
 )
 
-target_link_libraries(bautofusion PUBLIC
-        graph
-        slog
-        graph_base
-        slog_headers
-        mmpa_headers
-        metadef_headers
-        error_manager
-        ascend_protobuf
-        c_sec
-        json
-        aihac_symbolizer
-        optimize
-)
+if (ENABLE_OPEN_SRC)
+        target_link_libraries(aihacb_autofusion PUBLIC
+               graph
+               slog
+               graph_base
+               slog_headers
+               mmpa_headers
+               metadef_headers
+               error_manager
+               ascend_protobuf
+               c_sec
+               json
+               aihac_symbolizer
+               optimize
+        )
+else ()
+        target_link_libraries(aihacb_autofusion PRIVATE
+               graph
+               slog
+               graph_base
+               slog_headers
+               mmpa_headers
+               metadef_headers
+               error_manager
+               ascend_protobuf
+               c_sec
+               json
+               symbolic_expr
+               aihac_codegen
+        )
+endif ()

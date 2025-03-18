@@ -241,99 +241,17 @@ install(TARGETS aihac_codegen
 
 
 add_subdirectory(autofuse)
-# #########################以下内容是合并生成一个autofuse的so################################
-set(TARGET_LIST_FOR_MERGE
-        ascir_builtin_ops
-        ascir
-        bautofusion
-        ascgen_common
-        )
-
-add_definitions(-DFORMULAS_PERF)
-
-function(get_absolute_path input_sources source_dir out_arg)
-    set(output_sources)
-    FOREACH(source_file ${${input_sources}})
-        if(IS_ABSOLUTE ${source_file})
-            list(APPEND output_sources ${source_file})
-        else()
-            list(APPEND output_sources ${${source_dir}}/${source_file})
-        endif()
-    ENDFOREACH()
-    set(${out_arg} ${output_sources} PARENT_SCOPE)
-endfunction()
-
-set(SRC_FILE_LIST)
-set(LINK_LIBS_LIST)
-set(INCLUDE_DIR_LIST)
-set(COMPILE_DEFS_LIST)
-foreach(item ${TARGET_LIST_FOR_MERGE})
-    get_target_property(item_src_files ${item} SOURCES)
-    get_target_property(item_src_dir ${item} SOURCE_DIR)
-    get_absolute_path(item_src_files item_src_dir SRC_ABSOLUTE_FILE_LIST)
-
-    get_target_property(linkLibs ${item} LINK_LIBRARIES)
-    get_target_property(includeDirs ${item} INCLUDE_DIRECTORIES)
-    get_target_property(compileDefinitions ${item} COMPILE_DEFINITIONS)
-    if (NOT compileDefinitions)
-        set (compileDefinitions)
-    endif()
-
-
-    message(STATUS "item=${item}, item_src_files=${item_src_files}, item_src_dir=${item_src_dir}, SRC_ABSOLUTE_FILE_LIST=${SRC_ABSOLUTE_FILE_LIST}")
-    message(STATUS "linkLibs=${linkLibs}, includeDirs=${includeDirs}, compileDefinitions=${compileDefinitions}")
-    list(APPEND SRC_FILE_LIST ${SRC_ABSOLUTE_FILE_LIST})
-    list(APPEND LINK_LIBS_LIST ${linkLibs})
-    list(APPEND INCLUDE_DIR_LIST ${includeDirs})
-    list(APPEND COMPILE_DEFS_LIST ${compileDefinitions})
-endforeach()
-
-message(STATUS "SRC_FILE_LIST=${SRC_FILE_LIST}")
-message(STATUS "LINK_LIBS_LIST=${LINK_LIBS_LIST}")
-message(STATUS "INCLUDE_DIR_LIST=${INCLUDE_DIR_LIST}")
-message(STATUS "COMPILE_DEFS_LIST=${COMPILE_DEFS_LIST}")
-add_library(aihacb_autofusion SHARED ${SRC_FILE_LIST})
-
-target_include_directories(aihacb_autofusion PUBLIC
-        ${INCLUDE_DIR_LIST}
-        )
-target_link_libraries(aihacb_autofusion PUBLIC
-        ${LINK_LIBS_LIST}
-        )
-
-target_compile_definitions(aihacb_autofusion PRIVATE
-        ${COMPILE_DEFS_LIST}
-        )
-
-target_compile_definitions(aihacb_autofusion PRIVATE
-        PROTOBUF_INLINE_NOT_IN_HEADERS=0
-        REUSE_MEMORY=1
-        FMK_SUPPORT_DUMP
-        google=ascend_private
-        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
-        )
-
-target_compile_options(aihacb_autofusion PRIVATE
-        -fvisibility=default
-        -O2
-        -Werror
-        -fno-common
-        -Wextra
-        -Wfloat-equal
-        )
-
+# #########################以下内容是生成一个autofuse的so################################
 install(TARGETS aihacb_autofusion
         LIBRARY DESTINATION lib OPTIONAL
         ARCHIVE DESTINATION lib OPTIONAL
         RUNTIME DESTINATION bin OPTIONAL
         )
 
-if (ENABLE_OPEN_SRC)
-
-else ()
+if (NOT ENABLE_OPEN_SRC)
     install_package(
         PACKAGE ascgen
-        TARGETS aihac_codegen pyautofuse
+        TARGETS aihac_codegen pyautofuse aihacb_autofusion
         DESTINATION ${INSTALL_INCLUDE_DIR}/ascgen
     )
 endif ()

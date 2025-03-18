@@ -24,5 +24,6 @@ else ()
                 graph
                 slog
                 graph_base
+                c_sec
         )
 endif ()
