@@ -477,6 +477,7 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
     GELOGD("Netoutput %s no need to infer symbol shape.", op_desc->GetName().c_str());
     return ge::SUCCESS;
   }
+  GE_ASSERT_SUCCESS(ge::RecoverOpDescIrDefinition(op_desc, op_desc->GetType()));
   auto kernel_func = SymbolicKernelFactory::GetInstance().Create(op_desc->GetType());
   if (kernel_func != nullptr) {
     auto ret = DoComputeAndUpdate(node, op_desc, kernel_func);
@@ -496,7 +497,6 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
     return UseStaticShapeIfWeCan(node, op_desc);
   }
 
-  GE_ASSERT_SUCCESS(ge::RecoverOpDescIrDefinition(op_desc, op_desc->GetType()));
   return DoInferAndUpdate(node, op_desc, functions);
 }
 

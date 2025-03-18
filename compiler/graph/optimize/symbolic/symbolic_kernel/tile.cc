@@ -23,7 +23,7 @@ constexpr size_t kOutputIndex = 0UL;
 constexpr size_t kMaxSupportDim = 8UL;
 
 graphStatus GetMultiplesDims(gert::InferSymbolComputeContext *context, std::vector<int64_t> &multiples_dims) {
-  if (context->GetInputDims(kMultiplesInputIndex).size() != 1) {
+  if (context->GetConstInputDims(kMultiplesInputIndex).size() != 1) {
     return UNSUPPORTED;
   }
 
@@ -98,7 +98,11 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   GE_ASSERT_SUCCESS(GetMultiplesDims(context, multiples_dims));
 
   // 获取x的SymShape,shape必须是静态shape
-  std::vector<int64_t> x_dims = context->GetInputDims(kXInputIndex);
+  std::vector<int64_t> x_dims = context->GetConstInputDims(kXInputIndex);
+  if (x_dims.empty()) {
+    GELOGI("get const input dim failed");
+    return UNSUPPORTED;
+  }
   // 对齐multiples_symbols和x_dims的维度
   AlignDimNum(x_dims, multiples_dims);
   GELOGI("Input x shape dims: %s, multiples dims: %s.", SymbolicInfoUtils::VectorToStr(x_dims).c_str(),
