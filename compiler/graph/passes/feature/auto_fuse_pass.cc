@@ -10,6 +10,7 @@
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/autofuse/autofuser.h"
+#include "common/checker.h"
 
  namespace ge {
  Status AutoFusePass::Run(ComputeGraphPtr graph) {

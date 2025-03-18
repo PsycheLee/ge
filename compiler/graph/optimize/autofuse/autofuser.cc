@@ -18,6 +18,7 @@
  #include "graph/attribute_group/attr_group_symbolic_desc.h"
  #include "graph/attribute_group/attr_group_shape_env.h"
  #include "graph/utils/node_utils.h"
+ #include "autofuse_frame/autofuse_frames.h"
  #include "common/ge_types.h" 
  #include "mmpa/mmpa_api.h"
  
@@ -45,22 +46,12 @@
  
  Status Autofuser::Fuse(const ComputeGraphPtr &graph) {
    GE_DUMP(graph, "AutoFuser_BeforeAutoFuse");
-
-   GE_ASSERT_SUCCESS(lowerer_.Lowering(graph));
-   GE_DUMP(graph, "AutoFuser_AfterLowering");
-
-   GE_ASSERT_SUCCESS(fusion_strategy_solver_.Fuse(graph));
-   GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolver");
-
-   GE_ASSERT_SUCCESS(lowerer_.Lifting(graph));
-   GE_DUMP(graph, "AutoFuser_AfterLifting");
- 
-   GE_ASSERT_SUCCESS(post_processor_.Do(graph));
-   GE_DUMP(graph, "AutoFuser_AfterAscBackendPostProcessor");
+   GE_ASSERT_SUCCESS(LoweringAndCanFuse(graph));
  
    GE_ASSERT_SUCCESS(MarkEngineAttrForAutofuseNode(graph));
    // todo: inner attrs 生命周期在自动融合结束时结束，外部只能看到公开的属性
    GE_DUMP(graph, "AutoFuser_AfterAllFuse");
+   has_fused_ = true;
    return SUCCESS;
  }
  } // namespace ge

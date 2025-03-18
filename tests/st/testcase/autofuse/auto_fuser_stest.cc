@@ -12,7 +12,7 @@
 #include <map>
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/optimize/autofuse/utils/autofuse_attrs.h"
+#include "utils/autofuse_attrs.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "inc/graph/ge_local_context.h"
 #include "toolchain/slog.h"

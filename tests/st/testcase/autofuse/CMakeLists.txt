@@ -40,6 +40,9 @@ target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/infer_symbolic_shape/infer
         ${AIR_CODE_DIR}/tests/framework/ge_running_env/include
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
+        ${ASCGEN_DIR}
+        ${ASCGEN_DIR}/autofuse
+        ${ASCGEN_DIR}/autofuse/inc
 )
 
 target_link_libraries(autofuse_test PRIVATE

@@ -367,6 +367,7 @@ target_link_libraries(graphengine PUBLIC
     metadef_graph
     crypto_static
     aihac_codegen_stub
+    aihacb_autofusion_stub
 )
 
 # ---- Target : librt2_registry_static.a ----
@@ -416,3 +417,4 @@ stub_module(flow_graph metadef_graph)
 stub_module(aihac_ir metadef_graph)
 stub_module(aihac_symbolizer metadef_graph)
 stub_module(aihac_ir_register metadef_graph)
+stub_module(metadef_graph_protos_obj  metadef_graph)

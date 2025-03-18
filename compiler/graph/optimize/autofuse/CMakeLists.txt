@@ -48,6 +48,7 @@ target_link_libraries(aihac_autofusion PRIVATE
         aihac_symbolizer
         aihac_ir_register
         aihac_codegen
+        aihacb_autofusion
         $<$<NOT:$<STREQUAL:${TARGET_SYSTEM_NAME},Android>>:-lrt>
         -ldl
         slog
