@@ -1463,7 +1463,7 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
   if (var_memory_allocator_ != nullptr) {
     var_dev_addr = var_memory_allocator_->MallocMemory(purpose, variable_size, true);
   }
-  if (var_dev_addr == nullptr) {
+  if ((var_dev_addr == nullptr) && (!IsVariableUse1gHugePageOnly())) {
     // var_memory_allocator 不支持扩展模式
     var_memory_allocator_ = nullptr;
     var_dev_addr = mem_manager_->MallocMemory(memory_type, purpose, static_cast<size_t>(variable_size), device_id);

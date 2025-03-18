@@ -301,10 +301,10 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   std::unordered_map<std::string, std::vector<NodePtr>> type_to_nodes;
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     // 输入和Output不需要升精度处理
-    if (BackendUtils::IsOutputNode(node) || BackendUtils::IsInputNode(node)) {
+    auto node_type = node->GetType();
+    if (BackendUtils::IsOutputNode(node) || BackendUtils::IsInputNode(node) || node_type == kScalarType) {
       continue;
     }
-    auto node_type = node->GetType();
     // 获取当前节点的输出描述符
     GeTensorDescPtr output_tensor_desc;
     GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc));
