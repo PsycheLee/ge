@@ -20,7 +20,8 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "log.h"
+
+
 #include "base_types.h"
 #include "error_code.h"
 #include "model_info.h"

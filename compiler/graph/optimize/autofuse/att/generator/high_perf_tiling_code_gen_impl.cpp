@@ -17,7 +17,7 @@
 #include "high_perf_tiling_code_gen_impl.h"
 #include "args_manager.h"
 #include "solver_pass_manager.h"
-#include "log.h"
+#include "common/checker.h"
 #include "util/duration.h"
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
@@ -25,7 +25,7 @@
 
 namespace att {
 Status HighPerfTilingCodeGenImpl::GenExternFuncDef() {
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenExternFuncDef(), "Generate extern func definition failed.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenExternFuncDef(), "Generate extern func definition failed.");
   if (config_.open_dt && config_.training_phase) {
     tiling_data_.AddLine("extern \"C\" bool GetTiling(std::vector<uint64_t> input_features, "
                     "std::vector<uint64_t> &output_tilings, uint64_t tiling_case_id);");
@@ -35,7 +35,7 @@ Status HighPerfTilingCodeGenImpl::GenExternFuncDef() {
 
 Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
   std::string data_type = config_.tiling_data_type_name;
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
   tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
   if (config_.open_dt && config_.training_phase) {
@@ -46,8 +46,8 @@ Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
 }
 
 Status HighPerfTilingCodeGenImpl::GenToolFuncs() {
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenToolFuncs(), "Generate tool funcs.");
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenToolFuncs(), "Generate tool funcs.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
   return SUCCESS;
 }
 
@@ -57,7 +57,7 @@ Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
     ArgsManager args_manager(model_info);
     const auto status = args_manager.Process(false);
     if (!status) {
-      ATTLOGE(FAILED, "Args manager process failed.");
+      GELOGE(FAILED, "Args manager process failed.");
       return FAILED;
     }
     total_models.emplace_back(args_manager);
@@ -87,21 +87,21 @@ Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   const auto codes = solver_pass_manager.GenFuncPass();
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed.");
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
   if (config_.open_dt && config_.training_phase) {
-    ATT_CHK_STATUS_RET(GenDoDtTiling(model_info), "Generate do dt tiling failed.");
+    GE_ASSERT_SUCCESS(GenDoDtTiling(model_info), "Generate do dt tiling failed.");
   }
   tiling_func_.AddLine("");
   return SUCCESS;
 }
 
 Status HighPerfTilingCodeGenImpl::GenGetTilingKey() {
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenGetTilingKey(), "Gen GetTilingKey failed.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenGetTilingKey(), "Gen GetTilingKey failed.");
   if (config_.open_dt && config_.training_phase) {
-    ATT_CHK_STATUS_RET(GenGetDtTiling(), "Gen Get dt tiling failed.");
+    GE_ASSERT_SUCCESS(GenGetDtTiling(), "Gen Get dt tiling failed.");
   }
   return SUCCESS;
 }
@@ -153,7 +153,7 @@ Status HighPerfTilingCodeGenImpl::GenGetDtTiling() {
     return FAILED;
   }
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tiling_case_id, " + std::to_string(iter->second) + ");");
-  ATT_CHK_STATUS_RET(CheckImplPtr("  "), "Generate implptr check failed!");
+  GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
   tiling_func_.AddLine("  return tilingCaseImplPtr->GetDtTiling(input_features, output_tilings);");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
@@ -168,7 +168,7 @@ Status HighPerfTilingCodeGenImpl::ObtainInnerParams(std::map<std::string, std::s
       = std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
     ArgsManager args_manager(model_info);
     if (!args_manager.Process(false)) {
-      ATTLOGE(FAILED, "Args manager process failed.");
+      GELOGE(FAILED, "Args manager process failed.");
       return FAILED;
     }
     for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
@@ -246,7 +246,7 @@ Status HighPerfTilingCodeGenImpl::GenGetTilingForAll() {
     tiling_func_.AddLine("    }");
     tiling_func_.AddLine("  }"); 
   }
-  ATT_CHK_STATUS_RET(GenSetSummary(namespace_map), "Gen SetSummary failed.");
+  GE_ASSERT_SUCCESS(GenSetSummary(namespace_map), "Gen SetSummary failed.");
   tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");

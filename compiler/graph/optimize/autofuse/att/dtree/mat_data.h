@@ -17,7 +17,7 @@
 #ifndef DTREE_MAT_DATA_H_
 #define DTREE_MAT_DATA_H_
 #include "base_types.h"
-#include "log.h"
+#include "common/checker.h"
 #include "error_code.h"
 
 namespace att {
@@ -29,7 +29,7 @@ class MatData {
   MatData(size_t r, size_t c) : rows_(r), cols_(c) {
     data_ = new (std::nothrow) T *[rows_];
     if (data_ == nullptr) {
-      ATTLOGE(MEM_ALLOC_FAILED, "data alloc failed.");
+      GELOGE(MEM_ALLOC_FAILED, "data alloc failed.");
       throw std::invalid_argument("alloc failed.");
       return;
     }
@@ -37,7 +37,7 @@ class MatData {
     if (real_data_ == nullptr) {
       delete[] data_;
       data_ = nullptr;
-      ATTLOGE(MEM_ALLOC_FAILED, "real_data_ alloc failed.");
+      GELOGE(MEM_ALLOC_FAILED, "real_data_ alloc failed.");
       throw std::invalid_argument("alloc failed.");
       return;
     }
@@ -128,7 +128,7 @@ class MatData {
   Status SwapRows(const size_t row1, const size_t row2) {
     // 处理无效列索引或相同列索引的情况
     if ((row1 >= rows_) || (row2 >= rows_)) {
-      ATTLOGE(PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
+      GELOGE(PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
       return FAILED;
     }
     if (row1 == row2) {
@@ -148,7 +148,7 @@ class MatData {
     mat.real_data_ = nullptr;
     mat.data_ = nullptr;
     if ((row1 >= rows_) || (row2 >= rows_)) {
-      ATTLOGE(PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
+      GELOGE(PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
       return FAILED;
     }
     size_t begin = 0U;
@@ -169,7 +169,7 @@ class MatData {
 
   Status Col(const size_t col, std::vector<T> &col_data) {
     if (col >= cols_) {
-      ATTLOGE(PARAM_INVALID, "Invalid col indices = %zu.", col);
+      GELOGE(PARAM_INVALID, "Invalid col indices = %zu.", col);
       return FAILED;
     }
     for (size_t i = 0U; i < rows_; ++i) {
@@ -180,7 +180,7 @@ class MatData {
 
   Status Row(const size_t row, std::vector<T> &row_data) {
     if (row >= rows_) {
-      ATTLOGE(PARAM_INVALID, "Invalid row indices = %zu.", row);
+      GELOGE(PARAM_INVALID, "Invalid row indices = %zu.", row);
       return FAILED;
     }
     for (size_t i = 0U; i < cols_; ++i) {
@@ -191,11 +191,11 @@ class MatData {
 
   void PrintMat() const {
     if (data_ == nullptr || real_data_ == nullptr) {
-      ATTLOGE(PARAM_INVALID, "matrix data is not initialized.");
+      GELOGE(PARAM_INVALID, "matrix data is not initialized.");
       return;
     }
 
-    ATTLOGI("matrix data (rows: %zu, cols: %zu):", rows_, cols_);
+    GELOGI("matrix data (rows: %zu, cols: %zu):", rows_, cols_);
     std::string str;
     for (size_t i = 0U; i < rows_; ++i) {
       for (size_t j = 0U; j < cols_; ++j) {
@@ -203,22 +203,22 @@ class MatData {
       }
       str += "\n";
     }
-    ATTLOGI("%s", str.c_str());
+    GELOGI("%s", str.c_str());
   }
 
   void PrintMatToFile(const std::string &file_path) const {
     if (data_ == nullptr || real_data_ == nullptr) {
-      ATTLOGE(PARAM_INVALID, "matrix data is not initialized.");
+      GELOGE(PARAM_INVALID, "matrix data is not initialized.");
       return;
     }
 
     std::ofstream out_file(file_path);
     if (!out_file.is_open()) {
-      ATTLOGE(FAILED, "failed to open file: %s", file_path.c_str());
+      GELOGE(FAILED, "failed to open file: %s", file_path.c_str());
       return;
     }
 
-    ATTLOGI("matrix data (rows: %zu, cols: %zu):", rows_, cols_);
+    GELOGI("matrix data (rows: %zu, cols: %zu):", rows_, cols_);
     for (size_t i = 0U; i < rows_; ++i) {
       for (size_t j = 0U; j < cols_; ++j) {
         out_file << data_[i][j] << ",";
@@ -226,7 +226,7 @@ class MatData {
       out_file << "\n";
     }
     out_file.close();
-    ATTLOGI("matrix data successfully written to file: %s", file_path.c_str());
+    GELOGI("matrix data successfully written to file: %s", file_path.c_str());
   }
 
   /**
@@ -269,7 +269,7 @@ class MatData {
   static Status ParseCSV(const std::string &file_name, MatData<T> &mat_data) {
     std::ifstream file(file_name);
     if (!file.is_open()) {
-      ATTLOGE(PARAM_INVALID, "open file = %s failed.", file_name.c_str());
+      GELOGE(PARAM_INVALID, "open file = %s failed.", file_name.c_str());
       return FAILED;
     }
 
@@ -320,7 +320,7 @@ class MatData {
 
   void MatDataDepthCopy(const MatData &other) {
     if ((other.data_ == nullptr) || (other.real_data_ == nullptr)) {
-      ATTLOGE(MEM_ALLOC_FAILED, "invalid mat data info.");
+      GELOGE(MEM_ALLOC_FAILED, "invalid mat data info.");
       throw std::invalid_argument("no data copy.");
     }
     rows_ = other.rows_;
@@ -328,14 +328,14 @@ class MatData {
 
     data_ = new (std::nothrow) T *[rows_];
     if (data_ == nullptr) {
-      ATTLOGE(MEM_ALLOC_FAILED, "data alloc failed.");
+      GELOGE(MEM_ALLOC_FAILED, "data alloc failed.");
       throw std::invalid_argument("new failed.");
     }
     real_data_ = new (std::nothrow) T[rows_ * cols_];
     if (real_data_ == nullptr) {
       delete[] data_;
       data_ = nullptr;
-      ATTLOGE(MEM_ALLOC_FAILED, "real_data_ alloc failed.");
+      GELOGE(MEM_ALLOC_FAILED, "real_data_ alloc failed.");
       throw std::invalid_argument("new failed.");
     }
     for (size_t i = 0U; i < rows_; ++i) {
@@ -344,7 +344,7 @@ class MatData {
     auto size = rows_ * cols_ * sizeof(T);
     const auto ret = memcpy_s(real_data_, size, other.real_data_, size);
     if (ret != EOK) {
-      ATTLOGE(FAILED, "mem copy failed, ret = %d.", ret);
+      GELOGE(FAILED, "mem copy failed, ret = %d.", ret);
       FreeData();
       throw std::invalid_argument("copy data failed.");
     }
@@ -352,12 +352,12 @@ class MatData {
 
   void MatDataPreCheck(const size_t row, const size_t col) const {
     if ((row >= rows_) || (col >= cols_)) {
-      ATTLOGE(PARAM_INVALID, "input index err, row = %zu, col = %zu.", row, col);
+      GELOGE(PARAM_INVALID, "input index err, row = %zu, col = %zu.", row, col);
       throw std::invalid_argument("error input, row: " + std::to_string(row) + " > " + std::to_string(rows_) +
                                   "or col: " + std::to_string(col) + " > " + std::to_string(cols_));
     }
     if (data_ == nullptr) {
-      ATTLOGE(PARAM_INVALID, "data alloc failed.");
+      GELOGE(PARAM_INVALID, "data alloc failed.");
       throw std::invalid_argument("no created data.");
     }
   }

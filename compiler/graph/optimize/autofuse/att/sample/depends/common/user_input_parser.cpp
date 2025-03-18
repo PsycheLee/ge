@@ -15,7 +15,7 @@
 
 #include "user_input_parser.h"
 #include <fstream>
-#include "checker.h"
+#include "common/checker.h"
 #include "error_code.h"
 #include "nlohmann/json.hpp"
 namespace att {
@@ -27,7 +27,7 @@ Status StringToJson(const std::string &json_str, Json &json) {
   try {
     ss >> json;
   } catch (const nlohmann::json::exception &e) {
-    ATTLOGE(PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
+    GELOGE(PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
     return PARAM_INVALID;
   }
   return SUCCESS;
@@ -43,7 +43,7 @@ Status ParseFromJson(const std::string &type, const std::string &json_str, T &va
   try {
     value = json.get<T>();
   } catch (const nlohmann::json::exception &e) {
-    ATTLOGE(PARAM_INVALID, "Failed to parse json object, type = %s, err = %s, json_str = %s", type.c_str(), e.what(),
+    GELOGE(PARAM_INVALID, "Failed to parse json object, type = %s, err = %s, json_str = %s", type.c_str(), e.what(),
             json_str.c_str());
     return PARAM_INVALID;
   }
@@ -56,7 +56,7 @@ std::string ToJsonString(const T &obj, const int32_t indent) {
     const Json j = obj;
     return j.dump(indent);
   } catch (const nlohmann::json::exception &e) {
-    ATTLOGE(FAILED, "Failed to dump object, err = %s", e.what());
+    GELOGE(FAILED, "Failed to dump object, err = %s", e.what());
     return "";
   }
 }
@@ -108,7 +108,7 @@ bool UserInputParser::CheckInputValid(const std::string &input_file) {
 }
 std::string UserInputParser::ReadFileToString(const std::string &file_path) {
   std::ifstream file(file_path);
-  ST_ASSERT_TRUE(file.is_open(), "Read file[%s] failed, as file is not open.", file_path.c_str());
+  GE_ASSERT_TRUE(file.is_open(), "Read file[%s] failed, as file is not open.", file_path.c_str());
   std::stringstream buffer;
   buffer << file.rdbuf();
   file.close();

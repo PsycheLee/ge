@@ -16,6 +16,7 @@
 
 #include "gen_model_info.h"
 #include <fstream>
+#include "common/util/mem_utils.h"
 #include "expr_gen/generate_tiling_expr.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "parser/ascend_graph_parser.h"
@@ -43,33 +44,33 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
   DURATION_GUARD(DurationType::DURATION_GEN_MODEL_INFO);
   model_info.tiling_case_id = tiling_case_id;
   // step1: get tuningspace from compute graph
-  ATT_CHECK_NOTNULL(tuning_space, "Create tuning space failed.");
+  GE_ASSERT_NOTNULL(tuning_space, "Create tuning space failed.");
   att::AscendGraphParser ascend_graph_parser(tuning_space);
-  ATT_CHK_STATUS_RET(ascend_graph_parser.GraphParser(graph), "Get tuning space failed.");
+  GE_ASSERT_SUCCESS(ascend_graph_parser.GraphParser(graph), "Get tuning space failed.");
   // step2: get basic expr constraint
   att::GenerateTilingExpr tiling_expr(tuning_space);
-  ATT_CHK_STATUS_RET(tiling_expr.Generate(model_info), "Get basic expr constraint failed.");
+  GE_ASSERT_SUCCESS(tiling_expr.Generate(model_info), "Get basic expr constraint failed.");
 #ifdef OPEN_ATT_CONFIG
   // step3: call passes to get configs
   ATTConfig att_config;
   std::vector<PassFunc> pass_funcs;
   ATTPassMgr::Instance().GetPassList(pass_funcs);
   for (auto &pass_func : pass_funcs) {
-    ATT_CHECK_NOTNULL(pass_func, "Get pass func failed.");
+    GE_ASSERT_NOTNULL(pass_func, "Get pass func failed.");
     std::map<std::string, std::string> config_str;
     if (!pass_func(tuning_space, config_str)) {
-      ATTLOGE(FAILED, "Run pass failed.");
+      GELOGE(FAILED, "Run pass failed.");
       return FAILED;
     }
     for (auto &config : config_str) {
-      ATTLOGD("Exe pass: config[%s], value[%s].", config.first.c_str(), config.second.c_str());
+      GELOGD("Exe pass: config[%s], value[%s].", config.first.c_str(), config.second.c_str());
     }
     for (auto &config : config_str) {
       att_config.config_names.emplace_back(config.first);
       att_config.config_value.insert(config);
     }
   }
-  ATTLOGD("Exe passes success.");
+  GELOGD("Exe passes success.");
 #endif
   return SUCCESS;
 }
@@ -79,7 +80,7 @@ Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
     bool set_key = (graph_list[0].GetTilingKey() >= 0);
     for (auto &graph : graph_list) {
       if (set_key != (graph.GetTilingKey() >= 0)) {
-        ATTLOGE(FAILED,
+        GELOGE(FAILED,
                 "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
         return FAILED;
       }
@@ -96,14 +97,14 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
   for (auto &graph : graph_list) {
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
-    TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
-    ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
-    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
+    TuningSpacePtr tuning_space = ge::MakeShared<TuningSpace>();
+    GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
+    GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }
   if (model_info_list.empty()) {
-    ATTLOGE(FAILED, "No graph need convert.");
+    GELOGE(FAILED, "No graph need convert.");
     return FAILED;
   }
   return SUCCESS;
@@ -111,7 +112,7 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
 
 void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
   if (arg == nullptr) {
-    ATTLOGW("sym info null.");
+    GELOGW("sym info null.");
     return;
   }
   auto type = 0U;
@@ -151,7 +152,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
 
 void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
   if (arg == nullptr) {
-    ATTLOGW("axis att info null.");
+    GELOGW("axis att info null.");
     return;
   }
   std::string orig_axis;
@@ -241,7 +242,7 @@ std::string RealPath(const std::string &path) {
   if (realpath(path.c_str(), resolved_path) != nullptr) {
     res = resolved_path;
   } else {
-    ATTLOGW("Path %s is not exist.", path.c_str());
+    GELOGW("Path %s is not exist.", path.c_str());
   }
 
   return res;
@@ -249,12 +250,12 @@ std::string RealPath(const std::string &path) {
 
 std::string GetRealPath(const std::string &path) {
   if (path.empty() || (path.size() >= kPathMax)) {
-    ATTLOGW("Path is size[%zu] exception.", path.size());
+    GELOGW("Path is size[%zu] exception.", path.size());
     return "";
   }
   std::string root_path = RealPath(path);
   if (root_path.empty()) {
-    ATTLOGW("Invalid path: %s", path.c_str());
+    GELOGW("Invalid path: %s", path.c_str());
     return "";
   }
   if (!kFileSeperator.empty() && (root_path[root_path.size() - 1U] != kFileSeperator.back())) {
@@ -292,10 +293,10 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
     ModelInfo model_info;
     model_info.tiling_case_id = tiling_key;
-    TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
-    ATT_CHECK_NOTNULL(tuning_space, "Make tuning space failed.");
+    TuningSpacePtr tuning_space = ge::MakeShared<TuningSpace>();
+    GE_ASSERT_NOTNULL(tuning_space, "Make tuning space failed.");
     GetThreadLocalContext().SetOption(options);
-    ATT_CHK_STATUS_RET(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
+    GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     if (options.find(kGenConfigType) != options.end() && (options.at(kGenConfigType) == "AxesReorder")) {
       ArgListReorderManager(tuning_space).ReorderArgList(model_info.arg_list);
     }
@@ -303,20 +304,20 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
       SketchGenerator sketch_gen(graph, tuning_space);
       std::string sketch;
       std::string sketch_file_name = "sketch_" + std::to_string(tiling_key);
-      ATT_CHK_STATUS_RET(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo).back() == '/'
+      GE_ASSERT_SUCCESS(sketch_gen.GenSketch(sketch, options.at(kDumpDebugInfo).back() == '/'
                                                           ? options.at(kDumpDebugInfo) + sketch_file_name
                                                           : options.at(kDumpDebugInfo) + "/" + sketch_file_name),
                          "Generate sketch failed.");
     }
     if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
-      ATT_CHK_STATUS_RET(GetApiTilingInfo(graph, options.at(kTilingDataTypeName), tiling_key),
+      GE_ASSERT_SUCCESS(GetApiTilingInfo(graph, options.at(kTilingDataTypeName), tiling_key),
                          "Generate api tiling info failed.");
     }
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }
   if (model_info_list.empty()) {
-    ATTLOGE(FAILED, "No graph need convert.");
+    GELOGE(FAILED, "No graph need convert.");
     return FAILED;
   }
   if (options.find(kDumpDebugInfo) != options.end()) {
@@ -336,14 +337,14 @@ Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &
 }
 
 Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info) {
-  ATT_CHK_STATUS_RET(MakeJsonIner(model_info_list, json_info), "Make json failed.");
+  GE_ASSERT_SUCCESS(MakeJsonIner(model_info_list, json_info), "Make json failed.");
   return SUCCESS;
 }
 
 Status MakeJson(ModelInfo &model_info, std::string &json_info) {
   std::vector<ModelInfo> model_info_list;
   model_info_list.push_back(model_info);
-  ATT_CHK_STATUS_RET(MakeJson(model_info_list, json_info), "Make json failed.");
+  GE_ASSERT_SUCCESS(MakeJson(model_info_list, json_info), "Make json failed.");
   return SUCCESS;
 }
 

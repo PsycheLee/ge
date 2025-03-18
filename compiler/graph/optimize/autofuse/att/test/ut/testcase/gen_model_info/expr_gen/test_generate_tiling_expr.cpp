@@ -23,7 +23,7 @@
 #undef private
 
 namespace att {
-static TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+static TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
 class TestGenerateTilingExpr : public ::testing::Test {
  public:
   static void TearDownTestCase()

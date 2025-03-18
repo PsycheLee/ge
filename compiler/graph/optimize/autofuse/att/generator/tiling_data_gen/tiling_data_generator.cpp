@@ -18,7 +18,8 @@
 #include <regex>
 #include <unordered_set>
 #include <set>
-#include "log.h"
+#include "common/util/mem_utils.h"
+#include "common/checker.h"
 
 namespace att {
 namespace {
@@ -150,7 +151,7 @@ std::string StrAlign(const std::string &var, const std::string &align) {
 
 Status GetOneParentAxesTilingDataSize(const AttAxis *parent_size, std::string &result) {
   std::unordered_set<std::string> parent_contain_vars;
-  ATTLOGD("Parent size expr: %s", parent_size->size->symbol_expr.Str().get());
+  GELOGD("Parent size expr: %s", parent_size->size->symbol_expr.Str().get());
   for (const auto &primary_arg : parent_size->size->symbol_expr.FreeSymbols()) {
     if (primary_arg.GetExprType() == ge::ExprType::kExprVariable) {
       parent_contain_vars.insert(Str(primary_arg));
@@ -158,7 +159,7 @@ Status GetOneParentAxesTilingDataSize(const AttAxis *parent_size, std::string &r
   }
   std::vector<std::pair<Expr, Expr>> var_replacement;
   for (auto &var : parent_contain_vars) {
-    ATTLOGD("contains var: %s", var.c_str());
+    GELOGD("contains var: %s", var.c_str());
     var_replacement.emplace_back(std::make_pair(CreateExpr(var.c_str()), CreateExpr((kTilingDataPrefix + var + kTilingDataSuffix).c_str())));
   }
   result += Str(parent_size->size->symbol_expr.Replace(var_replacement));
@@ -207,7 +208,7 @@ bool IsAxis1DependAxis2(const AttAxis *axis1, const AttAxis *axis2) {
 void SetTilingData(const TilingDataType tiling_data_type, const std::string &tiling_data_name,
                    const std::string &tiling_data_expr, TilingDataMap &tiling_data_map) {
   tiling_data_map[tiling_data_name] = std::make_pair(tiling_data_type, tiling_data_expr);
-  ATTLOGD("Add tiling data:(type:%d, name:%s, expr:%s)", static_cast<int32_t>(tiling_data_type),
+  GELOGD("Add tiling data:(type:%d, name:%s, expr:%s)", static_cast<int32_t>(tiling_data_type),
           tiling_data_name.c_str(), tiling_data_expr.c_str());
 }
 }  // namespace
@@ -221,7 +222,7 @@ Status AxesTilingDataGen::AddAxesAlignedSize() {
       std::string axis_size_name;
       // axes_aligned_size = (axes_size - 1) / ALIGN_SIZE * ALIGN_SIZE + ALIGN_SIZE, origin axis use SizeVar name
       const auto align_expr = StrAlign(Str(axis->size->symbol_expr), std::to_string(axis_size_var->align));
-      ATT_CHK_STATUS_RET(SetAxisArgExpr(axis->name, {TilingDataType::AXIS_ALIGNED_SIZE,
+      GE_ASSERT_SUCCESS(SetAxisArgExpr(axis->name, {TilingDataType::AXIS_ALIGNED_SIZE,
                                                      GetAxisAlignedSizeName(axis->name), align_expr}),
                          "Set aligned size of axis[%s] failed.", axis->name.c_str());
     }
@@ -238,25 +239,25 @@ Status AxesTilingDataGen::AddAxesTailSizeAndLoopNum() {
       continue;
     }
     if (axis->from_axis.size() != 1UL) {
-      ATTLOGE(FAILED, "axis[%s] is inner axis should only has one from.", axis->name.c_str());
+      GELOGE(FAILED, "axis[%s] is inner axis should only has one from.", axis->name.c_str());
       return FAILED;
     }
     // 轴对应的BaseSize
     const auto axis_base_size = GetArgExpr(axis->name);
     // 轴的TailSize = 父轴的BaseSize % 轴的BaseSize
     std::string parent_base_size;
-    ATT_CHK_STATUS_RET(GetOneParentAxesTilingDataSize(axis->from_axis[0], parent_base_size),
+    GE_ASSERT_SUCCESS(GetOneParentAxesTilingDataSize(axis->from_axis[0], parent_base_size),
                        "Get parent size failed of axis[%s]", axis->name.c_str());
     const auto axis_tail_size = StrCalcTail(parent_base_size, Str(axis_base_size));
-    ATT_CHK_STATUS_RET(
+    GE_ASSERT_SUCCESS(
         SetAxisArgExpr(axis->name, {TilingDataType::AXIS_TAIL_SIZE, GetAxisTailSizeName(axis->name), axis_tail_size}),
         "Set axis[%s] tail size failed", axis->name.c_str());
     // 轴的LoopNum = Ceil(父轴的BaseSize / 轴的BaseSize) = (父轴的BaseSize + 轴的BaseSize - 1) / 轴的BaseSize
     const auto axis_loop_num = StrCeilDiv(parent_base_size, Str(axis_base_size));
-    ATT_CHK_STATUS_RET(
+    GE_ASSERT_SUCCESS(
         SetAxisArgExpr(axis->name, {TilingDataType::AXIS_LOOP_NUM, GetAxisLoopNumName(axis->name), axis_loop_num}),
         "Set axis[%s] loop num failed", axis->name.c_str());
-    ATTLOGD("Add axis[%s] args: tail_size[%s], loop_num[%s], parent_base_size[%s], axis_base_size[%s]",
+    GELOGD("Add axis[%s] args: tail_size[%s], loop_num[%s], parent_base_size[%s], axis_base_size[%s]",
             axis->name.c_str(), axis_tail_size.c_str(), axis_loop_num.c_str(), parent_base_size.c_str(),
             axis_base_size.Str().get());
   }
@@ -269,14 +270,14 @@ Status AxesTilingDataGen::AddSplitOuterAxisTailArgs() {
       continue;
     }
     if (axis->from_axis.size() != 1UL) {
-      ATTLOGE(FAILED, "axis[%s] is inner axis should only has one from.", axis->name.c_str());
+      GELOGE(FAILED, "axis[%s] is inner axis should only has one from.", axis->name.c_str());
       return FAILED;
     }
     // INNER axis should only has one parent axis
     std::string parents_size;
-    ATT_CHK_STATUS_RET(GetOneParentAxesTilingDataSize(axis->from_axis[0], parents_size),
+    GE_ASSERT_SUCCESS(GetOneParentAxesTilingDataSize(axis->from_axis[0], parents_size),
                        "Get parent size failed of axis[%s]", axis->name.c_str());
-    ATTLOGD("INNER axis[%s] parent axis size[%zu] expr[%s] bind_multicore[%d] parent_axis->axis_type[%d]",
+    GELOGD("INNER axis[%s] parent axis size[%zu] expr[%s] bind_multicore[%d] parent_axis->axis_type[%d]",
             axis->name.c_str(), axis->from_axis.size(), parents_size.c_str(), axis->bind_multicore,
             static_cast<int32_t>(axis->axis_pos));
     //  s1
@@ -294,19 +295,19 @@ Status AxesTilingDataGen::AddSplitOuterAxisTailArgs() {
         const auto axis_base_size = GetArgExpr(axis->name);
         const auto &axis_base_size_str = Str(axis_base_size);
         const auto tail_part_tail_size = StrCalcTail(parent_axis_tail_size.first, axis_base_size_str);
-        ATT_CHK_STATUS_RET(
+        GE_ASSERT_SUCCESS(
             SetAxisArgExpr(axis->name,
                            {TilingDataType::SPLIT_OUTER_AXIS_TAIL_TAIL_SIZE,
                             GetSplitTailPrefix(parent_axis->name, axis).append(kTailSizeSuffix), tail_part_tail_size}),
             "Set split outer axis tail tail size failed, axis[%s]", axis->name.c_str());
         // 轴对应的{外轴}Tail{切分类型}{轴}LoopNum = StrCeilDiv({外轴}TailSize / {轴}BaseSize)
         const auto tail_part_loop_num = StrCeilDiv(parent_axis_tail_size.first, axis_base_size_str);
-        ATT_CHK_STATUS_RET(
+        GE_ASSERT_SUCCESS(
             SetAxisArgExpr(axis->name,
                            {TilingDataType::SPLIT_OUTER_AXIS_TAIL_LOOP_NUM,
                             GetSplitTailPrefix(parent_axis->name, axis).append(kLoopNumSuffix), tail_part_loop_num}),
             "Set split outer axis tail loop num failed, axis[%s]", axis->name.c_str());
-        ATTLOGD("Add parent axis[%s] tail block axis[%s] args: loop_num[%s], tail_size[%s]", parent_axis->name.c_str(),
+        GELOGD("Add parent axis[%s] tail block axis[%s] args: loop_num[%s], tail_size[%s]", parent_axis->name.c_str(),
                 axis->name.c_str(), tail_part_loop_num.c_str(), tail_part_tail_size.c_str());
       }
     }
@@ -318,7 +319,7 @@ std::vector<AxisTilingData> AxesTilingDataGen::GetAxisTilingData(const std::stri
   std::vector<AxisTilingData> axis_tiling_data_res;
   const auto &axes_tiling_data_iter = axes_tiling_data_map_.find(axis_name);
   const bool found = (axes_tiling_data_iter != axes_tiling_data_map_.cend());
-  ATTLOGD("Get axis[%s] tiling data size[%zu]", axis_name.c_str(), found ? axes_tiling_data_iter->second.size() : 0U);
+  GELOGD("Get axis[%s] tiling data size[%zu]", axis_name.c_str(), found ? axes_tiling_data_iter->second.size() : 0U);
   if (found) {
     return axes_tiling_data_iter->second;
   }
@@ -328,7 +329,7 @@ std::vector<AxisTilingData> AxesTilingDataGen::GetAxisTilingData(const std::stri
 
 Status AxesTilingDataGen::SetAxisArgExpr(const std::string &axis_name, const AxisTilingData &axis_tiling_data) {
   axes_tiling_data_map_[axis_name].emplace_back(axis_tiling_data);
-  ATTLOGD("Add tiling data axis[%s], type:%d, name:%s, expr:%s", axis_name.c_str(),
+  GELOGD("Add tiling data axis[%s], type:%d, name:%s, expr:%s", axis_name.c_str(),
           static_cast<int32_t>(axis_tiling_data.arg_type), axis_tiling_data.arg_name.c_str(),
           axis_tiling_data.arg_expr.c_str());
   return SUCCESS;
@@ -343,7 +344,7 @@ std::pair<std::string, std::string> AxesTilingDataGen::GetAxisTilingData(const s
     }
   }
   // can not found
-  ATTLOGD("Can not find axis tiling data by axis_name[%s], arg_type[%d]", axis_name.c_str(),
+  GELOGD("Can not find axis tiling data by axis_name[%s], arg_type[%d]", axis_name.c_str(),
           static_cast<int32_t>(arg_type));
   return std::pair<std::string, std::string>();
 }
@@ -379,7 +380,7 @@ std::vector<std::pair<std::string, std::string>> AxesTilingDataGen::GetAxesTilin
   tiling_datas_exprs.reserve(all_axis_tiling_datas.size());
   for (const auto &axis_tiling_data : all_axis_tiling_datas) {
     tiling_datas_exprs.emplace_back(std::make_pair(axis_tiling_data.arg_name, axis_tiling_data.arg_expr));
-    ATTLOGD("Get axes tiling data(arg_name[%s], arg_expr[%s])", axis_tiling_data.arg_name.c_str(),
+    GELOGD("Get axes tiling data(arg_name[%s], arg_expr[%s])", axis_tiling_data.arg_name.c_str(),
             axis_tiling_data.arg_expr.c_str());
   }
   return tiling_datas_exprs;
@@ -412,16 +413,16 @@ void AxesTilingDataGen::MakeSureParentAxesFirst() {
     ordered_axes_names_.emplace_back(ordered_axis->name);
     ss << ordered_axis->name << " ";
   }
-  ATTLOGD("Gen ordered(parent first order) axes[%s]", ss.str().c_str());
+  GELOGD("Gen ordered(parent first order) axes[%s]", ss.str().c_str());
 }
 
 Status AxesTilingDataGen::Init() {
   // 添加轴size对齐表达式
-  ATT_CHK_STATUS_RET(AddAxesAlignedSize(), "Add aligned sizes expr failed.");
+  GE_ASSERT_SUCCESS(AddAxesAlignedSize(), "Add aligned sizes expr failed.");
   // 添加轴的tail_size和loop_num表达式
-  ATT_CHK_STATUS_RET(AddAxesTailSizeAndLoopNum(), "Add axis tail sizes and loop num expr failed.");
+  GE_ASSERT_SUCCESS(AddAxesTailSizeAndLoopNum(), "Add axis tail sizes and loop num expr failed.");
   // 添加尾块的tail_size和尾块的loop_num表达式
-  ATT_CHK_STATUS_RET(AddSplitOuterAxisTailArgs(), "Add axis split tail part tail size and loop num expr failed.");
+  GE_ASSERT_SUCCESS(AddSplitOuterAxisTailArgs(), "Add axis split tail part tail size and loop num expr failed.");
   // make sure parent axes code is before child axes
   MakeSureParentAxesFirst();
   is_initialized_ = true;
@@ -445,7 +446,7 @@ Expr AxesTilingDataGen::GetArgExpr(const std::string &axis_name) const {
 }
 
 Status BlockDimTilingDataGen::Init() {
-  ATT_CHK_STATUS_RET(AddUsedCoreNum());
+  GE_ASSERT_SUCCESS(AddUsedCoreNum());
   return SUCCESS;
 }
 
@@ -455,7 +456,7 @@ Status BlockDimTilingDataGen::AddUsedCoreNum() {
   for (const auto &axis : model_info_.arg_list) {
     if (axis->bind_multicore && (axis->axis_pos == AxisPosition::INNER)) {
       if ((axes_tiling_data_gen_ == nullptr) || !axes_tiling_data_gen_->IsInitialized()) {
-        ATTLOGE(FAILED, "Axes tiling data gen has not been init.");
+        GELOGE(FAILED, "Axes tiling data gen has not been init.");
         return FAILED;
       }
       const auto axis_loop_num = axes_tiling_data_gen_->GetAxisTilingData(axis->name, TilingDataType::AXIS_LOOP_NUM);
@@ -498,7 +499,7 @@ std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> 
   std::set<std::string> define_vars;
   for (const auto &origin_var : var_expr.FreeSymbols()) {
     if (!IsValid(var_expr)) {
-      ATTLOGW("Container[%s] expr does't exist.", var_name.c_str());
+      GELOGW("Container[%s] expr does't exist.", var_name.c_str());
       continue;
     }
     if ((origin_var.IsConstExpr()) ||
@@ -610,11 +611,11 @@ std::string TilingDataGenerator::GetTilingFuncInvoke(const uint32_t tiling_key,
 Status TilingDataGenerator::Init() {
   // generate axes tiling data, such as loop num, tail size, tail block args.
   if (inited_) {
-    ATTLOGI("Tiling data has been inited.");
+    GELOGI("Tiling data has been inited.");
     return SUCCESS;
   }
   for (const auto &model_info : model_info_list_) {
-    ATT_CHK_STATUS_RET(GenTilingData(model_info), "Generate tiling data failed, tiling_key[%u].",
+    GE_ASSERT_SUCCESS(GenTilingData(model_info), "Generate tiling data failed, tiling_key[%u].",
                        model_info.tiling_case_id);
   }
   inited_ = true;
@@ -625,27 +626,27 @@ Status TilingDataGenerator::GenTilingData(const ModelInfo &model_info) {
   const auto tiling_key = model_info.tiling_case_id;
   graphs_tiling_data_gens_[tiling_key] = {};
   // Init tiling data gen for axes
-  auto axes_tiling_data_gen = MakeShared<AxesTilingDataGen>(model_info);
-  ATT_CHECK_NOTNULL(axes_tiling_data_gen, "Init AxesTilingDataGen failed, tiling_key[%u].", tiling_key);
-  ATT_CHK_STATUS_RET(axes_tiling_data_gen->Init());
+  auto axes_tiling_data_gen = ge::MakeShared<AxesTilingDataGen>(model_info);
+  GE_ASSERT_NOTNULL(axes_tiling_data_gen, "Init AxesTilingDataGen failed, tiling_key[%u].", tiling_key);
+  GE_ASSERT_SUCCESS(axes_tiling_data_gen->Init());
   graphs_tiling_data_gens_[tiling_key].emplace_back(axes_tiling_data_gen);
 
   // Init tiling data gen for BlockDimTilingDataGen
-  auto block_tiling_data_gen = MakeShared<BlockDimTilingDataGen>(axes_tiling_data_gen, model_info);
-  ATT_CHECK_NOTNULL(block_tiling_data_gen, "Init BlockTilingDataGen failed, tiling_key[%u].", tiling_key);
-  ATT_CHK_STATUS_RET(block_tiling_data_gen->Init());
+  auto block_tiling_data_gen = ge::MakeShared<BlockDimTilingDataGen>(axes_tiling_data_gen, model_info);
+  GE_ASSERT_NOTNULL(block_tiling_data_gen, "Init BlockTilingDataGen failed, tiling_key[%u].", tiling_key);
+  GE_ASSERT_SUCCESS(block_tiling_data_gen->Init());
   graphs_tiling_data_gens_[tiling_key].emplace_back(block_tiling_data_gen);
 
   // Init tiling data gen for MemoryTilingDataGen
-  auto memory_tiling_data_gen = MakeShared<MemoryTilingDataGen>(model_info);
-  ATT_CHECK_NOTNULL(memory_tiling_data_gen, "Init BlockTilingDataGen failed, tiling_key[%u].", tiling_key);
-  ATT_CHK_STATUS_RET(memory_tiling_data_gen->Init());
+  auto memory_tiling_data_gen = ge::MakeShared<MemoryTilingDataGen>(model_info);
+  GE_ASSERT_NOTNULL(memory_tiling_data_gen, "Init BlockTilingDataGen failed, tiling_key[%u].", tiling_key);
+  GE_ASSERT_SUCCESS(memory_tiling_data_gen->Init());
   graphs_tiling_data_gens_[tiling_key].emplace_back(memory_tiling_data_gen);
 
   // Init tiling data gen for AttrTilingDataGen
-  auto att_tiling_data_gen = MakeShared<AttrTilingDataGen>(model_info);
-  ATT_CHECK_NOTNULL(att_tiling_data_gen, "Init AttrTilingDataGen failed, tiling_key[%u].", tiling_key);
-  ATT_CHK_STATUS_RET(att_tiling_data_gen->Init());
+  auto att_tiling_data_gen = ge::MakeShared<AttrTilingDataGen>(model_info);
+  GE_ASSERT_NOTNULL(att_tiling_data_gen, "Init AttrTilingDataGen failed, tiling_key[%u].", tiling_key);
+  GE_ASSERT_SUCCESS(att_tiling_data_gen->Init());
   graphs_tiling_data_gens_[tiling_key].emplace_back(att_tiling_data_gen);
   return SUCCESS;
 }
@@ -658,7 +659,7 @@ std::vector<std::pair<std::string, std::string>> TilingDataGenerator::GetTilingD
     return res;
   }
   for (const auto &tiling_data_gen : iter->second) {
-    ATTLOGI("GetTilingDataWithAnnotation tiling_data_gen_type[%d] gen_type[%d]",
+    GELOGI("GetTilingDataWithAnnotation tiling_data_gen_type[%d] gen_type[%d]",
             static_cast<int32_t>(tiling_data_gen_type), static_cast<int32_t>(tiling_data_gen->GetTilingDataGenType()));
     if (((tiling_data_gen_type == TilingDataGenType::ALL_TILING_DATA_GEN) ||
          (tiling_data_gen->GetTilingDataGenType() == tiling_data_gen_type)) &&

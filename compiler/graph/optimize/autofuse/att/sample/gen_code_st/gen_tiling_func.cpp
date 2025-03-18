@@ -24,7 +24,7 @@
 #include "gen_tiling_impl.h"
 #include "utils/gen_exec_tiling_utils.h"
 #include "user_input_parser.h"
-#include "checker.h"
+#include "common/checker.h"
 using namespace att;
 namespace {
 constexpr int32_t kMaxArgsSize = 5;
@@ -51,7 +51,7 @@ std::string ValidRangeStr(const std::set<std::string> &valid) {
 }
 
 int ParseInputArgs(int32_t argc, char *argv[], InputArgs &input_args, std::map<std::string, std::string> &options) {
-  ST_ASSERT_TRUE(CheckTilingEntranceValid(argv[1]), "Check tiling entrance failed, argv[1]=%s(valid range is %s)",
+  GE_ASSERT_TRUE(CheckTilingEntranceValid(argv[1]), "Check tiling entrance failed, argv[1]=%s(valid range is %s)",
                  argv[1], ValidRangeStr(kValidTilingEntrance).c_str());
   if (argc < (kTilingEntranceId + 1)) {
     return 0;
@@ -74,7 +74,7 @@ int ParseInputArgs(int32_t argc, char *argv[], InputArgs &input_args, std::map<s
   } else {
     input_args.scence = argv[kSenceId];
   }
-  ST_ASSERT_TRUE(CheckSenceValid(input_args.scence), "Check scence failed, scence=%s(valid range is %s)",
+  GE_ASSERT_TRUE(CheckSenceValid(input_args.scence), "Check scence failed, scence=%s(valid range is %s)",
                  argv[4], ValidRangeStr(kValidScence).c_str());
   return 0;
 }
@@ -84,34 +84,34 @@ int ParseInputArgs(int32_t argc, char *argv[], InputArgs &input_args, std::map<s
 // arg3: op_name: default is "OpTest"
 int main(int32_t argc, char *argv[]) {
   std::string op_name = "OpTest";
-  ST_ASSERT_TRUE(argc <= kMaxArgsSize, "Get argc[%d] is invalid, valid range is [0, %d].", argc, kMaxArgsSize);
+  GE_ASSERT_TRUE(argc <= kMaxArgsSize, "Get argc[%d] is invalid, valid range is [0, %d].", argc, kMaxArgsSize);
   // user graph define
   std::vector<ge::AscGraph> graphs;
   std::map<std::string, std::string> options;
-  ST_ASSERT_SUCCESS(GenerateAscGraphs(graphs));
+  GE_ASSERT_SUCCESS(GenerateAscGraphs(graphs));
   GeneratorAttOptions(options);
   // default options
   options["solver_type"] = "HighPerf";
   // gen tiling st
   InputArgs input_args;
-  ST_ASSERT_SUCCESS(ParseInputArgs(argc, argv, input_args, options));
+  GE_ASSERT_SUCCESS(ParseInputArgs(argc, argv, input_args, options));
   int32_t size = 0;
   for (const auto &graph : graphs) {
     for (const auto &node : graph.GetAllNodes()) {
       size++;
     }
   }
-  ST_ASSERT_TRUE(size != 0,
+  GE_ASSERT_TRUE(size != 0,
                  "Please implement the Ascend graph construction first, then proceed with the gen code compilation.");
   // gen tiling code
   if (input_args.scence == kAttToolScence) {
-    ATTLOGI("Enter att tool scence.\n");
-    ST_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
+    GELOGI("Enter att tool scence.\n");
+    GE_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
   } else if (input_args.scence == kAutofuseScence) {
-    ATTLOGI("Enter att autofuse scence.\n");
+    GELOGI("Enter att autofuse scence.\n");
     // for gen tiling data
     options.emplace(kGenTilingDataDef, "1");
-    ST_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
+    GE_ASSERT_TRUE(GenTilingImpl(input_args.op_name, graphs, options), "Gen tiling implement failed.");
     // for gen tiling func
     std::vector<ascir::ScheduleResult> schedule_results;
     ascir::ScheduleGroup schedule_group;
@@ -123,14 +123,14 @@ int main(int32_t argc, char *argv[]) {
     }
     std::ofstream oss;
     std::string tiling_func;
-    ST_ASSERT_TRUE(GenTilingImplAutoFuseV2(input_args.op_name, schedule_results, options, tiling_func),
+    GE_ASSERT_TRUE(GenTilingImplAutoFuseV2(input_args.op_name, schedule_results, options, tiling_func),
                    "Gen tiling implement for autofuse failed.");
     oss.open(input_args.op_name + "_tiling_func.cpp", std::ios::out);
     oss << "#include \"" << input_args.op_name << "_tiling_data.h\"\n";
     oss << tiling_func;
     oss.close();
   }
-  ATTLOGI("Gen tiling implement successfully.\n");
-  ST_ASSERT_SUCCESS(GenExecTilingUtils::GenExecFunc(graphs, input_args));
+  GELOGI("Gen tiling implement successfully.\n");
+  GE_ASSERT_SUCCESS(GenExecTilingUtils::GenExecFunc(graphs, input_args));
   return 0;
 }  // namespace att

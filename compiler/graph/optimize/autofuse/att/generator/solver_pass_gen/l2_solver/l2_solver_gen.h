@@ -24,7 +24,7 @@
 #include "generator/solver_pass_gen/solver_gen.h"
 #include "base/base_types.h"
 #include "util/base_types_printer.h"
-#include "common_utils/log.h"
+#include "common/checker.h"
 
 namespace att
 {

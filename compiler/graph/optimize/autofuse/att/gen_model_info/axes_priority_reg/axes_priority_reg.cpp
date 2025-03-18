@@ -18,7 +18,7 @@
 #include <string>
 #include <algorithm>
 #include <numeric>
-#include "log.h"
+#include "common/checker.h"
 
 namespace att {
 static const std::string matMul = "MatMul";

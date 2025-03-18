@@ -23,7 +23,7 @@
 #include "expr_gen/arg_list_manager.h"
 
 namespace att {
-static TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+static TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
 class TestPipePerfExpr : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -74,13 +74,13 @@ TEST_F(TestPipePerfExpr, case1)
 
     uint32_t idx = 0U;
     bool is_input_from_l2 = false;
-    ATTLOGD("Check node[%s] input is l2.", node.name.c_str());
+    GELOGD("Check node[%s] input is l2.", node.name.c_str());
     for (size_t i = 0U; i < node.inputs.size(); i++) {
       auto input_tensor = node.inputs[i];
-      ATTLOGD("Input tensor is [%s].", input_tensor->name.c_str());
+      GELOGD("Input tensor is [%s].", input_tensor->name.c_str());
       if (input_tensor->loc == HardwareDef::GM) {
         auto node_type = input_tensor->node_type;
-        ATTLOGD("Owner node type is [%s].", node_type.c_str());
+        GELOGD("Owner node type is [%s].", node_type.c_str());
         if (node_type != kNodeData) {
           continue;
         }

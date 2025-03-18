@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "duration.h"
+#include "graph/debug/ge_util.h"
 
 namespace att {
 namespace {
@@ -39,7 +40,7 @@ void DurationManager::AddDuration(const uint32_t type, const std::string &name, 
   duration_infos_[type].level = level;
   duration_infos_[type].stat = std::unique_ptr<Duration>(new(std::nothrow) Duration(name));
   if (duration_infos_[type].stat == nullptr) {
-    ATTLOGW("Create Duration failed.");
+    GELOGW("Create Duration failed.");
   }
 }
 

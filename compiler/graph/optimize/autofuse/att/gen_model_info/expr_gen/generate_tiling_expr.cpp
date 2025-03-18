@@ -18,15 +18,15 @@
 #include "arg_list_manager.h"
 #include "buf_occupy_expr.h"
 #include "pipe_perf_expr.h"
-#include "log.h"
+#include "common/util/mem_utils.h"
 
 namespace att {
 Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                                             std::map<std::string, Expr> &container_exprs) {
   std::unordered_map<HardwareDef, Expr> buffer_occupy;
-  BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space_);
-  ATT_CHECK_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
-  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalBufferOccup(buffer_occupy, container_exprs),
+  BufOccupEvaluatorExprPtr buf_evaluator = ge::MakeShared<BufOccupyExpr>(tuning_space_);
+  GE_ASSERT_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
+  GE_ASSERT_SUCCESS(buf_evaluator->GetTotalBufferOccup(buffer_occupy, container_exprs),
                      "Collect buf constraints failed.");
   for (const auto &buff : buffer_occupy) {
     hardware_cons[buff.first] = buff.second;
@@ -41,12 +41,12 @@ Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<Hardw
     block_dim = iter->second;
   }
   if (!IsValid(block_dim)) {
-    ATTLOGE(FAILED, "Get block dim failed while calc workspace.");
+    GELOGE(FAILED, "Get block dim failed while calc workspace.");
     return FAILED;
-  } 
-  BufOccupEvaluatorExprPtr buf_evaluator = MakeShared<BufOccupyExpr>(tuning_space_);
-  ATT_CHECK_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
-  ATT_CHK_STATUS_RET(buf_evaluator->GetTotalGlobalOccup(workspace_size), "Collect buf constraints failed.");
+  }
+  BufOccupEvaluatorExprPtr buf_evaluator = ge::MakeShared<BufOccupyExpr>(tuning_space_);
+  GE_ASSERT_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
+  GE_ASSERT_SUCCESS(buf_evaluator->GetTotalGlobalOccup(workspace_size), "Collect buf constraints failed.");
   if (!IsValid(workspace_size)) {
     return SUCCESS;
   }
@@ -56,7 +56,7 @@ Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<Hardw
 
 Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object) {
   PipePerfExpr pipe_perf(tuning_space_);
-  ATT_CHK_STATUS_RET(pipe_perf.GetPerfExpr(pipe_perf_object), "Get tiling performance failed.");
+  GE_ASSERT_SUCCESS(pipe_perf.GetPerfExpr(pipe_perf_object), "Get tiling performance failed.");
   return SUCCESS;
 }
 
@@ -90,13 +90,13 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
   arg_info->axis_continuous_map = sub_axis->axis_continuous_map;
 
   if (sub_axis->repeat.IsConstExpr()) {
-    auto size = MakeShared<SymConstInfo>(sub_axis->repeat);
-    ATT_CHECK_NOTNULL(size, "Create sym const info failed.");
+    auto size = ge::MakeShared<SymConstInfo>(sub_axis->repeat);
+    GE_ASSERT_NOTNULL(size, "Create sym const info failed.");
     std::vector<std::pair<Expr, Expr>> vars_value;
     double const_value = 0;
     auto ret = sub_axis->repeat.GetResult(vars_value, const_value);
     if (ret != ge::SUCCESS) {
-      ATTLOGE(FAILED, "Get const expr value failed, ret [%d].", ret);
+      GELOGE(FAILED, "Get const expr value failed, ret [%d].", ret);
       return FAILED;
     }
     size->const_value = static_cast<uint32_t>(const_value);
@@ -104,8 +104,8 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     arg_info->size = size;
   } else {
     Expr expr = ArgListManager::GetInstance().GetArgExpr(sub_axis->name);
-    auto size = MakeShared<SymVarInfo>(expr);
-    ATT_CHECK_NOTNULL(size, "Create sym var info failed.");
+    auto size = ge::MakeShared<SymVarInfo>(expr);
+    GE_ASSERT_NOTNULL(size, "Create sym var info failed.");
     size->align = sub_axis->align;
     size->value_range = sub_axis->value_range;
     if (related_scopes.find(sub_axis) != related_scopes.end()) {
@@ -121,9 +121,9 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
 Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
   std::map<SubAxis *, AttAxisPtr> relation;
   for (const auto &sub_axis : tuning_space_->sub_axes) {
-    auto arg_info = MakeShared<AttAxis>();
-    ATT_CHECK_NOTNULL(arg_info, "Create att axis failed.");
-    ATT_CHK_STATUS_RET(MakeArg(sub_axis.get(), tuning_space_->related_scopes, arg_info), "Make arg info failed.");
+    auto arg_info = ge::MakeShared<AttAxis>();
+    GE_ASSERT_NOTNULL(arg_info, "Create att axis failed.");
+    GE_ASSERT_SUCCESS(MakeArg(sub_axis.get(), tuning_space_->related_scopes, arg_info), "Make arg info failed.");
     relation[sub_axis.get()] = arg_info;
     arg_lists.emplace_back(arg_info);
   }
@@ -212,33 +212,33 @@ Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exp
 }
 
 Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
-  ATT_CHK_STATUS_RET(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
-  ATTLOGD("Get tuning args success.");
+  GE_ASSERT_SUCCESS(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
+  GELOGD("Get tuning args success.");
 
-  ATT_CHK_STATUS_RET(GetBufConstraint(model_info.hardware_cons, model_info.container_exprs),
+  GE_ASSERT_SUCCESS(GetBufConstraint(model_info.hardware_cons, model_info.container_exprs),
                      "Get buf constraints failed.");
-  ATTLOGD("Get buf constraints success.");
+  GELOGD("Get buf constraints success.");
 
-  ATT_CHK_STATUS_RET(GetCoreConstraint(model_info.hardware_cons), "Get core constraints failed.");
-  ATTLOGD("Get core constraints success.");
+  GE_ASSERT_SUCCESS(GetCoreConstraint(model_info.hardware_cons), "Get core constraints failed.");
+  GELOGD("Get core constraints success.");
 
-  ATT_CHK_STATUS_RET(GetPipePerformance(model_info.objects), "Get perf objects failed.");
-  ATTLOGD("Get perf objects success.");
+  GE_ASSERT_SUCCESS(GetPipePerformance(model_info.objects), "Get perf objects failed.");
+  GELOGD("Get perf objects success.");
 
-  ATT_CHK_STATUS_RET(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
+  GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
                      "Get workspace size failed.");
-  ATTLOGD("Get workspace size success.");
+  GELOGD("Get workspace size success.");
 
 #ifdef OPEN_SPARSE
   GetSparseArgs(model_info.sparse_args, model_info.sparse_args_name);
 #endif
 
-  ATT_CHK_STATUS_RET(GetSubAxisArgs(model_info.arg_list), "Get args list failed.");
-  ATTLOGD("Get args list success.");
+  GE_ASSERT_SUCCESS(GetSubAxisArgs(model_info.arg_list), "Get args list failed.");
+  GELOGD("Get args list success.");
 
   GetAxisConstraints(model_info.eq_exprs, model_info.leq_exprs);
   GetOutputSize(model_info.output_size);
-  ATTLOGD("Get constraints success.");
+  GELOGD("Get constraints success.");
 
   model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return SUCCESS;

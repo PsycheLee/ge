@@ -19,7 +19,7 @@
 #include <numeric>
 #include <map>
 #include "error_code.h"
-#include "log.h"
+#include "common/checker.h"
 namespace att {
 namespace {
 constexpr char kEncodedType[] = "uint64_t";  // need replace by bitset(std::bitset<max_bit_need>)
@@ -219,7 +219,7 @@ std::string CacheGen::GenCacheDefine() const {
     cache_str.append("}};\n");
     return cache_str;
   } else {
-    ATTLOGW("Not support bit needed > 64, bit needed is %u.", bit_needed_);
+    GELOGW("Not support bit needed > 64, bit needed is %u.", bit_needed_);
   }
   return "";
 }
@@ -271,11 +271,11 @@ std::string CacheGen::GenAttCacheFunction() const {
 }
 
 Status CacheGen::Init() {
-  ATTLOGD("Gen input encoder:\n%s.", bit_mask_encoder_in_.Debug().c_str());
-  ATTLOGD("Gen output encoder:\n%s.", bit_mask_encoder_out_.Debug().c_str());
+  GELOGD("Gen input encoder:\n%s.", bit_mask_encoder_in_.Debug().c_str());
+  GELOGD("Gen output encoder:\n%s.", bit_mask_encoder_out_.Debug().c_str());
   const auto &cache_in_encoded = bit_mask_encoder_in_.GetEncodedShapes();
   if ((bit_mask_encoder_in_.DecodeShapes() != inputs_) || (bit_mask_encoder_out_.DecodeShapes() != outputs_)) {
-    ATTLOGE(
+    GELOGE(
         FAILED,
         "Decode mask encoder failed, decoded in size[%zu], inputs size[%zu], decoded out size[%zu], inputs size[%zu].",
         bit_mask_encoder_in_.DecodeShapes().size(), inputs_.size(), bit_mask_encoder_out_.DecodeShapes().size(),
@@ -284,7 +284,7 @@ Status CacheGen::Init() {
   }
   const auto &cache_out_encoded = bit_mask_encoder_out_.GetEncodedShapes();
   if (cache_in_encoded.size() != cache_out_encoded.size()) {
-    ATTLOGE(PARAM_INVALID, "Cache in encoded size[%zu] must be same with cache out encoded size[%zu].",
+    GELOGE(PARAM_INVALID, "Cache in encoded size[%zu] must be same with cache out encoded size[%zu].",
             cache_in_encoded.size(), cache_out_encoded.size());
     return PARAM_INVALID;
   }
@@ -292,7 +292,7 @@ Status CacheGen::Init() {
       std::accumulate(bit_mask_encoder_in_.GetBitNeeded().cbegin(), bit_mask_encoder_in_.GetBitNeeded().cend(), 0),
       std::accumulate(bit_mask_encoder_out_.GetBitNeeded().cbegin(), bit_mask_encoder_out_.GetBitNeeded().cend(), 0));
   if (bit_needed_ > kU64MaxBitWidth) {
-    ATTLOGW("Bit need[%u] is over %u, can not support.", bit_needed_, kU64MaxBitWidth);
+    GELOGW("Bit need[%u] is over %u, can not support.", bit_needed_, kU64MaxBitWidth);
     return SUCCESS;
   }
   // generate cache val list
@@ -322,7 +322,7 @@ Status CacheGen::Init() {
 
 std::string CacheGen::GenCode() const {
   if (bit_needed_ > kU64MaxBitWidth) {
-    ATTLOGW("Bit need[%u] is over %u, can not support.", bit_needed_, kU64MaxBitWidth);
+    GELOGW("Bit need[%u] is over %u, can not support.", bit_needed_, kU64MaxBitWidth);
     return "";
   }
   std::string code;

@@ -17,7 +17,7 @@
 #ifndef DTREE_MSE_GAIN_H_
 #define DTREE_MSE_GAIN_H_
 #include "base_types.h"
-#include "log.h"
+#include "common/checker.h"
 #include "error_code.h"
 
 namespace att {
@@ -35,8 +35,8 @@ class MSEGain {
 
   template <typename T>
   static double Evaluate(const std::vector<T> &values, const size_t begin, const size_t end) {
-    ATT_ASSERT_TRUE(begin < end, "begin = %zu >= end = %zu.", begin, end);
-    ATT_ASSERT_TRUE(end <= values.size(), "invalid end = %zu, value size = %zu.", end, values.size());
+    GE_ASSERT_TRUE(begin < end, "begin = %zu >= end = %zu.", begin, end);
+    GE_ASSERT_TRUE(end <= values.size(), "invalid end = %zu, value size = %zu.", end, values.size());
 
     double mean = 0.0;
     (void)Sum(values, begin, end, mean);
@@ -66,7 +66,7 @@ class MSEGain {
    */
   template <typename T>
   static double Evaluate(const std::vector<T> &values) {
-    ATT_ASSERT_TRUE(values.size() != 0U);
+    GE_ASSERT_TRUE(values.size() != 0U);
     return Evaluate(values, 0U, values.size());
   }
 
@@ -79,7 +79,7 @@ class MSEGain {
   template <typename T>
   double OutputLeafValue(const std::vector<T> &labels) {
     double sum;
-    ATT_ASSERT_TRUE(labels.size() != 0U);
+    GE_ASSERT_TRUE(labels.size() != 0U);
     Sum(labels, 0, labels.size(), sum);
     return sum / labels.size();
   }
@@ -170,7 +170,7 @@ class MSEGain {
   static Status Sum(const std::vector<T> &values, const size_t begin, const size_t end, double &sum) {
     // 初始化四个临时变量用于存储部分和
     double total[4] = {0.0, 0.0, 0.0, 0.0};
-    ATT_ASSERT_TRUE(begin <= end, "begin = %zu > end = %zu.", begin, end);
+    GE_ASSERT_TRUE(begin <= end, "begin = %zu > end = %zu.", begin, end);
 
     // 指令矢量化的优化，每次处理四个元素，以提高计算效率
     for (size_t i = begin + 3U; i < end; i += 4U) {

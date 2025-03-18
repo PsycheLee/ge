@@ -17,7 +17,7 @@
 #include "golden_tiling_code_gen_impl.h"
 #include "args_manager.h"
 #include "solver_pass_manager.h"
-#include "log.h"
+#include "common/checker.h"
 #include "util/duration.h"
 
 namespace att {
@@ -32,7 +32,7 @@ Status GoldenTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   const auto codes = solver_pass_manager.GenFuncPass(true);
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed");
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");

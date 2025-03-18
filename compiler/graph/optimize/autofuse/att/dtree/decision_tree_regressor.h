@@ -16,7 +16,7 @@
 
 #ifndef DTREE_DECISION_TREE_REGRESSOR_H_
 #define DTREE_DECISION_TREE_REGRESSOR_H_
-#include "log.h"
+#include "common/checker.h"
 #include "base_types.h"
 #include "error_code.h"
 #include "mat_data.h"
@@ -80,11 +80,11 @@ class DecisionTreeRegressor {
   template <typename T>
   double Train(MatData<T> data, MatData<T> labels, const size_t mini_leaf_num = 1U, const double mini_gain_split = 1e-6,
                const size_t max_depth = 20U) {
-    ATT_ASSERT_TRUE(data.GetRows() == labels.GetRows(), "Invalid input size data[%zu] and labels[%zu].", data.GetRows(),
+    GE_ASSERT_TRUE(data.GetRows() == labels.GetRows(), "Invalid input size data[%zu] and labels[%zu].", data.GetRows(),
                     labels.GetRows());
-    ATT_ASSERT_TRUE(data.GetRows() != 0U, "Invalid input size [%zu].", data.GetRows());
-    ATT_ASSERT_TRUE(mini_leaf_num != 0U, "mini leaf num must greater than 0.");
-    ATT_ASSERT_TRUE(max_depth != 0U, "max depth must greater than 0.");
+    GE_ASSERT_TRUE(data.GetRows() != 0U, "Invalid input size [%zu].", data.GetRows());
+    GE_ASSERT_TRUE(mini_leaf_num != 0U, "mini leaf num must greater than 0.");
+    GE_ASSERT_TRUE(max_depth != 0U, "max depth must greater than 0.");
     mini_leaf_num_ = mini_leaf_num;
     mini_gain_split_ = mini_gain_split;
     MSEGain gain_function;
@@ -126,7 +126,7 @@ class DecisionTreeRegressor {
     predictions.resize(data.GetRows());
     for (size_t i = 0U; i < data.GetRows(); ++i) {
       std::vector<T> row;
-      ATT_ASSERT_SUCCESS(data.Row(i, row));
+      GE_ASSERT_SUCCESS(data.Row(i, row));
       predictions[i] = (double)Predict(row);
     }
     return SUCCESS;
@@ -197,7 +197,7 @@ class DecisionTreeRegressor {
 
   const DecisionTreeRegressor &Child(const size_t index) const {
     if (index >= children_.size()) {
-      ATTLOGE(PARAM_INVALID, "Invalid child index = %zu.", index);
+      GELOGE(PARAM_INVALID, "Invalid child index = %zu.", index);
       throw std::invalid_argument("error input, index: " + std::to_string(index));
       return *this;
     }
@@ -206,7 +206,7 @@ class DecisionTreeRegressor {
 
   DecisionTreeRegressor &Child(const size_t index) {
     if (index >= children_.size()) {
-      ATTLOGE(PARAM_INVALID, "Invalid child index = %zu.", index);
+      GELOGE(PARAM_INVALID, "Invalid child index = %zu.", index);
       throw std::invalid_argument("error input, index: " + std::to_string(index));
       return *this;
     }
@@ -252,7 +252,7 @@ class DecisionTreeRegressor {
       out_file.close();
       return SUCCESS;
     } else {
-      ATTLOGE(FAILED, "open file = %s faied.", file.c_str());
+      GELOGE(FAILED, "open file = %s faied.", file.c_str());
       return FAILED;
     }
   }
@@ -304,8 +304,8 @@ class DecisionTreeRegressor {
     {
       std::vector<T> cols;
       MatData<T> rows;
-      ATT_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
-      ATT_ASSERT_SUCCESS(rows.Col(0U, cols));
+      GE_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
+      GE_ASSERT_SUCCESS(rows.Col(0U, cols));
       best_gain = gain_function.Evaluate(cols);
     }
     size_t best_feature = data.GetCols();
@@ -316,9 +316,9 @@ class DecisionTreeRegressor {
         double feature_gain = -DBL_MAX;
         std::vector<T> split_data;
         MatData<T> rows;
-        ATT_ASSERT_SUCCESS(data.Rows(begin, begin + count - 1U, rows));
-        ATT_ASSERT_SUCCESS(rows.Col(i, split_data));
-        ATT_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
+        GE_ASSERT_SUCCESS(data.Rows(begin, begin + count - 1U, rows));
+        GE_ASSERT_SUCCESS(rows.Col(i, split_data));
+        GE_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
         // 计算某个特征最小均方差
         feature_gain = NumericSplit::SplitIfBetter(best_gain, split_data, rows, mini_leaf_num_, mini_gain_split_,
                                                    split_info_, gain_function);
@@ -336,16 +336,16 @@ class DecisionTreeRegressor {
     }
     // 找到最优切分特征
     if (best_feature != data.GetCols()) {
-      ATT_ASSERT_SUCCESS(TrainSubTree(data, begin, count, labels, max_depth, gain_function, best_feature, best_gain));
+      GE_ASSERT_SUCCESS(TrainSubTree(data, begin, count, labels, max_depth, gain_function, best_feature, best_gain));
     } else {
       // 不需要切分直接返回平均值
       std::vector<T> col_data;
       MatData<T> rows;
-      ATT_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
-      ATT_ASSERT_SUCCESS(rows.Col(0U, col_data));
+      GE_ASSERT_SUCCESS(labels.Rows(begin, begin + count - 1U, rows));
+      GE_ASSERT_SUCCESS(rows.Col(0U, col_data));
       prediction_ = gain_function.OutputLeafValue(col_data);
     }
-    ATTLOGD("Current train tree best gain = %f, max_depth = %zu.", best_gain, max_depth);
+    GELOGD("Current train tree best gain = %f, max_depth = %zu.", best_gain, max_depth);
     return -best_gain;
   }
 
@@ -358,13 +358,13 @@ class DecisionTreeRegressor {
 
     // 根据split信息切出左右树
     std::unique_ptr<std::vector<size_t>> child_recorded = std::make_unique<std::vector<size_t>>(count);
-    ATT_ASSERT_NOTNULL(child_recorded);
+    GE_ASSERT_NOTNULL(child_recorded);
     for (size_t j = begin; j < begin + count; ++j) {
       child_recorded->at(j - begin) = NumericSplit::CalculateDirection(data(j, best_feature), split_info_);
     }
     // 计算左右树的节点个数
     std::unique_ptr<std::vector<size_t>> child_counts = std::make_unique<std::vector<size_t>>(num_children);
-    ATT_ASSERT_NOTNULL(child_counts);
+    GE_ASSERT_NOTNULL(child_counts);
     for (size_t i = begin; i < begin + count; ++i) {
       child_counts->at(child_recorded->at(i - begin))++;
     }
@@ -386,7 +386,7 @@ class DecisionTreeRegressor {
       }
 
       DecisionTreeRegressor *child = new (std::nothrow) DecisionTreeRegressor();
-      ATT_ASSERT_NOTNULL(child);
+      GE_ASSERT_NOTNULL(child);
       // 对子树递归训练
       double childGain =
           child->Train(data, cur_child_begin, cur_col - cur_child_begin, labels, max_depth - 1U, gain_function);

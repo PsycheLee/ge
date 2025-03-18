@@ -18,7 +18,7 @@
 #include <set>
 #include <vector>
 #include "graph/node.h"
-#include "log.h"
+#include "common/checker.h"
 #include "base/base_types.h"
 
 namespace att {
@@ -51,11 +51,11 @@ std::string GetNodeValue(const ge::AscGraph& graph, const ge::AscNodePtr& node, 
   // 找到node的input tensor对应的节点为图的第几个输入
   auto idx = node->GetOpDesc()->GetInputIndexByName(tensor_name);
   auto in_anchor = node->GetInDataAnchor(idx);
-  ATT_CHECK_NOTNULL_DEBUG(in_anchor, "Node [%s] input tensor [%d] is null.", node->GetName().c_str(), idx);
+  GE_ASSERT_NOTNULL(in_anchor, "Node [%s] input tensor [%d] is null.", node->GetName().c_str(), idx);
   auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  ATT_CHECK_NOTNULL_DEBUG(peer_out_anchor, "Node [%s] input tensor [%d] peer out is null.", node->GetName().c_str(), idx);
+  GE_ASSERT_NOTNULL(peer_out_anchor, "Node [%s] input tensor [%d] peer out is null.", node->GetName().c_str(), idx);
   auto peer_out_node = peer_out_anchor->GetOwnerNode();
-  ATT_CHECK_NOTNULL_DEBUG(peer_out_node, "Node [%s] input tensor [%d] peer out node is null.", node->GetName().c_str(), idx);
+  GE_ASSERT_NOTNULL(peer_out_node, "Node [%s] input tensor [%d] peer out node is null.", node->GetName().c_str(), idx);
   uint32_t input_idx = 0u;
   bool found_input_in_graph = false;
   for (const auto &input_node : graph.GetInputNodes()) {
@@ -92,24 +92,25 @@ std::string GetNodeAttr(const ge::AscNodePtr &node, const std::string &attr_name
 
 std::string GetInputTensorDataTypeSize(const ge::AscNodePtr &node, const std::string &tensor_name) {
   auto tensor_desc = node->GetOpDesc()->GetInputDescPtr(tensor_name);
-  ATT_CHECK_NOTNULL_DEBUG(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
+  GE_ASSERT_NOTNULL(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
   auto datatype_size = ge::GetSizeByDataType(tensor_desc->GetDataType());
   return std::to_string(datatype_size);
 }
 
-ge::AscTensorAttr& GetNodeInputTensorView(const ge::AscNodePtr &node, const ge::AscGraph &graph, const std::string &tensor_name) {
+ge::graphStatus GetNodeInputTensorView(const ge::AscNodePtr &node, const ge::AscGraph &graph,
+                                       const std::string &tensor_name, ge::AscTensorAttr &tensor_attr) {
   auto idx = node->GetOpDesc()->GetInputIndexByName(tensor_name);
   auto in_anchor = node->GetInDataAnchor(idx);
-  ATT_CHECK_NOTNULL_DEBUG(in_anchor, "Node [%s] input tensor [%d] is null.", node->GetName().c_str(), idx);
+  GE_ASSERT_NOTNULL(in_anchor, "Node [%s] input tensor [%d] is null.", node->GetName().c_str(), idx);
   auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  ATT_CHECK_NOTNULL_DEBUG(peer_out_anchor, "Node [%s] input tensor [%d] peer out is null.", node->GetName().c_str(), idx);
+  GE_ASSERT_NOTNULL(peer_out_anchor, "Node [%s] input tensor [%d] peer out is null.", node->GetName().c_str(), idx);
   auto peer_out_node = peer_out_anchor->GetOwnerNode();
-  ATT_CHECK_NOTNULL_DEBUG(peer_out_node, "Node [%s] input tensor [%d] peer out node is null.", node->GetName().c_str(), idx);
+  GE_ASSERT_NOTNULL(peer_out_node, "Node [%s] input tensor [%d] peer out node is null.", node->GetName().c_str(), idx);
   auto peer_out_idx = peer_out_anchor->GetIdx();
   const auto node_view = graph.FindNode(peer_out_node->GetName().c_str());
-  ATT_CHECK_NOTNULL_DEBUG(node_view, "Node [%s] can't find.", node->GetName().c_str());
-  auto &tensor_attr = node_view->outputs[peer_out_idx].attr;
-  return tensor_attr;
+  GE_ASSERT_NOTNULL(node_view, "Node [%s] can't find.", node->GetName().c_str());
+  tensor_attr = node_view->outputs[peer_out_idx].attr;
+  return SUCCESS;
 }
 
 std::vector<std::vector<Expr>> GetAxisGroup(const std::map<int64_t, ge::AxisPtr> &axes,
@@ -142,7 +143,8 @@ std::vector<Expr> GetNodeInputTensorShape(const ge::AscNodePtr &node, const ge::
     }
     axes[ax->id] = ax;
   }
-  auto tensor_attr = GetNodeInputTensorView(node, graph, tensor_name);
+  ge::AscTensorAttr tensor_attr;
+  GE_ASSERT_SUCCESS(GetNodeInputTensorView(node, graph, tensor_name, tensor_attr));
   const auto node_ptr = graph.FindNode(node->GetName().c_str());
   if (node_ptr == nullptr) {
     return axis_group_dims;
@@ -214,7 +216,7 @@ const std::map<ge::DataType, std::string> kDataType2Str = {
 
 std::string GetInTensorDtypeStr(const ge::AscNodePtr &node, const std::string &tensor_name) {
   auto tensor_desc = node->GetOpDesc()->GetInputDescPtr(tensor_name);
-  ATT_CHECK_NOTNULL_DEBUG(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
+  GE_ASSERT_NOTNULL(tensor_desc, "Node [%s] input tensor [%s] is null.", node->GetName().c_str(), tensor_name.c_str());
   if (kDataType2Str.find(tensor_desc->GetDataType()) != kDataType2Str.end()) {
     return kDataType2Str.at(tensor_desc->GetDataType());
   }
@@ -550,7 +552,7 @@ Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_typ
   ApiTilingMgr::Instance().Reset();
   // 遍历图上的节点，判断节点是否需要tiling
   for (const auto &node : graph.GetAllNodes()) {
-    ATT_CHECK_NOTNULL(node, "Get graph node failed.");
+    GE_ASSERT_NOTNULL(node, "Get graph node failed.");
     // 判断节点是否需要tiling
     const auto node_type = node->GetType();
     if (NeedTiling(node_type)) {

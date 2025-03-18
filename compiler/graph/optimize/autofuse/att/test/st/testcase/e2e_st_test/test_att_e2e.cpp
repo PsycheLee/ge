@@ -161,7 +161,7 @@ TEST_F(TestAttE2e, test_flash_attention_001) {
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
   ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
-      "ATTLOGI(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
+      "printf(\"Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u\", tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(), tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt2_size());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
   EXPECT_EQ(ret, 0);
   ret = std::system(GetGenDataCmd().append(" | grep 'Get tiling data' > ").append(kGenDataFile).c_str());
   EXPECT_EQ(ret, 0);
@@ -213,8 +213,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
-  ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
-      "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
+  ret = std::system(R"(sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|printf(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());\n|' ./test/sample/gen_data_st/tiling_func_main.cpp)");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kInputJsonFileSuffix));
   std::string input_json_str = R"(
@@ -258,7 +257,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
   ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
-                    "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
+                    "printf(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kInputJsonFileSuffix));
   std::string input_json_str = R"(
@@ -304,7 +303,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_007_autofuse) {
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
   ASSERT_TRUE(FileExists(kTilingPath, kTilingFuncSuffix));
   ret = std::system("sed -i 's|// TODO 用户可根据期望获取的数据，打印不同输出的值|"
-      "ATTLOGI(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
+      "printf(\"Get tiling data:get_ndb_size=%u, get_ndbt_size=%u, get_ND=%u, get_block_dim=%u\", tiling_data.get_ndb_size(), tiling_data.get_ndbt_size(), tiling_data.get_ND(), tiling_data.get_block_dim());|' ./test/sample/gen_data_st/tiling_func_main.cpp");
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kInputJsonFileSuffix));
   std::string input_json_str = R"(

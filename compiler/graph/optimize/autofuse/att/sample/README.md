@@ -165,17 +165,17 @@ bash build.sh --example=flash_attention --build_type=gen --target=code --ascend_
 在生成的gen_data_st/exec_tiling_func.cpp文件中会调用ATT的TilingFunc，用户期望可以修改该文件来打印自己期望的结果：
 ```c++
 if (optiling::GetTiling(tiling_data, input_shape.tiling_key)) {
-    ATTLOGI("Get tiling info successfully, you can print some data what you want to see.");
+    GELOGI("Get tiling info successfully, you can print some data what you want to see.");
     // TODO output can be modified by user
     // 用户可以在这里增加打印执行的结果
-    ATTLOGI("Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, "
+    GELOGI("Get tiling data:get_block_dim=%u, get_s2t_size=%u, get_s1t_size=%u, get_bngs1Tb_size=%u, "
             "get_s1tt_size=%u, get_s1tt_size=%u, get_s1tt2_size=%u",
             tiling_data.get_block_dim(), tiling_data.get_s2t_size(), tiling_data.get_s1t_size(),
             tiling_data.get_bngs1Tb_size(), tiling_data.get_s1tt_size(), tiling_data.get_s1tt_size(),
             tiling_data.get_s1tt2_size());
-    ATTLOGI("Get tiling data info of tiling key[%u]", input_shape.tiling_key);
+    GELOGI("Get tiling data info of tiling key[%u]", input_shape.tiling_key);
   } else {
-    ATTLOGE(FAILED, "Error:failed to get tiling, tiling_key[%u]!", input_shape.tiling_key);
+    GELOGE(FAILED, "Error:failed to get tiling, tiling_key[%u]!", input_shape.tiling_key);
     return FAILED;
   }
 }

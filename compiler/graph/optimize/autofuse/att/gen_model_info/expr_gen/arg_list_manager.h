@@ -21,7 +21,6 @@
 #include <vector>
 #include "parser/tuning_space.h"
 #include "base_types.h"
-#include "log.h"
 #include "error_code.h"
 
 namespace att {
@@ -86,7 +85,7 @@ public:
     arg_list.clear();
     for (const auto &name : names) {
       if (arg_list_map_.find(name) == arg_list_map_.end()) {
-        ATTLOGE(FAILED, "Variable [%s] has no expr.", name.c_str());
+        GELOGE(FAILED, "Variable [%s] has no expr.", name.c_str());
         return FAILED;
       }
       arg_list.emplace_back(arg_list_map_[name]);

@@ -17,7 +17,7 @@
 #include "axes_reorder_tiling_code_gen_impl.h"
 #include "args_manager.h"
 #include "solver_pass_manager.h"
-#include "log.h"
+#include "common/checker.h"
 #include "util/duration.h"
 
 namespace att {
@@ -49,19 +49,19 @@ Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
 }
 
 Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenToolFuncs(), "GenToolFuncs failed!");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenToolFuncs(), "GenToolFuncs failed!");
   tiling_func_.AddLine("inline int32_t CeilDiv(int32_t a, int32_t b)");
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("    int32_t res = a / b;");
   tiling_func_.AddLine("    return (res * b == a) ? res : (res + 1);");
   tiling_func_.AddLine("}");
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
   return SUCCESS;
 }
 
 Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
   std::string data_type = config_.tiling_data_type_name;
-  ATT_CHK_STATUS_RET(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
   tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
   return SUCCESS;

@@ -16,7 +16,7 @@
 #include "bit_mask_encoder.h"
 #include <cmath>
 #include <algorithm>
-#include "log.h"
+#include "common/checker.h"
 
 namespace att {
 namespace {

@@ -33,7 +33,7 @@ class TestAscendGraphParser : public ::testing::Test {
   }
   void SetUp() override
   {
-    graph = MakeShared<ge::AscGraph>("graph");
+    graph = std::make_shared<ge::AscGraph>("graph");
     EXPECT_NE(graph, nullptr);
     att::FaBeforeAutoFuse(*graph);
     att::FaAfterScheduler(*graph);
@@ -48,7 +48,7 @@ class TestAscendGraphParser : public ::testing::Test {
 TEST_F(TestAscendGraphParser, case1)
 {
   ge::AscGraph graph1("graph");
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), att::SUCCESS);
@@ -72,7 +72,7 @@ TEST_F(TestAscendGraphParser, InvalidAxisType)
 
 TEST_F(TestAscendGraphParser, BasicOriginAxisParsing)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -84,7 +84,7 @@ TEST_F(TestAscendGraphParser, BasicOriginAxisParsing)
 
 TEST_F(TestAscendGraphParser, ComplexSchedInfoParsing)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -96,7 +96,7 @@ TEST_F(TestAscendGraphParser, ComplexSchedInfoParsing)
 
 TEST_F(TestAscendGraphParser, BasicSubAxisInfoCreation)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -108,7 +108,7 @@ TEST_F(TestAscendGraphParser, BasicSubAxisInfoCreation)
 
 TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
   auto sub_axis_ptr = std::make_unique<SubAxis>();
@@ -127,7 +127,7 @@ TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
 
 TEST_F(TestAscendGraphParser, BasicPrioritySetting)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -170,17 +170,17 @@ TEST_F(TestAscendGraphParser, BasicPrioritySetting)
 
 TEST_F(TestAscendGraphParser, BasicAssemble)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  att::ContainerPtr queue_container1 = MakeShared<att::Queue>("queue_container1");
+  att::ContainerPtr queue_container1 = std::make_shared<att::Queue>("queue_container1");
   parser.queue_containers_[1] = queue_container1;
-  att::ContainerPtr queue_container2 = MakeShared<att::Queue>("queue_container2");
+  att::ContainerPtr queue_container2 = std::make_shared<att::Queue>("queue_container2");
   parser.queue_containers_[2] = queue_container2;
-  att::ContainerPtr buf_container1 = MakeShared<att::Buf>("buf_container1");
+  att::ContainerPtr buf_container1 = std::make_shared<att::Buf>("buf_container1");
   parser.buf_containers_[3] = buf_container1;
-  att::ContainerPtr buf_container2 = MakeShared<att::Buf>("buf_container2");
+  att::ContainerPtr buf_container2 = std::make_shared<att::Buf>("buf_container2");
   parser.buf_containers_[4] = buf_container2;
 
   parser.AssembleTensorInfos();
@@ -193,13 +193,13 @@ TEST_F(TestAscendGraphParser, BasicAssemble)
 
 TEST_F(TestAscendGraphParser, NoQueueContainers)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  att::ContainerPtr buf_container1 = MakeShared<att::Buf>("buf_container1");
+  att::ContainerPtr buf_container1 = std::make_shared<att::Buf>("buf_container1");
   parser.buf_containers_[1] = buf_container1;
-  att::ContainerPtr buf_container2 = MakeShared<att::Buf>("buf_container2");
+  att::ContainerPtr buf_container2 = std::make_shared<att::Buf>("buf_container2");
   parser.buf_containers_[2] = buf_container2;
 
   parser.AssembleTensorInfos();
@@ -210,11 +210,11 @@ TEST_F(TestAscendGraphParser, NoQueueContainers)
 
 TEST_F(TestAscendGraphParser, GenGlobalContainers)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  att::ContainerPtr global_container_gm = MakeShared<att::GlobalCache>("GlobalContainer-GM");
+  att::ContainerPtr global_container_gm = std::make_shared<att::GlobalCache>("GlobalContainer-GM");
   parser.global_containers_[HardwareDef::GM] = global_container_gm;
 
   parser.AssembleTensorInfos();
@@ -224,13 +224,13 @@ TEST_F(TestAscendGraphParser, GenGlobalContainers)
 
 TEST_F(TestAscendGraphParser, NoBufContainers)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  att::ContainerPtr queue_container1 = MakeShared<att::Queue>("queue_container1");
+  att::ContainerPtr queue_container1 = std::make_shared<att::Queue>("queue_container1");
   parser.queue_containers_[1] = queue_container1;
-  att::ContainerPtr queue_container2 = MakeShared<att::Queue>("queue_container2");
+  att::ContainerPtr queue_container2 = std::make_shared<att::Queue>("queue_container2");
   parser.queue_containers_[2] = queue_container2;
 
   parser.AssembleTensorInfos();
@@ -241,7 +241,7 @@ TEST_F(TestAscendGraphParser, NoBufContainers)
 
 TEST_F(TestAscendGraphParser, NoContainers)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -251,7 +251,7 @@ TEST_F(TestAscendGraphParser, NoContainers)
 
 TEST_F(TestAscendGraphParser, NonSparseScenario)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -262,7 +262,7 @@ TEST_F(TestAscendGraphParser, NonSparseScenario)
 /*
 TEST_F(TestAscendGraphParser, BasicScenario)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
@@ -277,7 +277,7 @@ graph_input_infos.optional_atts.size()  parser.ParserOptionalInfos(*graph);
 
 TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
 {
-  att::TuningSpacePtr tuning_space = MakeShared<att::TuningSpace>();
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 

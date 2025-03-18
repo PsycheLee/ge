@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "l0_solver_gen.h"
+#include "ge_common/ge_api_error_codes.h"
 
 namespace att
 {
@@ -110,7 +111,7 @@ namespace att
       auto arg_align_iter = arg_align_map_.find(father_arg);
       if (arg_align_iter == arg_align_map_.end())
       {
-        ATTLOGE(FAILED, "arg align map does not find arg [%s]",
+        GELOGE(ge::FAILED, "arg align map does not find arg [%s]",
                 father_arg.Str().get());
         max_align = 0;
         return;
@@ -186,7 +187,7 @@ namespace att
       auto l0_arg = l0_args_[i];
       ss << "    L0Var " << l0_arg << ";\n";
       if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end()) {
-        ATTLOGE(FAILED, "Ori arg map does not find l0 arg [%s]", l0_arg.Str().get());
+        GELOGE(ge::FAILED, "Ori arg map does not find l0 arg [%s]", l0_arg.Str().get());
         return kSolverGenError;
       }
       ss << "    " << l0_arg << ".max_value = tiling_data.get_" << arg_max_value_map_[l0_arg] << "();\n";
@@ -195,19 +196,19 @@ namespace att
       ss << "    " << l0_arg << ".align = " << std::to_string(arg_align_map_[l0_arg]) << ";\n";
       if (arg_align_map_.find(l0_arg) == arg_align_map_.end())
       {
-        ATTLOGE(FAILED, "Arg align map does not find l0 arg [%s]", l0_arg.Str().get());
+        GELOGE(ge::FAILED, "Arg align map does not find l0 arg [%s]", l0_arg.Str().get());
         return kSolverGenError;
       }
       uint32_t max_align = arg_align_map_[l0_arg];
       if (max_align == 0)
       {
-        ATTLOGE(FAILED, "l0 arg [%s] align is 0", l0_arg.Str().get());
+        GELOGE(ge::FAILED, "l0 arg [%s] align is 0", l0_arg.Str().get());
         return kSolverGenError;
       }
       GetLargestAlign(l0_arg, max_align);
       if (max_align == 0)
       {
-        ATTLOGE(FAILED, "Get largest align failed");
+        GELOGE(ge::FAILED, "Get largest align failed");
         return kSolverGenError;
       }
       if (CheckIsInnerMost(l0_arg)) {

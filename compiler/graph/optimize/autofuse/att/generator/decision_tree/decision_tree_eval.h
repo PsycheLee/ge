@@ -20,10 +20,9 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "log.h"
+#include "common/checker.h"
 #include "dtree.h"
 #include "error_code.h"
-#include "common_utils/error_code.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "base/att_const_values.h"

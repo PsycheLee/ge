@@ -166,14 +166,14 @@ namespace att
     auto iter = arg_max_value_map_.find(l2_arg);
     if (iter == arg_max_value_map_.end())
     {
-      ATTLOGE(FAILED, "Ori arg map does not find l2 arg[%s]", l2_arg.Str().get());
+      GELOGE(ge::FAILED, "Ori arg map does not find l2 arg[%s]", l2_arg.Str().get());
       return res;
     }
     Expr ori_l2_arg = iter->second;
     for (auto l0_arg : l0_args_) {
       if (arg_max_value_map_.find(l0_arg) == arg_max_value_map_.end())
       {
-        ATTLOGE(FAILED, "Ori arg map does not find l0 arg[%s]", l0_arg.Str().get());
+        GELOGE(ge::FAILED, "Ori arg map does not find l0 arg[%s]", l0_arg.Str().get());
         return res;
       }
       if (arg_max_value_map_[l0_arg] == ori_l2_arg) {
@@ -223,13 +223,13 @@ namespace att
       ss << "    L2Var " << l2_arg << ";\n";
       ss << "    " << l2_arg << ".max_value = tiling_data.get_" << arg_max_value_map_[l2_arg] << "();\n";
       if (arg_align_map_.find(l2_arg) == arg_align_map_.end()) {
-        ATTLOGE(FAILED, "Arg align map does not find l2 arg[%s]", l2_arg.Str().get());
+        GELOGE(ge::FAILED, "Arg align map does not find l2 arg[%s]", l2_arg.Str().get());
         return kSolverGenError;
       }
       ss << "    " << l2_arg << ".align = " << std::to_string(arg_align_map_[l2_arg]) << ";\n";
       auto relate_l0_arg = GetRelateL0Arg(l2_arg);
       if (!IsValid(relate_l0_arg)) {
-        ATTLOGE(FAILED, "Get relate l0 arg failed");
+        GELOGE(ge::FAILED, "Get relate l0 arg failed");
         return kSolverGenError;
       }
       ss << "    " << l2_arg << ".base_val = tiling_data.get_" << relate_l0_arg << "();\n";

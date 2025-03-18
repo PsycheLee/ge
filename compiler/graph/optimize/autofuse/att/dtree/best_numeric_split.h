@@ -16,7 +16,8 @@
 
 #ifndef DTREE_BEST_NUMERIC_SPLIT_H_
 #define DTREE_BEST_NUMERIC_SPLIT_H_
-#include "log.h"
+
+
 #include "base_types.h"
 #include "error_code.h"
 #include "mat_data.h"

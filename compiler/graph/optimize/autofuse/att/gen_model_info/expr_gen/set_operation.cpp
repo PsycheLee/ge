@@ -16,7 +16,7 @@
 
 #include "set_operation.h"
 #include <unordered_map>
-#include "log.h"
+#include "common/checker.h"
 
 namespace att {
 std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
@@ -53,7 +53,7 @@ std::vector<DimRange> SetOperation::Diff(DimRange &range1, DimRange &range2) {
 TensorRange SetOperation::Diff(TensorRange &range1, TensorRange &range2) {
   TensorRange new_range;
   if (range1.size() != range2.size()) {
-    ATTLOGD("Diff left size not same with right size.");
+    GELOGD("Diff left size not same with right size.");
     return new_range;
   }
   for (auto coordinate1 : range1) {

@@ -125,7 +125,7 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, in
     std::pair<int64_t, int64_t> range = {std::get<0>(range_tuple), std::get<1>(range_tuple)};
     int64_t align = std::get<2>(range_tuple);
     if (align == 0u) {
-      ATTLOGE(FAILED, "align is invalid.");
+      GELOGE(FAILED, "align is invalid.");
       return FAILED;
     }
     uint64_t dim_size = 1u;
@@ -136,17 +136,17 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, in
       continue;
     } else {
       if ((range.first < 1) || (range.second < 1) || (range.first > range.second)) {
-        ATTLOGE(FAILED, "range is invalid.");
+        GELOGE(FAILED, "range is invalid.");
         return FAILED;
       }
       GetKnownDimSize(range, dim_size, min_val, max_val, align);
     }
     if (shape_range_size == 0u) {
-      ATTLOGE(FAILED, "shape size is invalid.");
+      GELOGE(FAILED, "shape size is invalid.");
       return FAILED;
     }
     if (max_sample_space_size / shape_range_size < dim_size) {
-      ATTLOGE(FAILED, "shape range is too large, exceeds UINT64_MAX. Decision tree won't be effective in this scenario.");
+      GELOGE(FAILED, "shape range is too large, exceeds UINT64_MAX. Decision tree won't be effective in this scenario.");
       return FAILED;
     }
     shape_range_size *= dim_size;
@@ -214,13 +214,13 @@ void DecisionTreeGenerator::DumpShapes() {
 Status ReadConfigJson(json &config_json, const std::string &config_path) {
   std::ifstream config_file(config_path);
   if (!config_file.is_open()) {
-    ATTLOGE(FAILED, "config file failed to open.");
+    GELOGE(FAILED, "config file failed to open.");
     return FAILED;
   }
   try {
     config_file >> config_json;
   } catch (const std::exception &e) {
-    ATTLOGE(FAILED, "config json failed to parse. Please check the json file");
+    GELOGE(FAILED, "config json failed to parse. Please check the json file");
     return FAILED;
   }
   return SUCCESS;
@@ -228,20 +228,20 @@ Status ReadConfigJson(json &config_json, const std::string &config_path) {
 
 Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range) {
   if (!train_range.contains("range")) {
-    ATTLOGE(FAILED, "train range is missing.");
+    GELOGE(FAILED, "train range is missing.");
     return FAILED;
   }
   if (!train_range.contains("align")) {
-    ATTLOGE(FAILED, "align is missing.");
+    GELOGE(FAILED, "align is missing.");
     return FAILED;
   }
   auto &range_pair = train_range.at("range");
   if (!range_pair.is_array() || range_pair.size() != TWO) {
-    ATTLOGE(FAILED, "train range is invalid.");
+    GELOGE(FAILED, "train range is invalid.");
     return FAILED;
   }
   if (!train_range.at("align").is_number_integer()) {
-    ATTLOGE(FAILED, "align is invalid.");
+    GELOGE(FAILED, "align is invalid.");
     return FAILED;
   }
   int64_t align = train_range.at("align");
@@ -249,7 +249,7 @@ Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::
   int64_t min_val = range_pair[0];
   int64_t max_val = range_pair[1];
   if ((min_val > max_val) || (min_val <= 0) || (max_val <= 0)) {
-    ATTLOGE(FAILED, "Minval and maxval is invalid. Correct range must be given for effective training.");
+    GELOGE(FAILED, "Minval and maxval is invalid. Correct range must be given for effective training.");
     return FAILED;
   }
   min_val = std::max(range.first, min_val);
@@ -257,14 +257,14 @@ Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::
     max_val = std::min(range.second, max_val);
   }
   if (max_val > static_cast<int64_t>(max_dim_size)) {
-    ATTLOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var.Str().get(), max_dim_size);
+    GELOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var.Str().get(), max_dim_size);
   }
   if (min_val > max_val) {
-    ATTLOGE(FAILED, "minval is larger than maxval.");
+    GELOGE(FAILED, "minval is larger than maxval.");
     return FAILED;
   }
   if (align > static_cast<int64_t>(max_dim_size)) {
-    ATTLOGE(FAILED, "align is larger than max dim size.");
+    GELOGE(FAILED, "align is larger than max dim size.");
     return FAILED;
   }
   std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>> range_tuple = {input_var, {min_val, max_val, align}};
@@ -277,7 +277,7 @@ Status DecisionTreeGenerator::UpdateRange(ArgsManager &args_manager, std::vector
   auto input_vars_range = args_manager.GetInputVarsRange();
   auto tiling_case_id = args_manager.GetTilingCaseId();
   if (ReadConfigJson(config_json, config_path_) != SUCCESS) {
-    ATTLOGW("Read config json failed. Turn to default training process.");
+    GELOGW("Read config json failed. Turn to default training process.");
     for (auto &input_var_range : input_vars_range) {
       auto &input_var = input_var_range.first;
       auto &range = input_var_range.second;
@@ -288,7 +288,7 @@ Status DecisionTreeGenerator::UpdateRange(ArgsManager &args_manager, std::vector
     return SUCCESS;
   }
   if (!config_json.contains(std::to_string(tiling_case_id))) {
-    ATTLOGE(FAILED, "config json failed to find tiling case id.");
+    GELOGE(FAILED, "config json failed to find tiling case id.");
     return FAILED;
   }
   auto range_info = config_json.at(std::to_string(tiling_case_id));
@@ -315,7 +315,7 @@ Status DecisionTreeGenerator::SampleDataSet() {
     std::vector<std::vector<uint64_t>> train_shapes;
     ArgsManager args_manager(model_info);
     if (!args_manager.Process()) {
-      ATTLOGE(FAILED, "Process model info failed.");
+      GELOGE(FAILED, "Process model info failed.");
       return FAILED;
     }
     std::vector<uint64_t> dim_sizes;
@@ -323,16 +323,16 @@ Status DecisionTreeGenerator::SampleDataSet() {
     uint64_t upper_bound = 1u;
     std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> input_vars_range;
     if (UpdateRange(args_manager, input_vars_range)) {
-      ATTLOGE(FAILED, "UpdateRange failed.");
+      GELOGE(FAILED, "UpdateRange failed.");
       return FAILED;
     }
     if (CalUpperBound(input_vars_range, upper_bound) != SUCCESS) {
-      ATTLOGE(FAILED, "CalUpperBound failed.");
+      GELOGE(FAILED, "CalUpperBound failed.");
       return FAILED;
     }
     if (GenTrainShapeRange(input_vars_range, upper_bound, shape_range_size, train_shapes_range) !=
         SUCCESS) {
-      ATTLOGE(FAILED, "GenTrainShapeRange failed.");
+      GELOGE(FAILED, "GenTrainShapeRange failed.");
       return FAILED;
     }
     if (shape_range_size > max_sample_size) {
@@ -363,7 +363,7 @@ Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
     auto tiling_case_id = item.first;
     const auto &input_shapes = item.second;
     if (input_shapes.empty()) {
-      ATTLOGE(FAILED, "input shapes is empty.");
+      GELOGE(FAILED, "input shapes is empty.");
       return FAILED;
     }
     std::vector<std::vector<uint64_t>> output_tilings;
@@ -373,7 +373,7 @@ Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
       if (get_tiling(input_shape, output_tiling, tiling_case_id)) {
         train_inputs.emplace_back(input_shape);
         if (output_tiling.empty()) {
-          ATTLOGE(FAILED, "get tiling failed.");
+          GELOGE(FAILED, "get tiling failed.");
           return FAILED;
         }
         output_tilings.emplace_back(output_tiling);
@@ -400,7 +400,7 @@ Status DecisionTreeGenerator::DumpDependencyFiles() {
   int ret1 = std::system(build_register_dir.c_str());
   std::string build_tiling_dir = "mkdir " + tiling_func_path_ + "tiling";
   int ret2 = std::system(build_tiling_dir.c_str());
-  ATT_ASSERT_TRUE((ret1 == 0 && ret2 == 0), "mkdir failed");
+  GE_ASSERT_TRUE((ret1 == 0 && ret2 == 0), "mkdir failed");
   std::ofstream tilingdata_base(tiling_func_path_ + "register/" + tilingdata_base_header);
   if (tilingdata_base.is_open()) {
     tilingdata_base << TILING_DATA_BASE;
@@ -425,7 +425,7 @@ Status DecisionTreeGenerator::DumpDependencyFiles() {
 }
 
 Status DecisionTreeGenerator::StartTrainingProcess() {
-  ATT_ASSERT_TRUE(DumpDependencyFiles());
+  GE_ASSERT_SUCCESS(DumpDependencyFiles());
   std::string compile_so =
       "g++ -shared -fPIC -o  " + tiling_func_so + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
   auto ret = std::system(compile_so.c_str());
@@ -436,7 +436,7 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
   std::string tiling_func_so_path = tiling_func_path_ + tiling_func_so;
   handle = dlopen(tiling_func_so_path.c_str(), RTLD_LAZY);
   if (handle == nullptr) {
-    ATTLOGE(FAILED, "dlopen failed.");
+    GELOGE(FAILED, "dlopen failed.");
     return FAILED;
   }
   GE_MAKE_GUARD(close_handle, [handle]() {
@@ -446,7 +446,7 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
   });
   auto get_tiling = (get_tiling_t)dlsym(handle, "GetTiling");
   if (get_tiling == nullptr) {
-    ATTLOGE(FAILED, "dlsym failed.");
+    GELOGE(FAILED, "dlsym failed.");
     return FAILED;
   }
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_inputs_map;
@@ -455,24 +455,24 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> test_tilings_map;
   if (InferTiling(get_tiling, train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map) !=
       SUCCESS) {
-    ATTLOGE(FAILED, "Infer tiling failed.");
+    GELOGE(FAILED, "Infer tiling failed.");
     return FAILED;
   }
   DecisionTreeTrainer trainer(train_inputs_map, train_tilings_map, test_inputs_map, test_tilings_map, tiling_func_path_, op_name_, debug_mode_,
                               high_precision_);
   if (trainer.DoTraining() == FAILED) {
-    ATTLOGE(FAILED, "do training failed.");
+    GELOGE(FAILED, "do training failed.");
     return FAILED;
   }
   return SUCCESS;
 }
 Status DecisionTreeGenerator::GenDecisionTree() {
   if (SampleDataSet() != SUCCESS) {
-    ATTLOGE(FAILED, "Sample dataset failed.");
+    GELOGE(FAILED, "Sample dataset failed.");
     return FAILED;
   }
   if (StartTrainingProcess() != SUCCESS) {
-    ATTLOGE(FAILED, "Start training process failed.");
+    GELOGE(FAILED, "Start training process failed.");
     return FAILED;
   }
   return SUCCESS;

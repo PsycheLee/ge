@@ -17,6 +17,7 @@
 #include <set>
 #include <iostream>
 #include <regex>
+#include "common/checker.h"
 #include "code_printer.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
@@ -290,7 +291,7 @@ Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int6
     for (const auto elem : map_info.second) {
       if (SameSymbol(elem.first, elem.second)) {
         if (elem.first > elem.second) {
-          ATTLOGW("Irrational shape dim for continous axis map!");
+          GELOGW("Irrational shape dim for continous axis map!");
           return FAILED;
         }
       } else {
@@ -308,7 +309,7 @@ Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_manag
   std::string input_dim;
   std::map<uint32_t, uint32_t> max_dim;
   std::map<uint32_t, uint32_t> min_dim;
-  ATT_CHK_STATUS_RET(GenDimMap(args_manager.GetAxisMap(), max_dim, min_dim), "Gen assign attr failed.");
+  GE_ASSERT_SUCCESS(GenDimMap(args_manager.GetAxisMap(), max_dim, min_dim), "Gen assign attr failed.");
   for (size_t i = 0; i < args_manager.GetInputAtts().size(); ++i) {
     var_str = max_dim.find(i) != max_dim.end() ? std::to_string(max_dim[i]) : "0";
     input_dim += "   max_dim_[" + std::to_string(i) + "] = " + var_str + ";\n";
@@ -351,7 +352,7 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
   for (const auto &pair : axis_map) {
     if (pair.second.size() > 1) {
       var_name = pair.first + "_size";
-      ATT_ASSERT_TRUE(IsValidVariableName(var_name));
+      GE_ASSERT_TRUE(IsValidVariableName(var_name));
       used_codes += "    int64_t " + var_name + " = 1;\n";
       is_first = true;
       for (const auto &shape : pair.second) {
@@ -491,7 +492,7 @@ std::string ExtraInfoGenerator::WriteCoreParamData(const ModelInfo &model_info,
     if (TilingDataGenUtils::NeedWrittenTilingData(tiling_data_name_vec, tiling_data_vars)) {
       printer.AddLine(tiling_data_name.second);
       TilingDataGenUtils::WriteTilingDataElement(printer, tiling_data_vars, tiling_data_name_vec);
-      ATTLOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
+      GELOGD("Write tiling data: name[%s]", tiling_data_name.first.c_str());
     }
   }
   return printer.GetOutputStr();
@@ -525,7 +526,7 @@ Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::stri
 
 Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars) {
   const auto model_info = GetModelInfo(tiling_key);
-  ATT_CHECK_NOTNULL(model_info);
+  GE_ASSERT_NOTNULL(model_info);
   // 轴对应的TilingData相关参数
   WriteCoreParamData(*model_info, TilingDataGenType::AXES_TILING_DATA_GEN, tiling_vars);
   WriteCoreParamData(*model_info, TilingDataGenType::MEMORY_TILING_DATA_GEN, tiling_vars);
@@ -540,9 +541,9 @@ Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::se
 
 Status ExtraInfoGenerator::GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code) {
   const auto model_info = GetModelInfo(args_manager.GetTilingCaseId());
-  ATT_CHECK_NOTNULL(model_info);
+  GE_ASSERT_NOTNULL(model_info);
   if (config_.do_buf_use_calc) {
-    ATT_CHK_STATUS_RET(WriteAssignAttAndOutputSize(*model_info, impl_code), "Gen assign attr failed.");
+    GE_ASSERT_SUCCESS(WriteAssignAttAndOutputSize(*model_info, impl_code), "Gen assign attr failed.");
   }
   return SUCCESS;
 }
@@ -558,8 +559,8 @@ const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) con
 Status ExtraInfoGenerator::GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   if (config_.with_tiling_ctx) {
     ge::CodePrinter printer;
-    ATT_CHK_STATUS_RET(WriteCheckShapeFunc(args_manager, impl_codes), "Gen check shape failed.");
-    ATT_CHK_STATUS_RET(WriteCheckCoverFunc(args_manager, impl_codes), "Gen check cover failed.");
+    GE_ASSERT_SUCCESS(WriteCheckShapeFunc(args_manager, impl_codes), "Gen check shape failed.");
+    GE_ASSERT_SUCCESS(WriteCheckCoverFunc(args_manager, impl_codes), "Gen check cover failed.");
   }
   return SUCCESS;
 }
@@ -571,7 +572,7 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
   std::vector<std::string> cover_codes;
   std::set<uint32_t> used_input_indexes = GetUsedInputIndexes(axis_map, true);
   const uint32_t tiling_id = args_manager.GetTilingCaseId();
-  ATT_CHK_STATUS_RET(WriteCheckCoverFunc(args_manager, cover_codes), "Gen check cover failed.");
+  GE_ASSERT_SUCCESS(WriteCheckCoverFunc(args_manager, cover_codes), "Gen check cover failed.");
   printer.AddLine("  bool GetShapeAttrsInfo(" + config_.tiling_data_type_name +
                     " &tiling_data, gert::TilingContext *context) {");
   printer.AddLine("    if (!TilingVarsShapeCheck(context)) {");

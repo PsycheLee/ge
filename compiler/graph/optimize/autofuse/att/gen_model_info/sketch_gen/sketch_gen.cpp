@@ -157,12 +157,12 @@ Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t
           ss << "  ";
       }
       if (axes_info_.find(axis_id) == axes_info_.end()) {
-        ATTLOGE(FAILED, "axis_id[%ld] is not valid", axis_id);
+        GELOGE(FAILED, "axis_id[%ld] is not valid", axis_id);
         return FAILED;
       }
       auto &name = axes_info_[axis_id]->name;
       if (sub_axis_map_.find(name) == sub_axis_map_.end()) {
-        ATTLOGE(FAILED, "axis_name[%s] is not valid", name.c_str());
+        GELOGE(FAILED, "axis_name[%s] is not valid", name.c_str());
         return FAILED;
       }
       auto &sub_axis = sub_axis_map_[name];
@@ -183,11 +183,11 @@ Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t
 Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info_str) {
   std::stringstream ss;
   if (node_info_map_.find(node->GetName()) == node_info_map_.end()) {
-    ATTLOGE(FAILED, "node name [%s] is not valid", node->GetName().c_str());
+    GELOGE(FAILED, "node name [%s] is not valid", node->GetName().c_str());
     return FAILED;
   }
   auto node_info = node_info_map_[node->GetName()];
-  ATTLOGD("Gen node[%s,%s] info, output size[%zu], node info output size[%zu]", node->GetNamePtr(), node->GetTypePtr(),
+  GELOGD("Gen node[%s,%s] info, output size[%zu], node info output size[%zu]", node->GetNamePtr(), node->GetTypePtr(),
           node->outputs().size(), node_info.outputs.size());
   for (size_t out_id = 0U; out_id < node_info.outputs.size(); out_id++) {
     auto &tensor_info = node_info.outputs[out_id];
@@ -209,7 +209,7 @@ Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info
     if (container_id != -1) {
       ss << ": ";
       if (container_id_map_.find(container_id) ==  container_id_map_.end()) {
-        ATTLOGE(FAILED, "container id [%d] is not valid", container_id);
+        GELOGE(FAILED, "container id [%d] is not valid", container_id);
         return FAILED;
       }
       auto &container = container_id_map_[container_id];
@@ -232,7 +232,7 @@ Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &input_in
       auto peer_out_idx = peer_out->GetIdx();
       auto peer_node = peer_out->GetOwnerNode();
       if (node_info_map_.find(peer_node->GetName()) == node_info_map_.end()) {
-        ATTLOGE(FAILED, "node [%s] not in node info", peer_node->GetName().c_str());
+        GELOGE(FAILED, "node [%s] not in node info", peer_node->GetName().c_str());
         return FAILED;
       }
       auto &peer_node_info = node_info_map_[peer_node->GetName()];

@@ -15,7 +15,7 @@
  */
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
-#include "common_utils/log.h"
+#include "common/checker.h"
 #include "common_utils/error_code.h"
 #include "util/duration.h"
 #include "gen_model_info/gen_model_info.h"
@@ -33,7 +33,7 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
       duration_level =
         static_cast<uint32_t>(std::stoi(iter_duration_level->second));
     } catch (...) {
-      ATTLOGW("Invalid %s[%s], set default value[0].", kDurationLevelName.c_str(),
+      GELOGW("Invalid %s[%s], set default value[0].", kDurationLevelName.c_str(),
         iter_duration_level->second.c_str());
     }
   }
@@ -52,7 +52,7 @@ static Status GetModelInfoMap(const std::vector<std::vector<std::vector<ge::AscG
     for (size_t schedule_group_id = 0UL; schedule_group_id < all_graphs_lists[impl_graph_id].size();
          schedule_group_id++) {
       auto &model_info_list = schedule_groups[schedule_group_id];
-      ATT_CHK_STATUS_RET(
+      GE_ASSERT_SUCCESS(
           GenerateModelInfo(all_graphs_lists[impl_graph_id][schedule_group_id], model_info_list, options),
           "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id, schedule_group_id);
       for (auto &model_info : model_info_list) {
@@ -107,7 +107,7 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
   std::string config_path = options[kDTConfigPath];
   DecisionTreeGenerator dt_gen(model_info_list, op_name, generator_config.path, generator_config.debug_mode, generator_config.high_precision, config_path);
   if (dt_gen.GenDecisionTree() == FAILED) {
-    ATTLOGE(FAILED, "Gen decision tree failed. Turn to original version.");
+    GELOGE(FAILED, "Gen decision tree failed. Turn to original version.");
     generator_config.open_dt = false;
   } else {
     generator_config.open_dt = true;
@@ -121,7 +121,7 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
 bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                    std::map<std::string, std::string> &options) {
   try {
-    ATTLOGI("Gen tiling for total [%zu] graphs.", graphs.size());
+    GELOGI("Gen tiling for total [%zu] graphs.", graphs.size());
     if (graphs.empty()) {
       return false;
     }
@@ -138,14 +138,14 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     DurationInitGuard duration_init_guard(duration_level);
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, inner_options) != SUCCESS) {
-      ATTLOGE(FAILED, "Get model info failed.");
+      GELOGE(FAILED, "Get model info failed.");
       return false;
     }
     TilingCodeGenConfig generator_config;
     InitialzeConfig(generator_config, inner_options);
     TilingCodeGenerator generator;
     if (generator.GenTilingCode(op_name, model_info_list, generator_config) != SUCCESS) {
-      ATTLOGE(FAILED, "Get tiling func failed.");
+      GELOGE(FAILED, "Get tiling func failed.");
       return false;
     }
     if (generator_config.open_dt && generator_config.training_phase) {
@@ -155,7 +155,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     }
     return true;
   } catch (const ge::AscIRException &e) {
-    ATTLOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
+    GELOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
     return false;
   }
 }
@@ -163,7 +163,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
 bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
                            std::map<std::string, std::string> &options, std::string &tiling_func) {
   try {
-    ATTLOGI("Gen tiling for total [%zu] graphs.", graphs.size());
+    GELOGI("Gen tiling for total [%zu] graphs.", graphs.size());
     if (graphs.empty()) {
       return false;
     }
@@ -180,7 +180,7 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     }
     std::vector<ModelInfo> model_info_list;
     if (GenerateModelInfo(graphs, model_info_list, options) != SUCCESS) {
-      ATTLOGE(FAILED, "Get model info failed.");
+      GELOGE(FAILED, "Get model info failed.");
       return false;
     }
     TilingCodeGenConfig generator_config;
@@ -199,22 +199,22 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     TilingCodeGenerator generator;
     if ((generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res) != SUCCESS) ||
         (tiling_res.find(kTilingFuncIdentify) == tiling_res.end())) {
-      ATTLOGE(FAILED, "Get tiling func failed.");
+      GELOGE(FAILED, "Get tiling func failed.");
       return false;
     }
     tiling_func = tiling_res[kTilingFuncIdentify];
     return true;
   } catch (const ge::AscIRException &e) {
-    ATTLOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
+    GELOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
     return false;
   }
 }
 
 bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results, 
   std::map<std::string, std::string> &options, std::string &tiling_func) {
-  ATTLOGI("Gen tiling for total [%zu] schedules.", schedule_results.size());
+  GELOGI("Gen tiling for total [%zu] schedules.", schedule_results.size());
   if (schedule_results.empty()) {
-    ATTLOGE(FAILED, "schedule_results empty.");
+    GELOGE(FAILED, "schedule_results empty.");
     return false;
   }
   std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs;
@@ -228,7 +228,7 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   const auto duration_level = GetDurationLevel(options);
   DurationInitGuard duration_init_guard(duration_level);
   if (all_graphs.size() == 0 || all_graphs[0].size() == 0 || all_graphs[0][0].size() == 0) {
-    ATTLOGE(FAILED, "all_graphs size incorrect.");
+    GELOGE(FAILED, "all_graphs size incorrect.");
     return false;
   }
   if (options.find(kTilingDataTypeName) == options.end()) {
@@ -236,7 +236,7 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
     options[kTilingDataTypeName] = graph_name + "TilingData";
   }
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> all_model_infos;
-  ATT_CHK_STATUS_RET(GetModelInfoMap(all_graphs, options, all_model_infos));
+  GE_ASSERT_SUCCESS(GetModelInfoMap(all_graphs, options, all_model_infos));
   TilingCodeGenConfig generator_config;
   if (options[kGenConfigType] == "AxesReorder") {
     generator_config.type = TilingImplType::AXES_REORDER;
@@ -252,9 +252,9 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   generator_config.gen_extra_infos = false;
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
-  ATT_CHK_STATUS_RET(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res));
+  GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res));
   if (tiling_res.find(kTilingFuncIdentify) == tiling_res.end()) {
-    ATTLOGE(FAILED, "Get tiling func failed.");
+    GELOGE(FAILED, "Get tiling func failed.");
     return false;
   }
   tiling_func = tiling_res[kTilingFuncIdentify];

@@ -111,7 +111,7 @@ TEST_F(TestArgListReorderManager, case0)
   Load.inputs = {tensor10};
   Load.outputs = {tensor11};
 
-  auto tuning_space_ = MakeShared<TuningSpace>();
+  auto tuning_space_ = std::make_shared<TuningSpace>();
   tuning_space_->node_infos = {MatMul, Load};
   tuning_space_->sub_axes.emplace_back(std::move(m));
   tuning_space_->sub_axes.emplace_back(std::move(k));

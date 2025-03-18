@@ -230,7 +230,7 @@ std::pair<std::string, std::string> SolverPassManager::SolverPassFuncGen(SolverT
       codes = GenerateSolverPassFunc(GenerateSolverGen<GoldenSolverGen>(open_dt_, training_));
     }
   } else {
-    ATTLOGE(FAILED, "Solver type is invalid");
+    GELOGE(ge::FAILED, "Solver type is invalid");
   }
   return codes;
 }
@@ -291,7 +291,7 @@ std::pair<std::string, std::string> SolverPassManager::SolverDtFuncGen(SolverTyp
     args_manager_.DoVarsReplace();
     codes = GeneralSolverDtFuncGen();
   } else {
-    ATTLOGE(FAILED, "Solver type is invalid");
+    GELOGE(ge::FAILED, "Solver type is invalid");
   }
   return codes;
 }
@@ -351,7 +351,7 @@ std::string SolverPassManager::SolverPassClassGen(SolverType type) {
     args_manager_.DoVarsReplace();
     return GeneralSolverPassClassGen();
   } else {
-    ATTLOGE(FAILED, "Solver type is invalid");
+    GELOGE(ge::FAILED, "Solver type is invalid");
     return "";
   }
 }

@@ -23,7 +23,7 @@
 #include <iostream>
 
 #include "common_utils/error_code.h"
-#include "common_utils/log.h"
+#include "common/checker.h"
 #include "util/base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator/preprocess/args_replace.h"
@@ -40,7 +40,7 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
                               ExprExprMap &new_expr_replacements) {
   ArgsReplacer replacer(vars_infos_);
   if (!replacer.DoReplace(model_info_.eq_exprs)) {
-    ATTLOGW("Replace failed.");
+    GELOGW("Replace failed.");
     return false;
   }
   replacer.GetReplaceResult(replaced_vars, replacements, new_expr_replacements);
@@ -52,14 +52,14 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
     old_to_new_expr_replacement.emplace_back(expr_pair);
   }
   for (auto &hardware_cons : hardware_cons_) {
-    ATTLOGD("hardware cons before: %s", hardware_cons.second.Str().get());
+    GELOGD("hardware cons before: %s", hardware_cons.second.Str().get());
     hardware_cons.second = hardware_cons.second.Replace(old_to_new_expr_replacement);
-    ATTLOGD("hardware cons after: %s", hardware_cons.second.Str().get());
+    GELOGD("hardware cons after: %s", hardware_cons.second.Str().get());
   }
   for (auto &pipe_cost : objs_) {
-    ATTLOGD("obj before: %s", pipe_cost.second.Str().get());
+    GELOGD("obj before: %s", pipe_cost.second.Str().get());
     pipe_cost.second = pipe_cost.second.Replace(old_to_new_expr_replacement);
-    ATTLOGD("obj after: %s", pipe_cost.second.Str().get());
+    GELOGD("obj after: %s", pipe_cost.second.Str().get());
   }
   for (auto &leq_expr : cut_leq_cons_) {
     leq_expr = leq_expr.Replace(old_to_new_expr_replacement);
@@ -81,7 +81,7 @@ VarInfo &ArgsManager::SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, 
     for (size_t i = 0u; i < arg_axis->orig_axis.size(); i++) {
       if ((arg_axis->orig_axis[i] == nullptr) || (arg_axis->orig_axis[i]->size == nullptr) ||
           !IsValid(arg_axis->orig_axis[i]->size->symbol_expr)) {
-        ATTLOGW("Axis [%s] ori axis or ori axis size is null.", arg_axis->name.c_str());
+        GELOGW("Axis [%s] ori axis or ori axis size is null.", arg_axis->name.c_str());
         continue;
       }
       if (i > 0u) {
@@ -112,14 +112,14 @@ VarInfo &ArgsManager::SetInitSize(VarInfo &info, const bool is_last) {
   }
   info.min_value = CreateExpr(info.align);
   if (!IsValid(info.init_value)) {
-    ATTLOGW("null init value.");
+    GELOGW("null init value.");
   }
   return info;
 }
 
 bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
   if (!IsValid(arg_axis->size->symbol_expr)) {
-    ATTLOGE(FAILED, "Arg size is nullptr.");
+    GELOGE(FAILED, "Arg size is nullptr.");
     return false;
   }
   if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
@@ -142,7 +142,7 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
   // 内部接口，生成变量替换前的varInfo。arg_axis是否为空由外部判断。
   VarInfo info;
   if (arg_axis->size == nullptr) {
-    ATTLOGE(FAILED, "Arg size is nullptr.");
+    GELOGE(FAILED, "Arg size is nullptr.");
     return info;
   }
   // 判断轴的size类型: variable 还是 const类型
@@ -164,7 +164,7 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
     info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
     info.value_range = size_const_info->value_range;
   } else {
-    ATTLOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
+    GELOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
   }
   info.is_node_innerest_dim_size = arg_axis->is_node_innerest_dim;
   for (const auto &from_axis : arg_axis->from_axis) {
@@ -188,7 +188,7 @@ ExprInfoMap ArgsManager::GetOrigVarInfos(const ModelInfo &model_info) {
   ExprInfoMap expr_var_map;
   for (const auto &arg_axis : model_info.arg_list) {
     if ((arg_axis == nullptr) || (arg_axis->size == nullptr)) {
-      ATTLOGE(FAILED, "Arg list contains nullptr.");
+      GELOGE(FAILED, "Arg list contains nullptr.");
       expr_var_map.clear();
       return expr_var_map;
     }
@@ -244,7 +244,7 @@ void ArgsManager::ReplaceNewExpr(ExprExprMap &new_expr_replacements) {
     }
   }
   for (auto &new_expr_replace : new_expr_replacements) {
-    ATTLOGD("new_var: %s, expr: %s", new_expr_replace.first.Str().get(), new_expr_replace.second.Str().get());
+    GELOGD("new_var: %s, expr: %s", new_expr_replace.first.Str().get(), new_expr_replace.second.Str().get());
   }
 }
 
@@ -276,7 +276,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
                                      const ExprExprMap ori_to_new_vars_map,
                                      const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info) {
   if (ori_to_new_vars_map.find(old_var) == ori_to_new_vars_map.end()) {
-    ATTLOGE(FAILED, "CreateExpr replacement loss");
+    GELOGE(FAILED, "CreateExpr replacement loss");
     return false;
   }
   new_var_info.align = g_defualt_align;
@@ -295,7 +295,7 @@ bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &rep
     }
   }
   for (auto &init_value : ori_var_init_values_) {
-    ATTLOGD("ori_var: %s, ori_init_value: %s", init_value.first.Str().get(), init_value.second.Str().get());
+    GELOGD("ori_var: %s, ori_init_value: %s", init_value.first.Str().get(), init_value.second.Str().get());
   }
   new_var_info.max_value = GetNewExprMaxValueReplaced(old_var, local_new_expr_replacements.at(new_var));
   if (vars_infos_[old_var].init_value == vars_infos_[old_var].max_value) {
@@ -330,7 +330,7 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExp
       auto set_new_var_status =
           SetNewVarInfoAttrs(ori_var, replacement, ori_to_new_vars_map, local_new_expr_replacements, new_var_info);
       if (!set_new_var_status) {
-        ATTLOGE(FAILED, "Set new var info failed.");
+        GELOGE(FAILED, "Set new var info failed.");
         return false;
       }
       // 变量替换以后，原变量移出待求解变量
@@ -351,12 +351,12 @@ bool ArgsManager::DoVarsReplace() {
   ExprExprMap replacement;
   ExprExprMap new_expr_replacement;
   if (!ReplaceVars(replaced_vars, replacement, new_expr_replacement)) {
-    ATTLOGW("Replace vars failed.");
+    GELOGW("Replace vars failed.");
     return false;
   }
   replacement_done_ = true;
   if (!UpdateVarInfos(replaced_vars, replacement, new_expr_replacement)) {
-    ATTLOGE(FAILED, "Create var after replacement failed.");
+    GELOGE(FAILED, "Create var after replacement failed.");
     return false;
   }
   return true;
@@ -386,14 +386,14 @@ bool ArgsManager::Process(bool do_var_replace) {
   ExprExprMap new_expr_replacement;
   if (do_var_replace) {
     if (!ReplaceVars(replaced_vars, replacement, new_expr_replacement)) {
-      ATTLOGW("Replace vars failed.");
+      GELOGW("Replace vars failed.");
       return false;
     }
     replacement_done_ = true;
   }
   // 根据变量替换的结果以及原始变量的信息，新增替换后的变量信息
   if (!UpdateVarInfos(replaced_vars, replacement, new_expr_replacement)) {
-    ATTLOGE(FAILED, "Create var after replacement failed.");
+    GELOGE(FAILED, "Create var after replacement failed.");
     return false;
   }
   return true;
@@ -490,7 +490,7 @@ Expr ArgsManager::GetUsedHardwareInfo(const HardwareDef scope) const {
   if (hardware_cons_.find(scope) != hardware_cons_.end()) {
     return hardware_cons_.at(scope);
   }
-  ATTLOGW("Scope : [%s] is not used.", BaseTypeUtils::DumpHardware(scope).c_str());
+  GELOGW("Scope : [%s] is not used.", BaseTypeUtils::DumpHardware(scope).c_str());
   Expr res;
   return res;
 }
@@ -507,7 +507,7 @@ std::vector<Expr> ArgsManager::GetAncestor(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).orig_axis_size;
   }
-  ATTLOGW("CreateExpr : [%s] has no ancestor", var.Str().get());
+  GELOGW("CreateExpr : [%s] has no ancestor", var.Str().get());
   std::vector<Expr> res;
   return res;
 }
@@ -516,7 +516,7 @@ Expr ArgsManager::GetMaxValue(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).max_value;
   }
-  ATTLOGW("CreateExpr : [%s] has no max value, set default value 1.", var.Str().get());
+  GELOGW("CreateExpr : [%s] has no max value, set default value 1.", var.Str().get());
   return ge::sym::kSymbolOne;
 }
 
@@ -524,7 +524,7 @@ Expr ArgsManager::GetMinValue(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).min_value;
   }
-  ATTLOGW("CreateExpr : [%s] has no min value, set default value 1.", var.Str().get());
+  GELOGW("CreateExpr : [%s] has no min value, set default value 1.", var.Str().get());
   return ge::sym::kSymbolOne;
 }
 
@@ -532,13 +532,13 @@ Expr ArgsManager::GetDefaultInitValue(const Expr &var) const {
   if (vars_infos_.find(var) != vars_infos_.end()) {
     return vars_infos_.at(var).init_value;
   }
-  ATTLOGW("CreateExpr : [%s] has no init value, set default value 1.", var.Str().get());
+  GELOGW("CreateExpr : [%s] has no init value, set default value 1.", var.Str().get());
   return ge::sym::kSymbolOne;
 }
 
 uint32_t ArgsManager::GetVarAlignValue(const Expr &var) const {
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    ATTLOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
     return 0u;
   }
   return vars_infos_.at(var).align;
@@ -600,7 +600,7 @@ Expr ArgsManager::GetHeadCost() const {
     res = res * CreateExpr(g_penalty_factor);
     return res;
   }
-  ATTLOGW("CoreNum is not found, HeadCost is zero.");
+  GELOGW("CoreNum is not found, HeadCost is zero.");
   return CreateExpr(0);
 }
 
@@ -637,7 +637,7 @@ ExprUintMap ArgsManager::GetAxesPriority() const {
   uint32_t priority = 0u;
   for (const auto &arg_axis : model_info_.arg_list) {
     if ((arg_axis == nullptr) || (arg_axis->size == nullptr)) {
-      ATTLOGE(FAILED, "Arg list contains nullptr.");
+      GELOGE(FAILED, "Arg list contains nullptr.");
       axes_pirority.clear();
       return axes_pirority;
     }

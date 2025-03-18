@@ -69,11 +69,11 @@ Status DecisionTreeTrainer::DoTraining() {
     auto &output_tilings = train_tilings_map_[tiling_case_id];
     std::vector<std::string> dt_strs;
     if (input_shapes.empty()) {
-      ATTLOGE(FAILED, "input shapes is empty.");
+      GELOGE(FAILED, "input shapes is empty.");
       return FAILED;
     }
     if (output_tilings.empty()) {
-      ATTLOGE(FAILED, "output tilings is empty.");
+      GELOGE(FAILED, "output tilings is empty.");
       return FAILED;
     }
     std::vector<DecisionTreeRegressor *> trees;
@@ -85,7 +85,7 @@ Status DecisionTreeTrainer::DoTraining() {
     DecisionTreeEvaluator eval(dtrees_, train_inputs_map_, train_tilings_map_, test_inputs_map_, test_tilings_map_,
                                tiling_func_path_);
     if (eval.Evaluate() != SUCCESS) {
-      ATTLOGW("Eval decision tree failed");
+      GELOGW("Eval decision tree failed");
     }
   }
   GenMainCode();
@@ -94,7 +94,7 @@ Status DecisionTreeTrainer::DoTraining() {
     out_file << ss_.str();
     out_file.close();
   } else {
-    ATTLOGW("failed to open file");
+    GELOGW("failed to open file");
     return FAILED;
   }
   return SUCCESS;

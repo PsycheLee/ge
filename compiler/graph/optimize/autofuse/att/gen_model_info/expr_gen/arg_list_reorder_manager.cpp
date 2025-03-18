@@ -375,35 +375,39 @@ map<uint32_t, vector<AttAxisPtr>> ArgListReorderManager::TopoSortAxis(const vect
 bool ArgListReorderManager::AxisCmp(AttAxisPtr &a, AttAxisPtr &b) {
   //第二优先级
   if (((IsReduceOrBroadcastAxis(a) != 0U) || IsRegistAxis(a)) && (!IsReduceOrBroadcastAxis(b) && !IsRegistAxis(b))) {
-    ATTLOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    GELOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
     return true;
   } else if (((IsReduceOrBroadcastAxis(b) != 0U) || IsRegistAxis(b)) && (!IsReduceOrBroadcastAxis(a) && !IsRegistAxis(a))) {
-    ATTLOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    GELOGI("[%s] is spacial axis and [%s] is not special axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
     return false;
   } else if ((IsReduceOrBroadcastAxis(a) == 1U) && (IsReduceOrBroadcastAxis(b) == 2U)) {
-    ATTLOGI("[%s] is reduce axis and [%s] is broadcast axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    GELOGI("[%s] is reduce axis and [%s] is broadcast axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
     return true;
   } else if ((IsReduceOrBroadcastAxis(b) == 1U) && (IsReduceOrBroadcastAxis(a) == 2U)) {
-    ATTLOGI("[%s] is reduce axis and [%s] is broadcast axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    GELOGI("[%s] is reduce axis and [%s] is broadcast axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
     return false;
   }
   //第三优先级
   else if (IsInnerAxis(a) && !IsInnerAxis(b)) {
-    ATTLOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    GELOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", a->name.c_str(), b->name.c_str(),
+           a->name.c_str(), b->name.c_str());
     return true;
   } else if (IsInnerAxis(b) && !IsInnerAxis(a)) {
-    ATTLOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    GELOGI("[%s] is inner axis and [%s] is not inner axis, so [%s] > [%s]", b->name.c_str(), a->name.c_str(),
+           b->name.c_str(), a->name.c_str());
     return false;
   }
-  //第四优先级
+  // 第四优先级
   else if (FindNodeIdx(a) < FindNodeIdx(b)) {
-    ATTLOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", a->name.c_str(), b->name.c_str(), a->name.c_str(), b->name.c_str());
+    GELOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", a->name.c_str(),
+           b->name.c_str(), a->name.c_str(), b->name.c_str());
     return true;
   } else if (FindNodeIdx(b) < FindNodeIdx(a)) {
-    ATTLOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", b->name.c_str(), a->name.c_str(), b->name.c_str(), a->name.c_str());
+    GELOGI("the node priority of [%s] is higher than the node priority of [%s], so [%s] > [%s]", b->name.c_str(),
+           a->name.c_str(), b->name.c_str(), a->name.c_str());
     return false;
   } else {
-    ATTLOGI("the node priority of [%s] is equal than the priority of [%s]", a->name.c_str(), b->name.c_str());
+    GELOGI("the node priority of [%s] is equal than the priority of [%s]", a->name.c_str(), b->name.c_str());
     return a == b;
   }
 }

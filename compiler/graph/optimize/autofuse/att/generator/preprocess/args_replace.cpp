@@ -19,7 +19,7 @@
 #include <string>
 #include <array>
 
-#include "common_utils/log.h"
+#include "common/checker.h"
 #include "util/base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator/preprocess/preprocess_utils.h"
@@ -57,11 +57,11 @@ bool ArgsReplacer::DoReplace(const std::map<std::string, std::vector<std::pair<E
     return false;
   }
   if (!GetLeafExprs()) {
-    ATTLOGW("Replace failed. Get leaf expr failed.");
+    GELOGW("Replace failed. Get leaf expr failed.");
     return false;
   }
   if (!ReplaceParentExprs()) {
-    ATTLOGW("Replace failed. Replace parent expr failed.");
+    GELOGW("Replace failed. Replace parent expr failed.");
     return false;
   }
   ReplaceNaiveExpr();
@@ -98,7 +98,7 @@ bool ArgsReplacer::InitWithEqCons(const std::map<std::string, std::vector<std::p
   for (const auto &eq_cons : eq_exprs) {
     // 如果等式约束中包含非整除约束，返回失败
     if (eq_cons.first != g_father_to_child_no_tail) {
-      ATTLOGW("CreateExpr Repalce doesn't support non notail eq exprs.");
+      GELOGW("CreateExpr Repalce doesn't support non notail eq exprs.");
       return false;
     }
     for (const auto &expr : eq_cons.second) {
@@ -124,12 +124,12 @@ bool ArgsReplacer::GetLeafExprs() {
           continue;
         }
         if (!IsPowerOfTwo(factor_align)) {
-          ATTLOGW("CreateExpr Repalce doesn't support align is not power of 2.");
+          GELOGW("CreateExpr Repalce doesn't support align is not power of 2.");
           return false;
         }
         // 每个叶子节点只能有一个父节点，反过来一个父节点可以有多个子节点
         if (ori_expr_new_expr_map_.find(factor) != ori_expr_new_expr_map_.end()) {
-          ATTLOGW("CreateExpr Repalce doesn't support multi-parent case.");
+          GELOGW("CreateExpr Repalce doesn't support multi-parent case.");
           return false;
         }
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var

@@ -21,7 +21,6 @@
 #include <string>
 #include <algorithm>
 #include "nlohmann/json.hpp"
-#include "log.h"
 #include "error_code.h"
 #include "common_utils/error_code.h"
 #include "base/model_info.h"

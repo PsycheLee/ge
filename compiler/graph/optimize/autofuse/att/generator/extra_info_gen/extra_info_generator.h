@@ -19,9 +19,8 @@
 #include <set>
 #include <vector>
 #include <string>
-#include "log.h"
 #include "error_code.h"
-#include "common_utils/error_code.h"
+#include "common/checker.h"
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"

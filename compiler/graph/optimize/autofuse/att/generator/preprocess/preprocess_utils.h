@@ -18,16 +18,16 @@
 #define ATT_GENERATOR_PREPROCESS_UTILS_H_
 #include "base/base_types.h"
 #include "generator/preprocess/var_info.h"
-#include "common_utils/log.h"
+#include "common/checker.h"
 
 namespace att {
 inline bool IsInExprInfo(const ExprInfoMap &expr_infos, const Expr &expr) {
   if (!IsValid(expr)) {
-    ATTLOGW("Input expr is null.");
+    GELOGW("Input expr is null.");
     return false;
   }
   if (expr_infos.find(expr) == expr_infos.end()) {
-    ATTLOGW("Expr infos has no var: [%s].", expr.Str().get());
+    GELOGW("Expr infos has no var: [%s].", expr.Str().get());
     return false;
   }
   return true;

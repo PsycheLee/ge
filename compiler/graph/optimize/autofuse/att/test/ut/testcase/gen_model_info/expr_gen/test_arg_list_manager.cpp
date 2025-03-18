@@ -45,7 +45,7 @@ TEST_F(TestArgListManager, case0)
   att::FaAfterScheduler(graph);
   att::FaAfterQueBufAlloc(graph);
 
-  TuningSpacePtr tuning_space = MakeShared<TuningSpace>();
+  TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
   EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);

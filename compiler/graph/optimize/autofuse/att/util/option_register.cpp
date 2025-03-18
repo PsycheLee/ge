@@ -11,6 +11,7 @@
  * limitations under the License.
  */
 #include "option_register.h"
+#include "common/checker.h"
 #include "base/att_const_values.h"
 
 void att::OptionRegister::RegisterOption(const std::string &name, const std::string &default_value,
@@ -56,7 +57,7 @@ bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std:
   // 检测是否有未注册的option
   for (const auto &pair : options) {
     if (registered_options_name_.find(pair.first) == registered_options_name_.cend()) {
-      ATTLOGE(FAILED, "Option validation failed for option '%s'. It is not registered.", pair.first.c_str());
+      GELOGE(FAILED, "Option validation failed for option '%s'. It is not registered.", pair.first.c_str());
       return false;
     }
   }
@@ -66,7 +67,7 @@ bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std:
     if (iter != options.cend()) {
       // 开始校验
       if (!registered_option.validate_func(iter->second)) {
-        ATTLOGE(FAILED, "Invalid option[%s] = %s.", iter->first.c_str(), iter->second.c_str());
+        GELOGE(FAILED, "Invalid option[%s] = %s.", iter->first.c_str(), iter->second.c_str());
         return false;
       } else {
         inner_options[registered_option.name] = iter->second;
@@ -74,7 +75,7 @@ bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std:
     } else if (registered_option.default_value != "") {  // ""视为无默认值
       // 设置默认值
       inner_options[registered_option.name] = registered_option.default_value;
-      ATTLOGI("SetDefaultValue inner_options[%s] = %s", registered_option.name.c_str(),
+      GELOGI("SetDefaultValue inner_options[%s] = %s", registered_option.name.c_str(),
               inner_options[registered_option.name].c_str());
     }
   }

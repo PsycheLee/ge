@@ -22,7 +22,6 @@
 #include <vector>
 #include <functional>
 #include "parser/tuning_space.h"
-#include "log.h"
 
 namespace att {
 using PassFunc = std::function<bool(const TuningSpacePtr&, std::map<std::string, std::string>&)>;
@@ -39,7 +38,7 @@ public:
   {
     pass_name_list_.emplace_back(pass_name);
     pass_func_map_[pass_name] = func;
-    ATTLOGI("Register pass name[%s].", pass_name.c_str());
+    GELOGI("Register pass name[%s].", pass_name.c_str());
   }
 
   PassFunc GetPass(const std::string &pass_name)

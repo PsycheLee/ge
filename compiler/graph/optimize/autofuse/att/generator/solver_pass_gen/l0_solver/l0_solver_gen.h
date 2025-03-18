@@ -22,7 +22,7 @@
 #include <vector>
 #include <sstream>
 #include "base/base_types.h"
-#include "common_utils/log.h"
+#include "common/checker.h"
 #include "generator/solver_pass_gen/solver_gen.h"
 #include "util/base_types_printer.h"
 

@@ -15,6 +15,7 @@
  */
 
 #include "arg_list_manager.h"
+#include "common/checker.h"
 
 namespace att {
 const int32_t kContainerSizeSearch = -1;
@@ -23,24 +24,24 @@ Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
   arg_list_map_.clear();
   // 添加轴size表达式
   for (const auto &sub_axis : tuning_space->sub_axes) {
-    ATT_CHK_STATUS_RET(AddArgExpr(sub_axis->name, sub_axis->repeat),
-                      "Add axis[%s] expr failed.", sub_axis->name.c_str());
+    GE_ASSERT_SUCCESS(AddArgExpr(sub_axis->name, sub_axis->repeat), "Add axis[%s] expr failed.",
+                      sub_axis->name.c_str());
   }
   // 添加queue、buf buffer num表达式
   for (const auto &container : tuning_space->containers) {
     if (container->GetBufferNum() == kContainerSizeSearch) {
-      ATT_CHK_STATUS_RET(SetArgExpr(container->name, CreateExpr(container->name.c_str())),
-                        "Add axis[%s] expr failed.", container->name.c_str());
+      GE_ASSERT_SUCCESS(SetArgExpr(container->name, CreateExpr(container->name.c_str())), "Add axis[%s] expr failed.",
+                        container->name.c_str());
     } else {
-      ATT_CHK_STATUS_RET(SetArgExpr(container->name, CreateExpr(container->GetBufferNum())),
-                        "Add axis[%s] expr failed.", container->name.c_str());
+      GE_ASSERT_SUCCESS(SetArgExpr(container->name, CreateExpr(container->GetBufferNum())), "Add axis[%s] expr failed.",
+                        container->name.c_str());
     }
-    ATT_CHK_STATUS_RET(SetTensorSizeExpr(container->allocated_tensors),
-                       "Set [%s]'s tensor expr failed.", container->name.c_str());
+    GE_ASSERT_SUCCESS(SetTensorSizeExpr(container->allocated_tensors), "Set [%s]'s tensor expr failed.",
+                      container->name.c_str());
   }
   for (const auto &container : tuning_space->global_containers) {
-    ATT_CHK_STATUS_RET(SetTensorSizeExpr(container->allocated_tensors),
-                     "Set [%s]'s tensor expr failed.", container->name.c_str());
+    GE_ASSERT_SUCCESS(SetTensorSizeExpr(container->allocated_tensors), "Set [%s]'s tensor expr failed.",
+                      container->name.c_str());
   }
   return SUCCESS;
 }
@@ -52,7 +53,7 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
     auto axis_repeats = tensor->repeat.size();
     auto axis_strides = tensor->stride.size();
     if ((axis_size!= axis_repeats) || (axis_size!= axis_strides)) {
-      ATTLOGE(FAILED, "Tensor[%s]'s axis size is not equal to repeats or strides.", tensor->name.c_str());
+      GELOGE(FAILED, "Tensor[%s]'s axis size is not equal to repeats or strides.", tensor->name.c_str());
     }
     Expr tensor_occu_expr = CreateExpr(1U);
     for (size_t i = 0u; i < axis_size; ++i) {
@@ -63,9 +64,8 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
     tensor_occu_expr = tensor_occu_expr.Simplify();
     Expr type_size_expr = att::CreateExpr(tensor->data_type_size);
     tensor_occu_expr = ge::sym::Mul(tensor_occu_expr, type_size_expr);
-    ATT_CHK_STATUS_RET(SetArgExpr(tensor->name, tensor_occu_expr),
-                       "Add tensor[%s] expr failed.", tensor->name.c_str());            
-    ATTLOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());
+    GE_ASSERT_SUCCESS(SetArgExpr(tensor->name, tensor_occu_expr), "Add tensor[%s] expr failed.", tensor->name.c_str());
+    GELOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());
   }
   return SUCCESS;
 }

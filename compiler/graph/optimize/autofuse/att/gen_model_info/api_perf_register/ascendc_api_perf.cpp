@@ -18,7 +18,7 @@
 #include <string>
 #include <algorithm>
 #include <numeric>
-#include "log.h"
+#include "common/checker.h"
 
 namespace att {
 static std::string kMoveGmToL1 = "T_LoadTscm";
@@ -333,7 +333,7 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
   auto input_size = a_shape.size();
   auto output_size = c_shape.size();
   if (input_size < 2U || output_size < 2U) {
-      ATTLOGW("MatMul input/output shape is not valid.");
+    GELOGW("MatMul input/output shape is not valid.");
       return perf;
   }
   auto m = c_shape[output_size - 2U];

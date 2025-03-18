@@ -62,7 +62,7 @@ Status DecisionTreeEvaluator::Evaluate() {
     out_file << ss.str();
     out_file.close();
   } else {
-    ATTLOGW("failed to open file");
+    GELOGW("failed to open file");
     return FAILED;
   }
   return SUCCESS;

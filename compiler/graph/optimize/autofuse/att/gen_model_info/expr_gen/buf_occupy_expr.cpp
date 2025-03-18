@@ -44,7 +44,7 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
     for (const auto &tensor : tensors) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
       if (!IsValid(tensor_size_expr)){
-        ATTLOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
+        GELOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
         return FAILED;
       }
       if (IsValid(total_size)) {
@@ -70,7 +70,7 @@ Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &contain
     }
   }
   // 获取共存tensor size total
-  ATT_CHK_STATUS_RET(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr), "Get tensor size failed.");
+  GE_ASSERT_SUCCESS(GetCoTensorSizeExpr(container->GetCoTensors(), container_occup_expr), "Get tensor size failed.");
   for (const auto &tensor : container->allocated_tensors) {
     if (co_tensors.find(tensor) != co_tensors.end()) {
       continue;
@@ -78,7 +78,7 @@ Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &contain
     // 对于单个container内的占用，取max
     Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
     if (!IsValid(tensor_size_expr)) {
-      ATTLOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
+      GELOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
       return FAILED;
     }
     if (IsValid(container_occup_expr)) {
@@ -92,7 +92,7 @@ Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &contain
   if (IsValid(buffer_num_expr)) {
     container_occup_expr = ge::sym::Mul(container_occup_expr, buffer_num_expr);
   }
-  ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
+  GELOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
   if (IsValid(container->align) && !(container->align == 1)) {
     container_occup_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(container_occup_expr, container->align)), container->align);
   }
@@ -103,25 +103,25 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
                                                 std::map<std::string, Expr> &container_exprs) {
   for (auto &container : tuning_space_->containers) {
     Expr container_occup_expr;
-    ATT_CHK_STATUS_RET(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
+    GE_ASSERT_SUCCESS(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
     container_exprs[container->name] = container_occup_expr;
     for (const auto &scope : container->buf_location) {
       SummaryBufferOccup(buffer_occup, scope, container_occup_expr);
-      ATTLOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
+      GELOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
     }
   }
   auto init_buffer_expr = CreateExpr(kKernelInitBufferSize + kDefaultUBAlignSize);
   container_exprs[kKernelInitBuffer] = init_buffer_expr;
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, init_buffer_expr);
-  ATTLOGD("Add init buffer 8KB+32B(default ub aligned size) occupy for UB");
+  GELOGD("Add init buffer 8KB+32B(default ub aligned size) occupy for UB");
   return SUCCESS;
 }
 
 Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
   Expr container_occup_expr;
   for (auto &container : tuning_space_->global_containers) {
-    ATT_CHK_STATUS_RET(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
-    ATTLOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
+    GE_ASSERT_SUCCESS(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
+    GELOGD("Get container [%s] occupy : [%s]", container->name.c_str(), container_occup_expr.Str().get());
     if (IsValid(global_occup_expr)) {
       global_occup_expr = ge::sym::Add(global_occup_expr, container_occup_expr);
     } else {

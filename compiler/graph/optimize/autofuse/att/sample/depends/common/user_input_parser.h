@@ -17,7 +17,7 @@
 #define SAMPLEPROJECT_ATT_SAMPLE_TESTS_UTILS_USER_INPUT_PARSER_H_
 #include <vector>
 #include <string>
-#include "log.h"
+#include "common/checker.h"
 #include "error_code.h"
 namespace att {
 struct InputShape {

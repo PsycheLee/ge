@@ -22,7 +22,7 @@
 #include <sstream>
 #include <fstream>
 #include "dtree.h"
-#include "log.h"
+#include "common/checker.h"
 #include "error_code.h"
 #include "common_utils/error_code.h"
 

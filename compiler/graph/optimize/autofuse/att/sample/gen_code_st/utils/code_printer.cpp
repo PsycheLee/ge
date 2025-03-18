@@ -14,6 +14,7 @@
  */
 #include "code_printer.h"
 #include <fstream>
+#include "common/checker.h"
 
 namespace att {
 void CodePrinter::AddInclude(const std::string &include_name) {
@@ -64,7 +65,7 @@ Status CodePrinter::SaveToFile(const std::string &output_file_path) {
     out_file.close();
     return SUCCESS;
   }
-  ATTLOGE(FAILED, "Open [%s] failed.", output_file_path.c_str());
+  GELOGE(FAILED, "Open [%s] failed.", output_file_path.c_str());
   return FAILED;
 }
 

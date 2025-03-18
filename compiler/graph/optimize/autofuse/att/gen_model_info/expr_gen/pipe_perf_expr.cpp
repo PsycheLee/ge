@@ -18,7 +18,7 @@
 #include <unordered_set>
 #include <queue>
 #include "arg_list_manager.h"
-#include "log.h"
+#include "common/checker.h"
 
 namespace att {
 // axis按原始轴分组
@@ -167,7 +167,7 @@ std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> MergeTensorSubAxi
       auto root = GetAxisTreeRoot(axis_trees.at(axis_group.first));
       if (root == nullptr) {
         root = axis_group.first.front();
-        ATTLOGD("Find root axis failed, use orig axis[%s].", root->name.c_str());
+        GELOGD("Find root axis failed, use orig axis[%s].", root->name.c_str());
       }
       MergeSubAxis(root, axis_trees.at(axis_group.first), old_axis_set, new_axis_group);
       if (!new_axis_group.empty()) {
@@ -207,7 +207,7 @@ Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::v
   std::set<const SubAxis *> tensor_axis_set(tensor_axis.begin(), tensor_axis.end());
   for (const auto &emit_axis : sched_axis) {
     auto co_axis = FindCoParent(emit_axis, tensor_axis_set);
-    ATT_CHECK_NOTNULL(co_axis, "Emit loop axis[%s] is not in tensor axis.", emit_axis->name.c_str());
+    GE_ASSERT_NOTNULL(co_axis, "Emit loop axis[%s] is not in tensor axis.", emit_axis->name.c_str());
     co_sub_axis.emplace_back(emit_axis);
   }
   return SUCCESS;
@@ -223,7 +223,7 @@ Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *>
     }
     std::vector<const SubAxis *> co_sub_axis;
     auto ret = GetCoSubAxis(in_loop_axis_pair.second, tenosr_axis_group[in_loop_axis_pair.first], co_sub_axis);
-    ATT_CHK_STATUS_RET(ret, "Get co sub axis failed. tensor[%s]", tensor->ToString().c_str());
+    GE_ASSERT_SUCCESS(ret, "Get co sub axis failed. tensor[%s]", tensor->ToString().c_str());
     co_sub_axis_groups.emplace_back(co_sub_axis);
   }
   return SUCCESS;
@@ -292,7 +292,7 @@ void GetAxisOrders(const std::vector<std::vector<const SubAxis *>> &valid_axis,
 Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
                           const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
   std::vector<std::vector<const SubAxis *>> co_sub_axis_groups;
-  ATT_CHK_STATUS_RET(GetCoSubAxis(axis_trees, sched_axis, tensor, co_sub_axis_groups),
+  GE_ASSERT_SUCCESS(GetCoSubAxis(axis_trees, sched_axis, tensor, co_sub_axis_groups),
                      "Get sched and tensor co_range failed.");
   std::vector<std::vector<const SubAxis *>> reordered_axis_groups;
   GetAxisOrders(co_sub_axis_groups, tensor, reordered_axis_groups);
@@ -316,13 +316,13 @@ Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorSha
                                      std::vector<TensorShapeInfo> &output_dims) {
   for (const auto &tensor : node.inputs) {
     TensorShapeInfo tensor_shape_info;
-    ATT_CHK_STATUS_RET(GetTensorShapeInfo(axis_relations_tree_, node.in_loop_axes, tensor, tensor_shape_info),
+    GE_ASSERT_SUCCESS(GetTensorShapeInfo(axis_relations_tree_, node.in_loop_axes, tensor, tensor_shape_info),
                        "Get node [%s] in tensor shape[%s] failed.", node.name.c_str(), tensor->name.c_str());
     input_dims.emplace_back(tensor_shape_info);
   }
   for (const auto &tensor : node.outputs) {
     TensorShapeInfo tensor_shape_info;
-    ATT_CHK_STATUS_RET(GetTensorShapeInfo(axis_relations_tree_, node.in_loop_axes, tensor, tensor_shape_info),
+    GE_ASSERT_SUCCESS(GetTensorShapeInfo(axis_relations_tree_, node.in_loop_axes, tensor, tensor_shape_info),
                        "Get node [%s] out tensor shape[%s] failed.", node.name.c_str(), tensor->name.c_str());
     output_dims.emplace_back(tensor_shape_info);
   }
@@ -335,12 +335,12 @@ Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> 
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
   std::map<HardwareDef, Expr> left_space;
-  ATT_CHK_STATUS_RET(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
+  GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   if (perf_func == nullptr) {
     perf_func = EvalCosts::Instance().GetFunc(node_unit);
   }
-  ATT_CHECK_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
+  GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
   node_perf = perf_func(node_type, inputs, outputs, left_space);
   return SUCCESS;
 }
@@ -350,7 +350,7 @@ Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, 
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
-  ATT_CHK_STATUS_RET(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
+  GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
   for (size_t i = 0U; i < inputs.size(); i++) {
     if (buffer_map.find(i) != buffer_map.end()) {
       HardwareDef loc = buffer_map[i];
@@ -361,7 +361,7 @@ Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, 
     outputs[i].loc = HardwareDef::L2;
   }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
-  ATT_CHECK_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
+  GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
   std::map<HardwareDef, Expr> left_space;
   node_perf = perf_func(node_type, inputs, outputs, left_space);
   return SUCCESS;
@@ -382,7 +382,7 @@ Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const 
     exe_time = ge::sym::Mul(exe_time, loop_axis->repeat);
   }
   if (!IsValid(exe_time)) {
-    ATTLOGE(FAILED, "Get node exe times expr failed.");
+    GELOGE(FAILED, "Get node exe times expr failed.");
   }
   ArgListManager::GetInstance().SetArgExpr(node.name, exe_time);
   return SUCCESS;
@@ -398,7 +398,7 @@ void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &nam
     }
     ss << "]";
   }
-  ATTLOGD("%s", ss.str().c_str());
+  GELOGD("%s", ss.str().c_str());
 }
 
 Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
@@ -417,14 +417,14 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
       return SUCCESS;
     } else {
       Expr node_exe_times;
-      ATT_CHK_STATUS_RET(GetNodeExeTime(node, node_exe_times),
+      GE_ASSERT_SUCCESS(GetNodeExeTime(node, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
-      ATTLOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.Str().get());
+      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.Str().get());
       std::map<PipeType, Expr> node_perf;
-      ATT_CHK_STATUS_RET(GetNodePerf(node, node_perf),
+      GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf),
                          "Get node [%s] perf failed.", node.name.c_str());
       for (auto &pipe_cost : node_perf) {
-        ATTLOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second.Str().get());
+        GELOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second.Str().get());
         auto node_total_perf = ge::sym::Mul(node_exe_times, pipe_cost.second);
         auto iter = pipe_costs.find(pipe_cost.first);
         if (iter == pipe_costs.end()) {

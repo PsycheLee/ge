@@ -19,7 +19,7 @@
 #include <string>
 #include <chrono>
 #include <cstdint>
-#include "log.h" 
+#include "common/checker.h"
 
 namespace att {
 // for compile
@@ -58,9 +58,11 @@ class Duration {
     if (total_count_ == 0ULL) {
       return;
     }
-    ATTEVENT("Duration record: name[%s], total_count[%lu], total_time[%lu], max_time[%lu], min_time[%lu], average_time[%lu].",
-      name_.c_str(), total_count_, total_time_, max_time_, min_time_,
-      static_cast<uint64_t>(total_time_ / total_count_));
+    GEEVENT(
+        "Duration record: name[%s], total_count[%lu], total_time[%lu], max_time[%lu], min_time[%lu], "
+        "average_time[%lu].",
+        name_.c_str(), total_count_, total_time_, max_time_, min_time_,
+        static_cast<uint64_t>(total_time_ / total_count_));
   }
 
   void Clear() {
