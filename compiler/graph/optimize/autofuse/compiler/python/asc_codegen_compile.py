@@ -116,7 +116,7 @@ def check_keys_in_dict(d, keys):
     return True
 
 
-def modify_json_file(json_file):
+def modify_json_file(json_file, host_so):
     """
     修改json文件中的binFileName/binFileSuffix
     """
@@ -127,8 +127,93 @@ def modify_json_file(json_file):
     lib_file_suffix = ".so"
     data['binFileName'] = lib_file_name
     data['binFileSuffix'] = lib_file_suffix
+    import ctypes
+    # 加载共享库
+    lib = ctypes.CDLL(host_so)
+
+    # 定义函数参数和返回类型
+    lib.GetTilingDataSize.argtypes = []
+    lib.GetTilingDataSize.restype = ctypes.c_size_t
+
+    # 调用函数
+    data['opParaSize'] = int(lib.GetTilingDataSize())
+    CommonUtility.print_compile_log("", f"{kernenl_file_name} tiling size: {data['opParaSize']}",
+                                    AscendCLogLevel.LOG_INFO)
     with open(json_file, 'w') as f:
         json.dump(data, f, indent=4)
+
+
+def asc_graph_compile(*args, asc_graph, temp_dir, params):
+    """入口为asc graph场景"""
+    #获取ascgraph信息
+    graph_name = camel_to_snake(asc_graph.get_name())
+    input_num = asc_graph.get_input_num()
+    output_num = asc_graph.get_output_num()
+    kernel_name = args[-1]
+    schedule_results = params['schedule_results']
+    msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
+    CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
+
+    #codegen阶段统一graph name用于生成代码
+    asc_graph.set_name("fused_graph")
+    code_gen = CodeGen()
+    tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
+    kernel_build_dir = os.path.join(temp_dir, "device")
+    os.makedirs(kernel_build_dir, exist_ok=True)
+    generate_file(kernel_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
+    generate_file(kernel_build_dir, "fused_graph_op_kernel.cpp", op_kernel_src)
+    kernel_file, json_file = ascbc_kernel_compile(args, graph_name="fused_graph", kernel_name=kernel_name,
+        input_num=input_num, output_num=output_num,
+        temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'))
+
+    #编译host so
+    if not check_keys_in_dict(params, ['output_symbol_shape']):
+        CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
+        raise Exception("An error occurred autofuse compile for check extra_params")
+    # output_symbol_shape stub
+    CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
+                                    AscendCLogLevel.LOG_INFO)
+    empty_list = list()
+    tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(asc_graph, schedule_results,
+        params.get('symbol_source_info'), empty_list, kernel_file, json_file)
+    host_build_dir = os.path.join(temp_dir, "host")
+    os.makedirs(host_build_dir, exist_ok=True)
+    generate_file(host_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
+    generate_file(host_build_dir, "fused_graph_tiling_func.cpp", tiling_func_src)
+    generate_file(host_build_dir, "fused_graph_infershape.cpp", infershape_src)
+    generate_file(host_build_dir, "fused_graph_get_kernel.cpp", get_kernel_src)
+    ascbc_host_compile("fused_graph", kernel_name, host_build_dir)
+
+    #拷贝so和json
+    host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
+    kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
+    shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
+    modify_json_file(json_file, host_so)
+    if os.path.exists(kernel_file):
+        os.remove(kernel_file)
+
+
+def compute_graph_compile(*args, temp_dir, params):
+    """入口为compute graph场景"""
+    compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
+    value = params.get('symbol_source_info')
+    CommonUtility.print_compile_log("", f"symbol_source_info is {type(value)}, {value}", AscendCLogLevel.LOG_DEBUG)
+    if value is None or value == 'null':
+        CommonUtility.print_compile_log("", "maybe a static shape", AscendCLogLevel.LOG_WARNING)
+        symbol_source_info = None
+    else:
+        to_be_des = json.loads(value, encoding='utf-8')
+        symbol_source_info = ascir.utils.deserialize("symbol_source_info", to_be_des)
+    #Do schedule
+    sched = Schedule()
+    schedule_results, asc_graph = sched.scheduleV2(compute_graph)
+    debug_str = ascir.utils.debug_str(asc_graph)
+    CommonUtility.print_compile_log("", f"hint graph : {debug_str}", AscendCLogLevel.LOG_DEBUG)
+    #构造ascgraph参数
+    asc_param = {}
+    asc_param['schedule_results'] = schedule_results
+    asc_param['output_symbol_shape'] = symbol_source_info
+    asc_graph_compile(*args, asc_graph=asc_graph, temp_dir=temp_dir, params=asc_param)
 
 
 def asc_codegen_compile(*args, **kwargs):
@@ -149,70 +234,15 @@ def asc_codegen_compile(*args, **kwargs):
         import tbe.common.context.op_context as op_context
         context = op_context.get_context()
         op_info = context.get_op_info()
-        params = op_info[0].extra_params
-        CommonUtility.print_compile_log("", f"params type: {type(params)}, params: {params}", AscendCLogLevel.LOG_DEBUG)
+        extra_params = op_info[0].extra_params
+        CommonUtility.print_compile_log("", f"params type: {type(extra_params)}, params: {extra_params}",
+                                            AscendCLogLevel.LOG_DEBUG)
         #反序列化graph和symbol_source_info
-        if not check_keys_in_dict(params, ['compute_graph', 'symbol_source_info']):
+        if not check_keys_in_dict(extra_params, ['compute_graph', 'symbol_source_info']):
             CommonUtility.print_compile_log("", f"compute_graph and symbol_source_info are not exist",
                                             AscendCLogLevel.LOG_ERROR)
             raise Exception("An error occurred autofuse compile for check extra_params")
-        graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
-        value = params.get('symbol_source_info')
-        if isinstance(value, dict) and len(value) != 0:
-            symbol_source_info = ascir.utils.deserialize("symbol_source_info", value)
-        else:
-            CommonUtility.print_compile_log("", "shape info is invalid", AscendCLogLevel.LOG_WARNING)
-            symbol_source_info = None
-
-        #编译device kernel文件生成.o和.json
-        sched = Schedule()
-        schedule_results, asc_graph = sched.scheduleV2(graph)
-        debug_str = ascir.utils.debug_str(asc_graph)
-        CommonUtility.print_compile_log("", f"hint graph : {debug_str}", AscendCLogLevel.LOG_DEBUG)
-        #获取ascgraph信息
-        graph_name = camel_to_snake(asc_graph.get_name())
-        input_num = asc_graph.get_input_num()
-        output_num = asc_graph.get_output_num()
-        kernel_name = args[-1]
-        msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
-        CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
-
-        #codegen阶段统一graph name用于生成代码
-        asc_graph.set_name("fused_graph")
-        code_gen = CodeGen()
-        tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
-        kernel_build_dir = os.path.join(temp_dir, "device")
-        os.makedirs(kernel_build_dir, exist_ok=True)
-        generate_file(kernel_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
-        generate_file(kernel_build_dir, "fused_graph_op_kernel.cpp", op_kernel_src)
-        kernel_file, json_file = ascbc_kernel_compile(args, graph_name="fused_graph", kernel_name=kernel_name,
-            input_num=input_num, output_num=output_num,
-            temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'))
-        
-        #编译host so
-        if not check_keys_in_dict(params, ['output_symbol_shape']):
-            CommonUtility.print_compile_log("", f"output_symbol_shape is not exist", AscendCLogLevel.LOG_ERROR)
-            raise Exception("An error occurred autofuse compile for check extra_params")
-        # output_symbol_shape stub
-        CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
-                                        AscendCLogLevel.LOG_INFO)
-        empty_list = list()
-        tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(asc_graph, schedule_results,
-            symbol_source_info, empty_list, kernel_file, json_file)
-        host_build_dir = os.path.join(temp_dir, "host")
-        os.makedirs(host_build_dir, exist_ok=True)
-        generate_file(host_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
-        generate_file(host_build_dir, "fused_graph_tiling_func.cpp", tiling_func_src)
-        generate_file(host_build_dir, "fused_graph_infershape.cpp", infershape_src)
-        generate_file(host_build_dir, "fused_graph_get_kernel.cpp", get_kernel_src)
-        ascbc_host_compile("fused_graph", kernel_name, host_build_dir)
-        
-        #拷贝so和json
-        host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
-        shutil.copy(host_so, os.path.join(kernel_meta_dir, "kernel_meta"))
-        modify_json_file(json_file)
-        if os.path.exists(kernel_file):
-            os.remove(kernel_file)
+        compute_graph_compile(*args, temp_dir=temp_dir, params=extra_params)
 
 
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
