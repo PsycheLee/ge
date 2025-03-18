@@ -42,7 +42,6 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
     GE_ASSERT_SUCCESS(SetDataIndex(input_node, ++index));
   }
   auto &inter_attrs = GetInterAttrs(asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>());
-  GE_ASSERT_NOTNULL(&inter_attrs);
   auto output_nodes = inter_attrs.fused_subgraph_outputs;
 
   // Eliminate Duplicates

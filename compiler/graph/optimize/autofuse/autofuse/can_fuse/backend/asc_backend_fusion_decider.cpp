@@ -224,9 +224,9 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
   }
 
   for (const auto &node : subgraph2_nodes) {
-    // data已经单独加过了
+    // Input node已经单独加过了
     GE_ASSERT_SUCCESS(node->SetOwnerComputeGraph(subgraph1));
-    if (node->GetType() == kDataType) {
+    if (BackendUtils::IsInputNode(node)) {
       continue;
     }
     subgraph1->AddNode(node);
@@ -486,8 +486,8 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
   GE_ASSERT_NOTNULL(subgraph2_netoutput);
   for (const auto &node : subgraph2->GetAllNodes()) {
     GE_ASSERT_SUCCESS(node->SetOwnerComputeGraph(subgraph1));
-    // data已经单独加过了
-    if (node->GetType() == kDataType) {
+    // 输入已经单独加过了
+    if (BackendUtils::IsInputNode(node)) {
       continue;
     }
     subgraph1->AddNode(node);

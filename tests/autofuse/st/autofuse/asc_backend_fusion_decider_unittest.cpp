@@ -1245,6 +1245,17 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  int64_t index = 0;
+  int64_t res_index = -1;
+  auto output_nodes = GetInterAttrs(fused_attr).fused_subgraph_outputs;
+  EXPECT_EQ(output_nodes.size(), 1);
+  for (const auto &output_node : output_nodes) {
+    const auto attr = output_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+    ASSERT_NE(attr, nullptr);
+    attr->ir_attr->GetAttrValue("index", res_index);
+    EXPECT_EQ(res_index, index);
+  }
 }
 
 /**

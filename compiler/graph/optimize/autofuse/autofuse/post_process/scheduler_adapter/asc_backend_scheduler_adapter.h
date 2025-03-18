@@ -18,7 +18,8 @@
 namespace ge {
 class AscBackendSchedulerAdapter {
  public:
-  Status Do(const ComputeGraphPtr &graph) const;
+  Status DoBeforePass(const ComputeGraphPtr &graph) const;
+  Status DoAfterPass(const ComputeGraphPtr &graph) const;
 };
 }  // namespace ge
 

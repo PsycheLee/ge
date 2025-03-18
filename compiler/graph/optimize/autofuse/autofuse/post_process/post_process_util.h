@@ -176,6 +176,27 @@ inline void RemoveDuplicates(vector<ge::NodePtr> &nodes) {
   nodes.erase(write, nodes.end());
 }
 
+// 更新子图的fused_subgraph_outputs属性，保证cse融合后的节点输出和ascgraph的输出节点对应，简化对子图输出的管理
+inline Status UpdateSubgraphOutputAttr(const std::unordered_set<NodePtr> &removed_output_nodes,
+                                       const NodePtr &node) {
+  auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(autofuse_attr);
+  auto &outputs = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+
+  // 遍历 outputs
+  for (auto output_node = outputs.begin(); output_node != outputs.end();) {
+    // 检查当前 node 是否在 removed_output_nodes 中
+    if (removed_output_nodes.find(*output_node) != removed_output_nodes.end()) {
+      output_node = outputs.erase(output_node); // 删除并更新迭代器
+      GELOGI("node %s %s del from fused_subgraph_outputs.", (*output_node)->GetName().c_str(),
+             (*output_node)->GetType().c_str());
+    } else {
+      ++output_node; // 如果未删除，继续遍历下一个元素
+    }
+  }
+  return SUCCESS;
+}
+
 }  // namespace asc_adapt
 }  // namespace ge
 #endif  // AUTOFUSE_POST_PROCESS_UTIL_H

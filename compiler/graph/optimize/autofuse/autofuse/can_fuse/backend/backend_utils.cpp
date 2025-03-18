@@ -335,8 +335,29 @@ Status BackendUtils::CreateSubGraphOutput(const ComputeGraphPtr &sub_graph, cons
   return SUCCESS;
 }
 
+bool BackendUtils::IsOutputNode(const NodePtr &node) {
+  if (node->GetType() == kOutputType) {
+    return true;
+  }
+  return false;
+}
+
+bool BackendUtils::IsInputNode(const NodePtr &node) {
+  if (node->GetType() == kDataType) {
+    return true;
+  }
+  return false;
+}
+
+bool BackendUtils::IsNetOutputNode(const NodePtr &node) {
+  if (node->GetType() == kNetOutputType) {
+    return true;
+  }
+  return false;
+}
+
 bool BackendUtils::IsCanFuseBlackList(const NodePtr &node) {
-  if ((node->GetType() == kNetOutputType) || (node->GetType() == kDataType)) {
+  if (IsNetOutputNode(node) || IsInputNode(node)) {
     GELOGI("node %s(%s) no need fuse.", node->GetNamePtr(), node->GetType().c_str());
     return true;
   }
@@ -383,9 +404,9 @@ Status BackendUtils::AddInputOutputNodesForAscGraph(const ComputeGraphPtr &asc_g
     return SUCCESS;
   }
   for (const auto &asc_node : asc_graph->GetAllNodes()) {
-    if (asc_node->GetType() == kDataType) {
+    if (IsInputNode(asc_node)) {
       GE_ASSERT_NOTNULL(asc_graph->AddInputNode(asc_node));
-    } else if (asc_node->GetType() == kOutputType) {
+    } else if (IsOutputNode(asc_node)) {
       GE_ASSERT_NOTNULL(asc_graph->AddOutputNodeByIndex(asc_node, index++));
     }
   }

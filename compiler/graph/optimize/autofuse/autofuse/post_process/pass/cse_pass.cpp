@@ -87,9 +87,6 @@ Status CollectPeerCandidateNodesWithType(
     const auto &peer_in_node = peer_in_data_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(peer_in_node);
     const auto &node_type = peer_in_node->GetType();
-    if (node_type == kOutputType) {
-      continue;
-    }
     const auto iter = nodes_2_topo_idx.find(peer_in_node);
     GE_ASSERT_TRUE(iter != nodes_2_topo_idx.cend());
     node_types_to_ordered_nodes[node_type].emplace(iter->second, peer_in_node);
@@ -125,7 +122,8 @@ Status CollectCandidate(const NodePtr &node, const std::unordered_map<NodePtr, s
 }
 
 Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodePtr, size_t> nodes_2_topo_idx,
-                                 CandidateNodes &candidate_nodes) {
+                                 CandidateNodes &candidate_nodes,
+                                 std::unordered_set<NodePtr> &removed_output_nodes) {
   std::unordered_map<std::string, NodePtr> keys_to_node;
   bool has_removed_node = false;
   while (!candidate_nodes.node_queue.empty()) {
@@ -165,6 +163,9 @@ Status CandidateNodesElimination(const AscGraph &graph, std::unordered_map<NodeP
     has_removed_node = true;
     GELOGI("Remove node %s by the CSE process, replace it with node %s", node->GetName().c_str(),
            iter->second->GetName().c_str());
+    if (node->GetType() == kOutputType) {
+      removed_output_nodes.insert(node);
+    }
     GE_ASSERT_SUCCESS(CollectCandidate(iter->second, nodes_2_topo_idx, candidate_nodes));
   }
   if (has_removed_node) {
@@ -188,7 +189,10 @@ Status SubgraphCommonSubexpressionElimination(AscGraph &graph, [[maybe_unused]] 
     GE_ASSERT_SUCCESS(CollectCandidate(node, nodes_2_topo_idx, candidate_nodes));
   }
 
-  GE_ASSERT_SUCCESS(CandidateNodesElimination(graph, nodes_2_topo_idx, candidate_nodes));
+  std::unordered_set<NodePtr> removed_output_nodes;
+  GE_ASSERT_SUCCESS(CandidateNodesElimination(graph, nodes_2_topo_idx, candidate_nodes, removed_output_nodes));
+
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateSubgraphOutputAttr(removed_output_nodes, asc_node));
   return SUCCESS;
 }
 

@@ -105,7 +105,7 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
   GELOGI("max sched axis %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
 
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
-    if (node->GetType() == kOutputType) {
+    if (BackendUtils::IsOutputNode(node)) {
       continue;
     }
     // 获取node属性

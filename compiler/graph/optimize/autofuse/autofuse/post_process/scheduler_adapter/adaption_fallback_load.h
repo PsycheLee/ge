@@ -180,7 +180,7 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
     GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(data_node, node, broadcast_info, transpose_info));
 
     GE_ASSERT_SUCCESS(InsertBroadcastAndTranspose(asc_graph, data_node, node, broadcast_info, transpose_info));
-    // 非Data后面的load节点需要删除
+    // 非Data后面的load节点需要删除，Scalar场景前面已跳过
     if (data_node->GetType() != kDataType) {
       // 非Data后面的load节点如果不需要补轴，则预期在canfuse融合，不在此处删除
       if (broadcast_info.empty()) {
