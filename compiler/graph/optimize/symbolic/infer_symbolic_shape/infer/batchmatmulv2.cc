@@ -34,7 +34,7 @@ void GetMatMulDim(size_t dim_num, bool adj, size_t &dim_m, size_t &dim_n) {
   }
 }
 
-void CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &shape_long,
+Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &shape_long,
                       const gert::SymbolShape &shape_short) {
   auto valid_offset = shape_long.GetDimNum() - shape_short.GetDimNum();
 
@@ -47,8 +47,19 @@ void CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &sha
     const auto &dim_long = shape_long.GetDim(i);
     const auto &dim_short = shape_short.GetDim(i - valid_offset);
     // todo 添加guard 如果dim_long和dim_short都不为1，需要相等
-    out_shape->AppendDim(dim_long != sym_1 ? dim_long : dim_short);
+    if (EXPECT_SYMBOL_EQ(dim_long, dim_short)) {
+      out_shape->AppendDim(dim_long);
+    } else if (EXPECT_SYMBOL_EQ(dim_long, sym_1)) {
+      out_shape->AppendDim(dim_short);
+    } else if (EXPECT_SYMBOL_EQ(dim_short, sym_1)) {
+      out_shape->AppendDim(dim_long);
+    } else {
+      GELOGE(ge::FAILED, "Symbol input0[%zu]:%s is not equal to input1[%zu]:%s which cannot broadcast.",
+          i, dim_long.Serialize().get(), (i - valid_offset), dim_short.Serialize().get());
+      return FAILED;
+    }
   }
+  return SUCCESS;
 }
 // todo tensorflow只有x1, x2, adj_x1, adj_x2四个入参，没有bias参数，因此暂不考虑
 graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
@@ -94,9 +105,14 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   size_t idx_n;
   GetMatMulDim(shape_x2_new.GetDimNum(), *adj_x2, idx_k_b, idx_n);
 
-  // todo 添加guard idx_k_a和idx_k_b应相等
-  shape_x1_new.GetDimNum() > shape_x2_new.GetDimNum() ? CalBatchOutShape(shape_out, shape_x1_new, shape_x2_new)
-                                                      : CalBatchOutShape(shape_out, shape_x2_new, shape_x1_new);
+  // 添加guard idx_k_a和idx_k_b应相等
+  // 添加guard idx_k_a和idx_k_b应相等
+  ASSERT_SYMBOL_EQ(shape_x1_new.GetDim(idx_k_a), shape_x2_new.GetDim(idx_k_b));
+  if (shape_x1_new.GetDimNum() > shape_x2_new.GetDimNum()) {
+    GE_ASSERT_SUCCESS(CalBatchOutShape(shape_out, shape_x1_new, shape_x2_new));
+  } else {
+    GE_ASSERT_SUCCESS(CalBatchOutShape(shape_out, shape_x2_new, shape_x1_new));
+  }
 
   shape_out->AppendDim(shape_x1_new.GetDim(idx_m));
   shape_out->AppendDim(shape_x2_new.GetDim(idx_n));

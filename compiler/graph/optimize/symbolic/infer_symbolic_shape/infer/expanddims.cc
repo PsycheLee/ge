@@ -65,7 +65,7 @@ graphStatus InferShape4ExpandDims(gert::InferSymbolShapeContext *context) {
   }
   GE_ASSERT_NOTNULL(context->GetInputDesc(1));
   auto dtype = context->GetInputDesc(1)->GetDataType();
-  GE_ASSERT(dtype == DT_INT32 || dtype == DT_INT64, "axes datatype %s, must in (DT_INT32，DT_INT64)",
+  GE_ASSERT(dtype == DT_INT32 || dtype == DT_INT64, "axes datatype %s, must in (DT_INT32, DT_INT64)",
             TypeUtils::DataTypeToSerialString(dtype).c_str());
   if (dtype == DT_INT32) {
     return ExpandDimsInferShapeImpl<int32_t>(in_shape, axes_tensor, out_shape);

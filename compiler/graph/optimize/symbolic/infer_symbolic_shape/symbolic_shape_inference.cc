@@ -366,6 +366,42 @@ Status UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSymbolCompu
 }
 }  // namespace
 
+Status SymbolicShapeInference::SimplifyTensorSymbol(const GeTensorDescPtr &ge_tensor_desc) const {
+  GE_ASSERT_NOTNULL(ge_tensor_desc);
+  auto symbol_attr = ge_tensor_desc->GetAttrsGroup<SymbolicDescAttr>();
+  if (symbol_attr == nullptr) {
+    return GRAPH_SUCCESS;
+  }
+  auto &origin_symbol_dims = symbol_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims();
+  for (size_t i = 0UL; i < origin_symbol_dims.size(); i++) {
+    origin_symbol_dims[i] = origin_symbol_dims[i].Simplify();
+  }
+  const auto symbol_values = symbol_attr->symbolic_tensor.GetSymbolicValue();
+  if (symbol_values == nullptr) {
+    return GRAPH_SUCCESS;
+  }
+  auto simplify_values = symbol_attr->symbolic_tensor.MutableSymbolicValue();
+  GE_ASSERT_NOTNULL(simplify_values);
+  for (size_t i = 0UL; i < simplify_values->size(); i++) {
+    simplify_values->at(i) = simplify_values->at(i).Simplify();
+  }
+  return GRAPH_SUCCESS;
+}
+
+Status SymbolicShapeInference::Simplify(const ComputeGraphPtr &graph) const {
+  for (auto &node : graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    const auto op_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(op_desc);
+    for (size_t index = 0UL; index < op_desc->GetOutputsSize(); index++) {
+      auto output_desc_ptr = op_desc->MutableOutputDesc(index);
+      GE_ASSERT_SUCCESS(SimplifyTensorSymbol(output_desc_ptr));
+    }
+    GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
 Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
   for (auto &node : graph->GetAllNodes()) {
     if (NoNeedSymbolicShapeInfer(node)) {
@@ -388,6 +424,7 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
       GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
     }
   }
+  GE_ASSERT_SUCCESS(Simplify(graph));
   return SUCCESS;
 }
 
@@ -633,11 +670,7 @@ Status SymbolicShapeInference::Symbolize(const ComputeGraphPtr &graph, const std
       }
       dim_value = input_origin_shape.GetDim(i);
       GE_ASSERT_TRUE(dim_value >= 0);
-      // 此处先造不同的符号，不产生guard，待guard完成后，由guard来减少符号个数
-      auto symbol = Symbol(("s" + std::to_string(shape_env_attr->symbol_to_value.size())).c_str());
-      shape_env_attr->value_to_symbol.insert(std::make_pair(dim_value, symbol));
-      shape_env_attr->symbol_to_value.insert(std::make_pair(symbol, dim_value));
-      shape_env_attr->symbol_to_source.insert(std::make_pair(symbol, InputSource(data_index, i)));
+      Symbol symbol = shape_env_attr->CreateSymbol(dim_value, InputSource(data_index, i));
       origin_symbol_shape.emplace_back(symbol);
       GELOGI("Symbolize data node %s, index %zu, value %lld, symbol name %s", op_desc->GetName().c_str(), i, dim_value,
              symbol.GetName().get());

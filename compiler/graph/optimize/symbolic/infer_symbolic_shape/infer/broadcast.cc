@@ -26,9 +26,8 @@ graphStatus InferShape4BroadcastCommon(gert::InferSymbolShapeContext *context) {
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
 
-  std::vector<bool> need_broadcasts;
-  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({in_shape1->GetDims(), in_shape2->GetDims()}, out_shape->MutableDims(),
-                                                 need_broadcasts));
+  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({in_shape1->GetDims(),
+      in_shape2->GetDims()}, out_shape->MutableDims()));
   return ge::GRAPH_SUCCESS;
 }
 

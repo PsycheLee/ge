@@ -31,7 +31,7 @@ graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
     // 传入的轴为空，压缩所有维度等于的1维度
     out_shape->Clear();
     for (size_t i = 0; i < in_shape->GetDimNum(); i++) {
-      if (in_shape->GetDim(i) != 1) {  // todo 增加guard判断维度值是否不等于1
+      if (EXPECT_SYMBOL_NE(in_shape->GetDim(i), Symbol(1))) {
         out_shape->AppendDim(in_shape->GetDim(i));
       }
     }
@@ -51,9 +51,8 @@ graphStatus InferShape4Squeeze(gert::InferSymbolShapeContext *context) {
       if (!squeeze_dims[i]) {
         out_shape->AppendDim(in_shape->GetDim(i));
       } else {
-        // todo 通过guard校验in_shape的值，如果不等于1，则squeeze失败
         const auto dim = in_shape->GetDim(i);
-        GE_ASSERT(dim == 1, "Squeeze failed, as in_shape[%zu] was not 1.", i);
+        ASSERT_SYMBOL_EQ(dim, Symbol(1));
       }
     }
   }

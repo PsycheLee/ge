@@ -32,7 +32,8 @@ graphStatus CheckAndInfer4Slice(const gert::SymbolShape *in_shape, const gert::S
    */
   for (size_t i = 0; i < dims.size(); ++i) {
     // todo 增加guard校验
-    GE_ASSERT(offsets_tensor->GetSymbolicValue()->at(i) != -1, "offsets must in [0, %zu]", dims.size());
+    ASSERT_SYMBOL_GE(offsets_tensor->GetSymbolicValue()->at(i), Symbol(0));
+    ASSERT_SYMBOL_LE(offsets_tensor->GetSymbolicValue()->at(i), dims[i]);
   }
   /* 计算输出shape，逻辑为：
    * 若 size[i] = -1, 表示取i轴从起点开始剩下的全部元素，则out_shape[i] = in_shape[i] - offsets[i]
@@ -40,7 +41,7 @@ graphStatus CheckAndInfer4Slice(const gert::SymbolShape *in_shape, const gert::S
    */
   auto size_shape = gert::SymbolShape();
   for (size_t i = 0; i < dims.size(); ++i) {
-    if (size_tensor->GetSymbolicValue()->at(i) == -1) {
+    if (EXPECT_SYMBOL_EQ(size_tensor->GetSymbolicValue()->at(i), Symbol(-1))) {
       size_shape.AppendDim(in_shape->GetDim(i) - offsets_tensor->GetSymbolicValue()->at(i));
     } else {
       size_shape.AppendDim(size_tensor->GetSymbolicValue()->at(i));

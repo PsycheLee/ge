@@ -54,8 +54,7 @@ graphStatus InferShape4Range(gert::InferSymbolShapeContext *context) {
   if (delta_tensor->GetSymbolicValue() != nullptr && !delta_tensor->GetSymbolicValue()->empty()) {
     delta = delta_tensor->GetSymbolicValue()->at(0);
   }
-  // todo 增加guard delta需要>0
-  GE_ASSERT(delta != 0, "Range not support delta is 0");
+  ASSERT_SYMBOL_GT(delta, Symbol(0));
   auto range_length = sym::Abs(limit - start);
   auto range_num = sym::Ceiling(range_length / delta);
   out_shape->Clear();
