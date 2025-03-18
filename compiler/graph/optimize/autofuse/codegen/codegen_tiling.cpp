@@ -127,14 +127,6 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
 
   ss << TilingFuncDef(graph, shape_info);
   ss << std::endl;
-
-/*
-  ss << InferShapeDef(graph);
-  ss << std::endl;
-
-  ss << OpDef(graph);
-  ss << std::endl;
-*/
   ss << "#endif" << std::endl;
 
   return ss.str();
@@ -180,7 +172,6 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::string f
   ss << "{" << std::endl;
 
   // Use first input shape pass all size variable value
-  // ss << "  const gert::Shape& size_var_shape = context->GetInputShape(0)->GetOriginShape();" << std::endl;
   ss << "  tiling->set_block_dim(48);" << std::endl; // Only consider 48 for now
 
   index = 0;
@@ -330,9 +321,6 @@ std::string TilingLib::ExternFunctionDeclare(const ascir::HintGraph &graph) cons
   ss << "void init_" << graph_name << "(void)" << std::endl;
   ss << "{  aclrtlaunch_" << graph_name << "(0);  }" << std::endl;
   // 此处Ascend框架适配后放开
-  //ss << extern_c << " uint32_t launch_and_profiling_" << graph_name
-  //   << "(uint32_t blockDim, void* stream, void **args, uint32_t size);" << std::endl;
-  //ss << std::endl;
   ss << extern_c << " uint32_t ascgen_launch_" << graph_name
      << "(uint32_t blockDim, void* stream, void** input_data, int32_t input_num, void** output_data, int32_t output_num, void* workspace, void* tiling_data)" << std::endl;
   ss << "{" << std::endl;

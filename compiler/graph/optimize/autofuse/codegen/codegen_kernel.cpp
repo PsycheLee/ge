@@ -2641,7 +2641,6 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
 
   for (auto node: nodes) {
     // Loop enter or create
-    //std::cout<<"node:"<<node->GetNamePtr()<<", ComputeUnit:"<<node->attr.api.unit<<std::endl;
     GELOGI("node:%s, ComputeUnit:%u\r\n", node->GetNamePtr(), static_cast<uint32_t>(node->attr.api.unit));
     if (node->attr.api.unit != ge::ComputeUnit::kUnitNone) {
       auto node_axis = node->attr.sched.axis;
