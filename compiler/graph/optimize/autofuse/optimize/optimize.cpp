@@ -30,6 +30,7 @@
 #include "buf_que_allocator.h"
 #include "ascgraph_info_complete.h"
 #include "schedule_utils.h"
+#include "common_utils.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -261,6 +262,9 @@ Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
 }
 
 Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
+  auto owner_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  GE_ASSERT_NOTNULL(owner_graph);
+  owner_graph->SetName(ascgen_utils::GenValidName(graph.GetName()));
   ascir::utils::DumpPyCode(graph);
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的
