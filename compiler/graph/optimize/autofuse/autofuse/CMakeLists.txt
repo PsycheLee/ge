@@ -44,6 +44,6 @@ target_link_libraries(bautofusion PUBLIC
         ascend_protobuf
         c_sec
         json
-        symbolic_expr
+        aihac_symbolizer
         optimize
 )

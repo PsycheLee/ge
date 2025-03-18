@@ -30,7 +30,7 @@ target_link_libraries(autofuse_st
         graph_base
         graph
         metadef_headers
-        symbolic_expr
+        aihac_symbolizer
         GTest::Main
         json
         )

@@ -7,7 +7,7 @@ target_link_options(ascir_builtin_ops PRIVATE
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
         )
-target_link_libraries(ascir_builtin_ops PRIVATE ascir_register)
+target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register)
 target_include_directories(ascir_builtin_ops PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
