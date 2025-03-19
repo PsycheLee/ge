@@ -247,7 +247,7 @@ Status ProcessFftsPlusTask(const gert::ExeResGenerationContext* context, domi::T
       return FAILED;
     }
   }
-  FE_LOGD("Node[%s, %s]Orgin format is %s, insert position is %zu", op_name, op_type, args_format.c_str(),
+  FE_LOGD("Node[%s, %s]Orgin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(),
           insert_idx);
   const std::string new_args_format = ge::ArgsFormatDescUtils::Serialize(arg_descs);
   mixl2_task_ctx->set_args_format(new_args_format);
@@ -262,7 +262,7 @@ Status ProcessMixAicoreTask(const gert::ExeResGenerationContext* context, domi::
   const std::string args_format = task_ctx->args_format();
   std::vector<ge::ArgDesc> arg_descs;
   FE_CHECK(ge::ArgsFormatDescUtils::Parse(args_format, arg_descs) != SUCCESS || arg_descs.empty(),
-           FE_LOGE("Node[%s, %s]Failed to parse, args_format[%s]", op_name, op_type, args_format.c_str()),
+           FE_LOGE("Node[%s, %s]Failed to parse, args_format[%s].", op_name, op_type, args_format.c_str()),
            return FAILED);
   int64_t insert_idx = static_cast<int64_t>(arg_descs.size()) - 1;
   for (; insert_idx >= 0; --insert_idx) {
@@ -285,7 +285,7 @@ Status ProcessMixAicoreTask(const gert::ExeResGenerationContext* context, domi::
       return FAILED;
     }
   }
-  FE_LOGD("Node[%s, %s]Orgin format is %s, insert position is %zu", op_name, op_type, args_format.c_str(), insert_idx);
+  FE_LOGD("Node[%s, %s]Orgin format is %s, insert position is %ld", op_name, op_type, args_format.c_str(), insert_idx);
   // set args into task
   const std::string new_args_format = ge::ArgsFormatDescUtils::Serialize(arg_descs);
   task_ctx->set_args_format(new_args_format);
@@ -341,7 +341,7 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
                              std::vector<domi::TaskDef> &tasks) {
   auto op_name = context->GetNodeName();
   auto op_type = context->GetNodeType();
-  FE_LOGI("Node[%s, %s]Start to generate task for tiling sink", op_name, op_type);
+  FE_LOGI("Node[%s, %s]Start to generate task for tiling sink.", op_name, op_type);
   size_t i = 0UL;
   if (PreProcessTasks(context, tasks, i) == FAILED) return FAILED;
 
@@ -351,13 +351,13 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   domi::TaskDef wait_task;
   domi::TaskDef nop_task;
   FE_CHECK(CreateTilingTask(context, param, tiling_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat tiling task fail", op_name, op_type), return FAILED);
+           FE_LOGE("Node[%s, %s]Creat tiling task fail.", op_name, op_type), return FAILED);
   FE_CHECK(CreateRefreshTask(context, refresh_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat refresh task fail", op_name, op_type), return FAILED);
+           FE_LOGE("Node[%s, %s]Creat refresh task fail.", op_name, op_type), return FAILED);
   FE_CHECK(CreateRecordTask(context, record_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat record task fail", op_name, op_type), return FAILED);
+           FE_LOGE("Node[%s, %s]Creat record task fail.", op_name, op_type), return FAILED);
   FE_CHECK(CreateWaitTask(context, wait_task) != SUCCESS,
-           FE_LOGE("Node[%s, %s]Creat wait task fail", op_name, op_type), return FAILED);
+           FE_LOGE("Node[%s, %s]Creat wait task fail.", op_name, op_type), return FAILED);
   CreateNopTask(context, nop_task);
   // tiling -> wait -> nops -> aicore -> refresh -> record
   tasks.insert(tasks.begin() + i + 1, record_task);

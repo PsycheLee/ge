@@ -74,7 +74,7 @@ class TbeInfoAssembler {
   Status AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &tbe_op_info,
                          const string &engine_name);
 
-  Status AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info);
+  Status AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) const;
 
   /*
    *  @ingroup fe

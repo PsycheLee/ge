@@ -32,8 +32,7 @@ class SuperkernelTaskBuilder {
                              const std::map<int64_t, std::vector<domi::TaskDef>> &scope_task_defs_map,
                              std::vector<domi::TaskDef> &task_defs);
   static Status FillupFusionTask(const ge::OpDescPtr &op_desc, domi::TaskDef &task_def);
-  static Status GenerateSubKernelExtTask(const ge::Node &node, ge::RunContext &context,
-      std::vector<domi::TaskDef> &task_defs);
+  static Status GenerateSubKernelExtTask(const ge::Node &node, std::vector<domi::TaskDef> &task_defs);
 };
 }  // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_OPS_KERNEL_BUILDER_TASK_BUILDER_SUPERKERNEL_TASK_BUILDER_H_

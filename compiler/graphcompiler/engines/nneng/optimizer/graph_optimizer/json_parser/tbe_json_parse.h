@@ -119,7 +119,7 @@ class TbeJsonFileParse {
   void ProcMixCoreType();
   Status ParseAndSetTilingInfo();
   bool ParseAndSetTilingData(const std::string &tiling_data_str, RunInfoPtr &tiling_info);
-  void HexDecode(const std::string &hex_str, std::vector<unsigned char> &bytes);
+  void HexDecode(const std::string &hex_str, std::vector<unsigned char> &bytes) const;
   void GetWorkspaceAtomicFlagAndOutputIndexFlag(const std::vector<int64_t> &parameters_index,
                                                 const NodeBaseInfo &node_info,
                                                 std::vector<int64_t> &output_index,

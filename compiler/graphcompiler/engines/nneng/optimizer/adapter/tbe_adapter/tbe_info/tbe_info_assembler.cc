@@ -1970,7 +1970,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   return SUCCESS;
 }
 
-Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) {
+Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) const {
   // set op_info
   tbe_op_info.SetOpFileName("asc_codegen_compile");
   tbe_op_info.SetOpFuncName("asc_codegen_compile");
