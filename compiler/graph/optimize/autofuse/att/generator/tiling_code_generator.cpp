@@ -164,7 +164,7 @@ Status TilingCodeGenerator::GenTilingTail(const std::string &op_type, const Tili
 }  // namespace att
 
 // just for compile task, delete after
-#if !defined(RUN_TEST)
+#if defined(RUN_TEST)
 int32_t main(int32_t argc, char *argv[]) {
   (void)argc;
   (void)argv;
