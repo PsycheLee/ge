@@ -319,6 +319,15 @@ class BackendUtils {
                                      const AxisPairSet &axis_map);
 
   /**
+   * 该函数用于合并两个轴组axes_order_信息，用于补齐调用后端判断的信息
+   *
+   * @param group1 第一个轴组信息
+   * @param group2 第二个轴组信息
+   * @return 返回 true 表示轴组可以合并，否则返回 false
+   */
+  static void MergeAxesOrder(optimize::autoschedule::AxisGroup &group1, optimize::autoschedule::AxisGroup &group2);
+
+  /**
    * 该函数用于判断两个轴组是否可以合并，并生成合并后的轴组信息。
    *
    * @param group1 第一个轴组信息

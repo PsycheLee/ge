@@ -1978,6 +1978,29 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroupOrder_Ok) {
+  optimize::autoschedule::AxisGroup group1;
+  optimize::autoschedule::AxisGroup group2;
+  group1.axes_order_ = {1, 2, 3};
+  group2.axes_order_ = {1, 2, 3, 4};
+  BackendUtils::MergeAxesOrder(group1, group2);
+  EXPECT_TRUE(group1.axes_order_.size() == 4);
+  EXPECT_TRUE(group1.axes_order_.at(3) == 4);
+
+  group1.axes_order_ = {1, 2, 3, 4};
+  group2.axes_order_ = {1, 2, 3};
+  BackendUtils::MergeAxesOrder(group1, group2);
+  EXPECT_TRUE(group2.axes_order_.size() == 4);
+  EXPECT_TRUE(group2.axes_order_.at(3) == 4);
+
+  group1.axes_order_ = {1, 2, 3, 4};
+  group2.axes_order_ = {2, 3, 4, 5};
+  BackendUtils::MergeAxesOrder(group1, group2);
+  EXPECT_TRUE(group1.axes_order_.size() == 4);
+  EXPECT_TRUE(group1.axes_order_.at(3) == 4);
+  EXPECT_TRUE(group2.axes_order_.at(3) == 5);
+}
+
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CheckAxisSubsetRelation_Ok) {
   std::vector<int64_t> axis1 = {2, 4};
   std::vector<int64_t> axis2 = {1, 2, 3, 4, 5};

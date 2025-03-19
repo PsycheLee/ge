@@ -701,6 +701,39 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
   return SUCCESS;
 }
 
+void BackendUtils::MergeAxesOrder(optimize::autoschedule::AxisGroup &group1,
+                                  optimize::autoschedule::AxisGroup &group2) {
+  std::set<size_t> merged_set;
+  merged_set.insert(group1.axes_order_.begin(), group1.axes_order_.end());
+  merged_set.insert(group2.axes_order_.begin(), group2.axes_order_.end());
+
+  bool is_group1_subset = (group2.axes_order_.size() == merged_set.size());
+  bool is_group2_subset = (group1.axes_order_.size() == merged_set.size());
+  if (is_group1_subset && is_group2_subset) {
+    // 如果两者互为子集，说明它们完全相同，无需合并
+    // no op
+  } else if (is_group1_subset) {
+    // 如果 group1 是 group2 的子集，将 group2 的差异元素追加到 group1.axes_order_ 中
+    std::vector<size_t> difference;
+    std::set_difference(group2.axes_order_.begin(), group2.axes_order_.end(), group1.axes_order_.begin(),
+                        group1.axes_order_.end(), std::back_inserter(difference));
+    group1.axes_order_.insert(group1.axes_order_.end(), difference.begin(), difference.end());
+    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order_.size(),
+           group2.axes_order_.size());
+  } else if (is_group2_subset) {
+    // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.axes_order_ 中
+    std::vector<size_t> difference;
+    std::set_difference(group1.axes_order_.begin(), group1.axes_order_.end(), group2.axes_order_.begin(),
+                        group2.axes_order_.end(), std::back_inserter(difference));
+    group2.axes_order_.insert(group2.axes_order_.end(), difference.begin(), difference.end());
+    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order_.size(),
+           group2.axes_order_.size());
+  } else {
+    // 如果两者都不是对方的子集，无需合并
+    GELOGD("axes_order not map, can merge failed.");
+  }
+}
+
 bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1,
                                        optimize::autoschedule::AxisGroup &group2,
                                        optimize::autoschedule::AxisGroup &merged_axes_group) {
@@ -747,6 +780,9 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
     GELOGD("axis group not map, can merge failed.");
     return false;
   }
+
+  // 补齐axes_order
+  MergeAxesOrder(group1, group2);
 
   auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group);
   GELOGD("merged group info:%s", merged_axes_group.ToString().c_str());
