@@ -465,9 +465,10 @@ class BackendUtils {
    *
    * @param node1 第一个数据节点指针
    * @param node2 第二个数据节点指针
+   * @param max_fusion_node_input_size 融合策略设置的输入个数限制
    * @return 返回 true 表示两个节点可以融合，否则返回 false
    */
-  static bool CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2);
+  static bool CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2, uint32_t &max_fusion_node_input_size);
 
   /**
    * 该函数用于判断是否能循环合并。

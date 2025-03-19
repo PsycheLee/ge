@@ -19,6 +19,7 @@
 #include "utils/autofuse_attrs.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
+#include "can_fuse/backend/backend_utils.h"
 
 namespace {
 const ge::Expression kSymbolZero = ge::Symbol(0);
@@ -464,15 +465,6 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
     return false;
   }
 
-  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
-  // 融合后节点数超过总数限制不做融合
-  if ((node1->GetFusionNodesSize() + node2->GetFusionNodesSize()) > config.max_fusion_size) {
-    GELOGI("cannot fuse %s with %s: exceeds max fusion:%zu, node1 size:%zu, node2 size:%zu",
-           node1->GetNamePtr(), node2->GetNamePtr(), config.max_fusion_size, node1->GetFusionNodesSize(),
-           node2->GetFusionNodesSize());
-    return false;
-  }
-
   // 利用保存的后端判断的结果，提高性能
   if (can_not_fuse_nodes.find({node1.get(), node2.get()}) != can_not_fuse_nodes.end()) {
     return false;
@@ -521,6 +513,9 @@ FusingNodePtr FusionStrategySolver::FuseNode(const ComputeGraphPtr &graph, const
     const auto snode = CreateFusingNode(fused_node);
     GE_ASSERT_NOTNULL(snode);
     GE_ASSERT_SUCCESS(snode->Fuse(node1, node2, fusing_nodes));
+    auto attr = BackendUtils::GetNodeAutoFuseAttr(fused_node);
+    GE_ASSERT_NOTNULL(attr);
+    attr->SetFusionNodesSize(snode->GetFusionNodesSize());
     fusing_nodes.erase(node1->GetOrgNode().get());
     fusing_nodes.erase(node2->GetOrgNode().get());
     fusing_nodes[snode->GetOrgNode().get()] = snode;
@@ -567,6 +562,9 @@ Status FusionStrategySolver::GetNodes(const ComputeGraphPtr &graph, std::vector<
       node_size = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()))->GetAllNodesSize();
     }
     snode->AddFusionNodeSize(node_size);
+    if (attr != nullptr) {
+      attr->SetFusionNodesSize(snode->GetFusionNodesSize());
+    }
     nodes.emplace_back(snode);
   }
   return SUCCESS;

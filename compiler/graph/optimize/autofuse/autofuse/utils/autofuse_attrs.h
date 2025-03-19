@@ -29,6 +29,7 @@ struct AutofuseInnerAttrs {
   std::vector<ge::NodePtr> fused_subgraph_outputs;  // 字图融合记录的保序输出信息
   optimize::autoschedule::AxisGroup axis_group;     // 记录一个子图融合产生的axis group信息
   uint64_t fuse_type;                               // 融合后的type，同步bit位记录融合后的ascgraph类型
+  size_t fusion_nodes_size_;                        // 被融合的节点数
 
   bool IsReduction() const {
     return HasFuseType(loop::FuseType::kReduction);
@@ -104,6 +105,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   uint64_t GetAllFuseType() const {
     return (1UL << static_cast<uint64_t>(fuse_type_)) | static_cast<uint64_t>(inner_attrs_.fuse_type);
+  }
+
+  uint64_t GetFusionNodesSize() const {
+    return inner_attrs_.fusion_nodes_size_;
+  }
+
+  void SetFusionNodesSize(const uint64_t fusion_nodes_size) {
+    inner_attrs_.fusion_nodes_size_ = fusion_nodes_size;
   }
 
  private:

@@ -31,6 +31,12 @@ class FusionStrategy {
 
   // 获取融合对的优先级
   virtual uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2);
+
+  // 获取融合节点里原始节点最大个数限制
+  virtual uint64_t GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2);
+
+  // 获取融合节点输入最大个数限制
+  virtual uint32_t GetMaxFusionNodeInputSize(const NodePtr &node1, const NodePtr &node2);
 };
 }  // namespace ge
 

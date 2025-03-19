@@ -803,7 +803,9 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
     return false;
   }
 
-  if (!BackendUtils::CanFuseByStrategy(node1, node2)) {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  uint32_t max_fusion_node_input_size = config.max_input_nums_after_fuse;
+  if (!BackendUtils::CanFuseByStrategy(node1, node2, max_fusion_node_input_size)) {
     return false;
   }
 
@@ -841,10 +843,9 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   }
 
   // 当融合后节点的最大输入个数超过阈值就不融合
-  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
-  if (node_fuse_info.GetNode2InputMap().size() > config.max_input_nums_after_fuse) {
+  if (node_fuse_info.GetNode2InputMap().size() > max_fusion_node_input_size) {
     GELOGD("fused node input data nums(%zu) exceed threshold(%u) after fusion, can fuse false",
-           node_fuse_info.GetNode2InputMap().size(), config.max_input_nums_after_fuse);
+           node_fuse_info.GetNode2InputMap().size(), max_fusion_node_input_size);
     return false;
   }
 

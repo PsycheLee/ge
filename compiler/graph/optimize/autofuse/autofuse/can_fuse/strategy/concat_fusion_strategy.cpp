@@ -11,6 +11,7 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
+#include "utils/auto_fuse_config.h"
 
 namespace ge {
 
@@ -72,6 +73,38 @@ uint32_t ConcatFusionStrategy::GetFusionPairPriority(const NodePtr &node1, const
     }
   }
   return fusion_priority;
+}
+
+uint64_t ConcatFusionStrategy::GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2) {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  uint64_t max_fusion_size = config.max_fusion_size;
+  // concat和输入融合时不限制个数
+  if (BackendUtils::IsVertical(node1, node2)) {
+    auto attr = BackendUtils::GetNodeAutoFuseAttr(node2);
+    GE_ASSERT_NOTNULL(attr);
+    if (attr->HasFuseType(loop::FuseType::kConcat)) {
+      max_fusion_size = std::numeric_limits<uint64_t>::max();
+    }
+  }
+  GELOGI("node1 %s(*) and node2 %s(*) max_fusion_nodes_size:%lu.", node1->GetNamePtr(), node2->GetNamePtr(),
+         max_fusion_size);
+  return max_fusion_size;
+}
+
+uint32_t ConcatFusionStrategy::GetMaxFusionNodeInputSize(const NodePtr &node1, const NodePtr &node2) {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  uint32_t max_input_nums_after_fuse = config.max_input_nums_after_fuse;
+  // concat和输入融合时不限制个数
+  if (BackendUtils::IsVertical(node1, node2)) {
+    auto attr = BackendUtils::GetNodeAutoFuseAttr(node2);
+    GE_ASSERT_NOTNULL(attr);
+    if (attr->HasFuseType(loop::FuseType::kConcat)) {
+      max_input_nums_after_fuse = std::numeric_limits<uint32_t>::max();
+    }
+  }
+  GELOGI("node1 %s(*) and node2 %s(*) max_fusion_node_input_size:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
+         max_input_nums_after_fuse);
+  return max_input_nums_after_fuse;
 }
 
 REGISTER_FUSION_STRATEGY(ConcatFusionStrategy, loop::FuseType::kConcat);

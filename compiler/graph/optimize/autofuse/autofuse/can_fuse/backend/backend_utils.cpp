@@ -945,14 +945,36 @@ AutoFuseAttrs *BackendUtils::GetAscGraphOutputAttr(const NodePtr &node1, const N
   return attr1;
 }
 
-bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2) {
+bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,uint32_t &max_fusion_node_input_size) {
   const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
+  uint64_t max_fusion_nodes_size = 0U;
   for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {
     if (fusion_strategy != nullptr) {
       if (!fusion_strategy->CanFuse(node1, node2)) {
         return false;
       }
+      const uint32_t strategy_max_fusion_node_input_size = fusion_strategy->GetMaxFusionNodeInputSize(node1, node2);
+      if (strategy_max_fusion_node_input_size > max_fusion_node_input_size) {
+        max_fusion_node_input_size = strategy_max_fusion_node_input_size;
+      }
+      const uint64_t strategy_max_fusion_nodes_size = fusion_strategy->GetMaxFusionNodesSize(node1, node2);
+      if (strategy_max_fusion_nodes_size > max_fusion_nodes_size) {
+        max_fusion_nodes_size = strategy_max_fusion_nodes_size;
+      }
     }
+  }
+
+  auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GE_ASSERT_NOTNULL(attr1);
+  auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GE_ASSERT_NOTNULL(attr2);
+
+  // 融合后节点数超过总数限制不做融合
+  if ((attr1->GetFusionNodesSize() + attr2->GetFusionNodesSize()) > max_fusion_nodes_size) {
+    GELOGI("cannot fuse %s with %s: exceeds max fusion:%lu, node1 size:%zu, node2 size:%lu",
+           node1->GetNamePtr(), node2->GetNamePtr(), max_fusion_nodes_size, attr1->GetFusionNodesSize(),
+           attr2->GetFusionNodesSize());
+    return false;
   }
   return true;
 }
@@ -977,7 +999,7 @@ uint64_t BackendUtils::GetAllFuseType(const NodePtr &node1, const NodePtr &node2
   const auto fuse_type1 = attr1->GetAllFuseType();
   const auto fuse_type2 = attr2->GetAllFuseType();
   const auto fuse_type = fuse_type1 | fuse_type2;
-  GELOGI("node1:%s--->node2:%s fuse_type:%u", node1->GetNamePtr(), node2->GetNamePtr(), fuse_type);
+  GELOGD("node1:%s and node2:%s fuse_type:%u", node1->GetNamePtr(), node2->GetNamePtr(), fuse_type);
   return fuse_type;
 }
 

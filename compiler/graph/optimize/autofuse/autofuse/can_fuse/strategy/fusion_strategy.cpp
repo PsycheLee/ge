@@ -10,6 +10,7 @@
 #include "fusion_strategy.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_attrs.h"
+#include "utils/auto_fuse_config.h"
 
 namespace ge {
 bool FusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
@@ -25,5 +26,19 @@ bool FusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &node2) {
 uint32_t FusionStrategy::GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
   GELOGI("node1 %s(*) and node2 %s(*) priority:%u.", node1->GetNamePtr(), node2->GetNamePtr(), kDefaultFusionPriority);
   return kDefaultFusionPriority;
+}
+
+uint64_t FusionStrategy::GetMaxFusionNodesSize(const NodePtr &node1, const NodePtr &node2) {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  GELOGI("node1 %s(*) and node2 %s(*) max_fusion_nodes_size:%lu.", node1->GetNamePtr(), node2->GetNamePtr(),
+         config.max_fusion_size);
+  return config.max_fusion_size;
+}
+
+uint32_t FusionStrategy::GetMaxFusionNodeInputSize(const NodePtr &node1, const NodePtr &node2) {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  GELOGI("node1 %s(*) and node2 %s(*) max_fusion_node_input_size:%u.", node1->GetNamePtr(), node2->GetNamePtr(),
+         config.max_input_nums_after_fuse);
+  return config.max_input_nums_after_fuse;
 }
 }  // namespace ge
