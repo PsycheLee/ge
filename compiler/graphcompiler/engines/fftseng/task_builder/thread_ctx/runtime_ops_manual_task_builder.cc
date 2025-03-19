@@ -297,7 +297,7 @@ Status RuntimeOpsTaskBuilder::GetSwitchInputDataAddr(const ge::NodePtr &node, ui
     FFTS_LOGD("RuntimeOpsTaskBuilder contextptr is null ");
     return FAILED;
 } else {
-    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr isn't null weightbase = %u datamembase = %u.",
+    FFTS_LOGD("RuntimeOpsTaskBuilder contextptr isn't null weightbase = %p datamembase = %p.",
               contextptr->weightMemBase, contextptr->dataMemBase);
   }
   auto op_type = op_desc->GetType();

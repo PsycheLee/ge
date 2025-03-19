@@ -1010,7 +1010,7 @@ Status TbeJsonFileParse::PackageTvmJsonInfo(const CompileResultInfo &compile_res
   return SUCCESS;
 }
 
-void TbeJsonFileParse::HexDecode(const std::string &hex_str, std::vector<unsigned char> &bytes) {
+void TbeJsonFileParse::HexDecode(const std::string &hex_str, std::vector<unsigned char> &bytes) const {
   if (hex_str.size() % kNumTwo != 0) {
     FE_LOGE("Hex string length must be even.");
     return;

@@ -174,16 +174,15 @@ struct FormatAndDataTypeInfo {
         tensor_map(tensor_map_param),
         is_input(is_input_param),
         is_forward(is_forward_param),
-        is_sub_graph_data_or_nt_opt(false) {
+        is_sub_graph_data_or_nt_opt(false),
+        format_selection_type(format_selection_type_param),
+        only_to_paired_input_or_output((format_selection_type ==
+        FormatSelectionType::FORMAT_AGNOSTIC_FOR_PAIRED_INPUT_AND_OUTPUT)) {
     propagation_info.reshape_type = propagation_info_param.reshape_type;
     propagation_info.group = propagation_info_param.group;
     propagation_info.heavy_format = propagation_info_param.heavy_format;
     propagation_info.sub_format = propagation_info_param.sub_format;
     propagation_info.c0_format = propagation_info_param.c0_format;
-
-    format_selection_type = format_selection_type_param;
-    only_to_paired_input_or_output = (format_selection_type ==
-                                      FormatSelectionType::FORMAT_AGNOSTIC_FOR_PAIRED_INPUT_AND_OUTPUT);
   }
 };
 
