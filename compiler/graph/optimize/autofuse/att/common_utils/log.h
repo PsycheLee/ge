@@ -41,7 +41,7 @@ extern "C" {
 #define ATT_GET_ERRORNO_STR "ATT_ERRORNO_STR"
 #define ATT_GET_ERROR_LOG_HEADER "[ATT][MODULE]"
 // 日志模块码需与日志模块对齐
-#define ATT_MODULE_NAME 46
+#define ATT_MODULE_NAME 45
 
 // 后续删除
 static inline uint64_t mmGetTaskId(void) {
