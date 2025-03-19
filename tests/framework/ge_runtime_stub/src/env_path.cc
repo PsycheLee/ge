@@ -16,6 +16,7 @@ EnvPath::EnvPath() {
   root_path_ = CMAKE_BINARY_DIR;
   temp_path_ = CMAKE_BINARY_DIR "/test_temp_path";
   air_base_path_ = AIR_CODE_DIR;
+  ascend_install_path_ = ASCEND_INSTALL_PATH;
 }
 std::string EnvPath::GetTestCaseTmpPath(const std::string &case_name) const {
   return PathUtils::Join({temp_path_, case_name});
@@ -35,6 +36,10 @@ const std::string &EnvPath::GetBinRootPath() const {
 
 const std::string &EnvPath::GetAirBasePath() const {
   return air_base_path_;
+}
+
+const std::string &EnvPath::GetAscendInstallPath() const {
+  return ascend_install_path_;
 }
 
 const std::string &EnvPath::GetOrCreateTestRootPath() const {

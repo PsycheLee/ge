@@ -64,6 +64,7 @@
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "common/env_path.h"
 
 using namespace std;
 using namespace ge;
@@ -5483,6 +5484,13 @@ TEST_F(GraphCompilerTest, Hccl_memcpy_pass_insert_assign_test)
 }
 
 TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
   auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
@@ -5528,6 +5536,9 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
   unsetenv("ENABLE_AUTO_FUSE");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+  unsetenv("LD_LIBRARY_PATH");
   ge::GetThreadLocalContext().SetGlobalOption(global_options);
   ge::GetThreadLocalContext().SetGraphOption(graph_options);
   ge::GetThreadLocalContext().SetSessionOption(session_options);

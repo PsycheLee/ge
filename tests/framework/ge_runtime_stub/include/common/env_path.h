@@ -21,6 +21,7 @@ class EnvPath {
   void RemoveRfCaseTmpPath(const std::string &case_name) const;
   const std::string &GetBinRootPath() const;
   const std::string &GetAirBasePath() const;
+  const std::string &GetAscendInstallPath() const;
 
  private:
   const std::string &GetOrCreateTestRootPath() const;
@@ -29,6 +30,7 @@ class EnvPath {
   std::string root_path_;
   std::string temp_path_;
   std::string air_base_path_;
+  std::string ascend_install_path_;
 };
 }  // namespace ge
 #endif  // AIR_CXX_PATH_HELPER_H
