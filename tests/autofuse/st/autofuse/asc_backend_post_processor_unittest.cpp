@@ -1193,6 +1193,242 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  std::shared_ptr<AscGraph> ContinuousCastAfterLoadAndBeforeStoreAscGraph(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+  
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+  
+    ge::ascir_op::Data x1("x1_1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Load x1Local("x1Local_2");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT;
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast Local2Cast0("Local2Cast0");
+    Local2Cast0.x = x1Local.y;
+    Local2Cast0.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast0.y.dtype = DT_FLOAT16;
+    *Local2Cast0.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast0.y.repeats = {A, B, C, D, E};
+    *Local2Cast0.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Cast Local2Cast1("Local2Cast1");
+    Local2Cast1.x = Local2Cast0.y;
+    Local2Cast1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast1.y.dtype = DT_FLOAT;
+    *Local2Cast1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast1.y.repeats = {A, B, C, D, E};
+    *Local2Cast1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Cast Local2Cast2("Local2Cast2");
+    Local2Cast2.x = Local2Cast1.y;
+    Local2Cast2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast2.y.dtype = DT_FLOAT16;
+    *Local2Cast2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast2.y.repeats = {A, B, C, D, E};
+    *Local2Cast2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Cast Local2Cast3("Local2Cast3");
+    Local2Cast3.x = Local2Cast2.y;
+    Local2Cast3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast3.y.dtype = DT_FLOAT;
+    *Local2Cast3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast3.y.repeats = {A, B, C, D, E};
+    *Local2Cast3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Abs abs("abs_4");
+    abs.x = Local2Cast3.y;
+    abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs.y.dtype = DT_FLOAT;
+    *abs.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs.y.repeats = {A, B, C, D, E};
+    *abs.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast("abs_4_cast");
+    abs_4_cast.x = abs.y;
+    abs_4_cast.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast.y.dtype = DT_FLOAT16;
+    *abs_4_cast.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast.y.repeats = {A, B, C, D, E};
+    *abs_4_cast.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast1("abs_4_cast1");
+    abs_4_cast1.x = abs_4_cast.y;
+    abs_4_cast1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast1.y.dtype = DT_FLOAT;
+    *abs_4_cast1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast1.y.repeats = {A, B, C, D, E};
+    *abs_4_cast1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast2("abs_4_cast2");
+    abs_4_cast2.x = abs_4_cast1.y;
+    abs_4_cast2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast2.y.dtype = DT_FLOAT16;
+    *abs_4_cast2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast2.y.repeats = {A, B, C, D, E};
+    *abs_4_cast2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast3("abs_4_cast3");
+    abs_4_cast3.x = abs_4_cast2.y;
+    abs_4_cast3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast3.y.dtype = DT_FLOAT;
+    *abs_4_cast3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast3.y.repeats = {A, B, C, D, E};
+    *abs_4_cast3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out("x_out_5");
+    x_out.x = abs_4_cast3.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode("x_out_5");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  std::shared_ptr<AscGraph> ContinuousCastAfterLoadAndBeforeStoreAscGraph2(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+  
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+  
+    ge::ascir_op::Data x1("x1_1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Load x1Local("x1Local_2");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT;
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast Local2Cast0("Local2Cast0");
+    Local2Cast0.x = x1Local.y;
+    Local2Cast0.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast0.y.dtype = DT_FLOAT16;
+    *Local2Cast0.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast0.y.repeats = {A, B, C, D, E};
+    *Local2Cast0.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Cast Local2Cast1("Local2Cast1");
+    Local2Cast1.x = Local2Cast0.y;
+    Local2Cast1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast1.y.dtype = DT_FLOAT;
+    *Local2Cast1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast1.y.repeats = {A, B, C, D, E};
+    *Local2Cast1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Cast Local2Cast2("Local2Cast2");
+    Local2Cast2.x = Local2Cast1.y;
+    Local2Cast2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast2.y.dtype = DT_FLOAT16;
+    *Local2Cast2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast2.y.repeats = {A, B, C, D, E};
+    *Local2Cast2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Cast Local2Cast3("Local2Cast3");
+    Local2Cast3.x = Local2Cast2.y;
+    Local2Cast3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    Local2Cast3.y.dtype = DT_INT16;
+    *Local2Cast3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *Local2Cast3.y.repeats = {A, B, C, D, E};
+    *Local2Cast3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Abs abs("abs_4");
+    abs.x = Local2Cast3.y;
+    abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs.y.dtype = DT_INT16;
+    *abs.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs.y.repeats = {A, B, C, D, E};
+    *abs.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast("abs_4_cast");
+    abs_4_cast.x = abs.y;
+    abs_4_cast.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast.y.dtype = DT_FLOAT16;
+    *abs_4_cast.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast.y.repeats = {A, B, C, D, E};
+    *abs_4_cast.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast1("abs_4_cast1");
+    abs_4_cast1.x = abs_4_cast.y;
+    abs_4_cast1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast1.y.dtype = DT_FLOAT;
+    *abs_4_cast1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast1.y.repeats = {A, B, C, D, E};
+    *abs_4_cast1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast2("abs_4_cast2");
+    abs_4_cast2.x = abs_4_cast1.y;
+    abs_4_cast2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast2.y.dtype = DT_FLOAT16;
+    *abs_4_cast2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast2.y.repeats = {A, B, C, D, E};
+    *abs_4_cast2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+    ge::ascir_op::Cast abs_4_cast3("abs_4_cast3");
+    abs_4_cast3.x = abs_4_cast2.y;
+    abs_4_cast3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    abs_4_cast3.y.dtype = DT_FLOAT;
+    *abs_4_cast3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *abs_4_cast3.y.repeats = {A, B, C, D, E};
+    *abs_4_cast3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out("x_out_5");
+    x_out.x = abs_4_cast3.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode("x_out_5");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
   /**
    *      netoutput1
    *         |
@@ -2365,6 +2601,121 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_MidCastDelLoadCastNotDelSt
   ASSERT_EQ(has_cast_mid, true);
   ASSERT_EQ(has_cast_before_store, false);
   ASSERT_EQ(cast_cnt, 3);
+}
+
+// 多个连续cast在fp16和fp32之间互转测试,load后以及store之前的cast节点删除
+TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAndBeforeStoreAscGraph) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(ContinuousCastAfterLoadAndBeforeStoreAscGraph(add_graph1));
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    printf("AscAdapterTest_Ok To find node to change precision, current node(%s), type:%s, speats %s, dtype:%s in graph %s.\n",
+      node->GetName().c_str(), node->GetType().c_str(),
+      AutofuseUtils::VectorToStr(attr->repeats).c_str(),
+      TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  size_t cast_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    EXPECT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    EXPECT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  EXPECT_EQ(cast_cnt, 0);
+}
+
+// 多个连续cast在fp16和fp32之间互转测试,load后以及store之前的cast节点删除, 其他dtype类型不删除
+TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAndBeforeStoreAscGraph2) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(ContinuousCastAfterLoadAndBeforeStoreAscGraph2(add_graph1));
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    printf("AscAdapterTest_Ok To find node to change precision, current node(%s), type:%s, speats %s, dtype:%s in graph %s.\n",
+      node->GetName().c_str(), node->GetType().c_str(),
+      AutofuseUtils::VectorToStr(attr->repeats).c_str(),
+      TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  size_t cast_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    EXPECT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    EXPECT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      if (node->GetName() == "Local2Cast3") {
+        EXPECT_EQ(attr->dtype, DT_INT16);
+      } else if (node->GetName() == "abs_4_cast") {
+        EXPECT_EQ(attr->dtype, DT_FLOAT);
+      }
+      cast_cnt++;
+    }
+  }
+  EXPECT_EQ(cast_cnt, 2);
 }
 
 }  // namespace ge
