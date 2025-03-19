@@ -532,6 +532,102 @@ TEST(TilingGroupUT, gencase_cannot_fuse) {
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
+TEST(TilingGroupUT, canfuse_disorder_y_y) {
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 2, 3};
+  lhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {0, 3, 1, 2};
+  rhs.axes_order_ = {0, 1, 2};
+  AxisGroup res;
+  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, cannot_fuse_disorder_y_y) {
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 2, 3};
+  lhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {0, 1, 2, 4};
+  rhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup res;
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, canfuse_disorder_y_yr) {
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 2, 3};
+  lhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {2, 1};
+  rhs.r_group_ = {0, 3};
+  rhs.axes_order_ = {2, 1, 0, 3};
+  AxisGroup res;
+  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, cannot_fuse_disorder_y_yr) {
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 2, 3};
+  lhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {2, 1};
+  rhs.r_group_ = {0, 4};
+  rhs.axes_order_ = {2, 1, 0, 3};
+  AxisGroup res;
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, canfuse_disorder_yr_y) {
+  AxisGroup lhs;
+  lhs.y_group_ = {2, 1};
+  lhs.r_group_ = {0, 3};
+  lhs.axes_order_ = {2, 1, 0, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {0, 1, 2, 3};
+  rhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup res;
+  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, cannot_fuse_disorder_yr_y) {
+  AxisGroup lhs;
+  lhs.y_group_ = {2, 1};
+  lhs.r_group_ = {0, 3};
+  lhs.axes_order_ = {2, 1, 0, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {0, 1, 2, 4};
+  rhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup res;
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, canfuse_disorder_yr_yr) {
+  AxisGroup lhs;
+  lhs.y_group_ = {2, 1};
+  lhs.r_group_ = {0, 3};
+  lhs.axes_order_ = {2, 1, 0, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {1, 2};
+  rhs.r_group_ = {3, 0};
+  rhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup res;
+  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
+TEST(TilingGroupUT, cannot_fuse_disorder_yr_yr) {
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 3};
+  lhs.r_group_ = {2};
+  lhs.axes_order_ = {0, 1, 3, 2};
+  AxisGroup rhs;
+  rhs.y_group_ = {0, 1, 2};
+  lhs.r_group_ = {3};
+  rhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup res;
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
+}
+
 TEST(TilingGroupUT, gencase_canfuse) {
   AxisGroup lhs;
   lhs.y_group_ = {0, 1, 2, 3};

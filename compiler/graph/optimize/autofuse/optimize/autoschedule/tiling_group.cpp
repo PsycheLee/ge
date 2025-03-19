@@ -29,10 +29,6 @@ void PrintGroup(std::stringstream &ss, const std::string &name, const std::vecto
   }
   ss << "],";
 }
-
-bool IsGmNode(const ge::AscNode &node) {
-  return node.attr.api.compute_type == ge::ComputeType::kComputeInvalid;
-}
 }  // namespace
 
 std::string AxisGroup::ToString() const {
@@ -62,17 +58,26 @@ int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
 bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &merged_group) {
   merged_group = lhs;
   AxisGroup new_rhs = rhs;
-  auto ret = optimize::autoschedule::TilingGroup::MergeAxesGroup(merged_group, new_rhs);
+  auto ret = TilingGroup::MergeAxesGroup(merged_group, new_rhs, true);
   GELOGI("Merged axis group: %s to target: %s, res:[%d].", rhs.ToString().c_str(), lhs.ToString().c_str(), ret);
   return ret;
 }
 }  // extern "C"
 
-static bool Check_Y_YR(const std::vector<ascir::AxisId> &cur_y_group, const std::vector<ascir::AxisId> &new_y_group,
-                       const std::vector<ascir::AxisId> &new_r_group, const std::vector<size_t> &new_axes_order) {
+static bool CheckYAndYR(const std::vector<ascir::AxisId> &cur_y_group, const std::vector<ascir::AxisId> &new_y_group,
+                        const std::vector<ascir::AxisId> &new_r_group, const std::vector<size_t> &new_axes_order,
+                        const bool is_disorder_mode) {
   if (cur_y_group.size() != (new_y_group.size() + new_r_group.size())) {
     return false;
   }
+
+  if (is_disorder_mode) {
+    std::set<int64_t> l_g(cur_y_group.begin(), cur_y_group.end());
+    std::set<int64_t> r_g(new_y_group.begin(), new_y_group.end());
+    r_g.insert(new_r_group.begin(), new_r_group.end());
+    return l_g == r_g;
+  }
+
   for (size_t i = 0UL; i < new_y_group.size(); i++) {
     if (cur_y_group[new_axes_order[i]] != new_y_group[i]) {
       return false;
@@ -87,11 +92,16 @@ static bool Check_Y_YR(const std::vector<ascir::AxisId> &cur_y_group, const std:
   return true;
 }
 
-static bool Merge_Y_Y(AxisGroup &lhs_group, AxisGroup &rhs_group) {
-  // y0 != y1仅有一个场景能支持融合，从elementwise到brodcast的过度
+static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
   if (lhs_group.y_group_.size() != rhs_group.y_group_.size()) {
     return false;
   }
+  if (is_disorder_mode) {
+    std::set<int64_t> lhs(lhs_group.y_group_.begin(), lhs_group.y_group_.end());
+    std::set<int64_t> rhs(rhs_group.y_group_.begin(), rhs_group.y_group_.end());
+    return lhs == rhs;
+  }
+
   for (size_t i = 0UL; i < lhs_group.y_group_.size(); i++) {
     if (lhs_group.y_group_[i] != rhs_group.y_group_[i]) {
       return false;
@@ -100,20 +110,29 @@ static bool Merge_Y_Y(AxisGroup &lhs_group, AxisGroup &rhs_group) {
   return true;
 }
 
-static bool Merge_Y_YR(AxisGroup &lhs_group, AxisGroup &rhs_group) {
-  if (!Check_Y_YR(lhs_group.y_group_, rhs_group.y_group_, rhs_group.r_group_, rhs_group.axes_order_)) {
+static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
+  if (!CheckYAndYR(lhs_group.y_group_, rhs_group.y_group_, rhs_group.r_group_, rhs_group.axes_order_,
+                   is_disorder_mode)) {
     return false;
   }
   lhs_group = rhs_group;
   return true;
 }
 
-static bool Merge_YR_Y(AxisGroup &lhs_group, AxisGroup &rhs_group) {
-  return Check_Y_YR(rhs_group.y_group_, lhs_group.y_group_, lhs_group.r_group_, lhs_group.axes_order_);
+static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
+  return CheckYAndYR(rhs_group.y_group_, lhs_group.y_group_, lhs_group.r_group_, lhs_group.axes_order_,
+                     is_disorder_mode);
 }
 
-static bool Merge_YR_YR(AxisGroup &lhs_group, AxisGroup &rhs_group) {
+static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
   // y0 == y1, r0 == r1，可以做融合
+  if (is_disorder_mode) {
+    std::set<int64_t> l_y(lhs_group.y_group_.begin(), lhs_group.y_group_.end());
+    std::set<int64_t> r_y(rhs_group.y_group_.begin(), rhs_group.y_group_.end());
+    std::set<int64_t> l_r(lhs_group.r_group_.begin(), lhs_group.r_group_.end());
+    std::set<int64_t> r_r(rhs_group.r_group_.begin(), rhs_group.r_group_.end());
+    return (l_y == r_y) && (l_r == r_r);
+  }
   return (lhs_group == rhs_group);
 }
 
@@ -196,7 +215,7 @@ static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
 // 14. (x0, y0, r0) merge (1, y1, r1) ==> (x0, y0, r0)
 // 15. (x0, y0, r0) merge (x1, y1, 1) ==> (x0, y0, r0)
 // 16. (x0, y0, r0) merge (x1, y1, r1) ==> (x0, y0, r0)
-bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src) {
+bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_disorder_mode) {
   // 先单独处理Ngroup 再做其他group的合并, 否则当前多套轴下无法做merge
   MergeNGroup(target, src);
   if (IsXYREmptyGroup(target)) {
@@ -209,10 +228,10 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src) {
   }
 
   static std::map<std::pair<GroupType, GroupType>, AxisGroupMergeFunc> type_to_merge_func_ = {
-      {{GroupType::GROUP_Y, GroupType::GROUP_Y}, Merge_Y_Y},
-      {{GroupType::GROUP_Y, GroupType::GROUP_YR}, Merge_Y_YR},
-      {{GroupType::GROUP_YR, GroupType::GROUP_Y}, Merge_YR_Y},
-      {{GroupType::GROUP_YR, GroupType::GROUP_YR}, Merge_YR_YR},
+      {{GroupType::GROUP_Y, GroupType::GROUP_Y}, MergeYAndY},
+      {{GroupType::GROUP_Y, GroupType::GROUP_YR}, MergeYAndYR},
+      {{GroupType::GROUP_YR, GroupType::GROUP_Y}, MergeYRAndY},
+      {{GroupType::GROUP_YR, GroupType::GROUP_YR}, MergeYRAndYR},
   };
 
   auto merge_type = std::make_pair(GetGroupType(target), GetGroupType(src));
@@ -220,7 +239,7 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src) {
   if (iter == type_to_merge_func_.end()) {
     return false;
   }
-  return iter->second(target, src);
+  return iter->second(target, src, is_disorder_mode);
 }
 
 Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
@@ -353,9 +372,10 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
   };
 
   auto iter = compute_type_to_group_gen_func.find(node.attr.api.compute_type);
-  GE_ASSERT_TRUE(iter != compute_type_to_group_gen_func.end(), "Unsupported compute type [%u].", node.attr.api.compute_type);
+  GE_ASSERT_TRUE(iter != compute_type_to_group_gen_func.end(), "Unsupported compute type [%u].",
+                 node.attr.api.compute_type);
   GE_CHK_STATUS_RET(iter->second(node, axes_group), "Gen tiling case failed, compute type [%u].",
-                           static_cast<uint32_t>(node.attr.api.compute_type));
+                    static_cast<uint32_t>(node.attr.api.compute_type));
   return ge::SUCCESS;
 }
 

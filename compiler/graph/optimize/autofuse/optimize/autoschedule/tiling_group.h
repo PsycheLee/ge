@@ -35,7 +35,8 @@ enum GroupType : int32_t {
 
 class TilingGroup {
   using AxisGroupGenFunc = std::function<int32_t(ge::AscNode &node, AxisGroup &axes_group)>;
-  using AxisGroupMergeFunc = std::function<bool(AxisGroup &lhs_group, AxisGroup &rhs_group)>;
+  using AxisGroupMergeFunc =
+      std::function<bool(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode)>;
 
  public:
   TilingGroup() = default;
@@ -48,7 +49,12 @@ class TilingGroup {
    * Merge前先每个TilingGroup中XYR中归属Ngroup的轴移除再重新按照XYR三个Group进行merge。
    */
   static Status GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group);
-  static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src);
+  /**
+   * 由于MergeAxesGroup同时要对接canfuse和schedule，而canfuse时轴序还不确定，
+   * 因此和前端约定，canfuse时先不考虑轴序，canfuse之后由前端保证轴序
+   * @return
+   */
+  static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_disorder_mode = false);
   static void NormGroup(AxisGroup &axis_group);
 
  private:

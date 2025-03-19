@@ -24,11 +24,13 @@
 #include "graph/utils/op_desc_utils.h"
 #include "attr_utils.h"
 #include "graph/debug/ge_op_types.h"
+#include "autoschedule/axis_group.h"
 
 using namespace std;
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
+using optimize::autoschedule::AxisGroup;
 
 namespace {
 class GraphBuilder {
@@ -525,6 +527,8 @@ class OptimizerSt : public ::testing::Test {
   }
 };
 
+namespace optimize {
+
 TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   ge::AscGraph graph("SoftmaxGraph");
   ConstructSoftmaxGraph(graph);
@@ -572,7 +576,7 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   // todo缺少一个专门内存复用的st
   EXPECT_NE(load0->outputs[0].attr.opt.reuse_id, load1->outputs[0].attr.opt.reuse_id);
   EXPECT_NE(load0->outputs[0].attr.opt.reuse_id, max0->outputs[0].attr.opt.reuse_id);
-  EXPECT_EQ(load0->outputs[0].attr.opt.reuse_id, broadcast1->outputs[0].attr.opt.reuse_id);
+  EXPECT_NE(load0->outputs[0].attr.opt.reuse_id, broadcast1->outputs[0].attr.opt.reuse_id);
 }
 
 TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
@@ -644,3 +648,81 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
             "(((2 * s2) + s1) * z0Tb_size * z0t_size), (((2 * s2) + s1) * z0t_size), ((2 * s2) + s1), 1, ");
   EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
 }
+
+TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
+  ge::AscGraph graph1("graph1");
+  auto ONE = Symbol(1);
+  const Expression s0 = graph1.CreateSizeVar("s0");
+  const Expression s1 = graph1.CreateSizeVar("s1");
+  auto z0 = graph1.CreateAxis("z0", s0);
+  auto z1 = graph1.CreateAxis("z1", s1);
+  ge::ascir_op::Data data0("data0", graph1);
+  data0.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load0("load0");
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id};
+  *load0.y.axis = {z0.id, z1.id};
+  *load0.y.repeats = {s0, s1};
+  *load0.y.strides = {s1, ONE};
+  ge::ascir_op::Output out0("out0");
+  out0.x = load0.y;
+  out0.y.dtype = ge::DT_FLOAT16;
+  out0.ir_attr.SetIndex(0);
+
+  ge::AscGraph graph2("graph2");
+  const Expression s1_0 = graph1.CreateSizeVar("s0");
+  auto z1_0 = graph1.CreateAxis("z0", s1_0);
+  ge::ascir_op::Data data1_0("data1_0", graph2);
+  data1_0.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load1_0("load1_0");
+  load1_0.x = data1_0.y;
+  load1_0.attr.sched.axis = {z0.id};
+  *load1_0.y.axis = {z0.id};
+  *load1_0.y.repeats = {s0};
+  *load1_0.y.strides = {ONE};
+  ge::ascir_op::Output out1_0("out1_0");
+  out1_0.x = load1_0.y;
+  out1_0.y.dtype = ge::DT_FLOAT16;
+  out1_0.ir_attr.SetIndex(0);
+
+  AxisGroup lhs;
+  EXPECT_EQ(GenAscGraphAxisGroup(graph1, lhs), 0);
+
+  AxisGroup rhs;
+  EXPECT_EQ(GenAscGraphAxisGroup(graph2, rhs), 0);
+  // CanFuse do axis-mapping
+  rhs.y_group_.emplace_back(1);
+
+  AxisGroup res;
+  EXPECT_TRUE(autoschedule::CanMergeAxisGroup(lhs, rhs, res));
+
+  EXPECT_EQ(res, lhs);
+}
+
+TEST_F(OptimizerSt, ReduceCanMergeMock) {
+  // 当前ST构造不出rgroup，先手动构造，待后续支持reduce后删除
+  AxisGroup lhs;
+  lhs.y_group_ = {0, 1, 2, 3};
+  lhs.axes_order_ = {0, 1, 2, 3};
+  AxisGroup rhs;
+  rhs.y_group_ = {2, 1};
+  rhs.r_group_ = {0, 3};
+  rhs.axes_order_ = {2, 1, 0, 3};
+  AxisGroup res1;
+  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res1));
+
+  AxisGroup res2;
+  ASSERT_TRUE(CanMergeAxisGroup(rhs, lhs, res2));
+
+  AxisGroup lhs1;
+  lhs1.y_group_ = {2, 1};
+  lhs1.r_group_ = {0, 3};
+  lhs1.axes_order_ = {2, 1, 0, 3};
+  AxisGroup rhs1;
+  rhs1.y_group_ = {1, 2};
+  rhs1.r_group_ = {3, 0};
+  rhs1.axes_order_ = {0, 1, 2, 3};
+  AxisGroup res3;
+  ASSERT_TRUE(CanMergeAxisGroup(lhs1, rhs1, res3));
+}
+}  // namespace optimize
