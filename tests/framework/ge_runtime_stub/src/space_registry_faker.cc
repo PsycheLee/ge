@@ -8,6 +8,11 @@
  * ===================================================================================================================*/
 
 #include "common/path_utils.h"
+#define protected public
+#define private public
+#include "register/op_impl_space_registry.h"
+#undef private
+#undef protected
 #include "faker/space_registry_faker.h"
 #include "mmpa/mmpa_api.h"
 #include "register/opp_so_manager.h"
@@ -156,13 +161,37 @@ void CreateOpmasterSoEnvInfoFunc(std::string opp_path) {
   system(command.c_str());
 }
 
+OpTypesToImplMap *SavePreRegisteredSpaceRegistry() {
+  static OpTypesToImplMap implMap;
+  if (implMap.empty()) {
+    auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    if (space_registry != nullptr) {
+      implMap = space_registry->merged_types_to_impl_;
+    }
+  }
+  return &implMap;
+}
+
+void RestorePreRegisteredSpaceRegistry() {
+  auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  if (space_registry == nullptr) {
+    return;
+  }
+
+  for (auto iter : *SavePreRegisteredSpaceRegistry()) {
+    space_registry->merged_types_to_impl_[iter.first.GetString()].infer_symbol_shape = iter.second.infer_symbol_shape;
+  }
+}
+
 void LoadDefaultSpaceRegistry() {
+  SavePreRegisteredSpaceRegistry();
   auto paths = CreateSceneInfo();
   auto scene_info_path = paths[0];
   auto opp_path = paths[1];
   CreateOpmasterSoEnvInfoFunc(opp_path);
   ge::OppSoManager::GetInstance().LoadOppPackage();
   system(("rm -f " + scene_info_path).c_str());
+  RestorePreRegisteredSpaceRegistry();
 }
 
 void CreateVendorsOppSo(const std::string &opp_path, const std::string &customize_1, const std::string &customize_2) {

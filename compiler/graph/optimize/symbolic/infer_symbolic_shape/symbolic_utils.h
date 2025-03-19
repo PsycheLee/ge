@@ -45,12 +45,10 @@ class SymbolicInfoUtils {
   * 广播`shapes`，生成`b_shape`，并标记`need_broadcast`。
   * @param shapes 输入的shape，每个元素是一个shape，每个shape是一个维度数组
   * @param b_shape 广播后输出的shape，如果不需要广播，那么`b_shape`为空
-  * @param need_broadcast 标记每个shape是否需要广播，如果需要广播，那么`need_broadcast[i]`为`true`时，`shapes[i]`发了广播
   * @return SUCCESS为成功
   */
   static Status Broadcast(const std::vector<std::vector<Expression>> &shapes,
-                          std::vector<Expression> &b_shape,
-                          std::vector<bool> &need_broadcast);
+                          std::vector<Expression> &b_shape);
 };
 }  // namespace ge
 

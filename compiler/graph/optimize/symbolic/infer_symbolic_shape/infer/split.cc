@@ -64,7 +64,7 @@ graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < dim_num);
   auto out_shape = context->GetOutputSymbolShape(0);
   Symbol num_split_sym(num_split);
-  // todo 添加guard output_dim_size是整数
+  // todo 添加guard output_dim_size是整数, 依赖Mod运算
   auto output_dim_size = in_shape->GetDim(split_dim) / num_split_sym;
   *out_shape = *in_shape;
   out_shape->MutableDims()[split_dim] = output_dim_size;

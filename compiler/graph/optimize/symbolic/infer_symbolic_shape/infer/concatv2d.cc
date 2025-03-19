@@ -77,9 +77,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
       if (check_dim == concat_axis) {
         continue;
       }
-      GE_ASSERT(input_i_shape->GetDim(check_dim) == out_shape->GetDim(check_dim),
-                "input_%d_dim_%d(%s) != first_input_dim(%s)", i, check_dim,
-                input_i_shape->GetDim(check_dim).Str().get(), out_shape->GetDim(check_dim).Str().get());
+      ASSERT_SYMBOL_EQ(input_i_shape->GetDim(check_dim), out_shape->GetDim(check_dim));
     }
 
     // 满足上述约束后，则累加拼接轴的维数

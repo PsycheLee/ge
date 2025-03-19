@@ -30,8 +30,7 @@ graphStatus InferShape4BroadcastInputThree(gert::InferSymbolShapeContext *contex
   std::vector<bool> need_broadcasts;
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
-  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast(shapes, out_shape->MutableDims(),
-    need_broadcasts));
+  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast(shapes, out_shape->MutableDims()));
   return ge::GRAPH_SUCCESS;
 }
 

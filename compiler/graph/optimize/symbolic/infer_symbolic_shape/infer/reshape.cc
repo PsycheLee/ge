@@ -62,9 +62,10 @@ graphStatus ReshapeInferCommon(const gert::SymbolShape *in_shape, gert::SymbolSh
   Expression in_shape_size = in_shape->GetSymbolShapeSize();
   Expression out_shape_size = out_shape->GetSymbolShapeSize();
   if (unknown_dim_idx == std::numeric_limits<size_t>::max()) {
-    // todo 添加guard out_shape_size == in_shape_size
+    // 添加guard out_shape_size == in_shape_size
+    ASSERT_SYMBOL_EQ(in_shape_size, out_shape_size);
   } else {
-    // todo 添加guard dynamic_dim为整数
+    // todo 添加guard dynamic_dim为整数, 依赖mod运算
     // 计算不确定的维度
     auto dynamic_dim = in_shape_size / out_shape_size;
     out_shape->MutableDims()[unknown_dim_idx] = dynamic_dim;

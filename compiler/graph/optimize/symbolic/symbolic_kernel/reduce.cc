@@ -23,7 +23,7 @@ constexpr size_t kAxisInputIndex = 1UL;
 constexpr size_t kOutputIndex = 0UL;
 
 graphStatus GetAxisDims(gert::InferSymbolComputeContext *context, std::vector<int64_t> &axis_dims) {
-  const auto axis_input_shape = context->GetInputDims(kAxisInputIndex);
+  const auto axis_input_shape = context->GetConstInputDims(kAxisInputIndex);
   if (axis_input_shape.size() != 1) {
     return UNSUPPORTED;
   }
@@ -93,8 +93,11 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT_NOTNULL(context);
 
   // 获取输入shape
-  std::vector<int64_t> input_x_dims = context->GetInputDims(kXInputIndex);
-
+  std::vector<int64_t> input_x_dims = context->GetConstInputDims(kXInputIndex);
+  if (input_x_dims.empty()) {
+    GELOGI("get const input dim failed");
+    return UNSUPPORTED;
+  }
   // 获取轴属性
   bool keep_dims = false;
   auto attrs = context->GetAttrs();

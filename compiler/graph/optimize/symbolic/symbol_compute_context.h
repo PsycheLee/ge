@@ -28,7 +28,7 @@ class InferSymbolComputeContext : public InferSymbolShapeContext {
     return GetOutputPointer<SymbolTensor>(index);
   }
 
-  std::vector<int64_t> GetInputDims(const size_t index) const {
+  std::vector<int64_t> GetConstInputDims(const size_t index) const {
     std::vector<int64_t> dims;
     auto shape = this->GetInputSymbolShape(index);
     if (shape == nullptr) {

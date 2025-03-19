@@ -27,7 +27,7 @@ static graphStatus CalSqueezeOutShape(const gert::SymbolShape &input_shape, cons
                                       std::vector<Expression> &output_shape) {
   if (axes.empty()) {
     for (size_t i = 0; i < input_shape.GetDimNum(); i++) {
-      if (input_shape.GetDim(i) != Symbol(1)) {  // todo 增加guard判断维度值是否不等于1
+      if (EXPECT_SYMBOL_NE(input_shape.GetDim(i), Symbol(1))) {
         output_shape.push_back(input_shape.GetDim(i));
       }
     }
@@ -45,8 +45,9 @@ static graphStatus CalSqueezeOutShape(const gert::SymbolShape &input_shape, cons
   }
   for (size_t i = 0; i < input_shape.GetDimNum(); i++) {
     if (!squeeze_dims[i]) {
-      // todo 通过guard校验in_shape的值，如果不等于1，则squeeze失败
       output_shape.push_back(input_shape.GetDim(i));
+    } else {
+      ASSERT_SYMBOL_EQ(input_shape.GetDim(i), Symbol(1));
     }
   }
   return SUCCESS;
