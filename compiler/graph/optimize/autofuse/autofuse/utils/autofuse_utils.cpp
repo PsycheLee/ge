@@ -138,7 +138,7 @@ Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &comput
   nlohmann::json symbol_info;
   const auto shape_env_attr = node->GetOwnerComputeGraph()->GetAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
-  for (const auto &sym_2_src : shape_env_attr->symbol_to_source) {
+  for (const auto &sym_2_src : shape_env_attr->GetAllSymbolToSourceRelation()) {
     std::string sym_str(sym_2_src.first.Serialize().get());
     symbol_info[sym_str.c_str()] = sym_2_src.second.GetSourceStr();
     GELOGD("Serial symbol_to_source, symbol: %s, source: %s", sym_str.c_str(), sym_2_src.second.GetSourceStr());
