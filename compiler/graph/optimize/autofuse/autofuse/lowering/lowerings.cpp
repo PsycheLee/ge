@@ -402,7 +402,11 @@ graphStatus LowerConcat(const NodePtr &node) {
       concat_dim = *reinterpret_cast<const int64_t *>(concat_dim_tensor.GetData());
     }
   }
-  GE_WARN_ASSERT(concat_dim >= 0, "Concat dim %ld must >= 0", concat_dim);
+  std::vector<Expression> output_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  concat_dim = concat_dim < 0 ? concat_dim + static_cast<int64_t>(output_dims.size()) : concat_dim;
+  GE_WARN_ASSERT(concat_dim >= 0 && concat_dim < static_cast<int64_t>(output_dims.size()),
+                 "Concat dim %ld must in dim range [0, %zu)", concat_dim, output_dims.size());
 
   std::vector<InDataAnchorPtr> inputs;
   int64_t input_index = 0;
@@ -550,8 +554,9 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
   return graph;
 }
 
-graphStatus FusedSubgraphLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config,
-                                            std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> &ascend_out_to_asc_out) {
+graphStatus FusedSubgraphLoopToAscBackendOp(
+    const ComputeGraphPtr &graph, const AscBackendFuseConfig &config,
+    std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> &ascend_out_to_asc_out) {
   for (auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
