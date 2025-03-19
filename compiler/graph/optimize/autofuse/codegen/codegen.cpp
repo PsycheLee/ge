@@ -27,19 +27,18 @@ Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
   GELOGI("hint graph:\n%s", hint_graph.c_str());
-  for (auto schedule_result : schedule_results) {
-    for (auto schedule_group : schedule_result.schedule_groups) {
-      for (auto impl : schedule_group.impl_graphs) {
-        auto impl_graph = ascir::utils::DebugImplGraphStr(impl);
+  for (const auto& schedule_result : schedule_results) {
+    for (const auto& schedule_group : schedule_result.schedule_groups) {
+      for (const auto& impl : schedule_group.impl_graphs) {
+        const auto& impl_graph = ascir::utils::DebugImplGraphStr(impl);
         GELOGI("impl graph:\n%s", impl_graph.c_str());
       }
     }
   }
   result.proto = GenerateProto(graph);
-  ASCCOMMON_CHK_STATUS_RET(GenerateKernel(graph, schedule_results, result.kernel), "Codegen generate kernel failed");
+  GE_CHK_STATUS_RET(GenerateKernel(graph, schedule_results, result.kernel), "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(graph, schedule_results);
   result.tiling = GenerateTiling(graph, schedule_results, shape_info);
-
   return ge::SUCCESS;
 }
 
@@ -48,20 +47,19 @@ Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
   GELOGI("hint graph:\n%s", hint_graph.c_str());
-  for (auto schedule_result : schedule_results) {
-    for (auto schedule_group : schedule_result.schedule_groups) {
-      for (auto impl : schedule_group.impl_graphs) {
-        auto impl_graph = ascir::utils::DebugImplGraphStr(impl);
+  for (const auto& schedule_result : schedule_results) {
+    for (const auto& schedule_group : schedule_result.schedule_groups) {
+      for (const auto& impl : schedule_group.impl_graphs) {
+        const auto& impl_graph = ascir::utils::DebugImplGraphStr(impl);
         GELOGI("impl graph:\n%s", impl_graph.c_str());
       }
     }
   }
   result.proto = GenerateProto(graph);
-  ASCCOMMON_CHK_STATUS_RET(GenerateKernel(graph, schedule_results, result.kernel),
+  GE_CHK_STATUS_RET(GenerateKernel(graph, schedule_results, result.kernel),
     "Codegen generate kernel failed");
   result.tiling_data = GenerateTilingData(graph, schedule_results);
   result.tiling = GenerateTiling(graph, schedule_results, shape_info);
-
   return ge::SUCCESS;
 }
 
@@ -99,9 +97,7 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
 Status Codegen::GenerateKernel(const ascir::HintGraph &graph,
                                const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const {
   std::stringstream ss;
-
   ss << Kernel::IncludeAndDefines(graph.GetName());
-  
   return Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, result);
 }
 
@@ -111,8 +107,8 @@ std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const s
   std::stringstream ss;
   std::ifstream kernel_file(kernel_path, std::ios::binary | std::ios::ate);
   if (!kernel_file.is_open()) {
-    ERROR_PRINT("kernel_path::%s open failed", kernel_path.c_str());
-    throw std::runtime_error("kernel_path::" + kernel_path + " open failed");
+    GELOGE(ge::FAILED, "kernel_path::%s open failed", kernel_path.c_str());
+    return "";
   }
 
   std::streamsize kernel_file_size = kernel_file.tellg();

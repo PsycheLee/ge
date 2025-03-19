@@ -126,13 +126,13 @@ class Tensor : public Variable {
     for (auto vec_axis : this->vectorized_axis) {
       auto pos = std::find(this->axis.begin(), this->axis.end(), vec_axis);
       if (pos == this->axis.end()) {
-        ERROR_PRINT("Codegen vectorized axis[%ld] not found", vec_axis);
+        GELOGE(ge::FAILED, "Codegen vectorized axis[%ld] not found", vec_axis);
         return ge::FAILED;
       }
   
       this->vectorized_axis_pos.push_back(pos - this->axis.begin());
     }
-    return ASCCOMMON_SUC;
+    return ge::SUCCESS;
   }
 };
 

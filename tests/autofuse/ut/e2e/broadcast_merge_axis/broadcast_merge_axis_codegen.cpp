@@ -25,7 +25,8 @@ int main() {
   std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
   InitScheduleResultsByImplGraphs(impl_graphs, schedule_results);
   codegen::CodegenResult result;
-  codegen.Generate(graph, schedule_results, result);
+  std::map<std::string, std::pair<int64_t,int64_t>> shape_info;
+  codegen.Generate(graph, shape_info, schedule_results, result);
   kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;

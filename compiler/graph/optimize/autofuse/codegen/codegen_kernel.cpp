@@ -21,6 +21,7 @@ constexpr size_t kDoubleAxisSize = 2U;
 constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
 constexpr uint64_t kStrideOne = 1U;
+constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
 }  // namespace
 
@@ -1389,11 +1390,11 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
       x2_idx = 0;
       switch_scalar = true;
     }
-    auto x1 = inputs[x1_idx].get();
-    auto x2 = inputs[x2_idx].get();
+    const auto& x1 = inputs[x1_idx].get();
+    const auto& x2 = inputs[x2_idx].get();
 
     bool isScalar = (x2.is_constant);
-    auto y = outputs[0].get();
+    const auto& y = outputs[0].get();
     stringstream ss;
     if (isScalar) {
       std::string dtype_name;
@@ -1789,8 +1790,8 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   std::stringstream ss;
-  auto gm = inputs[0].get();
-  auto ub = outputs[0].get();
+  const auto& gm = inputs[0].get();
+  const auto& ub = outputs[0].get();
 
   auto [gm_info, ub_info] = MakeMteDataCopyStride(ub);
 
@@ -1849,8 +1850,8 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   std::stringstream ss;
-  auto gm = outputs[0].get();
-  auto ub = inputs[0].get();
+  const auto& gm = outputs[0].get();
+  const auto& ub = inputs[0].get();
   DataCopyParams param;
 
   bool status = CalculateDmaParams(gm, false, param);
@@ -1950,6 +1951,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
             dst2 = dst2 * out.axis_size[out.vectorized_axis_pos[i]];
           }
         }
+      } else {
+        dst1 = ge::sym::Align(dst1, UB_ALIGN_SIZE / dtype_size);
       }
     }
   }
@@ -2071,8 +2074,8 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
                              const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                              const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result)
 {
-    auto x = inputs[0].get();
-    auto y = outputs[0].get();
+    const auto& x = inputs[0].get();
+    const auto& y = outputs[0].get();
     // constant-broadcast scene.
     bool tensor_constant = true;
     for (int i = 0; i < x.vectorized_axis.size(); i++) {
@@ -2255,9 +2258,9 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
 Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  auto x1 = inputs[0].get();
-  auto x2 = inputs[1].get();
-  auto y = outputs[0].get();
+  const auto& x1 = inputs[0].get();
+  const auto& x2 = inputs[1].get();
+  const auto& y = outputs[0].get();
   stringstream ss;
 
   if (!x1.is_constant & !x2.is_constant) {
@@ -2284,16 +2287,16 @@ Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<
   }
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status ClipByValueApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  auto x1 = inputs[0].get();
-  auto x2 = inputs[1].get();
-  auto x3 = inputs[2].get();
-  auto y = outputs[0].get();
+  const auto& x1 = inputs[0].get();
+  const auto& x2 = inputs[1].get();
+  const auto& x3 = inputs[2].get();
+  const auto& y = outputs[0].get();
   stringstream ss;
   if (!x1.is_constant && x2.is_constant && x3.is_constant) { // 场景2
       ss << "ClipByValue("
@@ -2337,7 +2340,7 @@ Status ClipByValueApiCall(std::string binaryname, const TPipe &tpipe, const std:
   }
 
   result = ss.str();
-  return ASCCOMMON_SUC;
+  return ge::SUCCESS;
 }
 
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
