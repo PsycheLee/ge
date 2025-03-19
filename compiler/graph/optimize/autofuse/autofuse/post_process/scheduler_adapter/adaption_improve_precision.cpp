@@ -36,14 +36,14 @@ bool IsFloatDataType(DataType dtype) {
 bool ShouldDeleteCastNode(const NodePtr &node, const NodePtr &peer_in_node, const NodePtr &peer_out_node,
                           DataType peer_output_dtype, DataType output_dtype) {
   if (peer_in_node->GetType() == kStoreType) {
-    if (IsHighPrecisionDataType(output_dtype) && IsLowPrecisionDataType(peer_output_dtype)) {
+    if (IsHighPrecisionDataType(output_dtype) && IsFloatDataType(peer_output_dtype)) {
       return true;
     }
     GELOGD("Node %s is before Store node, and it's need to change dtype, do not del it.", node->GetName().c_str());
     return false;
   }
   if (peer_out_node->GetType() == kLoadType) {
-    if (IsLowPrecisionDataType(output_dtype) && IsHighPrecisionDataType(peer_output_dtype)) {
+    if (IsFloatDataType(output_dtype) && IsHighPrecisionDataType(peer_output_dtype)) {
       return true;
     }
     GELOGD("Node %s is after Load node, and it's need to change dtype, do not del it.", node->GetName().c_str());
