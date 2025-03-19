@@ -36,6 +36,7 @@
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
 #include "graph/tuning_utils.h"
+#include "graph/utils/op_type_utils.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph_optimizer/weight_compress_flag/weight_compress_utils.h"
 #include "graph_optimizer/op_compiler/op_format_tune.h"
@@ -928,8 +929,7 @@ Status FEGraphOptimizer::HandleAclnnOp(ge::ComputeGraph &graph) const {
     OpImplType op_impl_type = static_cast<OpImplType>(imply_type);
     OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(graph_optimizer_attr_.engineName).
                                          GetOpKernelInfoByOpType(op_impl_type, node->GetType());
-    FE_CHECK_NOTNULL(op_kernel_info_ptr);
-    if (!op_kernel_info_ptr->IsMultiKernelSupport()) {
+    if (op_kernel_info_ptr == nullptr || !op_kernel_info_ptr->IsMultiKernelSupport()) {
       continue;
     }
     FE_LOGD("Node[%s] force to execute in aclnn.", node->GetName().c_str());

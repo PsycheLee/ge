@@ -572,7 +572,7 @@ Status OpCompiler::SetPreCompParameter(
 
     bool is_custom_op = false;
     (void)ge::AttrUtils::GetBool(node->GetOpDesc(), NON_PERSISTENT_CUSTOM_OP_FLAG, is_custom_op);
-    
+
     bool ret_status = (is_custom_op && op_kernel_info_ptr != nullptr && !op_kernel_info_ptr->GetOpImpPath().empty());
     if (ret_status) {
       op_dsl_file_path = op_kernel_info_ptr->GetOpImpPath();
