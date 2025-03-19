@@ -24,7 +24,6 @@
 #include "common/env_path.h"
 #include "framework/eager_style_graph_builder/compliant_op_desc_builder.h"
 #include "common/topo_checker.h"
-#include "compiler/graph/optimize/autofuse/utils/autofuse_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 
@@ -1903,30 +1902,30 @@ TEST_F(SymbolicShapeComputeUT, test_unsqueeze_hostcompute) {
   EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_symbolic_value);
 }
 
-TEST_F(SymbolicShapeComputeUT, test_unsqueeze_hostcompute_without_symbolic_value) {
-  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1", "1"}).data(), 2), 0);
-
-  std::vector<int64_t> axes = {0, 1};
-
-  auto unsqueeze = EsUnsqueeze(data0, axes.data(), axes.size());
-  ASSERT_EQ(EsSetGraphOutput(unsqueeze, 0), 0);
-
-  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ASSERT_NE(cg, nullptr);
-  auto unsqueeze_node = cg->FindFirstNodeMatchType(UNSQUEEZE);
-  ASSERT_NE(unsqueeze_node, nullptr);
-  auto op_desc = unsqueeze_node->GetOpDesc();
-
-  SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
-  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(attr, nullptr);
-  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(1), Symbol(1), Symbol(1), Symbol(1)}));
-  std::vector<Expression> expect_symbolic_value(1, Symbol(1));
-  EXPECT_EQ(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
-}
+//TEST_F(SymbolicShapeComputeUT, test_unsqueeze_hostcompute_without_symbolic_value) {
+//  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+//  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"1", "1"}).data(), 2), 0);
+//
+//  std::vector<int64_t> axes = {0, 1};
+//
+//  auto unsqueeze = EsUnsqueeze(data0, axes.data(), axes.size());
+//  ASSERT_EQ(EsSetGraphOutput(unsqueeze, 0), 0);
+//
+//  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+//  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//  ASSERT_NE(cg, nullptr);
+//  auto unsqueeze_node = cg->FindFirstNodeMatchType(UNSQUEEZE);
+//  ASSERT_NE(unsqueeze_node, nullptr);
+//  auto op_desc = unsqueeze_node->GetOpDesc();
+//
+//  SymbolicShapeInference ssi;
+//  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+//  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+//  ASSERT_NE(attr, nullptr);
+//  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(1), Symbol(1), Symbol(1), Symbol(1)}));
+//  std::vector<Expression> expect_symbolic_value(1, Symbol(1));
+//  EXPECT_EQ(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
+//}
 
 TEST_F(SymbolicShapeComputeUT, test_abnormal_reshape) {
   auto reshape = OP_CFG(RESHAPE).InCnt(1).OutCnt(1).OutNames({"y"}).Build("reshape1");

@@ -31,6 +31,9 @@ target_include_directories(ut_libautofusion_autofuse PRIVATE
         ${AIR_CODE_DIR}/tests/framework/easy_graph/include
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${ASCGEN_DIR}
+        ${ASCGEN_DIR}/autofuse
+        ${ASCGEN_DIR}/autofuse/inc
 )
 
 target_link_libraries(ut_libautofusion_autofuse PRIVATE
@@ -38,6 +41,7 @@ target_link_libraries(ut_libautofusion_autofuse PRIVATE
         ge_common_base
         ge_graph_dsl
         metadef_headers
+        graphengine
         GTest::gtest
         GTest::gtest_main
         GTest::gmock
