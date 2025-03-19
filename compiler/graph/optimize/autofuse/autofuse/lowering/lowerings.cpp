@@ -417,6 +417,73 @@ graphStatus LowerConcat(const NodePtr &node) {
   loop::StoreConcat(node->GetOutDataAnchor(0), inputs, static_cast<size_t>(concat_dim));
   return GRAPH_SUCCESS;
 }
+
+/**
+ *  Tile/TileD算子Lowering函数，只支持可以等效成Broadcast的场景，判断逻辑如下：
+ *  1. 获取复制次数 -> multiples
+ *  2. 获取输入Shape，若长度 ＜ multiples长度，则从0位置开始补1 -> in_dims
+ *  3.
+ * 统计每根轴是否需要广播：若in_dims长度小，则标记为补轴，其余轴判断是否需要广播。支持的场景是：in_dims[i]或multiples[i]至少有1个为1。
+ *  4. 将 Tile/TileD 算子 Lowering成Broadcast算子
+ */
+graphStatus LowerTile(const NodePtr &node) {
+  // 1. 获取 multiples
+  std::vector<int64_t> multiples;
+  if (!AttrUtils::GetListInt(node->GetOpDesc(), "multiples", multiples)) {
+    const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+    ge::Tensor multiples_tensor;
+    GE_WARN_ASSERT(op.GetInputConstData("multiples", multiples_tensor) == ge::SUCCESS,
+                   "Skip lowering node %s %s as failed to get multiples dim", node->GetNamePtr(), node->GetTypePtr());
+
+    const std::vector<int64_t> dims = multiples_tensor.GetTensorDesc().GetShape().GetDims();
+    GE_WARN_ASSERT(dims.size() == 1U, "Node %s multiples dims(%u) is not 1.", node->GetNamePtr(), dims.size());
+    GE_WARN_ASSERT(multiples_tensor.GetData() != nullptr);
+
+    const ge::DataType tensor_dtype = multiples_tensor.GetTensorDesc().GetDataType();
+    for (int64_t i = 0L; i < dims[0]; ++i) {
+      if (tensor_dtype == ge::DT_INT32) {
+        int32_t axis = *reinterpret_cast<const int32_t *>(multiples_tensor.GetData() + i * sizeof(int32_t));
+        multiples.emplace_back(axis);
+      } else if (tensor_dtype == ge::DT_INT64) {
+        int64_t axis = *reinterpret_cast<const int64_t *>(multiples_tensor.GetData() + i * sizeof(int64_t));
+        multiples.emplace_back(axis);
+      } else {
+        GE_WARN_ASSERT(false, "%s multiples must be int32 or int64", node->GetNamePtr());
+      }
+    }
+  }
+
+  // 2. 获取输入Shape
+  loop::Index in_dims;
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  auto input_src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(input_src);
+  GE_WARN_ASSERT(loop::GetBufferShape(input_src, in_dims) == GRAPH_SUCCESS);
+
+  // 3. 如果in_dims长度小，则需要从前往后补轴
+  GE_WARN_ASSERT(multiples.size() >= in_dims.size(), "Not support multiples.size=%zu < in_dims.size=%zu",
+                 multiples.size(), in_dims.size());
+  auto new_axis_count = multiples.size() - in_dims.size();
+  std::vector<loop::BroadcastOp::DimKind> brc_status{new_axis_count, loop::BroadcastOp::DimKind::kNewAxis};
+
+  // 4. 然后比较剩余的轴是否需要广播
+  for (auto i = 0U; i < in_dims.size(); i++) {
+    auto m_index = i + new_axis_count;
+    GE_WARN_ASSERT((in_dims[i] == Symbol(1) or multiples[m_index] == 1L),
+                   "Not support in_dims[%zu]=%s and multiples_dims[%zu]=%ld.", i, in_dims[i].Str(), m_index,
+                   multiples[m_index]);
+    brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::kNormal
+                                                     : loop::BroadcastOp::DimKind::kBroadcast);
+  }
+
+  // 5. 获取输出Shape, Lowering成broadcast
+  auto output_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(output_anchor);
+  auto brc = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), brc_status);
+  (void)loop::Store(output_anchor, brc);
+  return GRAPH_SUCCESS;
+}
+
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -533,7 +600,7 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
     graphs.insert(graphs.begin(), graph);
   }
-  for (auto subgraph: graphs) {
+  for (auto subgraph : graphs) {
     GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out));
   }
   return GRAPH_SUCCESS;
@@ -842,6 +909,9 @@ REGISTER_LOWERING_WITH_EXISTED(Concat, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatD, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatV2, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatV2D, LowerConcat);
+
+REGISTER_LOWERING_WITH_EXISTED(Tile, LowerTile);
+REGISTER_LOWERING_WITH_EXISTED(TileD, LowerTile);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;

@@ -865,6 +865,134 @@ tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleAddTileExpWithCse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s2"});
+    auto add = es::Add(data0, data0);
+    add.SetSymbolShape({"s0", "1", "s2"});
+    auto multiples = es_graph_->CreateVector({1, 5, 1});
+    multiples.SetSymbolShape({"3"});
+    auto tile = es::Tile(add, multiples);
+    tile.SetSymbolShape({"s0", "5", "s2"});
+    auto exp = es::Exp(tile);
+    exp.SetSymbolShape({"s0", "5", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto log_add_exp = cg->FindNode("Exp_3");
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(log_add_exp->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:5, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
+tmp2 = ascir.Exp(Exp_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleTileExpScalarWithCse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s2"});
+    auto multiples = es_graph_->CreateVector({1, 5, 1});
+    multiples.SetSymbolShape({"3"});
+    auto tile = es::Tile(data0, multiples);
+    tile.SetSymbolShape({"1", "5", "s2"});
+    auto exp = es::Exp(tile);
+    exp.SetSymbolShape({"1", "5", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto log_add_exp = cg->FindNode("Exp_2");
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(log_add_exp->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:1, 1:5, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [1, 5, s2], strides = [0, s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [1, 5, s2], strides = [0, s2, 1]}
+tmp2 = ascir.Exp(Exp_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [1, 5, s2], strides = [0, s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleAddTileDExpNoCse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s2"});
+    auto add = es::Add(data0, data0);
+    add.SetSymbolShape({"s0", "1", "s2"});
+    auto tile = es::TileD(add, {1, 5, 1});
+    tile.SetSymbolShape({"s0", "5", "s2"});
+    auto exp = es::Exp(tile);
+    exp.SetSymbolShape({"s0", "5", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto log_add_exp = cg->FindNode("Exp_2");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(log_add_exp->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph", false);
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:5, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
+tmp2 = ascir.Exp(Exp_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, 5, s2], strides = [(5 * s2), s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleTileDExpScalarNoCse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s2"});
+    auto tile = es::TileD(data0, {1, 5, 1});
+    tile.SetSymbolShape({"1", "5", "s2"});
+    auto exp = es::Exp(tile);
+    exp.SetSymbolShape({"1", "5", "s2"});
+    es_graph_->SetOutput(exp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto log_add_exp = cg->FindNode("Exp_1");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(log_add_exp->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph", false);
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:1, 1:5, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [1, 5, s2], strides = [0, s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [1, 5, s2], strides = [0, s2, 1]}
+tmp2 = ascir.Exp(Exp_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [1, 5, s2], strides = [0, s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
 TEST_F(LoopLoweringToAscBackendUT, ZerosLikeLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

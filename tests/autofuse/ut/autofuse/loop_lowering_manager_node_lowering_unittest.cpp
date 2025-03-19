@@ -822,6 +822,135 @@ TEST_F(LoopNodeLoweringUT, LoweringAddN) {
             "tmp8 = ops.Store(\"AddN_0:0\", tmp7)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, TileDTensorLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "s1", "s2"});
+    auto tile = es::TileD(data0, {5, 1, 1});
+    tile.SetSymbolShape({"5", "s1", "s2"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("TileD_0");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tile->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1, d1, d2]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Store(\"TileD_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, TileDScalarLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s2"});
+    auto tile = es::TileD(data0, {5, 1, 1});
+    tile.SetSymbolShape({"5", "1", "s2"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("TileD_0");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tile->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d2]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Store(\"TileD_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, TileDLoweringFailed) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s2"});
+    auto tile = es::TileD(data0, {5, 1, 2});
+    tile.SetSymbolShape({"5", "1", "s3"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("TileD_0");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopNodeLoweringUT, TileTensorLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "s1", "s2"});
+    auto multiplies = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{5, 1, 1});
+    auto tile = es::Tile(data0, multiplies);
+    tile.SetSymbolShape({"5", "s1", "s2"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("Tile_1");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tile->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[1, d1, d2]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Store(\"Tile_1:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, TileScalarLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s2"});
+    auto multiplies = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{5, 1, 1});
+    auto tile = es::Tile(data0, multiplies);
+    tile.SetSymbolShape({"5", "1", "s2"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("Tile_1");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tile->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d2]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Store(\"Tile_1:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, TileLoweringFailed) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s2"});
+    auto multiplies = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{5, 1, 2});
+    auto tile = es::Tile(data0, multiplies);
+    tile.SetSymbolShape({"5", "1", "s3"});
+    es_graph_->SetOutput(tile, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tile = cg->FindNode("Tile_1");
+  ASSERT_NE(tile, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(tile), GRAPH_SUCCESS);
+}
+
 TEST_F(LoopNodeLoweringUT, SquareLowering) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
