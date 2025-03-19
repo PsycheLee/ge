@@ -66,17 +66,13 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
   printer.AddNamespaceBegin("ge");
   InfershapeGen::GenInferDefine(printer);
 
-  if (shape_info.empty()) {
-    GELOGE(ge::FAILED, "GenInferShapeFuncForOneNode shape_info is empty.");
-    return "";
-  }
-
   std::string common_get_input_str;
   for (const auto &it : shape_info) {
     common_get_input_str += (k2Space + "auto " + it.first + " = context->" + it.second + "\n");
   }
+  printer.AddNamespaceEnd("ge");
 
-  printer.DefineFuncBegin("graphStatus", "InferShape", "GetInputFromGraphDataContext *context");
+  printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "ge::GetInputFromGraphDataContext *context");
   printer.AddLine(common_get_input_str);
 
   for (size_t i = 0U; i < symbol_shape_str.size(); ++i) {
@@ -86,9 +82,8 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
     }
   }
 
-  printer.AddLine(k2Space + "return GRAPH_SUCCESS;");
+  printer.AddLine(k2Space + "return ge::GRAPH_SUCCESS;");
   printer.DefineFuncEnd();
-  printer.AddNamespaceEnd("ge");
 
   return printer.GetOutputStr();
 }

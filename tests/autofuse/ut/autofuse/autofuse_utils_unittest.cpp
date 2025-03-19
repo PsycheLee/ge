@@ -347,6 +347,9 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok1) {
   auto op_desc2 = addn1->GetOpDescBarePtr();
   ASSERT_NE(op_desc1, nullptr);
   ASSERT_NE(op_desc2, nullptr);
+  // 测试符号序列化
+  op_desc2->MutableOutputDesc(0)->GetAttrsGroup<ge::SymbolicDescAttr>()->
+      symbolic_tensor.MutableOriginSymbolShape().MutableDims().push_back(Symbol("s1"));
   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
   auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
   ASSERT_NE(attr1, nullptr);

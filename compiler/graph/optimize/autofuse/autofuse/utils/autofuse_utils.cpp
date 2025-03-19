@@ -130,15 +130,17 @@ Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &comput
   for (const auto &output_desc : node_op_desc->GetAllOutputsDescPtr()) {
     const auto node_attr = output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(node_attr);
-    ge::proto::AttrGroupDef attr_proto;
-    GE_ASSERT_GRAPH_SUCCESS(node_attr->Serialize(attr_proto));
-    std::string attr_str;
-    GE_ASSERT_TRUE(attr_proto.SerializeToString(&attr_str));
-    output_attr_array.push_back(attr_str);
+    std::vector<std::string> ori_symbols;
+    for (const auto &ori_symbol : node_attr->symbolic_tensor.GetOriginSymbolShape().GetDims()) {
+      ori_symbols.emplace_back(ori_symbol.Serialize().get());
+    }
+    output_attr_array.push_back(ori_symbols);
   }
 
   nlohmann::json symbol_info;
-  const auto shape_env_attr = node->GetOwnerComputeGraph()->GetAttrsGroup<ShapeEnvAttr>();
+  auto root_graph = GraphUtils::FindRootGraph(node->GetOwnerComputeGraph());
+  GE_ASSERT_NOTNULL(root_graph);
+  const auto shape_env_attr = root_graph->GetAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
   for (const auto &sym_2_src : shape_env_attr->GetAllSymbolToSourceRelation()) {
     std::string sym_str(sym_2_src.first.Serialize().get());

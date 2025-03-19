@@ -66,7 +66,8 @@ TEST(CodegenInfershapeTest, TestInfershapeFunc) {
       "static_assert(std::is_standard_layout<GetInputFromGraphDataContext>::value, \"The class GetInputFromGraphDataContext must be a POD\");\n"
       "\n"
       "} // namespace \n"
-      "graphStatus InferShape(GetInputFromGraphDataContext *context)\n"
+      "} // namespace ge\n"
+      "extern \"C\" ge::graphStatus InferShape(ge::GetInputFromGraphDataContext *context)\n"
       "{\n"
       "  auto s0 = context->GetDimValueFromGraphInputData(0, 1);\n"
       "  auto s1 = context->GetDimValueFromGraphInputData(1, 1);\n"
@@ -76,9 +77,8 @@ TEST(CodegenInfershapeTest, TestInfershapeFunc) {
       "  context->GetOutputShape(0)->AppendDim(s0 + s1);\n"
       "  context->GetOutputShape(0)->AppendDim(s1 * s2);\n"
       "  context->GetOutputShape(0)->AppendDim(s2 - s1);\n"
-      "  return GRAPH_SUCCESS;\n"
-      "}\n"
-      "} // namespace ge\n";
+      "  return ge::GRAPH_SUCCESS;\n"
+      "}\n";
   EXPECT_EQ(code, expect);
 }
 
