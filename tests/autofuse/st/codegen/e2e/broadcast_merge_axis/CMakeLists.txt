@@ -1,4 +1,4 @@
-add_e2e_test(test_broadcast_merge_axis_codegen
+add_codegen_e2e_st_test(broadcast_merge_axis
     TILING broadcast_merge_axis_codegen_tiling.cpp
     CODEGEN broadcast_merge_axis_codegen.cpp 
     KERNEL_SRC

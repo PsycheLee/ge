@@ -4,12 +4,12 @@
 #include "broadcast_merge_axis_tiling_data.h"
 extern "C" __global__ __aicore__ void broadcast_merge_axis(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
-class E2E_LoadAbsStore_Code : public testing::Test {
+class E2E_BroadcastMargeAxis_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>>  {
 };
 
 
-TEST(E2E_LoadAbsStore_Code, CalculateCorrect) {
-  std::vector<int> test_shape = {48*2, 16, 16};
+TEST_P(E2E_BroadcastMargeAxis_Code, CalculateCorrect) {
+  std::vector<int> test_shape = GetParam();
 
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
@@ -63,3 +63,9 @@ TEST(E2E_LoadAbsStore_Code, CalculateCorrect) {
   AscendC::GmFree(y);
   AscendC::GmFree(expect);
 }
+
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_BroadcastMargeAxis_Code,
+    ::testing::Values(std::vector<int>{48*2, 16, 16},
+                      std::vector<int>{96*2, 32, 32},
+                      std::vector<int>{24*2, 8, 8}
+                    ));
