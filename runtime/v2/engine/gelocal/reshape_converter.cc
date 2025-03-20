@@ -35,7 +35,7 @@ REGISTER_NODE_CONVERTER("Flatten", LoweringReshape);
 
 LowerResult LoweringReshape(const ge::NodePtr &node, const FFTSLowerInput &lower_input) {
   LOWER_REQUIRE(!lower_input.mem_pool_types.empty(), "Input memory type is empty");
-  GELOGD("Lowering reshape_like node [%s], type:[%s], mem_type:[%u].",
+  GELOGD("Lowering reshape_like node[%s], type: [%s], mem_type: [%u].",
          node->GetNamePtr(), node->GetTypePtr(), lower_input.mem_pool_types[0UL]);
   std::vector<uint32_t> out_mem_type{lower_input.mem_pool_types[0UL]};
   const auto &op_desc = node->GetOpDesc();

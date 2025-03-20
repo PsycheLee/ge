@@ -79,7 +79,7 @@ Status TransNodeTransdataRNNGenerator::AddOpAndNode(ge::ComputeGraph &fused_grap
   SetNewShapeRange(op_desc_ptr, new_in_range, new_out_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge failed!");
+    FE_LOGD("Add edge unsuccess!");
     return FAILED;
   }
   return SUCCESS;

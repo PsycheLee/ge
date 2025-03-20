@@ -12,6 +12,47 @@
 #include "common/fe_context_utils.h"
 
 namespace fe {
+namespace
+{
+Status RunStrategyWithPrecisionMode(const fe::PrecisionMode &precision_mode, 
+                                    const std::vector<OpDtypeSeletionStrategyBasePtr> &dtype_selection_strategies, 
+                                    FormatDtypeSelectionBasicInfo &basic_info) {
+  switch (precision_mode) {
+    case fe::PrecisionMode::ENUM_FORCE_FP16:
+    case fe::PrecisionMode::ENUM_FORCE_FP32: {
+      return dtype_selection_strategies[static_cast<size_t>(precision_mode)]->
+        Run(basic_info, ForbiddenDtype::FORBIDDEN_BF16);
+    }
+    case fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16:
+    case fe::PrecisionMode::ENUM_ALLOW_MIX_PRECISION_FP16: {
+      ForbiddenDtype fbd_dtype = ForbiddenDtype::FORBIDDEN_BF16;
+      FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
+      ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
+      if (origin_dtype == ge::DT_BF16) {
+        fbd_dtype = ForbiddenDtype::FORBIDDEN_NONE;
+      }
+      return dtype_selection_strategies[static_cast<size_t>(precision_mode)]->Run(basic_info, fbd_dtype);
+    }
+    case fe::PrecisionMode::ENUM_ALLOW_FP32_TO_BF16:
+    case fe::PrecisionMode::ENUM_ALLOW_MIX_PRECISION_BF16: {
+      ForbiddenDtype fbd_dtype = ForbiddenDtype::FORBIDDEN_FP16;
+      FE_CHECK_NOTNULL(basic_info.cur_tensor_desc);
+      ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
+      if (origin_dtype == ge::DT_FLOAT16) {
+        fbd_dtype = ForbiddenDtype::FORBIDDEN_NONE;
+      }
+      return dtype_selection_strategies[static_cast<size_t>(precision_mode)]->Run(basic_info, fbd_dtype);
+    }
+    case fe::PrecisionMode::ENUM_CUBE_HIF8:
+    case fe::PrecisionMode::ENUM_MIXED_HIF8:
+    default: {
+      return dtype_selection_strategies[static_cast<size_t>(precision_mode)]->
+        Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);
+    }
+  }
+}
+} // namespace
+
 OpFormatDtypeStrategyManager::OpFormatDtypeStrategyManager(
     const std::string& engine_name, FormatDtypeQuerierPtr format_dtype_querier_ptr)
     : engine_name_(engine_name), precision_mode_(fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16),
@@ -35,69 +76,64 @@ Status OpFormatDtypeStrategyManager::Initialize() {
 
   OpDtypeMixPrecisionMatcherPtr op_dtype_mixed_precision_matcher_ptr = nullptr;
   FE_MAKE_SHARED(op_dtype_mixed_precision_matcher_ptr = std::make_shared<OpDtypeMixPrecisionMatcher>(), return FAILED);
-  FE_CHECK_NOTNULL(op_dtype_mixed_precision_matcher_ptr);
   OpDtypeRiseMatcherPtr op_dtype_rise_matcher_ptr = nullptr;
   FE_MAKE_SHARED(op_dtype_rise_matcher_ptr = std::make_shared<OpDtypeRiseMatcher>(), return FAILED);
-  FE_CHECK_NOTNULL(op_dtype_rise_matcher_ptr);
   OpDtypeReduceMatcherPtr op_dtype_reduce_matcher_ptr = nullptr;
   FE_MAKE_SHARED(op_dtype_reduce_matcher_ptr = std::make_shared<OpDtypeReduceMatcher>(), return FAILED);
-  FE_CHECK_NOTNULL(op_dtype_reduce_matcher_ptr);
   OpDtypePreciseMatcherPtr op_dtype_precise_matcher_ptr = nullptr;
   FE_MAKE_SHARED(op_dtype_precise_matcher_ptr = std::make_shared<OpDtypePreciseMatcher>(), return FAILED);
-  FE_CHECK_NOTNULL(op_dtype_precise_matcher_ptr);
 
   OpDtypeSeletionStrategyBasePtr force_fp16_strategy = nullptr;
   FE_MAKE_SHARED(force_fp16_strategy =
     std::make_shared<OpDtypeSelectionStrategyForceFp16>(format_dtype_querier_ptr_,
                                         op_dtype_rise_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(force_fp16_strategy);
 
     OpDtypeSeletionStrategyBasePtr force_lowerprecision_strategy = nullptr;
   FE_MAKE_SHARED(force_lowerprecision_strategy =
     std::make_shared<OpDtypeSelectionStrategyForceLowerPrecision>(format_dtype_querier_ptr_,
                     op_dtype_rise_matcher_ptr, op_dtype_precise_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(force_lowerprecision_strategy);
 
   OpDtypeSeletionStrategyBasePtr allow_fp32_to_fp16 = nullptr;
   FE_MAKE_SHARED(allow_fp32_to_fp16 =
     std::make_shared<OpDtypeSelectionStrategyAllowFp32ToFp16>(
     format_dtype_querier_ptr_, op_dtype_rise_matcher_ptr, op_dtype_reduce_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(allow_fp32_to_fp16);
 
     OpDtypeSeletionStrategyBasePtr allow_fp32_to_bf16 = nullptr;
   FE_MAKE_SHARED(allow_fp32_to_bf16 =
     std::make_shared<OpDtypeSelectionStrategyAllowFp32ToBf16>(
     format_dtype_querier_ptr_, op_dtype_rise_matcher_ptr, op_dtype_reduce_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(allow_fp32_to_bf16);
 
     OpDtypeSeletionStrategyBasePtr allow_fp32_to_lowprecison = nullptr;
   FE_MAKE_SHARED(allow_fp32_to_lowprecison =
     std::make_shared<OpDtypeSelectionStrategyAllowFp32ToLowPrecision>(
     format_dtype_querier_ptr_, op_dtype_rise_matcher_ptr, op_dtype_reduce_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(allow_fp32_to_lowprecison);
 
   OpDtypeSeletionStrategyBasePtr default_mode_strategy = nullptr;
   FE_MAKE_SHARED(default_mode_strategy =
     std::make_shared<OpDtypeSelectionStrategyDefaultMode>(format_dtype_querier_ptr_,
     op_dtype_rise_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(default_mode_strategy);
 
   OpDtypeSeletionStrategyBasePtr auto_mixed_precision_fp16_strategy = nullptr;
   FE_MAKE_SHARED(auto_mixed_precision_fp16_strategy =
     std::make_shared<OpDtypeSelectionStrategyAllowMixPrecisionFp16>(engine_name_, format_dtype_querier_ptr_,
     op_dtype_mixed_precision_matcher_ptr, op_dtype_rise_matcher_ptr, op_dtype_reduce_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(auto_mixed_precision_fp16_strategy);
 
   OpDtypeSeletionStrategyBasePtr auto_mixed_precision_bf16_strategy = nullptr;
   FE_MAKE_SHARED(auto_mixed_precision_bf16_strategy =
     std::make_shared<OpDtypeSelectionStrategyAllowMixPrecisionBf16>(engine_name_, format_dtype_querier_ptr_,
     op_dtype_mixed_precision_matcher_ptr, op_dtype_rise_matcher_ptr, op_dtype_reduce_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(auto_mixed_precision_bf16_strategy);
 
   OpDtypeSeletionStrategyBasePtr force_fp32_strategy = nullptr;
   FE_MAKE_SHARED(force_fp32_strategy = std::make_shared<OpDtypeSelectionStrategyForceFp32>(format_dtype_querier_ptr_,
     op_dtype_rise_matcher_ptr, op_dtype_reduce_matcher_ptr), return FAILED);
-  FE_CHECK_NOTNULL(force_fp32_strategy);
+
+  OpDtypeSeletionStrategyBasePtr cube_hif8_strategy = nullptr;
+  FE_MAKE_SHARED(cube_hif8_strategy = std::make_shared<OpDtypeSelectionStrategyCubeHif8>(format_dtype_querier_ptr_,
+    op_dtype_precise_matcher_ptr), return FAILED);
+
+  OpDtypeSeletionStrategyBasePtr mixed_hif8_strategy = nullptr;
+  FE_MAKE_SHARED(mixed_hif8_strategy = std::make_shared<OpDtypeSelectionStrategyMixedHif8>(format_dtype_querier_ptr_,
+    op_dtype_precise_matcher_ptr), return FAILED);
 
   /* FORCE_FP16 */
   dtype_selection_strategies_.emplace_back(force_fp16_strategy);
@@ -118,6 +154,10 @@ Status OpFormatDtypeStrategyManager::Initialize() {
   /* AUTO_MIX_PRECISION_FP16 , is same with AUTO_MIX_PRECISION */
   /* AUTO_MIX_PRECISION_bf16 */
   dtype_selection_strategies_.emplace_back(auto_mixed_precision_bf16_strategy);
+  /* CUBE_HIF8 */
+  dtype_selection_strategies_.emplace_back(cube_hif8_strategy);
+  /* MIXED_HIF8 */
+  dtype_selection_strategies_.emplace_back(mixed_hif8_strategy);
 
   FE_MAKE_SHARED(format_selection_default_strategy_ =
     std::make_shared<OpFormatSelectionStrategyDefaultMode>(format_dtype_querier_ptr_), return FAILED);
@@ -198,33 +238,7 @@ Status OpFormatDtypeStrategyManager::MatchByDifferentMode(FormatDtypeSelectionBa
     return dtype_selection_strategies_[static_cast<size_t>(PrecisionMode::ENUM_FORCE_FP16)]->
         Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);
   } else {
-    switch (precision_mode_) {
-      case fe::PrecisionMode::ENUM_FORCE_FP16:
-      case fe::PrecisionMode::ENUM_FORCE_FP32:
-          return dtype_selection_strategies_[static_cast<size_t>(precision_mode_)]->
-            Run(basic_info, ForbiddenDtype::FORBIDDEN_BF16);
-      case fe::PrecisionMode::ENUM_ALLOW_FP32_TO_FP16:
-      case fe::PrecisionMode::ENUM_ALLOW_MIX_PRECISION_FP16: {
-        ForbiddenDtype fbd_dtype = ForbiddenDtype::FORBIDDEN_BF16;
-        ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
-        if (origin_dtype == ge::DT_BF16) {
-          fbd_dtype = ForbiddenDtype::FORBIDDEN_NONE;
-        }
-        return dtype_selection_strategies_[static_cast<size_t>(precision_mode_)]->Run(basic_info, fbd_dtype);
-      }
-      case fe::PrecisionMode::ENUM_ALLOW_FP32_TO_BF16:
-      case fe::PrecisionMode::ENUM_ALLOW_MIX_PRECISION_BF16: {
-        ForbiddenDtype fbd_dtype = ForbiddenDtype::FORBIDDEN_FP16;
-        ge::DataType origin_dtype = basic_info.cur_tensor_desc->GetDataType();
-        if (origin_dtype == ge::DT_FLOAT16) {
-          fbd_dtype = ForbiddenDtype::FORBIDDEN_NONE;
-        }
-        return dtype_selection_strategies_[static_cast<size_t>(precision_mode_)]->Run(basic_info, fbd_dtype);
-      }
-      default:
-          return dtype_selection_strategies_[static_cast<size_t>(precision_mode_)]->
-            Run(basic_info, ForbiddenDtype::FORBIDDEN_NONE);
-    }
+    return RunStrategyWithPrecisionMode(precision_mode_, dtype_selection_strategies_, basic_info);
   }
 }
 

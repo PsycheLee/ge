@@ -96,7 +96,7 @@ ge::graphStatus InitStaticFFTSInputs(const ge::ComputeGraphPtr &sub_graph, FFTSL
     (void)ge::AttrUtils::GetInt(sub_node->GetOpDesc(), kFFTSWindowSize, window_size);
     (void)ge::AttrUtils::GetInt(sub_node->GetOpDesc(), kFFTSThreadDim, thread_dim);
     if (window_size == 0 || thread_dim == 0) {
-      GELOGE(ge::FAILED, "Window size(%u) or thread dim(%u) is invalid.", window_size, thread_dim);
+      GELOGE(ge::FAILED, "Window size[%u] or thread dim[%u] is invalid.", window_size, thread_dim);
       return ge::GRAPH_FAILED;
     }
     break;

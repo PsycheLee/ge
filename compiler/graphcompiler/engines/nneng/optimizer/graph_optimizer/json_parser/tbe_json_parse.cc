@@ -38,6 +38,8 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
+const std::unordered_set<std::string> kMteMc2Ops {"MoeDistributeDispatch", "MoeDistributeCombine"};
+const std::string kShortSocA2 = "Ascend910B";
 constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
   if (op_desc == nullptr) {
@@ -50,6 +52,11 @@ bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
 
 bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
   if (op_desc == nullptr) {
+    return false;
+  }
+  if (PlatformUtils::Instance().GetShortSocVersion() != kShortSocA2 &&
+      kMteMc2Ops.count(op_desc->GetType()) > 0) {
+    FE_LOGI("MC2 op[%s,%s] would gen aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
   // 这些算子自行定义了gentask方法，依赖ffts+流程，注册关键字IMPL_OP_CT
@@ -653,6 +660,9 @@ Status TbeJsonFileParse::ParseGlobleWorkspaceStatus() {
 }
 
 Status TbeJsonFileParse::ParseOptionalInputMode() {
+  if (op_desc_->GetType() == kSuperKernelType) {
+    return SUCCESS;
+  }
   string opt_input_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyOptionalInputMode, opt_input_mode, opt_input_mode) == FAILED) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalInputMode] parse optionalInputMode for node[%s] failed.",
@@ -689,6 +699,9 @@ Status TbeJsonFileParse::ParseOptionalInputMode() {
 }
 
 Status TbeJsonFileParse::ParseOptionalOutputMode() {
+  if (op_desc_->GetType() == kSuperKernelType) {
+    return SUCCESS;
+  }
   string opt_output_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyOptionalOutputMode, string(kNoPlaceholder), opt_output_mode) == FAILED) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseOptionalOutputMode]Parse optionalOutputMode for op[%s:%s] failed",
@@ -727,6 +740,9 @@ Status TbeJsonFileParse::ParseOptionalOutputMode() {
 }
 
 Status TbeJsonFileParse::ParseDynamicParamMode() {
+  if (op_desc_->GetType() == kSuperKernelType) {
+    return SUCCESS;
+  }
   string dy_input_mode;
   if (json_parser_impl_->ParseJsonAttr(false, kKeyDynamicParamMode, dy_input_mode, dy_input_mode) == FAILED) {
     REPORT_FE_ERROR("[SubGraphOpt][ParseJson][ParseDynamicInputMode] parse dynamicInputMode for node[%s] failed.",
@@ -779,6 +795,10 @@ Status TbeJsonFileParse::ParseTvmKernelName() {
   if (!kernel_name.empty()) {
     SetRelatedNodesStrPrefixWithOpName(GetAttrPrefix(), kKernelName, kernel_name);
     SetRelatedNodesStr(GetAttrPrefix() + kKernelName, kernel_name);
+    int64_t spk_scope = -1;
+    if (ge::AttrUtils::GetInt(op_desc_, kAscendcSuperKernelScope, spk_scope) && spk_scope != -1) {
+        SetRelatedNodesStr(kSuperKernelPrefix + kKernelName, kernel_name);
+    }
   }
 
   return SUCCESS;
@@ -984,9 +1004,72 @@ Status TbeJsonFileParse::PackageTvmJsonInfo(const CompileResultInfo &compile_res
     }
   }
   if (ge::OpTypeUtils::IsAutofuseNode(op_desc_)) {
-    SetRelatedNodesStr("kbin_file_path", compile_result.bin_file_path);
+    SetRelatedNodesStr("bin_file_path", compile_result.bin_file_path);
     FE_LOGD("Set autofuse bin file path: %s.", compile_result.bin_file_path.c_str());
   }
+  return SUCCESS;
+}
+
+void TbeJsonFileParse::HexDecode(const std::string &hex_str, std::vector<unsigned char> &bytes) const {
+  if (hex_str.size() % kNumTwo != 0) {
+    FE_LOGE("Hex string length must be even.");
+    return;
+  }
+  for (size_t i = 0; i < hex_str.size(); i += kNumTwo) {
+    std::string byte_str = hex_str.substr(i, 2);
+    uint8_t byte = static_cast<uint8_t>(std::stoul(byte_str, nullptr, 16));
+    bytes.emplace_back(byte);
+  }
+}
+
+bool TbeJsonFileParse::ParseAndSetTilingData(const std::string &tiling_data_str, RunInfoPtr &tiling_info) {
+  FE_LOGI("tilingDatastr in json is [%s].", tiling_data_str.c_str());
+  std::vector<unsigned char> byte_array;
+  try {
+    HexDecode(tiling_data_str, byte_array);
+  } catch (...) {
+    FE_LOGE("Decode hex str[%s] failed.", tiling_data_str.c_str());
+    return false;
+  }
+  char* char_array = reinterpret_cast<char*>(byte_array.data());
+  size_t data_size = byte_array.size();
+  tiling_info->AddTilingData(reinterpret_cast<ge::char_t *>(char_array), data_size);
+  return true;
+}
+
+Status TbeJsonFileParse::ParseAndSetTilingInfo() {
+  RunInfoPtr run_info = nullptr;
+  FE_MAKE_SHARED(run_info = std::make_shared<optiling::utils::OpRunInfo>(0, false, 0), return FAILED);
+  // mc2 static compile json has attr tilingData
+  FE_CHECK_NOTNULL(json_parser_impl_);
+  OpTilingInfo tiling_info;
+  bool has_run_info = false;
+  if (json_parser_impl_->ParseRunInfo(tiling_info, has_run_info) != SUCCESS) {
+    return FAILED;
+  }
+  if (!has_run_info) {
+    return SUCCESS;
+  }
+  run_info->SetTilingKey(tiling_info.tiling_key);
+  run_info->SetBlockDim(tiling_info.block_dim);
+  run_info->SetClearAtomic(tiling_info.clear_atomic);
+  run_info->SetWorkspaces(tiling_info.tvm_workspace_sizes);
+  run_info->SetTilingCond(tiling_info.tiling_cond);
+  run_info->SetScheduleMode(tiling_info.schedule_mode);
+  run_info->SetLocalMemorySize(tiling_info.local_memory_size);
+  if (!ParseAndSetTilingData(tiling_info.tiling_data_str, run_info)) {
+    FE_LOGE("Node [%s, %s] parse tiling data failed.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+    return FAILED;
+  }
+  op_desc_->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, run_info);
+  (void)ge::AttrUtils::SetStr(op_desc_, kAttrTilingDataStr, run_info->GetAllTilingData().str());
+  (void)ge::AttrUtils::SetInt(op_desc_, ge::TVM_ATTR_NAME_BLOCKDIM, run_info->GetBlockDim());
+  (void)ge::AttrUtils::SetInt(op_desc_, kAttrScheduleMode, run_info->GetScheduleMode());
+  (void)ge::AttrUtils::SetInt(op_desc_, kLocalMemorySize, run_info->GetLocalMemorySize());
+  FE_LOGD("Set attr block dim[%u] and schedule mode[%u] for op[%s, %s].",
+          run_info->GetBlockDim(), run_info->GetScheduleMode(),
+          op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
+  FE_LOGI("Node [%s, %s] set tiling info success.", op_desc_->GetNamePtr(), op_desc_->GetTypePtr());
   return SUCCESS;
 }
 }  // namespace fe

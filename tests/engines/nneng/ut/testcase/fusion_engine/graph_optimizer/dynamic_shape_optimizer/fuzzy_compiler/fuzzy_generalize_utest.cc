@@ -34,6 +34,7 @@
 #include "ops_store/sub_op_info_store.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "ops_store/binary_kernel_info.h"
+#include "ops_store/ops_kernel_utils.h"
 #include <fusion_rule_manager/fusion_rule_data/fusion_rule_pattern.h>
 #include "graph_optimizer/graph_fusion/graph_replace.h"
 #include "./ge_context.h"
@@ -47,6 +48,7 @@
 #include "common/unknown_shape_util.h"
 #include "common/fe_inner_attr_define.h"
 #include "common/platform_utils.h"
+#include "common/config_parser/modify_mixlist_config_parser.h"
 #include "ge/ge_api_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/tuning_utils.h"
@@ -1841,4 +1843,14 @@ TEST_F(UTEST_fusion_engine_fuzzy_generalize, test_generalization_when_pass_regis
   EXPECT_EQ(data_output_desc->HasAttr(ge::ATTR_NAME_VALUE), true);
   EXPECT_EQ(data_input_desc->HasAttr(ge::ATTR_NAME_VALUE), false);
   EXPECT_EQ(gen_node_input_desc->HasAttr(ge::ATTR_NAME_VALUE), false);
+}
+
+TEST_F(UTEST_fusion_engine_fuzzy_generalize, test_read_json_object) {
+  nlohmann::json json_obj;
+  std::string file = GetCodeDir() + "/tests/engines/nneng/st/testcase/graph_optimizer/invalid.json";
+  Status status = ReadJsonObject(file, json_obj);
+  EXPECT_EQ(status, fe::FAILED);
+  ModifyMixlistConfigParser parser;
+  status = parser.ReadMixlistJson(file, json_obj);
+  EXPECT_EQ(status, fe::FAILED);
 }

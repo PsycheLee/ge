@@ -67,13 +67,13 @@ Status FftsTaskBuilderAdapter::ThreadInitInput(vector<vector<vector<ffts::DimRan
       continue;
     }
     if (ge::TensorUtils::GetSize(*tensor_desc_ptr, tensor_size) != SUCCESS) {
-        FE_LOGD("Task Builder get size fail.");
+        FE_LOGD("Task Builder get size unsuccess.");
         return FAILED;
     }
     input_tensor_sizes_.push_back(tensor_size);
 
     const ge::DataType data_type = tensor_desc_ptr->GetDataType();
-    FE_LOGD("input node %s data_type: %d", node_.GetName().c_str(), data_type);
+    FE_LOGD("input node %s data_type: %d.", node_.GetName().c_str(), data_type);
     data_type_vec.push_back(data_type);
     anchor_index++;
   }
@@ -137,7 +137,7 @@ Status FftsTaskBuilderAdapter::ThreadInitOutput(vector<vector<vector<ffts::DimRa
     }
     output_tensor_sizes_.push_back(tensor_size);
     const ge::DataType data_type = tensor_desc_ptr->GetDataType();
-    FE_LOGD("output node %s data_type: %d", node_.GetName().c_str(), data_type);
+    FE_LOGD("output node %s data_type: %d.", node_.GetName().c_str(), data_type);
     data_type_vec.push_back(data_type);
     anchor_index++;
   }
@@ -179,12 +179,12 @@ Status FftsTaskBuilderAdapter::ThreadInitOutput(vector<vector<vector<ffts::DimRa
 }
 
 void FftsTaskBuilderAdapter::DebugThreadArgs() const {
-  FE_LOGD("node %s ==== DebugThreadArgs Begin ====", node_.GetName().c_str());
+  FE_LOGD("Node %s ==== DebugThreadArgs Begin ====", node_.GetName().c_str());
   size_t index = 0;
   for (const vector<uint32_t> &workspace_sizes : thread_workspace_sizes_) {
     size_t index_w = 0;
     for (const uint32_t &workspace_size : workspace_sizes) {
-      FE_LOGD("thread %zu workspace %zu size %u.", index, index_w, workspace_size);
+      FE_LOGD("Thread %zu workspace %zu size %u.", index, index_w, workspace_size);
       index_w++;
     }
     index++;
@@ -192,19 +192,19 @@ void FftsTaskBuilderAdapter::DebugThreadArgs() const {
 
   index = 0;
   for (const int64_t &addr_offset : thread_addr_offset_) {
-    FE_LOGD("addr offset %zu args %ld.", index, addr_offset);
+    FE_LOGD("Addr offset %zu args %ld.", index, addr_offset);
     index++;
   }
 
   index = 0;
   for (const int64_t &input_tensor_size : input_tensor_sizes_) {
-    FE_LOGD("input %zu tensor size %ld.", index, input_tensor_size);
+    FE_LOGD("Input %zu tensor size %ld.", index, input_tensor_size);
     index++;
   }
 
   index = 0;
   for (const int64_t &output_tensor_size : output_tensor_sizes_) {
-    FE_LOGD("output %zu tensor size %ld.", index, output_tensor_size);
+    FE_LOGD("Output %zu tensor size %ld.", index, output_tensor_size);
     index++;
   }
 }
@@ -397,7 +397,7 @@ Status FftsTaskBuilderAdapter::InitWorkspace() {
   vector<uint32_t> one_thread_workspace_sizes;
   vector<void *> one_thread_workspace_addrs;
   if (static_cast<size_t>(non_tail_workspace_size) > workspace_sizes_.size()) {
-    FE_LOGE("non_tail_workspace_size[%ld] > workspace_sizes_.size()[%zu]",
+    FE_LOGE("non_tail_workspace_size[%ld] > workspace_sizes_.size()[%zu].",
             non_tail_workspace_size, workspace_sizes.size());
     return FAILED;
   }
@@ -485,7 +485,7 @@ Status FftsTaskBuilderAdapter::Init() {
   // Init workspace
   status = InitWorkspace();
   if (status != SUCCESS) {
-    FE_LOGE("InitWorkspace failed. op name:%s", op_desc_->GetName().c_str());
+    FE_LOGE("InitWorkspace failed. op name:%s.", op_desc_->GetName().c_str());
     return status;
   }
   

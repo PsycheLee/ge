@@ -26,8 +26,10 @@ static void CreateRtMdlDesc(GeModelDesc *mdlDesc, rtMdlLoad_t *mdlLoad) {
   mdlLoad->paramBaseAddr = mdlDesc->part.paramPtr;
   mdlLoad->weightBaseAddr = mdlDesc->part.weightPtr;
 
-  mdlLoad->weightPrefetch = (uint8_t)((ModelDesc *)mdlDesc->part.modelDescPtr)->weight_type;
-  mdlLoad->totalTaskNum = (uint16_t)((ModelDesc *)mdlDesc->part.modelDescPtr)->task_num;
+  (void)rtMemcpy(&(mdlLoad->weightPrefetch), sizeof(uint8_t), &(((ModelDesc *)mdlDesc->part.modelDescPtr)->weight_type),
+                 sizeof(uint8_t), RT_MEMCPY_DEVICE_TO_HOST);
+  (void)rtMemcpy(&(mdlLoad->totalTaskNum), sizeof(uint16_t), &(((ModelDesc *)mdlDesc->part.modelDescPtr)->task_num),
+                 sizeof(uint16_t), RT_MEMCPY_DEVICE_TO_HOST);
   return;
 }
 

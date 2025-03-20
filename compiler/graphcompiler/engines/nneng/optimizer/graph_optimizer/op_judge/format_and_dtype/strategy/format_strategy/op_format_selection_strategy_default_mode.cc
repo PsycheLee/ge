@@ -50,7 +50,7 @@ Status OpFormatSelectionStrategyDefaultMode::Run(FormatDtypeSelectionBasicInfo &
     FE_LOGD("Op[name=%s,type=%s]: match the origin format success, some matched formats in op kernel have been found.",
             cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
   } else {
-    FE_LOGD("Op[name=%s,type=%s]: Failed to match origin format.", cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
+    FE_LOGD("Op[name=%s,type=%s]: match origin format unsuccess.", cur_op_desc_name.c_str(), cur_op_desc_type.c_str());
   }
   return SUCCESS;
 }

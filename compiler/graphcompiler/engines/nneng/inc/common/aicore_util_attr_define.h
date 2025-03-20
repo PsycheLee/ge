@@ -84,6 +84,12 @@ const std::string kTaskRadio = "_task_ratio";
 
 const std::string kModeInArgsFirstField = "_mode_in_args_first_field";
 
+const std::string kAscendcSuperKernelScope = "_ascendc_superkernel_scope";
+
+const std::string kSuperKernelPrefix = "superkernel";
+
+const std::string kSuperKernelType = "SuperKernel";
+
 const std::string kForceFp32ToFp16 = "_force_fp32_to_fp16";
 
 const std::string ATTR_NAME_KERNEL_LIST_FIRST_NAME = "_kernel_list_first_name";

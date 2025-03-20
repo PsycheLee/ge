@@ -26,7 +26,7 @@ namespace ffts {
 namespace{
 void PrintCtxPathContent(uint32_t type, FftsPlusContextPath &ctx_path) {
   FFTS_LOGD("Ctx_path content: ctx_id:%u, type:%u, pre_cnt:%u, policy_pri:%hu, max_pre_index:%d,"
-            "pre_list size:%zu, cmo_list size:%zu, label_list size:%zu, succ_list size:%zu",
+            "pre_list size:%zu, cmo_list size:%zu, label_list size:%zu, succ_list size:%zu.",
             ctx_path.ctx_id, type, ctx_path.pre_cnt, ctx_path.policy_pri, ctx_path.max_pre_index,
             ctx_path.pre_list.size(), ctx_path.cmo_list.size(), ctx_path.label_list.size(), ctx_path.succ_list.size());
   LoopPrintIntergerVec(ctx_path.pre_list, "PrintCtxPathContent Ctx_path content: ctx_id:%u, pre_list:",
@@ -221,7 +221,7 @@ Status FFTSPlusOpsKernelBuilder::InitLibPath() {
 
     lib_path_ = lib_path_.substr(0, pos + 1);
   }
-  FFTS_LOGD("The real path of lib is: %s.", lib_path_.c_str());
+  FFTS_LOGD("The real path of lib is %s.", lib_path_.c_str());
   return SUCCESS;
 }
 
@@ -538,7 +538,7 @@ inline void SaveDirectPathAndFlag(int j, const FftsPlusContextPath &i_path, cons
     if (iter != ctxid_flag_index_map.end()) {
       flag_topo[iter->second] = true;
     } else {
-      FFTS_LOGD("Find ctx_id:%u in ctxid_flag_index_map failed.", j_path.pre_list[j_pre]);
+      FFTS_LOGD("Find ctx_id:%u in ctxid_flag_index_map unsuccess.", j_path.pre_list[j_pre]);
     }
   }
 }
@@ -716,7 +716,7 @@ Status FFTSPlusOpsKernelBuilder::UpdateContexts(domi::FftsPlusTaskDef *ffts_plus
               ctx_param.context_path_.succ_list.size());
     Status status = UpdateContextForRemoveDuplicate(ffts_plus_task_def, ctx_param, ctx_index_map, timeCtx);
     if (status != SUCCESS) {
-      FFTS_LOGD("UpdateContextForRemoveDuplicate failed");
+      FFTS_LOGD("UpdateContextForRemoveDuplicate unsuccess.");
       return status;
     }
   }
@@ -747,7 +747,7 @@ Status FFTSPlusOpsKernelBuilder::RemoveDuplicateDependencies(
     domi::TaskDef &task_def, TimeLineOptimizerContext &timeCtx) const
 {
   auto &context_paths = timeCtx.ctx_path_vector_;
-  FFTS_LOGD("Start to remove duplicate dependencies, context path size is: %zu.", context_paths.size());
+  FFTS_LOGD("Start to remove duplicate dependencies, context path size is %zu.", context_paths.size());
   domi::FftsPlusTaskDef *ffts_plus_task_def = task_def.mutable_ffts_plus_task();
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
 
@@ -839,13 +839,13 @@ Status FFTSPlusOpsKernelBuilder::ReBuildCtxIdsRelation(domi::TaskDef &task_def,
         continue;
       }
     }
-    FFTS_LOGD("ReBuildCtxIdsRelation create map old ctxid:%zu, new ctxid:%u", i, start_idx);
+    FFTS_LOGD("ReBuildCtxIdsRelation create map old ctxid:%zu, new ctxid:%u.", i, start_idx);
     new_old_map.emplace(std::make_pair(start_idx, i));
     old_new_map.emplace(std::make_pair(i, start_idx));
     ++start_idx;
   }
   if (need_rebuild) {
-    FFTS_LOGD("We should rebuild the context relation, old ctx size:%u, new ctx size:%zu", gen_ctx_size,
+    FFTS_LOGD("We should rebuild the context relation, old ctx size:%u, new ctx size:%zu.", gen_ctx_size,
               new_old_map.size());
     return SUCCESS;
   }
@@ -930,7 +930,7 @@ Status FFTSPlusOpsKernelBuilder::GenNewSubGraphTaskDef(const ge::Node &node,
                                                        domi::TaskDef &task_def_new,
                                                        std::unordered_map<uint32_t, uint32_t> &new_old_map,
                                                        std::unordered_map<uint32_t, uint32_t> &old_new_map) const {
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenNewSubGraphTaskDef node name:%s, node type:%s, new ctx size:%zu",
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenNewSubGraphTaskDef node name:%s, node type:%s, new ctx size:%zu.",
             node.GetName().c_str(), node.GetType().c_str(), new_old_map.size());
   Status ret = SUCCESS;
   for (size_t i = 0; i < new_old_map.size(); ++i) {
@@ -951,7 +951,7 @@ Status FFTSPlusOpsKernelBuilder::GenNewSubGraphTaskDef(const ge::Node &node,
     domi::FftsPlusCtxDef *ffts_plus_ctx_def =
         ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(old_ctxid));
     FFTS_CHECK_NOTNULL(ffts_plus_ctx_def);
-    FFTS_LOGD("FFTSPlusOpsKernelBuilder GenNewSubGraphTaskDef node name:%s, node type:%s, old ctxid:%u, new ctxid:%zu",
+    FFTS_LOGD("FFTSPlusOpsKernelBuilder GenNewSubGraphTaskDef node name:%s, node type:%s, old ctxid:%u, new ctxid:%zu.",
               node.GetName().c_str(), node.GetType().c_str(), old_ctxid, i);
     ret = ConvertOldCtxInfoToNewCtx(ffts_plus_ctx_def, ffts_plus_ctx_def_new, old_new_map);
     if (ret != SUCCESS) {
@@ -1004,7 +1004,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   ge::ComputeGraphPtr sgt_graph = nullptr;
   TheadTaskBuilderPtr  base_mode_ptr = nullptr;
   if (op_desc->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME)) {
-    FFTS_LOGI("[GenerateTask][MIXL2Task] GenerateTask for node[%s]", node.GetName().c_str());
+    FFTS_LOGI("[GenerateTask][MIXL2Task] GenerateTask for node[%s].", node.GetName().c_str());
     (void)ge::AttrUtils::SetStr(op_desc, "_ge_attr_lowering_func", "ffts_mix_l2_lower_func");
     (void)ge::AttrUtils::SetStr(op_desc, "_ge_attr_calculate_func", "ffts_mix_l2_calc_func");
     ge::Node &temp_node = const_cast<ge::Node&>(node);
@@ -1030,7 +1030,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   FFTS_MAKE_SHARED(contextptr = std::make_shared<ge::RunContext>(context), return FAILED);
   FFTS_CHECK_NOTNULL(contextptr);
   bool ret = sgt_graph->SetExtAttr(kRuntimeContentx, contextptr);
-  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask status is %d for setting addr attr in sgt_graph[%s]", ret,
+  FFTS_LOGD("FFTSPlusOpsKernelBuilder GenerateTask status is %d for setting addr attr in sgt_graph[%s].", ret,
             sgt_graph->GetName().c_str());
 
   std::vector<ge::NodePtr> memset_nodes;
@@ -1043,7 +1043,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
             node.GetName().c_str(), node.GetType().c_str(), ready_context_num, total_context_number);
   status = base_mode_ptr->GenSubGraphTaskDef(memset_nodes, sub_graph_nodes, task_def);
   if (status != SUCCESS) {
-    FFTS_LOGD("GenSubGraphTaskDef failed, node name:%s, node type:%s, errno:%u.",
+    FFTS_LOGD("GenSubGraphTaskDef unsuccess, node name:%s, node type:%s, errno:%u.",
               node.GetName().c_str(), node.GetType().c_str(), status);
     return status;
   }
@@ -1052,7 +1052,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
 
   status = TimelineLayoutOptimize(ready_context_num, node, task_def);
   if (status != SUCCESS) {
-    FFTS_LOGD("TimelineLayoutOptimize failed, node name:%s, node type:%s, errno:%u.",
+    FFTS_LOGD("TimelineLayoutOptimize unsuccess, node name:%s, node type:%s, errno:%u.",
               node.GetName().c_str(), node.GetType().c_str(), status);
     return status;
   }
@@ -1074,7 +1074,7 @@ Status FFTSPlusOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunConte
   }
 
   if (GenSubGraphSqeDef(*task_def_real, ready_context_num, *sgt_graph) != SUCCESS) {
-    FFTS_LOGD("GenSubGraphSqeDef failed, node name:%s, node type:%s, errno:%u.",
+    FFTS_LOGD("GenSubGraphSqeDef unsuccess, node name:%s, node type:%s, errno:%u.",
               node.GetName().c_str(), node.GetType().c_str(), status);
     return FAILED;
   }

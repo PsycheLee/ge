@@ -66,7 +66,7 @@ bool BuildOpInputTensors(const ge::NodePtr &node, const LowerInput &lower_input,
              op_desc->GetNamePtr(), op_desc->GetTypePtr(), index);
       return false;
     }
-    GELOGD("Ir input index of node [%s, %s]'s input[%zu] is [%zu].",
+    GELOGD("ir input index of node [%s, %s]'s input[%zu] is [%zu].",
            op_desc->GetNamePtr(), op_desc->GetTypePtr(), index, ir_input_index);
     int32_t input_placement = functions->IsHostInput(ir_input_index) ? kOnHost : kOnDeviceHbm;
     // remove last true
@@ -124,9 +124,9 @@ bg::ValueHolderPtr CreateOpExecuteOption(const ge::NodePtr &node) {
   // precision_mode
   execute_option.precision_mode = 0;
   if (!ge::AttrUtils::GetInt(node->GetOpDesc(), kAttrPrecisionModeEnum, execute_option.precision_mode)) {
-    GELOGD("Do not get attr precision_mode_enum from node[%s, %s]", node->GetNamePtr(), node->GetTypePtr());
+    GELOGD("Do not get attr precision_mode_enum from node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
   }
-  GELOGD("Precision mode is [%d].", execute_option.precision_mode);
+  GELOGD("Precision mode is [%d]", execute_option.precision_mode);
 
   std::string attr_value;
   // deterministic
@@ -136,7 +136,7 @@ bg::ValueHolderPtr CreateOpExecuteOption(const ge::NodePtr &node) {
     execute_option.deterministic = attr_value == "1" ? 1 : 0;
     attr_value.clear();
   }
-  GELOGD("Deterministic is [%d].", execute_option.deterministic);
+  GELOGD("Deterministic is [%d]!", execute_option.deterministic);
 
   // allow_hf32
   if (ge::AttrUtils::GetStr(node->GetOpDesc(), ge::ALLOW_HF32, attr_value) && !attr_value.empty()) {
@@ -177,7 +177,7 @@ LowerResult LoweringAclnnNode(const ge::NodePtr &node, const LowerInput &lower_i
   if ((node == nullptr) || (node->GetOpDesc() == nullptr)) {
     return {HyperStatus::ErrorStatus(static_cast<const char *>("node or op desc is nullptr")), {}, {}, {}};
   }
-  GELOGD("Begin to do lowering for aclnn node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
+  GELOGD("Start lowering for aclnn node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
   HyperStatus ret = CheckLowerInput(lower_input);
   if (!ret.IsSuccess()) {
     return {ret, {}, {}, {}};

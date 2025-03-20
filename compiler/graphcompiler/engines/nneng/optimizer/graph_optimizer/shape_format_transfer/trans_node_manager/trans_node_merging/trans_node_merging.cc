@@ -168,6 +168,10 @@ void UpdateAttrNames(ge::OpDescPtr dst_op_desc, ge::OpDescPtr old_src_op_desc, g
   vector<string> new_src_name;
   vector<string> new_input_name;
 
+  if(old_src_op_desc == nullptr || new_src_op_desc == nullptr) {
+    FE_LOGD("old_src_op_desc or input_name_of_dst_node is nullptr, no attr update.");
+    return;
+  }
   auto old_src_name = old_src_op_desc->GetName();
   auto new_name = new_src_op_desc->GetName();
   if (src_name_of_dst_node.size() == 0) {
@@ -259,6 +263,7 @@ Status RemoveNodeAndEdges(const BasicInfoForRemovingNode &info, bool father_node
                       info.src_out_anchor->GetIdx());
       return FAILED;
     }
+    FE_CHECK_NOTNULL(info.src_op_desc);
     FE_LOGD("[Trans][Merge] Add edge from [%s] to [%s].",
             info.src_op_desc->GetNamePtr(), info.dst_node->GetNamePtr());
 

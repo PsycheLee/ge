@@ -15,6 +15,9 @@
 #include "adapter/common/op_store_adapter_manager.h"
 #include "ops_kernel_builder/aicore_ops_kernel_builder.h"
 #include "graph/utils/tensor_utils.h"
+#include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
+#include "graph/ge_context.h"
+#include "graph/ge_local_context.h"
 
 using namespace ge;
 namespace fe {
@@ -54,7 +57,6 @@ protected:
     OpDescPtr softmax_op = std::make_shared<OpDesc>("softmax", "SoftmaxV2");
     OpDescPtr add_op = std::make_shared<OpDesc>("add", "Add");
     OpDescPtr sigmoid_op = std::make_shared<OpDesc>("sigmoid", "Sigmoid");
-    OpDescPtr slice_op = std::make_shared<OpDesc>("strided_sliced", "StridedSliceD");
 
     data1_op->AddOutputDesc(tensor_desc);
     data2_op->AddOutputDesc(tensor_desc);
@@ -72,38 +74,23 @@ protected:
     add_op->AddOutputDesc(tensor_desc);
     softmax_op->AddInputDesc(tensor_desc);
     softmax_op->AddOutputDesc(tensor_desc);
-    slice_op->AddInputDesc(tensor_desc);
-    slice_op->AddOutputDesc(tensor_desc);
 
     AttrUtils::SetInt(conv_op, "_fe_imply_type", 6);
     AttrUtils::SetInt(relu_op, "_fe_imply_type", 6);
     AttrUtils::SetInt(sigmoid_op, "_fe_imply_type", 6);
     AttrUtils::SetInt(add_op, "_fe_imply_type", 6);
     AttrUtils::SetInt(softmax_op, "_fe_imply_type", 6);
-    AttrUtils::SetInt(slice_op, "_fe_imply_type", 6);
 
     AttrUtils::SetStr(conv_op, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
     AttrUtils::SetStr(relu_op, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
     AttrUtils::SetStr(sigmoid_op, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
     AttrUtils::SetStr(add_op, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
     AttrUtils::SetStr(softmax_op, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    AttrUtils::SetStr(slice_op, ge::TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
 
     AttrUtils::SetListInt(conv_op, "strides", {1, 1, 1, 1});
     AttrUtils::SetListInt(conv_op, "pads", {1, 1, 1, 1});
     AttrUtils::SetListInt(conv_op, "dilations", {1, 1, 1, 1});
-
-    AttrUtils::SetListInt(slice_op, "begin", {1, 1, 1, 1});
-    AttrUtils::SetListInt(slice_op, "end", {1, 1, 1, 1});
-    AttrUtils::SetListInt(slice_op, "strides", {1, 1, 1, 1});
-    AttrUtils::SetInt(slice_op, "begin_mask", 1);
-    AttrUtils::SetInt(slice_op, "end_mask", 1);
-    AttrUtils::SetInt(slice_op, "ellipsis_mask", 1);
-    AttrUtils::SetInt(slice_op, "new_axis_mask", 1);
-    AttrUtils::SetInt(slice_op, "shrink_axis_mask", 1);
-
     AttrUtils::SetBool(conv_op, ATTR_NAME_IS_FIRST_NODE, true);
-    AttrUtils::SetBool(slice_op, ATTR_NAME_IS_LAST_NODE, true);
 
     ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
     NodePtr data1_node = graph->AddNode(data1_op);
@@ -114,7 +101,6 @@ protected:
     NodePtr sigmoid_node = graph->AddNode(sigmoid_op);
     NodePtr add_node = graph->AddNode(add_op);
     NodePtr softmax_node = graph->AddNode(softmax_op);
-    NodePtr slice_node = graph->AddNode(slice_op);
     GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), conv_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(const_node->GetOutDataAnchor(0), conv_node->GetInDataAnchor(1));
     GraphUtils::AddEdge(conv_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
@@ -122,12 +108,10 @@ protected:
     GraphUtils::AddEdge(data2_node->GetOutDataAnchor(0), sigmoid_node->GetInDataAnchor(0));
     GraphUtils::AddEdge(sigmoid_node->GetOutDataAnchor(0), add_node->GetInDataAnchor(1));
     GraphUtils::AddEdge(add_node->GetOutDataAnchor(0), softmax_node->GetInDataAnchor(0));
-    GraphUtils::AddEdge(softmax_node->GetOutDataAnchor(0), slice_node->GetInDataAnchor(0));
 
     graph->TopologicalSorting();
     AttrUtils::SetStr(graph, ge::ATTR_NAME_SESSION_GRAPH_ID, "11_22");
     int64_t scope_id_1 = ScopeAllocator::Instance().AllocateSkpScopeId();
-    int64_t scope_id_2 = ScopeAllocator::Instance().AllocateSkpScopeId();
     switch (case_type) {
       case 1:
         ScopeAllocator::SetSkpScopeAttr(conv_op, scope_id_1);
@@ -135,23 +119,19 @@ protected:
         ScopeAllocator::SetSkpScopeAttr(sigmoid_op, scope_id_1);
         ScopeAllocator::SetSkpScopeAttr(add_op, scope_id_1);
         ScopeAllocator::SetSkpScopeAttr(softmax_op, scope_id_1);
-        ScopeAllocator::SetSkpScopeAttr(slice_op, scope_id_1);
         AttrUtils::SetBool(relu_op, ge::ATTR_NAME_NOTASK, true);
         AttrUtils::SetBool(sigmoid_op, ge::ATTR_NAME_NOTASK, true);
         AttrUtils::SetBool(add_op, ge::ATTR_NAME_NOTASK, true);
         AttrUtils::SetBool(softmax_op, ge::ATTR_NAME_NOTASK, true);
-        AttrUtils::SetBool(slice_op, ge::ATTR_NAME_NOTASK, true);
         break;
       case 2:
         ScopeAllocator::SetSkpScopeAttr(conv_op, scope_id_1);
         ScopeAllocator::SetSkpScopeAttr(relu_op, scope_id_1);
         ScopeAllocator::SetSkpScopeAttr(sigmoid_op, scope_id_1);
         ScopeAllocator::SetSkpScopeAttr(softmax_op, scope_id_1);
-        ScopeAllocator::SetSkpScopeAttr(slice_op, scope_id_1);
         AttrUtils::SetBool(relu_op, ge::ATTR_NAME_NOTASK, true);
         AttrUtils::SetBool(sigmoid_op, ge::ATTR_NAME_NOTASK, true);
         AttrUtils::SetBool(softmax_op, ge::ATTR_NAME_NOTASK, true);
-        AttrUtils::SetBool(slice_op, ge::ATTR_NAME_NOTASK, true);
         break;
     }
 
@@ -171,13 +151,16 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case1) {
   context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
+  ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(1);
+  FillGraphNodeParaType(sub_graph_ptr);
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
       Status ret = ops_kernel_builder->GenerateTask(*node, context, tasks);
       EXPECT_EQ(ret, SUCCESS);
     }
   }
-  EXPECT_EQ(tasks.size(), 3);
+  EXPECT_EQ(tasks.size(), 2);
 }
 
 TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case2) {
@@ -192,12 +175,43 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case2) {
   context.model = reinterpret_cast<void *>(&base);
   std::vector<domi::TaskDef> tasks;
   FillGraphNodeParaType(graph_ptr);
+  ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
+  FillGraphNodeParaType(sub_graph_ptr);
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
     if (IsTbeOp(node->GetOpDesc()) && !IsNoTaskOp(node)) {
       Status ret = ops_kernel_builder->GenerateTask(*node, context, tasks);
       EXPECT_EQ(ret, SUCCESS);
     }
   }
-  EXPECT_EQ(tasks.size(), 5);
+  EXPECT_EQ(tasks.size(), 4);
+}
+
+TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case3) {
+  auto options_bk = ge::GetThreadLocalContext().GetAllGraphOptions();
+  std::map<std::string, std::string> option_tmp;
+  option_tmp["ge.buildMode"] = "tuning";
+  ge::GetThreadLocalContext().SetGraphOption(option_tmp);
+  ge::ComputeGraphPtr graph_ptr = CreateGraphWithType(2);
+  shared_ptr<SuperkernelTaskBuilder> super_kernel_builder = make_shared<SuperkernelTaskBuilder>();
+  uint8_t base = 128;
+  ge::RunContext context;
+  context.dataMemBase = &base;
+  context.weightMemBase = &base;
+  context.stream = reinterpret_cast<void *>(&base);
+  context.model = reinterpret_cast<void *>(&base);
+  std::vector<domi::TaskDef> tasks;
+  FillGraphNodeParaType(graph_ptr);
+  ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
+  FillGraphNodeParaType(sub_graph_ptr);
+  for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    if (node->GetOpDesc()->GetType() == "Conv2D") {
+      node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
+      Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
+      EXPECT_EQ(ret, SUCCESS);
+    }
+  }
+  EXPECT_EQ(tasks.size(), 1);
+  ge::GetThreadLocalContext().SetGraphOption(options_bk);
 }
 }

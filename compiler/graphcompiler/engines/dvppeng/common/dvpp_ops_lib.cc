@@ -28,7 +28,8 @@ DvppOpsLib& DvppOpsLib::Instance() {
 DvppErrorCode DvppOpsLib::ReadOpsInfoFromJsonFile(std::string& file_name) {
   std::string dvpp_ops_file_path_new;
   std::string dvpp_ops_file_path;
-  const char* path_env = mmSysGetEnv(MM_ENV_ASCEND_OPP_PATH);
+  char* path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   if (path_env != nullptr) {
     std::string path = path_env;
     std::string file_path = RealPath(path);

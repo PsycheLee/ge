@@ -196,7 +196,7 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
       ge::GetFormatFromSub(trans_info_ptr_->src_out_primary_format, trans_info_ptr_->src_out_sub_format));
   if (op_desc_ptr->AddInputDesc(RESHAPE_INPUT_NAME, ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                                      trans_info_ptr_->src_out_data_type)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc fail.");
+    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccess.");
     return FAILED;
   }
   int64_t size_of_reshape = static_cast<int64_t>(shape.GetDimNum());
@@ -205,12 +205,12 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddInputDesc(RESHAPE_SHAPE_NAME, ge::GeTensorDesc(const_shape, output_format, ge::DT_INT32)) !=
       SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc fail.");
+    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add input desc unsuccess.");
     return FAILED;
   }
 
   if (op_desc_ptr->AddOutputDesc(RESHAPE_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add output desc fail.");
+    FE_LOGD("CreateReshapeOp: op [RESHAPE]: add output desc unsuccess.");
     return FAILED;
   }
 
@@ -238,7 +238,7 @@ Status TransNodeReshapeGenerator::AddOpAndNode(ge::ComputeGraph &fused_graph, co
   SetNewShapeRange(op_desc_ptr, trans_info_ptr_->src_out_range, trans_info_ptr_->dst_in_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge failed!");
+    FE_LOGD("Add edge unsuccess!");
     return FAILED;
   }
   return SUCCESS;

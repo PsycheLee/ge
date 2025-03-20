@@ -96,7 +96,7 @@ Status DsaTaskBuilder::GenerateTask(const ge::Node &node, const ge::RunContext &
   dsa_task_def->set_sqe_type(dsa_type_);
 
   DSAFlags dsa_flags;
-  FE_CHECK(GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS, FE_LOGD("GetDsaValueOrAddrFlags failed"), return FAILED);
+  FE_CHECK(GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS, FE_LOGD("GetDsaValueOrAddrFlags unsuccess"), return FAILED);
   dsa_task_def->set_distribution_type(static_cast<uint32_t>(dsa_flags.distribution_type));
   dsa_task_def->set_input_vld(static_cast<uint32_t>(dsa_flags.input_vld));
   dsa_task_def->set_input1_value_or_ptr(static_cast<uint32_t>(dsa_flags.input1_type));
@@ -106,23 +106,23 @@ Status DsaTaskBuilder::GenerateTask(const ge::Node &node, const ge::RunContext &
   dsa_task_def->set_input_value_addr_flag(dsa_flags.CalAddrOrValueFlag());
 
   uint32_t data_type = 0;
-  FE_CHECK(GetDataType(node, data_type) != SUCCESS, FE_LOGD("GetDataType failed"), return FAILED);
+  FE_CHECK(GetDataType(node, data_type) != SUCCESS, FE_LOGD("GetDataType unsuccess"), return FAILED);
   dsa_task_def->set_data_type(data_type);
   dsa_task_def->set_alg_type(dsa_philox_type_);
 
   DsaWorkspace workspace;
-  FE_CHECK(GetWorkspaceInfo(node, workspace) != SUCCESS, FE_LOGD("GetWorkspaceInfo failed"), return FAILED);
+  FE_CHECK(GetWorkspaceInfo(node, workspace) != SUCCESS, FE_LOGD("GetWorkspaceInfo unsuccess"), return FAILED);
   auto args_ptr = dsa_task_def->mutable_args();
   FE_CHECK_NOTNULL(args_ptr);
   args_ptr->set_workspace_input_addr(workspace.input_addr);
   args_ptr->set_workspace_philox_count_addr(workspace.philox_count_addr);
 
   uint64_t output_addr = 0;
-  FE_CHECK(GetOutputAddr(node, output_addr) != SUCCESS, FE_LOGD("GetOutputAddr failed"), return FAILED);
+  FE_CHECK(GetOutputAddr(node, output_addr) != SUCCESS, FE_LOGD("GetOutputAddr unsuccess"), return FAILED);
   args_ptr->set_output_addr(output_addr);
 
   DsaInput input;
-  FE_CHECK(GetInputs(node, dsa_flags, input) != SUCCESS, FE_LOGD("GetInputs failed"), return FAILED);
+  FE_CHECK(GetInputs(node, dsa_flags, input) != SUCCESS, FE_LOGD("GetInputs unsuccess"), return FAILED);
   args_ptr->set_random_count_value_or_addr(input.random_count);
   args_ptr->set_input1_value_or_addr(input.input1);
   args_ptr->set_input2_value_or_addr(input.input2);

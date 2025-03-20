@@ -12,6 +12,7 @@
 
 #include "graph/ge_error_codes.h"
 #include "graph/def_types.h"
+#include "exe_graph/runtime/kernel_context.h"
 
 namespace gert {
 enum class FFTSAicpuArgss {
@@ -50,5 +51,10 @@ enum class FFTSAicpuSoAndKernel {
   kKernelNameData,
   kStream
 };
+
+namespace kernel {
+  std::string PrintAIcpuArgsDetail(const KernelContext *context);
+  std::vector<std::string> PrintAICpuArgs(const KernelContext *context);
+}
 } // gert
 #endif // AIR_CXX_RUNTIME_V2_GRAPH_BUILDER_AICPU_FFTS_ARGS_H

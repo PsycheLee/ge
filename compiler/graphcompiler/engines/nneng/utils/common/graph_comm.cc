@@ -608,7 +608,7 @@ void GraphComm::UnlinkOldEdges(const vector<FusionDataFlow> &fus_output_edge_lis
       continue;
     }
     if (outedge.first->Unlink(outedge.second) != ge::GRAPH_SUCCESS) {
-      FE_LOGD("Fail to unlink output edge.");
+      FE_LOGD("Unlink output edge unsuccess.");
     }
   }
 }

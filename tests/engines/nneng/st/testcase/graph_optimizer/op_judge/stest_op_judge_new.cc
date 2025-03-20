@@ -359,6 +359,90 @@ protected:
 
     GraphUtils::AddEdge(bn_node->GetOutDataAnchor(0), relu_node->GetInDataAnchor(0));
   }
+
+  void ConstructAndCheck3(const std::string &op_type, ge::DataType original,
+    ge::DataType input_expect, ge::DataType output_expect,
+    bool check_result_expect, Status set_result_expect,
+    const std::string &op_name = "G1") {
+  std::cout << op_type << std::endl;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr g_op = std::make_shared<OpDesc>(op_name, op_type);
+
+  //add descriptor
+  vector<int64_t> dim({4, 33, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NCHW);
+  tensor_desc.SetFormat(FORMAT_NCHW);
+  tensor_desc.SetDataType(original);
+  tensor_desc.SetOriginDataType(original);
+
+  g_op->AddInputDesc("x", tensor_desc);
+  g_op->AddOutputDesc("z", tensor_desc);
+  ge::AttrUtils::SetInt(g_op, FE_IMPLY_TYPE, 6);
+  ge::NodePtr g_node = graph->AddNode(g_op);
+  string reason;
+  bool check_result = fe_ops_kernel_info_store_ptr_->CheckSupported(g_node, reason);
+  EXPECT_EQ(check_result, check_result_expect);
+
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(g_node,  "tbe-custom");
+  EXPECT_EQ(ret1, set_result_expect);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetFormat(), FORMAT_NCHW);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetDataType(), input_expect);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetShape().GetDims(), dim);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetFormat(), FORMAT_NCHW);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetDataType(), output_expect);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetShape().GetDims(), dim);
+}
+
+void ConstructAndCheckHasFatherNode(const std::string &op_type, ge::DataType father_dtype, ge::DataType original,
+    ge::DataType input_expect, ge::DataType output_expect,
+    bool check_result_expect, Status set_result_expect,
+    const std::string &father_type = "CubeHif8SupportHif8") {
+  std::cout << father_type << " -> " << op_type << std::endl;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr f_op = std::make_shared<OpDesc>("G0", father_type);
+  OpDescPtr g_op = std::make_shared<OpDesc>("G1", op_type);
+
+  vector<int64_t> dim_f({4, 33, 12, 16});
+  GeShape shape_f(dim_f);
+  GeTensorDesc tensor_desc_f(shape_f);
+  tensor_desc_f.SetOriginFormat(FORMAT_NCHW);
+  tensor_desc_f.SetFormat(FORMAT_NCHW);
+  tensor_desc_f.SetDataType(father_dtype);
+  tensor_desc_f.SetOriginDataType(father_dtype);
+  f_op->AddInputDesc("x", tensor_desc_f);
+  f_op->AddOutputDesc("z", tensor_desc_f);
+  ge::AttrUtils::SetInt(f_op, FE_IMPLY_TYPE, 6);
+  ge::NodePtr f_node = graph->AddNode(f_op);
+
+  vector<int64_t> dim({4, 33, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NCHW);
+  tensor_desc.SetFormat(FORMAT_NCHW);
+  tensor_desc.SetDataType(original);
+  tensor_desc.SetOriginDataType(original);
+  g_op->AddInputDesc("x", tensor_desc);
+  g_op->AddOutputDesc("z", tensor_desc);
+  ge::AttrUtils::SetInt(g_op, FE_IMPLY_TYPE, 6);
+  ge::NodePtr g_node = graph->AddNode(g_op);
+
+  GraphUtils::AddEdge(f_node->GetOutDataAnchor(0), g_node->GetInDataAnchor(0));
+
+  string reason;
+  bool check_result = fe_ops_kernel_info_store_ptr_->CheckSupported(g_node, reason);
+  EXPECT_EQ(check_result, check_result_expect);
+
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(g_node,  "tbe-custom");
+  EXPECT_EQ(ret1, set_result_expect);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetFormat(), FORMAT_NCHW);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetDataType(), input_expect);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetShape().GetDims(), dim);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetFormat(), FORMAT_NCHW);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetDataType(), output_expect);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetShape().GetDims(), dim);
+}
 };
 
 TEST_F(STEST_fusion_engine_op_judge_new, judge_nchw_c04_succ)
@@ -7147,4 +7231,254 @@ TEST_F(STEST_fusion_engine_op_judge_new, PromoteTypeMatch) {
   promote_inputs_indexes.emplace_back(tmp_vec);
   EXPECT_NE(op_format_dtype_judge_ptr->PromoteTypeMatch(op_judge_param, promote_inputs_indexes, matched_index_vec),
             fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, cube_hif8_for_cube)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kCubeHif8;
+  Configuration::Instance(fe::AI_CORE_NAME).fp16_op_type_list_ = {"CubeHif8SupportHif8", "CubeHif8SupportF16",
+    "CubeHif8SupportF32"};
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // original_dtype = DT_HIFLOAT8
+  ConstructAndCheck3("CubeHif8SupportHif8", ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_HIFLOAT8, ge::DT_FLOAT16, ge::DT_FLOAT16, false, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_HIFLOAT8, ge::DT_FLOAT, ge::DT_FLOAT16, false, fe::SUCCESS);
+  // original_dtype = DT_BF16
+  ConstructAndCheck3("CubeHif8SupportHif8", ge::DT_BF16, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_BF16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT16
+  ConstructAndCheck3("CubeHif8SupportHif8", ge::DT_FLOAT16, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_FLOAT16, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT
+  ConstructAndCheck3("CubeHif8SupportHif8", ge::DT_FLOAT, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // original_dtype = DT_INT32
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_INT32, ge::DT_INT32, ge::DT_INT32, true, fe::SUCCESS);
+  // original_dtype = DT_INT8
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_INT8, ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, cube_hif8_for_non_cube)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kCubeHif8;
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // original_dtype = DT_BF16
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_BF16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT16
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_FLOAT16, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // original_dtype = DT_INT32
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_INT32, ge::DT_INT32, ge::DT_INT32, true, fe::SUCCESS);
+  // original_dtype = DT_INT8
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_INT8, ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, mixed_hif8_white_list)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kMixedHif8;
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // original_dtype = DT_HIFLOAT8
+  ConstructAndCheck3("Hif8SupportHif8WhiteList", ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF16WhiteList", ge::DT_HIFLOAT8, ge::DT_FLOAT16, ge::DT_FLOAT16, false, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF32WhiteList", ge::DT_HIFLOAT8, ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+  // original_dtype = DT_BF16
+  ConstructAndCheck3("Hif8SupportHif8WhiteList", ge::DT_BF16, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF16WhiteList", ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF32WhiteList", ge::DT_BF16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT16
+  ConstructAndCheck3("Hif8SupportHif8WhiteList", ge::DT_FLOAT16, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF16WhiteList", ge::DT_FLOAT16, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF32WhiteList", ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT
+  ConstructAndCheck3("Hif8SupportHif8WhiteList", ge::DT_FLOAT, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF16WhiteList", ge::DT_FLOAT, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF32WhiteList", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_INT32
+  ConstructAndCheck3("Hif8SupportF32WhiteList", ge::DT_INT32, ge::DT_INT32, ge::DT_INT32, true, fe::SUCCESS);
+  // original_dtype = DT_INT8
+  ConstructAndCheck3("Hif8SupportF32WhiteList", ge::DT_INT8, ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, mixed_hif8_black_list)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kMixedHif8;
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // original_dtype = DT_BF16
+  ConstructAndCheck3("Hif8SupportF16BlackList", ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF32BlackList", ge::DT_BF16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT16
+  ConstructAndCheck3("Hif8SupportF16BlackList", ge::DT_FLOAT16, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("Hif8SupportF32BlackList", ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT
+  ConstructAndCheck3("Hif8SupportF32BlackList", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_INT32
+  ConstructAndCheck3("Hif8SupportF32BlackList", ge::DT_INT32, ge::DT_INT32, ge::DT_INT32, true, fe::SUCCESS);
+  // original_dtype = DT_INT8
+  ConstructAndCheck3("Hif8SupportF32BlackList", ge::DT_INT8, ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, mixed_hif8_gray_list_has_father)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kMixedHif8;
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // father_dtype = DT_HIFLOAT8
+  ConstructAndCheckHasFatherNode("CubeHif8SupportHif8",ge::DT_HIFLOAT8, ge::DT_FLOAT16,
+                                 ge::DT_HIFLOAT8, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF16",ge::DT_HIFLOAT8, ge::DT_BF16,
+                                 ge::DT_BF16, ge::DT_BF16, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF32",ge::DT_HIFLOAT8, ge::DT_FLOAT,
+                                 ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // father_dtype = DT_BF16
+  ConstructAndCheckHasFatherNode("CubeHif8SupportHif8",ge::DT_BF16, ge::DT_HIFLOAT8,
+                                 ge::DT_BF16, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF16",ge::DT_BF16, ge::DT_FLOAT,
+                                 ge::DT_BF16, ge::DT_FLOAT, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF32",ge::DT_BF16, ge::DT_FLOAT16,
+                                 ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // father_dtype = DT_FLOAT16
+  ConstructAndCheckHasFatherNode("CubeHif8SupportHif8",ge::DT_FLOAT16, ge::DT_HIFLOAT8,
+                                 ge::DT_FLOAT16, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF16",ge::DT_FLOAT16, ge::DT_FLOAT,
+                                 ge::DT_FLOAT16, ge::DT_FLOAT, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF32",ge::DT_FLOAT16, ge::DT_FLOAT16,
+                                 ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // father_dtype = DT_FLOAT
+  ConstructAndCheckHasFatherNode("CubeHif8SupportHif8",ge::DT_FLOAT, ge::DT_HIFLOAT8,
+                                 ge::DT_FLOAT, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF16",ge::DT_FLOAT, ge::DT_FLOAT,
+                                 ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF32",ge::DT_FLOAT, ge::DT_FLOAT16,
+                                 ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // father_dtype = DT_INT32
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF32",ge::DT_INT32, ge::DT_FLOAT,
+                                 ge::DT_INT32, ge::DT_FLOAT, true, fe::SUCCESS);
+  // father_dtype = DT_INT8
+  ConstructAndCheckHasFatherNode("CubeHif8SupportF32",ge::DT_INT8, ge::DT_INT8,
+                                 ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, mixed_hif8_gray_list_no_father)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kMixedHif8;
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // original_dtype = DT_BF16
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_BF16, ge::DT_BF16, ge::DT_BF16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_BF16, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT16
+  ConstructAndCheck3("CubeHif8SupportF16", ge::DT_FLOAT16, ge::DT_FLOAT16, ge::DT_FLOAT16, true, fe::SUCCESS);
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_FLOAT16, ge::DT_FLOAT, ge::DT_FLOAT16, true, fe::SUCCESS);
+  // original_dtype = DT_FLOAT
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS);
+  // original_dtype = DT_INT32
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_INT32, ge::DT_INT32, ge::DT_INT32, true, fe::SUCCESS);
+  // original_dtype = DT_INT8
+  ConstructAndCheck3("CubeHif8SupportF32", ge::DT_INT8, ge::DT_FLOAT, ge::DT_FLOAT, false, fe::SUCCESS);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, cube_hif8_with_keep_dtype)
+{
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE] = "";
+  ge::GetThreadLocalContext().graph_options_[ge::PRECISION_MODE_V2] = kCubeHif8;
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr g1_op = std::make_shared<OpDesc>("G1", "CubeHif8SupportHif8");
+  OpDescPtr g2_op = std::make_shared<OpDesc>("G2", "CubeHif8SupportHif8");
+
+  //add descriptor
+  vector<int64_t> dim({4, 33, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NCHW);
+  tensor_desc.SetFormat(FORMAT_NCHW);
+  tensor_desc.SetDataType(DT_FLOAT);
+  tensor_desc.SetOriginDataType(DT_FLOAT);
+  g1_op->AddInputDesc("x", tensor_desc);
+  g1_op->AddOutputDesc("z", tensor_desc);
+  ge::AttrUtils::SetInt(g1_op, FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetInt(g1_op, KEEP_DTYPE, 1);
+  ge::NodePtr g_node = graph->AddNode(g1_op);
+
+
+  vector<int64_t> dim_h({1, 2, 3, 4});
+  GeShape shape_h(dim_h);
+  GeTensorDesc tensor_desc_h(shape_h);
+  tensor_desc_h.SetOriginFormat(FORMAT_NCHW);
+  tensor_desc_h.SetFormat(FORMAT_NCHW);
+  tensor_desc_h.SetDataType(DT_FLOAT);
+  tensor_desc_h.SetOriginDataType(DT_FLOAT);
+  g2_op->AddInputDesc("x", tensor_desc_h);
+  g2_op->AddOutputDesc("z", tensor_desc_h);
+  ge::AttrUtils::SetInt(g2_op, FE_IMPLY_TYPE, 6);
+  ge::NodePtr h_node = graph->AddNode(g2_op);
+  GraphUtils::AddEdge(g_node->GetOutDataAnchor(0), h_node->GetInDataAnchor(0));
+
+
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(g_node,  "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(h_node,  "tbe-custom");
+
+  EXPECT_EQ(ret1, fe::SUCCESS);
+  EXPECT_EQ(ret2, fe::SUCCESS);
+
+  EXPECT_EQ(g1_op->GetInputDesc(0).GetDataType(), DT_FLOAT);
+  EXPECT_EQ(g1_op->GetOutputDesc(0).GetDataType(), DT_FLOAT);
+  EXPECT_EQ(g2_op->GetInputDesc(0).GetDataType(), DT_HIFLOAT8);
+  EXPECT_EQ(g2_op->GetOutputDesc(0).GetDataType(), DT_HIFLOAT8);
+}
+
+TEST_F(STEST_fusion_engine_op_judge_new, cube_hif8_with_customize_dtype)
+{
+  Configuration config(AI_CORE_NAME);
+  map<string, string> options;
+  options.emplace(ge::PRECISION_MODE, "");
+  options.emplace(ge::PRECISION_MODE_V2, kCubeHif8);
+  options.emplace(ge::CUSTOMIZE_DTYPES, "air/tests/engines/nneng/ut/stub/custom_hif8.cfg");
+  config.is_init_ = false;
+  Status ret = config.Initialize(options);
+  ge::GetThreadLocalContext().SetGraphOption(options);
+  ret = config.RefreshParameters();
+  // EXPECT_EQ(ret, fe::SUCCESS);
+
+  op_format_dtype_judge_ptr_ =
+      std::make_shared<OpFormatDtypeJudge>(AI_CORE_NAME,
+                                           reflection_builder_ptr_);
+  op_format_dtype_judge_ptr_->Initialize();
+  // OpType::CubeHif8SupportHif8:InputDtype:float32,OutputDtype:float32
+  ConstructAndCheck3("CubeHif8SupportHif8", ge::DT_FLOAT, ge::DT_HIFLOAT8, ge::DT_HIFLOAT8, true, fe::SUCCESS);
+  // hif8_test_op:InputDtype:,float32,OutputDtype:float32
+  ConstructAndCheck3("Hif8SupportHif8WhiteList", ge::DT_FLOAT, ge::DT_FLOAT, ge::DT_FLOAT, true, fe::SUCCESS,
+                     "hif8_test_op");
 }

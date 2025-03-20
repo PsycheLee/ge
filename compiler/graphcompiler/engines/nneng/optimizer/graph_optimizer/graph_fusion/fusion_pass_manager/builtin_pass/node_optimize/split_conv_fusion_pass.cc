@@ -27,7 +27,7 @@ string SplitConvFusionPass::GetPatternName() { return "SplitConvFusionPass"; }
 Status SplitConvFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &split_node,
                                      vector<ge::NodePtr> &fusion_nodes) {
   (void)fusion_nodes;
-  FE_LOGD("Define SplitConvFusionPass fusion begin");
+  FE_LOGD("Define SplitConvFusionPass fusion begin.");
   // 1. check the Split
   if (!split_optimize_checker_.Check(split_node)) {
     FE_LOGI("Split node[%s] is not matched, not do fusion.", split_node->GetName().c_str());
@@ -90,7 +90,7 @@ Status SplitConvFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &split
   FE_LOGD("Node[%s]: set the attribute of Split.", split_node->GetName().c_str());
   SetGeAttrForSplit(split_node->GetOpDesc(), 1);
 
-  FE_LOGI("Define SplitConvFusionPass fusion end");
+  FE_LOGI("Define SplitConvFusionPass fusion end.");
   return SUCCESS;
 }
 

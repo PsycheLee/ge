@@ -1952,6 +1952,47 @@ TEST_F(STEST_FE_TBE_COMPILER, tbe_op_process_fail_pre_compile) {
   EXPECT_EQ(fe::FAILED, ret);
 }
 
+TEST_F(STEST_FE_TBE_COMPILER, tbe_op_process_fail_pre_compile_1) {
+  TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
+  //1.create graph
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+
+  vector<int64_t> dim_weight = {1, 3, 3, 3};
+  GeShape shape_weight(dim_weight);
+  GeTensorDesc weight_desc(shape_weight);
+
+  vector<int64_t> dim_weight1 = {1, 3, 3, 3};
+  GeShape shape_weight1(dim_weight1);
+  GeTensorDesc weight_desc1(shape_weight1);
+
+  OpDescPtr weight_op_desc1 = std::make_shared<OpDesc>("w1", fe::CONSTANT);
+  OpDescPtr weight_op_desc2 = std::make_shared<OpDesc>("w2", fe::CONSTANT);
+  (void) ge::AttrUtils::SetBool(weight_op_desc2, NEED_RE_PRECOMPILE, true);
+  weight_op_desc1->AddOutputDesc(weight_desc);
+  weight_op_desc2->AddOutputDesc(weight_desc1);
+
+  NodePtr Node1 = graph->AddNode(weight_op_desc1);
+  NodePtr Node2 = graph->AddNode(weight_op_desc2);
+
+  TbeOpStoreAdapter::CompileTaskPara task_para;
+  task_para.task_num = 1;
+  task_para.task_scope_id_map.insert(make_pair(1, 1));
+  task_para.task_node_map.insert(make_pair(1, Node2.get()));
+
+  te::FinComTask failed_tasks;
+  failed_tasks.taskId = 1;
+  failed_tasks.graphId = 996;
+  task_para.failed_tasks[failed_tasks.taskId] = failed_tasks;
+
+  ScopeNodeIdMap fusion_nodes_map;
+  std::vector<ge::Node *> vector_node_ptr;
+  vector_node_ptr.emplace_back(Node2.get());
+  fusion_nodes_map.insert(std::make_pair(1, vector_node_ptr));
+  task_para.fusion_nodes_map = &fusion_nodes_map;
+  Status ret = compile_tbe_op.ProcessFailPreCompTask(task_para);
+  EXPECT_EQ(fe::FAILED, ret);
+}
+
 TEST_F(STEST_FE_TBE_COMPILER, tbe_op_process_fail_compile) {
   TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
 
@@ -2618,5 +2659,11 @@ TEST_F(STEST_FE_TBE_COMPILER, case_fusion_compile_check_fail) {
       EXPECT_EQ(false, res);
     }
   }
+}
+
+TEST_F(STEST_FE_TBE_COMPILER, test_set_opdesc_custom_op_fail) {
+  TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
+  ge::OpDescPtr op_desc;
+  compile_tbe_op.SetOpDescCustomOp(op_desc);
 }
 }

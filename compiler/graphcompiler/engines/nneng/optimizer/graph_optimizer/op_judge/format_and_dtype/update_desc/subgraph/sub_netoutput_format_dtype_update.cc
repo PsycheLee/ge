@@ -41,7 +41,7 @@ Status SubNetOutputFormatDtypeUpdate::UpdateTensorDesc(ge::NodePtr node_ptr) {
     }
 
     if (!FeGraphUtils::CheckRelatedEdgesOriginShape(reflections)) {
-      FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u failed.", graph_name.c_str(), node_name.c_str(),
+      FE_LOGD("Graph[%s] Op[%s]: check relations for %s tensor %u unsuccess.", graph_name.c_str(), node_name.c_str(),
               STR_INPUT_LOWERCASE.c_str(), 0);
       continue;
     }

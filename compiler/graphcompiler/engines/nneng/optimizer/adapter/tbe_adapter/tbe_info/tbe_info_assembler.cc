@@ -109,7 +109,7 @@ void SetCDimReshapeValue(ge::GeTensorDesc &tensor_desc, te::TbeOpTensor &tensor)
   (void)ge::AttrUtils::GetInt(tensor_desc, fe::ATTR_NAME_RESHAPE_CXVALUE, c_dim);
   if (c_dim == -1) {
     c_dim = GetAxisValueByName('C', tensor_desc);
-    FE_LOGD("cdim = -1 not come from reshape and cdim value %lld exist for 5hd or 4d.", c_dim);
+    FE_LOGD("Cdim = -1 not come from reshape and cdim value %lld exist for 5hd or 4d.", c_dim);
   }
   tensor.SetCAxisValue(c_dim);
   return;
@@ -507,7 +507,7 @@ void TbeInfoAssembler::GetOpInputL1Attr(const ge::OpDescPtr &op_desc, std::vecto
                                         std::vector<int64_t> &op_input_l1_addr,
                                         std::vector<int64_t> &op_input_l1_valid_size) const {
   if (!ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OP_INPUT_L1_FLAG, op_input_l1_flag)) {
-    FE_LOGD("Fail to get attribute op_input_l1_flag of op[%s, %s].", op_desc->GetName().c_str(),
+    FE_LOGD("Get attribute op_input_l1_flag of op[%s, %s] unsuccess.", op_desc->GetName().c_str(),
             op_desc->GetType().c_str());
     return;
   }
@@ -518,12 +518,12 @@ void TbeInfoAssembler::GetOpInputL1Attr(const ge::OpDescPtr &op_desc, std::vecto
   }
   if (is_l1_flag) {
     if (!ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OP_INPUT_L1_ADDR, op_input_l1_addr)) {
-      FE_LOGD("Fail to get attribute op_input_l1_addr of op[%s, %s].", op_desc->GetName().c_str(),
+      FE_LOGD("Get attribute op_input_l1_addr of op[%s, %s] unsuccess.", op_desc->GetName().c_str(),
               op_desc->GetType().c_str());
       return;
     }
     if (!ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OP_INPUT_L1_VALID_SIZE, op_input_l1_valid_size)) {
-      FE_LOGD("Fail to get attr op_input_l1_valid_size of op[%s, %s].", op_desc->GetName().c_str(),
+      FE_LOGD("Get attr op_input_l1_valid_size of op[%s, %s] unsuccess.", op_desc->GetName().c_str(),
               op_desc->GetType().c_str());
       return;
     }
@@ -613,7 +613,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
                           op_desc->GetName().c_str(), op_desc->GetType().c_str());
           return FAILED;
         }
-        FE_LOGD("get attr fusion userinfo, info size %zu, input size %zu.", memery_type_vec_size, input_size);
+        FE_LOGD("Get attr fusion userinfo size %zu, input size %zu.", memery_type_vec_size, input_size);
         bool add_addr_type = (memery_type_vec_size == input_size && index_in_opdesc < memery_type_vec_size);
         if (add_addr_type) {
           input_tensor.SetAddrType(memery_type_vec[index_in_opdesc]);
@@ -1408,13 +1408,13 @@ Status TbeInfoAssembler::FeedFlagInt64ToTbeOpInfo(const ge::Node *node, te::TbeO
   auto op_desc = node->GetOpDesc();
   bool flag = false;
   if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("[node: %s] is UnKnownShape.", node->GetName().c_str());
+    FE_LOGD("[Node: %s] is UnKnownShape.", node->GetName().c_str());
     op_info.SetFlagUseInt64(true);
   } else {
     (void)JudgeShapeToSetFlag(op_desc, true, op_info, flag);
     (void)JudgeShapeToSetFlag(op_desc, false, op_info, flag);
   }
-  FE_LOGD("[node: %s] AssembleTbeInfo FlagUseInt64: %d.", node->GetName().c_str(), op_info.GetFlagUseInt64());
+  FE_LOGD("[Node: %s] AssembleTbeInfo FlagUseInt64: %d.", node->GetName().c_str(), op_info.GetFlagUseInt64());
   return SUCCESS;
 }
 
@@ -1436,7 +1436,7 @@ void TbeInfoAssembler::SetTbeInfoLimitedRange(const OpKernelInfoPtr &op_kernel_i
           kRangeLimitTypeMap.find(op_kernel_info_ptr->GetRangeLimitType());
   if (it != kRangeLimitTypeMap.cend()) {
     op_info.SetRangeLimitType(it->second);
-    FE_LOGD("[AssembleTbeInfo] Limited range has been set to[%d]", it->second);
+    FE_LOGD("[AssembleTbeInfo] Limited range has been set to[%d].", it->second);
   }
 }
 
@@ -1454,7 +1454,7 @@ void TbeInfoAssembler::SetTbeInfoVectorCore(const ge::OpDescPtr op_desc_ptr,
           kVectorCoreTypeMap.find(op_kernel_info_ptr->GetEnableVectorCore());
   if (it != kVectorCoreTypeMap.cend()) {
     op_info.SetVectorCoreType(it->second);
-    FE_LOGD("[AssembleTbeInfo] Vector core type has been set to[%d]", it->second);
+    FE_LOGD("[AssembleTbeInfo] Vector core type has been set to[%d].", it->second);
   }
 }
 
@@ -1493,7 +1493,7 @@ void TbeInfoAssembler::SetOpImplMode(const std::string &engine_name, const ge::O
   std::string op_impl_mode;
   if (!Configuration::Instance(engine_name)
       .GetOpImplMode(op_desc_ptr->GetName(), op_desc_ptr->GetType(), op_impl_mode)) {
-    FE_LOGD("Op[name=%s, type=%s] can't get op_impl_mode from config", op_desc_ptr->GetName().c_str(),
+    FE_LOGD("Op[name=%s, type=%s] can't get op_impl_mode from config.", op_desc_ptr->GetName().c_str(),
             op_desc_ptr->GetType().c_str());
     return;
   }
@@ -1514,7 +1514,7 @@ void TbeInfoAssembler::SetSingleOpScene(const ge::Node *node, te::TbeOpInfo &op_
     return;
   }
   bool is_single_op_scene = IsSingleOpGraphWithCache(*owner_graph);
-  FE_LOGD("Node[%s] single op flag is %d", node->GetName().c_str(), is_single_op_scene);
+  FE_LOGD("Node[%s] single op flag is %d.", node->GetName().c_str(), is_single_op_scene);
   op_info.SetSingleOpSceneFlag(is_single_op_scene);
 
   // graph fusion pass will add node to graph, get SingleOpScene from root graph
@@ -1530,7 +1530,7 @@ void TbeInfoAssembler::SetSingleOpScene(const ge::Node *node, te::TbeOpInfo &op_
   }
   bool is_origin_single_op_scene = false;
   ge::AttrUtils::GetBool(root_graph, ge::ATTR_SINGLE_OP_SCENE, is_origin_single_op_scene);
-  FE_LOGD("Node[%s] graph single op flag is %d", node->GetName().c_str(), is_origin_single_op_scene);
+  FE_LOGD("Node[%s] graph single op flag is %d.", node->GetName().c_str(), is_origin_single_op_scene);
   op_info.SetOriSingleOpSceneFlag(is_origin_single_op_scene);
 }
 
@@ -1550,7 +1550,7 @@ void TbeInfoAssembler::SetOpStorePattern(const OpKernelInfoPtr &op_kernel_info_p
     FE_LOGW("[AssembleTbeInfo] Fail to set op pattern");
   } else {
     const std::string &pattern_str = iter->second;
-    FE_LOGD("[AssembleTbeInfo] Succeed to set op pattern[%s]", pattern_str.c_str());
+    FE_LOGD("[AssembleTbeInfo] Succeed to set op pattern[%s].", pattern_str.c_str());
     op_info.SetOpStorePattern(pattern_str);
   }
 }
@@ -1663,21 +1663,21 @@ void TbeInfoAssembler::SetOutputInplaceAttr(ge::OpDescPtr &op_desc, const OpKern
       PrintOutputInplace(op_desc, real_output_inplace);
     }
   } else {
-    FE_LOGD("Op[%s, %s] without outputInplaceAbility", op_desc->GetTypePtr(), op_desc->GetNamePtr());
+    FE_LOGD("Op[%s, %s] without outputInplaceAbility.", op_desc->GetTypePtr(), op_desc->GetNamePtr());
   }
 }
 
 void TbeInfoAssembler::SetInplaceAttr(const ge::OpDescPtr &op_desc, const IndexNameMap &input_map,
                                       const IndexNameMap &output_map) const {
   if (op_desc->HasAttr(kReusedParam) || op_desc->HasAttr(kRelationReusedParam)) {
-    FE_LOGD("Node [%s, %s] already has the param_reused attr", op_desc->GetName().c_str(), op_desc->GetType().c_str());
+    FE_LOGD("Node [%s, %s] already has the param_reused attr.", op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return;
   }
   std::shared_ptr<std::map<int32_t, int32_t>> relation_map_ptr = nullptr;
   FE_MAKE_SHARED((relation_map_ptr = std::make_shared<std::map<int32_t, int32_t>>()), return);
   for (const auto &out : output_map) {
     for (const auto &in : input_map) {
-      FE_LOGD("Node [%s, %s] SetInplaceAttr out:%s-%u, input:%s-%u", op_desc->GetName().c_str(),
+      FE_LOGD("Node [%s, %s] SetInplaceAttr out:%s-%u, input:%s-%u.", op_desc->GetName().c_str(),
               op_desc->GetType().c_str(), out.second.c_str(), out.first, in.second.c_str(), in.first);
       if (out.second == in.second) {
         relation_map_ptr->emplace(std::make_pair(out.first, in.first));
@@ -1950,16 +1950,16 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   GetL2ToOpStructFromJson(op, l2_info);
 
   if (l1_info != nullptr) {
-    FE_LOGD("get attr l1 userinfo, op name = %s, op type = %s, op_l1_space = %ld.", op->GetName().c_str(),
+    FE_LOGD("Get attr l1 userinfo, op name = %s, op type = %s, op_l1_space = %ld.", op->GetName().c_str(),
             op->GetType().c_str(), l1_info->op_l1_space);
     if (!l1_info->op_l1_fusion_type.empty()) {
-      FE_LOGD("opL1fusionType = %ld.", l1_info->op_l1_fusion_type[0]);
+      FE_LOGD("OpL1fusionType = %ld.", l1_info->op_l1_fusion_type[0]);
     }
     tbe_op_info.SetL1Space(l1_info->op_l1_space);
     DumpL1Attr(node);
     DumpOpInfo(tbe_op_info);
   } else {
-    FE_LOGD("l1Info is null_ptr, op name = %s, op type = %s.", op->GetName().c_str(), op->GetType().c_str());
+    FE_LOGD("L1Info is null_ptr, op name = %s, op type = %s.", op->GetName().c_str(), op->GetType().c_str());
   }
   if (l2_info != nullptr) {
     DumpL2Attr(node);
@@ -1970,7 +1970,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   return SUCCESS;
 }
 
-Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) {
+Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &tbe_op_info) const {
   // set op_info
   tbe_op_info.SetOpFileName("asc_codegen_compile");
   tbe_op_info.SetOpFuncName("asc_codegen_compile");

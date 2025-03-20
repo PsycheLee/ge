@@ -1221,4 +1221,14 @@ TEST_F(FFTSAicoreNodeConverterUT, SinkBinForFFTSAtomicTest) {
   auto ret = SinkFFTSAtomicBin(add_node);
   ASSERT_NE(ret, nullptr);
 }
+
+TEST_F(FFTSAicoreNodeConverterUT, LoweringGraphPostProcTest) {
+  const LowerResult *graph_result = nullptr;
+  std::vector<bg::ValueHolderPtr> task_ret;
+  task_ret.resize(static_cast<size_t>(TaskProcKey::kNUM) - 1);
+  const std::vector<bg::ValueHolderPtr> free_vec;
+  const std::vector<bg::ValueHolderPtr> alloc_vec;
+  ge::Status result = LoweringGraphPostProc(graph_result, task_ret, free_vec, alloc_vec);
+  EXPECT_EQ(ge::FAILED, result);
+}
 }  // namespace gert

@@ -224,7 +224,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerStaticGeModel) {
 
   std::map<std::string, size_t> expect_init_graph_nodes{{"AllocLaunchArg", 1},
                                                         {"CalcTensorSizeFromStorage", 2},
-                                                        {"Const", 31},
+                                                        {"Const", 32},
                                                         {"ConstData", 3},
                                                         {"Data", 4},
                                                         {"FindInferShapeFunc", 1},
@@ -252,7 +252,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerStaticGeModel) {
                                                         {"FreeBatchHbm", 1},
                                                         {"FreeMemory", 4},
                                                         {"FreeTensorMemory", 1},
-                                                        {"InnerData", 26}, // LoweringStaticAicoreNode, args直连增加了InnerData
+                                                        {"InnerData", 27}, // LoweringStaticAicoreNode, args直连增加了InnerData
                                                         {"SplitRtStreams", 1},
                                                         {"LaunchKernelWithFlag", 1},
                                                         {"CopyFlowLaunch", 1},

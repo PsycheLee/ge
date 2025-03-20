@@ -71,6 +71,7 @@ Status DepthwiseInsertTransDataFusionPass::Fusion(ge::ComputeGraph &graph, Mappi
     return NOT_CHANGED;
   }
   ge::OpDescPtr trans_desc = trans_node->GetOpDesc();
+  FE_CHECK_NOTNULL(trans_desc->GetInputDescPtr(0));
   ge::Format src_format = static_cast<ge::Format>(ge::GetPrimaryFormat(trans_desc->GetInputDescPtr(0)->GetFormat()));
   ge::OpDescPtr new_trans_desc = ge::AttrUtils::CopyOpDesc(trans_desc);
   static atomic<uint64_t> name_id(0);
@@ -91,6 +92,7 @@ Status DepthwiseInsertTransDataFusionPass::Fusion(ge::ComputeGraph &graph, Mappi
   FE_CHECK_NOTNULL(trans_desc->MutableOutputDesc(0));
   trans_desc->MutableOutputDesc(0)->SetFormat(ge::FORMAT_HWCN);
   trans_desc->MutableOutputDesc(0)->SetShape(new_shape);
+  FE_CHECK_NOTNULL(new_trans_desc->MutableInputDesc(0));
   new_trans_desc->MutableInputDesc(0)->SetFormat(ge::FORMAT_HWCN);
   new_trans_desc->MutableInputDesc(0)->SetShape(new_shape);
 

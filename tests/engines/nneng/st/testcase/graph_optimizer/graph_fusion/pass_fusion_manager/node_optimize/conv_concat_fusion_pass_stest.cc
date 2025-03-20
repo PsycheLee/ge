@@ -963,4 +963,31 @@ TEST_F(STEST_conv_concat_fusion_pass,
 
   CheckGraph2(graph);
 }
+
+TEST_F(STEST_conv_concat_fusion_pass, test_match_for_no_dequuant) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
+  OpDescPtr aaa = std::make_shared<OpDesc>("concat", "aaa");
+  ge::GeShape shape1({NCHW_DIM_N, 16, NCHW_DIM_H, NCHW_DIM_W});
+  GeTensorDesc out_desc1(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT);
+  out_desc1.SetOriginFormat(ge::FORMAT_NCHW);
+  out_desc1.SetOriginDataType(ge::DT_FLOAT);
+  out_desc1.SetOriginShape(shape1);
+
+  GeTensorDesc out_desc2(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT);
+  out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
+  out_desc2.SetOriginDataType(ge::DT_FLOAT);
+  out_desc2.SetOriginShape(shape1);
+  aaa->AddOutputDesc(out_desc2);
+
+  conv1->AddInputDesc(out_desc1);
+
+  NodePtr conv1_node = graph->AddNode(conv1);
+  NodePtr aaa_node = graph->AddNode(aaa);
+  ge::GraphUtils::AddEdge(aaa_node->GetOutDataAnchor(0), conv1_node->GetInDataAnchor(0));
+
+  ConvConcatFusionPass pass;
+  std::vector<ge::NodePtr> mish_nodes_vec;
+  pass.MatchForDequant(conv1_node, mish_nodes_vec);
+}
 }  // namespace fe

@@ -86,7 +86,7 @@ Status DSAManualTaskBuilder::FillDsaContextDef(const ge::Node &node, const DSAFl
             static_cast<uint32_t>(dsa_flags.seed_type), static_cast<uint32_t>(dsa_flags.rand_count_type),
             dsa_flags.CalAddrOrValueFlag());
   uint32_t data_type = 0;
-  FFTS_CHECK(GetDataType(node, data_type) != SUCCESS, FFTS_LOGD("GetDataType failed"), return FAILED);
+  FFTS_CHECK(GetDataType(node, data_type) != SUCCESS, FFTS_LOGD("GetDataType unsuccess"), return FAILED);
   dsa_ctx_def->set_data_type(data_type);
   dsa_ctx_def->set_alg_type(dsa_philox_type_);
   FFTS_LOGD("Data_type:%u.", data_type);
@@ -107,16 +107,16 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
   }
   DSAFlags dsa_flags;
   if (GetDsaValueOrAddrFlags(node, dsa_flags) != SUCCESS) {
-    FFTS_LOGD("GetDsaValueOrAddrFlags failed");
+    FFTS_LOGD("GetDsaValueOrAddrFlags unsuccess");
     return FAILED;
   }
   if (FillDsaContextDef(node, dsa_flags, dsa_ctx_def) != SUCCESS) {
-    FFTS_LOGD("Fill dsa context def failed");
+    FFTS_LOGD("Fill dsa context def unsuccess");
     return FAILED;
   }
 
   DsaWorkspace workspace;
-  FFTS_CHECK(GetWorkspaceInfo(node, workspace, contextptr) != SUCCESS, FFTS_LOGD("GetWorkspaceInfo failed"),
+  FFTS_CHECK(GetWorkspaceInfo(node, workspace, contextptr) != SUCCESS, FFTS_LOGD("GetWorkspaceInfo unsuccess"),
              return FAILED);
   auto args_ptr = dsa_ctx_def->mutable_args();
   FFTS_CHECK_NOTNULL(args_ptr);
@@ -124,12 +124,12 @@ Status DSAManualTaskBuilder::FillDsaContextData(const ge::Node &node,
   args_ptr->set_workspace_philox_count_addr(workspace.philox_count_addr);
 
   uint64_t output_addr = 0;
-  FFTS_CHECK(GetOutputAddr(node, output_addr, contextptr) != SUCCESS, FFTS_LOGD("GetOutputAddr failed"),
+  FFTS_CHECK(GetOutputAddr(node, output_addr, contextptr) != SUCCESS, FFTS_LOGD("GetOutputAddr unsuccess"),
              return FAILED);
   args_ptr->set_output_addr(output_addr);
 
   DsaInput input;
-  FFTS_CHECK(GetInputs(node, dsa_flags, input, contextptr) != SUCCESS, FFTS_LOGD("GetInputs failed"),
+  FFTS_CHECK(GetInputs(node, dsa_flags, input, contextptr) != SUCCESS, FFTS_LOGD("GetInputs unsuccess"),
   return FAILED);
   args_ptr->set_random_count_value_or_addr(input.random_count);
   args_ptr->set_input1_value_or_addr(input.input1);

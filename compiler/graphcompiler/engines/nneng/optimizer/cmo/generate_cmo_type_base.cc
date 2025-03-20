@@ -148,7 +148,7 @@ int64_t GenerateCMOTypeBase::GetWorkSpaceSize(const ge::OpDescPtr &op_desc) cons
 }
 
 bool GenerateCMOTypeBase::CheckAndGetWeightSize(const ge::GeTensorDescPtr &weight, int64_t &tensor_size) const {
-  if (ge::TensorUtils::GetSize(*weight, tensor_size) != ge::GRAPH_SUCCESS) {
+  if (weight != nullptr && ge::TensorUtils::GetSize(*weight, tensor_size) != ge::GRAPH_SUCCESS) {
     return false;
   }
   return (kPrefetchMin <= tensor_size && tensor_size < kPrefetchMax);

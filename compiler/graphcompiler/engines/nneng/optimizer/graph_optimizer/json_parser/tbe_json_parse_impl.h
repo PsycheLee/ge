@@ -60,6 +60,17 @@ struct TilingWithRatio {
   std::vector<int64_t> v_ratio_vec;
 };
 
+struct OpTilingInfo {
+  int tiling_key = 0;
+  int tiling_cond = 0;
+  int schedule_mode = 0;
+  int local_memory_size = 0;
+  int block_dim = 0;
+  bool clear_atomic = false;
+  std::string tiling_data_str;
+  std::vector<int64_t> tvm_workspace_sizes;
+};
+
 // attr
 constexpr char kKeyBlockDim[] = "blockDim";
 constexpr char kKeyBatchBindOnly[] = "batchBindOnly";
@@ -98,7 +109,9 @@ constexpr char kMetaData[] = "metaData";
 constexpr char kKernelBinId[] = "kernelBinId";
 constexpr char kBinFile[] = "BinFile";
 constexpr char kHeadFilePath[] = "HeadFilePath";
+constexpr char kRunInfo[] = "runInfo";
 constexpr int32_t kMaxBlockDim = 65535;
+constexpr size_t kNumTwo = 2;
 
 constexpr char kKeyDfxOption[] = "dfxOption";
 
@@ -239,6 +252,8 @@ class TbeJsonFileParseImpl {
   ge::OpKernelBinPtr GetOpKernelBinPtr() const;
 
   const std::string& GetTvmDirPath() const;
+
+  Status ParseRunInfo(OpTilingInfo &run_info, bool &has_run_info) const;
 
  private:
   nlohmann::json json_handle_;

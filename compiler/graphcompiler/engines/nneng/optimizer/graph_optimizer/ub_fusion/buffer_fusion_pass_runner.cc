@@ -774,7 +774,7 @@ bool BufferFusionPassRunner::SkipNodeBeforeMatch(const ge::NodePtr &node, size_t
     return true;
   }
   if (!get_output_result) {
-    FE_LOGD("fail to get output desc for %s. skip it.", op_desc->desc_name.c_str());
+    FE_LOGD("Get output desc for %s unsuccess. skip it.", op_desc->desc_name.c_str());
     return true;
   }
   if (!op_desc->ignore_output_num && curr_node_num > 1 &&
@@ -885,7 +885,7 @@ void BufferFusionPassRunner::BreathFirstMatch(MatchInfo &m_info,
       for (uint32_t i = 0; i < m_info.saved_count; i++) {
         auto save_op_desc = m_info.saved_m_st.back().queue_descs;
         m_info.saved_m_st.pop_back();
-        FE_LOGD("remove last queue {%s} for failed match.",
+        FE_LOGD("remove last queue {%s} for unsuccess match.",
                 AssmbleDescNames(save_op_desc).c_str());
       }
 
@@ -975,7 +975,7 @@ Status BufferFusionPassRunner::MatchFusionPattern(MatchInfo &m_info, BufferFusio
        * Because in function MatchFollowingNodes, we have marked
        * nodes which may lead to cycle, we just revert the matching
        * result to */
-      FE_LOGD("An actual cycle or error is found, need to track back to last node. Temp cycle vec: %s.",
+      FE_LOGD("An actual cycle is found, need to track back to last node. Temp cycle vec: %s.",
               StringUtils::IntegerVecToString(m_info.longest_m_rs.cycle_pos).c_str());
       continue;
     } else {
@@ -1076,7 +1076,7 @@ Status BufferFusionPassRunner::MatchEachPattern(const ge::ComputeGraph &graph, B
 
     std::string reason_not_support;
     if (!graph.IsSupportFuse(fusion_nodes, reason_not_support)) {
-      FE_LOGD("IsSupportFuse failed, reason is [%s].", reason_not_support.c_str());
+      FE_LOGD("IsSupportFuse unsuccess, reason is [%s].", reason_not_support.c_str());
       continue;
     }
 
@@ -1107,7 +1107,7 @@ bool BufferFusionPassRunner::CheckAttrMatch(BufferFusionMapping &mapping) const 
     if (stream_label.empty()) {
       stream_label = stream_label_tmp;
     } else if (!stream_label.empty() && stream_label != stream_label_tmp) {
-      FE_LOGD("_stream_label not equal, pattern matching failed.");
+      FE_LOGD("_stream_label not equal, pattern matching unsuccess.");
       return false;
     }
   }

@@ -65,6 +65,7 @@ target_link_libraries(aicpu_engine_common PRIVATE
     runtime_headers
     cce_headers
     datagw_headers
+    mmpa_headers
     c_sec
     slog
     error_manager
@@ -74,6 +75,7 @@ target_link_libraries(aicpu_engine_common PRIVATE
     platform
     ascend_protobuf
     aicore_utils
+    mmpa
     json
     -lrt
     -ldl

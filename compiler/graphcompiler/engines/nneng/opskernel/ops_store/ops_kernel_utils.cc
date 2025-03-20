@@ -41,7 +41,7 @@ Status ReadJsonObject(const std::string &file, nlohmann::json &json_obj) {
     ifs >> json_obj;
     ifs.close();
   } catch (const std::exception &er) {
-    FE_LOGW("Fail to convert file[%s] to Json. current Error message is %s.", real_path.c_str(), er.what());
+    FE_LOGW("Fail to convert file[%s] to Json. current message is %s.", real_path.c_str(), er.what());
     ifs.close();
     ErrorMessageDetail error_msg(EM_READ_FILE_FAILED, {file, er.what()});
     ReportErrorMessage(error_msg);
@@ -120,7 +120,7 @@ bool CheckInputSubStr(const std::string& op_desc_input_name, const std::string& 
         /* In other cases, we consider this input name of op_desc is illegal.
          * Digits should only appears at the end of name
          * as index. */
-        FE_LOGW("Illegal input name [%s] in Opdesc during comparison with inputname [%s].",
+        FE_LOGW("Illegal input name [%s] in opdesc during comparison with inputname [%s].",
                 op_desc_input_name.c_str(), info_input_name.c_str());
         return false;
       }

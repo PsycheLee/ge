@@ -67,7 +67,7 @@ Status ConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &node
   bool sw_dtype_qualified = IsSwDataTypeQualified(node_ptr);
   if (op_kernel_info_ptr != nullptr && sw_dtype_qualified &&
       InsertStrideWrite(graph, node_ptr, stride_write_op_desc_ptr_vec) != SUCCESS) {
-    FE_LOGD("Node[%s]: insert stride write nodes failed, return failed.", node_name.c_str());
+    FE_LOGD("Node[%s]: insert stride write nodes unsuccess.", node_name.c_str());
     return FAILED;
   }
   // if have quant after concat, move quant before concat
@@ -268,7 +268,7 @@ Status ConvConcatFusionPass::InsertStrideWrite(ge::ComputeGraph &graph, const ge
     stride = node_ptr->GetOpDesc()->MutableOutputDesc(0)->MutableShape().GetDims()[1];
     (void)ge::AttrUtils::SetInt(stride_write_op_desc_ptr, STRIDE_ATTR_STRIDE, stride);
   }
-  FE_LOGD("Node[%s]: set the attribute of StrideWrite, the stride is [%ld]", node_name.c_str(), stride);
+  FE_LOGD("Node[%s]: set the attribute of StrideWrite, the stride is [%ld].", node_name.c_str(), stride);
   return SUCCESS;
 }
 
@@ -299,7 +299,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
                                                  ge::NodePtr quant_node) {
   // create new quant op and add to graph
   FE_CHECK(quant_node == nullptr || quant_node->GetOpDesc()== nullptr,
-    FE_LOGD("Get quant op desc failed."), return FAILED);
+    FE_LOGD("Get quant op desc unsuccess."), return FAILED);
   ge::DataType quant_data_type = quant_node->GetOpDesc()->GetOutputDesc(0).GetDataType();
   for (size_t i = 0; i < concat_node->GetAllInDataAnchors().size(); ++i) {
     auto in_anchor = concat_node->GetInDataAnchor(i);
@@ -344,7 +344,7 @@ Status ConvConcatFusionPass::DoQuantFusionByNode(ge::ComputeGraph &graph, ge::No
   }
 
   for (const ge::NodePtr &peer_quant_node : quant_nodes) {
-    FE_LOGD("RemoveNode [%s, %s]", peer_quant_node->GetNamePtr(), peer_quant_node->GetTypePtr());
+    FE_LOGD("RemoveNode [%s, %s].", peer_quant_node->GetNamePtr(), peer_quant_node->GetTypePtr());
     if (graph.RemoveNode(peer_quant_node)) {
       REPORT_FE_ERROR("[GraphOpt][ConvConcatFus][DoQuantFus] remove node %s failed.",
                       peer_quant_node->GetName().c_str());
@@ -390,7 +390,7 @@ Status ConvConcatFusionPass::MatchPattern(const ge::NodePtr &node_ptr, std::vect
   string node_name = node_ptr->GetName().c_str();
   // 1. check the concat node
   if (!concat_optimize_checker.Check(node_ptr)) {
-    FE_LOGD("Node[%s]: check the concat node failed.", node_name.c_str());
+    FE_LOGD("Node[%s]: check the concat node unsuccess.", node_name.c_str());
     return FAILED;
   };
   // 2. check the graph, dequant or not
@@ -429,7 +429,7 @@ Status ConvConcatFusionPass::MatchForNoDequuant(const ge::NodePtr &node_ptr, std
   FE_CHECK_NOTNULL(pre_node_ptr0);
   ConvConcatFusionPattern match_pattern = GetMatchPattern(pre_node_ptr0);
   if (match_pattern == UN_SUPPORTED) {
-    FE_LOGD("Node[%s]: check the no-dequant graph failed.", node_ptr->GetName().c_str());
+    FE_LOGD("Node[%s]: check the no-dequant graph unsuccess.", node_ptr->GetName().c_str());
     return FAILED;
   }
   if (match_pattern == PATTERN_CONV2D_MISH_CONCAT) {
@@ -458,7 +458,7 @@ Status ConvConcatFusionPass::MatchForNoDequuant(const ge::NodePtr &node_ptr, std
         match_pattern == PATTERN_CONV2D_MISH_CONCAT && pre_node_match_pattern != PATTERN_CONV2D_MISH_CONCAT;
     bool fail_flag = fail_pattern1 || fail_pattern2 || fail_pattern3 || fail_pattern4 || fail_pattern5 || fail_pattern6;
     if (fail_flag) {
-      FE_LOGD("Node[%s]: check the no-dequant graph failed.", node_ptr->GetName().c_str());
+      FE_LOGD("Node[%s]: check the no-dequant graph unsuccess.", node_ptr->GetName().c_str());
       return FAILED;
     }
     if (match_pattern == PATTERN_CONV2D_MISH_CONCAT) {
@@ -481,7 +481,7 @@ Status ConvConcatFusionPass::MatchForDequant(const ge::NodePtr &node_ptr,
     FE_CHECK_NOTNULL(pre_node_ptr);
     ConvConcatFusionPattern pattern = GetMatchPattern(pre_node_ptr);
     if (pattern == UN_SUPPORTED) {
-      FE_LOGD("Node[%s]: check the dequant graph failed.", node_ptr->GetName().c_str());
+      FE_LOGD("Node[%s]: check the dequant graph unsuccess.", node_ptr->GetName().c_str());
       return FAILED;
     }
     if (pre_node_ptr->GetType() == MISH) {

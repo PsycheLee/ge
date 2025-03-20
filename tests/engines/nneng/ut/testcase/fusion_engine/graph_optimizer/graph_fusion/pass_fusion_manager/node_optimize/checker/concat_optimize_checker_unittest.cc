@@ -7,10 +7,11 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#define protected public
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#define private public
+#define protected public
 #include "common/fe_utils.h"
 #include "pass_manager.h"
 #include "common/util/op_info_util.h"
@@ -20,7 +21,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/conv_concat_fusion_pass.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/checker/node_optimize_checker_base.h"
-
+#include "graph_optimizer/graph_fusion/fusion_pass_manager/builtin_pass/node_optimize/checker/concat_optimize_checker.h"
 #undef protected
 #undef private
 
@@ -241,5 +242,30 @@ TEST_F(UTEST_concat_optimize_checker, is_dimc_test){
   NodeOptimizeCheckerBase nodeoptimizecheckerbase;
   bool ret = nodeoptimizecheckerbase.IsDimC(node_ptr, dim_attr, is_input);
   EXPECT_EQ(ret, false);
+}
+
+TEST_F(UTEST_concat_optimize_checker, test_is_dim_c_asigned){
+  string dim_attr = "test";
+  bool is_input = true;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr op1 = std::make_shared<OpDesc>("test", "test");
+  vector<int64_t> dim_input({4, 33, 12, 16, 64});
+  GeShape shape(dim_input);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_ND);
+  tensor_desc.SetOriginShape(shape);
+  tensor_desc.SetFormat(FORMAT_ND);
+  tensor_desc.SetDataType(DT_FLOAT);
+  op1->AddInputDesc("x", tensor_desc);
+  op1->AddInputDesc("x1", tensor_desc);
+  op1->AddOutputDesc("y", tensor_desc);
+  ge::NodePtr node_ptr = graph->AddNode(op1);
+  int dim_attr_value_0 = 13;
+  ge::AttrUtils::SetInt(op1, dim_attr, dim_attr_value_0);
+  ConcatOptimizeChecker check;
+  check.IsDimCAligned(node_ptr);
+  check.IsDimCAlignedWithQuant(node_ptr);
+  NodeOptimizeCheckerBase nodeoptimizecheckerbase;
+  nodeoptimizecheckerbase.IsDimC(node_ptr, "aaa", true);
 }
 }  // namespace fe

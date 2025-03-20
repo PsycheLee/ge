@@ -276,6 +276,22 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, case_json_bin_mix_one_aic_taskratio_0_success)
   EXPECT_EQ(dyn_mode, kFoldedWithDesc);
 }
 
+TEST_F(UTEST_FE_TBE_JSON_PARSER, case_json_bin_mix_one_aic_taskratio_0_success_autofuse)
+{
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("testdesc", "AscBackend");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  std::string json_file_path;
+  std::string bin_file_path;
+  BuildTeBin20(json_file_path, bin_file_path);
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  std::string dyn_mode;
+  ge::AttrUtils::GetStr(op_desc_ptr, kAttrDynamicParamMode, dyn_mode);
+  EXPECT_EQ(dyn_mode, kFoldedWithDesc);
+}
+
 TEST_F(UTEST_FE_TBE_JSON_PARSER, case_json_bin_mix_optionnal_success)
 {
   OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("TEST_MIX_NODE", "TEST_MIX");
@@ -945,4 +961,175 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mix_aicore_fftsplus_task) {
   Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FftsMode)] = static_cast<int64_t>(FFTS_MODE_FFTS_PLUS);
   json_file_parse.ProcMixCoreType();
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mc2_aicore_task) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("MoeDistributeDispatch", "MoeDistributeDispatch");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  ge::AttrUtils::SetStr(op_desc_ptr, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  string soc = PlatformUtils::Instance().short_soc_version_;
+  PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kTypeFFTSPlus, false);
+  json_file_parse.ProcMixCoreType();
+  PlatformUtils::Instance().short_soc_version_ = soc;
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_suc) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_suc1) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info1.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info2.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail2) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info3.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail3) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info4.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail4) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info5.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail5) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info6.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail6) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info7.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail7) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info8.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail8) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info9.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail9) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info10.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail10) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info11.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseAndSetTilingInfo();
+  EXPECT_EQ(ret, fe::FAILED);
 }

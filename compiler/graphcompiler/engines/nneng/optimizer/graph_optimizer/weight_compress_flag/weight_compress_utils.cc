@@ -29,7 +29,7 @@ bool ReadWeightConfig() {
   OptionalInfo opti_compilation_info;
   if (PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(platform_info, opti_compilation_info) !=
       SUCCESS) {
-    FE_LOGD("ReadWeightConfig Fail to get platform info by current soc version.");
+    FE_LOGD("ReadWeightConfig get platform info by current soc version unsuccess.");
     return false;
   }
   FE_LOGD("ReadWeightConfig platform sparsity flag = %u.", platform_info.ai_core_spec.sparsity);

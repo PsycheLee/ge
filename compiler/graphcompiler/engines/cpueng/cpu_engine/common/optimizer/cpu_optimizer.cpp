@@ -321,7 +321,8 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
   AICPUE_LOGD("cust_user_name = %s.", cust_user_name.c_str());
 
   std::string cust_kernel_so_real_path;
-  const char *path_env = std::getenv("ASCEND_OPP_PATH");
+  const char *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   if (path_env != nullptr) {
     std::string path = path_env;
     if (path[path.size() - 1] != '/') {
@@ -352,7 +353,8 @@ const string CpuOptimizer::GetCustKernelSoPath(const std::string op_type) const 
 
 const std::string CpuOptimizer::GetCpuKernelSoPath() const {
   std::string cpu_kernel_so_real_path;
-  const char *path_env = std::getenv(kAscendAicpuPathEnvName);
+  const char* path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_AICPU_PATH, path_env);
   if (path_env != nullptr) {
     std::string path = std::string(path_env);
     std::string cpu_path;

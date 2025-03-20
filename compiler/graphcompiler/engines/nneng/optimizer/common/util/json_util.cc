@@ -25,11 +25,11 @@ const uint32_t kFlockRecursiveCntMax = 6000; // 1mins 6000*10 milliseconds
 
 std::string RealPath(const std::string &path) {
   if (path.empty()) {
-    FE_LOGI("path string is nullptr.");
+    FE_LOGI("Path string is nullptr.");
     return "";
   }
   if (path.size() >= PATH_MAX) {
-    FE_LOGI("file path %s is too long!", path.c_str());
+    FE_LOGI("File path %s is too long!", path.c_str());
     return "";
   }
 
@@ -85,7 +85,7 @@ void LogOpenFileErrMsg(const std::string &file)
 Status ReadJsonFile(const std::string &file, nlohmann::json &json_obj) {
   std::string path = RealPath(file);
   if (path.empty()) {
-    FE_LOGW("File path [%s] does not exist", file.c_str());
+    FE_LOGW("File path [%s] does not exist.", file.c_str());
     return FAILED;
   }
   std::ifstream if_stream(path);
@@ -111,7 +111,7 @@ Status ReadJsonFile(const std::string &file, nlohmann::json &json_obj) {
 Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj) {
   std::string path = RealPath(file);
   if (path.empty()) {
-    FE_LOGW("File path [%s] is not valid", file.c_str());
+    FE_LOGW("File path [%s] is not valid.", file.c_str());
 
     LogOpenFileErrMsg(file);
     return FAILED;
@@ -148,7 +148,7 @@ Status ReadJsonFileByLock(const std::string &file, nlohmann::json &json_obj) {
     FE_LOGD("Release lock file(%s).", file.c_str());
     if_stream.close();
   } catch (const std::exception &e) {
-    FE_LOGW("Fail to convert file[%s] to Json. Error message is %s.", path.c_str(), e.what());
+    FE_LOGW("Fail to convert file[%s] to Json. Message is %s.", path.c_str(), e.what());
     if_stream.close();
 
     LogOpenFileErrMsg(file);

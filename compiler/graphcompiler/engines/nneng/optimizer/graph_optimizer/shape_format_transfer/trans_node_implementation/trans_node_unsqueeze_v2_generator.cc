@@ -132,19 +132,19 @@ Status TransNodeUnsqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph
   if (op_desc_ptr->AddInputDesc(UNSQUEEZE_V2_INPUT_NAME, ge::GeTensorDesc(trans_info_ptr_->src_out_shape, input_format,
                                                                           trans_info_ptr_->src_out_data_type)) !=
       SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add input desc fail.");
+    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add input desc unsuccess.");
     return FAILED;
   }
 
   auto output_format = static_cast<ge::Format>(ge::GetFormatFromSub(primary_format, sub_format));
   if (op_desc_ptr->AddOutputDesc(UNSQUEEZE_V2_OUTPUT_NAME, ge::GeTensorDesc(shape, output_format, dtype)) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add output desc fail.");
+    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: add output desc unsuccess.");
     return FAILED;
   }
 
   /* The output shape of unsqueeze depends on its attr value which name is "axes". */
   if (SetAttr(op_desc_ptr) != SUCCESS) {
-    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: set attr axes failed.");
+    FE_LOGD("CreateReshapeOp: op [UNSQUEEZE_V2]: set attr axes unsuccess.");
     return FAILED;
   }
 
@@ -164,7 +164,7 @@ Status TransNodeUnsqueezeV2Generator::AddOpAndNode(ge::ComputeGraph &fused_graph
   SetNewShapeRange(op_desc_ptr, trans_info_ptr_->src_out_range, dst_in_range);
   SetNodeParallelGroupId(op_desc_ptr, trans_info_ptr_->src_op_desc, trans_info_ptr_->dst_op_desc);
   if (AddEdgesAndFreshTransInfo(fused_graph, op_desc_ptr) != SUCCESS) {
-    FE_LOGD("Add edge failed!");
+    FE_LOGD("Add edge unsuccess!");
     return FAILED;
   }
   return SUCCESS;

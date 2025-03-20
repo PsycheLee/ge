@@ -65,6 +65,8 @@ class TeStubApi {
                                       std::vector<size_t> &lowerLimitedInputIndexs);
 
   virtual bool QueryOpPattern(const std::vector<std::pair<std::string, std::string>>& opPatternVec);
+  virtual OpBuildResCode BuildSuperKernel(const std::vector<ge::Node *> &graphNodes, ge::OpDescPtr opDesc,
+    const uint64_t taskId, const uint64_t graphId);
   std::map<uint64_t, vector<FinComTask>> tasks_;
 };
 

@@ -245,6 +245,12 @@ class OpStoreAdapter {
   virtual bool JudgeBuiltInOppKernelInstalled() const {
     return true;
   }
+
+  virtual Status SuperKernelCompile(const ScopeNodeIdMap &fusion_nodes_map, CompileResultMap &compile_ret_map) {
+    (void)fusion_nodes_map;
+    (void)compile_ret_map;
+    return SUCCESS;
+  }
 };
 using OpStoreAdapterPtr = std::shared_ptr<OpStoreAdapter>;
 }  // namespace fe

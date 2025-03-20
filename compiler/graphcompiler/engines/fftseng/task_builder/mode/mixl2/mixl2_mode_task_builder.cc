@@ -41,7 +41,7 @@ Status Mixl2ModeTaskBuilder::GenFftsPlusContextId(ge::ComputeGraph &sgt_graph,
     contextId++;
     (void)ge::AttrUtils::SetListInt(op_desc, kAtomicCtxIdList, atomic_context_id_list);
   }
-  FFTS_LOGD("Gen mixl2 task with type:%s, name:%s", op_desc->GetTypePtr(), op_desc->GetNamePtr());
+  FFTS_LOGD("Gen mixl2 task with type:%s, name:%s.", op_desc->GetTypePtr(), op_desc->GetNamePtr());
   (void)ge::AttrUtils::SetInt(op_desc, kContextId, contextId++);
 
   ready_context_num = 1;
@@ -73,7 +73,7 @@ static void GenerateAtomicCtx(const ge::NodePtr node, const std::vector<ge::Node
   ffts_plus_ctx_def->set_uniq_ctx_name(memset_node_desc->GetName() + "_" + fe::MEMSET_OP_TYPE);
 
   domi::FftsPlusAicAivCtxDef *aic_aiv_ctx_def = ffts_plus_ctx_def->mutable_aic_aiv_ctx();
-  FFTS_CHECK(aic_aiv_ctx_def == nullptr, FFTS_LOGW("aic_aiv_ctx_def is nullptr"), return);
+  FFTS_CHECK(aic_aiv_ctx_def == nullptr, FFTS_LOGW("aic_aiv_ctx_def is nullptr."), return);
   std::vector<int64_t> work_spaces = memset_node_desc->GetWorkspace();
   for (auto &work_space : work_spaces) {
     if (work_space != 0) {
@@ -104,7 +104,7 @@ Status Mixl2ModeTaskBuilder::GenSubGraphTaskDef(std::vector<ge::NodePtr> &memset
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
   GenerateAtomicCtx(node, memset_nodes, ffts_plus_task_def);
 
-  FFTS_LOGD("Generate mixl2 node name:%s", node->GetOpDesc()->GetNamePtr());
+  FFTS_LOGD("Generate mixl2 node name:%s.", node->GetOpDesc()->GetNamePtr());
   TaskBuilderType task_builder_type = TaskBuilderType::EN_TASK_TYPE_MIX_L2_AIC_AIV;
   FFTSPlusTaskBuilderPtr task_builder = GetTaskBuilder(task_builder_type);
   FFTS_CHECK_NOTNULL(task_builder);

@@ -3273,6 +3273,26 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, convert_ext_attr2json) {
   Configuration::Instance(AI_CORE_NAME).env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::DumpGeGraph)] = "";
 }
 
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, convert_ext_attr2json_fail) {
+  Configuration::Instance(AI_CORE_NAME).env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::DumpGeGraph)] = "2";
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr mul = std::make_shared<OpDesc>("mul", "Mul");
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  ge::AttrUtils::SetInt(mul, FE_IMPLY_TYPE, 6);
+  ge::NodePtr mul_node = graph->AddNode(mul);
+  std::unordered_map<std::string, std::vector<std::string>> op_attrs_maps_tmp;
+  op_attrs_maps_tmp.insert({"mul",{"qqqq"}});
+  mul_node->GetOpDesc()->SetExtAttr(ge::ATTR_NAME_ORIGIN_OP_ATTRS_MAP, op_attrs_maps_tmp);
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(ops_kernel_info_store_ptr_, AI_CORE_NAME);
+  PlatformUtils::Instance().soc_version_ = "Ascend310P3";
+  (void)ge::AttrUtils::SetListStr(mul_node->GetOpDesc(), kPassNameAttr, {"mul"});
+  fe_graph_optimizer_ptr->ConvertExtAttr2Json(*graph, false);
+  fe_graph_optimizer_ptr->ConvertJson2ExtAttr(*graph);
+  Configuration::Instance(AI_CORE_NAME).env_str_param_vec_[static_cast<size_t>(ENV_STR_PARAM::DumpGeGraph)] = "";
+}
+
 TEST_F(STEST_fusion_engine_fe_graph_optimizer, fused_sub_graph_success)
 {
   auto graph = std::make_shared<ComputeGraph>("test");
@@ -4132,4 +4152,19 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, compile_level_heavy_prop_test1) {
   ret = fe_graph_optimizer_ptr->HeavyFormatPropagate(*graph, heavy_format_propagator);
   EXPECT_EQ(ret, fe::SUCCESS);
   ge::GetThreadLocalContext().GetOo().working_opt_names_to_value_.clear();
+}
+
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, test_lxfusion_recovery) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  OpDescPtr mul = std::make_shared<OpDesc>("mul", "Mul");
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddInputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  mul->AddOutputDesc(ge::GeTensorDesc(ge::GeShape({4, 4}), ge::FORMAT_ND, ge::DT_DOUBLE));
+  ge::AttrUtils::SetStr(mul, "fusion_op_build_options", "1111111");
+  ge::NodePtr mul_node = graph->AddNode(mul);
+  std::vector<ge::NodePtr> buff_fus_compile_failed_nodes;
+  buff_fus_compile_failed_nodes.emplace_back(mul_node);
+  std::vector<ge::NodePtr> buff_fus_rollback_nodes;
+  std::vector<ge::NodePtr> buff_fus_to_del_nodes;
+  lx_fusion_optimizer_->LxFusionRecovery(*(graph.get()), buff_fus_compile_failed_nodes, buff_fus_rollback_nodes, buff_fus_to_del_nodes);
 }

@@ -109,7 +109,7 @@ Status OpFormatSelectionStrategyFollowPredecessor::Run(FormatDtypeSelectionBasic
             cur_op_desc_type.c_str());
     return SUCCESS;
   } else {
-    FE_LOGD("Op[name=%s,type=%s]: Failed to match predecessor's format.", cur_op_desc_name.c_str(),
+    FE_LOGD("Op[name=%s,type=%s]: match predecessor's format unsuccess.", cur_op_desc_name.c_str(),
             cur_op_desc_type.c_str());
     return match_origin_format_res;
   }

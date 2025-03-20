@@ -367,6 +367,7 @@ static Status SetPrefetchBitmap(const ge::NodePtr &node) {
     uint32_t peer_id = 0;
     auto tensor_desc = op->GetInputDescPtr(i);
     int64_t tensor_size = 0;
+    FFTS_CHECK_NOTNULL(tensor_desc);
     ge::TensorUtils::GetSize(*tensor_desc, tensor_size);
     if (tensor_size < 0) {
       tensor_size = 0;

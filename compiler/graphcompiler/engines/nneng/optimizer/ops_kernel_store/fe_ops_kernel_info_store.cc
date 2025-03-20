@@ -417,7 +417,7 @@ Status FEOpsKernelInfoStore::GetNotSupportedReasonByAttr(const uint64_t &reason,
     if (reason_inter != ID_REASON_MAP.end()) {
       reason_oss << reason_inter->second << " Op information library name is " << ops_store.fe_ops_store_name << ".";
     } else {
-      FE_LOGD("Fail to get unsupported reason in %s.", ops_store.fe_ops_store_name.c_str());
+      FE_LOGD("Get unsupported reason in %s unsuccess.", ops_store.fe_ops_store_name.c_str());
     }
   }
 
@@ -938,7 +938,7 @@ Status FEOpsKernelInfoStore::CompileAndSetKernelNameForMemSet(const vector<ge::N
         FE_LOGD("set node[name:%s,type:%s]'s attribute atomic_kernelname success.", op_desc_ptr->GetNamePtr(),
                 op_desc_ptr->GetTypePtr());
       } else {
-        FE_LOGD("Get node[name:%s,type:%s]'s attribute kernelname failed.", memset_node->GetName().c_str(),
+        FE_LOGD("Get node[name:%s,type:%s]'s attribute kernelname unsuccess.", memset_node->GetName().c_str(),
                 memset_node->GetType().c_str());
       }
 
@@ -1442,7 +1442,7 @@ Status FEOpsKernelInfoStore::UpdateOpImplyPath(const ge::NodePtr &node_ptr, std:
   std::string op_imply_real_path;
   if (GetOpImplyRealPath(op_imply_relative_path, op_impl_type, op_store_real_path, op_imply_real_path, node_ptr) !=
       SUCCESS) {
-    FE_LOGD("Node %s get OpImplyRealPath failed.", op_name.c_str());
+    FE_LOGD("Node %s get OpImplyRealPath unsuccess.", op_name.c_str());
     return FAILED;
   }
 

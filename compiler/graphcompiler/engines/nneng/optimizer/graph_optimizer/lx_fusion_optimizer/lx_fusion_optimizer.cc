@@ -357,7 +357,7 @@ Status LxFusionOptimizer::LxFusionRecovery(ge::ComputeGraph& graph,
   for (const auto &node : buff_fus_compile_failed_nodes) {
     if (node->GetOpDesc()->HasAttr(kFusionOpBuildOptions)) {
       (void)node->GetOpDesc()->DelAttr(kFusionOpBuildOptions);
-      FE_LOGD("Del the fixpipe_fusion attr from failed UB fusion node %s", node->GetName().c_str());
+      FE_LOGD("Del the fixpipe_fusion attr from unsuccess UB fusion node %s", node->GetName().c_str());
     }
   }
   tune::Status ret_pass = tune::SUCCESS;

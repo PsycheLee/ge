@@ -1561,3 +1561,19 @@ TEST_F(FormatDtypeSelectorManagerSTest, coverage_03) {
   const std::string name = "CpuEngine";
   OpStoreAdapterManager::Instance(name);
 }
+
+TEST_F(FormatDtypeSelectorManagerSTest, converage_04) {
+  std::shared_ptr<FormatDtypeSelectorBase> base = std::make_shared<FormatDtypeOpCustomizeSelector>(AI_CORE_NAME);
+  auto op_desc = std::make_shared<OpDesc>("test", "Test");
+  string key = "1";
+  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("test");
+  auto node = graph->AddNode(op_desc);
+  vector<uint32_t> result;
+  EXPECT_EQ(fe::FAILED, base->GetSubFormatFromOpDescByKey(op_desc, key, result));
+  map<string, vector<uint32_t>> sub_format_map;
+  sub_format_map["1"] = {1, 1, 1};
+  op_desc->SetExtAttr("ext_dynamic_sub_format", sub_format_map);
+  EXPECT_EQ(fe::SUCCESS, base->GetSubFormatFromOpDescByKey(op_desc, key, result));
+  key = "2";
+  EXPECT_EQ(fe::FAILED, base->GetSubFormatFromOpDescByKey(op_desc, key, result));
+}
