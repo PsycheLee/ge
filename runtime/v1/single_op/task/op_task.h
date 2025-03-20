@@ -243,7 +243,7 @@ class TbeOpTask : public OpTask {
   }
 
   Status PreProcess(uint64_t &launch_begin_time) override;
-
+  Status ReportProfExtendInfo(const uint64_t end_time, const uint64_t op_name_hash, const int32_t tid) const override;
   void ResetDumperResource() override;
  protected:
   virtual Status DoLaunchKernel(rtStream_t const stream);

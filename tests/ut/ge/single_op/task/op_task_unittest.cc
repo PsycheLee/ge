@@ -20,6 +20,7 @@
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "runtime/subscriber/built_in_subscriber_definitions.h"
 #include "runtime/subscriber/global_profiler.h"
+#include "depends/profiler/src/profiling_test_util.h"
 
 using namespace std;
 using namespace testing;
@@ -617,6 +618,57 @@ TEST_F(UtestOpTask, test_OpTask_ReportProfAdditionalInfo) {
   const uint64_t end_time = MsprofSysCycleTime();
   const uint64_t op_name_hash = MsprofGetHashId(op_desc->GetName().c_str(), op_desc->GetName().length());
   ASSERT_EQ(task.ReportProfAdditionalInfo(end_time, op_name_hash, tid), SUCCESS);
+}
+
+TEST_F(UtestOpTask, test_TbeOpTask_FFTSTASK_ReportProfAdditionalInfo) {
+  thread_local const int32_t tid = mmGetTid();
+  auto graph = make_shared<ComputeGraph>("graph");
+  auto op_desc = make_shared<OpDesc>("Add", "Add");
+  GeTensorDesc desc;
+  op_desc->AddInputDesc(desc);
+  op_desc->AddOutputDesc(desc);
+  auto node = graph->AddNode(op_desc);
+
+  uint32_t task_ratio = 10U;
+  uint32_t block_dim = 16U;
+  ge::AttrUtils::SetBool(op_desc, "_is_fftsplus_task", true);
+  ge::AttrUtils::SetBool(op_desc, "_mix_is_aiv", true);
+  (void)AttrUtils::SetInt(op_desc, "_task_ratio", task_ratio);
+
+  bool has_context_id = false;
+  auto check_func = [&task_ratio, &block_dim, &has_context_id](uint32_t moduleId, uint32_t type, void *data,
+                                                               uint32_t len) -> int32_t {
+    if ((moduleId == 0) && (type == InfoType::kInfo)) {
+      const auto *context_info = reinterpret_cast<MsprofAdditionalInfo *>(data);
+      if (context_info->type == MSPROF_REPORT_NODE_CONTEXT_ID_INFO_TYPE) {
+        const auto context_data = reinterpret_cast<const MsprofContextIdInfo *>(context_info->data);
+        EXPECT_EQ(context_data->ctxIdNum, 1U);
+        EXPECT_EQ(context_data->ctxIds[0], 0U);
+        has_context_id = true;
+      }
+      return 0;
+    }
+
+    if ((moduleId == 0) && (type == InfoType::kCompactInfo)) {
+      const auto &node_basic_info = (reinterpret_cast<MsprofCompactInfo *>(data))->data.nodeBasicInfo;
+      EXPECT_EQ(node_basic_info.taskType, MSPROF_GE_TASK_TYPE_MIX_AIV);
+      EXPECT_EQ(node_basic_info.blockDim, ((block_dim & 0xFFFFU) | (task_ratio << 16U)));
+      return 0;
+    }
+    return 0;
+  };
+  ge::ProfilingTestUtil::Instance().SetProfFunc(check_func);
+
+  TbeOpTask task(node);
+  task.op_desc_ = op_desc;
+  task.block_dim_ = block_dim;
+  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::ProfilingType>({gert::ProfilingType::kDevice}));
+  const uint64_t end_time = MsprofSysCycleTime();
+  const uint64_t op_name_hash = MsprofGetHashId(op_desc->GetName().c_str(), op_desc->GetName().length());
+  ASSERT_EQ(task.ReportProfAdditionalInfo(end_time, op_name_hash, tid), SUCCESS);
+  EXPECT_EQ(has_context_id, true);
+  ge::ProfilingTestUtil::Instance().Clear();
 }
 
 TEST_F(UtestOpTask, test_tbe_get_tasktype) {

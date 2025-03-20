@@ -5076,7 +5076,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   bool is_fftsplus_task = false;
   if ((AttrUtils::GetBool(op_desc, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task &&
        AttrUtils::GetInt(op_desc, kAttrTaskRatio, task_ratio))) {
-    GELOGI("Op %s is mix, kernel type: %d, block dim: %u, task ratio: %u", op_desc->GetName().c_str(),
+    GELOGI("Op %s is fftsplus task, kernel type: %d, block dim: %u, task ratio: %u", op_desc->GetName().c_str(),
            static_cast<uint32_t>(kernel_type), block_dim, task_ratio);
     // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析
     block_dim = ((block_dim & 0xFFFFU) | (task_ratio << 16U));

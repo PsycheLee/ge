@@ -39,6 +39,9 @@ constexpr uint32_t kMask32Bits = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1
 constexpr uint32_t k2BitsMask = 0x00000003U;   // 2  bits, 0000,0011
 
 const std::string kLocalMemorySize = "local_memory_size";
+const std::string kAttrTaskRatio = "_task_ratio";
+const std::string kAttrIsAiv = "_mix_is_aiv";
+const std::string kAttrIsFFTSTask = "_is_fftsplus_task";  // fftsplus task
 
 void FreeHbm(void *const var) {
   if (var != nullptr) {
@@ -222,6 +225,8 @@ Status OpTask::ReportProfAdditionalInfo(const uint64_t end_time, const uint64_t 
   if (!gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kDevice)) {
     return ge::SUCCESS;
   }
+  GE_CHECK_NOTNULL(op_desc_);
+
   MsprofCompactInfo node_basic_info{};
   const uint64_t op_type_hash = MsprofGetHashId(GetOpType().c_str(), GetOpType().length());
   uint32_t task_type = static_cast<uint32_t>(MSPROF_GE_TASK_TYPE_AI_CORE);
@@ -232,8 +237,19 @@ Status OpTask::ReportProfAdditionalInfo(const uint64_t end_time, const uint64_t 
       task_type = static_cast<uint32_t>(iter->second);
     }
   }
-  GE_CHECK_NOTNULL(op_desc_);
-  gert::GlobalProfilingWrapper::BuildNodeBasicInfo(op_desc_, block_dim_, {op_name_hash, op_type_hash},
+
+  uint32_t block_dim = block_dim_;
+  uint32_t task_ratio = 0;
+  bool is_fftsplus_task = false;
+  if ((AttrUtils::GetBool(op_desc_, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task &&
+       AttrUtils::GetInt(op_desc_, kAttrTaskRatio, task_ratio))) {
+    GELOGI("Op %s is fftsplus task, task type: %d, block dim: %u, task ratio: %u", op_desc_->GetName().c_str(),
+           static_cast<uint32_t>(task_type), block_dim, task_ratio);
+    // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析
+    block_dim = ((block_dim & 0xFFFFU) | (task_ratio << 16U));
+  }
+
+  gert::GlobalProfilingWrapper::BuildNodeBasicInfo(op_desc_, block_dim, {op_name_hash, op_type_hash},
                                                    task_type, node_basic_info);
   gert::GlobalProfilingWrapper::BuildCompactInfo(end_time, node_basic_info);
   GE_ASSERT_MSPROF_OK(MsprofReportCompactInfo(static_cast<uint32_t>(true), &node_basic_info,
@@ -244,7 +260,7 @@ Status OpTask::ReportProfAdditionalInfo(const uint64_t end_time, const uint64_t 
   task_desc_info.prof_time = end_time;
   GELOGD("[Cann Profiling] node name is %s, node type is %s, blcokDim is %u, op name hash is %llu, "
          "op type hash is %llu, task type is %u, endtime is %llu, tid is %d",
-         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), block_dim_, op_name_hash, op_type_hash,
+         op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), block_dim, op_name_hash, op_type_hash,
          task_type, end_time, tid);
   GE_ASSERT_TRUE(tid > 0);
   GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportTensorInfo(static_cast<uint32_t>(tid), true, task_desc_info));
@@ -338,6 +354,13 @@ TbeOpTask::~TbeOpTask() noexcept {
 }
 
 const std::string &TbeOpTask::GetTaskType() const {
+  bool is_fftsplus_task = false;
+  if ((AttrUtils::GetBool(op_desc_, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task)) {
+    bool is_mix_aiv = false;
+    (void)AttrUtils::GetBool(op_desc_, kAttrIsAiv, is_mix_aiv);
+    return is_mix_aiv ? kTaskTypeMixAiv : kTaskTypeMixAic;
+  }
+
   std::string cube_vector_core_type = kTaskTypeAicore;
   (void)AttrUtils::GetStr(op_desc_, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, cube_vector_core_type);
   if (cube_vector_core_type == kTaskTypeAiv) {
@@ -738,6 +761,30 @@ void TbeOpTask::GetIoAddr(uintptr_t *&arg_base, size_t &arg_count) {
   if (need_tiling_) {
     --arg_count;  // for tiling arg
   }
+}
+
+Status TbeOpTask::ReportProfExtendInfo(const uint64_t end_time, const uint64_t op_name_hash, const int32_t tid) const {
+  bool is_fftsplus_task = false;
+  (void)AttrUtils::GetBool(op_desc_, kAttrIsFFTSTask, is_fftsplus_task);
+  if (!is_fftsplus_task) {
+    return SUCCESS;
+  }
+  // for mix op, report ctxIdNum = 1, ctxIds[0] = 0
+  GELOGI("[Cann Profiling] node name %s is fftsplus task.", op_desc_->GetName().c_str());
+
+  MsprofAdditionalInfo context_info;
+  context_info.level = MSPROF_REPORT_NODE_LEVEL;
+  context_info.type = MSPROF_REPORT_NODE_CONTEXT_ID_INFO_TYPE;
+  context_info.threadId = static_cast<uint32_t>(tid);
+  context_info.dataLen = static_cast<uint32_t>(sizeof(MsprofContextIdInfo));
+  context_info.timeStamp = end_time;
+  auto context_data = reinterpret_cast<MsprofContextIdInfo *>(context_info.data);
+  context_data->opName = op_name_hash;
+  context_data->ctxIdNum = 1U;
+  context_data->ctxIds[0] = 0U;
+  GE_ASSERT_MSPROF_OK(
+      MsprofReportAdditionalInfo(true, &context_info, static_cast<uint32_t>(sizeof(MsprofAdditionalInfo))));
+  return SUCCESS;
 }
 
 Status AtomicAddrCleanOpTask::UpdateNodeByShape(const std::vector<GeTensorDesc> &input_desc,
