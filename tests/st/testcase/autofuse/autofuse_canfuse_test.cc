@@ -51,9 +51,11 @@ class TestCanfusePass : public testing::Test {
     work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
     setenv("ENABLE_AUTO_FUSE", "1", 1);
-//    dlog_setlevel(0, 0, 0);
-//    setenv("DUMP_GE_GRAPH", "1", 1);
-//    setenv("DUMP_GRAPH_LEVEL", "1", 1);
+    auto ascend_install_path = EnvPath().GetAscendInstallPath();
+    (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env_, MMPA_MAX_PATH);
+    (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env_, MMPA_MAX_PATH);
+    setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+    setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
   }
 
   void TearDown() override {
@@ -65,11 +67,11 @@ class TestCanfusePass : public testing::Test {
     gert::UnLoadDefaultSpaceRegistry();
     unsetenv("ASCEND_WORK_PATH");
     unsetenv("ENABLE_AUTO_FUSE");
-//    dlog_setlevel(0, 3, 0);
-//    unsetenv("DUMP_GE_GRAPH");
-//    unsetenv("DUMP_GRAPH_LEVEL");
+    mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env_, 1);
+    mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env_, 1);
   }
-
+  char old_opp_path_env_[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env_[MMPA_MAX_PATH] = {'\0'};
   std::string work_path;
   GeRunningEnvFaker ge_env;
   std::map<std::string, std::string> graph_options;

@@ -619,6 +619,28 @@ TEST_F(UTEST_fusion_engine_op_judge_new_unittest, set_input_format_succ_format_c
   EXPECT_EQ(g_op->GetOutputDesc(0).GetShape().GetDims(), dim_result);
 }
 
+TEST_F(UTEST_fusion_engine_op_judge_new_unittest, set_input_format_succ_autofuse)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr g_op = std::make_shared<OpDesc>("G1", "AscBackend");
+
+  //add descriptor
+  vector<int64_t> dim({4, 33, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NHWC);
+  tensor_desc.SetFormat(FORMAT_NHWC);
+  tensor_desc.SetDataType(DT_FLOAT);
+  g_op->AddInputDesc("x", tensor_desc);
+  g_op->AddOutputDesc("z", tensor_desc);
+  ge::NodePtr g_node = graph->AddNode(g_op);
+
+  OpImplTypeJudgePtr op_impl_type_judge_ptr = std::make_shared<OpImplTypeJudge>(AI_CORE_NAME, fe_ops_kernel_info_store_ptr_);
+  
+  Status ret1 = op_impl_type_judge_ptr->JudgeInSubGraph(*(graph.get()));
+  ASSERT_EQ(ret1, fe::SUCCESS);
+}
+
 /* Test SetDtypeAndFormatByPrecisionMode on op G without predecessor node
  * After OpFormatDtypeJudge, Op G1 format is FORMAT_NC1HWC0 and Dtype is Fp*/
 TEST_F(UTEST_fusion_engine_op_judge_new_unittest, set_input_format_succ_format_and_dtype_changed)

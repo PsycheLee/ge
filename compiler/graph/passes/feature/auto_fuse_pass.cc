@@ -10,6 +10,7 @@
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/autofuse/autofuser.h"
+#include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "common/checker.h"
 
  namespace ge {
@@ -18,6 +19,8 @@
    GE_ASSERT_SUCCESS(symbolic_shape_inference.Infer(graph));
    Autofuser autofuser{};
    GE_ASSERT_SUCCESS(autofuser.Fuse(graph));
+   GuardCodegen guard_codegen{};
+   GE_ASSERT_SUCCESS(guard_codegen.GuardFuncCodegenAndCompile(graph));
    return SUCCESS;
  }
  
