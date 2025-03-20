@@ -28,7 +28,8 @@ inline KernelInfoPtr AicpuKernelInfo::Instance() {
 bool AicpuKernelInfo::ReadOpInfoFromJsonFile() {
   std::string real_aicpu_ops_file_path;
   std::string path;
-  const char* path_env = getenv("ASCEND_OPP_PATH");
+  const char* path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   std::string env_path;
   if (path_env != nullptr) {
     env_path = std::string(path_env);

@@ -50,7 +50,8 @@ ge::Status TfKernelInfo::Initialize(const std::map<std::string, std::string> &op
 
 bool TfKernelInfo::ReadOpInfoFromJsonFile() {
   std::string real_tf_ops_file_path;
-  const char* path_env = getenv("ASCEND_OPP_PATH");
+  const char* path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   std::string path;
   std::string env_path;
   if (path_env != nullptr) {
@@ -125,7 +126,8 @@ ge::Status TfKernelInfo::CompileOp(ge::NodePtr &node) {
 
 void TfKernelInfo::LoadSupportedOps() {
   std::string supported_ops_json;
-  const char* path_env = getenv("ASCEND_OPP_PATH");
+  const char* path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   std::string path;
   std::string env_path;
   if (path_env != nullptr) {
