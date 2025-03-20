@@ -914,9 +914,46 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   Scheduler scheduler(graph, axes_group, tiling_case);
   scheduler.AlignVectorizedStrides(abs_node);
 
-  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "s1");
+  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()),
+            "(16 * Ceiling((Rational(1 , 16) * s1)))");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[2].Str().get()), "0");
+}
+
+TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
+  ge::AscGraph graph("align_vectorize");
+  auto s0 = ge::Symbol(10);
+  auto s1 = ge::Symbol(10);
+  auto s2 = ge::Symbol(20);
+  auto s3 = ge::Symbol(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, s3};
+  *load.y.strides = {s1 * s2, s2, One, Zero};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  AxisGroup axis_group;
+  axis_group.y_group_ = {0};
+  TilingCase tiling_case;
+  Scheduler scheduler(graph, axis_group, tiling_case);
+
+  auto load_node = graph.FindNode("load_i");
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node), 0);
+  std::vector<Expression> golden_stride = {Symbol(24), One, Zero};
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
 TEST(AutoSchedulerUT, merge_axis_x_y) {

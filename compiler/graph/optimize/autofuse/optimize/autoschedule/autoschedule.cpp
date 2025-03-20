@@ -414,10 +414,6 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
                    "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.", *axis,
                    node->GetNamePtr());
     if (node->outputs[0].attr.strides[std::distance(node->outputs[0].attr.axis.begin(), iter)] == 0) {
-      if (last_vec_axis_size) {
-        last_vec_axis_size = false;
-        // att 保证切分对齐
-      }
       vectorized_strides.insert(vectorized_strides.begin(), ge::Symbol(0));
     } else {
       vectorized_strides.insert(vectorized_strides.begin(), ascir::SizeExpr{size_product});
