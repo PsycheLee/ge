@@ -48,8 +48,9 @@ inline std::string GenStructDef() {
 
 inline std::string GenVariable() {
   std::string codes = "";
-  codes += "struct Variable {\n";
+  codes += "struct alignas(64) Variable {\n";
   codes += "  int32_t value = -1;\n";
+  codes += "  char padding[64 - sizeof(int32_t)];\n";
   codes += "};\n";
   codes += "\n";
   return codes;
@@ -57,7 +58,7 @@ inline std::string GenVariable() {
 
 inline std::string GenConstraint() {
   std::string codes = "";
-  codes += "struct Constraint {\n";
+  codes += "struct alignas(64) Constraint {\n";
   codes += "  int32_t rel_hw_spec = 0;\n";
   codes += "  uint32_t rel_tiling_vars_size = 0u;\n";
   codes += "  uint32_t rel_in_shapes_size = 0u;\n";
@@ -72,21 +73,17 @@ inline std::string GenConstraint() {
 
 inline std::string GenTilingVariable() {
   std::string codes = "";
-  codes += "struct TilingVariable : public Variable {\n";
+  codes += "struct alignas(64) TilingVariable : public Variable {\n";
   codes += "  int32_t align = 1;\n";
-  codes += "  uint32_t rel_cons_size = 0u;\n";
-  codes += "  uint32_t upper_bound_vars_size = 0u;\n";
   codes += "  bool notail = false;\n";
   codes += "  TilingVariable *notail_var = nullptr;\n";
+  codes += "  uint32_t rel_cons_size = 0u;\n";
+  codes += "  uint32_t upper_bound_vars_size = 0u;\n";
   codes += "  Variable **upper_bound_vars = nullptr;\n";
   codes += "  Constraint **rel_cons = nullptr;\n";
   codes += "  GetUpperBoundFuncPtr upper_bound = nullptr;\n";
-  codes += "  bool SetValue(int32_t val) {\n";
-  codes += "    if (val <= 0) {\n";
-  codes += "      return false;\n";
-  codes += "    }\n";
-  codes += "    value = val;\n";
-  codes += "    return true;\n";
+  codes += "  __attribute__((always_inline)) bool SetValue(int32_t val) noexcept{\n";
+  codes += "    return (val > 0) ? (value = val, true) : false;\n";
   codes += "  }\n";
   codes += "};\n";
   codes += "\n";
@@ -95,7 +92,7 @@ inline std::string GenTilingVariable() {
 
 inline std::string GenAxesReorderSolverInput() {
   std::string codes = "";
-  codes += "struct AxesReorderSolverInput {\n";
+  codes += "struct alignas(64) AxesReorderSolverInput {\n";
   codes += "  uint32_t core_num = 0u;\n";
   codes += "  uint32_t input_vars_size = 0u;\n";
   codes += "  uint32_t tiling_vars_size = 0u;\n";
@@ -121,7 +118,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  ~AxesReorderSolver() = default;\n";
   codes += "  bool Run();\n";
   codes += "protected:\n";
-  codes += "  virtual bool CalUsedCoreNum(int32_t &used_core_num, bool &load_balance) = 0;\n";
+  codes += "  virtual bool CalUsedCoreNum(int32_t &used_core_num) = 0;\n";
   codes += "  virtual double GetPerf() = 0;\n";
   codes += "  AxesReorderSolverInput input_;\n";
   codes += "private:\n";
@@ -141,19 +138,24 @@ inline std::string GenAxesReorderSolver() {
 inline std::string GenInitAllVars() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::InitLocalBufferVars() {\n";
-  codes += "  for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {\n";
-  codes += "    auto &var = input_.local_buffer_vars[i];\n";
-  codes += "    if (!var->SetValue(var->align)) {\n";
-  codes += "      OP_LOGW(OP_NAME, \"Failed to init local buffer value.\");\n";
-  codes += "      return false;\n";
+  codes += "  auto *vars = input_.local_buffer_vars;\n";
+  codes += "  const auto size = input_.local_buffer_vars_size;\n";
+  codes += "  for (uint32_t i = 0u; i < size; ++i) {\n";
+  codes += "    const uint32_t remain = std::min(4u, size - i);\n";
+  codes += "    for (uint32_t k =0u; k < remain; ++k) {\n";
+  codes += "      if (!vars[i+k]->SetValue(vars[i+k]->align)) {\n";
+  codes += "        OP_LOGW(OP_NAME, \"Failed to init local buffer value.\");\n";
+  codes += "        return false;\n";
+  codes += "      }\n";
   codes += "    }\n";
   codes += "  }\n";
   codes += "  return true;\n";
-  codes += "}\n";
-  codes += "\n";
+  codes +="}\n\n";
   codes += "bool AxesReorderSolver::InitMulticoreVars() {\n";
-  codes += "  for (int32_t i = input_.pure_mc_vars_size - 1; i >= 0; --i) {\n";
-  codes += "    auto &var = input_.pure_mc_vars[i];\n";
+  codes += "  int32_t size = input_.pure_mc_vars_size;\n";
+  codes += "  auto *vars = input_.pure_mc_vars;\n";
+  codes += "  for (int32_t i=size - 1; i >= 0; --i) {\n";
+  codes += "    auto &var = vars[i];\n";
   codes += "    auto upper_bound_val = var->upper_bound(var->upper_bound_vars);\n";
   codes += "    if (upper_bound_val == -1) {\n";
   codes += "      return false;\n";
@@ -183,25 +185,32 @@ inline std::string GenCommonPartOfSatisfyCons() {
 inline std::string GenSatisfyCons() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::SatisfyCons(ConstraintType cons_type) {\n";
-  codes += "  for (uint32_t i = 0u; i < input_.all_cons_size; i++) {\n";
-  codes += "    auto &cons = input_.all_cons[i];\n";
+  codes += "  uint32_t size = input_.all_cons_size;\n";
+  codes += "  auto *cons_list = input_.all_cons;\n";
+  codes += "  for (uint32_t i = 0u; i < size; ++i) {\n";
+  codes += "    const uint32_t remain = std::min(4u, size - i);\n";
+  codes += "    for (uint32_t k =0u; k < remain; ++k) {\n";
+  codes += "      auto &cons = cons_list[i+k];\n";
   codes += GenCommonPartOfSatisfyCons();
+  codes += "    }\n";
   codes += "  }\n";
   codes += "  return true;\n";
   codes += "}\n";
-  codes += "\n";
   codes += "bool AxesReorderSolver::SatisfyCons(TilingVariable *var, ConstraintType cons_type) {\n";
-  codes += "  for (uint32_t j = 0; j < var->rel_cons_size; ++j) {\n";
-  codes += "    auto &cons = var->rel_cons[j];\n";
+  codes += "  uint32_t size = var->rel_cons_size;\n";
+  codes += "  auto *cons_list = var->rel_cons;\n";
+  codes += "  for (uint32_t i = 0u; i < size; ++i) {\n";
+  codes += "    const uint32_t remain = std::min(4u, size - i);\n";
+  codes += "    for (uint32_t k =0u; k < remain; ++k) {\n";
+  codes += "      auto &cons = cons_list[i+k];\n";
   codes += GenCommonPartOfSatisfyCons();
+  codes += "    }\n";
   codes += "  }\n";
   codes += "  return true;\n";
   codes += "}\n";
-  codes += "\n";
   codes += "bool AxesReorderSolver::SatisfyMCCons() {\n";
   codes += "  int32_t used_core_num = 0;\n";
-  codes += "  bool load_balance = false;\n";
-  codes += "  CalUsedCoreNum(used_core_num, load_balance);\n";
+  codes += "  CalUsedCoreNum(used_core_num);\n";
   codes += "  return used_core_num <= static_cast<int32_t>(input_.core_num); \n";
   codes += "}\n";
   codes += "\n";
@@ -240,16 +249,18 @@ inline std::string GenMulticoreTiling() {
   codes += "    OP_LOGW(OP_NAME, \"Multicore Tiling Calculation failed in the first check.\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
-  codes += "  for (int32_t i=input_.pure_mc_vars_size - 1; i >= 0; --i) {\n";
-  codes += "    auto &var = input_.pure_mc_vars[i];\n";
+  codes += "  const int32_t num_vars = input_.pure_mc_vars_size;\n";
+  codes += "  auto *vars = input_.pure_mc_vars;\n";
+  codes += "  for (int32_t i=num_vars - 1; i >= 0; --i) {\n";
+  codes += "    auto &var = vars[i];\n";
   codes += "    int32_t boundary = var->align;\n";
   codes += "    auto init_val = var->value;\n";
   codes += "    int32_t last_boundary = -1;\n";
   codes += "    int32_t last_val = -1;\n";
+  codes += "    double pre_obj = GetPerf();\n";
   codes += "    while (!(last_boundary == boundary && last_val == var->value)) {\n";
   codes += "      last_boundary = boundary;\n";
   codes += "      last_val = var->value;\n";
-  codes += "      double pre_obj = GetPerf();\n";
   codes += "      var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
   codes += "      double cur_obj = GetPerf();\n";
   codes += "      var->value += 1;\n";
@@ -258,13 +269,15 @@ inline std::string GenMulticoreTiling() {
   codes += "      if (!SatisfyMCCons() || cur_obj > pre_obj || cur_obj > next_obj) {\n";
   codes += "        boundary = var->value;\n";
   codes += "        var->value = last_val;\n";
+  codes += "      } else {\n";
+  codes += "        pre_obj = cur_obj;\n";
   codes += "      }\n";
   codes += "    }\n";
   codes += "    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {\n";
   codes += "      var->value += var->align;\n";
   codes += "    }\n";
   codes += "  }\n";
-  codes += "  if (!SatisfyMCCons() || !SatisfyCons(ConstraintType::MC_MIXED)) {\n";
+  codes += "  if (!SatisfyCons(ConstraintType::MC_MIXED)) {\n";
   codes += "    OP_LOGW(OP_NAME, \"Multicore Tiling Calculation failed in the final check.\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
@@ -272,12 +285,12 @@ inline std::string GenMulticoreTiling() {
   codes += "}\n";
   return codes;
 }
-inline std::string GenLocalBufTiling() {
+
+inline std::string GenInitLocalMCVars() {
   std::string codes = "";
-  codes += "bool AxesReorderSolver::LocalBufTiling() {\n";
   codes += "  if (!InitLocalBufferVars()) {\n";
   codes += "    OP_LOGW(OP_NAME, \"init local buffer failed\");\n";
-  codes += "    return false;\n";
+  codes += "    return false;\n";  
   codes += "  }\n";
   codes += "  if (!InitMulticoreVars()) {\n";
   codes += "    OP_LOGW(OP_NAME, \"multicore tiling failed\");\n";
@@ -287,8 +300,16 @@ inline std::string GenLocalBufTiling() {
   codes += "    OP_LOGW(OP_NAME, \"local buffer tiling failed in the initial check\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
-  codes += "  for (uint32_t i = 0u; i < input_.local_buffer_vars_size; ++i) {\n";
-  codes += "    auto &var = input_.local_buffer_vars[i];\n";
+  return codes;
+}
+inline std::string GenLocalBufTiling() {
+  std::string codes = "";
+  codes += "bool AxesReorderSolver::LocalBufTiling() {\n";
+  codes += GenInitLocalMCVars();
+  codes += "  uint32_t num_vars = input_.local_buffer_vars_size;\n";
+  codes += "  auto *vars = input_.local_buffer_vars;\n";
+  codes += "  for (uint32_t i = 0u; i < num_vars; ++i) {\n";
+  codes += "    auto &var = vars[i];\n";
   codes += "    auto upper_bound = var->upper_bound(var->upper_bound_vars);\n";
   codes += "    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;\n";
   codes += "    int32_t init_val = var->value;\n";
@@ -317,7 +338,7 @@ inline std::string GenLocalBufTiling() {
   codes += "      }\n";
   codes += "    }\n";
   codes += "  }\n";
-  codes += "  if (!SatisfyCons(ConstraintType::LOCAL_BUFFER) || !SatisfyCons(ConstraintType::LB_MIXED)) {\n";
+  codes += "  if (!SatisfyCons(ConstraintType::LB_MIXED)) {\n";
   codes += "    OP_LOGW(OP_NAME, \"Local Tiling Calculation failed in the final check.\");\n";
   codes += "    return false;\n  }\n";
   codes += "  return true;\n}\n";
