@@ -38,11 +38,11 @@ std::string AxisGroup::ToString() const {
   PrintGroup(ss, "RGroup:", r_group_);
   PrintGroup(ss, "NGroup:", n_group_);
 
-  ss << "Order: [";
+  ss << "Order:[";
   for (auto &axis : axes_order_) {
-    ss << axis << " ";
+    ss << axis << ",";
   }
-  ss << "]\n";
+  ss << "]";
   return ss.str();
 }
 
