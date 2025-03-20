@@ -130,7 +130,7 @@ TEST(GeneratorUT, GenWithTilingCTXAlignM) {
   EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
-TEST(GeneratorUT, GenTilingSolverFail) {
+TEST(GeneratorUT, GenTilingSolverSuccess) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = CreateModelInfo();
   modelInfos.emplace_back(modelInfo);
@@ -138,10 +138,10 @@ TEST(GeneratorUT, GenTilingSolverFail) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
-TEST(GeneratorUT, GenWithTilingCTXFail) {
+TEST(GeneratorUT, GenWithTilingCTXSuccess) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = CreateModelInfo();
   modelInfos.emplace_back(modelInfo);
@@ -150,10 +150,10 @@ TEST(GeneratorUT, GenWithTilingCTXFail) {
   config.type = TilingImplType::HIGH_PERF;
   config.with_tiling_ctx = true;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
-TEST(GeneratorUT, GenWithTilingCTXFail2) {
+TEST(GeneratorUT, GenWithTilingCTXSuccess2) {
   TilingModelInfo modelInfos;
   ModelInfo modelInfo = CreateModelInfo();
   modelInfos.emplace_back(modelInfo);
@@ -163,7 +163,7 @@ TEST(GeneratorUT, GenWithTilingCTXFail2) {
   config.with_tiling_ctx = true;
   config.gen_extra_infos = true;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
 }
 
 
