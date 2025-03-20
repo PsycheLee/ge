@@ -383,7 +383,7 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   if (ret != SUCCESS) {
     return ret;
   }
-  std::vector<int64_t> input_x_dims = context->GetInputDims(kXInputIndex);
+  std::vector<int64_t> input_x_dims = context->GetConstInputDims(kXInputIndex);
   if (input_x_dims.empty()) {
     return UNSUPPORTED;
   }

@@ -476,7 +476,8 @@ Status ProfilingManager::ProfParseParam(const std::map<std::string, std::string>
 
 void ProfilingManager::ProfOpDetailProfiling(const uint64_t module, const uint32_t cache_flag) const {
   const uint64_t op_detail_mask = module & (static_cast<uint64_t>(PROF_OP_DETAIL_MASK));
-  if (op_detail_mask == static_cast<uint64_t>(PROF_OP_DETAIL_MASK)) {
+  if (op_detail_mask == static_cast<uint64_t>(PROF_OP_DETAIL_MASK) &&
+      !ProfilingProperties::Instance().IsOpDetailProfiling()) {
     ProfilingProperties::Instance().SetOpDetailProfiling(true);
     GELOGI("Prof init: op detail profiling on, cache_flag=%u.", cache_flag);
     for (const auto &model_id : loaded_model_id_) {

@@ -168,6 +168,8 @@ target_link_libraries(aicpu_ascend_engine PRIVATE
     runtime_headers
     cce_headers
     air_headers
+    c_sec_headers
+    mmpa_headers
     -Wl,--no-as-needed
     json
     slog
@@ -189,6 +191,8 @@ target_link_libraries(host_cpu_engine PRIVATE
     runtime_headers
     cce_headers
     air_headers
+    c_sec_headers
+    mmpa_headers
     -Wl,--no-as-needed
     json
     slog
@@ -210,6 +214,8 @@ target_link_libraries(host_cpu_opskernel_builder PRIVATE
     runtime_headers
     cce_headers
     air_headers
+    c_sec_headers
+    mmpa_headers
     -Wl,--no-as-needed
     json
     slog

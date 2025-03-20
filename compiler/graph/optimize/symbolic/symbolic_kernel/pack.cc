@@ -22,9 +22,13 @@ constexpr size_t kMaxSupportDim = 8UL;
 graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
-    GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i)->GetSymbolicValue());
-    GE_ASSERT_TRUE(!context->GetInputSymbolTensor(i)->GetSymbolicValue()->empty());
-    input_symbols_value.emplace_back(*context->GetInputSymbolTensor(i)->GetSymbolicValue());
+    auto symbolicValue = context->GetInputSymbolTensor(i)->GetSymbolicValue();
+    GE_ASSERT_NOTNULL(symbolicValue);
+    if (symbolicValue->empty()) {
+      GELOGW("Get input symbolic value failed, node %s", context->GetNodeName());
+      return UNSUPPORTED;
+    }
+    input_symbols_value.emplace_back(*symbolicValue);
   }
   return SUCCESS;
 }
@@ -69,8 +73,11 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   GE_ASSERT_NOTNULL(context);
 
   // 获取输入shape
-  std::vector<int64_t> input_dims = context->GetInputDims(0);
-
+  std::vector<int64_t> input_dims = context->GetConstInputDims(0);
+  if (input_dims.empty()) {
+    GELOGI("get const input dim failed");
+    return UNSUPPORTED;
+  }
   // 获取轴属性
   int64_t axis_dim = 0L;
   auto attrs = context->GetAttrs();

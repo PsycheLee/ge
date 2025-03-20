@@ -69,6 +69,7 @@ target_link_libraries(aicpu_tf_engine PRIVATE
     air_headers
     datagw_headers
     c_sec_headers
+    mmpa_headers
     -Wl,--no-as-needed
     ascend_protobuf
     aicpu_engine_common

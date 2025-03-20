@@ -53,11 +53,9 @@ graphStatus InferShape4MatMul(gert::InferSymbolShapeContext *context) {
     idx_n = kZero;
   }
 
-  // todo: left_matrix[m, k], right_matrix[k, n], 用guard校验k相等
   auto k_a = in_shape1->GetDim(idx_k_a);
   auto k_b = in_shape2->GetDim(idx_k_b);
-  (void)k_a;
-  (void)k_b;
+  ASSERT_SYMBOL_EQ(k_a, k_b);
 
   // 设置输出shape
   out_shape->MutableDims().clear();

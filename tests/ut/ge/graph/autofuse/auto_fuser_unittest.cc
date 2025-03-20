@@ -411,7 +411,7 @@ TEST_F(AutofuserUT, AddReluMatmulFuse) {
 }
 
 TEST_F(AutofuserUT, OnlyOneGeNodeSkipRealizeFuse) {
-  const auto graph = cg::BuildOnlyOneNodeSkipRealizeGraph({4, 5}, {4, 5}, {4, 6});
+  const auto graph = cg::BuildOnlyOneNodeSkipRealizeGraph({4, 5}, {4, 5}, {5, 6});
   ASSERT_NE(graph, nullptr);
   std::vector<GeTensor> inputs;
   GeTensorDesc td;

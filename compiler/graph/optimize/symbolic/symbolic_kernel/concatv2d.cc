@@ -19,17 +19,19 @@
 namespace ge {
 namespace {
 graphStatus BuildOutWithOneInput(gert::InferSymbolComputeContext *context, gert::SymbolTensor &out_tesnor) {
-  std::vector<Expression> input_sym_values;
   std::vector<int64_t> input_dims;
-  GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(0)->GetSymbolicValue());
-  input_sym_values = *context->GetInputSymbolTensor(0)->GetSymbolicValue();
-  input_dims = context->GetInputDims(0);
-
+  auto symbolicValue = context->GetInputSymbolTensor(0)->GetSymbolicValue();
+  GE_ASSERT_NOTNULL(symbolicValue);
+  input_dims = context->GetConstInputDims(0);
+  if (symbolicValue->empty() || input_dims.empty()) {
+    GELOGW("Get input symbolic value or const input dim failed, node %s", context->GetNodeName());
+    return UNSUPPORTED;
+  }
   std::vector<Expression> out_dims;
   for (auto dim : input_dims) {
     out_dims.push_back(Symbol(dim));
   }
-  out_tesnor.SetSymbolicValue(MakeUnique<std::vector<Expression>>(input_sym_values));
+  out_tesnor.SetSymbolicValue(MakeUnique<std::vector<Expression>>(*symbolicValue));
   out_tesnor.MutableOriginSymbolShape().MutableDims() = out_dims;
   return SUCCESS;
 }
@@ -45,7 +47,7 @@ graphStatus GetInputsValueAndShape(gert::InferSymbolComputeContext *context, con
       GELOGI("get input symbolic value failed");
       return UNSUPPORTED;
     }
-    input_dims = context->GetInputDims(i);
+    input_dims = context->GetConstInputDims(i);
     GELOGD("input_dims = %s", SymbolicInfoUtils::VectorToStr(input_dims).c_str());
     GELOGD("input_sym_values = %s", SymbolicInfoUtils::VectorExpressionToStr(*input_sym_values).c_str());
     if (i == 0) {

@@ -33,8 +33,10 @@ KernelInfoPtr AicpuCustKernelInfo::Instance() {
 bool AicpuCustKernelInfo::ReadOpInfoFromJsonFile() {
   std::string real_cust_aicpu_ops_file_path;
   std::string custom_path;
-  const char* custom_path_env = getenv(kCustOppEnvName);
-  const char* path_env = getenv(kOppEnvName);
+  const char* custom_path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_CUSTOM_OPP_PATH, custom_path_env);
+  const char* path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   std::string env_path;
   if (custom_path_env != nullptr) {
     env_path = std::string(custom_path_env);
