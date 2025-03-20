@@ -208,13 +208,19 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
                           std::vector<Adx::TensorInfo> &tensor_infos, std::vector<gert::Tensor> &input_tensors) {
   size_t size = extra_op_info.input_addrs.size();
   input_tensors.resize(size);
-  for (size_t i = 0U; i < size; ++i) {
+  size_t addr_index = 0U;
+  const bool is_host_args = extra_op_info.is_host_args;
+  for (size_t i = 0U; i < op->GetAllInputsSize(); ++i) {
     const auto tensor_desc = op->MutableInputDesc(static_cast<uint32_t>(i));
-    if (tensor_desc == nullptr) {
+    if ((tensor_desc == nullptr) || (addr_index >= size)) {
       continue;
     }
+    const auto idx = addr_index;
+    addr_index++;
 
-    uint64_t args_offset = i;
+    // In the scenarios of single op and rt2, is_host_args is set to true and cust_to_relevant_offset_ is not set
+    // so init args_offset to invalid value and  adump use addr in tensor
+    uint64_t args_offset = is_host_args ? std::numeric_limits<uint32_t>::max() : idx;
     const auto &iter = extra_op_info.cust_to_relevant_offset_.find(args_offset);
     if (iter != extra_op_info.cust_to_relevant_offset_.cend()) {
       args_offset = iter->second;
@@ -226,8 +232,8 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
       continue;
     }
 
-    auto &tensor = input_tensors[i];
-    InitGertTensor(tensor, tensor_desc, extra_op_info.input_addrs[i], static_cast<size_t>(tensor_size));
+    auto &tensor = input_tensors[idx];
+    InitGertTensor(tensor, tensor_desc, extra_op_info.input_addrs[idx], static_cast<size_t>(tensor_size));
 
     Adx::TensorInfo tensor_info;
     tensor_info.tensor = &tensor;
@@ -236,17 +242,17 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
     tensor_info.argsOffSet = static_cast<uint32_t>(args_offset);
     tensor_infos.emplace_back(tensor_info);
 
-    GELOGI("input[%u] addr %p, size %zu, argsOffSet %u", i, extra_op_info.input_addrs[i], tensor_size, args_offset);
+    GELOGI("input[%u] addr %p, size %zu, argsOffSet %lu", i, extra_op_info.input_addrs[idx], tensor_size, args_offset);
   }
   return ge::SUCCESS;
 }
 
 Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
                            std::vector<Adx::TensorInfo> &tensor_infos, std::vector<gert::Tensor> &output_tensors) {
-  const auto input_num = op->GetAllInputsSize();
+  const auto input_num = extra_op_info.input_addrs.size();
   size_t size = extra_op_info.output_addrs.size();
   output_tensors.resize(size);
-
+  const bool is_host_args = extra_op_info.is_host_args;
   for (size_t i = 0U; i < size; ++i) {
     const auto tensor_desc = op->MutableOutputDesc(static_cast<uint32_t>(i));
     if (tensor_desc == nullptr) {
@@ -259,7 +265,7 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
       continue;
     }
 
-    uint64_t args_offset = input_num + i;
+    uint64_t args_offset = is_host_args ? std::numeric_limits<uint64_t>::max() : input_num + i;
     const auto &iter = extra_op_info.cust_to_relevant_offset_.find(args_offset);
     if (iter != extra_op_info.cust_to_relevant_offset_.cend()) {
       args_offset = iter->second;
@@ -274,7 +280,7 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
     tensor_info.addrType = Adx::AddressType::TRADITIONAL;
     tensor_info.argsOffSet = args_offset;
     tensor_infos.emplace_back(tensor_info);
-    GELOGI("output[%u] addr %p, size %ld, argsOffSet %u", i, extra_op_info.output_addrs[i], tensor_size, args_offset);
+    GELOGI("output[%u] addr %p, size %ld, argsOffSet %lu", i, extra_op_info.output_addrs[i], tensor_size, args_offset);
   }
   return ge::SUCCESS;
 }
