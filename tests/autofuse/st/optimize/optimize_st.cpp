@@ -14,14 +14,13 @@
 #include "ascir_ops.h"
 #define private public
 #include "optimize.h"
+#include "autoschedule/autoschedule.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"
-#include "graph/operator_factory.h"
-#include "graph/utils/op_desc_utils.h"
 #include "attr_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "autoschedule/axis_group.h"
@@ -50,7 +49,6 @@ class GraphBuilder {
     tensor_desc->SetShape(GeShape(std::move(shape)));
     tensor_desc->SetFormat(FORMAT_NCHW);
     tensor_desc->SetDataType(DT_FLOAT);
-    // tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
 
     auto op_desc = std::make_shared<OpDesc>(name, (node_type_ == "") ? type : "AscGraph");
     for (std::int32_t i = 0; i < in_cnt; ++i) {
@@ -68,38 +66,9 @@ class GraphBuilder {
     GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
   }
 
-  NodePtr AddNodeByIr(const std::string &op_name, const std::string &op_type) {
-    auto op = ge::OperatorFactory::CreateOperator(op_name.c_str(), op_type.c_str());
-    if (op.IsEmpty()) {
-      return nullptr;
-    }
-    OpDescPtr op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
-    return graph_->AddNode(op_desc);
-  }
-
-  void AddControlEdge(const NodePtr &src_node, const NodePtr &dst_node) {
-    GraphUtils::AddEdge(src_node->GetOutControlAnchor(), dst_node->GetInControlAnchor());
-  }
-
   ComputeGraphPtr GetGraph() {
     graph_->TopologicalSorting();
     return graph_;
-  }
-
-  static void AddSubgraph(const ComputeGraphPtr &graph, const string &call_name, const ComputeGraphPtr &subgraph) {
-    const auto &call_node = graph->FindNode(call_name);
-    if (call_node == nullptr) {
-      return;
-    }
-    call_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
-
-    size_t index = call_node->GetOpDesc()->GetSubgraphInstanceNames().size();
-    call_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
-    call_node->GetOpDesc()->SetSubgraphInstanceName(index, subgraph->GetName());
-
-    subgraph->SetParentNode(call_node);
-    subgraph->SetParentGraph(graph);
-    GraphUtils::FindRootGraph(graph)->AddSubgraph(subgraph);
   }
 
  private:
@@ -697,6 +666,56 @@ TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   EXPECT_TRUE(autoschedule::CanMergeAxisGroup(lhs, rhs, res));
 
   EXPECT_EQ(res, lhs);
+}
+
+TEST_F(OptimizerSt, DoTilingOk) {
+  // 当前ST构造不出xgroup、group，先手动构造，待后续支持reduce后删除
+  ge::AscGraph graph("apply_tiling_pk");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *load.y.repeats = {s0, s1, s2, s3, s4};
+  *load.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Max max("max");
+  max.x = load.y;
+  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *max.y.repeats = {s0, ge::ops::One, s2, One, s4};
+  *max.y.strides = {s2 * s4, ge::ops::Zero, s4, Zero, ge::ops::One};
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+
+  std::vector<ge::AscGraph> impl_graphs;
+  optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.axes_group_.x_group_ = {z0.id};
+  autoschedule.axes_group_.y_group_ = {z4.id};
+  autoschedule.axes_group_.r_group_ = {z1.id, z3.id};
+  autoschedule.axes_group_.n_group_ = {z2.id};
+  autoschedule.axes_group_.axes_order_ = {0, 4, 1, 3};
+
+  std::vector<optimize::autoschedule::TilingCase> tiling_cases;
+  autoschedule.GenTilingCase(tiling_cases);
+  EXPECT_EQ(tiling_cases.size(), 2UL);
+
+  optimize::autoschedule::Scheduler scheduler(graph, autoschedule.axes_group_, tiling_cases[0UL]);
+  EXPECT_EQ(scheduler.DoScheduler(), 0);
 }
 
 TEST_F(OptimizerSt, ReduceCanMergeMock) {

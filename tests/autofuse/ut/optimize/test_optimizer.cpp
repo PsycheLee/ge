@@ -7,10 +7,58 @@
 #define private public
 #include "optimize.h"
 #include "ascir_ops_utils.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/debug/ge_op_types.h"
 
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
+
+namespace {
+class GraphBuilder {
+ public:
+  explicit GraphBuilder(const std::string &name) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+  }
+
+  GraphBuilder(const std::string &name, const std::string &node_type) {
+    graph_ = std::make_shared<ComputeGraph>(name);
+    node_type_ = node_type;
+  }
+
+  NodePtr AddNode(const std::string &name, const std::string &type, const int in_cnt, const int out_cnt,
+                  const std::vector<int64_t> shape = {1, 1, 1, 1}) {
+    auto tensor_desc = std::make_shared<GeTensorDesc>();
+    tensor_desc->SetShape(GeShape(std::move(shape)));
+    tensor_desc->SetFormat(FORMAT_NCHW);
+    tensor_desc->SetDataType(DT_FLOAT);
+
+    auto op_desc = std::make_shared<OpDesc>(name, (node_type_ == "") ? type : "AscGraph");
+    for (std::int32_t i = 0; i < in_cnt; ++i) {
+      op_desc->AddInputDesc(tensor_desc->Clone());
+    }
+    for (std::int32_t i = 0; i < out_cnt; ++i) {
+      op_desc->AddOutputDesc(tensor_desc->Clone());
+    }
+    op_desc->AddInferFunc([](Operator &op) { return GRAPH_SUCCESS; });
+    return graph_->AddNode(op_desc);
+  }
+
+  void AddDataEdge(const NodePtr &src_node, const std::int32_t src_idx, const NodePtr &dst_node,
+                   const std::int32_t dst_idx) {
+    GraphUtils::AddEdge(src_node->GetOutDataAnchor(src_idx), dst_node->GetInDataAnchor(dst_idx));
+  }
+
+  ComputeGraphPtr GetGraph() {
+    graph_->TopologicalSorting();
+    return graph_;
+  }
+
+ private:
+  ComputeGraphPtr graph_;
+  std::string node_type_;
+};
+}  // namespace
 
 class TestOptimizer : public ::testing::Test {
  protected:
@@ -943,4 +991,133 @@ TEST_F(TestOptimizer, StoreLoadCancellation) {
   EXPECT_EQ(store_node, nullptr);
   auto load1_node = graph.FindNode("load1");
   EXPECT_EQ(load1_node, nullptr);
+}
+
+/**
+ *    NetOutput
+ *       |
+ *     AscBc2
+ *       |
+ *     AscBc1
+ *       |
+ *     data0
+ */
+static ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
+  auto builder = GraphBuilder("test", node_type);
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "index", 0);
+  auto ascbc1 = builder.AddNode("ascbc1", "AscGraph", 1, 1);
+  auto ascbc2 = builder.AddNode("ascbc2", "AscGraph", 1, 1);
+  auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 2, 0);
+  builder.AddDataEdge(data0, 0, ascbc1, 0);
+  builder.AddDataEdge(ascbc1, 0, ascbc1, 0);
+  builder.AddDataEdge(ascbc1, 0, netoutput1, 0);
+
+  return builder.GetGraph();
+}
+
+static void CreatOneNodeAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s2);
+
+  ge::ascir_op::Data x1("data0", graph);
+  x1.ir_attr.SetIndex(2);
+  ge::ascir_op::Load load("load0");
+  load.x = x1.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s2};
+  *load.y.strides = {s2, ONE};
+  ge::ascir_op::Abs abs("abs0");
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s2};
+  *abs.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store("store0");
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s2};
+  *store.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y("out0");
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+}
+
+static void CreatOneNodeAscGraph1(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s2);
+
+  ge::ascir_op::Data x1("data1", graph);
+  x1.ir_attr.SetIndex(2);
+  ge::ascir_op::Load load("load1");
+  load.x = x1.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s2};
+  *load.y.strides = {s2, ONE};
+  ge::ascir_op::Abs abs("abs1");
+  abs.x = load.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s2};
+  *abs.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store store("store1");
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s2};
+  *store.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y("out1");
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+}
+
+TEST_F(TestOptimizer, OptimizeWithFusedGraph) {
+  ComputeGraphPtr compute_graph = BuildFusedGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto ascbc1 = compute_graph->FindNode("ascbc1");
+  ASSERT_NE(ascbc1, nullptr);
+  auto ascbc2 = compute_graph->FindNode("ascbc2");
+  ASSERT_NE(ascbc2, nullptr);
+
+  ge::AscGraph subgraph1("sub1");
+  ge::AscGraph subgraph2("sub2");
+
+  CreatOneNodeAscGraph(subgraph1);
+  CreatOneNodeAscGraph1(subgraph2);
+
+  std::string add_graph_str1;
+  ge::AscGraphUtils::SerializeToReadable(subgraph1, add_graph_str1);
+  ge::AttrUtils::SetStr(ascbc1->GetOpDescBarePtr(), "ascgraph", add_graph_str1);
+  std::string add_graph_str2;
+  ge::AscGraphUtils::SerializeToReadable(subgraph2, add_graph_str2);
+  ge::AttrUtils::SetStr(ascbc2->GetOpDescBarePtr(), "ascgraph", add_graph_str2);
+  AscGraph res_graph("res");
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  ASSERT_EQ(optimizer.Optimize(compute_graph, res_graph, schedule_results), 0);
+  EXPECT_EQ(schedule_results.size(), 1UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 2UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+
+  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto ascbc_1 = impl_graph.FindNode("ascbc1");
+  EXPECT_EQ(ascbc_1, nullptr);
+  auto ascbc_2 = impl_graph.FindNode("ascbc2");
+  EXPECT_EQ(ascbc_2, nullptr);
 }

@@ -175,6 +175,7 @@ Optimizer::Optimizer(const OptimizerOptions &options) {}
 
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                            std::vector<::ascir::ScheduleResult> &schedule_results) {
+  GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
   // deserialize ascgraph on ascgraph node
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
   for (auto &node : fused_graph->GetDirectNodePtr()) {
@@ -184,18 +185,20 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
       std::string graph_name = node->GetName() + "_ascgraph";
       ge::AscGraph ascgraph(graph_name.c_str());
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
-                               "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
+                        "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
+      ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
     }
   }
-  GE_ASSERT_TRUE(!asc_backend_to_ascgraph.empty(), "The fused_graph [%s] is invalid, which has none AscBackend node.",
+  GE_ASSERT_TRUE(!asc_backend_to_ascgraph.empty(), "The fused graph [%s] is invalid, which has none AscBackend node.",
                  fused_graph->GetName().c_str());
 
   // If there is more than one Ascend backend on the fused graph, it is necessary to determine whether partial sub -
   // graphs can be merged based on the supported scenarios. If there are still more than one Ascend nodes after the
   // merging, it should be converted into multiple schedule groups.
   if (asc_backend_to_ascgraph.size() > 1UL) {
-    GE_CHK_STATUS_RET(FusedGraphUnfolder::UnfoldFusedGraph(fused_graph, asc_backend_to_ascgraph, hint_graph));
+    GE_CHK_STATUS_RET(FusedGraphUnfolder::UnfoldFusedGraph(fused_graph, asc_backend_to_ascgraph, hint_graph),
+                      "Failed to unfold graph[%s].", fused_graph->GetName().c_str());
   } else {
     hint_graph = asc_backend_to_ascgraph.begin()->second;
   }

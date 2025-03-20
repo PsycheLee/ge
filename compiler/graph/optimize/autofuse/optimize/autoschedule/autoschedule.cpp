@@ -31,7 +31,7 @@
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 
 namespace optimize::autoschedule {
-// Ensure the exeorder starts from 0 and increments sequentially.
+// Ensure the axes order starts from 0 and increments sequentially.
 static void NormalizeAxisOrder(AxisGroup &axes_group_) {
   std::vector<size_t> temp = axes_group_.axes_order_;
   std::sort(temp.begin(), temp.end());
@@ -119,7 +119,8 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
   return ge::SUCCESS;
 }
 
-void Scheduler::ReorderAndAppendVectorizedAxes(ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
+void Scheduler::ReorderAndAppendVectorizedAxes(const ascir::NodeView &node,
+                                               const std::vector<ascir::AxisId> &vectorized_axes,
                                                const std::vector<size_t> &vectorized_axes_order,
                                                std::vector<ascir::AxisId> &node_new_sched_axes) const {
   std::vector<ascir::AxisId> node_vectorized_axes = vectorized_axes;
@@ -143,7 +144,7 @@ void Scheduler::ReorderAndAppendVectorizedAxes(ascir::NodeView &node, const std:
 
   std::vector<ascir::AxisId> sorted_node_vectorized_axes;
   sorted_node_vectorized_axes.reserve(base_order.size());
-  for (size_t index : base_order) {
+  for (const size_t index : base_order) {
     sorted_node_vectorized_axes.push_back(node_vectorized_axes[index]);
   }
   node_new_sched_axes.insert(node_new_sched_axes.end(), sorted_node_vectorized_axes.begin(),
@@ -184,14 +185,14 @@ void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vector<asci
 void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order) {
   size_t last_ub_size = 0UL;
   size_t group_axis_size = 0UL;
-  size_t inner_axis_begin_idx = 0UL;
-  size_t inner_axis_end_idx = 0UL;
+  int64_t inner_axis_begin_idx = 0;
+  int64_t inner_axis_end_idx = 0;
   if (this->HasXGroup()) {
     FindInnerAxes(vectorized_axes, axes_group_.x_group_, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
     last_ub_size = vectorized_axes.size();
     group_axis_size += axes_group_.x_group_.size();
-    inner_axis_begin_idx = group_axis_size - last_ub_size;
-    inner_axis_end_idx = inner_axis_begin_idx + vectorized_axes.size();
+    inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - last_ub_size);
+    inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + vectorized_axes.size());
     vectorized_axes_order.insert(vectorized_axes_order.end(),
                                  this->axes_group_.axes_order_.begin() + inner_axis_begin_idx,
                                  this->axes_group_.axes_order_.begin() + inner_axis_end_idx);
@@ -199,8 +200,8 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
 
   FindInnerAxes(vectorized_axes, axes_group_.y_group_, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
   group_axis_size += axes_group_.y_group_.size();
-  inner_axis_begin_idx = group_axis_size - (vectorized_axes.size() - last_ub_size);
-  inner_axis_end_idx = inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size);
+  inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
+  inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
   last_ub_size = vectorized_axes.size();
   vectorized_axes_order.insert(vectorized_axes_order.end(),
                                this->axes_group_.axes_order_.begin() + inner_axis_begin_idx,
@@ -209,8 +210,8 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
   if (this->HasRGroup()) {
     group_axis_size += axes_group_.r_group_.size();
     FindInnerAxes(vectorized_axes, axes_group_.r_group_, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
-    inner_axis_begin_idx = group_axis_size - (vectorized_axes.size() - last_ub_size);
-    inner_axis_end_idx = inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size);
+    inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
+    inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
     vectorized_axes_order.insert(vectorized_axes_order.end(),
                                  this->axes_group_.axes_order_.begin() + inner_axis_begin_idx,
                                  this->axes_group_.axes_order_.begin() + inner_axis_end_idx);
@@ -246,7 +247,7 @@ bool PreHasReduce(ge::AscNode &node) {
   return false;
 }
 
-void Scheduler::UpdateDownGroupId(ascir::NodeView node, int32_t group_id, ascir::ComputeType stop_type) {
+void Scheduler::UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::ComputeType stop_type) {
   if (ScheduleUtils::GetComputeType(node) == stop_type) {
     return;
   }
@@ -402,7 +403,7 @@ Status Scheduler::DoScheduler() {
   return ge::SUCCESS;
 }
 
-Status Scheduler::AlignVectorizedStrides(ascir::NodeView &node) {
+Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
   ascir::SizeExpr size_product = ge::Symbol(1);
   std::vector<ascir::SizeExpr> vectorized_strides;
   bool last_vec_axis_size = true;
@@ -474,7 +475,8 @@ bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const 
 }
 
 Status AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
-                                                const size_t begin_axis_order, std::vector<ge::AxisPtr> &merged_axes) {
+                                                const size_t begin_axis_order,
+                                                std::vector<ge::AxisPtr> &merged_axes) const {
   GE_ASSERT_TRUE((begin_axis_order + group.size() <= axis_order.size()),
                  "Axes group is invalid, end_idx:[%zu], order_size:[%zu].", begin_axis_order + group.size(),
                  axis_order.size());
@@ -483,15 +485,16 @@ Status AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &grou
   std::vector<ascir::AxisId> new_group;
   new_group.reserve(group.size());
   std::vector<size_t> new_axis_order;
-  new_axis_order.insert(new_axis_order.end(), axis_order.begin(), axis_order.begin() + begin_axis_order);
+  new_axis_order.insert(new_axis_order.end(), axis_order.begin(),
+                        axis_order.begin() + static_cast<int64_t>(begin_axis_order));
 
   size_t i = 0UL;
   while (i < group.size()) {
     size_t start = i;
     std::vector<ascir::AxisId> from_ids{group[i]};
-    while (i + 1 < group.size() && i + begin_axis_order + 1 < axis_order.size() &&
-           axis_order[i + begin_axis_order + 1] == axis_order[i + begin_axis_order] + 1) {
-      if (!IsAxisContinuous(graph_, group[i], group[i + 1])) {
+    while (i + 1UL < group.size() && i + begin_axis_order + 1UL < axis_order.size() &&
+           axis_order[i + begin_axis_order + 1UL] == axis_order[i + begin_axis_order] + 1UL) {
+      if (!IsAxisContinuous(graph_, group[i], group[i + 1UL])) {
         break;
       }
       i++;
@@ -511,7 +514,7 @@ Status AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &grou
     }
     i++;
   }
-  new_axis_order.insert(new_axis_order.end(), axis_order.begin() + end_idx, axis_order.end());
+  new_axis_order.insert(new_axis_order.end(), axis_order.begin() + static_cast<int64_t>(end_idx), axis_order.end());
   std::swap(group, new_group);
   std::swap(axis_order, new_axis_order);
   return ge::SUCCESS;
@@ -532,6 +535,12 @@ Status AutoSchedule::MergeContinuousAxis() {
         MergeContinuousAxisInGroup(axes_group_.y_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
         "Merge continuous ygroup axis failed.");
     begin_axis_order += axes_group_.y_group_.size();
+  }
+
+  if (!axes_group_.r_group_.empty() && axes_group_.r_group_[0] != kDefaultAxisId) {
+    GE_CHK_STATUS_RET(
+        MergeContinuousAxisInGroup(axes_group_.r_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
+        "Merge continuous Rgroup axis failed.");
   }
 
   // normalize axis order

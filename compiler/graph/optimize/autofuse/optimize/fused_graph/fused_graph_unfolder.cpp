@@ -191,7 +191,9 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
                                             ge::AscGraph &unfolded_asc_graph) {
   // step1 verify and choose loop
   std::vector<ge::AxisPtr> new_loop_axes;
-  GE_CHK_STATUS_RET(CheckAndSelectLoop(asc_backend_to_asc_graph, new_loop_axes));
+  GE_CHK_STATUS_RET(CheckAndSelectLoop(asc_backend_to_asc_graph, new_loop_axes),
+                    "The loop axis verification failed. Please confirm whether the fused graph [%s] is legitimate.",
+                    fused_graph->GetName().c_str());
 
   // step 2 remove the composition auxiliary nodes.
   for (const auto &node : fused_graph->GetDirectNode()) {
@@ -208,12 +210,14 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
     if (node->GetType() == kAscGraphNodeType) {
       auto iter = asc_backend_to_asc_graph.find(node);
       GE_ASSERT_TRUE(iter != asc_backend_to_asc_graph.end());
-      GE_CHK_STATUS_RET(UnfoldAscbcNode(node, iter->second, fused_graph));
+      GE_CHK_STATUS_RET(UnfoldAscbcNode(node, iter->second, fused_graph),
+                        "Unfold ascgraph node [%s] to fused graph [%s] failed.", node->GetNamePtr(),
+                        fused_graph->GetName().c_str());
     }
   }
-  GE_CHK_STATUS_RET(fused_graph->TopologicalSorting());
-  // ge::GraphUtils::DumpGEGraph(fused_graph, "AFTER_UNFOLD", true);
-  // ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph, "AFTER_UNFOLD", true);
+  GE_CHK_STATUS_RET(fused_graph->TopologicalSorting(), "Failed to do topological sorting for graph:[%s].",
+                    fused_graph->GetName().c_str());
+
   // step 4 set loop and convert to ascgraph
   auto graph_attr = fused_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GE_CHECK_NOTNULL(graph_attr);
