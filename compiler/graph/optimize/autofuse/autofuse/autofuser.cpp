@@ -13,8 +13,23 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
+#include "operator_reg.h"
 
 namespace ge {
+REG_OP(AscBackend)
+    .DYNAMIC_INPUT(inputs, TensorType::ALL())
+    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+    .OP_END_FACTORY_REG(AscBackend);
+REG_OP(FusedAscBackend)
+    .DYNAMIC_INPUT(inputs, TensorType::ALL())
+    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+    .OP_END_FACTORY_REG(FusedAscBackend);
+REG_OP(AscGraph)
+    .DYNAMIC_INPUT(inputs, TensorType::ALL())
+    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
+    .ATTR(ascgraph, String, "")
+    .OP_END_FACTORY_REG(AscGraph);
+
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   ge::AscIrLowerer lowerer;
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));

@@ -34,12 +34,14 @@ int64_t AutofuseUtils::GenUniqueNumber() {
 }
 
 NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node) {
-  auto asc_graph_op_desc = std::make_shared<ge::OpDesc>(node->GetName(), "AscGraph");
+  auto asc_op = OperatorFactory::CreateOperator(node->GetName().c_str(), "AscGraph");
+  asc_op.BreakConnect();
+  asc_op.DynamicInputRegister("inputs", node->GetAllInDataAnchorsSize());
+  asc_op.DynamicOutputRegister("outputs", node->GetAllOutDataAnchorsSize());
+  auto asc_graph_op_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_graph_op_desc);
   auto new_node = compute_graph->AddNode(asc_graph_op_desc);
   GE_ASSERT_NOTNULL(new_node);
-  GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendInputAnchor(new_node, node->GetAllInDataAnchorsSize()));
-  GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendOutputAnchor(new_node, node->GetAllOutDataAnchorsSize()));
   GE_ASSERT_SUCCESS(new_node->SetOwnerComputeGraph(compute_graph));
   auto asc_graph = BackendUtils::GetNodeFusedAscGraph(node);
   GE_ASSERT_NOTNULL(asc_graph);

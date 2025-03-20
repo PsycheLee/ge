@@ -17,11 +17,6 @@
 #include "graph/operator_reg.h"
 
 namespace ge {
-REG_OP(AscGraph)
-    .DYNAMIC_INPUT(inputs, TensorType::ALL())
-    .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
-    .ATTR(ascgraph, String, "")
-    .OP_END_FACTORY_REG(AscGraph);
 
 class AutofuseUtils {
  public:

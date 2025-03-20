@@ -328,18 +328,20 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
 
   // 创建一个融合node
   auto node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
-  auto op = ComGraphMakeShared<OpDesc>(node_name, ((merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType));
-  GE_ASSERT_NOTNULL(op);
+  auto asc_op = OperatorFactory::CreateOperator(
+      node_name.c_str(), ((merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType).c_str());
+  asc_op.BreakConnect();
+  asc_op.DynamicInputRegister("inputs", node_fuse_info.GetNode2InputMap().size());
+  asc_op.DynamicOutputRegister("outputs", node_fuse_info.GetNode2OutputMap().size());
+  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
+  GE_ASSERT_NOTNULL(asc_desc);
   if (merged_graph != nullptr) {
     merged_graph->SetName(node_name);
   }
-  GE_ASSERT_SUCCESS(UpdateNewNodeAttr(op, node1, node2, node_fuse_info));
-  auto new_node = graph->AddNode(op);
+  GE_ASSERT_SUCCESS(UpdateNewNodeAttr(asc_desc, node1, node2, node_fuse_info));
+  auto new_node = graph->AddNode(asc_desc);
   GE_ASSERT_NOTNULL(new_node);
   GE_ASSERT_SUCCESS(new_node->SetOwnerComputeGraph(graph));
-
-  GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendInputAnchor(new_node, node_fuse_info.GetNode2InputMap().size()));
-  GE_ASSERT_GRAPH_SUCCESS(ge::NodeUtils::AppendOutputAnchor(new_node, node_fuse_info.GetNode2OutputMap().size()));
 
   GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map %s.", node1->GetNamePtr(),
          node1->GetType().c_str(), new_node->GetNamePtr(), new_node->GetType().c_str(),

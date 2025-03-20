@@ -22,10 +22,6 @@
 #include "lowerings.h"
 
 namespace ge {
-REG_OP(AscBackend)
-.DYNAMIC_INPUT(inputs, TensorType::ALL())
-.DYNAMIC_OUTPUT(outputs, TensorType::ALL())
-.OP_END_FACTORY_REG(AscBackend);
 namespace {
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
@@ -226,10 +222,10 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   origin_inputs = asc_graph->GetInputs();
   GELOGI("Realize AscendC IR graph %s for kernel box %s", graph_name.c_str(), kernel_box.DebugString().c_str());
   std::string asc_op_name = loop::BufferName(anchor) + "_asc";
-  op::AscBackend asc_op(asc_op_name.c_str());
+  auto asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
   asc_op.BreakConnect();
-  asc_op.create_dynamic_input_inputs(asc_graph->GetInputs().size());
-  asc_op.create_dynamic_output_outputs(1);
+  asc_op.DynamicInputRegister("inputs", asc_graph->GetInputs().size());
+  asc_op.DynamicOutputRegister("outputs", 1);
   GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
