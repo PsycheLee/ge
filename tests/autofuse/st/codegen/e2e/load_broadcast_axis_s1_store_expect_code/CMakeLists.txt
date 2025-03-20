@@ -1,4 +1,4 @@
-add_codegen_e2e_st_test(load_broadcast_axis_s1_store
+add_codegen_e2e_st_test(load_broadcast_axis_s1_store_expect_code
     TILING load_broadcast_axis_s1_store_codegen_tiling.cpp
     CODEGEN load_broadcast_axis_s1_store_codegen.cpp 
     KERNEL_SRC

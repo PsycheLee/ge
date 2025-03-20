@@ -5,7 +5,7 @@ include(e2e.cmake)
 
 add_library(e2e_com SHARED
     ./e2e_load_abs_store.cpp
-    # ./e2e_load_sub_store.cpp
+    ./e2e_load_sub_store.cpp
     # ./e2e_softmax.cpp
     ./e2e_broadcast.cpp
     ./e2e_rmax.cpp
@@ -54,3 +54,5 @@ add_subdirectory(load_rmin_store)
 add_subdirectory(load_broadcast_axis_s1_store_expect_code)
 add_subdirectory(load_multi_axis_store)
 add_subdirectory(load_zeros_like_store_expect_code)
+add_subdirectory(load_abs_store_expect_code)
+add_subdirectory(load_sub_store_expect_code)

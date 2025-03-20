@@ -1,4 +1,4 @@
-add_codegen_e2e_st_test(load_zeros_like_store
+add_codegen_e2e_st_test(load_zeros_like_store_expect_code
     TILING load_zeros_like_store_codegen_tiling.cpp
     CODEGEN load_zeros_like_store_codegen.cpp 
     KERNEL_SRC

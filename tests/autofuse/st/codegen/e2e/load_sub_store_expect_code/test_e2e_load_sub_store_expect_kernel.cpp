@@ -5,10 +5,13 @@
 extern "C" __global__ __aicore__ void load_sub_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 extern "C" void GetTiling(load_sub_storeTilingData& tiling_data);
 
-TEST(E2E_LoadSubStore_Code, CalculateCorrect_Sub)
+class E2E_LoadSubStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
+
+TEST_P(E2E_LoadSubStore_Code, CalculateCorrect_Sub)
 {
+    auto test_shape = GetParam();
+
     uint32_t block_dim = 48;
-    int test_shape[3] = {96, 16, 16};
     int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
     load_sub_storeTilingData tiling_data;
@@ -51,3 +54,9 @@ TEST(E2E_LoadSubStore_Code, CalculateCorrect_Sub)
     AscendC::GmFree(y);
     AscendC::GmFree(expect);
 }
+
+INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadSubStore_Code,
+    ::testing::Values(std::vector<int>{2, 8, 8},
+                      std::vector<int>{8, 16, 16},
+                      std::vector<int>{96, 16, 16}
+                      ));
