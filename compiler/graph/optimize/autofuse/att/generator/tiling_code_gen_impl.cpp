@@ -147,11 +147,7 @@ Status TilingCodeGenImpl::GetRelatedHardware(std::map<std::string, std::string> 
   std::string cur_code;
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process(false);
-    if (!status) {
-      GELOGE(FAILED, "Args manager process failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
     for (const auto &scope : scope_names) {
       if (hardware_info.find(scope) != hardware_info.end()) {
@@ -203,11 +199,7 @@ Status TilingCodeGenImpl::GenBaseTilingData(std::map<std::string, std::string> &
   std::set<std::string> general_post_var_set;
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process(false);
-    if (!status) {
-      GELOGE(FAILED, "Args manager process failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     auto input_vars = GetVarsNames(args_manager.GetInputVars());
     input_vars_set.insert(input_vars.begin(), input_vars.end());
     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
@@ -296,11 +288,7 @@ Status TilingCodeGenImpl::GenStructCopyDef() {
   std::set<std::string> tiling_data_vars;
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process(false);
-    if (!status) {
-      GELOGE(FAILED, "Args manager process failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     auto input_vars = GetVarsNames(args_manager.GetInputVars());
     tiling_data_vars.insert(input_vars.begin(), input_vars.end());
     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
@@ -669,10 +657,7 @@ Status TilingCodeGenImpl::GenGetWorkspaceSize(const ModelInfo &model_info) {
 
 Status TilingCodeGenImpl::GenHardwareSummary(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
-  if (!args_manager.Process(false)) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   std::string set_code;
   std::string param;
   for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
@@ -687,10 +672,7 @@ Status TilingCodeGenImpl::GenHardwareSummary(const ModelInfo &model_info) {
 Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
   std::string codes;
   ArgsManager args_manager(model_info);
-  if (!args_manager.Process(false)) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   tiling_func_.AddLine("  void TilingSummary(" + config_.tiling_data_type_name + " &tiling_data) {");
   for (const auto &arg : args_manager.GetSearchableVars()) {
     tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + Str(arg) + " is %u.\", tiling_data.get_"
@@ -894,11 +876,7 @@ Status TilingCodeGenImpl::GenCheckParams(const ModelInfo &model_info) {
   std::vector<std::string> impl_codes;
   std::map<uint32_t, std::string> type_info;
   ArgsManager args_manager(model_info);
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputNumParam(args_manager, impl_codes), "Gen input var failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputDtypeParam(args_manager, impl_codes), "Gen input dtype failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputFormatParam(args_manager, impl_codes), "Gen input format failed.");
@@ -914,11 +892,7 @@ Status TilingCodeGenImpl::GenCheckParams(const ModelInfo &model_info) {
 Status TilingCodeGenImpl::GenGetShapeAttrsInfo(const ModelInfo &model_info) {
   std::vector<std::string> impl_codes;
   ArgsManager args_manager(model_info);
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.GenCtxCheck(args_manager, impl_codes), "Generate context check failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.GenGetShapeAttr(args_manager, impl_codes), "Generate tiling back failed.");
   for (const auto &code : impl_codes) {
@@ -930,11 +904,7 @@ Status TilingCodeGenImpl::GenGetShapeAttrsInfo(const ModelInfo &model_info) {
 Status TilingCodeGenImpl::GenCheckIsCapable(const ModelInfo &model_info) {
   std::string impl_code;
   ArgsManager args_manager(model_info);
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.GenCheckFunc(args_manager, impl_code),
       "Generate extra check func failed.");
   tiling_func_.AddLine(impl_code);
@@ -1077,11 +1047,7 @@ Status TilingCodeGenImpl::GenGeneralTiling(const ModelInfo &model_info) {
   std::string impl_code;
   std::set<std::string> used_vars;
   ArgsManager args_manager(model_info);
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   tiling_func_.AddLine("  void GeneralTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
   auto all_cons = args_manager.GetTotalHardwareCons();
   if (all_cons.find(HardwareDef::CORENUM) != all_cons.end()) {
@@ -1159,11 +1125,7 @@ Status TilingCodeGenImpl::GenExtraTilingFuncImpl(const ModelInfo &model_info) {
 Status TilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   for (const auto &pair : args_manager.GetObjectFunc()) {
     auto iter = g_pipetype_name_map.find(pair.first);
     if (iter == g_pipetype_name_map.end()) {
@@ -1216,11 +1178,7 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
   Expr expr;
   std::string codes;
   ArgsManager args_manager(model_info);
-  const auto status = args_manager.Process(false);
-  if (!status) {
-    GELOGE(FAILED, "Args manager process failed.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   Expr head_cost = args_manager.GetHeadCost();
   tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
   for (const auto &pair : args_manager.GetObjectFunc()) {
@@ -1385,11 +1343,7 @@ Status TilingCodeGenImpl::GenHeaderCodesSummaryBody() {
   std::set<std::string> keep_uniq;
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process(false);
-    if (!status) {
-      GELOGE(FAILED, "Args manager process failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
     fixed_var_name.insert(scope_names.begin(), scope_names.end());
   }

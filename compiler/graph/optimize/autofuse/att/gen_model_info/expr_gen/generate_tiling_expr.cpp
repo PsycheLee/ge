@@ -95,10 +95,7 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     std::vector<std::pair<Expr, Expr>> vars_value;
     double const_value = 0;
     auto ret = sub_axis->repeat.GetResult(vars_value, const_value);
-    if (ret != ge::SUCCESS) {
-      GELOGE(FAILED, "Get const expr value failed, ret [%d].", ret);
-      return FAILED;
-    }
+    GE_ASSERT_GRAPH_SUCCESS(ret, "Get const expr value failed, ret [%d].", ret);
     size->const_value = static_cast<uint32_t>(const_value);
     size->value_range = sub_axis->value_range;
     arg_info->size = size;

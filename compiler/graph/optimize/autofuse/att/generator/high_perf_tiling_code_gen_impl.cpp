@@ -55,11 +55,7 @@ Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
   std::vector<ArgsManager> total_models;
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
-    const auto status = args_manager.Process(false);
-    if (!status) {
-      GELOGE(FAILED, "Args manager process failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     total_models.emplace_back(args_manager);
   }
   std::string basic_solvers;
@@ -167,10 +163,7 @@ Status HighPerfTilingCodeGenImpl::ObtainInnerParams(std::map<std::string, std::s
     namespace_map[model_info.schedule_group_ident.impl_graph_id_][model_info.schedule_group_ident.group_id_]
       = std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
     ArgsManager args_manager(model_info);
-    if (!args_manager.Process(false)) {
-      GELOGE(FAILED, "Args manager process failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
       hardware_map[obj_name].insert(BaseTypeUtils::DumpHardware(hardware.first));
     }

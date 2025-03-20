@@ -15,6 +15,7 @@
  */
 #include "l0_solver_gen.h"
 #include "ge_common/ge_api_error_codes.h"
+#include "ge_common/debug/log.h"
 
 namespace att
 {
@@ -200,14 +201,12 @@ namespace att
         return kSolverGenError;
       }
       uint32_t max_align = arg_align_map_[l0_arg];
-      if (max_align == 0)
-      {
+      if (max_align == 0) {
         GELOGE(ge::FAILED, "l0 arg [%s] align is 0", l0_arg.Str().get());
         return kSolverGenError;
       }
       GetLargestAlign(l0_arg, max_align);
-      if (max_align == 0)
-      {
+      if (max_align == 0) {
         GELOGE(ge::FAILED, "Get largest align failed");
         return kSolverGenError;
       }

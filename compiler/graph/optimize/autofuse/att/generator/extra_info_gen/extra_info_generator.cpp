@@ -290,10 +290,8 @@ Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int6
   for (const auto &map_info : idx_map) {
     for (const auto elem : map_info.second) {
       if (SameSymbol(elem.first, elem.second)) {
-        if (elem.first > elem.second) {
-          GELOGW("Irrational shape dim for continous axis map!");
-          return FAILED;
-        }
+        GE_ASSERT_TRUE(elem.first <= elem.second, "Irrational shape dim(%d, %d) for continous axis map!", elem.first,
+                       elem.second);
       } else {
         bool update_max = (elem.first < 0);
         cur_val = update_max ? (elem.second - elem.first) : (elem.first - elem.second);

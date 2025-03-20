@@ -52,9 +52,8 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
     auto axis_size = tensor->dim_info.size();
     auto axis_repeats = tensor->repeat.size();
     auto axis_strides = tensor->stride.size();
-    if ((axis_size!= axis_repeats) || (axis_size!= axis_strides)) {
-      GELOGE(FAILED, "Tensor[%s]'s axis size is not equal to repeats or strides.", tensor->name.c_str());
-    }
+    GE_ASSERT_TRUE(axis_size == axis_repeats, "Tensor[%s]'s axis size is not equal to repeats.", tensor->name.c_str());
+    GE_ASSERT_TRUE(axis_size == axis_strides, "Tensor[%s]'s axis size is not equal to strides.", tensor->name.c_str());
     Expr tensor_occu_expr = CreateExpr(1U);
     for (size_t i = 0u; i < axis_size; ++i) {
       Expr stride_expr = tensor->stride[i];

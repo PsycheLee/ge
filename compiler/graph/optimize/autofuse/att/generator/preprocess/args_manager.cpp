@@ -118,10 +118,7 @@ VarInfo &ArgsManager::SetInitSize(VarInfo &info, const bool is_last) {
 }
 
 bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
-  if (!IsValid(arg_axis->size->symbol_expr)) {
-    GELOGE(FAILED, "Arg size is nullptr.");
-    return false;
-  }
+  GE_ASSERT_TRUE(IsValid(arg_axis->size->symbol_expr), "Arg size is nullptr.");
   if (arg_axis->axis_pos == AxisPosition::ORIGIN) {
     if (arg_axis->size->symbol_expr.GetExprType() == ge::ExprType::kExprOperation) {
       auto args = arg_axis->size->symbol_expr.FreeSymbols();
@@ -141,10 +138,7 @@ bool SplitVars(const AttAxisPtr &arg_axis, ExprInfoMap &var_infos) {
 VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
   // 内部接口，生成变量替换前的varInfo。arg_axis是否为空由外部判断。
   VarInfo info;
-  if (arg_axis->size == nullptr) {
-    GELOGE(FAILED, "Arg size is nullptr.");
-    return info;
-  }
+  GE_ASSERT_NOTNULL(arg_axis->size);
   // 判断轴的size类型: variable 还是 const类型
   SymVarInfoPtr size_var_info = std::dynamic_pointer_cast<SymVarInfo>(arg_axis->size);
   SymConstInfoPtr size_const_info = std::dynamic_pointer_cast<SymConstInfo>(arg_axis->size);
@@ -187,11 +181,8 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
 ExprInfoMap ArgsManager::GetOrigVarInfos(const ModelInfo &model_info) {
   ExprInfoMap expr_var_map;
   for (const auto &arg_axis : model_info.arg_list) {
-    if ((arg_axis == nullptr) || (arg_axis->size == nullptr)) {
-      GELOGE(FAILED, "Arg list contains nullptr.");
-      expr_var_map.clear();
-      return expr_var_map;
-    }
+    GE_ASSERT_NOTNULL(arg_axis);
+    GE_ASSERT_NOTNULL(arg_axis->size);
     if (SplitVars(arg_axis, expr_var_map)) {
       continue;
     }
@@ -275,10 +266,7 @@ Expr ArgsManager::GetNewExprInitValueReplaced(const Expr &new_var) {
 bool ArgsManager::SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &replacement,
                                      const ExprExprMap ori_to_new_vars_map,
                                      const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info) {
-  if (ori_to_new_vars_map.find(old_var) == ori_to_new_vars_map.end()) {
-    GELOGE(FAILED, "CreateExpr replacement loss");
-    return false;
-  }
+  GE_ASSERT_TRUE(ori_to_new_vars_map.find(old_var) != ori_to_new_vars_map.cend(), "CreateExpr replacement loss");
   new_var_info.align = g_defualt_align;
   auto new_var = ori_to_new_vars_map.at(old_var);
   new_var_info.replacement.orig_expr = old_var;
@@ -329,10 +317,7 @@ bool ArgsManager::UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExp
 
       auto set_new_var_status =
           SetNewVarInfoAttrs(ori_var, replacement, ori_to_new_vars_map, local_new_expr_replacements, new_var_info);
-      if (!set_new_var_status) {
-        GELOGE(FAILED, "Set new var info failed.");
-        return false;
-      }
+      GE_ASSERT_TRUE(set_new_var_status, "Set new var info failed.");
       // 变量替换以后，原变量移出待求解变量
       ori_var_info.second.do_search = false;
       auto new_var = ori_to_new_vars_map.at(ori_var);
@@ -355,10 +340,8 @@ bool ArgsManager::DoVarsReplace() {
     return false;
   }
   replacement_done_ = true;
-  if (!UpdateVarInfos(replaced_vars, replacement, new_expr_replacement)) {
-    GELOGE(FAILED, "Create var after replacement failed.");
-    return false;
-  }
+  GE_ASSERT_TRUE(UpdateVarInfos(replaced_vars, replacement, new_expr_replacement),
+                 "Create var after replacement failed.");
   return true;
 }
 
@@ -392,10 +375,8 @@ bool ArgsManager::Process(bool do_var_replace) {
     replacement_done_ = true;
   }
   // 根据变量替换的结果以及原始变量的信息，新增替换后的变量信息
-  if (!UpdateVarInfos(replaced_vars, replacement, new_expr_replacement)) {
-    GELOGE(FAILED, "Create var after replacement failed.");
-    return false;
-  }
+  GE_ASSERT_TRUE(UpdateVarInfos(replaced_vars, replacement, new_expr_replacement),
+                 "Create var after replacement failed.");
   return true;
 }
 
@@ -636,11 +617,8 @@ ExprUintMap ArgsManager::GetAxesPriority() const {
   ExprUintMap axes_pirority;
   uint32_t priority = 0u;
   for (const auto &arg_axis : model_info_.arg_list) {
-    if ((arg_axis == nullptr) || (arg_axis->size == nullptr)) {
-      GELOGE(FAILED, "Arg list contains nullptr.");
-      axes_pirority.clear();
-      return axes_pirority;
-    }
+    GE_ASSERT_NOTNULL(arg_axis);
+    GE_ASSERT_NOTNULL(arg_axis->size);
     axes_pirority[arg_axis->size->symbol_expr] = priority++;
   }
   return axes_pirority;

@@ -238,10 +238,8 @@ Status AxesTilingDataGen::AddAxesTailSizeAndLoopNum() {
     if (axis->axis_pos != AxisPosition::INNER) {
       continue;
     }
-    if (axis->from_axis.size() != 1UL) {
-      GELOGE(FAILED, "axis[%s] is inner axis should only has one from.", axis->name.c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(axis->from_axis.size() == 1UL, "axis[%s] is inner axis should only has one from.",
+                   axis->name.c_str());
     // 轴对应的BaseSize
     const auto axis_base_size = GetArgExpr(axis->name);
     // 轴的TailSize = 父轴的BaseSize % 轴的BaseSize
@@ -269,10 +267,8 @@ Status AxesTilingDataGen::AddSplitOuterAxisTailArgs() {
     if (axis->axis_pos != AxisPosition::INNER) {
       continue;
     }
-    if (axis->from_axis.size() != 1UL) {
-      GELOGE(FAILED, "axis[%s] is inner axis should only has one from.", axis->name.c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(axis->from_axis.size() == 1UL, "axis[%s] is inner axis should only has one from.",
+                   axis->name.c_str());
     // INNER axis should only has one parent axis
     std::string parents_size;
     GE_ASSERT_SUCCESS(GetOneParentAxesTilingDataSize(axis->from_axis[0], parents_size),
@@ -455,10 +451,8 @@ Status BlockDimTilingDataGen::AddUsedCoreNum() {
   constexpr char kNonBlockSplitCoreNum[] = "1";
   for (const auto &axis : model_info_.arg_list) {
     if (axis->bind_multicore && (axis->axis_pos == AxisPosition::INNER)) {
-      if ((axes_tiling_data_gen_ == nullptr) || !axes_tiling_data_gen_->IsInitialized()) {
-        GELOGE(FAILED, "Axes tiling data gen has not been init.");
-        return FAILED;
-      }
+      GE_ASSERT_NOTNULL(axes_tiling_data_gen_);
+      GE_ASSERT_TRUE(axes_tiling_data_gen_->IsInitialized(), "Axes tiling data gen has not been init.");
       const auto axis_loop_num = axes_tiling_data_gen_->GetAxisTilingData(axis->name, TilingDataType::AXIS_LOOP_NUM);
       if (!used_core_num_str.empty()) {
         used_core_num_str.append(" * ");

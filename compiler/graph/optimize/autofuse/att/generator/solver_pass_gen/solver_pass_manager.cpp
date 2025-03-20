@@ -216,6 +216,8 @@ std::pair<std::string, std::string> SolverPassManager::GenerateSolverPassFunc(Sp
 }
 
 std::pair<std::string, std::string> SolverPassManager::SolverPassFuncGen(SolverType type, bool force_search) {
+  GE_ASSERT_TRUE((type != SolverType::L0_TILE) || (type != SolverType::L2_TILE) || (type != SolverType::SEARCH_TILE),
+                 "Solver type[%u] is invalid", type);
   std::pair<std::string, std::string> codes;
   if (type == SolverType::L0_TILE) {
     codes = L0SolverPassFuncGen();
@@ -229,8 +231,6 @@ std::pair<std::string, std::string> SolverPassManager::SolverPassFuncGen(SolverT
       args_manager_.DoVarsReplace();
       codes = GenerateSolverPassFunc(GenerateSolverGen<GoldenSolverGen>(open_dt_, training_));
     }
-  } else {
-    GELOGE(ge::FAILED, "Solver type is invalid");
   }
   return codes;
 }
@@ -282,6 +282,8 @@ std::pair<std::string, std::string> SolverPassManager::GeneralSolverDtFuncGen() 
 }
 
 std::pair<std::string, std::string> SolverPassManager::SolverDtFuncGen(SolverType type) {
+  GE_ASSERT_TRUE((type != SolverType::L0_TILE) || (type != SolverType::L2_TILE) || (type != SolverType::SEARCH_TILE),
+                 "Solver type[%u] is invalid", type);
   std::pair<std::string, std::string> codes;
   if (type == SolverType::L0_TILE) {
     codes = L0SolverDtFuncGen();
@@ -290,8 +292,6 @@ std::pair<std::string, std::string> SolverPassManager::SolverDtFuncGen(SolverTyp
   } else if (type == SolverType::SEARCH_TILE) {
     args_manager_.DoVarsReplace();
     codes = GeneralSolverDtFuncGen();
-  } else {
-    GELOGE(ge::FAILED, "Solver type is invalid");
   }
   return codes;
 }
@@ -343,6 +343,8 @@ std::string SolverPassManager::GeneralSolverPassClassGen() {
 }
 
 std::string SolverPassManager::SolverPassClassGen(SolverType type) {
+  GE_ASSERT_TRUE((type != SolverType::L0_TILE) || (type != SolverType::L2_TILE) || (type != SolverType::SEARCH_TILE),
+                 "Solver type[%u] is invalid", type);
   if (type == SolverType::L0_TILE) {
     return L0SolverPassClassGen();
   } else if (type == SolverType::L2_TILE) {
@@ -350,10 +352,8 @@ std::string SolverPassManager::SolverPassClassGen(SolverType type) {
   } else if (type == SolverType::SEARCH_TILE) {
     args_manager_.DoVarsReplace();
     return GeneralSolverPassClassGen();
-  } else {
-    GELOGE(ge::FAILED, "Solver type is invalid");
-    return "";
   }
+  return "";
 }
 
 std::string SolverPassManager::GenClassPass() {

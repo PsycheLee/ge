@@ -117,19 +117,13 @@ Status AscendGraphParser::ParserOriginAxis(const ge::AscGraph &graph) {
 }
 
 Status AscendGraphParser::CheckAxisIdValid(const int64_t axis_id) {
-  if (axes_info_.find(axis_id) == axes_info_.end()) {
-    GELOGE(FAILED, "Invalid axid id [%ld].", axis_id);
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(axes_info_.find(axis_id) != axes_info_.end(), "Invalid axid id [%ld].", axis_id);
   return SUCCESS;
 }
 
 Status AscendGraphParser::CheckAxisIdValid(std::vector<int64_t> &axis_ids) {
   for (auto &axis_id : axis_ids) {
-    if (axes_info_.find(axis_id) == axes_info_.end()) {
-      GELOGE(FAILED, "Invalid axid id [%ld].", axis_id);
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(axes_info_.find(axis_id) != axes_info_.end(), "Invalid axid id [%ld].", axis_id);
   }
   return SUCCESS;
 }
@@ -283,10 +277,8 @@ Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &asci
 }
 
 Status AscendGraphParser::ConstructGlobalContainer(const ge::AscTensorAttr &ascir_tensor_info) {
-  if (ascir_tensor_info.mem.hardware != ge::MemHardware::kMemHardwareGM) {
-    GELOGE(FAILED, "Hardware for workspace should be MEM_HARDWARE_GM.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM,
+                 "Hardware for workspace should be MEM_HARDWARE_GM.");
   auto location = HardwareDef::GM;
   if (global_containers_.find(location) == global_containers_.end()) {
     std::string name = "GlobalContainer-GM";
@@ -315,10 +307,8 @@ Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tens
     container->allocated_tensors.emplace_back(tensor);
   } else if (ascir_tensor_info.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
     if (node_type == kNodeWorkspaceWithInput || node_type == kNodeWorkspace) {
-      if (ascir_tensor_info.mem.hardware != ge::MemHardware::kMemHardwareGM) {
-        GELOGE(FAILED, "Hardware for workspace should be MEM_HARDWARE_GM.");
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM,
+                     "Hardware for workspace should be MEM_HARDWARE_GM.");
       GE_ASSERT_SUCCESS(ConstructGlobalContainer(ascir_tensor_info), "Construct global container failed.");
       container = global_containers_[HardwareDef::GM];
       container->allocated_tensors.emplace_back(tensor);
@@ -408,11 +398,8 @@ Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &
   for (auto &axis_id : tensor_attr.vectorized_axis) {
     // vectorized轴必须要在tensor轴中，不在需要报错。
     auto axis_index_iter = axis_id_to_index.find(axis_id);
-    if (axis_index_iter == axis_id_to_index.end()) {
-      GELOGE(FAILED, "Vectorized axis[%ld] not in tensor axis, tensor info is %s.", axis_id,
-              tensor->ToString().c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(axis_index_iter != axis_id_to_index.end(),
+                   "Vectorized axis[%ld] not in tensor axis, tensor info is %s.", axis_id, tensor->ToString().c_str());
     auto axis_index = axis_index_iter->second;
     auto axis_repeat = tensor_attr.repeats[axis_index];
     auto axis_stride = tensor_attr.strides[axis_index];
@@ -449,17 +436,11 @@ Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &te
 Status AscendGraphParser::GetTensorAttrs(const ge::AscNodePtr &node, const TensorPtr &tensor, size_t id, bool input) {
   std::string node_type = node->GetType();
   if (input) {
-    if (id >= node->inputs.Size()) {
-      GELOGE(FAILED, "Get tensor [%zu] info failed.", id);
-      return PARAM_INVALID;
-    }
+    GE_ASSERT_TRUE(id < node->inputs.Size(), "Get tensor [%zu] info failed.", id);
     auto &ascir_tensor_info = node->inputs[id].attr;
     GE_ASSERT_SUCCESS(ParseTensorMemInfo(ascir_tensor_info, node_type, tensor), "Parse tensor info failed.");
   } else {
-    if (id >= node->outputs().size()) {
-      GELOGE(FAILED, "Get tensor [%zu] info failed.", id);
-      return PARAM_INVALID;
-    }
+    GE_ASSERT_TRUE(id < node->outputs().size(), "Get tensor [%zu] info failed.", id);
     auto &ascir_tensor_info = node->outputs[id].attr;
     GE_ASSERT_SUCCESS(ParseTensorMemInfo(ascir_tensor_info, node_type, tensor), "Parse tensor info failed.");
   }
@@ -798,10 +779,7 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
   for (const auto &node : graph.GetInputNodes()) {
     GE_ASSERT_NOTNULL(node, "Get graph node failed.");
     GELOGI("Start parse input nodes of graph %s", graph.GetName().c_str());
-    if (node->outputs().size() != 1U) {
-      GELOGE(FAILED, "Input node [%s] output only one.", node->GetName().c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(node->outputs().size() == 1U, "Input node [%s] output only one.", node->GetName().c_str());
     int32_t index = -1;
     std::vector<std::vector<int64_t>> axis_continuous_map;
     int32_t format = -1;
@@ -813,20 +791,16 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
     GE_ASSERT_TRUE(index >= 0, "Get input %s index %d failed, please set input index in ascend graph",
                    node->GetNamePtr(), index);
     auto &input_atts = tuning_space_->graph_input_infos.input_atts;
-    if (input_atts.find(index) != input_atts.end()) {
-      GELOGE(FAILED, "Input node [%s] have same index [%d].", node->GetName().c_str(), index);
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(input_atts.find(index) == input_atts.end(), "Input node [%s] have same index [%d].",
+                   node->GetName().c_str(), index);
     auto &output_tensor = node->outputs[0U].attr;
     auto sched_axis = node->attr.sched.axis;
     if (sched_axis.empty()) {  // 输入节点没有切分的场景
       sched_axis = output_tensor.axis;
     }
-    if (sched_axis.size() != axis_continuous_map.size()) {
-      GELOGE(FAILED, "Input node [%s] axis size %zu not same continuous map size %zu.", node->GetName().c_str(),
-              sched_axis.size(), axis_continuous_map.size());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(sched_axis.size() == axis_continuous_map.size(),
+                   "Input node [%s] axis size %zu not same continuous map size %zu.", node->GetName().c_str(),
+                   sched_axis.size(), axis_continuous_map.size());
     InputTensor tensor_info{};
     tensor_info.data_type = static_cast<int32_t>(output_tensor.dtype);
     tensor_info.format = format;
@@ -834,16 +808,11 @@ Status AscendGraphParser::ParserGraphInputInfos(const ge::AscGraph &graph) {
     for (auto idx = 0U; idx < sched_axis.size(); idx++) {
       auto axis_id = sched_axis[idx];
       GE_ASSERT_SUCCESS(CheckAxisIdValid(axis_id), "Invaild axis id [%ld]", axis_id);
-      if (sub_axes_info_[axis_id]->axis_type != AxisPosition::ORIGIN) {
-        GELOGE(FAILED, "Input node [%s] axis must is original.", node->GetName().c_str());
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(sub_axes_info_[axis_id]->axis_type == AxisPosition::ORIGIN,
+                     "Input node [%s] axis must is original.", node->GetName().c_str());
       // 范围值最多不能超过两个
-      if (axis_continuous_map[idx].size() > 2U) {
-        GELOGE(FAILED, "Input node [%s] axis [%s] map setting error.", node->GetName().c_str(),
-                sub_axes_info_[axis_id]->name.c_str());
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(axis_continuous_map[idx].size() <= 2U, "Input node [%s] axis [%s] map setting error.",
+                     node->GetName().c_str(), sub_axes_info_[axis_id]->name.c_str());
       if ((axis_continuous_map[idx].size() == 1U) &&
           (axis_continuous_map[idx][0] == std::numeric_limits<int64_t>::max())) {
         continue;

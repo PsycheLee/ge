@@ -381,9 +381,7 @@ Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const 
   for (auto &loop_axis : node.loop_axes) {
     exe_time = ge::sym::Mul(exe_time, loop_axis->repeat);
   }
-  if (!IsValid(exe_time)) {
-    GELOGE(FAILED, "Get node exe times expr failed.");
-  }
+  GE_ASSERT_TRUE(IsValid(exe_time), "Get node exe times expr failed.");
   ArgListManager::GetInstance().SetArgExpr(node.name, exe_time);
   return SUCCESS;
 }

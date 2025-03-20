@@ -17,6 +17,7 @@
 #include "gen_model_info.h"
 #include <fstream>
 #include "common/util/mem_utils.h"
+#include "graph/utils/file_utils.h"
 #include "expr_gen/generate_tiling_expr.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "parser/ascend_graph_parser.h"
@@ -77,13 +78,10 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
 
 Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
   if (graph_list.size() > 0) {
-    bool set_key = (graph_list[0].GetTilingKey() >= 0);
+    bool has_set_key = (graph_list[0].GetTilingKey() >= 0);
     for (auto &graph : graph_list) {
-      if (set_key != (graph.GetTilingKey() >= 0)) {
-        GELOGE(FAILED,
-                "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(has_set_key == (graph.GetTilingKey() >= 0),
+                     "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
     }
   }
   return SUCCESS;
@@ -103,18 +101,12 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }
-  if (model_info_list.empty()) {
-    GELOGE(FAILED, "No graph need convert.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(!model_info_list.empty(), "No graph need convert.");
   return SUCCESS;
 }
 
 void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
-  if (arg == nullptr) {
-    GELOGW("sym info null.");
-    return;
-  }
+  GE_CHECK_NOTNULL_JUST_RETURN(arg);
   auto type = 0U;
   uint32_t const_value = 0U;
   auto const_arg = std::dynamic_pointer_cast<SymConstInfo>(arg);
@@ -151,10 +143,7 @@ void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
 }
 
 void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
-  if (arg == nullptr) {
-    GELOGW("axis att info null.");
-    return;
-  }
+  GE_CHECK_NOTNULL_JUST_RETURN(arg);
   std::string orig_axis;
   for (auto axis : arg->orig_axis) {
     orig_axis += axis->name;
@@ -232,32 +221,13 @@ void to_json(nlohmann::json &j, const ModelInfo &info) {
   };
 }
 
-std::string RealPath(const std::string &path) {
-  std::string res;
-  // PATH MAX is the system macro, indicate the maximum length for file path
-  char resolved_path[kPathMax] = {0x00};
-
-  // path not exists or not allowed to read, return nullptr
-  // path exists and readable, return the resoved path
-  if (realpath(path.c_str(), resolved_path) != nullptr) {
-    res = resolved_path;
-  } else {
-    GELOGW("Path %s is not exist.", path.c_str());
-  }
-
-  return res;
-}
-
 std::string GetRealPath(const std::string &path) {
   if (path.empty() || (path.size() >= kPathMax)) {
     GELOGW("Path is size[%zu] exception.", path.size());
     return "";
   }
-  std::string root_path = RealPath(path);
-  if (root_path.empty()) {
-    GELOGW("Invalid path: %s", path.c_str());
-    return "";
-  }
+  std::string root_path = ge::RealPath(path.c_str());
+  GE_ASSERT_TRUE(!root_path.empty(), "Invalid path: %s", path.c_str());
   if (!kFileSeperator.empty() && (root_path[root_path.size() - 1U] != kFileSeperator.back())) {
     root_path += kFileSeperator;
   }
@@ -316,10 +286,7 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     model_info_list.emplace_back(model_info);
     tiling_key++;
   }
-  if (model_info_list.empty()) {
-    GELOGE(FAILED, "No graph need convert.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(!model_info_list.empty(), "No graph need convert.");
   if (options.find(kDumpDebugInfo) != options.end()) {
     DumpModelInfo(model_info_list, options.at(kDumpDebugInfo).back() == '/' ? options.at(kDumpDebugInfo)
                                                                             : options.at(kDumpDebugInfo) + "/");
@@ -340,12 +307,4 @@ Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info)
   GE_ASSERT_SUCCESS(MakeJsonIner(model_info_list, json_info), "Make json failed.");
   return SUCCESS;
 }
-
-Status MakeJson(ModelInfo &model_info, std::string &json_info) {
-  std::vector<ModelInfo> model_info_list;
-  model_info_list.push_back(model_info);
-  GE_ASSERT_SUCCESS(MakeJson(model_info_list, json_info), "Make json failed.");
-  return SUCCESS;
-}
-
 }  // namespace att

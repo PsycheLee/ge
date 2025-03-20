@@ -332,10 +332,7 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
   (void) op_type;
   auto input_size = a_shape.size();
   auto output_size = c_shape.size();
-  if (input_size < 2U || output_size < 2U) {
-    GELOGW("MatMul input/output shape is not valid.");
-      return perf;
-  }
+  GE_ASSERT_TRUE((input_size >= 2U) && (output_size >= 2U), "MatMul input/output shape is not valid.");
   auto m = c_shape[output_size - 2U];
   auto k = a_shape[input_size - 1U];
   auto n = c_shape[output_size - 1U];

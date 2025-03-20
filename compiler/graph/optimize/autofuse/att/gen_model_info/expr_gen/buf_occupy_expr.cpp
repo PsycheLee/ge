@@ -43,10 +43,7 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
     Expr total_size;
     for (const auto &tensor : tensors) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-      if (!IsValid(tensor_size_expr)){
-        GELOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(IsValid(tensor_size_expr), "Tensor [%s] has no expr.", tensor->name.c_str());
       if (IsValid(total_size)) {
         total_size = ge::sym::Add(total_size, tensor_size_expr);
       } else {

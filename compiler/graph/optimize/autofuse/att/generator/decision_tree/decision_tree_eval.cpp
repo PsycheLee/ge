@@ -58,13 +58,9 @@ Status DecisionTreeEvaluator::Evaluate() {
   ss << "start evaluating test set\n";
   ss << DoEvaluating(test_shapes_map_, test_tiling_map_);
   std::ofstream out_file(tiling_func_path_ + log_file_name);
-  if (out_file.is_open()) {
-    out_file << ss.str();
-    out_file.close();
-  } else {
-    GELOGW("failed to open file");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(!out_file.is_open(), "failed to open file");
+  out_file << ss.str();
+  out_file.close();
   return SUCCESS;
 }
 }  // namespace att

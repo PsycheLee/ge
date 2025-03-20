@@ -19,6 +19,7 @@
 #include <numeric>
 #include <map>
 #include "error_code.h"
+#include "ge_common/debug/log.h"
 #include "common/checker.h"
 namespace att {
 namespace {
@@ -283,18 +284,14 @@ Status CacheGen::Init() {
     return FAILED;
   }
   const auto &cache_out_encoded = bit_mask_encoder_out_.GetEncodedShapes();
-  if (cache_in_encoded.size() != cache_out_encoded.size()) {
-    GELOGE(PARAM_INVALID, "Cache in encoded size[%zu] must be same with cache out encoded size[%zu].",
-            cache_in_encoded.size(), cache_out_encoded.size());
-    return PARAM_INVALID;
-  }
+  GE_ASSERT_TRUE(cache_in_encoded.size() == cache_out_encoded.size(),
+                 "Cache in encoded size[%zu] must be same with cache out encoded size[%zu].", cache_in_encoded.size(),
+                 cache_out_encoded.size());
   bit_needed_ = std::max(
       std::accumulate(bit_mask_encoder_in_.GetBitNeeded().cbegin(), bit_mask_encoder_in_.GetBitNeeded().cend(), 0),
       std::accumulate(bit_mask_encoder_out_.GetBitNeeded().cbegin(), bit_mask_encoder_out_.GetBitNeeded().cend(), 0));
-  if (bit_needed_ > kU64MaxBitWidth) {
-    GELOGW("Bit need[%u] is over %u, can not support.", bit_needed_, kU64MaxBitWidth);
-    return SUCCESS;
-  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(bit_needed_ > kU64MaxBitWidth, SUCCESS, "Bit need[%u] is over %u, can not support.",
+                                 bit_needed_, kU64MaxBitWidth);
   // generate cache val list
   std::vector<std::pair<uint64_t, uint64_t>> cache_vals_list;
   cache_vals_list.reserve(cache_in_encoded.size());
@@ -321,14 +318,9 @@ Status CacheGen::Init() {
 }
 
 std::string CacheGen::GenCode() const {
-  if (bit_needed_ > kU64MaxBitWidth) {
-    GELOGW("Bit need[%u] is over %u, can not support.", bit_needed_, kU64MaxBitWidth);
-    return "";
-  }
+  GE_ASSERT_TRUE(bit_needed_ <= kU64MaxBitWidth, "Bit need[%u] is over %u, can not support.", bit_needed_,
+                 kU64MaxBitWidth);
   std::string code;
-  return code.append(GenEncoderInput())
-      .append(GenEncoderOutput())
-      .append(GenCacheData())
-      .append(GenCacheUtilities());
+  return code.append(GenEncoderInput()).append(GenEncoderOutput()).append(GenCacheData()).append(GenCacheUtilities());
 }
 }  // namespace att
