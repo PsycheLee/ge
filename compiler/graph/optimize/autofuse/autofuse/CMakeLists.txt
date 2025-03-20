@@ -13,7 +13,7 @@ add_library(aihacb_autofusion SHARED
         ${SOURCES}
 )
 
-add_dependencies(aihacb_autofusion metadef_graph_protos_obj)
+add_dependencies(aihacb_autofusion metadef_graph_protos_obj ascir_ops_headers)
 
 target_compile_definitions(aihacb_autofusion PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
@@ -46,6 +46,7 @@ if (ENABLE_OPEN_SRC)
                slog_headers
                mmpa_headers
                metadef_headers
+               ascir_ops_headers
                error_manager
                ascend_protobuf
                c_sec
@@ -61,6 +62,7 @@ else ()
                slog_headers
                mmpa_headers
                metadef_headers
+               ascir_ops_headers
                error_manager
                ascend_protobuf
                c_sec

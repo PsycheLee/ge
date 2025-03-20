@@ -12,7 +12,7 @@
 
 #include "common/checker.h"
 #include "post_process/post_process_util.h"
-#include "lowering/loop_ascir_ops.h"
+#include "ascir_ops.h"
 #include "graph/debug/ge_attr_define.h"
 
 namespace ge {

@@ -22,7 +22,7 @@
 #include "graph/utils/graph_utils.h"
 #include "loop_common.h"
 #include "loop_op_overrides.h"
-#include "loop_ascir_ops.h"
+#include "ascir_ops.h"
 
 namespace ge {
 namespace loop {
