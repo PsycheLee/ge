@@ -21,6 +21,8 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 
 namespace gert {
+class GetInputFromGraphDataContext;
+
 namespace kernel {
 namespace {
 void ShapeToStringStream(std::stringstream &ss, const Shape &shape) {

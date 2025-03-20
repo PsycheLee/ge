@@ -9,6 +9,10 @@
 
 #include <cstdint>
 #include <cstddef>
+#include "inc/external/graph/ge_error_codes.h"
+
 class TilingSymbolEvalContext;
+class GetInputFromGraphDataContext;
 extern "C" uint32_t TilingFunc(TilingSymbolEvalContext *context);
 extern "C" size_t GetTilingDataSize();
+extern "C" ge::graphStatus InferShape(GetInputFromGraphDataContext *context);

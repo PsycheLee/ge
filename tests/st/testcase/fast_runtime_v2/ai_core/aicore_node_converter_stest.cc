@@ -48,6 +48,7 @@
 #include "lowering/model_converter.h"
 #include "engine/aicore/fe_rt2_common.h"
 #include "graph/utils/graph_dump_utils.h"
+#include "engine/aicore/converter/autofuse_node_converter.h"
 
 extern std::string g_qos_manager_stub_mock;
 
