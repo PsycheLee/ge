@@ -243,16 +243,24 @@ install(TARGETS aihac_codegen
 
 add_subdirectory(autofuse)
 # #########################以下内容是生成一个autofuse的so################################
-install(TARGETS aihacb_autofusion
+#if (ENABLE_OPEN_SRC)
+#    install(TARGETS aihacb_autofusion
+#            LIBRARY DESTINATION lib OPTIONAL
+#            ARCHIVE DESTINATION lib OPTIONAL
+#            RUNTIME DESTINATION bin OPTIONAL
+#    )
+#else ()
+install(TARGETS aihac_autofusion
         LIBRARY DESTINATION lib OPTIONAL
         ARCHIVE DESTINATION lib OPTIONAL
         RUNTIME DESTINATION bin OPTIONAL
-        )
+)
+#endif ()
 
 if (NOT ENABLE_OPEN_SRC)
     install_package(
         PACKAGE ascgen
-        TARGETS aihac_codegen pyautofuse aihacb_autofusion
+        TARGETS aihac_codegen pyautofuse aihac_autofusion
         DESTINATION ${INSTALL_INCLUDE_DIR}/ascgen
     )
 endif ()
