@@ -35,6 +35,11 @@ class AscGraphInfoComplete {
    * @param [in,out] optimize_graph 优化后的图，同时也将api信息设置在这个图上
    */
   static Status CompleteApiInfo(const ge::AscGraph &optimize_graph);
+
+  /**
+   * 前端构图不会带上SizeVar，optimize入口推导原子变量
+   */
+  static Status CompleteSizeVar(ge::AscGraph &graph);
 };
 }  // namespace optimize
 

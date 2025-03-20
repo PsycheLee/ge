@@ -18,6 +18,8 @@
 #include <map>
 #include "ascir_ops.h"
 #include "ascend_ir_def.h"
+#include "symbolic.h"
+#include "inc/graph/attribute_group/attr_group_shape_env.h"
 
 using namespace ge::ascir_op;
 
@@ -207,6 +209,19 @@ Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph)
     GE_ASSERT_TRUE((it != kOpTypeToCompleter.end()), "CompleteApiInfo unsupported node name:[%s], type: [%s].",
                    node->GetNamePtr(), node->GetTypePtr());
     it->second.complete_api_info(node);
+  }
+  return ge::SUCCESS;
+}
+
+Status AscGraphInfoComplete::CompleteSizeVar(ge::AscGraph &graph) {
+  std::unordered_set<ge::Expression, ge::HashSymbol> unique_symbols;
+  auto axes = graph.GetAllAxis();
+  for (auto &axis : axes) {
+    std::vector<ge::Expression> expressions = axis->size.FreeSymbols();
+    unique_symbols.insert(expressions.begin(), expressions.end());
+  }
+  for (auto symbol : unique_symbols) {
+    graph.CreateSizeVar(symbol);
   }
   return ge::SUCCESS;
 }
