@@ -353,17 +353,11 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForConstantWithRecoverIrAttr) {
   };
   auto graph = ToComputeGraph(g1);
   auto const_node = graph->FindFirstNodeMatchType(ge::CONSTANT);
-  GeShape shape({2, 2, 3, 4});
-  GeTensorDesc desc(shape);
-  desc.SetOriginShape(shape);
-  GeTensor tensor(desc);
-  float data_array[2 * 2 * 3 * 4] = {1.0f};
-  tensor.SetData(reinterpret_cast<uint8_t *>(data_array), sizeof(float) * 48);
-  AttrUtils::SetTensor(const_node->GetOpDesc(), "value", tensor);
-
+  const_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({2, 2, 3, 4}));
+  const_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({2, 2, 3, 4}));
   auto constant_node = graph->FindFirstNodeMatchType(ge::CONSTANTOP);
-  AttrUtils::SetShareTensor(constant_node->GetOpDesc(), "value", tensor);
-
+  constant_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({2, 2, 3, 4}));
+  constant_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({2, 2, 3, 4}));
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
 

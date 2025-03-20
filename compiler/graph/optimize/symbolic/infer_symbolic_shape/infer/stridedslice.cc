@@ -101,8 +101,6 @@ graphStatus StridedSliceGetInputs(gert::InferSymbolShapeContext *context, Stride
   auto begin_range = tensor_begin->GetSymbolicValue()->size();
   GE_ASSERT_EQ(begin_range, tensor_end->GetSymbolicValue()->size());
   GE_ASSERT_EQ(begin_range, tensor_strides->GetSymbolicValue()->size());
-  // 校验begin不为空且长度不超过input
-  GE_ASSERT_TRUE(begin_range > 0 && begin_range <= proc_context.intput_shape.GetDimNum());
   GE_ASSERT_TRUE(StridedSliceGetValueList(
       *tensor_begin, context->GetInputDesc(kStridedSliceBeginInputIdx)->GetDataType(), proc_context.input_begin_value));
   GE_ASSERT_TRUE(StridedSliceGetValueList(*tensor_end, context->GetInputDesc(kStridedSliceEndInputIdx)->GetDataType(),
