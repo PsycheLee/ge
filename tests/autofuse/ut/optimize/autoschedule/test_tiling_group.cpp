@@ -20,6 +20,8 @@
 #include "autoschedule/tiling_group.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 
+#include <schedule_utils.h>
+
 using namespace std;
 using namespace ascir;
 using namespace ge;
@@ -239,6 +241,7 @@ TEST(TilingGroupUT, group_merge_concat_like) {
 
 TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto si = graph.CreateSizeVar("si");
@@ -326,6 +329,7 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
 
 TEST(TilingGroupUT, gen_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto s0 = graph.CreateSizeVar(1);
   auto s1 = graph.CreateSizeVar(1);
   auto si = graph.CreateSizeVar("si");
@@ -518,6 +522,56 @@ TEST(TilingGroupUT, gencase_success) {
 
   optimize::autoschedule::AxisGroup group;
   int32_t res = GenAscGraphAxisGroup(graph, group);
+  ASSERT_EQ(res, 0);
+}
+
+TEST(TilingGroupUT, hint_graph_gencase_success) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar(1);
+  auto s1 = graph.CreateSizeVar(1);
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id, z2.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id, z2.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id, z2.id};
+  add.attr.api.compute_type = ComputeType::kComputeConcat;
+
+  ge::ascir_op::Store store("store");
+  store.x = add.y;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  optimize::autoschedule::AxisGroup group;
+  ge::AscGraphType type;
+  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
+  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  int32_t res = GenAscGraphAxisGroup(graph, group);
+  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
+  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
   ASSERT_EQ(res, 0);
 }
 

@@ -48,10 +48,12 @@ std::string AxisGroup::ToString() const {
 
 extern "C" {
 int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
+  GELOGD("Enter GenAscGraphAxisGroup, graph name: %s", graph.GetName().c_str());
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph));
 
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph, axes_group), "Gen axis map failed, graph[%s] may be invalid.",
                     graph.GetName().c_str());
+  GELOGD("Finish GenAscGraphAxisGroup, graph name: %s", graph.GetName().c_str());
   return ge::SUCCESS;
 }
 
@@ -267,7 +269,7 @@ Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup
 }
 
 Status TilingGroup::GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
-  axes_group.y_group_ = node.attr.sched.axis;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group_));
   axes_group.axes_order_.reserve(axes_group.y_group_.size());
   for (size_t i = 0UL; i < axes_group.y_group_.size(); ++i) {
     axes_group.axes_order_.push_back(i);
@@ -276,9 +278,11 @@ Status TilingGroup::GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_gro
 }
 
 Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
-  const std::vector<ascir::AxisId> &axes = node.attr.sched.axis;
-  const std::vector<ascir::SizeExpr> &src_strides = node.inputs[0].attr.strides;
-  const std::vector<ascir::SizeExpr> &dst_strides = node.outputs[0].attr.strides;
+  std::vector<ascir::AxisId> axes;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
+  std::vector<ascir::SizeExpr> src_strides;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopStrides(node, src_strides), "Get loop strides failed.");
+  const std::vector<ascir::SizeExpr> &dst_strides = node.outputs[0].attr.strides;  // 前端保证
   GE_ASSERT_TRUE((src_strides.size() == dst_strides.size()),
                  "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),
                  src_strides.size());
@@ -304,9 +308,10 @@ Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
 }
 
 Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
-  const std::vector<ascir::AxisId> &axes = node.attr.sched.axis;
-  const std::vector<ascir::SizeExpr> &input_repeats = node.inputs[0].attr.repeats;
-  const std::vector<ascir::SizeExpr> &output_repeats = node.outputs[0].attr.repeats;
+  std::vector<ascir::AxisId> axes;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
+  const std::vector<ascir::SizeExpr> &input_repeats = node.inputs[0].attr.repeats;    // 前端保证
+  const std::vector<ascir::SizeExpr> &output_repeats = node.outputs[0].attr.repeats;  // 前端保证
   GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
                  "The output dim cnt [%zu] of concat mismatch with input dim cnt [%zu].", output_repeats.size(),
                  input_repeats.size());
@@ -322,7 +327,7 @@ Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   }
   // 首轴concat在schedule前会被替换成store，因此canfuse会按照elewise生成AxisGroup
   if (concat_dim == 0U || pre_size == (ge::ops::One)) {
-    axes_group.y_group_ = node.attr.sched.axis;
+    GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group_));
     axes_group.axes_order_.reserve(axes_group.y_group_.size());
     for (size_t i = 0UL; i < axes_group.y_group_.size(); ++i) {
       axes_group.axes_order_.push_back(i);
@@ -342,7 +347,9 @@ Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   // 由于concat的输入和输出大小不同，codegen需要输入输出在concat_dim上用不同符号来表达
   // 因此需要同时将输入和输出的concat_dim的axis_id加到中ngroup中
   for (auto &input_view : node.inputs()) {
-    axes_group.n_group_.push_back(input_view->attr.axis[concat_dim]);
+    if (input_view->attr.axis.size() > concat_dim) {
+      axes_group.n_group_.push_back(input_view->attr.axis[concat_dim]);
+    }
   }
   return ge::SUCCESS;
 }

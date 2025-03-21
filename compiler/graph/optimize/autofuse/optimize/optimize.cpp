@@ -186,6 +186,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
       ge::AscGraph ascgraph(graph_name.c_str());
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
+      ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
     }
@@ -265,6 +266,7 @@ Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
 }
 
 Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto owner_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(owner_graph);
   owner_graph->SetName(ascgen_utils::GenValidName(graph.GetName()));

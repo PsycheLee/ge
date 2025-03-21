@@ -45,7 +45,7 @@ int32_t BufQueAllocator::AllocateForIoNodes(::ascir::ImplGraph &impl_graph) {
       int64_t tensor_id;
       if (it != index_to_tensor_id.cend()) {
         tensor_id = it->second;
-        LOG_PRINT("same index, cur_node: %s", node->GetName().c_str());
+        GELOGI("same index, cur_node: %s", node->GetName().c_str());
         auto &index_to_node = node_type_to_index_to_node_[node->GetType()];
         if (node->GetName().size() < index_to_node[index]->GetName().size()) {
           index_to_node[index] = node;
@@ -57,7 +57,7 @@ int32_t BufQueAllocator::AllocateForIoNodes(::ascir::ImplGraph &impl_graph) {
       }
       auto &tensor = IsOps<Data>(node) ? node->outputs[0] : node->inputs[0];
       SetGlobalMemInfo(tensor, tensor_id);
-      LOG_PRINT("node: %s[%s] set tensor_id = %ld", node->GetName().c_str(), node->GetType().c_str(), tensor_id);
+      GELOGI("node: %s[%s] set tensor_id = %ld", node->GetName().c_str(), node->GetType().c_str(), tensor_id);
       continue;
     }
     if (IsOps<Workspace>(node)) {
@@ -68,7 +68,7 @@ int32_t BufQueAllocator::AllocateForIoNodes(::ascir::ImplGraph &impl_graph) {
       }
       SetGlobalMemInfo(node->inputs[0], workspace_tensor_id_);
       SetGlobalMemInfo(node->outputs[0], workspace_tensor_id_);
-      LOG_PRINT("node: %s[%s] set tensor_id = %ld",
+      GELOGI("node: %s[%s] set tensor_id = %ld",
                 node->GetName().c_str(), node->GetType().c_str(), workspace_tensor_id_);
       continue;
     }

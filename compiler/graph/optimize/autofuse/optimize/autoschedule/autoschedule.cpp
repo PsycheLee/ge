@@ -613,6 +613,7 @@ std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &ti
 }
 
 Status AutoSchedule::DoAutoSchedule() {
+  ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
   GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
   ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");

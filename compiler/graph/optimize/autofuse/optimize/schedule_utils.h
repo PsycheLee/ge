@@ -19,6 +19,8 @@
 
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir_def.h"
+#include "asc_graph_utils.h"
+
 namespace optimize {
 class ScheduleUtils {
  public:
@@ -56,6 +58,95 @@ class ScheduleUtils {
 
   static bool IsBuffer(const ge::AscNodePtr &node) {
     return node->attr.api.type == ge::ApiType::kAPITypeBuffer;
+  }
+
+  static const char *GetAscGraphTypeStr(const ge::AscGraphType type) {
+    return type == ge::AscGraphType::kHintGraph ? "Hint" : "Impl";
+  }
+
+  static Status SetAscGraphType(const ge::AscGraph &graph, ge::AscGraphType type) {
+    auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+    auto attr = GetOrCreateGraphAttrsGroup(compute_graph);
+    GE_CHECK_NOTNULL(attr, "The AscGraphAttr of graph:%s is null.", graph.GetName().c_str());
+    GELOGI("Change ascgraph(%s) type from %s to %s.", graph.GetName().c_str(), GetAscGraphTypeStr(attr->type),
+           GetAscGraphTypeStr(type));
+    attr->type = type;
+    return ge::SUCCESS;
+  }
+
+  static Status GetAscGraphType(const ge::ComputeGraphPtr &compute_graph, ge::AscGraphType &type) {
+    auto attr = GetOrCreateGraphAttrsGroup(compute_graph);
+    GE_CHECK_NOTNULL(attr);
+    type = attr->type;
+    return ge::SUCCESS;
+  }
+
+  static Status GetAscGraphType(const ge::AscGraph &graph, ge::AscGraphType &type) {
+    auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+    return GetAscGraphType(compute_graph, type);
+  }
+
+  /**
+   * 从ComputeGraph上获取AscGraphAttr属性，如果graph或者获取到的ascGraphAttr是空，则抛出异常。
+   */
+  static ge::AscGraphAttr *GetOrCreateGraphAttrsGroup(const ge::ComputeGraphPtr &graph) {
+    GE_CHECK_NOTNULL_EXEC(graph, return nullptr;);
+    auto attr = graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+    GE_CHECK_NOTNULL_EXEC(attr, return nullptr;);
+    return attr;
+  }
+
+  /**
+   * 给定node，根据其所属Graph的类型，获取循环轴。
+   * 若是HintGraph，则获取图属性中的axis信息；
+   * 否则ImplGraph，则直接从node的属性中获取axis信息
+   */
+  static Status GetLoopAxis(const ge::AscNode &node, std::vector<int64_t> &axes) {
+    auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
+    GE_CHECK_NOTNULL(attr, "Get ascgraph type failed, attr is null.");
+    if (attr->type == ge::AscGraphType::kImplGraph) {
+      GELOGD("GetLoopAxis Impl graph, node.name=%s", node.GetNamePtr());
+      axes.insert(axes.end(), node.attr.sched.axis.begin(), node.attr.sched.axis.end());
+      return ge::SUCCESS;
+    }
+    axes.clear();
+    axes.reserve(attr->axis.size());
+    for (const auto &graph_axis : attr->axis) {
+      axes.push_back(graph_axis->id);
+    }
+    GELOGD("GetLoopAxis attr.axis.size=%zu, ids.size=%zu", attr->axis.size(), axes.size());
+    return ge::SUCCESS;
+  }
+
+  /**
+   * 从HintGraph的图属性中，获取repeats，直接获取每个轴的size即可。
+   */
+  static Status GetLoopRepeats(const ge::AscNode &node, std::vector<ascir::SizeExpr> &repeats) {
+    auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
+    GE_CHECK_NOTNULL(attr, "Get ascgraph type failed, attr is null.");
+    repeats.clear();
+    repeats.reserve(attr->axis.size());
+    for (const auto &axis : attr->axis) {
+      repeats.push_back(axis->size);
+    }
+    GELOGD("GetLoopRepeats attr.axis.size=%zu, repeats.size=%zu", attr->axis.size(), repeats.size());
+    return ge::SUCCESS;
+  }
+
+  /**
+   * 从HintGraph的图属性中，获取strides信息。需要根据repeat从后往前计算出来，尾轴的stride=1，然后依次累乘repeat
+   */
+  static Status GetLoopStrides(const ge::AscNode &node, std::vector<ascir::SizeExpr> &strides) {
+    auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
+    GE_CHECK_NOTNULL(attr, "Get ascgraph type failed, attr is null.");
+    std::vector<ascir::SizeExpr> tmp_strides{attr->axis.size(), ge::Symbol(1)};
+    for (auto i = attr->axis.size() - 2; i > 0; i--) {
+      tmp_strides[i] = tmp_strides[i + 1] * attr->axis[i]->size;
+    }
+    GELOGD("GetLoopStrides attr.axis.size=%zu, strides.size=%zu", attr->axis.size(), tmp_strides.size());
+    strides.clear();
+    strides.insert(strides.end(), tmp_strides.begin(), tmp_strides.end());
+    return ge::SUCCESS;
   }
 };
 }  // namespace optimize

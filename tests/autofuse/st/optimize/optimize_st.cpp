@@ -24,6 +24,7 @@
 #include "attr_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "autoschedule/axis_group.h"
+#include "schedule_utils.h"
 
 using namespace std;
 using namespace ge;
@@ -620,6 +621,7 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
 
 TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   ge::AscGraph graph1("graph1");
+  ScheduleUtils::SetAscGraphType(graph1, ge::AscGraphType::kImplGraph);
   auto ONE = Symbol(1);
   const Expression s0 = graph1.CreateSizeVar("s0");
   const Expression s1 = graph1.CreateSizeVar("s1");
@@ -639,6 +641,7 @@ TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   out0.ir_attr.SetIndex(0);
 
   ge::AscGraph graph2("graph2");
+  ScheduleUtils::SetAscGraphType(graph2, ge::AscGraphType::kImplGraph);
   const Expression s1_0 = graph1.CreateSizeVar("s0");
   auto z1_0 = graph1.CreateAxis("z0", s1_0);
   ge::ascir_op::Data data1_0("data1_0", graph2);
