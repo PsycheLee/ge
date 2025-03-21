@@ -401,7 +401,7 @@ ununsed nodes: []
 }
 
 TEST_F(LoopAscIrLowerPrunerUT, KeepDataOutputAsConcreteEdgeStillInUse) {
-  GTEST_SKIP() << "用例跑不过，先跳过"
+  GTEST_SKIP() << "用例跑不过，先跳过";
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0"});
