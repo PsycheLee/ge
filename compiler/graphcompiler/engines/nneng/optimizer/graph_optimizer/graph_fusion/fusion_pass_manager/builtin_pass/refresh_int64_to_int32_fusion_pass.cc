@@ -103,7 +103,7 @@ Status RefreshInt64ToInt32FusionPass::RefreshInt64ToInt32(const ge::ComputeGraph
   FE_LOGD("Begin to refresh data type from int64 to int32.");
   if (!PlatformUtils::Instance().IsLhisiSoc()) {
     FE_LOGD("SocVersion is not support, graph not change");
-    return SUCCESS;
+    return NOT_CHANGED;
   }
 
   for (auto &node : graph.GetDirectNode()) {
