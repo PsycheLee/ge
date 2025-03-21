@@ -2820,8 +2820,8 @@ void Loop::GenerateBlockGetAxesIndices(const Tiler &tiler, const TPipe &tpipe, c
   if (!tpipe.has_block_merged) {
     return;
   }
-  const auto& from = tiler.GetAxis(axis.from[0]);
-  const auto& block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
+  auto from = tiler.GetAxis(axis.from[0]);
+  auto block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
   ss << "int64_t output_dims[" << std::to_string(block_merged_axis.size()) << "] = {";
   for (uint64_t i = 0; i < block_merged_axis.size(); i++) {
     ss << tiler.GetAxis(block_merged_axis[i]).loop_size;
@@ -2941,7 +2941,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   std::stringstream offset_ss;
   offset_ss << "0";
   for (size_t i = 0UL; i < this->workspaces.size(); i++) {
-    const auto& tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
+    auto tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       GELOGE(ge::FAILED, "Codegen workspace tensor id[%ld] not found", this->workspace_tensors[i]);
       return ge::FAILED;
