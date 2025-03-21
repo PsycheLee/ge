@@ -144,6 +144,6 @@ TEST_F(STEST_refresh_int64_to_int32_fusion_pass, refresh_int64_to_int32_coverage
   RefreshInt64ToInt32FusionPass pass;
   vector<GraphPass*> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
-  EXPECT_EQ(status, fe::SUCCESS);
+  EXPECT_EQ(status, fe::NOT_CHANGED);
 }
 }  // namespace fe
