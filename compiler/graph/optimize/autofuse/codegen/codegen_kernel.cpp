@@ -2408,12 +2408,12 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
   };
 
   std::vector<reference_wrapper<const Tensor>> input_tensors;
-  for (auto in: this->inputs) {
+  for (const auto& in: this->inputs) {
     input_tensors.emplace_back(tpipe.GetTensor(in->id));
   }
 
   std::vector<reference_wrapper<const Tensor>> output_tensors;
-  for (auto out: this->outputs) {
+  for (const auto& out: this->outputs) {
     output_tensors.emplace_back(tpipe.GetTensor(out.id));
   }
 
@@ -2754,14 +2754,14 @@ void Loop::Destruct() {
 Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
                      std::stringstream &ss) const {
   std::set<ascir::AxisId> vectorized_axis;
-  for (auto body: this->body) {
+  for (const auto& body: this->body) {
     if (body.type != LoopBody::CALL || body.call->unit == ge::ComputeUnit::kUnitNone) {
       continue;
     }
 
-    for (auto o: body.call->outputs) {
+    for (const auto& o: body.call->outputs) {
       auto tensor = tpipe.GetTensor(o.id);
-      for (auto axis: tensor.vectorized_axis) {
+      for (const auto& axis: tensor.vectorized_axis) {
         if (vectorized_axis.find(axis) == vectorized_axis.end()) {
           ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis);
         }
@@ -2770,7 +2770,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
     }
   }
 
-  for (auto body : this->body) {
+  for (const auto& body : this->body) {
     if (body.type == LoopBody::LOOP) {
       body.loop->GenerateLoop(tiler, tpipe, current_axis, ss);
     } else {
@@ -2802,7 +2802,7 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
    return;
   }
 
-  auto axis = tiler.GetAxis(this->axis);
+  const auto& axis = tiler.GetAxis(this->axis);
   current_axis.push_back(this->axis);
 
   if (axis.type == Axis::Type::kAxisTypeBlockOuter) {
@@ -2829,8 +2829,8 @@ void Loop::GenerateBlockGetAxesIndices(const Tiler &tiler, const TPipe &tpipe, c
   if (!tpipe.has_block_merged) {
     return;
   }
-  auto from = tiler.GetAxis(axis.from[0]);
-  auto block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
+  const auto& from = tiler.GetAxis(axis.from[0]);
+  const auto& block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
   ss << "int64_t output_dims[" << std::to_string(block_merged_axis.size()) << "] = {";
   for (uint64_t i = 0; i < block_merged_axis.size(); i++) {
     ss << tiler.GetAxis(block_merged_axis[i]).loop_size;
@@ -2902,7 +2902,7 @@ std::string Kernel::TilingKeyFuncDeclare(const std::string &impl_graph_name, con
 Status Kernel::GlobalTensorInit(std::string &result) const {
   std::stringstream ss;
   for (std::size_t i = 0; i < this->inputs.size(); i++) {
-    auto tensor = this->tpipe.tensors.find(this->input_tensors[i]);
+    const auto& tensor = this->tpipe.tensors.find(this->input_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       GELOGE(ge::FAILED, "Codegen input tensor id[%ld] not found", this->input_tensors[i]);
       return ge::FAILED;
@@ -2916,7 +2916,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   }
 
   for (std::size_t i = 0; i < this->outputs.size(); i++) {
-    auto tensor = this->tpipe.tensors.find(this->output_tensors[i]);
+    const auto& tensor = this->tpipe.tensors.find(this->output_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       GELOGE(ge::FAILED, "Codegen output tensor id[%ld] not found", this->output_tensors[i]);
       return ge::FAILED;
@@ -2950,7 +2950,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   std::stringstream offset_ss;
   offset_ss << "0";
   for (size_t i = 0UL; i < this->workspaces.size(); i++) {
-    auto tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
+    const auto& tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
     if (tensor == this->tpipe.tensors.end()) {
       GELOGE(ge::FAILED, "Codegen workspace tensor id[%ld] not found", this->workspace_tensors[i]);
       return ge::FAILED;
