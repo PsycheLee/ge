@@ -43,20 +43,20 @@ std::string CamelToLowerSneak(const std::string &str) {
   for (auto c : str) {
     if (is_first) {
       is_first = false;
-      if (isupper(c)) {
+      if (isupper(static_cast<unsigned char>(c))) {
         // 大驼峰
-        ss << char(tolower(c));
+        ss << static_cast<char>(tolower(static_cast<unsigned char>(c)));
       } else {
         // 小驼峰
         ss << c;
       }
       continue;
     }
-    if (isupper(c)) {
+    if (isupper(static_cast<unsigned char>(c))) {
       if (!is_first) {
         ss << "_";
       }
-      ss << char(tolower(c));
+      ss << static_cast<char>(tolower(static_cast<unsigned char>(c)));
     } else {
       ss << c;
     }
@@ -65,7 +65,7 @@ std::string CamelToLowerSneak(const std::string &str) {
   return ss.str();
 }
 
-std::string SubStringReplace(std::string ori, const std::string from, const std::string to) {
+std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to) {
   std::size_t pos = 0U;
   std::string result;
 
@@ -86,7 +86,7 @@ std::string GenValidName(const std::string& t_name) {
   for (auto str : invalid_str) {
     tensor_val_name = SubStringReplace(tensor_val_name, str, "_");
   }
-  if (std::isdigit(tensor_val_name[0])) {
+  if (std::isdigit(tensor_val_name[0]) != 0) {
     tensor_val_name = "t_" + tensor_val_name;
   }
   return tensor_val_name;

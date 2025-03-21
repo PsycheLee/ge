@@ -1,3 +1,12 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
 #include "codegen_tiling.h"
 
 #include "dlfcn.h"
@@ -26,7 +35,6 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   auto handle = dlopen(lib_path.c_str(), RTLD_LAZY);
   if (!handle) {
       GELOGE(ge::FAILED, "TilingLib lib dlopen fail lib_path:%s", lib_path.c_str());
-      std::cerr << "TilingLib open from " << lib_path << " failed. " << dlerror() << std::endl;
       return;
   }
 
@@ -34,7 +42,6 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   if (!func) {
     GELOGE(ge::FAILED, "TilingLib function dlsym fail symbol_name:%s", codegen_symbol_name.c_str());
     dlclose(handle);
-    std::cerr << "Get codegen function from " << codegen_symbol_name << " failed. " << dlerror() << std::endl;
     return;
   }
 

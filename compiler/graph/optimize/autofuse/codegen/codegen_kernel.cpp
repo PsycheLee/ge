@@ -1,3 +1,12 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
 #include "codegen_kernel.h"
 
 #include <sstream>
@@ -927,7 +936,7 @@ Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
 
   if (tensor.merge_scope == ge::kIdNone) {
       std::string dtype_name;
-      ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(tensor.dtype, dtype_name), "Codegen get data type:%d failed",
+      GE_CHK_STATUS_RET(Tensor::DtypeName(tensor.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(tensor.dtype));
       ss << tensor << " = " << *buf << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
   } else {
@@ -1536,7 +1545,7 @@ Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector
     std::string dtype_name;
     GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
       static_cast<int32_t>(y.dtype));
-    std::cout<<"Tensor::DtypeName(y.dtype ) == "<< dtype_name <<std::endl;
+    GELOGI("Tensor::DtypeName(y.dtype) == %s", dtype_name.c_str());
     ss << "ReduceLast<"
             << dtype_name << ", "
             << reduce_func << ", "
@@ -1567,7 +1576,7 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
     std::string dtype_name;
     GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
       static_cast<int32_t>(y.dtype));
-    std::cout<<"Tensor::DtypeName(y.dtype ) == "<< dtype_name <<std::endl;
+    GELOGI("Tensor::DtypeName(y.dtype) ==  == %s", dtype_name.c_str());
     ss << "uint32_t tmp_reduce_shape[] = {"
     << tpipe.tiler.Size(x.axis_size[m_pos]) << ", "
     << tpipe.tiler.Size(x.axis_size[k_pos]) << "};"
@@ -2926,18 +2935,16 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
       GELOGE(ge::FAILED, "Codegen concat tensor id[%ld] not found", this->constant_tensors[i]);
       return ge::FAILED;
     }
-
-    std::cout<<"const_value_expr:"<<tensor->second.const_value_expr.Str().get()<<std::endl;
+    GELOGI("const_value_expr: %s", tensor->second.const_value_expr.Str().get());
 
     string const_value = tensor->second.const_value_expr == 0
         ? to_string(tensor->second.const_value)
         : tiler.Size(tensor->second.const_value_expr, true);
     ss << tensor->second.DefineConst(const_value.c_str()) << std::endl;
-
-    std::cout<<"ss:"<<std::endl<<ss.str()<<std::endl;
+    GELOGI("Define ss value: %s", ss.str().c_str());
 
     ss << tensor->second.DefineConstReciprocal() << std::endl;
-    std::cout<<"ss:"<<std::endl<<ss.str()<<std::endl;
+    GELOGI("Define ss value: %s", ss.str().c_str());
   }
 
   std::stringstream offset_ss;
@@ -3075,9 +3082,10 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         int64_t size_id = 0;
         auto ir_attr = node->attr.ir_attr.get();
         if (ir_attr->GetAttrValue("expr", size_id) != ge::GRAPH_SUCCESS) {
-          std::cout<<"GetAttrValue index expr faild:"<<std::endl;
+          GELOGE(ge::FAILED, "GetAttrValue index expr faild, size_id = %lld", size_id);
+          return ge::FAILED;
         }
-        std::cout<<"size_id:"<<size_id<<std::endl;
+        GELOGI("size_id = %lld", size_id);
         // todo index在Expression上是指什么？  暂时按照AddSizeVar顺序
         auto all_sizevar = graph.GetAllSizeVar();
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),

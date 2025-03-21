@@ -1,3 +1,12 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+* This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
 #include "codegen.h"
 
 #include <sstream>
@@ -12,6 +21,9 @@
 
 using namespace codegen;
 
+namespace {
+  constexpr uint32_t ELEMENTS_PER_LINE = 20;
+}  // namespace
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
 
@@ -49,10 +61,10 @@ std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {
   return j.dump();
 }
 
-std::string Codegen::GenerateTilingData(const ascir::HintGraph& hint_graph,
+std::string Codegen::GenerateTilingData(const ascir::HintGraph& graph,
                                         const std::vector<ascir::ScheduleResult>& schedule_results) const {
   std::stringstream ss;
-  ss << TilingData(hint_graph.GetName()).Generate(schedule_results);
+  ss << TilingData(graph.GetName()).Generate(schedule_results);
   return ss.str();
 }
 
@@ -101,7 +113,7 @@ std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const s
   } else {
     ss << "  std::vector<uint8_t> temp_kernel = {";
     for (uint32_t i = 0; i < kernel_file_size; i++) {
-      if (i % 20 == 0) {
+      if (i % ELEMENTS_PER_LINE == 0) {
         ss << std::endl << "    ";
       }
       ss << std::to_string(kernel_data[i]) << ", ";

@@ -59,7 +59,7 @@ void InfershapeGen::GenInferDefine(ge::CodePrinter &printer) const {
 std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                              const std::map<std::string, std::string> &shape_info) const {
   ge::CodePrinter printer;
-  const std::string k2Space = "  ";
+  const std::string k2_Space = "  ";
   printer.AddInclude("cmath");
   printer.AddInclude("unordered_map");
   printer.AddInclude("exe_graph/runtime/infer_shape_context.h");
@@ -68,7 +68,7 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
 
   std::string common_get_input_str;
   for (const auto &it : shape_info) {
-    common_get_input_str += (k2Space + "auto " + it.first + " = context->" + it.second + "\n");
+    common_get_input_str += (k2_Space + "auto " + it.first + " = context->" + it.second + "\n");
   }
   printer.AddNamespaceEnd("ge");
 
@@ -76,13 +76,13 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
   printer.AddLine(common_get_input_str);
 
   for (size_t i = 0U; i < symbol_shape_str.size(); ++i) {
-    printer.AddLine(k2Space + "context->GetOutputShape(" + std::to_string(i) + ")->SetDimNum(0);");
+    printer.AddLine(k2_Space + "context->GetOutputShape(" + std::to_string(i) + ")->SetDimNum(0);");
     for (const auto &sym_expr : symbol_shape_str[i]) {
-      printer.AddLine(k2Space + "context->GetOutputShape(" + std::to_string(i) + ")->AppendDim(" + sym_expr + ");");
+      printer.AddLine(k2_Space + "context->GetOutputShape(" + std::to_string(i) + ")->AppendDim(" + sym_expr + ");");
     }
   }
 
-  printer.AddLine(k2Space + "return ge::GRAPH_SUCCESS;");
+  printer.AddLine(k2_Space + "return ge::GRAPH_SUCCESS;");
   printer.DefineFuncEnd();
 
   return printer.GetOutputStr();

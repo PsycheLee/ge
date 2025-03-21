@@ -194,7 +194,7 @@ PyObject *Autofuser::autofuse(PyObject *self, PyObject *args, PyObject *kwds) {
     AssignDefaultIoIndex(*hint_graph->graph);
     self_->optimizer->Optimize(*hint_graph->graph, schedule_results);
   } catch (const std::runtime_error &e) {
-    std::cerr << "Caught a runtime_error: " << e.what() << std::endl;
+    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
   PyObject* ret_schedule_results = PyList_New(0);
@@ -232,10 +232,10 @@ PyObject *Autofuser::codegen(PyObject *self, PyObject *args, PyObject *kwds) {
   codegen::CodegenResult result;
   try {
     if (self_->codegen->Generate(*hint_graph->graph, schedule_results, result)) {
-      ERROR_PRINT("Codegen generate kernel failed");
+      GELOGE(ge::FAILED, "Codegen generate kernel failed");
     }
   } catch (const std::runtime_error &e) {
-    std::cerr << "Caught a runtime_error: " << e.what() << std::endl;
+    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
   return Py_BuildValue("ssss", result.proto.c_str(), result.tiling_data.c_str(), result.tiling.c_str(), result.kernel.c_str());
@@ -313,7 +313,7 @@ PyObject *Schedule::schedule(PyObject *self_pyobject, PyObject *args, PyObject *
     AssignDefaultIoIndex(*hint_graph->graph);
     self->optimizer->Optimize(*hint_graph->graph, schedule_results);
   } catch (const std::runtime_error &e) {
-    std::cerr << "Caught a runtime_error: " << e.what() << std::endl;
+    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
   PyObject* ret_schedule_results = PyList_New(0);
@@ -349,7 +349,7 @@ PyObject *Schedule::scheduleV2(PyObject *self_pyobject, PyObject *args, PyObject
     auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
     self->optimizer->Optimize(hint_compute_graph->compute_graph, *(hint_graph->graph), schedule_results);
   } catch (const std::runtime_error &e) {
-    std::cerr << "Caught a runtime_error: " << e.what() << std::endl;
+    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
   PyObject* ret_schedule_results = PyList_New(0);
@@ -462,10 +462,10 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
   try {
     tiling_data = self->codegen->GenerateTilingData(*(hint_graph->graph), schedule_results);
     if (self->codegen->GenerateKernel(*(hint_graph->graph), schedule_results, kernel)) {
-      ERROR_PRINT("Codegen generate kernel failed");
+      GELOGE(ge::FAILED, "Codegen generate kernel failed");
     }
   } catch (const std::runtime_error &e) {
-    std::cerr << "Caught a runtime_error: " << e.what() << std::endl;
+    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
   return Py_BuildValue("ss", tiling_data.c_str(), kernel.c_str());
@@ -491,7 +491,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   }
 
   if (shape_info_obj == Py_None) {
-    WARNING_PRINT("host_code_generator shape info is none");
+    GELOGW("host_code_generator shape info is none");
   } else if (!PyObject_IsInstance(shape_info_obj, (PyObject *)&pyascir::ShapeInfo::Type)) {
     return PyErr_Format(PyExc_ValueError, "host_code_generator shape info type invalid");
   }
@@ -519,7 +519,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
     get_kernel = self->codegen->GenGetKernelAndJson(kernel_path, json_path);
   } catch (const std::runtime_error &e) {
-    std::cerr << "Caught a runtime_error: " << e.what() << std::endl;
+    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
 
   return Py_BuildValue("sss", tiling.c_str(), infer_shape.c_str(), get_kernel.c_str());

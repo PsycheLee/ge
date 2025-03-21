@@ -518,7 +518,7 @@ void HintComputeGraph::_dealloc(PyObject *self_pyobject) {
 PyObject *HintComputeGraph::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
   auto self = (Object *)type->tp_alloc(type, 0);
   if (self == nullptr) {
-    ERROR_PRINT("HintComputeGraph alloc fail");
+    GELOGE(ge::FAILED, "HintComputeGraph alloc fail");
     return nullptr;
   }
 
@@ -535,7 +535,7 @@ int HintComputeGraph::_init(PyObject *self_pyobject, PyObject *args, PyObject *k
 PyObject *HintComputeGraph::get_info(PyObject *self_pyobject) {
   auto self = (HintComputeGraph::Object *)self_pyobject;
   if (self->compute_graph == nullptr) {
-    WARNING_PRINT("HintComputeGraph is null");
+    GELOGW("HintComputeGraph is null");
     return PyUnicode_FromString("");
   }
   std::stringstream ss;
