@@ -412,7 +412,7 @@ TEST_F(LoopAscIrLowerPrunerUT, KeepDataOutputAsConcreteEdgeStillInUse) {
     add.SetSymbolShape({"s0"});
     auto is_nan = es::IsNan(add);
     is_nan.SetSymbolShape({"s0"});
-    auto cast = es::Cast(is_nan, DT_FLOAT);
+    auto cast = es::Cast(is_nan, DT_FLOAT16);
     cast.SetSymbolShape({"s0"});
     auto exp = es::Exp(cast);
     exp.SetSymbolShape({"s0"});
