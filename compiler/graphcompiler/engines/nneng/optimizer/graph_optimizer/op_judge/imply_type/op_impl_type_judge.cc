@@ -261,6 +261,10 @@ Status OpImplTypeJudge::JudgeInSubGraphByNode(ge::NodePtr node_ptr) {
     return SUCCESS;
   }
 
+  if (ge::OpTypeUtils::IsAutofuseNode(op_desc_ptr)) {
+    (void)ge::AttrUtils::SetInt(op_desc_ptr, FE_IMPLY_TYPE, EN_IMPL_HW_TBE);
+    return SUCCESS;
+  }
   // 3. set the imply type of op
   OpImplType impl_type = EN_RESERVED;
   return SetOpImplType(node_ptr, impl_type);

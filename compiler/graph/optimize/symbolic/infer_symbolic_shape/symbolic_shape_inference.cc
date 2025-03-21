@@ -293,9 +293,7 @@ Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::O
 
     const size_t instance_index = i - invalid_index_num;
     const auto valid_op_ir_map = ge::OpDescUtils::GetInputIrIndexes2InstanceIndexesPairMap(op_desc);
-    if (valid_op_ir_map.empty()) {
-      return ge::GRAPH_PARAM_INVALID;
-    }
+    GE_ASSERT_TRUE(!valid_op_ir_map.empty(), "Get valid op ir map failed, op[%s]", op_desc->GetName().c_str());
     size_t ir_index;
     GE_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetInputIrIndexByInstanceIndex(op_desc, instance_index, ir_index),
                               "[Get][InputIrIndexByInstanceIndex] failed, op[%s], instance index[%zu], input_index[%zu]",

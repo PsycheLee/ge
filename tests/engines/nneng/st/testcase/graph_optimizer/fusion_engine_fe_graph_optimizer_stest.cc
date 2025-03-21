@@ -4083,6 +4083,39 @@ TEST_F(STEST_fusion_engine_fe_graph_optimizer, StaticMultiKernelTest) {
   EXPECT_EQ(aclnn_flag, true);
 }
 
+TEST_F(STEST_fusion_engine_fe_graph_optimizer, StaticMultiKernelAutoFuseTest) {
+  std::map<std::string, std::string> option_tmp;
+  option_tmp["ge.deterministic"] = "true";
+  option_tmp["ge.exec.allow_hf32"] = "true";
+  ge::GetThreadLocalContext().SetGraphOption(option_tmp);
+  auto graph = std::make_shared<ComputeGraph>("test");
+
+  OpDescPtr conv2d = std::make_shared<OpDesc>("conv2d", "AscBackend");
+  // add descriptor
+  vector<int64_t> dims = {1, 3, 32, 32};
+  GeShape shape(dims);
+  GeTensorDesc in_desc2(shape);
+  in_desc2.SetFormat(FORMAT_NHWC);
+  in_desc2.SetOriginFormat(FORMAT_NHWC);
+  in_desc2.SetDataType(DT_FLOAT16);
+  conv2d->AddInputDesc("x", in_desc2);
+
+  vector<int64_t> dims1 = {1, 1, 3, 32, 32};
+  GeShape shape1(dims1);
+  GeTensorDesc out_desc1(shape1);
+  out_desc1.SetFormat(FORMAT_NC1HWC0);
+  out_desc1.SetOriginFormat(FORMAT_NC1HWC0);
+  out_desc1.SetDataType(DT_FLOAT16);
+  conv2d->AddOutputDesc("y", out_desc1);
+
+  graph->AddNode(conv2d);
+  graph->SetGraphUnknownFlag(true);
+
+  auto fe_graph_optimizer_ptr = std::make_shared<FEGraphOptimizer>(nullptr, AI_CORE_NAME);
+  auto ret = fe_graph_optimizer_ptr->HandleAclnnOp(*graph);
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
 TEST_F(STEST_fusion_engine_fe_graph_optimizer, compile_level_heavy_prop_test1) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   OpDescPtr placeholder1 = std::make_shared<OpDesc>("placeholder1", OP_TYPE_PLACE_HOLDER);

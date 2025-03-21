@@ -14,16 +14,22 @@
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
 #include "faker/space_registry_faker.h"
+#include "common/env_path.h"
 
 namespace ge {
 class AutoFuseTestPass : public testing::Test {
  protected:
   void SetUp() {
     gert::LoadDefaultSpaceRegistry();
+    auto ascend_install_path = EnvPath().GetAscendInstallPath();
+    setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+    setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
   }
 
   void TearDown() {
     gert::UnLoadDefaultSpaceRegistry();
+    unsetenv("ASCEND_OPP_PATH");
+    unsetenv("LD_LIBRARY_PATH");
   }
 };
 

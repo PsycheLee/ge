@@ -15,7 +15,8 @@ target_compile_options(ge_runtime_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 
 target_compile_definitions(ge_runtime_stub PRIVATE
         CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
-        AIR_CODE_DIR=\"${AIR_CODE_DIR}\")
+        AIR_CODE_DIR=\"${AIR_CODE_DIR}\"
+        ASCEND_INSTALL_PATH=\"${ASCEND_INSTALL_PATH}\")
 
 target_include_directories(ge_runtime_stub PUBLIC
         ${AIR_CODE_DIR}

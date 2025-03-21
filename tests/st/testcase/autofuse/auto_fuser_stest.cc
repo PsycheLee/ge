@@ -24,6 +24,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/debug/ge_attr_define.h"
 #include "framework/ge_runtime_stub/include/common/compliant_share_graph.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 class AutofuserUT : public testing::Test {
