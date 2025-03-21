@@ -499,7 +499,6 @@ TEST_F(TestApiCompareUT, Compare_Ge_half_uint8) {
 
 // 场景61：LE-float
 TEST_F(TestApiCompareUT, Compare_Le_float_uint8) {
-  GTEST_SKIP() << "用例跑不过，先跳过";
   CompareTest<uint8_t, float>(ONE_BLK_SIZE / sizeof(float), CMPMODE::LE);
   CompareTest<uint8_t, float>(ONE_REPEAT_BYTE_SIZE / sizeof(float), CMPMODE::LE);
   CompareTest<uint8_t, float>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(float), CMPMODE::LE);
