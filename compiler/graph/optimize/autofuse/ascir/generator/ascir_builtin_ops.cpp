@@ -68,8 +68,9 @@ REG_ASC_IR(Sign).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Isnan).Input("x", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Isnan).Input("x", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
+    .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Relu).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT32, DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Neg).Input("x", "T").Output("y", "T")
@@ -114,16 +115,21 @@ REG_ASC_IR(Pow).Input("x1", "T").Input("x2", "T").Output("y", "T")
 REG_ASC_IR(ClipByValue).Input("x1", "T").Input("x2", "T").Input("x3", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 
-REG_ASC_IR(Ge).Input("x1", "T").Input("x2", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
-REG_ASC_IR(Eq).Input("x1", "T").Input("x2", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
-REG_ASC_IR(Ne).Input("x1", "T").Input("x2", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
-REG_ASC_IR(Gt).Input("x1", "T").Input("x2", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
-REG_ASC_IR(Le).Input("x1", "T").Input("x2", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64});
+REG_ASC_IR(Ge).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Eq).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Ne).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Gt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Le).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
 
 REG_ASC_IR_1IO(Muls).UseFirstInputDataType().UseFirstInputView();
 
