@@ -22,11 +22,3 @@ else ()
         ascend_protobuf
     )
 endif ()
-
-target_compile_options(ascgen_common PRIVATE
-        -fvisibility=default
-        -O2
-        -fno-common
-        -Wextra
-        -Wfloat-equal
-)

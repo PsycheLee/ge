@@ -41,11 +41,3 @@ else ()
         ascendc_api_extend
     )
 endif ()
-
-target_compile_options(codegen PRIVATE
-        -fvisibility=default
-        -O2
-        -fno-common
-        -Wextra
-        -Wfloat-equal
-)
