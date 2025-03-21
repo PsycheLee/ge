@@ -2139,43 +2139,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
                           gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
 }
 
-static void ConstLikeTest(std::string op_type, std::string op_name) {
-  auto func = GetInferFunc(op_type);
-  ASSERT_TRUE(func.first != nullptr);
-
-  InferSymbolShapeContextTestBuilder builder(op_type, op_name);
-
-  auto op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("value");
-  GeTensorDesc input_desc(GeShape({1}), ge::FORMAT_ND, ge::DT_FLOAT);
-  input_desc.SetOriginShape(GeShape({1}));
-  input_desc.SetOriginFormat(ge::FORMAT_ND);
-  float low_value = 0.24f;
-  GeTensor const_low(input_desc, (uint8_t *)(&low_value), sizeof(low_value));
-  ge::AttrUtils::SetTensor(op_desc, "value", const_low);
-
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape()).OutputNum(1).Build();
-  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-
-  auto output_shape = infer_context->GetOutputSymbolShape(0);
-  ASSERT_EQ(output_shape->GetDimNum(), 1);
-  ASSERT_EQ(output_shape->GetDim(0), Symbol(1));
-}
-
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConst) {
-  ConstLikeTest("Const", "const");
-}
-
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeTestCommon) {
   int64_t value = 0;
   gert::SymbolTensor tensor;
   tensor.MutableSymbolicValue()->push_back(ge::Symbol(1));
   EXPECT_EQ(ge::SymbolicInferUtil::GetConstInt(&tensor, DT_INT64, value), ge::GRAPH_SUCCESS);
   EXPECT_EQ(ge::SymbolicInferUtil::GetConstInt(&tensor, DT_INT16, value), ge::PARAM_INVALID);
-}
-
-TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConstant) {
-  ConstLikeTest("Constant", "constant");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {

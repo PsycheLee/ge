@@ -151,6 +151,9 @@ ge::Status UpdateAddrsForExceptionDump(const NodeDumpUnit &dump_unit, const bool
                                        std::vector<void *> &extra_op_addrs) {
   const auto &chain_addrs = is_input ? dump_unit.input_addrs : dump_unit.output_addrs;
   for (size_t i = 0UL; i < chain_addrs.size(); ++i) {
+    if (is_input && (dump_unit.node->GetOpDescBarePtr()->MutableInputDesc(static_cast<uint32_t>(i)) == nullptr)) {
+      continue;
+    }
     if (chain_addrs[i] == nullptr) {
       extra_op_addrs.emplace_back(nullptr);
       continue;

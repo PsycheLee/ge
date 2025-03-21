@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -8,11 +8,12 @@
  * ===================================================================================================================*/
 
 #include <cstdlib>
-#include "graph/compute_graph.h"
-#include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
 #include "graph/symbolic.h"
+#include "graph/compute_graph.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
+#include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 
@@ -38,11 +39,11 @@ Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &s
                       const gert::SymbolShape &shape_short) {
   auto valid_offset = shape_long.GetDimNum() - shape_short.GetDimNum();
 
-  for (size_t i = 0; i < valid_offset; ++i) {
+  for (size_t i = 0U; i < valid_offset; ++i) {
     out_shape->AppendDim(shape_long.GetDim(i));
   }
 
-  const auto sym_1 = Symbol(1);
+  const auto sym_1 = kSymbolOne;
   for (size_t i = valid_offset; i < shape_long.GetDimNum() - kMatmulDimNum; ++i) {
     const auto &dim_long = shape_long.GetDim(i);
     const auto &dim_short = shape_short.GetDim(i - valid_offset);
@@ -89,13 +90,13 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   if (shape_x1_new.GetDimNum() == 1) {
     auto ori_dim = shape_x1_new.GetDim(0);
     shape_x1_new.Clear();
-    shape_x1_new.AppendDim(Symbol(1));
+    shape_x1_new.AppendDim(kSymbolOne);
     shape_x1_new.AppendDim(ori_dim);
   }
 
   auto shape_x2_new = *shape_x2;
   if (shape_x2_new.GetDimNum() == 1) {
-    shape_x2_new.AppendDim(Symbol(1));
+    shape_x2_new.AppendDim(kSymbolOne);
   }
   size_t idx_m;
   size_t idx_k_a;
@@ -121,5 +122,4 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
 
 IMPL_OP_INFER_SYMBOL_SHAPE(BatchMatMulV2).InferSymbolShape(InferShape4BatchMatMulV2);
 }  // namespace
-
 }  // namespace ge

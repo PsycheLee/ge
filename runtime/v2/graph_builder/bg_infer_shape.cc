@@ -18,6 +18,7 @@
 #include "storage_format.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/utils/op_desc_utils.h"
+#include "graph/utils/op_type_utils.h"
 #include "graph/utils/node_utils.h"
 #include "bg_compatible_utils.h"
 #include "framework/common/types.h"
@@ -42,6 +43,10 @@ bool NeedInferShapeCompatible(const std::string &type, const gert::OpImplSpaceRe
     return true;
   }
   return false;
+}
+
+bool NeedSymbolInferShape(const ge::NodePtr &node) {
+  return ge::OpTypeUtils::IsAutofuseNode(node->GetOpDesc());
 }
 } // namespace
 
@@ -104,21 +109,51 @@ std::vector<ValueHolderPtr> BuildInferShapeGraph(const ge::NodePtr &node,
   return ValueHolder::CreateDataOutput("InferShape", inputs, node->GetAllOutDataAnchorsSize());
 }
 
+/*
+ *       SymbolInferShape
+ *        /        \
+ *   sym_shapes   DlsymFunctionFromHandles
+ *                    /            \
+ *               Dlopenso     symbol_infer_func_name(const)
+ *                  /
+ *             bin_file_path(const)
+ */
+std::vector<ValueHolderPtr> BuildSymbolInferShapeGraph(const ge::NodePtr &node,
+                                                       const std::vector<ValueHolderPtr> &input_shapes,
+                                                       LoweringGlobalData &global_data) {
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  // infershape连边
+  std::vector<bg::ValueHolderPtr> inputs_holders;
+  // 第一个输入input shapes
+  inputs_holders.insert(inputs_holders.end(), input_shapes.begin(), input_shapes.end());
+  // 第二个输入infershape函数
+  auto get_infer_shape_func = global_data.GetUniqueValueHolder(
+      node->GetName() + "_AutoFuseProcHandle_" +"InferShape");
+  GE_ASSERT_NOTNULL(get_infer_shape_func);
+  inputs_holders.emplace_back(get_infer_shape_func);
+
+  return bg::ValueHolder::CreateDataOutput("InferShape", inputs_holders, op_desc->GetOutputsSize());
+}
+
+// 在convert中打开函数放到global_data中
 std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,
                                               LoweringGlobalData &global_data) {
   if (node == nullptr) {
     return {};
   }
-
-  auto real_inputs_size = node->GetInDataNodesAndAnchors().size();
-  GE_ASSERT_EQ(input_shapes.size(), real_inputs_size);
-  // To compatible with old version infer_fun, build differnt exe graph for infershape
   std::string type;
   if (ge::GetOriginalType(node, type) != ge::SUCCESS) {
     GELOGE(ge::FAILED, "Failed to get original type from %s(%s).", node->GetName().c_str(), node->GetType().c_str());
     return {};
   }
   GE_ASSERT_NOTNULL(node->GetOpDesc());
+  if (NeedSymbolInferShape(node)) {
+    return BuildSymbolInferShapeGraph(node, input_shapes, global_data);
+  }
+  auto real_inputs_size = node->GetInDataNodesAndAnchors().size();
+  GE_ASSERT_EQ(input_shapes.size(), real_inputs_size);
+  // To compatible with old version infer_fun, build differnt exe graph for infershape
   if (NeedInferShapeCompatible(type, global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {
     GELOGW("Node %s type %s not support v2 infershape. Turns to v1 infershape.", node->GetName().c_str(),
            type.c_str());

@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -89,7 +89,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
   return GRAPH_SUCCESS;
 }
 
-static graphStatus InferShape4ConcatV2D(gert::InferSymbolShapeContext *context) {
+graphStatus InferShape4ConcatV2D(gert::InferSymbolShapeContext *context) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   const auto *concat_dim = attrs->GetAttrPointer<int64_t>(0);  // 拼接维度
@@ -98,7 +98,7 @@ static graphStatus InferShape4ConcatV2D(gert::InferSymbolShapeContext *context) 
   return InferShape4ConcatV2Common(context, *concat_dim, true);
 }
 
-static graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
+graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
   const auto num = context->GetComputeNodeInputNum();
   auto dim_index = num - 1;
   auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
@@ -113,6 +113,5 @@ static graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
 
 IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2).InferSymbolShape(InferShape4ConcatV2);
 IMPL_OP_INFER_SYMBOL_SHAPE(ConcatV2D).InferSymbolShape(InferShape4ConcatV2D);
-
 }  // namespace
 }  // namespace ge

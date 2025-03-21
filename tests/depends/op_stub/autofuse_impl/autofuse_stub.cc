@@ -10,6 +10,7 @@
 #include "autofuse_stub.h"
 #include "exe_graph/runtime/tiling_context.h"
 #include "exe_graph/runtime/kernel_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
 
 using namespace gert;
 using namespace ge;
@@ -21,6 +22,17 @@ class TilingSymbolEvalContext : public TilingContext {
       return gert::Shape::kInvalidDimValue;
     }
     return shape->GetDim(dim_index);
+  }
+};
+
+class GetInputFromGraphDataContext : public InferShapeContext {
+ public:
+  int64_t GetDimValueFromGraphInputData(const size_t data_index, const size_t idx) const {
+    auto *shape = GetInputPointer<gert::Shape>(data_index);
+    if (shape == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return shape->GetDim(idx);
   }
 };
 
@@ -39,3 +51,14 @@ uint32_t TilingFunc(TilingSymbolEvalContext *context) {
 }
 
 size_t GetTilingDataSize() { return 128; }
+
+graphStatus InferShape(GetInputFromGraphDataContext *context) {
+  auto s0 = context->GetDimValueFromGraphInputData(0, 1);
+  auto s1 = context->GetDimValueFromGraphInputData(1, 1);
+
+  context->GetOutputShape(0)->SetDimNum(0);
+  context->GetOutputShape(0)->AppendDim(s0 + s1);
+  context->GetOutputShape(0)->AppendDim(s0 * s1);
+  context->GetOutputShape(0)->AppendDim(s0 - s1);
+  return GRAPH_SUCCESS;
+}

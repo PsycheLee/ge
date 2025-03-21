@@ -484,4 +484,50 @@ TEST_F(SingleOpProfilingSt, TestStaticAiCoreProfiling_ReportApi_FwkScheduleL1) {
   EXPECT_DefaultProfilingTestWithExpectedCallTimes(TestFunc, 1,0,0,0);
   ge::diagnoseSwitch::DisableProfiling();
 }
+
+TEST_F(SingleOpProfilingSt, Test_mix_op_prof) {
+  ge::ProfilingTestUtil::Instance().Clear();
+  ge::diagnoseSwitch::EnableDeviceProfiling();
+  MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
+  auto op_desc = CreateOp(RELU);
+  uint32_t task_ratio = 10U;
+  ge::AttrUtils::SetBool(op_desc, "_is_fftsplus_task", true);
+  ge::AttrUtils::SetBool(op_desc, "_mix_is_aiv", true);
+  (void)AttrUtils::SetInt(op_desc, "_task_ratio", task_ratio);
+
+  bool has_context_id = false;
+  auto check_func = [&task_ratio, &has_context_id](uint32_t moduleId, uint32_t type, void *data,
+                                                   uint32_t len) -> int32_t {
+    if ((moduleId == 0) && (type == InfoType::kInfo)) {
+      const auto *context_info = reinterpret_cast<MsprofAdditionalInfo *>(data);
+      if (context_info->type == MSPROF_REPORT_NODE_CONTEXT_ID_INFO_TYPE) {
+        const auto context_data = reinterpret_cast<const MsprofContextIdInfo *>(context_info->data);
+        EXPECT_EQ(context_data->ctxIdNum, 1U);
+        EXPECT_EQ(context_data->ctxIds[0], 0U);
+        has_context_id = true;
+      }
+      return 0;
+    }
+
+    if ((moduleId == 0) && (type == InfoType::kCompactInfo)) {
+      const auto &node_basic_info = (reinterpret_cast<MsprofCompactInfo *>(data))->data.nodeBasicInfo;
+      EXPECT_EQ(node_basic_info.taskType, MSPROF_GE_TASK_TYPE_MIX_AIV);
+      EXPECT_EQ(node_basic_info.blockDim >> 16U, task_ratio);
+      return 0;
+    }
+    return 0;
+  };
+  ge::ProfilingTestUtil::Instance().SetProfFunc(check_func);
+
+  auto registry_holder = make_shared<gert::OpImplRegistryHolder>();
+  registry_holder->GetTypesToImpl()[RELU].tiling = StubTilingPro;
+  registry_holder->GetTypesToImpl()[RELU].tiling_parse = StubTilingParsePro;
+  registry_holder->GetTypesToImpl()[RELU].compile_info_creator = CompileInfoCreatorPro;
+  gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
+
+  EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
+  EXPECT_EQ(has_context_id, true);
+  ge::ProfilingTestUtil::Instance().Clear();
+  ge::diagnoseSwitch::DisableProfiling();
 }
+}  // namespace ge

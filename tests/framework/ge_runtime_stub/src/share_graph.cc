@@ -9695,7 +9695,11 @@ ge::ComputeGraphPtr ShareGraph::AutoFuseNodeGraph() {
   AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
 
   auto autofuse_node = graph->FindNode("fused_graph");
+  AddCompileResult(autofuse_node, false);
   SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  autofuse_node->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  autofuse_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+
   auto net_output = graph->FindNode("NetOutput");
   net_output->GetOpDesc()->SetSrcName({"fused_graph"});
   net_output->GetOpDesc()->SetSrcIndex({0});

@@ -173,7 +173,6 @@ REGISTER_KERNEL(TilingAppendWorkspace)
     .RunFunc(TilingAppendWorkspace)
     .OutputsCreator(BuildTilingOutputsAppendWorkspace)
     .TracePrinter(TilingAppendWorkSpaceTracer);
-
 ge::graphStatus RefreshOutputAddr(KernelContext *context, RtKernelLaunchArgsEx *launch_arg) {
   GE_ASSERT_NOTNULL(launch_arg);
   auto tiling_data_av = context->GetOutput(TilingContext::kOutputTilingData);

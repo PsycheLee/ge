@@ -233,6 +233,11 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
   auto address = split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kTensorData)];
   // unknown placement when lowering data node
   address->SetPlacement(kTensorPlacementEnd);
+  if (node->GetType() == "Data") {
+    const std::string input_data_shape_holder_name = "data_input_shape_" + std::to_string(index);
+    global_data->SetUniqueValueHolder(input_data_shape_holder_name,
+                                      split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kShape)]);
+  }
 
   return {HyperStatus::Success(),
           {},

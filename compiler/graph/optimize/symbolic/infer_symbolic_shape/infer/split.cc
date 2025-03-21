@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -195,7 +195,6 @@ graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
   const auto *splitDim = attrs->GetAttrPointer<int64_t>(1);
   GE_ASSERT_NOTNULL(splitDim);
   int64_t split_dim = *splitDim;
-  GE_ASSERT_TRUE(split_dim > 0);
   int64_t indim_num = in_shape->GetDimNum();
   // 处理为负数的情况
   split_dim = split_dim >= 0 ? split_dim : split_dim + indim_num;

@@ -24,6 +24,7 @@ target_compile_options(st_fast_runtime2_test PRIVATE ${AIR_COMMON_COMPILE_OPTION
         )
 target_compile_definitions(st_fast_runtime2_test PRIVATE
         $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+        CMAKE_BINARY_DIR=\"${CMAKE_BINARY_DIR}\"
         )
 
 target_include_directories(st_fast_runtime2_test PRIVATE
