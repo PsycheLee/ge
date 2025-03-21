@@ -215,12 +215,13 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(anchor);
   std::string graph_name = loop::BufferName(anchor) + "_graph";
+  GELOGI("Realize AscendC IR graph %s for kernel box %s, loop graph:\n%s", graph_name.c_str(),
+         kernel_box.DebugString().c_str(), kernel_box.Readable().c_str());
   auto asc_graph = kernel_box.Realize<loop::AscOverrides>(graph_name, true /*do cse*/);
   GE_WARN_ASSERT(asc_graph != nullptr, "Realize AscendC IR graph for kernel box %s failed", kernel_box.Name().c_str());
   GE_WARN_ASSERT(!asc_graph->IsScalarGraph(), "Unsupported scalar AscendC IR graph for kernel box %s",
                  kernel_box.Name().c_str());
   origin_inputs = asc_graph->GetInputs();
-  GELOGI("Realize AscendC IR graph %s for kernel box %s", graph_name.c_str(), kernel_box.DebugString().c_str());
   std::string asc_op_name = loop::BufferName(anchor) + "_asc";
   auto asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
   asc_op.BreakConnect();
@@ -330,8 +331,8 @@ void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelB
   auto node_realize_reason = WhyRealizeByNodeCategory(node);
   if (!node_realize_reason.empty()) {
     for (auto &kernel_box : kernel_boxes) {
-      GELOGI("Realize persistent kernel box %s because node %s %s. loop graph:\n%s", kernel_box.Name().c_str(),
-             node->GetName().c_str(), node_realize_reason.c_str(), kernel_box.Readable().c_str());
+      GELOGI("Realize persistent kernel box %s because node %s %s.", kernel_box.Name().c_str(),
+             node->GetName().c_str(), node_realize_reason.c_str());
       kernel_box.Realize();
     }
     return;
@@ -342,8 +343,7 @@ void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelB
     }
     auto realize_reason = WhyRealizeByKernelBoxCategory(kernel_box, config);
     if (!realize_reason.empty()) {
-      GELOGI("Realize persistent kernel box %s because %s. loop graph:\n%s", kernel_box.Name().c_str(),
-             realize_reason.c_str(), kernel_box.Readable().c_str());
+      GELOGI("Realize persistent kernel box %s because %s.", kernel_box.Name().c_str(), realize_reason.c_str());
       kernel_box.Realize();
     }
   }
@@ -601,7 +601,7 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
     graphs.insert(graphs.begin(), graph);
   }
-  for (auto subgraph : graphs) {
+  for (const auto& subgraph : graphs) {
     GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out));
   }
   return GRAPH_SUCCESS;

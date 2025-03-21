@@ -13,6 +13,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "graph/debug/ge_op_types.h"
 #include "utils/autofuse_attrs.h"
 #include "asc_ir_lowerer.h"
 
@@ -108,6 +109,21 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
 }
 
 graphStatus AscIrLowerer::RemoveUnusedEdges(const ComputeGraphPtr &graph) {
+  auto output = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
+  GE_ASSERT_NOTNULL(output, "Failed to find output node in graph %s", graph->GetName().c_str());
+  std::set<const ge::Node *> used_nodes;
+  std::deque<NodePtr> used_deque = {output};
+  while (!used_deque.empty()) {
+    NodePtr node = used_deque.front();
+    used_deque.pop_front();
+    if (!used_nodes.insert(node.get()).second) {
+      continue;
+    }
+    for (const auto &in_node : node->GetInAllNodes()) {
+      GELOGD("Add node %s to used nodes", in_node->GetName().c_str());
+      used_deque.push_back(in_node);
+    }
+  }
   for (const auto &node : graph->GetAllNodes()) {
     if (node->GetType() != "AscBackend") {
       continue;
@@ -125,6 +141,10 @@ graphStatus AscIrLowerer::RemoveUnusedEdges(const ComputeGraphPtr &graph) {
         auto dst = const_cast<ge::InDataAnchor *>(in_anchor)->shared_from_this();
         if (!dst->IsLinkedWith(src)) {
           GELOGI("Edge %s->%s already break", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
+          continue;
+        }
+        if (used_nodes.count(dst->GetOwnerNodeBarePtr()) > 0U) {
+          GELOGI("Keep edge %s->%s as still in use", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
           continue;
         }
         GELOGI("Remove edge %s->%s before backend fuse", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
