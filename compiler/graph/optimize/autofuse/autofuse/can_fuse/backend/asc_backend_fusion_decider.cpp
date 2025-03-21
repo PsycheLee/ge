@@ -22,30 +22,6 @@
 #include "utils/auto_fuse_config.h"
 
 namespace ge {
-Status AscBackendSubGraphFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1,
-                                                         const ComputeGraphPtr &subgraph2, const NodePtr &node1,
-                                                         const NodePtr &node2) {
-  auto graph_attr1 = subgraph1->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr1);
-  auto graph_attr2 = subgraph2->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr2);
-
-  if (graph_attr1->axis.size() != graph_attr2->axis.size()) {
-    GELOGD("node %s(%s) and node %s(%s) can't loop merge, graph axis size not same.", node1->GetNamePtr(),
-           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-    return FAILED;
-  }
-  for (auto index = 0U; index < graph_attr1->axis.size(); index++) {
-    int64_t id1 = graph_attr1->axis[index]->id;
-    int64_t id2 = graph_attr2->axis[index]->id;
-    if (id1 != id2) {
-      GELOGD("node %s(%s) and node %s(%s) can't loop merge, graph axis id not same.", node1->GetNamePtr(),
-             node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-      return FAILED;
-    }
-  }
-  return SUCCESS;
-}
 
 bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2) {
   ComputeGraphPtr graph1;

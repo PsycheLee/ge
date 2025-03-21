@@ -305,18 +305,6 @@ class AscBackendSubGraphFusionDecider : public AscBackendFusionDecider {
 
  private:
   bool CanFuse(const NodePtr &node1, const NodePtr &node2);
-
-  /**
-   * 该函数用于判断FusedAscBacked子图中两个AscBeckend是否可以合并为一个融合子图。
-   *
-   * @param subgraph1 第一个子图的指针
-   * @param subgraph2 第二个子图的指针
-   * @param node1 第一个子图对应的节点指针
-   * @param node2 第二个子图对应的节点指针
-   * @return 返回 SUCCESS 表示可以合并，返回 FAILED 表示无法合并
-   */
-  Status CanMergeAscGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2, const NodePtr &node1,
-                          const NodePtr &node2);
 };
 }  // namespace ge
 
