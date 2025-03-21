@@ -19,7 +19,8 @@
 #include "gtest/gtest.h"
 #include "test_api_utils.h"
 #include "tikicpulib.h"
-#include "utils.h"
+#include "utils.h" #noqa
+#include "duplicate.h" #noqa
 #include "where.h"
 
 using namespace AscendC;
@@ -54,9 +55,15 @@ class TestApiWhereUT : public testing::Test {
       param.x1[i] = static_cast<uint8_t>(i % mask_value_range);
       if (i == 0 || param.x2_size > 1) {
         param.x2[i] = static_cast<T>((i + input_offset) % input_value_range);
+        if constexpr (std::is_same_v<T, int64_t>) {
+          param.x2[i] += 20000001;
+        }
       }
       if (i == 0 || param.x3_size > 1) {
         param.x3[i] = static_cast<T>(-((i + input_offset) % input_value_range));
+        if constexpr (std::is_same_v<T, int64_t>) {
+          param.x3[i] -= 20000001;
+        }
       }
       uint32_t x2_index = param.x2_size > 1 ? i : 0;
       uint32_t x3_index = param.x3_size > 1 ? i : 0;
