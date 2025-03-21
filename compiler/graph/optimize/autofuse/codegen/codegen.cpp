@@ -23,26 +23,6 @@ Status Codegen::Generate(const ascir::HintGraph &graph,
 }
 
 Status Codegen::Generate(const ascir::HintGraph &graph,
-                                const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
-                                const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
-  auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
-  GELOGI("hint graph:\n%s", hint_graph.c_str());
-  for (const auto& schedule_result : schedule_results) {
-    for (const auto& schedule_group : schedule_result.schedule_groups) {
-      for (const auto& impl : schedule_group.impl_graphs) {
-        const auto& impl_graph = ascir::utils::DebugImplGraphStr(impl);
-        GELOGI("impl graph:\n%s", impl_graph.c_str());
-      }
-    }
-  }
-  result.proto = GenerateProto(graph);
-  GE_CHK_STATUS_RET(GenerateKernel(graph, schedule_results, result.kernel), "Codegen generate kernel failed");
-  result.tiling_data = GenerateTilingData(graph, schedule_results);
-  result.tiling = GenerateTiling(graph, schedule_results, shape_info);
-  return ge::SUCCESS;
-}
-
-Status Codegen::Generate(const ascir::HintGraph &graph,
                                 const std::map<std::string, std::string> &shape_info,
                                 const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
@@ -74,12 +54,6 @@ std::string Codegen::GenerateTilingData(const ascir::HintGraph& hint_graph,
   std::stringstream ss;
   ss << TilingData(hint_graph.GetName()).Generate(schedule_results);
   return ss.str();
-}
-
-std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,
-                                    const std::vector<ascir::ScheduleResult>& schedule_results,
-                                    const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const {
-  return this->tiling_lib_.Generate(graph, schedule_results, shape_info);
 }
 
 std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,

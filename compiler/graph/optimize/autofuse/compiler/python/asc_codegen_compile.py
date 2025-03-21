@@ -173,9 +173,10 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     # output_symbol_shape stub
     CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
                                     AscendCLogLevel.LOG_INFO)
-    empty_list = list()
+    shape_info = params.get('symbol_source_info')
+    output_symbol = json.loads(params.get('output_symbol_shape'))
     tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(asc_graph, schedule_results,
-        params.get('symbol_source_info'), empty_list, kernel_file, json_file)
+        shape_info, output_symbol, kernel_file, json_file)
     host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(host_build_dir, exist_ok=True)
     generate_file(host_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
@@ -202,8 +203,7 @@ def compute_graph_compile(*args, temp_dir, params):
         CommonUtility.print_compile_log("", "maybe a static shape", AscendCLogLevel.LOG_WARNING)
         symbol_source_info = None
     else:
-        to_be_des = json.loads(value, encoding='utf-8')
-        symbol_source_info = ascir.utils.deserialize("symbol_source_info", to_be_des)
+        symbol_source_info = ascir.utils.deserialize("symbol_source_info", value)
     #Do schedule
     sched = Schedule()
     schedule_results, asc_graph = sched.scheduleV2(compute_graph)
@@ -212,7 +212,8 @@ def compute_graph_compile(*args, temp_dir, params):
     #构造ascgraph参数
     asc_param = {}
     asc_param['schedule_results'] = schedule_results
-    asc_param['output_symbol_shape'] = symbol_source_info
+    asc_param['symbol_source_info'] = symbol_source_info
+    asc_param['output_symbol_shape'] = params.get('output_symbol_shape', "[]")
     asc_graph_compile(*args, asc_graph=asc_graph, temp_dir=temp_dir, params=asc_param)
 
 

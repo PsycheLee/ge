@@ -1305,7 +1305,8 @@ class TestComputeGraphInput():
             "END_TILING_DATA_DEF;\n\n"
             "#endif\n"])
 
-        tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, ["", ""],
+        output_shape = [["s0","s1"]]
+        tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
                                                                       kernel_path, json_path)
         os.remove(kernel_path)
         os.remove(json_path)
@@ -1320,6 +1321,13 @@ class TestComputeGraphInput():
             "  kernel_bin.resize(temp_kernel.size());\n"
             "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));\n"
             "}"])
+        
+        try:
+            output_shape = ["s0"]
+            tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
+                                                                          kernel_path, json_path)
+        except ValueError as e:
+            pass
 
 class TestHintGraph():
     @staticmethod

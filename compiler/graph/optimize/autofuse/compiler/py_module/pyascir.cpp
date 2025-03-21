@@ -16,6 +16,7 @@
 #include "ascir_utils.h"
 #include "graph/symbolic.h"
 #include "graph_utils_ex.h"
+#include "pyascir_common_utils.h"
 #include "pyascir_types.h"
 #include "ascgen_log.h"
 
@@ -808,86 +809,9 @@ static PyObject *UtilsDumpGraph(PyObject *self_pyobject, PyObject *args) {
   Py_RETURN_NONE;
 }
 
-static bool ComputeGraphDeserialize(const std::string to_be_deserialized, PyObject* py_obj) {
-  // construct HintComputeGraph instance
-  if (pyascir::HintComputeGraph::_init(py_obj, nullptr, nullptr) < 0) {
-    Py_DECREF(py_obj);
-    ERROR_PRINT("ComputeGraphDeserialize HintComputeGraph init fail");
-    PyErr_SetString(PyExc_RuntimeError, "HintComputeGraph init fail");
-    return false;
-  }
-  auto compute_graph = (pyascir::HintComputeGraph::Object *)py_obj;
-  ge::ModelSerializeImp serialize_imp;
-  ge::proto::GraphDef graph_def;
-  ASCCOMMON_ASSERT_TRUE(google::protobuf::TextFormat::ParseFromString(to_be_deserialized, &graph_def),
-                        "ComputeGraph ParseFromString fail");
-  ASCCOMMON_ASSERT_TRUE(serialize_imp.UnserializeGraph(compute_graph->compute_graph, graph_def),
-                        "ModelSerializeImp deserialize ComputeGraph fail");
-  LOG_PRINT("ComputeGraphDeserialize finish");
-  return true;
-}
-
-static PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kwds)
-{
-  std::string type_graph = "asc_graph";
-  std::string type_shape_info = "symbol_source_info";
-  std::string type_compute_graph = "compute_graph";
-  const char* type = nullptr;
-  const char* obj = nullptr;
-  std::string type_str;
-  std::string obj_str;
-
-  if (!PyArg_ParseTuple(args, "ss", &type, &obj)) {
-    return PyErr_Format(PyExc_TypeError, "UtilsDeserialize param parse failed");
-  }
-
-  type_str = std::string(type);
-  obj_str = std::string(obj);
-  LOG_PRINT("UtilsDeserialize type: %s, obj: %s", type_str.c_str(), obj_str.c_str());
-  if (type_str == type_graph) {
-    PyObject* hint_graph_obj = pyascir::HintGraph::_new(&pyascir::HintGraph::Type, nullptr, nullptr);
-    if (hint_graph_obj == nullptr) {
-      return PyErr_Format(PyExc_TypeError, "HintGraph new fail");
-    }
-    // construct HinGraph instance
-    PyObject* name_obj = PyUnicode_FromString("");
-    PyObject* args = PyTuple_Pack(1, name_obj);
-    if (pyascir::HintGraph::_init(hint_graph_obj, args, nullptr) < 0) {
-      Py_DECREF(hint_graph_obj);
-      Py_DECREF(args);
-      return PyErr_Format(PyExc_TypeError, "HintGraph init fail");
-    }
-    Py_DECREF(args);
-    auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
-    ge::AscGraph tmp_graph("fused_graph");
-    auto ret = ge::AscGraphUtils::DeserializeFromReadable(obj_str, tmp_graph);
-    if (ret != 0) {
-      return PyErr_Format(PyExc_TypeError, "HintGraph DeserializeFromReadable fail");
-    }
-    hint_graph->graph->CopyFrom(tmp_graph);
-    return (PyObject *)hint_graph;
-  } else if (type_str == type_shape_info) {
-    pyascir::ShapeInfo::Object *shape_info = nullptr;
-    // todo deserialize obj to shape_info
-    return (PyObject *)shape_info;
-  } else if (type_str == type_compute_graph) {
-    PyObject* hint_compute_graph_obj = pyascir::HintComputeGraph::_new(&pyascir::HintComputeGraph::Type, nullptr, nullptr);
-    if (hint_compute_graph_obj == nullptr) {
-      return PyErr_Format(PyExc_TypeError, "HintComputeGraph new fail");
-    }
-    if (!ComputeGraphDeserialize(obj_str, hint_compute_graph_obj)) {
-      ERROR_PRINT("HintComputeGraph Deserialize fail");
-      return PyErr_Format(PyExc_TypeError, "HintComputeGraph Deserialize fail");
-    }
-    return hint_compute_graph_obj;
-  }
-
-  return PyErr_Format(PyExc_TypeError, "value of type is invalid");
-}
-
 static PyMethodDef UtilsMethods[] = {{"debug_str", (PyCFunction)UtilsDebugStr, METH_VARARGS, "Get graph debug string"},
                                      {"dump", (PyCFunction)UtilsDumpGraph, METH_VARARGS, "Dump graph"},
-                                     {"deserialize", (PyCFunction)UtilsDeserialize, METH_VARARGS, "info deserialize"},
+                                     {"deserialize", (PyCFunction)pyascir::UtilsDeserialize, METH_VARARGS, "info deserialize"},
                                      {NULL}};
 
 static PyModuleDef UtilsModule = {

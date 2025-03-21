@@ -26,17 +26,12 @@ class Codegen {
   Status Generate(const ascir::HintGraph &graph,
                          const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
   Status Generate(const ascir::HintGraph &graph,
-                         const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
-                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
-  Status Generate(const ascir::HintGraph &graph,
                          const std::map<std::string, std::string> &shape_info,
                          const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
 
   std::string GenerateProto(const ascir::HintGraph& graph) const;
   std::string GenerateTilingData(const ascir::HintGraph& graph,
                                  const std::vector<ascir::ScheduleResult>& schedule_results) const;
-  std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
-                             const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const;
   std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                              const std::map<std::string, std::string> &shape_info) const;
   Status GenerateKernel(const ascir::HintGraph &graph,

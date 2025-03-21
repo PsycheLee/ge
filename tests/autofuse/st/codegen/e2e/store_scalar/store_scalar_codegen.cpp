@@ -63,7 +63,7 @@ TEST_F(LoadStoreUT, DiscreteStoreCodegen) {
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
-    std::map<std::string, std::pair<int64_t,int64_t>> shape_info;
+    std::map<std::string, std::string> shape_info;
     EXPECT_EQ(codegen.Generate(test_graph, shape_info, schedule_results, result), 0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;

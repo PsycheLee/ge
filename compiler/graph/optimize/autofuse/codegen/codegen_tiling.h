@@ -14,13 +14,9 @@ namespace codegen {
    public:
     TilingLib(const std::string &lib_path, const std::string &codegen_symbol_name);
     std::string Generate(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
-                         const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const;
-    std::string Generate(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                          const std::map<std::string, std::string> &shape_info) const;
 
    protected:
-    std::string TilingFuncDef(const ascir::HintGraph &graph,
-                              const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info) const;
     std::string TilingFuncDef(const ascir::HintGraph &graph,
                               const std::map<std::string, std::string> &shape_info) const;
     std::string InferShapeDef(const ascir::HintGraph &graph) const;
@@ -33,10 +29,9 @@ namespace codegen {
 
    private:
     std::string GenGetTilingSizeFunc(const ascir::HintGraph &graph,const std::string tiling) const;
-    std::string GenTilingFunc(const ascir::HintGraph &graph, const std::string func, const std::string tiling) const;
-    std::string GenExternTilingFunc(const ascir::HintGraph &graph, const std::map<std::string, std::pair<int64_t,int64_t>> &shape_info,
-                                    const std::string func, const std::string tiling) const;
-	std::string GenExternTilingFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info,
+    std::string GenTilingFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info,
+                              const std::string func, const std::string tiling) const;
+	  std::string GenExternTilingFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info,
                                     const std::string func, const std::string tiling) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };

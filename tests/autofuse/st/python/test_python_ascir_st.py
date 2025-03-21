@@ -21,7 +21,7 @@ PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 class TestComputeGraphInput():
     @staticmethod
     def construct_compute_graph():
-        test_graph = os.path.join(PYF_PATH, "test_graph.txt")
+        test_graph = os.path.join(PYF_PATH, "test_seri_compute_graph.txt")
         with open(test_graph, 'r', encoding='utf-8') as file:
             content = file.read()
         compute_graph = ascir.utils.deserialize("compute_graph", content)
@@ -87,7 +87,8 @@ class TestComputeGraphInput():
             "END_TILING_DATA_DEF;\n\n"
             "#endif\n"])
 
-        tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, ["", ""],
+        output_shape = [["s0","s1"]]
+        tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
                                                                       kernel_path, json_path)
         os.remove(kernel_path)
         os.remove(json_path)
@@ -102,3 +103,53 @@ class TestComputeGraphInput():
             "  kernel_bin.resize(temp_kernel.size());\n"
             "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));\n"
             "}"])
+
+        try:
+            output_shape = ["s0"]
+            tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
+                                                                          kernel_path, json_path)
+        except ValueError as e:
+            pass
+
+        try:
+            output_shape = output_shape = [["s0",1]]
+            tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
+                                                                          kernel_path, json_path)
+        except ValueError as e:
+            pass
+
+
+class TestUtilsDeserialize():
+    @staticmethod
+    def get_serialize_asc_graph():
+        test_graph = os.path.join(PYF_PATH, "test_seri_asc_graph.txt")
+        with open(test_graph, 'r', encoding='utf-8') as file:
+            content = file.read()
+        return content
+
+    def test_symbol_source_info(self):
+        symbol_source = '{"s0":"GetDimValueFromGraphInputData(0, 0);","s1":"GetDimValueFromGraphInputData(0,1)"}'
+        symbol_obj = ascir.utils.deserialize("symbol_source_info", symbol_source)
+        assert symbol_obj is not None
+
+        try:
+            symbol_source = '{"s0":"GetDimValueFromGraphInputData(0, 0);","s1":0}'
+            symbol_obj = ascir.utils.deserialize("symbol_source_info", symbol_source)
+        except TypeError as e:
+            pass
+
+        try:
+            symbol_source = 'test'
+            symbol_obj = ascir.utils.deserialize("symbol_source_info", symbol_source)
+        except TypeError as e:
+            pass
+
+    def test_asc_graph(self):
+        asc_graph = self.get_serialize_asc_graph()
+        asc_graph_obj = ascir.utils.deserialize("asc_graph", asc_graph)
+        assert asc_graph_obj is not None
+
+        try:
+            asc_graph_obj = ascir.utils.deserialize("asc_graph", "error")
+        except TypeError as e:
+            pass

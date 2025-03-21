@@ -12,6 +12,7 @@ void pyascir_type_init();
 void pyascir_types_type_init();
 
 PyMODINIT_FUNC PyInit_ascir(void);
+PyMODINIT_FUNC PyInit_pyautofuse(void);
 
 #ifdef __cplusplus
 }

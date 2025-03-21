@@ -4,6 +4,7 @@ set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fprofile-arcs -ftest-coverage")
 add_subdirectory(framework)
 add_subdirectory(ascendc)
 add_subdirectory(codegen)
+add_subdirectory(py_module)
 add_subdirectory(autofuse)
 add_subdirectory(e2e)
 find_program(PYTEST_EXECUTABLE pytest)
@@ -27,6 +28,7 @@ target_link_libraries(test_main PRIVATE
     autofuse_ut
     test_ascendc
     test_codegen
+    test_py_module
     test_e2e
     GTest::Main
 )

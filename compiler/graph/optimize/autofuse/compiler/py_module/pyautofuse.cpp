@@ -2,6 +2,7 @@
 
 #include "optimize.h"
 #include "codegen.h"
+#include "pyascir_common_utils.h"
 
 #include "pyascir.h"
 #include "pyascir_types.h"
@@ -505,35 +506,17 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     schedule_results.emplace_back(schedule_result->schedule_result);
   }
 
-  std::vector<std::string> output_shape;
-  for (Py_ssize_t i = 0; i < PyList_Size(output_shape_obj); ++i) {
-    PyObject* item = PyList_GetItem(output_shape_obj, i);
-    if (!item) {
-      PyErr_SetString(PyExc_RuntimeError, "Failed to get list item");
-      return nullptr;
-    }
-
-    if (!PyUnicode_Check(item)) {
-      PyErr_SetString(PyExc_TypeError, "output_shape items must be strings");
-      return nullptr;
-    }
-
-    const char* item_str = PyUnicode_AsUTF8(item);
-    if (!item_str) {
-      PyErr_SetString(PyExc_RuntimeError, "Failed to convert item to UTF-8 string");
-      return nullptr;
-    }
-    output_shape.push_back(std::string(item_str));
+  std::vector<std::vector<std::string>> output_shape;
+  if (!pyascir::OutputSymbolShapeDeserialize(output_shape_obj, output_shape)) {
+    return PyErr_Format(PyExc_ValueError, "output_symbol_shape parse fail"); 
   }
   try {
+    std::map<std::string, std::string> symbol_source_info;
     if (shape_info_obj != nullptr) {
-      auto shape = (pyascir::ShapeInfo::Object *)shape_info_obj;
-      tiling = self->codegen->GenerateTiling(*(hint_graph->graph), schedule_results, shape->shape_info);
-    } else {
-      std::map<std::string, std::string> empty_shape;
-      tiling = self->codegen->GenerateTiling(*(hint_graph->graph), schedule_results, empty_shape);
+      symbol_source_info = ((pyascir::ShapeInfo::Object *)shape_info_obj)->shape_info;
     }
-    infer_shape = ""; // todo infer_shape code
+    tiling = self->codegen->GenerateTiling(*(hint_graph->graph), schedule_results, symbol_source_info);
+    infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
     get_kernel = self->codegen->GenGetKernelAndJson(kernel_path, json_path);
   } catch (const std::runtime_error &e) {
     std::cerr << "Caught a runtime_error: " << e.what() << std::endl;

@@ -1,5 +1,5 @@
 Python3_add_library(pyautofuse MODULE
-        pyascir.cpp pyascir_types.cpp
+        pyascir.cpp pyascir_types.cpp pyascir_common_utils.cpp
         pyautofuse.cpp
 )
 
@@ -20,6 +20,7 @@ if (ENABLE_OPEN_SRC)
         aihac_codegen
         aihac_ir
         ascend_protobuf
+        json
         graph
         graph_base
         )
@@ -28,6 +29,7 @@ else ()
         aihac_codegen
         aihac_ir
         ascend_protobuf
+        json
         graph
         graph_base
         slog
