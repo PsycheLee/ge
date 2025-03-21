@@ -43,20 +43,20 @@ std::string CamelToLowerSneak(const std::string &str) {
   for (auto c : str) {
     if (is_first) {
       is_first = false;
-      if (isupper(static_cast<unsigned char>(c))) {
+      if (isupper(c)) {
         // 大驼峰
-        ss << static_cast<char>(tolower(static_cast<unsigned char>(c)));
+        ss << char(tolower(c));
       } else {
         // 小驼峰
         ss << c;
       }
       continue;
     }
-    if (isupper(static_cast<unsigned char>(c))) {
+    if (isupper(c)) {
       if (!is_first) {
         ss << "_";
       }
-      ss << static_cast<char>(tolower(static_cast<unsigned char>(c)));
+      ss << char(tolower(c));
     } else {
       ss << c;
     }
