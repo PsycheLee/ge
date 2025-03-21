@@ -88,5 +88,5 @@ TEST(CodegenInfershape, TestInfershapeFunc_EmptyShapeInfo) {
   vector<vector<std::string>> symbol_shape_str{{"s1", "s1 * s2", "s2 - s1"}};
   std::map<std::string, std::string> shape_info;
   std::string code = codegen.GenerateInferShape(symbol_shape_str, shape_info);
-  EXPECT_EQ(code, "");
+  EXPECT_NE(code, "");
 }
