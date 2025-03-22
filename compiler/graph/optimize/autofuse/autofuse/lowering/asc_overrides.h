@@ -192,9 +192,8 @@ class AscOverrides final : public OpOverrides {
     static_cast<void>(offset);
     GE_WARN_ASSERT(loop_desc.repeats.size() == asc_axis_.size());
     GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
-    auto store = MakeAscVar<ascir_op::Store>(src);
-    store.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
-    return CseVar(AddOutput(buffer, store).Shared());
+    GE_WARN_ASSERT(src.IsValid());
+    return CseVar(AddOutput(buffer, *src.Get<AscVar>(), loop_desc.repeats, loop_desc.strides).Shared());
   }
 
   CseVar StoreReduction(const std::string &buffer, const CseVar &src, ReduceType reduce_type,
@@ -217,9 +216,7 @@ class AscOverrides final : public OpOverrides {
     }
 
     reduce_op.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
-    auto store = MakeAscVar<ascir_op::Store>(reduce_op);
-    store.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
-    return CseVar(AddOutput(buffer, store).Shared());
+    return CseVar(AddOutput(buffer, reduce_op, loop_desc.repeats, loop_desc.strides).Shared());
   }
 
   CseVar StoreConcat(const std::string &buffer, const std::vector<CseVar> &inputs, const TensorLoopDesc &loop_desc,
@@ -229,9 +226,7 @@ class AscOverrides final : public OpOverrides {
     GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
     auto concat = MakeAscVar<ascir_op::Concat>(inputs);
     concat.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
-    auto store = MakeAscVar<ascir_op::Store>(concat);
-    store.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
-    return CseVar(AddOutput(buffer, store).Shared());
+    return CseVar(AddOutput(buffer, concat, loop_desc.repeats, loop_desc.strides).Shared());
   }
 
   CseVar Scalar(const std::string &face, ge::DataType dtype) override {
@@ -689,14 +684,23 @@ class AscOverrides final : public OpOverrides {
   AscVar AddInput(const std::string &buffer) {
     inputs_.emplace_back(GetBufferSrc(buffer));
     GE_WARN_ASSERT(inputs_.back() != nullptr, "Load from unknown buffer %s", buffer.c_str());
-    auto data = MakeAscVar<ascir_op::Data>(GetBufferDtype(buffer));
+    auto dtype = GetBufferDtype(buffer);
+    if (dtype == DT_BOOL) {
+      dtype = DT_UINT8;
+    }
+    auto data = MakeAscVar<ascir_op::Data>(dtype);
     GE_WARN_ASSERT(data.Src() != nullptr);
     auto ir_attr = data.Src()->attr.ir_attr.get();
     static_cast<ascir_op::Data::AscDataIrAttrDef *>(ir_attr)->SetIndex(static_cast<int64_t>(inputs_.size() - 1U));
     return data;
   }
 
-  AscOut AddOutput(const std::string &buffer, const AscVar &src) {
+  AscOut AddOutput(const std::string &buffer, const AscVar &asc_var, const Index &repeats, const Index &strides) {
+    auto ge_dtype = GetBufferDtype(buffer);
+    ge_dtype = ge_dtype == DT_BOOL ? DT_UINT8 : ge_dtype;
+    auto var = ge_dtype != asc_var.Dtype() ? MakeAscVar<ascir_op::Cast>(ge_dtype, asc_var) : asc_var;
+    auto src = MakeAscVar<ascir_op::Store>(var);
+    src.SetTensorLoop(asc_axis_, repeats, strides);
     GE_WARN_ASSERT(output_ == nullptr, "Store to graph %s output twice", graph_->GetName().c_str());
     output_ = GetBufferSrc(buffer);
     GE_WARN_ASSERT(output_ != nullptr, "Store to unknown buffer %s", buffer.c_str());
@@ -851,8 +855,10 @@ class AscOverrides final : public OpOverrides {
            node->GetName().c_str(), node->GetType().c_str());
     GE_WARN_ASSERT(node->GetAllInDataAnchorsSize() == vars.size());
     for (size_t i = 0U; i < vars.size(); i++) {
+      auto buffer = vars[i].Buffer();
+      GE_WARN_ASSERT(buffer != nullptr);
       GE_WARN_ASSERT_GRAPH_SUCCESS(
-          GraphUtils::AddEdge(vars[i].Buffer(), node->GetInDataAnchor(static_cast<int32_t>(i))));
+          GraphUtils::AddEdge(buffer, node->GetInDataAnchor(static_cast<int32_t>(i))));
     }
     if (node->GetAllOutDataAnchorsSize() == 0U) {
       return node;

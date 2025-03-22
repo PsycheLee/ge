@@ -1486,6 +1486,10 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleCast) {
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   auto cast = cg->FindNode("Cast_0");
+  auto cast_desc = cast->GetOpDesc()->MutableOutputDesc(0);
+  ASSERT_NE(cast_desc, nullptr);
+  cast_desc->SetDataType(DT_FLOAT16);
+  cast_desc->SetOriginDataType(DT_FLOAT16);
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(cast->GetOutDataAnchor(0));
@@ -1541,9 +1545,10 @@ tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2,
 tmp1 = ascir.Load(Load_0, [tmp0])
 tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp2 = ascir.Abs(Abs_0, [tmp1])
-tmp3 = ascir.Store(Store_0, [tmp2])
-tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
-tmp4 = ascir.Output(Output_0, [tmp3])
+tmp3 = ascir.Cast(Cast_0, [tmp2])
+tmp4 = ascir.Store(Store_0, [tmp3])
+tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp5 = ascir.Output(Output_0, [tmp4])
 )");
 }
 
@@ -1649,6 +1654,36 @@ tmp5 = ascir.Output(Output_0, [tmp4])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, AutoConvertInputBoolToUint8) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s1", "s2"});
+    auto cast = es::Cast(data0, DT_FLOAT16);
+    cast.SetSymbolShape({"s1", "s2"});
+    es_graph_->SetOutput(cast, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto data0 = cg->FindNode("data0");
+  ASSERT_NE(data0, nullptr);
+  auto input0_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  input0_desc->SetDataType(DT_BOOL);
+  input0_desc->SetOriginDataType(DT_BOOL);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto cast = cg->FindNode("Cast_0");
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(cast->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  auto asc_node = asc_graph->Graph().FindNode("graph/Cast_0");
+  ASSERT_NE(asc_node, nullptr);
+  EXPECT_EQ(asc_node->outputs[0].attr.dtype, DT_FLOAT16);
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
@@ -1661,6 +1696,38 @@ tmp5 = ascir.Output(Output_0, [tmp4])
     auto graph = es_graph_->Build();                                                                   \
     auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
     auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  \
+    ASSERT_NE(asc_graph, nullptr);                                                                     \
+    EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()),                                                    \
+              "AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])\n"                                             \
+              "tmp0 = ascir.Data(Data_0, [])\n"                                                        \
+              "tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp1 = ascir.Load(Load_0, [tmp0])\n"                                                    \
+              "tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp2 = ascir." #LOOPOP "(" #LOOPOP                                                      \
+              "_0, [tmp1])\n"                                                                          \
+              "tmp3 = ascir.Store(Store_0, [tmp2])\n"                                                  \
+              "tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp4 = ascir.Output(Output_0, [tmp3])\n");                                              \
+  }
+
+#define TEST_F_LOWER_ASCBACKEND_INST1_WITH_DTYPE(LOOPOP, ESOP, OP_DTYPE)                               \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
+    [this]() {                                                                                         \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto tmp = es::ESOP(data0);                                                                      \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          \
+      es_graph_->SetOutput(tmp, 0);                                                                    \
+    }();                                                                                               \
+    auto graph = es_graph_->Build();                                                                   \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
+    auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+    auto tmp_desc = tmp->GetOpDesc()->MutableOutputDesc(0);                                            \
+    tmp_desc->SetDataType(OP_DTYPE);                                                                   \
+    tmp_desc->SetOriginDataType(OP_DTYPE);                                                             \
     ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
     loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
     auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  \
@@ -1693,6 +1760,47 @@ tmp5 = ascir.Output(Output_0, [tmp4])
     auto graph = es_graph_->Build();                                                                   \
     auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
     auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+                                                                                                       \
+    ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  \
+                                                                                                       \
+    ASSERT_NE(asc_graph, nullptr);                                                                     \
+    EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()),                                                    \
+              "AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])\n"                                             \
+              "tmp0 = ascir.Data(Data_0, [])\n"                                                        \
+              "tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp1 = ascir.Load(Load_0, [tmp0])\n"                                                    \
+              "tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp2 = ascir.Data(Data_1, [])\n"                                                        \
+              "tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp3 = ascir.Load(Load_1, [tmp2])\n"                                                    \
+              "tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp4 = ascir." #LOOPOP "(" #LOOPOP                                                      \
+              "_0, [tmp1, tmp3])\n"                                                                    \
+              "tmp5 = ascir.Store(Store_0, [tmp4])\n"                                                  \
+              "tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n" \
+              "tmp6 = ascir.Output(Output_0, [tmp5])\n");                                              \
+  }
+
+#define TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(LOOPOP, ESOP, OP_DTYPE)                               \
+  TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
+    [this]() {                                                                                         \
+      auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        \
+      data0.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                                        \
+      data1.SetSymbolShape({"s0", "s1", "s2"});                                                        \
+      auto tmp = es::ESOP(data0, data1);                                                               \
+      tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          \
+      es_graph_->SetOutput(tmp, 0);                                                                    \
+    }();                                                                                               \
+                                                                                                       \
+    auto graph = es_graph_->Build();                                                                   \
+    auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   \
+    auto tmp = cg->FindNode(#ESOP "_0");                                                               \
+    auto tmp_desc = tmp->GetOpDesc()->MutableOutputDesc(0);                                            \
+    tmp_desc->SetDataType(OP_DTYPE);                                                                   \
+    tmp_desc->SetOriginDataType(OP_DTYPE);                                                             \
                                                                                                        \
     ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      \
     loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     \
@@ -1829,7 +1937,7 @@ tmp5 = ascir.Output(Output_0, [tmp4])
 TEST_F_LOWER_ASCBACKEND_INST1(Abs, Abs)
 TEST_F_LOWER_ASCBACKEND_INST1(Erf, Erf)
 TEST_F_LOWER_ASCBACKEND_INST1(Exp, Exp)
-TEST_F_LOWER_ASCBACKEND_INST1(Isnan, IsNan)
+TEST_F_LOWER_ASCBACKEND_INST1_WITH_DTYPE(Isnan, IsNan, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST1(LogicalNot, LogicalNot)
 TEST_F_LOWER_ASCBACKEND_INST1(Neg, Neg)
 TEST_F_LOWER_ASCBACKEND_INST1(Reciprocal, Reciprocal)
@@ -1842,16 +1950,16 @@ TEST_F_LOWER_ASCBACKEND_INST1(Tanh, Tanh)
 
 TEST_F_LOWER_ASCBACKEND_INST2(Add, Add)
 TEST_F_LOWER_ASCBACKEND_INST2(Div, Div)
-TEST_F_LOWER_ASCBACKEND_INST2(Eq, Equal)
-TEST_F_LOWER_ASCBACKEND_INST2(Ge, GreaterEqual)
-TEST_F_LOWER_ASCBACKEND_INST2(Gt, Greater)
-TEST_F_LOWER_ASCBACKEND_INST2(Le, LessEqual)
+TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Eq, Equal, DT_BOOL)
+TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Ge, GreaterEqual, DT_BOOL)
+TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Gt, Greater, DT_BOOL)
+TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Le, LessEqual, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2(LogicalAnd, LogicalAnd)
 TEST_F_LOWER_ASCBACKEND_INST2(LogicalOr, LogicalOr)
 TEST_F_LOWER_ASCBACKEND_INST2(Maximum, Maximum)
 TEST_F_LOWER_ASCBACKEND_INST2(Minimum, Minimum)
 TEST_F_LOWER_ASCBACKEND_INST2(Mul, Mul)
-TEST_F_LOWER_ASCBACKEND_INST2(Ne, NotEqual)
+TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Ne, NotEqual, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2(Pow, Pow)
 TEST_F_LOWER_ASCBACKEND_INST2(Sub, Sub)
 TEST_F_LOWER_ASCBACKEND_INST2(TrueDiv, RealDiv)
