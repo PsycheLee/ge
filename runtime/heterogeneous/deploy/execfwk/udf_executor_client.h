@@ -107,6 +107,8 @@ class UdfExecutorClient : public PneExecutorClient {
   Status GetModelMessageClients(uint32_t root_model_id,
                                 std::map<pid_t, std::shared_ptr<ExecutorMessageClient>> &pid_and_message_clients);
   static Status GrantAndGetUdfAicpuPid(int32_t phy_device_id, pid_t udf_pid, pid_t &aicpu_pid);
+  static Status NotifyUdfContinue(const std::shared_ptr<ExecutorMessageClient> &message_client, pid_t udf_pid,
+                                  pid_t aicpu_pid);
 
  private:
   static std::atomic<uint64_t> load_model_message_id_;

@@ -325,6 +325,7 @@ enum ExecutorRequestType {
   kExecutorFinalize = 4;
   kExecutorClear = 5;
   kExecutorExceptionNotify = 6;
+  kNotify = 7;
 }
 
 message FileConstantDesc {
