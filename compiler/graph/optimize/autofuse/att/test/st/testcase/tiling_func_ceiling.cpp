@@ -30,6 +30,7 @@ int TestCase() {
   tilingData.set_s1_size(1024);
   tilingData.set_s2_size(8192);
   tilingData.set_block_dim(48);
+  tilingData.set_ub_size(184*1024);
   // tilingData.z = 0;
   const auto status = GetTiling(tilingData, 0);
   if ((status)) {
