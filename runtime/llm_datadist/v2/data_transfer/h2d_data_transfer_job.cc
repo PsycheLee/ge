@@ -70,6 +70,8 @@ ge::Status H2DDataTransferJob::Initialize(const CacheEntry &cache_entry, CommEnt
                          "different layout is not supported by H2D data transfer, src_is_block = %d dst_is_block = %d",
                          static_cast<int32_t>(cache_entry.num_blocks > 0),
                          static_cast<int32_t>(request.block_size > 0));
+  GE_CHK_BOOL_RET_STATUS(comm_entity.GetCacheManager()->GetNpuMemPool() != nullptr, ge::LLM_PARAM_INVALID,
+                         "Device memory pool is not enabled.");
   comm_entity_ = &comm_entity;
   src_task_generator_ = TaskBatcher(buffer_size_);
   dst_task_generator_ = TaskBatcher(buffer_size_);

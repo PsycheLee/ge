@@ -32,6 +32,7 @@ ge::graphStatus RankKernel(KernelContext *context) {
 
   size_t shape_rank = input_shape->GetDimNum();
   auto output_rank = ge::PtrToPtr<void, int32_t>(out_tensor_data->GetAddr());
+  GE_ASSERT_NOTNULL(output_rank);
   output_rank[0] = static_cast<int32_t>(shape_rank);
   return ge::GRAPH_SUCCESS;
 }

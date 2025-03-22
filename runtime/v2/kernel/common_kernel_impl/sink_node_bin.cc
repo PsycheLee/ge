@@ -270,6 +270,7 @@ UINT32 SinkMixDyNodeBin(KernelContext *context) {
     return ge::GRAPH_FAILED;
   }
   auto ret_handle = context->GetOutputPointer<void*>(0U);
+  GE_ASSERT_NOTNULL(ret_handle);
   rtDevBinary_t *bin_data = reinterpret_cast<rtDevBinary_t *>(bin_data_holder);
   bin_data->data = &bin_data_holder->placeholder;
   auto bin_key = context->GetInputValue<char *>(1);

@@ -136,6 +136,7 @@ ge::Status DataCacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_ke
   }
   entity->ClearResponseFlags();
   if (cache_entry.placement == CachePlacement::HOST) {
+    GE_CHK_BOOL_RET_STATUS(npu_pool_memory_ != nullptr, ge::LLM_PARAM_INVALID, "Device memory pool is not enabled.");
     D2HDataTransferClient client(*entity, req_stream_);
     GE_CHK_STATUS_RET(client.PullCache(cache_entry, cache_key, pull_cache_param, sync_cache_timeout_),
                       "Failed to pull kv from remote cluster:%lu", cache_key.prompt_cluster_id);
