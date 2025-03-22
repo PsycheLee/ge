@@ -816,8 +816,7 @@ std::string GeneralSolverGen::InitiateValue() {
       std::string max_value_str = "static_cast<uint64_t>(" + Str(max_value_[search_args_[i]]) + ")";
       upper_expr.emplace_back(max_value_str);
       lower_expr.emplace_back("static_cast<uint64_t>(" + Str(min_value_[search_args_[i]]) + ")");
-      init_expr.emplace_back(
-          init_value_.empty() ? max_value_str : ("static_cast<uint64_t>(" + Str(init_value_[search_args_[i]]) + ")"));
+      init_expr.emplace_back(init_value_.empty() ? max_value_str : ("static_cast<uint64_t>(" + Str(init_value_[search_args_[i]]) + ")"));
       update_last.emplace_back(innest_dim_[i] ? "true" : "false");
     }
   }
@@ -828,8 +827,6 @@ std::string GeneralSolverGen::InitiateValue() {
   codes += AddAnotationLine("可修改参数:待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n", "    ");
   for (size_t i = 0u; i < lower_expr.size(); i++) {
     codes += "    uint_space[" + std::to_string(i + upper_expr.size()) + "] = " + lower_expr[i] + ";\n";
-  }
-  for (size_t i = 0u; i < lower_expr.size(); i++) {
     if (!min_value_[search_args_[i]].IsConstExpr() || !max_value_[search_args_[i]].IsConstExpr()) {
       codes += "    if (" + lower_expr[i] + " > " + upper_expr[i] + ") {\n";
       codes += "        OP_LOGW(OP_NAME, \"Lower_bound[" + std::to_string(i) + "] is larger than upper_bound[" + std::to_string(i) + "].\");\n";
