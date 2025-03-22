@@ -830,7 +830,7 @@ std::string GeneralSolverGen::InitiateValue() {
     codes += "    uint_space[" + std::to_string(i + upper_expr.size()) + "] = " + lower_expr[i] + ";\n";
   }
   for (size_t i = 0u; i < lower_expr.size(); i++) {
-    if (!IsConstExpr(min_value_[search_args_[i]]) || !IsConstExpr(max_value_[search_args_[i]])) {
+    if (!min_value_[search_args_[i]].IsConstExpr() || !max_value_[search_args_[i]].IsConstExpr()) {
       codes += "    if (" + lower_expr[i] + " > " + upper_expr[i] + ") {\n";
       codes += "        OP_LOGW(OP_NAME, \"Lower_bound[" + std::to_string(i) + "] is larger than upper_bound[" + std::to_string(i) + "].\");\n";
       codes += "        return false;\n";
