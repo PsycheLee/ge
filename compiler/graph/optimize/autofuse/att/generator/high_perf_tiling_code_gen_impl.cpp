@@ -83,6 +83,7 @@ Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   const auto codes = solver_pass_manager.GenFuncPass();
   tiling_func_.AddLine(codes.first);
   tiling_func_.AddLine("  bool DoTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
+  GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenInputSummary(model_info), "Generate input summary failed.");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenHardwareSummary(model_info), "Generate hardware summary failed.");
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    return true;");

@@ -171,5 +171,5 @@ TEST_F(TestSelectModel, att_test_select_model_05)
   EXPECT_EQ(ret, 0);
 
   uint64_t corenum = ObtainOutput("block_dim = (\\d+)");
-  EXPECT_EQ(corenum, 1);
+  EXPECT_EQ(corenum, 20);
 }

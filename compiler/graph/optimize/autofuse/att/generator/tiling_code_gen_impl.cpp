@@ -20,6 +20,7 @@
 #include "common/checker.h"
 #include "util/duration.h"
 #include "mmpa/mmpa_api.h"
+#include "common/checker.h"
 #include "base_types_printer.h"
 #include "base/att_const_values.h"
 #include "generator_utils/tilingdata_gen_utils.h"
@@ -658,16 +659,45 @@ Status TilingCodeGenImpl::GenGetWorkspaceSize(const ModelInfo &model_info) {
 Status TilingCodeGenImpl::GenHardwareSummary(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  std::string set_code;
+  bool related;
+  std::string name;
   std::string param;
+  std::string set_code;
   for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
-    auto name = BaseTypeUtils::DumpHardware(hardware.first);
-    set_code += " " + name + " = %lu.";
-    param += ", tiling_data.get_" + name + "()";
+    related = false;
+    name = BaseTypeUtils::DumpHardware(hardware.first);
+    for (const auto &arg : args_manager.GetSearchableVars()) {
+      if (hardware.second.ContainVar(arg)) {
+        related = true;
+      }
+    }
+    if (!related) {
+      tiling_func_.AddLine("    if (" + Str(hardware.second) + " > tiling_data.get_" + name + "())");
+      tiling_func_.AddLine("      OP_LOGD(OP_NAME, \"[PROF]" + name + " cons unsatisfied!\");");
+      tiling_func_.AddLine("      return false;");
+      tiling_func_.AddLine("    }");
+    } else {
+      set_code += " " + name + " = %u.";
+      param += ", tiling_data.get_" + name + "()";
+    }
   }
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Set hardware params." + set_code + "\"" + param + ");");
   return SUCCESS;
 }
+
+Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
+  ArgsManager args_manager(model_info);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  std::string set_code;
+  std::string param;
+  for (const auto &arg : args_manager.GetInputVars()) {
+    set_code += " " + Str(arg) + " = %u.";
+    param += ", tiling_data.get_" + Str(arg) + "()";
+  }
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Set input params." + set_code + "\"" + param + ");");
+  return SUCCESS;
+}
+
 
 Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
   std::string codes;
