@@ -691,11 +691,27 @@ Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   std::string set_code;
   std::string param;
+  uint32_t min_value;
+  uint32_t max_value;
+  Expr min_expr;
+  Expr max_expr;
   for (const auto &arg : args_manager.GetInputVars()) {
     set_code += " " + Str(arg) + " = %u.";
     param += ", tiling_data.get_" + Str(arg) + "()";
   }
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Set input params." + set_code + "\"" + param + ");");
+  for (const auto& arg : args_manager.GetSearchableVars()) {
+    min_expr = args_manager.GetMinValue(arg);
+    max_expr = args_manager.GetMaxValue(arg);
+    if (min_expr.GetConstValue(min_value) && max_expr.GetConstValue(max_value)) {
+      GE_ASSERT_TRUE(min_value > max_value, "Args manager process failed.");
+    } else {
+      tiling_func_.AddLine("    if (" + Str(min_expr) + " > " + Str(max_expr) + ") {");
+      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"The lower bound of " + Str(arg) + " is larger than upper_bound.\");");
+      tiling_func_.AddLine("    return false;");
+      tiling_func_.AddLine("    }");
+    }
+  }
   return SUCCESS;
 }
 
