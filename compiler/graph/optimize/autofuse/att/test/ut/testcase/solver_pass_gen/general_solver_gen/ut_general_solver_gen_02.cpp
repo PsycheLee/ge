@@ -292,11 +292,11 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {
   expect_codes += "    uint_space[1] = static_cast<uint64_t>((2 * a));\n";
   expect_codes += "    // 可修改参数:待求解变量的下界,过小的下界将导致搜索范围与耗时增加,过大的下界更有可能获得较差的局部最优解\n";
   expect_codes += "    uint_space[2] = static_cast<uint64_t>(1);\n";
-  expect_codes += "    uint_space[3] = static_cast<uint64_t>(1);\n";
   expect_codes += "    if (static_cast<uint64_t>(1) > static_cast<uint64_t>((2 * a))) {\n";
   expect_codes += "        OP_LOGW(OP_NAME, \"Lower_bound[0] is larger than upper_bound[0].\");\n";
   expect_codes += "        return false;\n";
   expect_codes += "    }\n";
+  expect_codes += "    uint_space[3] = static_cast<uint64_t>(1);\n";
   expect_codes += "    if (static_cast<uint64_t>(1) > static_cast<uint64_t>((2 * a))) {\n";
   expect_codes += "        OP_LOGW(OP_NAME, \"Lower_bound[1] is larger than upper_bound[1].\");\n";
   expect_codes += "        return false;\n";
