@@ -100,22 +100,28 @@ std::string TilingLib::TilingFuncDef(const HintGraph &graph,
 std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std::string, std::string> &shape_info,
                                      const std::string func, const std::string tiling) const {
   std::stringstream ss;
+  std::stringstream shape_dim_def;
+  std::stringstream tiling_set_shape_dim;
 
-  ss << "extern \"C\" ge::graphStatus " << func << "(";
-  for (auto &dim : shape_info) {
-    ss << "uint32_t " << dim.first << ", ";
+  for (auto sizeptr : graph.GetAllSizeVar()) {
+    if (!(sizeptr->expr.IsConstExpr())) {
+      std::string var_define = std::string(sizeptr->expr.Str().get());
+      auto it = shape_info.find(var_define);
+      if (it != shape_info.end()) {
+        // shape dim参数和tiling set shape dim匹配
+        shape_dim_def << "uint32_t " << var_define << ", ";
+        tiling_set_shape_dim << "  tiling->set_" << var_define << "(" << var_define << ");" << std::endl;
+      }
+    }
   }
+  ss << "extern \"C\" ge::graphStatus " << func << "(";
+  ss << shape_dim_def.str();
   ss << tiling <<"* tiling, uint32_t* workspaceSize, uint64_t *blockDim)" << std::endl;
   ss << "{" << std::endl;
 
   // Use first input shape pass all size variable value
   ss << "  tiling->set_block_dim(48);" << std::endl; // Only consider 48 for now
-
-  for (auto &dim : shape_info) {
-    ss << "  tiling->set_" << dim.first << "(" << dim.first << ");" << std::endl;
-  }
-  ss << std::endl;
-
+  ss << tiling_set_shape_dim.str();
   ss << "  tiling->set_ub_size(184*1024);" << std::endl; // TODO: SE确认传递硬件字段
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
@@ -132,6 +138,8 @@ std::string TilingLib::GenExternTilingFunc(const HintGraph &graph,
                                            const std::map<std::string, std::string> &shape_info,
                                            const std::string func, const std::string tiling) const {
   std::stringstream ss;
+  std::stringstream shape_dim_def;
+  std::stringstream shape_dim_param;
   std::string extern_c = "extern \"C\"";
   std::string tiling_context = R"(
 namespace gert {
@@ -146,27 +154,27 @@ namespace gert {
       }
   };
 })";
-  uint32_t index = 0;
-  ss << tiling_context << std::endl;
-  ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
-  ss << "{" << std::endl;
+
   for (auto sizeptr : graph.GetAllSizeVar()) {
     if (!(sizeptr->expr.IsConstExpr())) {
       std::string var_define = std::string(sizeptr->expr.Str().get());
       auto it = shape_info.find(var_define);
-      if (it == shape_info.end()) {
-        continue;
+      if (it != shape_info.end()) {
+        // shape dim 定义赋值和传参匹配
+        shape_dim_def << "  auto " << it->first << " = context->" << it->second << std::endl;
+        shape_dim_param << it->first << ", ";
       }
-      ss << "  auto s" << index++ << " = context->" << it->second << std::endl;
     }
   }
+  ss << tiling_context << std::endl;
+  ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
+  ss << "{" << std::endl;
+  ss << shape_dim_def.str();
   ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  uint32_t workspace_size;" << std::endl;
   ss << "  uint64_t block_dim;" << std::endl;
   ss << "  auto ret = " << func << "(";
-  for (uint32_t i = 0; i < index; i++) {
-    ss << "s" << i <<", ";
-  }
+  ss << shape_dim_param.str();
   ss << "tiling_data, &workspace_size, &block_dim);" << std::endl;
   ss << "  context->SetBlockDim(block_dim);" << std::endl;
   ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;

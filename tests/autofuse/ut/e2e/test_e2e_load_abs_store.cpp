@@ -215,7 +215,6 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling)
       "  tiling->set_s0(s0);\n"
       "  tiling->set_s1(s1);\n"
       "  tiling->set_s2(s2);\n"
-      "\n"
       "  tiling->set_ub_size(184*1024);\n"
       "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}\n"
       "  *blockDim = tiling->get_block_dim();\n"
