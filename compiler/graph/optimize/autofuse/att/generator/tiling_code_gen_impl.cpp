@@ -672,6 +672,7 @@ Status TilingCodeGenImpl::GenHardwareSummary(const ModelInfo &model_info) {
       }
     }
     if (!related) {
+      GELOGI("%s occupy is const, generating if codes.", Str(hardware.second));
       tiling_func_.AddLine("    if (" + Str(hardware.second) + " > tiling_data.get_" + name + "())");
       tiling_func_.AddLine("      OP_LOGD(OP_NAME, \"[PROF]" + name + " cons unsatisfied!\");");
       tiling_func_.AddLine("      return false;");
