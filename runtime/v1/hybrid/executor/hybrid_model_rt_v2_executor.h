@@ -24,6 +24,8 @@
 #include "hybrid/executor/hybrid_model_executor.h"
 #include "hybrid/executor/runtime_v2/rt_v2_executor_factory.h"
 #include "runtime_v2/scalable_allocator_manager.h"
+#include "graph/optimize/symbolic/codegen/guard_codegen.h"
+#include "mmpa/mmpa_api.h"
 
 namespace ge {
 namespace hybrid {
@@ -113,6 +115,12 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
     if (executor_ != nullptr) {
       (void)executor_->Unload();
     }
+    if (guard_check_info_.guard_handle != nullptr) {
+      (void)mmDlclose(guard_check_info_.guard_handle);
+    }
+    if (guard_check_info_.guard_so_fd != -1) {
+      (void)mmClose(guard_check_info_.guard_so_fd);
+    }
   }
   Status ExecuteOnlineModel(const InputData &input_data, OutputData *const output_data,
                             std::shared_ptr<ModelListener> listener) override;
@@ -135,6 +143,8 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
                       const uint32_t data_id, HybridModelExecutor::ExecuteArgs &args,
                       OutputData *const output_data, std::shared_ptr<ModelListener> listener) const override;
  private:
+  Status LoadGuardFunc(const ge::ComputeGraphPtr &graph);
+  Status CheckGuard();
   Status PrepareInputData(InputData &current_data, const HybridModelExecutor::ExecuteArgs &args) const;
   Status PostProcResult(std::vector<GeTensor> &outputs) const;
   Status InitCtx();
@@ -160,6 +170,16 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
     // unload graph will call rtDeviceReset, so resource allocator need finalize before
     DevResourceAllocator dev_resource_allocator_;
   };
+
+  struct GuardCheckInfo {
+    // guard check 函数
+    GuardCheckFunc guard_check_func{nullptr};
+    // guard check so
+    void *guard_handle{nullptr};
+    // guard check内存系统文件符
+    int32_t guard_so_fd{-1};
+  };
+
   std::string name_;
   ScalableAllocatorManager allocator_manager_;
   // rts stream resource need destroy before mem allocator, otherwise may case rtunmap error in multistream scene
@@ -179,6 +199,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   GraphExecutionContext context_;
   GEThreadLocalContext ge_context_;
   uint8_t logLevel_ = DLOG_DEBUG;
+  GuardCheckInfo guard_check_info_;
 };
 }  // namespace hybrid
 }  // namespace ge

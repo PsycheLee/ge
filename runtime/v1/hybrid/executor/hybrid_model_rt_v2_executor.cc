@@ -9,7 +9,9 @@
 
 #include "hybrid/executor/hybrid_model_rt_v2_executor.h"
 
-#include <utility>
+#include <sys/syscall.h>
+#include <sys/mman.h>
+#include <memory>
 #include "lowering/model_converter.h"
 #include "framework/runtime/model_v2_executor.h"
 #include "exe_graph/runtime/tensor_data.h"
@@ -42,6 +44,9 @@ namespace hybrid {
 namespace {
 constexpr uint64_t kMemAlignSize = 32U;
 constexpr uint32_t kMaxThreadNum = 16U;
+constexpr uint64_t kMaxStringSize = 1024U;
+const std::string kGuardCheckSoName = "libguard_check.so";
+constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
 
 struct VarMgrNodes {
   std::vector<ge::NodePtr> variables;
@@ -738,6 +743,43 @@ Status HybridModelRtV2Executor::InitCtx() {
   return ge::SUCCESS;
 }
 
+Status HybridModelRtV2Executor::LoadGuardFunc(const ge::ComputeGraphPtr &graph) {
+  std::string buffer;
+  AttrUtils::GetStr(graph, kGuardCheckSoDataResult, buffer);
+  if (buffer.empty()) {
+    return ge::SUCCESS;
+  }
+  GELOGI("Start load guard check func");
+  if (guard_check_info_.guard_so_fd == -1) {
+    guard_check_info_.guard_so_fd =
+        static_cast<int32_t>(syscall(__NR_memfd_create, kGuardCheckSoName.c_str(), 0));
+  }
+  const auto write_count = mmWrite(guard_check_info_.guard_so_fd,
+      const_cast<char_t *>(buffer.c_str()), buffer.size());
+  GE_ASSERT_TRUE(((write_count != EN_INVALID_PARAM) && (write_count != EN_ERROR)),
+      "Write data failed, errno: %lld", write_count);
+  (void)lseek(static_cast<int32_t>(guard_check_info_.guard_so_fd), 0, SEEK_SET);
+  std::string so_path = "/proc/self/fd/" + std::to_string(guard_check_info_.guard_so_fd);
+  // 通过/proc访问文件描述符对应的"文件"
+  guard_check_info_.guard_handle = mmDlopen(so_path.c_str(), static_cast<int32_t>(MMPA_RTLD_NOW));
+  GE_ASSERT_NOTNULL(guard_check_info_.guard_handle);
+  guard_check_info_.guard_check_func =
+      reinterpret_cast<GuardCheckFunc>(mmDlsym(guard_check_info_.guard_handle, "GuardCheckFunc"));
+  GE_ASSERT_NOTNULL(guard_check_info_.guard_check_func);
+  return ge::SUCCESS;
+}
+
+Status HybridModelRtV2Executor::CheckGuard() {
+  if (guard_check_info_.guard_check_func == nullptr) {
+    return ge::SUCCESS;
+  }
+  GELOGI("Start Check guard");
+  char_t reason[kMaxStringSize];
+  GE_ASSERT_TRUE(guard_check_info_.guard_check_func(inputs_holder_.data(),
+      inputs_holder_.size(), reason, kMaxStringSize), reason);
+  return SUCCESS;
+}
+
 Status HybridModelRtV2Executor::Init(CallbackManager *const callback_manager) {
   (void)callback_manager;
   GE_ASSERT_SUCCESS(InitCtx());
@@ -745,6 +787,7 @@ Status HybridModelRtV2Executor::Init(CallbackManager *const callback_manager) {
   GE_ASSERT_NOTNULL(ge_root_model);
   auto root_graph = ge_root_model->GetRootGraph();
   GE_ASSERT_NOTNULL(root_graph);
+  GE_ASSERT_SUCCESS(LoadGuardFunc(root_graph)); // 该接口调用在guardmiss重编方案交付后删除
   name_ = root_graph->GetName();
   model_id_ = model_->GetModelId();
   ge_root_model->SetCurModelId(model_id_);
@@ -1220,6 +1263,8 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   model_args.external_stream_allocator = &(run_ctx_.dev_resource_allocator_.stream_allocator);
   model_args.external_event_allocator = &(run_ctx_.dev_resource_allocator_.event_allocator);
   model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
+
+  GE_ASSERT_SUCCESS(CheckGuard()); // 该接口调用在guardmiss重编方案交付后删除
   const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
                                       rt_outputs_.size(), config);
   free_mem_block_callback();
