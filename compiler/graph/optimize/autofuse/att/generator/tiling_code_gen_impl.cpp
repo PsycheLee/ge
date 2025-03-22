@@ -705,11 +705,6 @@ Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
     max_expr = args_manager.GetMaxValue(arg);
     if (min_expr.GetConstValue(min_value) && max_expr.GetConstValue(max_value)) {
       GE_ASSERT_TRUE(min_value > max_value, "Args manager process failed.");
-    } else {
-      tiling_func_.AddLine("    if (" + Str(min_expr) + " > " + Str(max_expr) + ") {");
-      tiling_func_.AddLine("    OP_LOGW(OP_NAME, \"The lower bound of " + Str(arg) + " is larger than upper_bound.\");");
-      tiling_func_.AddLine("    return false;");
-      tiling_func_.AddLine("    }");
     }
   }
   return SUCCESS;

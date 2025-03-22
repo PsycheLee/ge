@@ -829,6 +829,14 @@ std::string GeneralSolverGen::InitiateValue() {
   for (size_t i = 0u; i < lower_expr.size(); i++) {
     codes += "    uint_space[" + std::to_string(i + upper_expr.size()) + "] = " + lower_expr[i] + ";\n";
   }
+  for (size_t i = 0u; i < lower_expr.size(); i++) {
+    if (!IsConstExpr(min_value_[search_args_[i]]) || !IsConstExpr(max_value_[search_args_[i]])) {
+      codes += "    if (" + lower_expr[i] + " > " + upper_expr[i] + ") {\n";
+      codes += "        OP_LOGW(OP_NAME, \"Lower_bound[" + std::to_string(i) + "] is larger than upper_bound[" + std::to_string(i) + "].\");\n";
+      codes += "        return false;\n";
+      codes += "    }\n";
+    }
+  }
   codes += AddAnotationLine("可修改参数:待求解变量的初始值,算法趋向于求初始值附近的局部最优解\n", "    ");
   for (size_t i = 0u; i < init_expr.size(); i++) {
     codes += "    uint_space[" + std::to_string(i + init_offset * upper_expr.size()) + "] = " + init_expr[i] + ";\n";
