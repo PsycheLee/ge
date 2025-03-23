@@ -32,7 +32,7 @@ target_link_libraries(test_main PRIVATE
     test_codegen
     test_py_module
     test_e2e
-    GTest::Main
+    GTest::gtest
 )
 
 gtest_discover_tests(test_main)

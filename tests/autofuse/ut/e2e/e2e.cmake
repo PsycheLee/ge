@@ -29,7 +29,7 @@ function(do_add_e2e_test)
 
     add_executable(${TEST_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
     target_include_directories(${TEST_NAME} PRIVATE ${ARG_WORKDIR})
-    target_link_libraries(${TEST_NAME} tikicpulib_ascend910B1 GTest::GTest GTest::Main)
+    target_link_libraries(${TEST_NAME} tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main)
 
     gtest_discover_tests(${TEST_NAME})
 endfunction()

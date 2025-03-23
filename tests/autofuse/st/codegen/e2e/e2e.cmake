@@ -58,7 +58,7 @@ function(do_add_codegen_e2e_st_test)
     add_executable(${E2E_ST2_EXE_KERNEL_EXE_NAME} ${KERNEL_SRC} ${ARG_TEST_SRC})
     add_dependencies(${E2E_ST2_EXE_KERNEL_EXE_NAME} call_${E2E_ST1_GENERATOR_EXE_NAME})
     target_include_directories(${E2E_ST2_EXE_KERNEL_EXE_NAME} PRIVATE ${ARG_WORKDIR})
-    target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} tikicpulib_ascend910B1 GTest::GTest GTest::Main)
+    target_link_libraries(${E2E_ST2_EXE_KERNEL_EXE_NAME} tikicpulib_ascend910B1 GTest::gtest GTest::gtest_main)
 
     #gtest_discover_tests(${E2E_ST2_EXE_KERNEL_EXE_NAME})
 endfunction()

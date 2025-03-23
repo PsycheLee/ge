@@ -38,6 +38,7 @@ target_link_libraries(autofuse_st
         graph
         metadef_headers
         aihac_symbolizer
-        GTest::Main
+        GTest::gtest
+        GTest::gtest_main
         json
         )
