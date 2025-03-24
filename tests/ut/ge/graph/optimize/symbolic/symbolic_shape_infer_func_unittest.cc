@@ -26,7 +26,6 @@
 
 namespace ge {
 namespace {
-#if 0
 template <typename T>
 std::vector<void *> GetVoidPtr(const std::vector<std::unique_ptr<T>> &outputs_holders) {
   std::vector<void *> outputs;
@@ -131,7 +130,6 @@ private:
   std::vector<std::unique_ptr<gert::SymbolShape>> output_holders_;
   gert::KernelContextHolder kernel_context_holder_;
 };
-#endif
 } // namespace
 
 class SymbolicShapeInferFuncUT : public testing::Test {
@@ -144,7 +142,6 @@ public:
     gert::UnLoadDefaultSpaceRegistry();
   }
 };
-#if 0
 #define RUN_BROADCAST_TEST(input_shape0, input_shape1, expect_output_shape)                                       \
   {                                                                                                               \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                                 \
@@ -2891,5 +2888,4 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {
   ASSERT_EQ(output_shape->GetDim(0), Symbol(2));
   ASSERT_EQ(output_shape->GetDim(1), Symbol(3));
 }
-#endif
 } // namespace ge

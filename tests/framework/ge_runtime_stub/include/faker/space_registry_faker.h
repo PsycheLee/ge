@@ -62,8 +62,10 @@ class SpaceRegistryFaker {
     space_registry_array->at(static_cast<size_t>(ge::OppImplVersion::kOppKernel)) = Build();
     return space_registry_array;
   }
-
+  static OpTypesToImplMap *SavePreRegisteredSpaceRegistry();
+  static void RestorePreRegisteredSpaceRegistry();
   static void UpdateOpImplToDefaultSpaceRegistry() {
+    SavePreRegisteredSpaceRegistry();
     auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
     if (space_registry == nullptr) {
       space_registry = std::make_shared<OpImplSpaceRegistry>();
@@ -88,6 +90,7 @@ class SpaceRegistryFaker {
 
     space_registry->AddRegistry(registry_holder);
     gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+    RestorePreRegisteredSpaceRegistry();
   }
 
   static void SetefaultSpaceRegistryNull() {

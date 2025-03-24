@@ -72,7 +72,6 @@ class SymbolicShapeInferenceUT : public testing::Test {
  *       NetOutput
  */
 
-#if 0
 TEST_F(SymbolicShapeInferenceUT, InferShapeForSimpleGraph) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
@@ -2007,5 +2006,4 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBatchMatmulGraphWithGuard) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
 }
-#endif
 }  // namespace ge
