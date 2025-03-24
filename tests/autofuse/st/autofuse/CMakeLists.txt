@@ -1,3 +1,8 @@
+set(COMMON_ROOT_DIR ${CODE_ROOT_DIR}/common)
+file(GLOB_RECURSE COMMON_SRC_FILES CONFIGURE_DEPENDS
+        "${COMMON_ROOT_DIR}/*.cpp"
+        "${COMMON_ROOT_DIR}/*.cc"
+)
 add_executable(autofuse_st
         ./loop_api_unittest.cpp
         ./loop_ascir_lowerer_pruner_unittest.cpp
@@ -23,6 +28,8 @@ add_executable(autofuse_st
         ../../eager_style_graph_builder/esb_graph.cpp
         ../../eager_style_graph_builder/esb_graph.h
         ../../eager_style_graph_builder/esb_tensor.h
+        ./test_auto_fuse_config.cpp
+        ${COMMON_SRC_FILES}
 )
 
 target_link_libraries(autofuse_st

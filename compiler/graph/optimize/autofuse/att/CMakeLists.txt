@@ -83,6 +83,7 @@ file(GLOB SOURCES
     ${TOP_DIR}/generator/tiling_data_gen/*.cpp
     ${TOP_DIR}/generator/decision_tree/*.cpp
     ${TOP_DIR}/../common/*.cpp
+    ${TOP_DIR}/../common/autofuse_config/*.cc
     ${TOP_DIR}/util/*.cpp
     ${TOP_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${TOP_DIR}/gen_model_info/api_perf_register/*.cpp
@@ -108,6 +109,7 @@ add_library(att SHARED
 target_include_directories(att PRIVATE
         ${TOP_DIR}
         ${TOP_DIR}/../common
+        ${TOP_DIR}/../inc/
         ${TOP_DIR}/base
         ${TOP_DIR}/util
         ${TOP_DIR}/common_utils

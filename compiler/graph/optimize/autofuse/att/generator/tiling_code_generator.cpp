@@ -100,8 +100,9 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
   return impl;
 }
 
-Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const std::map<std::size_t, std::map<size_t, std::vector<ModelInfo>>> &model_infos,
-                  const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res) {
+Status TilingCodeGenerator::GenTilingCode(
+    const std::string &op_type, const std::map<std::size_t, std::map<size_t, std::vector<ModelInfo>>> &model_infos,
+    const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res) {
   TilingCodeGenConfig cur_config = config;
   TilingModelInfo all_model_infos;
   size_t group_num = 0UL;
@@ -111,9 +112,7 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const std:
       all_model_infos.insert(all_model_infos.end(), sub_graphs.second.begin(), sub_graphs.second.end());
     }
   }
-  if (group_num == 0UL) {
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(group_num != 0UL, "group num is zero of op type = %s.", op_type.c_str());
   bool is_uniq_group = (group_num == 1UL);
   if (is_uniq_group) {
     return GenTilingCode(op_type, all_model_infos, config, tiling_res);

@@ -15,15 +15,20 @@
  */
 
 #include "high_perf_tiling_code_gen_impl.h"
+#include <regex>
 #include "args_manager.h"
 #include "solver_pass_manager.h"
 #include "common/checker.h"
-#include "util/duration.h"
+#include "autofuse_config/auto_fuse_config.h"
 #ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 #endif
 
 namespace att {
+namespace {
+constexpr ge::char_t kDefaultConfigMaxIterHeader[] = "cfg_iterations = ";
+constexpr ge::char_t kDefaultConfigMaxIterValue[] = "100";
+}
 Status HighPerfTilingCodeGenImpl::GenExternFuncDef() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenExternFuncDef(), "Generate extern func definition failed.");
   if (config_.open_dt && config_.training_phase) {
@@ -64,8 +69,12 @@ Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
   } else {
     basic_solvers = SolverPassManager::GenCommonBaseClasses(total_models);
   }
-  
-  tiling_func_.AddLine(basic_solvers);
+  // TTODO 这里不应该使用单例，而是应该使用配置文件，需要对代码进行重构后根据配置文件生成代码，这里先简单处理
+  std::regex pattern(std::string(kDefaultConfigMaxIterHeader) + std::string(kDefaultConfigMaxIterValue));
+  std::string result = std::regex_replace(
+      basic_solvers, pattern,
+      kDefaultConfigMaxIterHeader + std::to_string(ge::AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
+  tiling_func_.AddLine(result);
   return SUCCESS;
 }
 

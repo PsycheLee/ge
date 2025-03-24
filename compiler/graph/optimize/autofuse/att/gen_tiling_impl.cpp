@@ -21,10 +21,46 @@
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
 #include "decision_tree/decision_tree_gen.h"
+#include "autofuse_config/auto_fuse_config.h"
 #include "util/option_register.h"
 
 namespace att {
 namespace {
+constexpr ge::char_t kDefaultConfigFilePath[] = "./att_config.ini";
+TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
+  static const std::map<std::string, TilingImplType> kAttTilingAlgorithmMap = {
+      {"Golden", TilingImplType::GOLDEN},
+      {"AxesReorder", TilingImplType::AXES_REORDER},
+      {"HighPerf", TilingImplType::HIGH_PERF},
+  };
+  const auto iter = kAttTilingAlgorithmMap.find(algorithm_name);
+  if (iter != kAttTilingAlgorithmMap.cend()) {
+    return iter->second;
+  }
+  return TilingImplType::UNKNOWN;
+}
+
+SocVersion GetSocVersion(const std::string &sov_version) {
+  static const std::map<std::string, SocVersion> kSocVersionMap = {
+      {"Ascend910D", SocVersion::Ascend910D},
+      {"Ascend910B4", SocVersion::Ascend910B4},
+  };
+  const auto iter = kSocVersionMap.find(sov_version);
+  if (iter != kSocVersionMap.cend()) {
+    return iter->second;
+  }
+  return SocVersion::Ascend910B2;
+}
+
+void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
+  // ATT的配置初始化，当前前端不支持传入配置文件的目录，所以这里直接使用默认的配置文件路径
+  const auto res = ge::AutoFuseConfig::MutableAttStrategyConfig().Init(kDefaultConfigFilePath);
+  if (res == ge::SUCCESS) {
+    generator_config.type = GetTilingAlgorithm(ge::AutoFuseConfig::GetAttStrategyConfig().tiling_algorithm);
+    generator_config.high_precision = (ge::AutoFuseConfig::GetAttStrategyConfig().solution_accuracy_level == 1L);
+  }
+}
+
 uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
   uint32_t duration_level = 0U;
   const auto iter_duration_level = options.find(kDurationLevelName);
@@ -38,6 +74,26 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
     }
   }
   return duration_level;
+}
+
+void InitializeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
+  generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
+  generator_config.scenario_type = TilingScenarioType::kAttTools;
+  generator_config.path = options[kOutputFilePath];
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
+  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
+  generator_config.debug_mode = (options[kDTDebug] == kIsTrue);
+  generator_config.high_precision = (options[kHighPrecision] == kIsTrue);
+  generator_config.gen_extra_infos =
+      ((options.find(kGenExtraInfo) != options.cend()) && (options[kGenExtraInfo] == kIsTrue));
+  if (options[kOpenDT] == kIsTrue) {
+    generator_config.open_dt = true;
+    generator_config.training_phase = true;
+    generator_config.with_tiling_ctx = false;
+    generator_config.gen_extra_infos = false;
+    generator_config.soc_version = GetSocVersion(options[kSocVersion]);
+  }
 }
 }
 
@@ -62,44 +118,6 @@ static Status GetModelInfoMap(const std::vector<std::vector<std::vector<ge::AscG
     }
   }
   return SUCCESS;
-}
-
-static void InitialzeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
-    if (options[kGenConfigType] == "AxesReorder") {
-      generator_config.type = TilingImplType::AXES_REORDER;
-    } else if (options[kGenConfigType] == "HighPerf") {
-      generator_config.type = TilingImplType::HIGH_PERF;
-    } else if (options[kGenConfigType] == "Golden") {
-      generator_config.type = TilingImplType::GOLDEN;
-    } else {
-      generator_config.type = TilingImplType::UNKNOWN;
-    }
-    generator_config.scenario_type = TilingScenarioType::kAttTools;
-    generator_config.path = options[kOutputFilePath];
-    generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-    generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
-    generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
-    generator_config.debug_mode = (options[kDTDebug] == kIsTrue);
-    generator_config.high_precision = (options[kHighPrecision] == kIsTrue);
-    generator_config.gen_extra_infos =
-            (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue);
-    if (options[kOpenDT] == kIsTrue) {
-        generator_config.open_dt = true;
-        generator_config.training_phase = true;
-        generator_config.with_tiling_ctx = false;
-        generator_config.gen_extra_infos = false;
-        if (options.find(kSocVersion) != options.end()) {
-          if (options[kSocVersion] == "Ascend910D") {
-            generator_config.soc_version = SocVersion::Ascend910D;
-          } else if (options[kSocVersion] == "Ascend910B4"){
-            generator_config.soc_version = SocVersion::Ascend910B4;
-          } else {
-            generator_config.soc_version = SocVersion::Ascend910B2;
-          }
-        } else {
-          generator_config.soc_version = SocVersion::Ascend910B2;
-        }
-    }
 }
 
 static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
@@ -144,7 +162,8 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
       return false;
     }
     TilingCodeGenConfig generator_config;
-    InitialzeConfig(generator_config, inner_options);
+    InitializeConfig(generator_config, inner_options);
+    InitializeConfigByEnvOrIni(generator_config);
     TilingCodeGenerator generator;
     if (generator.GenTilingCode(op_name, model_info_list, generator_config) != SUCCESS) {
       GELOGE(FAILED, "Get tiling func failed.");
@@ -181,22 +200,14 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
       options[kTilingDataTypeName] = graph_name + "TilingData";
     }
     std::vector<ModelInfo> model_info_list;
-    if (GenerateModelInfo(graphs, model_info_list, options) != SUCCESS) {
-      GELOGE(FAILED, "Get model info failed.");
-      return false;
-    }
+    GE_ASSERT_SUCCESS(GenerateModelInfo(graphs, model_info_list, options), "Get model info failed.");
     TilingCodeGenConfig generator_config;
-    if (options[kGenConfigType] == "AxesReorder") {
-      generator_config.type = TilingImplType::AXES_REORDER;
-    } else if (options[kGenConfigType] == "HighPerf") {
-      generator_config.type = TilingImplType::HIGH_PERF;
-    } else {
-      generator_config.type = TilingImplType::UNKNOWN;
-    }
+    generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
     generator_config.scenario_type = TilingScenarioType::kCannAutoFused;
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = false;
     generator_config.gen_extra_infos = false;
+    InitializeConfigByEnvOrIni(generator_config);
     std::map<std::string, std::string> tiling_res;
     TilingCodeGenerator generator;
     if ((generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res) != SUCCESS) ||
@@ -212,16 +223,14 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
   }
 }
 
-bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results, 
+bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results,
   std::map<std::string, std::string> &options, std::string &tiling_func) {
   GELOGI("Gen tiling for total [%zu] schedules.", schedule_results.size());
-  if (schedule_results.empty()) {
-    GELOGE(FAILED, "schedule_results empty.");
-    return false;
-  }
+  GE_ASSERT_TRUE(!schedule_results.empty(), "schedule results of %s empty.", op_name.c_str());
   std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs;
   for (const auto &schedule_result : schedule_results) {
     std::vector<std::vector<ge::AscGraph>> cur_graph;
+    cur_graph.reserve(schedule_result.schedule_groups.size());
     for (const auto &schedule_group : schedule_result.schedule_groups) {
       cur_graph.emplace_back(schedule_group.impl_graphs);
     }
@@ -229,10 +238,9 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   }
   const auto duration_level = GetDurationLevel(options);
   DurationInitGuard duration_init_guard(duration_level);
-  if (all_graphs.size() == 0 || all_graphs[0].size() == 0 || all_graphs[0][0].size() == 0) {
-    GELOGE(FAILED, "all_graphs size incorrect.");
-    return false;
-  }
+  GE_ASSERT_TRUE(!all_graphs.empty(), "all graphs of %s empty.", op_name.c_str());
+  GE_ASSERT_TRUE(!all_graphs[0].empty(), "all graphs of %s empty.", op_name.c_str());
+  GE_ASSERT_TRUE(!all_graphs[0][0].empty(), "all graphs of %s empty.", op_name.c_str());
   if (options.find(kTilingDataTypeName) == options.end()) {
     std::string graph_name = all_graphs[0][0][0].GetName();
     options[kTilingDataTypeName] = graph_name + "TilingData";
@@ -240,25 +248,15 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> all_model_infos;
   GE_ASSERT_SUCCESS(GetModelInfoMap(all_graphs, options, all_model_infos));
   TilingCodeGenConfig generator_config;
-  if (options[kGenConfigType] == "AxesReorder") {
-    generator_config.type = TilingImplType::AXES_REORDER;
-  } else if (options[kGenConfigType] == "HighPerf") {
-    generator_config.type = TilingImplType::HIGH_PERF;
-  } else if (options[kGenConfigType] == "Golden") {
-    generator_config.type = TilingImplType::GOLDEN;
-  } else {
-    generator_config.type = TilingImplType::UNKNOWN;
-  }
+  generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = false;
   generator_config.gen_extra_infos = false;
+  InitializeConfigByEnvOrIni(generator_config);
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
   GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res));
-  if (tiling_res.find(kTilingFuncIdentify) == tiling_res.end()) {
-    GELOGE(FAILED, "Get tiling func failed.");
-    return false;
-  }
+  GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Get tiling func failed.");
   tiling_func = tiling_res[kTilingFuncIdentify];
   return true;
 }
