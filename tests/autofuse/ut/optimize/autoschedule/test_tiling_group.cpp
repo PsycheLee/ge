@@ -19,8 +19,7 @@
 #include "ascir_utils.h"
 #include "autoschedule/tiling_group.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
-
-#include <schedule_utils.h>
+#include "schedule_utils.h"
 
 using namespace std;
 using namespace ascir;
@@ -551,7 +550,7 @@ TEST(TilingGroupUT, hint_graph_gencase_success) {
   add.x2 = load_i.y;
   add.y.dtype = ge::DT_FLOAT16;
   *add.y.axis = {z0.id, z1.id, z2.id};
-  add.attr.api.compute_type = ComputeType::kComputeConcat;
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
 
   ge::ascir_op::Store store("store");
   store.x = add.y;
@@ -563,6 +562,108 @@ TEST(TilingGroupUT, hint_graph_gencase_success) {
   y.x = store.y;
   y.y.dtype = ge::DT_FLOAT16;
   *y.y.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  optimize::autoschedule::AxisGroup group;
+  ge::AscGraphType type;
+  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
+  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  int32_t res = GenAscGraphAxisGroup(graph, group);
+  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
+  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  ASSERT_EQ(res, 0);
+}
+
+TEST(TilingGroupUT, hint_graph_1axis_gencase_success) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  ge::ascir_op::Max max("max");
+  max.x = add.y;
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  max.y.dtype = ge::DT_FLOAT16;
+  *max.y.axis = {z0.id};
+  *max.y.strides = {ge::ops::One};
+
+  ge::ascir_op::Store store("store");
+  store.x = max.y;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  optimize::autoschedule::AxisGroup group;
+  ge::AscGraphType type;
+  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
+  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  int32_t res = GenAscGraphAxisGroup(graph, group);
+  ASSERT_EQ(ScheduleUtils::GetAscGraphType(graph, type), ge::SUCCESS);
+  ASSERT_EQ(type, ge::AscGraphType::kHintGraph);
+  ASSERT_EQ(res, 0);
+}
+
+TEST(TilingGroupUT, hint_graph_2axis_gencase_success) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  ge::ascir_op::Max max("max");
+  max.x = add.y;
+  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  max.y.dtype = ge::DT_FLOAT16;
+  *max.y.axis = {z0.id, z1.id};
+  *max.y.strides = {s1, ge::ops::One};
+
+  ge::ascir_op::Store store("store");
+  store.x = max.y;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id};
   y.attr.api.compute_type = ComputeType::kComputeInvalid;
 
   optimize::autoschedule::AxisGroup group;
@@ -699,4 +800,340 @@ TEST(TilingGroupUT, gencase_canfuse) {
   ASSERT_EQ(rhs.r_group_, golden_r);
   ASSERT_EQ(rhs.axes_order_, golden_order);
 }
+
+TEST(TilingGroupUT, get_loop_strides_0dim) {
+  ge::AscGraph graph("test_graph");
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_TRUE(res_strides.empty());
+}
+
+TEST(TilingGroupUT, get_loop_strides_1dim_not1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{ge::Symbol(1)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_1dim_is1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{ge::Symbol(0)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_2dim_no1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{s1, ge::Symbol(1)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_2dim_last1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{s1, ge::Symbol(0)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_2dim_first1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar(1);
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{ge::Symbol(0), ge::Symbol(1)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_2dim_both1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar(1);
+  auto s1 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{ge::Symbol(0), ge::Symbol(0)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_case1) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar(1);
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{s2, ge::Symbol(0), ge::Symbol(1), ge::Symbol(0)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_case2) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar(1);
+  auto s3 = graph.CreateSizeVar(1);
+  auto s4 = graph.CreateSizeVar("s4");
+  auto s5 = graph.CreateSizeVar(1);
+  auto s6 = graph.CreateSizeVar(1);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+  auto z5 = graph.CreateAxis("z5", s5);
+  auto z6 = graph.CreateAxis("z6", s6);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{s1 * s4,       s4,           ge::Symbol(0), ge::Symbol(0), ge::Symbol(1),
+                                      ge::Symbol(0), ge::Symbol(0)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
+TEST(TilingGroupUT, get_loop_strides_case3) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar(1);
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar(1);
+  auto s4 = graph.CreateSizeVar(1);
+  auto s5 = graph.CreateSizeVar(1);
+  auto s6 = graph.CreateSizeVar("s6");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+  auto z5 = graph.CreateAxis("z5", s5);
+  auto z6 = graph.CreateAxis("z6", s6);
+  ge::ascir_op::Data data_i("data_i", graph);
+  data_i.y.dtype = ge::DT_FLOAT16;
+  *data_i.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  data_i.attr.api.compute_type = ComputeType::kComputeInvalid;
+
+  ge::ascir_op::Load load_i("load_i");
+  load_i.x = data_i.y;
+  *load_i.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  load_i.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Add add("add");
+  add.x1 = load_i.y;
+  add.x2 = load_i.y;
+  add.y.dtype = ge::DT_FLOAT16;
+  *add.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id, z6.id};
+  add.attr.api.compute_type = ComputeType::kComputeElewise;
+
+  std::vector<Expression> res_strides;
+  std::vector<Expression> exp_strides{ge::Symbol(0), s2 * s6,       s6,           ge::Symbol(0),
+                                      ge::Symbol(0), ge::Symbol(0), ge::Symbol(1)};
+  auto node = graph.FindNode("add");
+  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  for (size_t i = 0; i < res_strides.size(); i++) {
+    ASSERT_EQ(res_strides[i], exp_strides[i]);
+  }
+}
+
 }  // namespace optimize

@@ -139,13 +139,17 @@ class ScheduleUtils {
   static Status GetLoopStrides(const ge::AscNode &node, std::vector<ascir::SizeExpr> &strides) {
     auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
     GE_CHECK_NOTNULL(attr, "Get ascgraph type failed, attr is null.");
-    std::vector<ascir::SizeExpr> tmp_strides{attr->axis.size(), ge::Symbol(1)};
-    for (auto i = attr->axis.size() - 2; i > 0; i--) {
-      tmp_strides[i] = tmp_strides[i + 1] * attr->axis[i]->size;
+    strides.resize(attr->axis.size());
+    ascir::SizeExpr basic_stride = ge::Symbol(1);
+    for (int64_t i = static_cast<int64_t>(attr->axis.size()) - 1; i >= 0; --i) {
+      if (attr->axis[i]->size == ge::Symbol(1)) {
+        strides[i] = ge::Symbol(0);
+      } else {
+        strides[i] = basic_stride;
+        basic_stride = basic_stride * attr->axis[i]->size;
+      }
     }
-    GELOGD("GetLoopStrides attr.axis.size=%zu, strides.size=%zu", attr->axis.size(), tmp_strides.size());
-    strides.clear();
-    strides.insert(strides.end(), tmp_strides.begin(), tmp_strides.end());
+    GELOGD("GetLoopStrides attr.axis.size=%zu", attr->axis.size());
     return ge::SUCCESS;
   }
 };
