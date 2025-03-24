@@ -260,11 +260,12 @@ class CacheManager(object):
                 src_layer_range: 源层范围
                 dst_layer_range: 目的层范围
         """
-        raise_if_true(self._enable_remote_cache_accessible,
-                      "pull_cache is not supported while enable_remote_cache_accessible is True")
+        if self._enable_remote_cache_accessible:
+            check_isinstance("cache_key", cache_key, CacheKeyByIdAndIndex)
+        else:
+            check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         src_layer_range = kwargs.get("src_layer_range")
         dst_layer_range = kwargs.get("dst_layer_range")
-        check_isinstance("cache_key", cache_key, [CacheKey, CacheKeyByIdAndIndex])
         check_isinstance("cache", cache, Cache)
         check_uint32("batch_index", batch_index)
         check_int64("size", size)
