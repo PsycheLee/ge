@@ -11403,14 +11403,14 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
   auto graph = ToComputeGraph(g1);
 
   auto data1 = graph->FindNode("data1");
-  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
   AttrUtils::SetInt(data1->GetOpDesc(), "index", 0);
   data1->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
   data1->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
   data1->GetOpDescBarePtr()->SetStreamId(0);
 
   auto data2 = graph->FindNode("data2");
-  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
   AttrUtils::SetInt(data2->GetOpDesc(), "index", 1);
   data2->GetOpDesc()->SetOpKernelLibName(kEngineNameGeLocal);
   data2->GetOpDesc()->SetOpEngineName(kEngineNameGeLocal);
@@ -11418,7 +11418,7 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
 
   auto add1 = graph->FindNode("add1");
   AddCompileResult(add1, false);
-  SetNoStorage(add1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  SetNoStorage(add1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
   add1->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
   add1->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   add1->GetOpDescBarePtr()->SetStreamId(0);
@@ -11427,7 +11427,7 @@ ComputeGraphPtr ShareGraph::MultiStreamTwoNodeGraph(int64_t &stream_num, int64_t
 
   auto relu = graph->FindNode("relu");
   AddCompileResult(relu, false);
-  SetNoStorage(relu->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1 - 1, -1});
+  SetNoStorage(relu->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
   relu->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
   relu->GetOpDesc()->SetOpEngineName(kEngineNameAiCore);
   relu->GetOpDescBarePtr()->SetStreamId(1);

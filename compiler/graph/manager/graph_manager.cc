@@ -1279,7 +1279,6 @@ Status GraphManager::LoadGraph(const uint32_t graph_id, const FlowModelPtr &flow
     if (logLevel_ <= DLOG_DEBUG) {
       GELOGD("LoadGraph with external allocator = %p", external_allocator.get());
     }
-    
     CompiledGraphSummaryPtr summary = graph_node->GetCompiledGraphSummary();
     if (summary == nullptr) {
       GE_ASSERT_SUCCESS(GetCompiledGraphSummary(graph_id, summary));
