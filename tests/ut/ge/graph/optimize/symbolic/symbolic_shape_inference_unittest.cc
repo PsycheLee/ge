@@ -811,15 +811,7 @@ TEST_F(SymbolicShapeInferenceUT, test_reshape_1) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_2", nullptr);
 
-  ASSERT_EQ(EsSetSymbolShape(data0,
-                             std::vector<const char *>({
-                                                           "s3",
-                                                           "(s1 * s2)",
-                                                           "s0",
-                                                       })
-                                 .data(),
-                             3),
-            0);
+  ASSERT_EQ(EsSetSymbolShape(data0,std::vector<const char *>({"s3","(s1 * s2)","s0",}).data(),3),0);
   ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2"}).data(), 1), 0);
 
   auto data_node = data1->GetProducer();
