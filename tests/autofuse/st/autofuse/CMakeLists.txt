@@ -33,7 +33,7 @@ add_executable(autofuse_st
 )
 
 target_link_libraries(autofuse_st
-        aihac_autofusion
+        aihacb_autofusion
         graph_base
         graph
         metadef_headers

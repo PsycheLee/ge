@@ -33,7 +33,7 @@ target_include_directories(autofuse_ut PRIVATE
 target_link_libraries(autofuse_ut
         easy_graph_b
         ge_graph_dsl_b
-        aihac_autofusion
+        aihacb_autofusion
         aihac_ir
         graph_base
         graph
