@@ -2549,12 +2549,14 @@ Status HeterogeneousModelExecutor::FetchFlowMsg(const std::vector<uint32_t> &ind
       GELOGE(status, "Dequeue output[%u] Failed, model id=%u, queue id=%u", idx, model_id_, queue_id);
       continue;
     }
-    GELOGD("Dequeue output[%u] successfully, model id=%u, queue id=%u", idx, model_id_, queue_id);
-    if (flow_msg->IsEndOfSequence()) {
-      end_of_sequence_num++;
-      GELOGD("Output[%u] is end of sequence, model id=%u, queue id=%u", idx, model_id_, queue_id);
-    }
-    outputs.emplace_back(flow_msg);
+    if (flow_msg != nullptr) {
+      GELOGD("Dequeue output[%u] successfully, model id=%u, queue id=%u", idx, model_id_, queue_id);
+      if (flow_msg->IsEndOfSequence()) {
+        end_of_sequence_num++;
+        GELOGD("Output[%u] is end of sequence, model id=%u, queue id=%u", idx, model_id_, queue_id);
+      }
+      outputs.emplace_back(flow_msg);
+      }
   }
 
   GE_CHK_STATUS_RET(DequeueControlOutputs(replica_num_, control_info.timeout), "Dequeue control outputs failed.");

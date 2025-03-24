@@ -9,7 +9,6 @@
 
 #include "aicpu/common/aicpu_task_struct.h"
 #include "formats/utils/formats_trans_utils.h"
-#include "framework/common/debug/log.h"
 #include "framework/common/tlv/tlv.h"
 #include "graph/load/model_manager/model_utils.h"
 #include "graph/utils/tensor_utils.h"
@@ -73,7 +72,7 @@ Status AiCpuResources::BuildCreateQueueTask(const uintptr_t queue_id_dev,
                                             const uint32_t depth,
                                             std::vector<uint8_t> &task_args) {
   constexpr size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(uintptr_t) + kNameMaxLength + sizeof(uint32_t);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
 
   auto &param_head = *(static_cast<aicpu::AicpuParamHead *>(static_cast<void *>(task_args.data())));
   param_head.length = args_size;
@@ -110,7 +109,7 @@ Status AiCpuResources::CreateChannel(const int32_t rt_stream_id) {
 Status AiCpuResources::BuildCreateChannelTask(const int32_t rt_stream_id,
                                               std::vector<uint8_t> &task_args) {
   constexpr size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(int32_t);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
 
   auto &param_head = *(static_cast<aicpu::AicpuParamHead *>(static_cast<void *>(task_args.data())));
   param_head.length = args_size;
@@ -134,7 +133,7 @@ Status AiCpuResources::CreateVdecChannel(const int32_t rt_stream_id) {
 Status AiCpuResources::BuildCreateVdecChannelTask(const int32_t rt_stream_id,
                                                   std::vector<uint8_t> &task_args) {
   constexpr size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(int32_t);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
 
   auto &param_head = *(static_cast<aicpu::AicpuParamHead *>(static_cast<void *>(task_args.data())));
   param_head.length = args_size;
@@ -179,7 +178,7 @@ Status AiCpuResources::DestroyQueue(const uint32_t queue_id) {
 
 Status AiCpuResources::BuildDestroyQueueTask(const uint32_t queue_id, std::vector<uint8_t> &task_args) {
   const size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(queue_id);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
   auto &param_head = *PtrToPtr<uint8_t, aicpu::AicpuParamHead>(task_args.data());
   param_head.length = args_size;
   param_head.ioAddrNum = 0U;  // no input
@@ -202,7 +201,7 @@ Status AiCpuResources::DestroyChannel(const int32_t rt_stream_id) {
 
 Status AiCpuResources::BuildDestroyChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args) {
   const size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(rt_stream_id);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
   auto &param_head = *PtrToPtr<uint8_t, aicpu::AicpuParamHead>(task_args.data());
   param_head.length = args_size;
   param_head.ioAddrNum = 0U;  // no input
@@ -225,7 +224,7 @@ Status AiCpuResources::DestroyVdecChannel(const int32_t rt_stream_id) {
 
 Status AiCpuResources::BuildDestroyVdecChannelTask(const int32_t rt_stream_id, std::vector<uint8_t> &task_args) {
   const size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(rt_stream_id);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
   auto &param_head = *PtrToPtr<uint8_t, aicpu::AicpuParamHead>(task_args.data());
   param_head.length = args_size;
   param_head.ioAddrNum = 0U;  // no input
@@ -341,7 +340,7 @@ void AiCpuResources::ReleaseResources() {
 
 Status AiCpuResources::BuildModelConfigTask(const AiCpuModelConfig &config, std::vector<uint8_t> &task_args) {
   const size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(config);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
   auto &param_head = *(PtrToPtr<uint8_t, aicpu::AicpuParamHead>(task_args.data()));
   param_head.length = args_size;
   param_head.ioAddrNum = 0U;  // no input
@@ -364,7 +363,7 @@ Status AiCpuResources::SetModelConfig(const AiCpuModelConfig &config) const {
 
 Status AiCpuResources::BuildModelShapeConfigTask(const AiCpuModelShapeConfig &config, std::vector<uint8_t> &task_args) {
   const size_t args_size = sizeof(aicpu::AicpuParamHead) + sizeof(config);
-  task_args.resize(args_size);
+  GE_CHK_STATUS_RET(Resize(task_args, args_size), "Failed to resize task args, args_size=%zu", args_size);
   auto &param_head = *(PtrToPtr<uint8_t, aicpu::AicpuParamHead>(task_args.data()));
   param_head.length = args_size;
   param_head.ioAddrNum = 0U;  // no input

@@ -183,7 +183,7 @@ Status HeterogeneousModelIoHelper::FeedRawData(const std::vector<RawData> &raw_d
 
 Status HeterogeneousModelIoHelper::EnqueueFlowMsg(const FlowMsgBasePtr &flow_msg,
                                                   const DeployQueueAttr &queue_attr,
-                                                  const ExchangeService::ControlInfo &control_info) {
+                                                  const ExchangeService::ControlInfo &control_info) const {
   auto mbuf = flow_msg->MbufCopyRef();
   GE_DISMISSABLE_GUARD(mbuf, ([mbuf]() { GE_CHK_RT(rtMbufFree(mbuf)); }));
   GE_CHK_STATUS_RET(exchange_service_->EnqueueMbuf(queue_attr.device_id, queue_attr.queue_id,
@@ -254,7 +254,7 @@ Status HeterogeneousModelIoHelper::FeedFlowMsg(const std::map<size_t, size_t> &i
 Status HeterogeneousModelIoHelper::FetchFlowMsg(const DeployQueueAttr &queue_attr,
                                                 const ExchangeService::ControlInfo &control_info,
                                                 const GeTensorDescPtr &output_desc,
-                                                FlowMsgBasePtr &flow_msg) {
+                                                FlowMsgBasePtr &flow_msg) const {
   rtMbufPtr_t mbuf = nullptr;
   // queue empty is normal, can not print error
   GE_CHK_STATUS_RET_NOLOG(exchange_service_->DequeueMbuf(queue_attr.device_id, queue_attr.queue_id,

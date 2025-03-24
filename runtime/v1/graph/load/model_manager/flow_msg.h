@@ -143,7 +143,7 @@ class FlowMsgBase : public FlowMsg {
 
   Status MbufAlloc(size_t size);
 
-  Status MbufGetBuffer(void *&buffer);
+  Status MbufGetBuffer(void *&buffer) const;
 
  private:
   Status CheckParamsForUserData(const void *data, size_t size, size_t offset) const;
