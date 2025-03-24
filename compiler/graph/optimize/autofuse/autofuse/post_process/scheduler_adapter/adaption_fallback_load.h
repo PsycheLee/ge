@@ -141,6 +141,7 @@ inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &da
 
   GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, load_node, broadcast_info.size()));
   auto current_topo_id = load_node_opdesc->GetId() + broadcast_info.size();
+  auto load_dtype = load_output_tensor_desc->GetDataType();
 
   GE_ASSERT_SUCCESS(UpdateLoadNodeOutput(data_node, load_output_attr));
 
@@ -152,6 +153,7 @@ inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &da
                                                current_broadcast_strides, broadcast_info[index]));
     GE_ASSERT_SUCCESS(UpdateBroadcastNodeSchedInfo(b_node, load_node_attr->sched.axis));
     GE_ASSERT_SUCCESS(UpdateBroadcastNodeTopoInfo(b_node, current_topo_id));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, load_dtype)); // 默认类型是DT_FLOAT
     current_topo_id--;
   }
 
