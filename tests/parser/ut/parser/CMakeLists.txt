@@ -74,6 +74,7 @@ set(MATEDEF_SRC_FILES
     "${METADEF_DIR}/graph/attr/ge_attr_define.cc"
     "${METADEF_DIR}/graph/normal_graph/any_value.cc"
     "${METADEF_DIR}/graph/attr/attr_store.cc"
+    "${METADEF_DIR}/graph/attr/attr_group_serializer_registry.cc"
     "${METADEF_DIR}/graph/serialization/attr_serializer_registry.cc"
     "${METADEF_DIR}/graph/serialization/attr_serializer.cc"
     "${METADEF_DIR}/graph/serialization/bool_serializer.cc"

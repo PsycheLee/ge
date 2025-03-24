@@ -139,6 +139,9 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest1) {
 
   AutoFusePass pass;
   EXPECT_EQ(pass.Run(compute_graph), ge::SUCCESS);
+
+  GuardCodegen codegen;
+  ASSERT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), SUCCESS);
   // 检查生成的代码
   std::string code;
   AttrUtils::GetStr(compute_graph, "_guard_check_func", code);

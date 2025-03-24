@@ -53,8 +53,6 @@
    // todo: inner attrs 生命周期在自动融合结束时结束，外部只能看到公开的属性
    GE_DUMP(graph, "AutoFuser_AfterAllFuse");
 
-   GuardCodegen guard_codegen{};
-   GE_ASSERT_SUCCESS(guard_codegen.GuardFuncCodegenAndCompile(graph));
    return SUCCESS;
  }
  
