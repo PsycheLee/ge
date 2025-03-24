@@ -1300,12 +1300,43 @@ Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir:
 Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  // 对标单算子和torch
+  // 浮点转浮点：低转高：CAST_NONE，高转低：CAST_RINT
+  // 浮点转整形：CAST_TRUNC
+  // 整形转整形：CAST_NONE
+  // 整形转浮点：CAST_NONE
+  static std::map<std::pair<std::string, std::string>, std::string> conversionMap = {
+    {std::make_pair("float", "half"), "RoundMode::CAST_RINT"},      // 浮点高转低
+    {std::make_pair("float", "int64_t"), "RoundMode::CAST_TRUNC"},
+    {std::make_pair("float", "int32_t"), "RoundMode::CAST_TRUNC"},
+    {std::make_pair("float", "int16_t"), "RoundMode::CAST_TRUNC"},
+    {std::make_pair("half", "float"), "RoundMode::CAST_NONE"},      // 浮点低转高
+    {std::make_pair("half", "int32_t"), "RoundMode::CAST_TRUNC"},
+    {std::make_pair("half", "int16_t"), "RoundMode::CAST_TRUNC"},
+    {std::make_pair("half", "int8_t"), "RoundMode::CAST_TRUNC"},
+    {std::make_pair("half", "uint8_t"), "RoundMode::CAST_TRUNC"},
+    // default: CAST_NONE
+  };
+
   auto x = inputs[0].get();
   auto y = outputs[0].get();
+  GE_ASSERT_TRUE((x.dtype != y.dtype), "cast s_dtype:%d, y.dtype:%d",
+      static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype));
+  // 通过 src_dtype 和 dst_dtype 获取 mode
+  std::string x_dtype;
+  std::string y_dtype;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, y_dtype), "get name of dtype:%d failed", static_cast<int32_t>(y.dtype));
+  auto key = std::make_pair(x_dtype, y_dtype);
+  auto it = conversionMap.find(key);
+  std::string round_mode = (it != conversionMap.end()) ? it->second : "RoundMode::CAST_NONE";
+  GELOGI("cast s_dtype:%d, y.dtype:%d, mode:%s",
+      static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype), round_mode.c_str());
+
   stringstream ss;
   ss << "Cast" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
      << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-     << "RoundMode::CAST_NONE, " << x.actual_size << ");" << std::endl;
+     << round_mode << ", " << x.actual_size << ");" << std::endl;
   result = ss.str();
   return ge::SUCCESS;
 }
