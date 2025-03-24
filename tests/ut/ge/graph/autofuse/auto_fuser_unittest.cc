@@ -14,6 +14,7 @@
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
+#include "utils/auto_fuse_config.h"
 #include "inc/graph/ge_local_context.h"
 #include "toolchain/slog.h"
 #include "common/env_path.h"
@@ -29,6 +30,8 @@ namespace ge {
 class AutofuserUT : public testing::Test {
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
+    AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
+    AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = true;
   }
   void TearDown() override {
     gert::UnLoadDefaultSpaceRegistry();

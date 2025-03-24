@@ -52,6 +52,7 @@
 #include "framework/ge_runtime_stub/include/common/dump_checker.h"
 #include "common/helper/model_parser_base.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "external/hcom/hcom_topo_info.h"
 
 using namespace std;
 using namespace testing;
@@ -3599,6 +3600,16 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
   GeModelPtr ge_model_1;
   (void)BuildGraphNode(graph_id_1, graph_node_1, flow_root_model_1, ge_model_1);
 
+  // 增加kfc event
+  auto compute_graph = ge_model_1->GetGraph();
+  const auto &no = compute_graph->FindNode("cond/pow");
+  AttrUtils::SetListStr(no->GetOpDesc(), "_hccl_group_id_list", {"group0", "group1"});
+  const auto &ni = compute_graph->FindNode("cond/sub");
+  AttrUtils::SetListStr(ni->GetOpDesc(), "_hccl_group_id_list", {"group1", "group2"});
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group2", (void*)3), GRAPH_SUCCESS);
+
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_1, ATTR_MODEL_EVENT_NUM, 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_1, graph_node_1), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
@@ -3612,13 +3623,16 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
 
   uint32_t event_num_dev_avail;
   (void)rtGetAvailEventNum(&event_num_dev_avail);
-  EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_EVENT_NUM, event_num_dev_avail + 32));
+  EXPECT_TRUE(AttrUtils::SetInt(ge_model_2, ATTR_MODEL_EVENT_NUM, event_num_dev_avail + 32 + 2)); // 32：model event 2：kfc stream event
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_2, graph_node_2), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
 
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_2, graph_id_2), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group2");
 }
 
 /**

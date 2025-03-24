@@ -204,6 +204,11 @@ class ModelUtils {
   static Status CalculateFollowStream(const GeModelPtr &ge_model, uint64_t &hccl_fellow_stream_num);
 
   /// @ingroup ge
+  /// @brief Calculate hccl group ordered event num
+  /// @return Status
+  static Status CalculateHcclGroupOrderedEventNum(const GeModelPtr &ge_model, uint32_t &hccl_group_ordered_event_num);
+
+  /// @ingroup ge
   /// @brief Calculate the sum of follow stream
   /// @return int64_t
   static uint64_t CalFollowStreamSum(const std::multimap<int64_t, uint64_t> &hccl_stream_map);

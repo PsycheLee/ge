@@ -43,7 +43,7 @@
 #include "common/model/executor.h"
 #include "framework/runtime/model_rt_var_manager.h"
 #include "common/platform_info_util.h"
-
+#include "external/hcom/hcom_topo_info.h"
 
 namespace ge {
 namespace {
@@ -297,6 +297,11 @@ void DavinciModel::DestroyResources() {
 
     for (size_t i = 0U; i < event_list_.size(); ++i) {
       GE_LOGW_IF(rtEventDestroySync(event_list_[i]) != RT_ERROR_NONE, "Destroy event failed, index: %zu", i);
+    }
+
+    for (size_t i = 0U; i < hccl_group_ordered_event_list_.size(); ++i) {
+      GE_LOGW_IF(rtEventDestroySync(hccl_group_ordered_event_list_[i]) != RT_ERROR_NONE,
+        "Destroy hccl group ordered event failed, index: %zu", i);
     }
 
     for (const auto &it : stream_2_event_) {
@@ -1182,6 +1187,18 @@ Status DavinciModel::InitRuntimeResource() {
     event_list_.push_back(rt_event);
     ++i;
   }
+  i = 0U;
+  while (i < hccl_group_ordered_stream_list_.size()) {
+    rtEvent_t rt_event = nullptr;
+    uint32_t event_id = 0U;
+    int32_t stream_id = 0;
+    GE_CHK_RT_RET(rtEventCreateWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
+    hccl_group_ordered_event_list_.push_back(rt_event);
+    (void)rtGetEventID(rt_event, &event_id);
+    (void)rtGetStreamId(hccl_group_ordered_stream_list_[i], &stream_id);
+    GELOGI("hccl group ordered stream:%d, ordered event:%u", stream_id, event_id);
+    ++i;
+  }
   label_list_.resize(static_cast<size_t>(runtime_param_.label_num), nullptr);
 
   GE_CHK_STATUS_RET(SetModelConfig(), "[Call][SetModelConfig] failed, model_id: %u.", model_id_);
@@ -1239,6 +1256,7 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
   std::set<uint64_t> input_outside_addrs;
   std::set<uint64_t> output_outside_addrs;
   std::vector<NodePtr> queue_data_nodes;
+  std::unordered_set<std::string > hccl_group_id_set;
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
@@ -1257,6 +1275,26 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
       CollectHcomRelatedStreams(op_desc);
     } else {
       // do nothing
+    }
+
+    std::vector<std::string> hccl_group_id_list;
+    const bool has_gropu_id_list = (AttrUtils::GetListStr(op_desc, ATTR_NAME_HCCL_GROUP_ID_LIST, hccl_group_id_list) &&
+      !hccl_group_id_list.empty());
+    if (has_gropu_id_list) {
+      for (const auto &group_id : hccl_group_id_list) {
+        hccl_group_id_set.insert(group_id);
+      }
+    }
+  }
+
+  for (const auto &group_id : hccl_group_id_set) {
+    rtStream_t stream = nullptr;
+    if (HcomTopoInfo::Instance().GetGroupOrderedStream(group_id.c_str(), stream) != GRAPH_SUCCESS) {
+      GELOGW("Cannot get hccl group order stream by group id:%s", group_id.c_str());
+    } else {
+      GE_ASSERT_NOTNULL(stream);
+      GELOGI("Get group id:%s, hccl group ordered stream:%p", group_id.c_str(), stream);
+      hccl_group_ordered_stream_list_.emplace_back(stream);
     }
   }
 
@@ -6592,6 +6630,8 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
     UpdateOutputTensorShape(output_tensor);
   }
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, RecordProfileTime());
+
+  GE_ASSERT_SUCCESS(LaunchEventForHcclGroupOrderedStream(rt_model_stream_));
   return SUCCESS;
 }
 
@@ -6684,6 +6724,8 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   if (!task_list_.empty() && is_prof_enabled) {
     SinkTimeProfile(input_data.index, iterator_count_ - 1UL);
   }
+
+  GE_ASSERT_SUCCESS(LaunchEventForHcclGroupOrderedStream(rt_model_stream_));
   return SUCCESS;
 }
 
@@ -7895,4 +7937,42 @@ uint32_t DavinciModel::GetGraphId() const {
 std::string DavinciModel::GetWeightsMemId() const {
   return to_string(runtime_param_.session_id) + "_" + to_string(GetGraphId()) + "_" + runtime_param_.graph_name;
 }
+
+Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const stream) {
+  if (!is_async_mode_) {
+    GELOGI("model[%u] is sync execute.", model_id_);
+    return SUCCESS;
+  }
+
+  rtError_t rt_ret = RT_ERROR_NONE;
+  for (size_t i = 0U ; i < hccl_group_ordered_event_list_.size(); i++) {
+    // 执行流下发event record
+    rt_ret = rtEventRecord(hccl_group_ordered_event_list_[i], stream);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "Call rtEventRecord failed, ret:%d", rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtEventRecord] failed, ret:%d", rt_ret);
+      return RT_ERROR_TO_GE_STATUS(rt_ret);
+    }
+
+    // kfc流下发event wait
+    rt_ret = rtStreamWaitEvent(hccl_group_ordered_stream_list_[i], hccl_group_ordered_event_list_[i]);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtStreamWaitEvent] failed, ret:%d", rt_ret);
+      return RT_ERROR_TO_GE_STATUS(rt_ret);
+    }
+
+    rt_ret = rtEventReset(hccl_group_ordered_event_list_[i], hccl_group_ordered_stream_list_[i]);
+    if (rt_ret != RT_ERROR_NONE) {
+      REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
+      GELOGE(RT_FAILED, "[Call][RtEventReset] failed, ret:%d", rt_ret);
+      return RT_ERROR_TO_GE_STATUS(rt_ret);
+    }
+  }
+
+  GELOGI("model[%u] launch hccl group ordered event finish, event num[%zu].",
+    model_id_, hccl_group_ordered_event_list_.size());
+  return SUCCESS;
+}
+
 }  // namespace ge

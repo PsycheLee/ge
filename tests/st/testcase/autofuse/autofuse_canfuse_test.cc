@@ -56,6 +56,7 @@ class TestCanfusePass : public testing::Test {
     (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env_, MMPA_MAX_PATH);
     setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
     setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+    AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = true;
   }
 
   void TearDown() override {

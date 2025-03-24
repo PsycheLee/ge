@@ -834,6 +834,8 @@ class DavinciModel {
 
   bool GetPhysicalMemoryRefreshable() const;
 
+  Status LaunchEventForHcclGroupOrderedStream(rtStream_t const stream);
+
  private:
   friend class DavinciModelFaker;  // for DT
   // memory address of weights
@@ -1341,6 +1343,9 @@ class DavinciModel {
 
   std::vector<rtNotify_t> notify_list_;
   std::vector<rtEvent_t> event_list_;
+  
+  std::vector<rtEvent_t> hccl_group_ordered_event_list_;
+  std::vector<rtStream_t> hccl_group_ordered_stream_list_; // 流资源为hccl管理
 
   std::vector<rtLabel_t> label_list_;
   std::set<uint32_t> label_id_indication_;

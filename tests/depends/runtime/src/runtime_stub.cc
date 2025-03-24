@@ -402,6 +402,11 @@ rtError_t RuntimeStub::rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_
 rtError_t RuntimeStub::rtStreamWaitEvent(rtStream_t stream, rtEvent_t event) {
   return GET_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, RT_ERROR_NONE);
 }
+
+rtError_t RuntimeStub::rtEventRecord(rtEvent_t event, rtStream_t stream) {
+  return GET_STUB_RETURN_VALUE(rtEventRecord, rtError_t, RT_ERROR_NONE);
+}
+
 rtError_t RuntimeStub::rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout) {
   return GET_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t, RT_ERROR_NONE);
 }
@@ -504,6 +509,7 @@ void rtStubTearDown() {
   DEL_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
   DEL_STUB_RETURN_VALUE(rtStreamWaitEventWithTimeout, rtError_t);
   DEL_STUB_RETURN_VALUE(rtEventReset, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtEventRecord, rtError_t);
   DEL_STUB_RETURN_VALUE(rtEventCreate, rtError_t);
   DEL_STUB_RETURN_VALUE(rtGetEventID, rtError_t);
 
@@ -521,6 +527,9 @@ void rtStubTearDown() {
   DEL_STUB_RETURN_VALUE(rtDeviceReset, rtError_t);
 }
 
+ADD_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
+ADD_STUB_RETURN_VALUE(rtEventRecord, rtError_t);
+
 ADD_STUB_RETURN_VALUE(rtGetDevice, rtError_t);
 rtError_t rtGetDevice(int32_t *device) {
   *device = 0;
@@ -537,7 +546,7 @@ rtError_t rtGetDeviceCapability(int32_t device, int32_t moduleType, int32_t feat
   return GET_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
 }
 
-ADD_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t);
+
 rtError_t rtStreamWaitEvent(rtStream_t stream, rtEvent_t event) {
   return ge::RuntimeStub::GetInstance()->rtStreamWaitEvent(stream, event);
 }

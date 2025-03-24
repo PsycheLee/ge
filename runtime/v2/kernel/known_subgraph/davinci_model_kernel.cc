@@ -395,6 +395,7 @@ ge::graphStatus DavinciModelExecute(KernelContext *context) {
   GE_ASSERT_SUCCESS(ConstructOutputData(context, output_data));
   const std::vector<ge::GeTensor> output_tensor = {};
   GE_ASSERT_SUCCESS(davinci_model->CopyOutputData(output_data, output_tensor));
+  GE_ASSERT_SUCCESS(davinci_model->LaunchEventForHcclGroupOrderedStream(stream));
   return ge::SUCCESS;
 }
 

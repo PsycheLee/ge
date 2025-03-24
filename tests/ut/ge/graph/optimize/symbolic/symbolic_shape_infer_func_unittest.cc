@@ -142,7 +142,6 @@ public:
     gert::UnLoadDefaultSpaceRegistry();
   }
 };
-
 #define RUN_BROADCAST_TEST(input_shape0, input_shape1, expect_output_shape)                                       \
   {                                                                                                               \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                                 \
@@ -313,6 +312,7 @@ public:
       }                                                                                                  \
     }                                                                                                    \
   }
+
 
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
