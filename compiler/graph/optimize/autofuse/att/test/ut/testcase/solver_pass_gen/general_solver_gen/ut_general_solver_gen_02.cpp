@@ -113,6 +113,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "*/\n";
   expect_codes += "inline double GeneralSolverCase0::GetObj(uint64_t* vars)\n";
   expect_codes += "{\n";
+  expect_codes += "    double block_dim = 1;\n";
   expect_codes += "    double x0 = static_cast<double>(vars[x0_idx]);\n";
   expect_codes += "    double x1 = static_cast<double>(vars[x1_idx]);\n";
   expect_codes += "    double AIC_MTE1 = (x0 + x1);\n";

@@ -28,7 +28,7 @@
 #include "base/att_const_values.h"
 #include "generator/preprocess/args_replace.h"
 namespace att {
-const int32_t DEFAULT_PENALTY_FACTOR = 167;
+const int32_t DEFAULT_PENALTY_FACTOR = 0;
 const int32_t g_defualt_align = 1;
 const int32_t g_penalty_factor = DEFAULT_PENALTY_FACTOR;
 

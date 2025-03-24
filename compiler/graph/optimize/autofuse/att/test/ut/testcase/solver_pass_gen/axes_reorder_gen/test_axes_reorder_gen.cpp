@@ -101,3 +101,40 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER)
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }
+
+TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_case2)
+{
+  Expr x0 = CreateExpr("x0");
+  Expr x1 = CreateExpr("block_dim");
+  std::vector<Expr> cut_cons;
+  std::vector<Expr> input_args;
+  input_args.emplace_back(x1);
+  std::map<HardwareDef, Expr> hardware_cons;
+  std::map<Expr, uint32_t, ExprCmp> arg_align_map;
+  std::map<Expr, uint32_t, ExprCmp> const_args;
+  std::map<Expr, uint32_t, ExprCmp> axis_priority;
+  std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
+  arg_align_map[x0] = 16;
+  cut_cons.emplace_back(x0 - x1);
+  hardware_cons[HardwareDef::L2] = x0 + x1;
+  from_axes_map[x0] = {x1};
+  axis_priority[x0] = 2;
+  axis_priority[x1] = 1;
+
+  AxesReorderSolverGen solver_gen("case_test", "TilingData");
+  solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetTotalCutCons(cut_cons);
+  solver_gen.SetBufferUseAlg(hardware_cons);
+  solver_gen.SetConstArgs(const_args);
+  solver_gen.SetInputArgs(input_args);
+  solver_gen.SetFromAxesMap(from_axes_map);
+  solver_gen.SetVarPriority(axis_priority);
+  solver_gen.Arrange();
+
+  auto vars = solver_gen.local_buffer_tiling_vars_;
+
+  std::string impl_code = solver_gen.GenSolverClassImpl();
+  std::string invoke_code = solver_gen.GenSolverFuncInvoke();
+  EXPECT_NE(impl_code, "");
+  EXPECT_NE(invoke_code, "");
+}

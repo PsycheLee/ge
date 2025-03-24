@@ -67,11 +67,7 @@ const std::string GenRelatedVars(const std::vector<Expr> &funcs) {
     }
   }
   for (const auto &arg_name : arg_names) {
-    if (arg_name == core_num) {
-      ret += "    double " + arg_name + " = corenum_;\n";
-    } else {
-      ret += "    double " + arg_name + " = tiling_data.get_" + arg_name + "();\n";
-    }
+    ret += "    double " + arg_name + " = tiling_data.get_" + arg_name + "();\n";
   }
   return ret;
 }

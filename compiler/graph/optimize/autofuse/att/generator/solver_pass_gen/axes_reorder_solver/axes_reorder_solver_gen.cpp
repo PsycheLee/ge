@@ -215,9 +215,17 @@ std::string AxesReorderSolverGen::GenObjFunc() {
   std::string codes;
   std::vector<Expr> funcs;
   codes += "  double AxesReorderSolver" + tiling_case_id_ + "::GetPerf() {\n";
+  bool input_contain_block_dim = false;
   for (uint32_t i=0u; i < input_args_.size(); ++i) {
+    if (Str(input_args_[i]) == "block_dim") {
+      input_contain_block_dim = true;
+    }
     codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars["
         + std::to_string(i) + "]->value);\n";
+  }
+  if (!input_contain_block_dim) {
+    codes += "  int32_t block_dim = 1;\n";
+    codes += "  CalUsedCoreNum(block_dim);\n";
   }
   for (uint32_t i=0u; i < mc_args_.size(); ++i) {
     codes += "  double " + Str(mc_args_[i]) + " = static_cast<double>(input_.pure_mc_vars["

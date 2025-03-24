@@ -502,6 +502,12 @@ bool GeneralSolverGen::GenGetFunc(FuncType func_type) {
   implCodes_ += "{\n";
   if (IsValid(expr)) {
     if (func_type == FuncType::OBJ) {
+      // 不可能没有
+      if (buffer_cost_.find("block_dim") != buffer_cost_.end()) {
+        implCodes_ += "    double block_dim = Getblock_dimCost(vars) + this->block_dim;\n";
+      } else {
+        implCodes_ += "    double block_dim = 1;\n";
+      }
       for (const auto &pair : obj_) {
         if (!IsValid(pair.second)) {
           continue;
@@ -537,6 +543,11 @@ bool GeneralSolverGen::GenGetSmoothObj() {
   implCodes_ += "::GetSmoothObj(uint64_t* vars)\n";
   implCodes_ += "{\n";
   if (IsValid(expr)) {
+    if (buffer_cost_.find("block_dim") != buffer_cost_.end()) {
+      implCodes_ += "    double block_dim = Getblock_dimCost(vars) + this->block_dim;\n";
+    } else {
+      implCodes_ += "    double block_dim = 1;\n";
+    }
     for (const auto &pair : obj_) {
       if (!IsValid(pair.second)) {
         continue;
