@@ -29,17 +29,17 @@ struct TypeToString;
 
 template <>
 struct TypeToString<int32_t> {
-  static constexpr const char *value = "int32_t";
+  static constexpr const char *kValue = "int32_t";
 };
 
 template <>
 struct TypeToString<uint32_t> {
-  static constexpr const char *value = "uint32_t";
+  static constexpr const char *kValue = "uint32_t";
 };
 
 template <>
 struct TypeToString<double> {
-  static constexpr const char *value = "double";
+  static constexpr const char *kValue = "double";
 };
 
 /**
@@ -244,8 +244,8 @@ class DecisionTreeRegressor {
       } else {
         func_name = node.GetName();
       }
-      output << "static inline " << TypeToString<T>::value << " " << func_name << "(const std::vector<"
-             << TypeToString<T>::value << "> &feature_vector) {\n";
+      output << "static inline " << TypeToString<T>::kValue << " " << func_name << "(const std::vector<"
+             << TypeToString<T>::kValue << "> &feature_vector) {\n";
       output << code;
       output << "}";
       out_file << output.str();

@@ -63,7 +63,7 @@ class UTTEST_GENERAL_SOLVER_GEN_02 : public ::testing::Test {
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost) {
   std::string expect_codes = "";
-  solver_->implCodes_ = "";
+  solver_->impl_codes_ = "";
   solver_->GenBuffFunc();
   expect_codes += "/*\n";
   expect_codes += "函数名:Gethbm_sizeCost(重要函数)\n";
@@ -95,14 +95,14 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_buffer_cost) {
   expect_codes += "    return (x0 + x1 - hbm_size);\n";
   expect_codes += "}\n";
   expect_codes += "\n";
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   std::string expect_codes;
   std::string indent = "    ";
 
-  solver_->implCodes_ = "";
+  solver_->impl_codes_ = "";
   solver_->GenGetFunc(FuncType::OBJ);
   expect_codes = "/*\n";
   expect_codes += "函数名:GetObj(重要函数)\n";
@@ -121,9 +121,9 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "    OP_LOGD(OP_NAME, \"[PROF]The expression of AIC_MTE1 is (x0 + x1)\");\n";
   expect_codes += "    return (1 + AIC_MTE1);\n";
   expect_codes += "}\n";
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 
-  solver_->implCodes_ = "";
+  solver_->impl_codes_ = "";
   solver_->GenGetFunc(FuncType::BUFFER);
   expect_codes = "/*\n";
   expect_codes += "函数名:GetBuffCost(重要函数)\n";
@@ -138,7 +138,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_func) {
   expect_codes += "    double hbm_size_cost = Gethbm_sizeCost(vars);\n";
   expect_codes += "    return (Min(0, hbm_size_cost) * Min(0, hbm_size_cost));\n";
   expect_codes += "}\n";
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_get_leq_info) {
@@ -198,7 +198,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_leq_info) {
   expect_codes += "\n";
 
   solver_->GenLeqInfo();
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
@@ -215,7 +215,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_map_varval) {
   expect_codes += "\n";
 
   solver_->GenMapVarVal();
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_display_varval) {
@@ -229,7 +229,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_display_varval) {
   expect_codes += "\n";
 
   solver_->GenDisplayVarVal();
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result) {
@@ -247,7 +247,7 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_gen_get_result) {
   expect_codes += "    }\n";
   expect_codes += "}\n\n";
   solver_->GenGetResult();
-  EXPECT_EQ(solver_->implCodes_, expect_codes);
+  EXPECT_EQ(solver_->impl_codes_, expect_codes);
 }
 
 TEST_F(UTTEST_GENERAL_SOLVER_GEN_02, test_create_input) {

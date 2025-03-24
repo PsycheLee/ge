@@ -88,17 +88,17 @@ namespace loop {
 #define MAKE_POINTWISE_DTYPE_INST1(OP)                                                                            \
   inline LoopVar OP(const LoopVar &x, ge::DataType data_type) {                                                   \
     GE_WARN_ASSERT(x.IsValid());                                                                                  \
-    std::string opName = "ops." #OP;                                                                              \
+    std::string op_name = "ops." #OP;                                                                              \
     LoopKernel kernel = [data_type](const std::vector<CseVar> &vars) -> CseVar {                                  \
       return Ops()->OP(vars[0], data_type);                                                                       \
     };                                                                                                            \
-    PrintKernel readable = [data_type, opName](const std::vector<std::string> &var_names) -> std::string {        \
+    PrintKernel readable = [data_type, op_name](const std::vector<std::string> &var_names) -> std::string {        \
       std::stringstream ss;                                                                                       \
-      ss << opName.c_str() << "(" << var_names[0] << ", " << TypeUtils::DataTypeToSerialString(data_type) << ")"; \
+      ss << op_name.c_str() << "(" << var_names[0] << ", " << TypeUtils::DataTypeToSerialString(data_type) << ")"; \
       return ss.str();                                                                                            \
     };                                                                                                            \
     std::vector<LoopOpPtr> inputs = {x.Op()};                                                                     \
-    return LoopVar(std::make_shared<PointwiseOp>(kernel, inputs, opName.c_str(), readable));                      \
+    return LoopVar(std::make_shared<PointwiseOp>(kernel, inputs, op_name.c_str(), readable));                      \
   }
 
 LoopVar Load(const ge::InDataAnchorPtr &src);

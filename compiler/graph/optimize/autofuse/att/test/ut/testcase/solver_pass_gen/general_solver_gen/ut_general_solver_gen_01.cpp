@@ -304,6 +304,6 @@ TEST_F(UTTEST_GENERAL_SOLVER_GEN_01, test_gen_class_def)
     expect_codes += "        const int64_t x0_idx = 0;\n";
     expect_codes += "        uint64_t a;\n";
     expect_codes += "};\n";
-    EXPECT_EQ(solver -> implCodes_, expect_codes);
+    EXPECT_EQ(solver -> impl_codes_, expect_codes);
 }
 

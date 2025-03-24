@@ -134,7 +134,7 @@ namespace att
     bool open_dt_{false};
     bool training_{false};
 
-    std::string implCodes_ = "";
+    std::string impl_codes_ = "";
   };
 } // namespace att
 #endif
