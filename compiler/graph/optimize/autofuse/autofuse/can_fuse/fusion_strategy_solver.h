@@ -192,6 +192,8 @@ class FusionStrategySolver {
   Status GetNodes(const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes) const;
   FusingNodePtr CreateFusingNode(const NodePtr &node) const;
   Status ComputeAncestors(std::vector<FusingNodePtr> &nodes) const;
+  Status UpdateNodesAndTopoId(const ComputeGraphPtr &graph, const FusingNodes &fusing_nodes,
+                              std::vector<FusingNodePtr> &nodes) const;
 };
 }  // namespace ge
 

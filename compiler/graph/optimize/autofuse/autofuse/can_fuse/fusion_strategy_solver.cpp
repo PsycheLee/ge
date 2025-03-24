@@ -303,56 +303,8 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
   return SUCCESS;
 }
 
-Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGraphPtr &graph,
-    const CycleDetectorSharedPtr &cycle_detector, std::vector<FusingNodePtr> &nodes, std::set<std::pair<FusingNode*,
-    FusingNode*>> &can_not_fuse_nodes) const {
-  FusingNodes fusing_nodes;
-  std::vector<FusingNodePtr> node_to_fused_node;
-  const size_t nodes_size = nodes.size();
-  node_to_fused_node.resize(nodes_size);
-  for (const auto &node : nodes) {
-    fusing_nodes[node->GetOrgNode().get()] = node;
-    node->UpdateOrder();
-    GE_ASSERT_TRUE(static_cast<size_t>(node->GetId()) < nodes_size);
-    node_to_fused_node[node->GetId()] = node;
-  }
-
-  for (const auto &node_pair: GetPossibleFusions(round, graph, nodes, fusing_nodes, can_not_fuse_nodes)) {
-    auto node1 = node_pair.first;
-    auto node2 = node_pair.second;
-    // 获取到两个pair {node1, node2} {node1, node3},
-    // node1,node2先融合成new_node，处理{node1, node3}时会判断new_node和node3是否能融合
-    node1 = node_to_fused_node[node1->GetId()];
-    node2 = node_to_fused_node[node2->GetId()];
-    GELOGI("try to fuse node1:%s(fusing_node:%s), node2:%s(fusing_node:%s)", node_pair.first->GetNamePtr(),
-           node1->GetNamePtr(), node_pair.second->GetNamePtr(), node2->GetNamePtr());
-
-    // node1, node2如果未被融合不需要重复判断CanFuse，在GetPossibleFusions已经判断过了
-    if (((node1 != node_pair.first) || (node2 != node_pair.second))
-        && (!CanFuse(graph, node1, node2, can_not_fuse_nodes))) {
-      continue;
-    }
-
-    if (WillFusionCreateCycle(cycle_detector, node1, node2)) {
-      GELOGI("cannot fuse %s with %s: will create cycle", node1->GetNamePtr(), node2->GetNamePtr());
-      continue;
-    }
-
-    const auto new_node = FuseNode(graph, node1, node2, fusing_nodes);
-    GE_ASSERT_NOTNULL(new_node);
-
-    for (const auto &node : new_node->GetNodes()) {
-      // 只有本轮融合处理涉及的节点才要更新，上轮被融合的节点id已经被设置为-1
-      if (node->GetId() != kInvalidId) {
-        GE_ASSERT_TRUE((static_cast<size_t>(node->GetId()) < nodes_size));
-        node_to_fused_node[node->GetId()] = new_node;
-      }
-    }
-
-    cycle_detector->ExpandAndUpdate({node1->GetOrgNode(), node2->GetOrgNode()}, new_node->GetNamePtr());
-  }
-
-  // 产生融合后才需要更新节点和拓扑排序，提高性能
+Status FusionStrategySolver::UpdateNodesAndTopoId(const ComputeGraphPtr &graph, const FusingNodes &fusing_nodes,
+                                                  std::vector<FusingNodePtr> &nodes) const {
   if (fusing_nodes.size() < nodes.size()) {
     GE_ASSERT_SUCCESS(graph->TopologicalSorting());
     nodes.resize(fusing_nodes.size());
@@ -368,6 +320,65 @@ Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGr
       }
     }
   }
+  return SUCCESS;
+}
+
+Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGraphPtr &graph,
+    const CycleDetectorSharedPtr &cycle_detector, std::vector<FusingNodePtr> &nodes, std::set<std::pair<FusingNode*,
+    FusingNode*>> &can_not_fuse_nodes) const {
+  FusingNodes fusing_nodes;
+  std::vector<FusingNodePtr> node_to_fused_node;
+  const size_t nodes_size = nodes.size();
+  node_to_fused_node.resize(nodes_size);
+  for (const auto &node : nodes) {
+    fusing_nodes[node->GetOrgNode().get()] = node;
+    node->UpdateOrder();
+    GE_ASSERT_TRUE(static_cast<size_t>(node->GetId()) < nodes_size);
+    node_to_fused_node[node->GetId()] = node;
+  }
+
+  for (const auto &node_pair: GetPossibleFusions(round, graph, nodes, fusing_nodes, can_not_fuse_nodes)) {
+    auto primal_node1 = node_pair.first;
+    auto primal_node2 = node_pair.second;
+    // 获取到两个pair {node1, node2} {node1, node3},
+    // node1,node2先融合成new_node，处理{node1, node3}时会判断new_node和node3是否能融合
+    auto fused_node1 = node_to_fused_node[primal_node1->GetId()];
+    auto fused_node2 = node_to_fused_node[primal_node2->GetId()];
+    // 保证node1是node2的前序
+    if (fused_node1->IsAncestor(fused_node2)) {
+      std::swap(fused_node1, fused_node2);
+      std::swap(primal_node1, primal_node2);
+    }
+    GELOGI("try to fuse node1:%s(fusing_node:%s), node2:%s(fusing_node:%s)", primal_node1->GetNamePtr(),
+           fused_node1->GetNamePtr(), primal_node2->GetNamePtr(), fused_node2->GetNamePtr());
+
+    // node1, node2如果未被融合不需要重复判断CanFuse，在GetPossibleFusions已经判断过了
+    if (((fused_node1 != primal_node1) || (fused_node2 != primal_node2))
+        && (!CanFuse(graph, fused_node1, fused_node2, can_not_fuse_nodes))) {
+      continue;
+    }
+
+    if (WillFusionCreateCycle(cycle_detector, fused_node1, fused_node2)) {
+      GELOGI("cannot fuse %s with %s: will create cycle", fused_node1->GetNamePtr(), fused_node2->GetNamePtr());
+      continue;
+    }
+
+    const auto new_node = FuseNode(graph, fused_node1, fused_node2, fusing_nodes);
+    GE_ASSERT_NOTNULL(new_node);
+
+    for (const auto &node : new_node->GetNodes()) {
+      // 只有本轮融合处理涉及的节点才要更新，上轮被融合的节点id已经被设置为-1
+      if (node->GetId() != kInvalidId) {
+        GE_ASSERT_TRUE((static_cast<size_t>(node->GetId()) < nodes_size));
+        node_to_fused_node[node->GetId()] = new_node;
+      }
+    }
+
+    cycle_detector->ExpandAndUpdate({fused_node1->GetOrgNode(), fused_node2->GetOrgNode()}, new_node->GetNamePtr());
+  }
+
+  // 产生融合后才需要更新节点和拓扑排序，提高性能
+  GE_ASSERT_SUCCESS(UpdateNodesAndTopoId(graph, fusing_nodes, nodes));
   return SUCCESS;
 }
 
