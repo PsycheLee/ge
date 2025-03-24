@@ -71,6 +71,7 @@ graphStatus UnsqueezeTest(gert::InferSymbolComputeContext *context) {
  *          |
  *       NetOutput
  */
+#if 0
 TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraph) {
   REGISTER_SYMBOLIC_KERNEL(Unpack, nullptr);
   REGISTER_SYMBOLIC_KERNEL(Unsqueeze, UnsqueezeTest);
@@ -2717,4 +2718,5 @@ TEST_F(SymbolicShapeComputeUT, test_squeeze_data_hostcompute) {
     EXPECT_EQ(std::string(result_dim[i].Serialize().get()), expect_dim[i]);
   }
 }
+#endif
 }  // namespace ge

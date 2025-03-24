@@ -65,9 +65,12 @@ class SpaceRegistryFaker {
 
   static void UpdateOpImplToDefaultSpaceRegistry() {
     auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
-    if (space_registry != nullptr) {
-      GELOGD("Default Space registry already exist!");
-      return;
+    if (space_registry == nullptr) {
+      space_registry = std::make_shared<OpImplSpaceRegistry>();
+      if (space_registry == nullptr) {
+        GELOGE(ge::FAILED, "Create space registry failed!");
+        return;
+      }
     }
     auto impl_num = GetRegisteredOpNum();
     auto impl_funcs = std::unique_ptr<TypesToImpl[]>(new(std::nothrow) TypesToImpl[impl_num]);
@@ -82,11 +85,7 @@ class SpaceRegistryFaker {
       types_to_impl[impl_funcs[i].op_type] = impl_funcs[i].funcs;
     }
     GELOGI("ori size:%zu, after size:%zu", types_to_impl.size(), registry_holder->GetTypesToImpl().size());
-    space_registry = std::make_shared<OpImplSpaceRegistry>();
-    if (space_registry == nullptr) {
-      GELOGE(ge::FAILED, "Create space registry failed!");
-      return;
-    }
+
     space_registry->AddRegistry(registry_holder);
     gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
   }
