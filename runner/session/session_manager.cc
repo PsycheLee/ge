@@ -93,7 +93,7 @@ Status SessionManager::DestroySession(SessionId session_id) {
   }
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
-  if (it == session_manager_map_.cend()) {
+  if (it == session_manager_map_.end()) {
     return GE_SESSION_NOT_EXIST;
   }
 
@@ -118,7 +118,7 @@ SessionPtr SessionManager::GetSession(SessionId session_id) {
   }
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto it = session_manager_map_.find(session_id);
-  if (it == session_manager_map_.cend()) {
+  if (it == session_manager_map_.end()) {
     GELOGE(GE_SESSION_NOT_EXIST, "[Find][InnerSession] fail for %lu does not exists", session_id);
     REPORT_INNER_ERROR("E19999", "GetSession fail for InnerSession is not exists, session_id:%lu.", session_id);
     return nullptr;
