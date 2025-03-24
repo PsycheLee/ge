@@ -27,6 +27,7 @@
 #include "tests/ut/ge/graph/passes/graph_builder_utils.h"
 #include "base/common/model/external_allocator_manager.h"
 #include "graph/ge_context.h"
+#include "external/hcom/hcom_topo_info.h"
 
 using namespace std;
 
@@ -392,12 +393,13 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_failed) {
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
   model_executor.AddGraphNode(0, nullptr);
 
-  uint32_t graph_num = 6;
+  uint32_t graph_num = 5;
   for (uint32_t i = 1; i < graph_num; i++) {
     GraphId graph_id = i;
     string graph_name =  "test_graph" + to_string(graph_id);
@@ -443,8 +445,23 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
         ge_model->SetModelTaskDef(model_task_def);
         EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, 1));
         EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-        EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
         break;
+      }
+      case 4: {
+        shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("add", "add");
+        AttrUtils::SetBool(op_desc, ATTR_NAME_IS_BLOCKING_OP, true);
+        compute_graph->AddNode(op_desc);
+        AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
+        EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
+        EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
+
+        shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
+        ge_model->SetModelTaskDef(model_task_def);
+
+        (void)rtGetAvailEventNum(&event_num_dev_avail);
+        EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_EVENT_NUM, event_num_dev_avail - 2)); // 释放1个，kfc占用2个event， block占用1个event
+        EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+        EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
       }
       default:
         break;
@@ -452,6 +469,9 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
   }
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_event_failed) {
@@ -470,7 +490,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_failed) {
     flow_root_compute_graph->SetAllSubgraphs({compute_graph});
     auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
     GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
-  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+    EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
     flow_root_model->AddSubModel(ge_root_model, "pne_npu");
 
     GeModelPtr ge_model = MakeShared<GeModel>();
@@ -496,7 +516,6 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_failed) {
         shared_ptr<OpDesc> op_desc = std::make_shared<OpDesc>("add", "add");
         AttrUtils::SetBool(op_desc, ATTR_NAME_IS_BLOCKING_OP, true);
         compute_graph->AddNode(op_desc);
-
         shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
         ge_model->SetModelTaskDef(model_task_def);
 
@@ -1448,7 +1467,7 @@ TEST_F(UtestModelExecutorTest, test_run_graph_with_stream) {
   EXPECT_EQ(model_executor.RunGraphWithStream(graph_node, graph_id, stream, inputs, outputs), 1343225857);
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  
+
   rtStreamDestroy(stream);
 }
 

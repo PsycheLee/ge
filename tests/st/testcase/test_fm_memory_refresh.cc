@@ -40,6 +40,7 @@
 #include "graph/ge_global_options.h"
 #include "utils/synchronizer.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "external/hcom/hcom_topo_info.h"
 
 extern ge::SessionManager *GetSessionManager();
 namespace ge {
@@ -3603,6 +3604,16 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   auto ret = session.CompileGraph(graph_id);
   EXPECT_EQ(ret, SUCCESS);
 
+  // 添加通信域
+  auto compute_graph = ge::GraphUtilsEx::GetComputeGraph(graph);
+  const auto add1_op_desc = compute_graph->FindNode("add_1")->GetOpDesc();
+  const auto add2_op_desc = compute_graph->FindNode("add_2")->GetOpDesc();
+  AttrUtils::SetListStr(add1_op_desc, "_hccl_group_id_list", {"group0", "group1"});
+  AttrUtils::SetListStr(add2_op_desc, "_hccl_group_id_list", {"group1", "group2"});
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group2", (void*)3), GRAPH_SUCCESS);
+
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
   EXPECT_NE(summary, nullptr);
   size_t weight_size, feature_size;
@@ -3637,6 +3648,10 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   EXPECT_EQ(SUCCESS, args_checker->SetModelOutputAddr({0}, outputs));
   EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
   EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsUpdated({"add_1", "add_2"}));
+
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group2");
 
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
