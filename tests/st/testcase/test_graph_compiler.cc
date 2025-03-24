@@ -5544,6 +5544,74 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   ge::GetThreadLocalContext().SetSessionOption(session_options);
 }
 
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options;
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("ENABLE_AUTO_FUSE", "1", 1);
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = gert::ShareGraph::IfGraph();
+  EXPECT_NE(graph, nullptr);
+  auto input_node = graph->FindNode("input");
+  ASSERT_NE(input_node, nullptr);
+  auto input_op_desc = input_node->GetOpDesc();
+  ASSERT_NE(input_op_desc,  nullptr);
+  input_op_desc->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableInputDesc(0)->SetDataType(DT_INT64);
+  input_op_desc->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto pred_node = graph->FindNode("pred");
+  ASSERT_NE(pred_node, nullptr);
+  auto pred_op_desc = pred_node->GetOpDesc();
+  ASSERT_NE(pred_op_desc,  nullptr);
+  pred_op_desc->MutableInputDesc(0)->SetShape(GeShape());
+  pred_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape());
+  pred_op_desc->MutableInputDesc(0)->SetDataType(DT_BOOL);
+  pred_op_desc->MutableOutputDesc(0)->SetShape(GeShape());
+  pred_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape());
+  pred_op_desc->MutableOutputDesc(0)->SetDataType(DT_BOOL);
+
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td0;
+  td0.SetShape((GeShape()));
+  td0.SetOriginShape((GeShape()));
+  GeTensorDesc td1;
+  td1.SetShape((GeShape({4, 5, 6})));
+  td1.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td0);
+  inputs.emplace_back(td1);
+  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("ENABLE_AUTO_FUSE");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+  unsetenv("LD_LIBRARY_PATH");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
 TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
   auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
   auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();

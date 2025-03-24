@@ -46,10 +46,25 @@ Status GenCheckInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &s
   return SUCCESS;
 }
 
+void GenMathComputeFunc(CodePrinter &printer) {
+  printer.AddLine(
+      "#define Max(a, b) (std::max(static_cast<int64_t>(a), static_cast<int64_t>(b)))\n"
+      "#define Min(a, b) (std::min(static_cast<int64_t>(a), static_cast<int64_t>(b)))\n"
+      "#define Pow(a, b) (std::pow(static_cast<int64_t>(a), static_cast<int64_t>(b)))\n"
+      "#define Exp(a) (std::exp(static_cast<int64_t>(a)))\n"
+      "#define Log(a) (std::log(static_cast<int64_t>(a)))\n"
+      "#define Ceiling(a) (std::ceil(static_cast<int64_t>(a)))\n"
+      "#define Floor(a) (std::floor(static_cast<int64_t>(a)))\n"
+      "#define Sqrt(a) (std::sqrt(static_cast<int64_t>(a)))\n"
+      "#define Abs(a) (std::abs(static_cast<int64_t>(a)))\n"
+      "#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))\n");
+  return;
+}
+
 Status GenGuardCheckFunc(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr) {
   GE_ASSERT_NOTNULL(shape_env_attr);
   for (const auto &sym_to_source : shape_env_attr->GetAllSymbolToSourceRelation()) {
-    printer.AddLine((k2Space + "auto " + std::string(sym_to_source.first.Serialize().get()) + " = " + "tensors[" +
+    printer.AddLine((k2Space + "int64_t " + std::string(sym_to_source.first.Serialize().get()) + " = " + "tensors[" +
                      std::to_string(sym_to_source.second.GetInputDataIdx()) + "].GetOriginShape().GetDim(" +
                      std::to_string(sym_to_source.second.GetDimIdx()) + ");"));
   }
@@ -139,10 +154,13 @@ Status GuardCodegen::GuardFuncCodegenAndCompile(const ComputeGraphPtr &graph) co
   printer.AddLine("");
   printer.AddInclude("unordered_map");
   printer.AddInclude("string");
+  printer.AddInclude("cmath");
+  printer.AddInclude("algorithm");
   printer.AddInclude("iostream");
   printer.AddInclude("exe_graph/runtime/tensor.h");
   printer.AddInclude("securec.h");
   printer.AddNamespaceBegin("");
+  GenMathComputeFunc(printer);
   printer.AddLine("using char_t = char;");
   printer.AddLine("extern \"C\"");
   printer.DefineFuncBegin("bool", "GuardCheckFunc",

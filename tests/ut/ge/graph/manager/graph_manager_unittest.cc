@@ -4950,6 +4950,60 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
   unsetenv("LD_LIBRARY_PATH");
 }
 
+TEST_F(UtestGraphManagerTest, Autofuse_GraphWithControlGraph) {
+  InitGeLib();
+  setenv("ENABLE_AUTO_FUSE", "1", 1);
+  gert::LoadDefaultSpaceRegistry();
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  auto graph = gert::ShareGraph::IfGraph();
+  EXPECT_NE(graph, nullptr);
+  auto input_node = graph->FindNode("input");
+  ASSERT_NE(input_node, nullptr);
+  auto input_op_desc = input_node->GetOpDesc();
+  ASSERT_NE(input_op_desc,  nullptr);
+  input_op_desc->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableInputDesc(0)->SetDataType(DT_INT64);
+  input_op_desc->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  input_op_desc->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto pred_node = graph->FindNode("pred");
+  ASSERT_NE(pred_node, nullptr);
+  auto pred_op_desc = pred_node->GetOpDesc();
+  ASSERT_NE(pred_op_desc,  nullptr);
+  pred_op_desc->MutableInputDesc(0)->SetShape(GeShape());
+  pred_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape());
+  pred_op_desc->MutableInputDesc(0)->SetDataType(DT_BOOL);
+  pred_op_desc->MutableOutputDesc(0)->SetShape(GeShape());
+  pred_op_desc->MutableOutputDesc(0)->SetOriginShape(GeShape());
+  pred_op_desc->MutableOutputDesc(0)->SetDataType(DT_BOOL);
+
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td0;
+  td0.SetShape((GeShape()));
+  td0.SetOriginShape((GeShape()));
+  GeTensorDesc td1;
+  td1.SetShape((GeShape({4, 5, 6})));
+  td1.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td0);
+  inputs.emplace_back(td1);
+
+  graph->SetGraphID(graph_id);
+  AttrUtils::SetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
+  AttrUtils::SetStr(graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
+  PneModelPtr pne_model = nullptr;
+  EXPECT_EQ(graph_manager.AutoFuseForGraph(graph, inputs), ge::SUCCESS);
+  gert::UnLoadDefaultSpaceRegistry();
+  unsetenv("ENABLE_AUTO_FUSE");
+  unsetenv("ASCEND_OPP_PATH");
+  unsetenv("LD_LIBRARY_PATH");
+}
+
 TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_Shape) {
   InitGeLib();
   setenv("ENABLE_AUTO_FUSE", "1", 1);
