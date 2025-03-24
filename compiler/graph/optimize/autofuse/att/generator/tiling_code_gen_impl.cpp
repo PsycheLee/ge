@@ -703,9 +703,10 @@ Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
   for (const auto& arg : args_manager.GetSearchableVars()) {
     min_expr = args_manager.GetMinValue(arg);
     max_expr = args_manager.GetMaxValue(arg);
-    if (min_expr.GetConstValue(min_value) && max_expr.GetConstValue(max_value)) {
-      GE_ASSERT_TRUE(min_value > max_value, "Args manager process failed.");
-    }
+    GE_ASSERT_TRUE(
+        (!min_expr.IsConstExpr() || !max_expr.IsConstExpr()) ||
+            (min_expr.GetConstValue(min_value) && max_expr.GetConstValue(max_value) && (min_value <= max_value)),
+        "Args manager process failed, min[%u] can not be less than max[%u].", min_value, max_value);
   }
   return SUCCESS;
 }
