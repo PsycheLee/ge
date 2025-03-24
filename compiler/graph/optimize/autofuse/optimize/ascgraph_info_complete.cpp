@@ -66,142 +66,47 @@ void CompleteConcatApiInfo(ge::AscNodePtr &node) {
   node->attr.api.type = ge::ApiType::kAPITypeCompute;
   node->attr.api.unit = ge::ComputeUnit::kUnitVector;
 }
-
-void DataInferOutput(ge::AscNodePtr &node) {
-  (void)node;
-}
-
-void CastInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-void ElemwiseUniaryInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-void ElemwiseBinaryInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-void ElemwiseTernaryInferOutput(ge::AscNodePtr &node) {
-  const uint32_t input_index = 1U;
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[input_index].attr.dtype;
-  node->outputs[0].attr.axis = node->inputs[input_index].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[input_index].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[input_index].attr.strides;
-}
-
-void CompareSelectInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = ge::DT_UINT8;
-  node->outputs[0].attr.axis = node->inputs[0].attr.axis;
-  node->outputs[0].attr.repeats = node->inputs[0].attr.repeats;
-  node->outputs[0].attr.strides = node->inputs[0].attr.strides;
-}
-
-void ReduceInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-void BroadcastInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-void ConcatInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-void LoadInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
-
-void StoreInferOutput(ge::AscNodePtr &node) {
-  node->outputs[0].attr.dtype = (ge::DataType)node->inputs[0].attr.dtype;
-}
 }  // namespace
 
 using CompleteApiInfoFunc = std::function<void(ge::AscNodePtr &)>;
-using InferOutInfoFunc = std::function<void(ge::AscNodePtr &)>;
-
 struct Completer {
   CompleteApiInfoFunc complete_api_info;
-  InferOutInfoFunc infer_output;
 };
 
 static const std::map<std::string, Completer> kOpTypeToCompleter = {
-    {Workspace::Type, {&CompleteDataApiInfo, &DataInferOutput}},
-    {Data::Type, {&CompleteDataApiInfo, &DataInferOutput}},
-    {Scalar::Type, {&CompleteDataApiInfo, &DataInferOutput}},
-    {Output::Type, {&CompleteDataApiInfo, &DataInferOutput}},
-    {IndexExpr::Type, {&CompleteDataApiInfo, &DataInferOutput}},
-    {Scalar::Type, {&CompleteDataApiInfo, &DataInferOutput}},
+    {Workspace::Type, {&CompleteDataApiInfo}},      {Data::Type, {&CompleteDataApiInfo}},
+    {Scalar::Type, {&CompleteDataApiInfo}},         {Output::Type, {&CompleteDataApiInfo}},
+    {IndexExpr::Type, {&CompleteDataApiInfo}},      {Scalar::Type, {&CompleteDataApiInfo}},
 
-    {Load::Type, {&CompleteLoadApiInfo, &LoadInferOutput}},
-    {Store::Type, {&CompleteStoreApiInfo, &StoreInferOutput}},
+    {Load::Type, {&CompleteLoadApiInfo}},           {Store::Type, {&CompleteStoreApiInfo}},
 
-    {Sum::Type, {&CompleteReduceApiInfo, &ReduceInferOutput}},
-    {Max::Type, {&CompleteReduceApiInfo, &ReduceInferOutput}},
-    {Mean::Type, {&CompleteReduceApiInfo, &ReduceInferOutput}},
-    {Min::Type, {&CompleteReduceApiInfo, &ReduceInferOutput}},
-    {Prod::Type, {&CompleteReduceApiInfo, &ReduceInferOutput}},
+    {Sum::Type, {&CompleteReduceApiInfo}},          {Max::Type, {&CompleteReduceApiInfo}},
+    {Mean::Type, {&CompleteReduceApiInfo}},         {Min::Type, {&CompleteReduceApiInfo}},
+    {Prod::Type, {&CompleteReduceApiInfo}},
 
-    {Broadcast::Type, {&CompleteBroadcastApiInfo, &BroadcastInferOutput}},
+    {Broadcast::Type, {&CompleteBroadcastApiInfo}},
 
-    {Cast::Type, {&CompleteElewiseApiInfo, &CastInferOutput}},
-    {Abs::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Neg::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Exp::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Sqrt::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Rsqrt::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Relu::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Reciprocal::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Erf::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Sign::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Tanh::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {Isnan::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {LogicalNot::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
-    {ZerosLike::Type, {&CompleteElewiseApiInfo, &ElemwiseUniaryInferOutput}},
+    {Cast::Type, {&CompleteElewiseApiInfo}},        {Abs::Type, {&CompleteElewiseApiInfo}},
+    {Neg::Type, {&CompleteElewiseApiInfo}},         {Exp::Type, {&CompleteElewiseApiInfo}},
+    {Sqrt::Type, {&CompleteElewiseApiInfo}},        {Rsqrt::Type, {&CompleteElewiseApiInfo}},
+    {Relu::Type, {&CompleteElewiseApiInfo}},        {Reciprocal::Type, {&CompleteElewiseApiInfo}},
+    {Erf::Type, {&CompleteElewiseApiInfo}},         {Sign::Type, {&CompleteElewiseApiInfo}},
+    {Tanh::Type, {&CompleteElewiseApiInfo}},        {Isnan::Type, {&CompleteElewiseApiInfo}},
+    {LogicalNot::Type, {&CompleteElewiseApiInfo}},  {ZerosLike::Type, {&CompleteElewiseApiInfo}},
 
-    {Add::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {Sub::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {Mul::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {Div::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {TrueDiv::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {Minimum::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {Maximum::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {LogicalOr::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {LogicalAnd::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
+    {Add::Type, {&CompleteElewiseApiInfo}},         {Sub::Type, {&CompleteElewiseApiInfo}},
+    {Mul::Type, {&CompleteElewiseApiInfo}},         {Div::Type, {&CompleteElewiseApiInfo}},
+    {TrueDiv::Type, {&CompleteElewiseApiInfo}},     {Minimum::Type, {&CompleteElewiseApiInfo}},
+    {Maximum::Type, {&CompleteElewiseApiInfo}},     {LogicalOr::Type, {&CompleteElewiseApiInfo}},
+    {LogicalAnd::Type, {&CompleteElewiseApiInfo}},
 
-    {Ge::Type, {&CompleteElewiseApiInfo, &CompareSelectInferOutput}},
-    {Eq::Type, {&CompleteElewiseApiInfo, &CompareSelectInferOutput}},
-    {Ne::Type, {&CompleteElewiseApiInfo, &CompareSelectInferOutput}},
-    {Gt::Type, {&CompleteElewiseApiInfo, &CompareSelectInferOutput}},
-    {Le::Type, {&CompleteElewiseApiInfo, &CompareSelectInferOutput}},
-    {Broadcast::Type, {&CompleteElewiseApiInfo, &BroadcastInferOutput}},
-    {Sigmoid::Type, {&CompleteElewiseApiInfo, &ElemwiseBinaryInferOutput}},
-    {Concat::Type, {&CompleteConcatApiInfo, &ConcatInferOutput}},
+    {Ge::Type, {&CompleteElewiseApiInfo}},          {Eq::Type, {&CompleteElewiseApiInfo}},
+    {Ne::Type, {&CompleteElewiseApiInfo}},          {Gt::Type, {&CompleteElewiseApiInfo}},
+    {Le::Type, {&CompleteElewiseApiInfo}},          {Broadcast::Type, {&CompleteElewiseApiInfo}},
+    {Sigmoid::Type, {&CompleteElewiseApiInfo}},     {Concat::Type, {&CompleteConcatApiInfo}},
 
-    {Where::Type, {&CompleteElewiseApiInfo, &ElemwiseTernaryInferOutput}},
-    {Select::Type, {&CompleteElewiseApiInfo, &ElemwiseTernaryInferOutput}},
+    {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
 };
-
-Status AscGraphInfoComplete::InferOutput(const ge::AscGraph &graph) {
-  for (auto node : graph.GetAllNodes()) {
-    auto it = kOpTypeToCompleter.find(node->GetType());
-    GE_ASSERT_TRUE((it != kOpTypeToCompleter.end()), "InferOutput unsupported node name:[%s], type: [%s].",
-                   node->GetNamePtr(), node->GetTypePtr());
-    it->second.infer_output(node);
-  }
-
-  return ge::SUCCESS;
-}
 
 Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {
   for (auto node : optimize_graph.GetAllNodes()) {
@@ -216,11 +121,11 @@ Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph)
 Status AscGraphInfoComplete::CompleteSizeVar(ge::AscGraph &graph) {
   std::unordered_set<ge::Expression, ge::HashSymbol> unique_symbols;
   auto axes = graph.GetAllAxis();
-  for (auto &axis : axes) {
+  for (const auto &axis : axes) {
     std::vector<ge::Expression> expressions = axis->size.FreeSymbols();
     unique_symbols.insert(expressions.begin(), expressions.end());
   }
-  for (auto symbol : unique_symbols) {
+  for (const auto &symbol : unique_symbols) {
     graph.CreateSizeVar(symbol);
   }
   return ge::SUCCESS;

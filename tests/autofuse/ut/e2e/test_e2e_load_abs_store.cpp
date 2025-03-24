@@ -23,18 +23,6 @@ TEST_F(E2E_LoadAbsStore, ConstructGraphWithAscir) {
   GTEST_SKIP() << "Compare expect graph ir info here";
 }
 
-TEST_F(E2E_LoadAbsStore, InferOutput) {
-  ge::AscGraph test_graph("test_load_abs_store");
-  LoadAbsStore_BeforeAutofuse(test_graph);
-  LoadAbsStore_AfterInferOutput(test_graph);
-
-  ge::AscGraph expected_graph("test_load_abs_store");
-  LoadAbsStore_BeforeAutofuse(expected_graph);
-  optimize::AscGraphInfoComplete::InferOutput(expected_graph);
-
-  EXPECT_EQ(utils::DebugHintGraphStr(test_graph), utils::DebugHintGraphStr(expected_graph));
-}
-
 TEST_F(E2E_LoadAbsStore, GetApiInfo) {
   ge::AscGraph expect_graph("test_graph");
   LoadAbsStore_BeforeAutofuse(expect_graph);

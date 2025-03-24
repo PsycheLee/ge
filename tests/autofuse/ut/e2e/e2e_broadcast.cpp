@@ -241,7 +241,6 @@ void ConstructGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs)
   //graph.SetOutputs({y});
   AssignDefaultIoIndex(graph);
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimize::AscGraphInfoComplete::InferOutput(graph);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
 
   impl_graphs.push_back(ge::AscGraph("broadcast_merge_axis_general_0_nil_0_nil"));
@@ -360,7 +359,6 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   y_op.y.dtype = ge::DT_FLOAT;
   AssignDefaultIoIndex(graph);
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
-  optimize::AscGraphInfoComplete::InferOutput(graph);
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   impl_graphs.push_back(ge::AscGraph("load_broadcast_mutli_axis_store_general_0_nil_0_nil"));
   impl_graphs[0].CopyFrom(graph);

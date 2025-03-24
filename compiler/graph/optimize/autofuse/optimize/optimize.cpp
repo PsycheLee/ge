@@ -275,7 +275,6 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteSizeVar(graph), "CompleteSizeVar failed.");
-  GE_CHK_STATUS_RET(AscGraphInfoComplete::InferOutput(graph), "InferOutput failed");
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);

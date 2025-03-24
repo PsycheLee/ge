@@ -29,18 +29,6 @@ class E2E_ConstantLoadGTStore: public ::testing::Test {
   E2E_ConstantLoadGTStore(): optimizer(optimize::OptimizerOptions{}) {};
 };
 
-TEST_F(E2E_ConstantLoadGTStore, InferOutput) {
-  ge::AscGraph test_graph("test_constant_load_gt_store");
-  ConstantLoadGtStore_BeforeAutofuse(test_graph);
-  optimize::AscGraphInfoComplete::InferOutput(test_graph);
-
-  ge::AscGraph expect_graph("test_constant_load_gt_store");
-  ConstantLoadGtStore_BeforeAutofuse(expect_graph);
-  ConstantLoadGtStore_AfterInferOutput(expect_graph);
-
-  EXPECT_EQ(DebugHintGraphStr(test_graph), DebugHintGraphStr(expect_graph));
-}
-
 TEST_F(E2E_ConstantLoadGTStore, GetApiInfo) {
   ge::AscGraph test_graph("test_constant_load_gt_store");
   ConstantLoadGtStore_BeforeAutofuse(test_graph);
