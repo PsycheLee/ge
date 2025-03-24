@@ -89,6 +89,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   LoweringConfig config;
   config.max_loop_ops = AutoFuseConfig::LoweringConfig().max_fused_loop_ops;
   config.max_loop_loads = AutoFuseConfig::LoweringConfig().max_fused_loop_loads;
+  config.max_buffer_readers = AutoFuseConfig::LoweringConfig().max_buffer_readers;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
   GE_ASSERT_GRAPH_SUCCESS(RemoveUnusedEdges(graph));

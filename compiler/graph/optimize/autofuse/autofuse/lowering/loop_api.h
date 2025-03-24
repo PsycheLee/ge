@@ -107,6 +107,8 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
                          const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis);
 KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
                       size_t concat_dim);
+KernelBox StorePack(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                    int64_t packed_dim);
 KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst);
 KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst);
 
@@ -116,7 +118,7 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
 LoopVar Permute(const LoopVar &op, std::vector<size_t> order);
 LoopVar Squeeze(const LoopVar &op, int64_t dim);
 LoopVar Unsqueeze(const LoopVar &op, int64_t dim);
-LoopVar LoadSeed(const std::string& name, const LoopVar &offset);
+LoopVar LoadSeed(const std::string &name, const LoopVar &offset);
 LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type);
 
 MAKE_POINTWISE_INST1(Abs);

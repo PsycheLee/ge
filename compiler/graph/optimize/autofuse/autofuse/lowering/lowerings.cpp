@@ -70,6 +70,10 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
   if (kernel_box.NumLoads() == config.max_loop_loads) {
     return "num loads reach limited " + std::to_string(config.max_loop_loads);
   }
+  if (kernel_box.TargetBuffer()->GetPeerInDataNodesSize() > config.max_buffer_readers) {
+    return "num readers " + std::to_string(kernel_box.TargetBuffer()->GetPeerInDataNodesSize()) + " exceed limited " +
+           std::to_string(config.max_buffer_readers);
+  }
   if (kernel_box.StreamLabel().empty()) {
     return "";
   }
@@ -211,6 +215,70 @@ graphStatus LiftingAscBackendOps(const std::vector<NodePtr> &nodes) {
   return GRAPH_SUCCESS;
 }
 
+std::string GetAscTensorDescStr(const OutDataAnchorPtr &anchor) {
+  GE_WARN_ASSERT(anchor != nullptr);
+  GE_WARN_ASSERT(anchor->GetOwnerNode() != nullptr);
+  GE_WARN_ASSERT(anchor->GetOwnerNode()->GetOpDesc() != nullptr);
+  const auto desc = anchor->GetOwnerNode()->GetOpDesc()->MutableOutputDesc(anchor->GetIdx());
+  GE_WARN_ASSERT(desc != nullptr);
+  const auto attr = desc->GetAttrsGroup<AscTensorAttr>();
+  if (attr == nullptr || (attr->axis.empty() && attr->repeats.empty() && attr->strides.empty())) {
+    return "";
+  }
+  std::stringstream ss;
+  const static auto kExpressionStr = [](const Expression &e) { return std::string(e.Str().get()); };
+  ge::DataType dtype = attr->dtype;
+  ss << "dtype = " << ge::TypeUtils::DataTypeToSerialString(dtype);
+  ss << ", axis = " << loop::StrJoin(attr->axis, [](const int64_t &e) { return std::to_string(e); });
+  ss << ", repeats = " << loop::StrJoin(attr->repeats, kExpressionStr);
+  ss << ", strides = " << loop::StrJoin(attr->strides, kExpressionStr);
+  return ss.str();
+}
+
+void PrintReadableAscGraph(const AscGraph &asc_graph) {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+    return;
+  }
+  std::map<OutDataAnchorPtr, std::string> anchor_name;
+  const static auto kAxisStr = [](const vector<AxisPtr> &asc_axis) {
+    return loop::StrJoin(asc_axis, [](const AxisPtr &axis) {
+      const auto axis_size = axis->size.Str();
+      return std::to_string(axis->id) + ":" + (axis_size == nullptr ? "nullptr" : axis_size.get());
+    });
+  };
+  GELOGI("AscGraph(%s, axis=%s)", asc_graph.GetName().c_str(), kAxisStr(asc_graph.GetAllAxis()).c_str());
+  for (const auto &node : asc_graph.GetAllNodes()) {
+    std::vector<std::string> input_names;
+    for (const auto &anchor : node->GetAllInDataAnchors()) {
+      const auto peer = anchor->GetPeerOutAnchor();
+      if (peer != nullptr) {
+        input_names.emplace_back(anchor_name[peer]);
+      }
+    }
+    std::vector<std::string> output_names;
+    std::map<std::string, std::string> output_loop;
+    for (auto &anchor : node->GetAllOutDataAnchors()) {
+      output_names.emplace_back("tmp" + std::to_string(anchor_name.size()));
+      anchor_name[anchor] = output_names.back();
+      const auto loop = GetAscTensorDescStr(anchor);
+      if (!loop.empty()) {
+        output_loop[output_names.back()] = loop;
+      }
+    }
+    std::string output_name;
+    if (output_names.size() > 1U) {
+      output_name = loop::StrJoin(output_names) + " = ";
+    } else if (!output_names.empty()) {
+      output_name = output_names[0] + " = ";
+    }
+    GELOGI("%sascir.%s(%s, %s)", output_name.c_str(), node->GetType().c_str(), node->GetName().c_str(),
+           loop::StrJoin(input_names).c_str());
+    for (auto &loop : output_loop) {
+      GELOGI("%s.attr = {%s}", loop.first.c_str(), loop.second.c_str());
+    }
+  }
+}
+
 OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs) {
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(anchor);
@@ -221,6 +289,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_WARN_ASSERT(asc_graph != nullptr, "Realize AscendC IR graph for kernel box %s failed", kernel_box.Name().c_str());
   GE_WARN_ASSERT(!asc_graph->IsScalarGraph(), "Unsupported scalar AscendC IR graph for kernel box %s",
                  kernel_box.Name().c_str());
+  PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   std::string asc_op_name = loop::BufferName(anchor) + "_asc";
   auto asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
@@ -411,7 +480,6 @@ graphStatus LowerConcat(const NodePtr &node) {
     if ((concat_dim_tensor_index != -1L) && (input_index++ == concat_dim_tensor_index)) {
       continue;
     }
-    loop::GetKernelBox(in_anchor->GetPeerOutAnchor()).Realize();
     inputs.emplace_back(in_anchor);
   }
   loop::StoreConcat(node->GetOutDataAnchor(0), inputs, static_cast<size_t>(concat_dim));

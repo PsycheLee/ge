@@ -125,6 +125,7 @@ KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
       GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
       return StoreExtern(dst);
     }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
     input_buffers.emplace_back(loop::Load(inputs[i]).Op());
     const auto buffer = inputs[i]->GetPeerOutAnchor().get();
     if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
@@ -134,6 +135,35 @@ KernelBox StoreConcat(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InD
     }
   }
   auto loop_var = LoopVar(std::make_shared<StoreConcatOp>(dst.get(), input_buffers, input_dims, concat_dim, dims));
+  return SetLoopKernel(dst, loop_var).Realize();
+}
+
+KernelBox StorePack(const ge::OutDataAnchorPtr &dst, const std::vector<ge::InDataAnchorPtr> &inputs,
+                    int64_t packed_dim) {
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+    return StoreExtern(dst);
+  }
+  packed_dim = packed_dim < 0 ? packed_dim + static_cast<int64_t>(dims.size()) : packed_dim;
+  if (packed_dim < 0 || static_cast<size_t>(packed_dim) >= dims.size()) {
+    GELOGW("Drop lower result of %s as packed dim %ld is out of range", BufferName(dst).c_str(), packed_dim);
+    return StoreExtern(dst);
+  }
+  std::vector<Expression> input_dim = dims;
+  input_dim[packed_dim] = Symbol(1);
+  std::vector<std::vector<Expression>> input_dims;
+  input_dims.resize(inputs.size(), input_dim);
+  std::vector<LoopOpPtr> input_buffers;
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (inputs[i] == nullptr || inputs[i]->GetPeerOutAnchor() == nullptr) {
+      GELOGI("Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+      return StoreExtern(dst);
+    }
+    loop::GetKernelBox(inputs[i]->GetPeerOutAnchor()).Realize();
+    input_buffers.emplace_back(loop::Load(inputs[i]).Op());
+  }
+  auto loop_var = LoopVar(std::make_shared<StoreConcatOp>(dst.get(), input_buffers, input_dims, packed_dim, dims));
   return SetLoopKernel(dst, loop_var).Realize();
 }
 

@@ -854,11 +854,9 @@ class AscOverrides final : public OpOverrides {
     GELOGI("Asc graph <%s> add no.%ld node <%s, %s>", graph_->GetName().c_str(), node->attr.sched.exec_order,
            node->GetName().c_str(), node->GetType().c_str());
     GE_WARN_ASSERT(node->GetAllInDataAnchorsSize() == vars.size());
-    for (size_t i = 0U; i < vars.size(); i++) {
-      auto buffer = vars[i].Buffer();
-      GE_WARN_ASSERT(buffer != nullptr);
-      GE_WARN_ASSERT_GRAPH_SUCCESS(
-          GraphUtils::AddEdge(buffer, node->GetInDataAnchor(static_cast<int32_t>(i))));
+    for (int32_t i = 0U; i < static_cast<int32_t>(vars.size()); i++) {
+      GE_WARN_ASSERT(vars[i].Buffer() != nullptr);
+      GE_WARN_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(vars[i].Buffer(), node->GetInDataAnchor(i)));
     }
     if (node->GetAllOutDataAnchorsSize() == 0U) {
       return node;
@@ -869,10 +867,10 @@ class AscOverrides final : public OpOverrides {
     }
     std::vector<ge::DataType> output_dtypes = explicit_output_dtypes;
     GE_WARN_ASSERT_GRAPH_SUCCESS(T::InferDataType(input_dtypes, output_dtypes),
-                                 "Failed to infer dtype for %s with inputs %s", T::Type,
-                                 loop::StrJoin(input_dtypes, [](const DataType &dtype) {
-                                   return TypeUtils::DataTypeToSerialString(dtype);
-                                 }).c_str());
+                                 "Failed to infer dtype for %s with inputs %s and outputs %s", T::Type,
+                                 loop::StrJoin(input_dtypes).c_str(), loop::StrJoin(output_dtypes).c_str());
+    GELOGI("Infer asc ir %s with input dtypes %s got outputs %s", T::Type, loop::StrJoin(input_dtypes).c_str(),
+           loop::StrJoin(output_dtypes).c_str());
     if (!dynamic_output_size.empty()) {
       GE_WARN_ASSERT(node->GetAllOutDataAnchorsSize() == dynamic_output_size[0]);
       GE_WARN_ASSERT(output_dtypes.size() == 1U);

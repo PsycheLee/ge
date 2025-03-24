@@ -18,6 +18,7 @@
 #include "graph/node.h"
 #include "graph/symbolic.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/utils/type_utils.h"
 
 namespace ge {
 namespace loop {
@@ -203,6 +204,10 @@ inline std::string StrJoin(const std::vector<std::string> &vec, const std::strin
 
 inline std::string StrJoin(const std::vector<Expression> &vec, const std::string &sep = ", ") {
   return StrJoin(vec, [](const Expression &s) { return std::string(s.Str().get()); }, sep);
+}
+
+inline std::string StrJoin(const std::vector<ge::DataType> &vec, const std::string &sep = ", ") {
+  return StrJoin(vec, [](const ge::DataType &s) { return TypeUtils::DataTypeToSerialString(s); }, sep);
 }
 
 std::string BufferName(const AnchorPtr &buffer);

@@ -32,9 +32,10 @@ class AutoFuseConfig {
   };
 
   struct LoweringStrategyConfig {
-    int64_t max_fused_loop_ops{64};      // loop融合循环节点的最大loop ops数
-    int64_t max_fused_loop_loads{4};     // loop融合循环节点的最大load数
-    int64_t max_k_for_vectorize_mm{32};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
+    size_t max_fused_loop_ops{64U};      // loop融合循环节点的最大loop ops数
+    size_t max_fused_loop_loads{4U};     // loop融合循环节点的最大load数
+    size_t max_buffer_readers{4U};       // kernel box最大允许的读取node数量，超过该数量则会终止融合
+    size_t max_k_for_vectorize_mm{32U};  // 在n=1时，k小于等于该值，则触发将mm转换为mul+reduce的vector计算
     bool experimental_lowering_reduce = ReadBoolEnv("EXPERIMENTAL_LOWERING_REDUCE", false);
     bool experimental_lowering_concat = ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false);
   };

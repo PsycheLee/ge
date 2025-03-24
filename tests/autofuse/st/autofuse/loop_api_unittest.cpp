@@ -681,4 +681,131 @@ TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[1, 1, 1]\"))\n");
 }
+
+TEST_F(LoopApiUT, StorePackPositiveDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto pack = es::Pack({data0, data1}, 0, 2);
+    pack.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), pack->GetInDataAnchor(1)};
+  auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, 0);
+  EXPECT_TRUE(!kernel_box.IsExternKernel());
+  EXPECT_EQ(kernel_box.Readable(),R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.StoreConcat("Pack_0:0", [tmp0, tmp1], concat_dim=0)
+)");
+}
+
+TEST_F(LoopApiUT, StorePackNegDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto pack = es::Pack({data0, data1}, -2, 2);
+    pack.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), pack->GetInDataAnchor(1)};
+  auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, -2);
+  EXPECT_TRUE(!kernel_box.IsExternKernel());
+  EXPECT_EQ(kernel_box.Readable(),R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.StoreConcat("Pack_0:0", [tmp0, tmp1], concat_dim=0)
+)");
+}
+
+TEST_F(LoopApiUT, StorePackNegDimOverflow) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto pack = es::Pack({data0, data1}, 0, 2);
+    pack.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), pack->GetInDataAnchor(1)};
+  auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, -3);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StorePackPositiveDimOverflow) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto pack = es::Pack({data0, data1}, 0, 2);
+    pack.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), pack->GetInDataAnchor(1)};
+  auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, 2);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StorePackNoSymShape) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto pack = es::Pack({data0, data1}, 0, 2);
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), pack->GetInDataAnchor(1)};
+  auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, 0);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
+
+TEST_F(LoopApiUT, StorePackNullInput) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0"});
+    auto pack = es::Pack({data0, data1}, 0, 2);
+    pack.SetSymbolShape({"2", "s0"});
+    es_graph_->SetOutput(pack, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto pack = cg->FindNode("Pack_0");
+  ASSERT_NE(pack, nullptr);
+  std::vector<ge::InDataAnchorPtr> inputs = {pack->GetInDataAnchor(0), nullptr};
+  auto kernel_box = loop::StorePack(pack->GetOutDataAnchor(0), inputs, 0);
+  EXPECT_TRUE(kernel_box.IsExternKernel());
+}
 }  // namespace ge

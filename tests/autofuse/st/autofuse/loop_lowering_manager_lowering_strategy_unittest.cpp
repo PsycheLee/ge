@@ -138,6 +138,7 @@ class LoopGraphLoweringStrategyUT : public testing::Test {
  public:
  protected:
   void SetUp() override {
+    dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
     es_graph_ = std::unique_ptr<es::Graph>(new es::Graph("graph"));
   }
   void TearDown() override {}
@@ -865,6 +866,63 @@ tmp0 = ge.Data(data0, [])
 tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
 tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsTooManyReaders) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs);
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(abs2, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  config.max_buffer_readers = 1U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp3 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
+[tmp4, tmp5] = ge.NetOutput(NetOutput, [tmp2, tmp3])
+)");
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, NotTriggerRealizeAsUnreachNumReaders) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs2 = es::Abs(abs);
+    abs2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(abs2, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  LoweringConfig config;
+  config.max_buffer_readers = 3U;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp0])
+[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 )");
 }
 
