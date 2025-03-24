@@ -4557,6 +4557,7 @@ void DavinciModel::Run() {
   ErrorManager::GetInstance().SetStage(error_message::kModelExecute, error_message::kModelExecute);
   while (run_flg_) {
     // Model hasn't truly started running before received data
+    const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
     SetRunningFlag(false);
     std::vector<Tensor> outputs;
     std::shared_ptr<InputDataWrapper> data_wrapper;
@@ -4609,8 +4610,7 @@ void DavinciModel::Run() {
     args_manager_.PrintDfxStatistics();
 
     // Model run indeedly start after received data.
-    GE_IF_BOOL_EXEC(gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime),
-                    SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
     GELOGI("Model thread Run begin, model id:%u, data index:%u.", model_id_, current_data.index);
     ret = HandleInputData(current_data);
     if (ret != SUCCESS) {
@@ -4618,11 +4618,8 @@ void DavinciModel::Run() {
       OnComputeDoneWithResultCallback(args, current_data.index, INTERNAL_ERROR, outputs);
       continue;
     }
-    GE_IF_BOOL_EXEC(gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime),
-                    SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
-
-    GE_IF_BOOL_EXEC(gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime),
-                    SetProfileTime(ModelProcStage::MODEL_INFER_START));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_END));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     GE_TIMESTAMP_START(rtModelExecute);
     GELOGI("rtModelExecute start, model id:%u.", model_id_);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
@@ -4668,19 +4665,15 @@ void DavinciModel::Run() {
     GELOGI("rtStreamSynchronizeWithTimeout end, model id:%u, status:%s.", model_id_, model_abort ? "abort" : "normal");
     GE_IF_BOOL_EXEC(is_first_execute_,
                     GE_TIMESTAMP_EVENT_END(rtStreamSynchronizeWithTimeout, "Wait for rtStreamSynchronizeWithTimeout"));
-    GE_IF_BOOL_EXEC(gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime),
-                    SetProfileTime(ModelProcStage::MODEL_INFER_END));
-
-    GE_IF_BOOL_EXEC(gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime),
-                    SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_END));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
     GE_TIMESTAMP_START(ReturnResult);
     if (has_output_node_) {
       AssembleListenerOutput(args, current_data.index, outputs, *data_wrapper->GetOutput());
     }
     GE_IF_BOOL_EXEC(is_first_execute_, GE_TIMESTAMP_EVENT_END(ReturnResult, "CopyDataFromDeviceToHost"));
-    GE_IF_BOOL_EXEC(gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime),
-                    SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_END));
-    SinkTimeProfile(current_data.index, iterator_count_ - 1UL);
+    GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_END));
+    GE_IF_BOOL_EXEC(is_prof_enabled, SinkTimeProfile(current_data.index, iterator_count_ - 1UL));
     OnComputeDoneWithResultCallback(args, current_data.index, SUCCESS, outputs);
     if (!outputs.empty()) {
       (*data_wrapper->GetOutput()).blobs.clear();
@@ -5076,7 +5069,7 @@ uint32_t DavinciModel::GetBlockDim(const rtModelTaskType_t type, const domi::Tas
   bool is_fftsplus_task = false;
   if ((AttrUtils::GetBool(op_desc, kAttrIsFFTSTask, is_fftsplus_task) && is_fftsplus_task &&
        AttrUtils::GetInt(op_desc, kAttrTaskRatio, task_ratio))) {
-    GELOGI("Op %s is mix, kernel type: %d, block dim: %u, task ratio: %u", op_desc->GetName().c_str(),
+    GELOGI("Op %s is fftsplus task, kernel type: %d, block dim: %u, task ratio: %u", op_desc->GetName().c_str(),
            static_cast<uint32_t>(kernel_type), block_dim, task_ratio);
     // 针对mix算子，低16位为主加速器blockdim，高16位为从加速器的ratio值，由工具解析
     block_dim = ((block_dim & 0xFFFFU) | (task_ratio << 16U));
@@ -6688,7 +6681,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   }
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_END));
   // report model time data
-  if (!task_list_.empty()) {
+  if (!task_list_.empty() && is_prof_enabled) {
     SinkTimeProfile(input_data.index, iterator_count_ - 1UL);
   }
   return SUCCESS;

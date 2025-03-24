@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -101,8 +101,6 @@ graphStatus StridedSliceGetInputs(gert::InferSymbolShapeContext *context, Stride
   auto begin_range = tensor_begin->GetSymbolicValue()->size();
   GE_ASSERT_EQ(begin_range, tensor_end->GetSymbolicValue()->size());
   GE_ASSERT_EQ(begin_range, tensor_strides->GetSymbolicValue()->size());
-  // 校验begin不为空且长度不超过input
-  GE_ASSERT_TRUE(begin_range > 0 && begin_range <= proc_context.intput_shape.GetDimNum());
   GE_ASSERT_TRUE(StridedSliceGetValueList(
       *tensor_begin, context->GetInputDesc(kStridedSliceBeginInputIdx)->GetDataType(), proc_context.input_begin_value));
   GE_ASSERT_TRUE(StridedSliceGetValueList(*tensor_end, context->GetInputDesc(kStridedSliceEndInputIdx)->GetDataType(),

@@ -11,12 +11,15 @@ file(GLOB_RECURSE RUNTIME2_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/runtime/v2/*.
 
 set(GERT_INCLUDING_PATH
         ${AIR_CODE_DIR}/base
+        ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${AIR_CODE_DIR}/runtime/v2
         ${AIR_CODE_DIR}/runtime/v2/engine
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/external
         ${AIR_CODE_DIR}/inc/framework
         ${AIR_CODE_DIR}/runtime/v1
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/compiler
         ${CMAKE_BINARY_DIR}
         ${CMAKE_BINARY_DIR}/proto/ge
         ${CMAKE_BINARY_DIR}/proto/ge/proto

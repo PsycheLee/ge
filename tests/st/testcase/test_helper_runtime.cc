@@ -9380,6 +9380,13 @@ TEST_F(STEST_helper_runtime, GrantAndGetUdfAicpuPid) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(STEST_helper_runtime, NotifyUdfContinue) {
+  const auto message_client = MakeShared<ExecutorMessageClient>(0);
+  MockUdfExecutorClient udf_executor_client(0);
+  auto ret = udf_executor_client.NotifyUdfContinue(message_client, 1, 2);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
 TEST_F(STEST_helper_runtime, proxy_udf_proc_status) {
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   MockUdfProxyClient udf_proxy_client(0);

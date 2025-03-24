@@ -49,6 +49,7 @@ ge::graphStatus UpdateInputShapeToOpDesc(KernelContext *context, ge::OpDescPtr &
   // Refreash input shape and format
   for (size_t i = 0U; i < input_shapes_num; ++i) {
     auto input_shape = infer_context->GetInputShape(input_shape_start_pos + i);
+    GE_ASSERT_NOTNULL(input_shape);
     std::vector<int64_t> shape_dims;
     for (size_t j = 0U; j < input_shape->GetDimNum(); ++j) {
       shape_dims.emplace_back(input_shape->GetDim(j));

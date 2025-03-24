@@ -59,6 +59,9 @@
 #include "macro_utils/dt_public_unscope.h"
 #include "common/model/external_allocator_manager.h"
 #include "hybrid/executor/runtime_v2/rt_v2_utils.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "graph/optimize/symbolic/codegen/guard_codegen.h"
+#include "common/env_path.h"
 
 using namespace ge;
 using namespace gert;
@@ -1982,6 +1985,123 @@ TEST_F(StestHybridRt2Executor, Test_multiStream_execute_by_runGraph_with_rtv2) {
     std::vector<GeTensor> outputs;
     ASSERT_EQ(executor.Execute(inputs, outputs), SUCCESS);
     ASSERT_EQ(executor.ExecuteWithStreamAsync(inputs, outputs, stream), SUCCESS);
+    auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
+    ASSERT_EQ(all_rt_streams.size(), 1);
+  }
+  unsetenv("ENABLE_RUNTIME_V2");
+  runtime_stub.Clear();
+}
+
+TEST_F(StestHybridRt2Executor, Test_multiStream_execute_by_runGraph_with_guard) {
+  setenv("ENABLE_RUNTIME_V2", "1", 0);
+  int64_t stream_num = 1;
+  int64_t event_num = 0;
+  auto graph = ShareGraph::MultiStreamTwoNodeGraph(stream_num, event_num);
+  graph->TopologicalSorting();
+  GeShape shape1({2, 1, 2, 3});
+  GeTensor ge_tensor1;
+  ge_tensor1.MutableTensorDesc().MutableOriginShape() = shape1;
+  ge_tensor1.MutableTensorDesc().MutableShape() = shape1;
+
+  GeShape shape2({2, 2, 1, 3});
+  GeTensor ge_tensor2;
+  ge_tensor2.MutableTensorDesc().MutableOriginShape() = shape2;
+  ge_tensor2.MutableTensorDesc().MutableShape() = shape2;
+  ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, {ge_tensor1, ge_tensor2}), SUCCESS);
+
+  SymbolicShapeInference symbolic_shape_inference;
+  ASSERT_EQ(symbolic_shape_inference.Infer(graph), SUCCESS);
+
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  GuardCodegen codegen;
+  ASSERT_EQ(codegen.GuardFuncCodegenAndCompile(graph), SUCCESS);
+  unsetenv("LD_LIBRARY_PATH");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+
+  EXPECT_TRUE(stream_num > 1);
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == "Add" || node->GetType() == "Relu") {
+      MockLessImportantNodeKernel(node);
+    }
+  }
+
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model = builder.AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin"))
+      .AddTaskDef("Relu", AiCoreTaskDefFaker("ReluStubBin"))
+      .SetRootModelStreamNum(stream_num)
+      .SetRootModelEventNum(event_num)
+      .BuildGeRootModel();
+
+  HybridModel hybrid_model(ge_root_model);
+  hybrid_model.root_graph_item_.reset(new GraphItem);
+  hybrid_model.root_graph_ = ge_root_model->GetRootGraph();
+  EXPECT_EQ(hybrid_model.Init(), SUCCESS);
+  EXPECT_TRUE(hybrid_model.execute_by_rt_v2_);
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+  {
+    HybridModelAsyncExecutor executor(&hybrid_model);
+    rtStream_t stream = (void *)0x01;
+    EXPECT_EQ(executor.Init(stream), SUCCESS);
+    EXPECT_NE(executor.executor_, nullptr);
+
+    // guard check success
+    {
+      std::vector<GeTensor> inputs;
+      std::vector<uint8_t> tensor_data;
+      tensor_data.resize(60);
+      GeTensorDescPtr tensor_desc = make_shared<GeTensorDesc>(GeShape({4, 1, 5, 3}));
+      auto ge_tensor = GeTensor(*tensor_desc, tensor_data.data(), sizeof(uint8_t) * tensor_data.size());
+      ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+      GeTensorDescPtr tensor_desc2 = make_shared<GeTensorDesc>(GeShape({4, 5, 1, 3}));
+      auto ge_tensor2 = GeTensor(*tensor_desc2, tensor_data.data(), sizeof(uint8_t) * tensor_data.size());
+      ge_tensor2.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+      inputs.push_back(ge_tensor);
+      inputs.push_back(ge_tensor2);
+      std::vector<GeTensor> outputs;
+      ASSERT_EQ(executor.Execute(inputs, outputs), SUCCESS);
+    }
+    // guard check error
+    {
+      std::vector<GeTensor> inputs;
+      std::vector<uint8_t> tensor_data;
+      tensor_data.resize(60);
+      GeTensorDescPtr tensor_desc = make_shared<GeTensorDesc>(GeShape({1, 5, 12, 1}));
+      auto ge_tensor = GeTensor(*tensor_desc, tensor_data.data(), sizeof(uint8_t) * tensor_data.size());
+      ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+      GeTensorDescPtr tensor_desc2 = make_shared<GeTensorDesc>(GeShape({4, 5, 1, 3}));
+      auto ge_tensor2 = GeTensor(*tensor_desc2, tensor_data.data(), sizeof(uint8_t) * tensor_data.size());
+      ge_tensor2.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+      inputs.push_back(ge_tensor);
+      inputs.push_back(ge_tensor2);
+      std::vector<GeTensor> outputs;
+      ASSERT_EQ(executor.Execute(inputs, outputs), PARAM_INVALID);
+    }
+    // guard check error
+    {
+      std::vector<GeTensor> inputs;
+      std::vector<uint8_t> tensor_data;
+      tensor_data.resize(60);
+      GeTensorDescPtr tensor_desc = make_shared<GeTensorDesc>(GeShape({1, 12, 5, 1}));
+      auto ge_tensor = GeTensor(*tensor_desc, tensor_data.data(), sizeof(uint8_t) * tensor_data.size());
+      ge_tensor.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+      GeTensorDescPtr tensor_desc2 = make_shared<GeTensorDesc>(GeShape({4, 5, 1, 3}));
+      auto ge_tensor2 = GeTensor(*tensor_desc2, tensor_data.data(), sizeof(uint8_t) * tensor_data.size());
+      ge_tensor2.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+      inputs.push_back(ge_tensor);
+      inputs.push_back(ge_tensor2);
+      std::vector<GeTensor> outputs;
+      ASSERT_EQ(executor.Execute(inputs, outputs), PARAM_INVALID);
+    }
     auto all_rt_streams = runtime_stub.GetRtsRuntimeStub().GetAllRtStreams();
     ASSERT_EQ(all_rt_streams.size(), 1);
   }

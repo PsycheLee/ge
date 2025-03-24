@@ -16,6 +16,8 @@
 #include "graph/node.h"
 
 namespace ge {
+const Expression kSymbolZero{Symbol(0)};
+const Expression kSymbolOne{Symbol(1)};
 class SymbolicInfoUtils {
  public:
   static std::string VectorExpressionToStr(const std::vector<ge::Expression> &vec) {

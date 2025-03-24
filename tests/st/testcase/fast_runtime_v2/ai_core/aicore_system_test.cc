@@ -592,5 +592,56 @@ TEST_F(AICoreLoweringST, LaunchAiCore_EmptyTensor) {
 TEST_F(AICoreLoweringST, TestOptAndDynamic) {
   TestNodeWithOptAndDynamic1();
 }
+
+TEST_F(AICoreLoweringST, TestAutofuseNode) {
+  //dlog_setlevel(-1, 0, 1);
+  // 1、构图
+  auto graph = ShareGraph::AutoFuseNodeGraph();
+  graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("AscBackend", false).Build();
+  // 2、设置bin_path
+  auto fused_graph_node = graph->FindNode("fused_graph");
+  std::string cmake_binary_dir = CMAKE_BINARY_DIR;
+  std::string autofuse_stub_so_path = cmake_binary_dir + "/tests/depends/op_stub/libautofuse_stub.so";
+  (void)ge::AttrUtils::SetStr(fused_graph_node->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
+  // 3、设置lowringfunc
+  auto op_desc = fused_graph_node->GetOpDesc();
+  (void)ge::AttrUtils::SetStr(op_desc, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
+  // 3、图执行器
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  bg::ValueHolder::PopGraphFrame();
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "AutofuseSTGraph");
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  auto ess = StartExecutorStatistician(model_executor);
+
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  FakeTensors inputs = FakeTensors({2,3}, 2);
+  FakeTensors outputs = FakeTensors({3,4}, 1);
+  // 4、图执行
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  ess->Clear();
+  ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ess->PrintExecutionSummary();
+
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelWithHandle"), 1);
+
+  Shape expect_out_shape{6, 9, 0};
+  EXPECT_EQ(outputs.GetTensorList()[0]->GetShape().GetStorageShape(), expect_out_shape);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  rtStreamDestroy(stream);
+}
 // todo test launch with flag
 }  // namespace gert

@@ -216,17 +216,11 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForConstantWithRecoverIrAttr) {
   };
   auto graph = ToComputeGraph(g1);
   auto const_node = graph->FindFirstNodeMatchType(ge::CONSTANT);
-  GeShape shape({2, 2, 3, 4});
-  GeTensorDesc desc(shape);
-  desc.SetOriginShape(shape);
-  GeTensor tensor(desc);
-  float data_array[2 * 2 * 3 * 4] = {1.0f};
-  tensor.SetData(reinterpret_cast<uint8_t *>(data_array), sizeof(float) * 48);
-  AttrUtils::SetTensor(const_node->GetOpDesc(), "value", tensor);
-
+  const_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({2, 2, 3, 4}));
+  const_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({2, 2, 3, 4}));
   auto constant_node = graph->FindFirstNodeMatchType(ge::CONSTANTOP);
-  AttrUtils::SetShareTensor(constant_node->GetOpDesc(), "value", tensor);
-
+  constant_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({2, 2, 3, 4}));
+  constant_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({2, 2, 3, 4}));
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
 
@@ -523,6 +517,32 @@ TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_infershape) {
   ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
   ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
   ASSERT_EQ(out_shape.GetDim(4), Symbol("s3"));
+}
+
+TEST_F(SymbolicShapeInferenceST, test_batchmatmulv2_2) {
+  const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0"}).data(), 1), 0);
+
+  const auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data_1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0"}).data(), 1), 0);
+
+  auto bmmv2 = EsBatchMatMulV2(data0, data1, nullptr, nullptr, false, false, 0);
+  ASSERT_EQ(EsSetGraphOutput(bmmv2, 0), 0);
+
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto bmmv2_node = cg->FindFirstNodeMatchType("BatchMatMulV2");
+  ASSERT_NE(bmmv2_node, nullptr);
+  auto op_desc = bmmv2_node->GetOpDesc();
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(out_shape.GetDimNum(), 2);
+  ASSERT_EQ(out_shape.GetDim(0), Symbol(1));
+  ASSERT_EQ(out_shape.GetDim(1), Symbol(1));
 }
 
 TEST_F(SymbolicShapeInferenceST, test_unsupport_subgraph) {

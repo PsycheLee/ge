@@ -311,7 +311,7 @@ void CannProfilerV2::InitNodeContextInfo(const ge::OpDescPtr &op_desc) {
       }
     }
   }
-  GELOGI("[Cann Profiling] Op(%s) prof task type:%u, is_fftsplus_task:%d.", op_desc->GetName().c_str(),
+  GELOGI("[Cann Profiling] Op(%s) prof task type:%u, is fftsplus task:%d.", op_desc->GetName().c_str(),
          prof_extend_infos_[node_id].engine_type, static_cast<int32_t>(is_fftsplus_task));
 }
 

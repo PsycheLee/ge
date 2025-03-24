@@ -28,6 +28,7 @@
 #include "bg_model_desc.h"
 #include "bg_memory.h"
 #include "graph/ge_local_context.h"
+#include "graph/utils/op_type_utils.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
 #include "register/op_impl_registry.h"
 #include "graph/ge_context.h"
@@ -152,6 +153,25 @@ ge::Status CheckArgsInfoFormat(const ArgsInfo::ArgsInfoFormat &args_info_fmt) {
           (args_info_fmt >= ArgsInfo::ArgsInfoFormat::DIRECT_ADDR))
              ? ge::SUCCESS
              : ge::PARAM_INVALID;
+}
+bool NeedSymbolTiling(const ge::NodePtr &node) {
+  return ge::OpTypeUtils::IsAutofuseNode(node->GetOpDesc());
+}
+std::vector<bg::ValueHolderPtr> BuildSymbolTilingInputs(const ge::NodePtr &node,
+                                                        const TilingLowerInput &lower_inputs,
+                                                        const std::vector<bg::ValueHolderPtr> &input_data_shape_holders) {
+  std::vector<bg::ValueHolderPtr> inputs_holders;
+  // input shape data
+  inputs_holders.insert(inputs_holders.end(), input_data_shape_holders.begin(), input_data_shape_holders.end());
+  // tiling function
+  auto tiling_func = lower_inputs.global_data.GetUniqueValueHolder(
+      node->GetName() + "_AutoFuseProcHandle_" + "TilingFunc");
+  GE_ASSERT_NOTNULL(tiling_func);
+  inputs_holders.emplace_back(tiling_func);
+  // launch_arg
+  inputs_holders.emplace_back(lower_inputs.launch_arg);
+
+  return inputs_holders;
 }
 }  // namespace
 ge::Status CheckArgsInfo(const std::vector<ArgsInfo> &args_infos, const ge::NodePtr &compute_node) {
@@ -600,6 +620,13 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
   constexpr auto tiling_output_num = static_cast<size_t>(kernel::TilingExOutputIndex::kNum);
   if ((node == nullptr) || (node->GetOpDescBarePtr() == nullptr)) {
     return {static_cast<size_t>(kernel::TilingExOutputIndex::kNum), nullptr};
+  }
+  // do symbol tiling
+  if (NeedSymbolTiling(node)) {
+    GELOGD("Node %s type %s only support symbol tiling. Try turns to tiling on symbol.",
+           node->GetNamePtr(), node->GetTypePtr());
+    std::vector<bg::ValueHolderPtr> inputs_holders = BuildSymbolTilingInputs(node, lower_inputs, input_shapes);
+    return bg::ValueHolder::CreateDataOutput("SymbolTiling", inputs_holders, tiling_output_num);
   }
   // To compatible with old version tiling_fun, build differnt exe graph for tiling
   if (NeedTilingCompatible(node, lower_inputs.global_data.GetSpaceRegistry(node->GetOpDesc()->GetOppImplVersion()))) {

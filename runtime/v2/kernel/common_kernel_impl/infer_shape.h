@@ -32,6 +32,12 @@ enum class CompatibleInferShapeOrRangeInputIndex {
   kInputNum
 };
 
+enum class SymbolInferShapeInputIndex {
+  kInferFunc,
+  // add new output definitions here
+  kEnd
+};
+
 inline ge::graphStatus TransformOutputShape(const ComputeNodeInfo *compute_node_info,
                                             const CompileTimeTensorDesc *output_td,
                                             StorageShape *storage_shape) {

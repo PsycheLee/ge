@@ -39,6 +39,7 @@
 #include "common/model/ge_model.h"
 #include "engine/aicore/kernel/mixl2_update_kernel.h"  //todo: to be deleted
 #include "engine/aicpu/kernel/ffts_plus/aicpu_update_kernel.h" // todo: to be deleted
+#include "depends/profiler/src/dump_stub.h"
 
 namespace gert {
 namespace {
@@ -554,16 +555,6 @@ TEST_F(ExecutorDumperUT, ExceptionDump_Ok_PrepareExceptionDump) {
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
                                     reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
             ge::GRAPH_SUCCESS);
-
-  // EXPECT_EQ(GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_.size(), 1UL);
-  // auto op_desc_info = GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_.front();
-  // EXPECT_EQ(op_desc_info.input_size[0], 2048 * 4);
-  // EXPECT_EQ(op_desc_info.input_shape[0][0], 2048);
-  // EXPECT_EQ(op_desc_info.input_shape[1][0], 2048);
-  // EXPECT_EQ(op_desc_info.input_addrs[0], mem_block.get());
-  // EXPECT_EQ(op_desc_info.input_addrs[1], mem_block.get());
-  // EXPECT_EQ(op_desc_info.tiling_key, 0);
-  // EXPECT_EQ(op_desc_info.tiling_data, "0x64 0x00 0x00 0x00 0x00 0x00 0x00 0x00 ");
 
   //  check turn off dumper
   ge::diagnoseSwitch::DisableDumper();
@@ -1678,8 +1669,19 @@ TEST_F(ExecutorDumperUT, DataDump_ReloadTask_WhenDavinciModelNotNull) {
 }
 
 TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddrs) {
+  ge::diagnoseSwitch::EnableExceptionDump();
   auto graph = std::make_shared<ge::ComputeGraph>("test");
-  auto op_data = ge::OpDescBuilder("fake", "Fake").AddInput("x_0").AddInput("x_1").AddOutput("y").Build();
+
+  ge::GeShape shape({1, 2, 3});
+  ge::GeTensorDesc tensor_desc(shape);
+  ge::GeTensorDesc tensor_desc_invalid(shape, ge::FORMAT_RESERVED, ge::DT_UNDEFINED);
+  // 2 valid input, 1 invalid input, 1 output
+  auto op_data = ge::OpDescBuilder("fake", "Fake")
+                     .AddInput("x_0", tensor_desc)
+                     .AddInput("x_1", tensor_desc)
+                     .AddInput("x_2", tensor_desc_invalid)
+                     .AddOutput("y", tensor_desc)
+                     .Build();
   auto fake_node = graph->AddNode(op_data);
   auto executor = BuildExecutorFromSingleNodeForDump();
   auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
@@ -1695,15 +1697,22 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
 
   NodeDumpUnit dump_unit{};
   dump_unit.node = fake_node;
-  dump_unit.input_addrs.resize(2, nullptr);
+  dump_unit.input_addrs.resize(3, nullptr);
   Chain chain{};
   chain.Set(nullptr, nullptr);
   dump_unit.input_addrs[0] = &chain;
   dump_unit.output_addrs.resize(1, nullptr);
-  dump_unit.input_shapes.resize(2, nullptr);
+  dump_unit.input_shapes.resize(3, nullptr);
   dump_unit.output_shapes.resize(1, nullptr);
-  EXPECT_EQ(dumper->PrepareExceptionDump("LaunchKernelWithHandle", dump_unit),
-            ge::SUCCESS);
+  ge::DumpStub::GetInstance().ClearOpInfos();
+  EXPECT_EQ(dumper->PrepareExceptionDump("LaunchKernelWithHandle", dump_unit), ge::SUCCESS);
+  const auto &dump_op_infos = ge::DumpStub::GetInstance().GetOpInfos();
+  EXPECT_EQ(dump_op_infos.size(), 1U);
+  EXPECT_EQ(dump_op_infos[0].tensorInfos.size(), 4U);  // 2 input, 1 output, 1 workspace
+  EXPECT_EQ(dump_op_infos[0].tensorInfos[0].argsOffSet, std::numeric_limits<uint32_t>::max());
+  EXPECT_EQ(dump_op_infos[0].tensorInfos[2].argsOffSet, std::numeric_limits<uint32_t>::max());
+  ge::DumpStub::GetInstance().ClearOpInfos();
+
   // all field should be cleared
   EXPECT_EQ(exception_dump_unit.tiling_data.empty(), true);
   EXPECT_EQ(exception_dump_unit.args_before_execute.empty(), true);
@@ -1712,6 +1721,7 @@ TEST_F(ExecutorDumperUT, ExceptionDump_PrepareExceptionDumpSuccess_WithEmptyAddr
   EXPECT_EQ(exception_dump_unit.tiling_key, 0U);
   EXPECT_EQ(exception_dump_unit.args, 0U);
   EXPECT_EQ(exception_dump_unit.args_size, 0U);
+  ge::diagnoseSwitch::DisableDumper();
 }
 
 TEST_F(ExecutorDumperUT, ExceptionDump_FillExtraInfoNoCore_WithEmptyComputeNodeInfo) {

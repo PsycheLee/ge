@@ -237,6 +237,7 @@ TEST_F(AicpuNodeConverterUT, ConvertHostcpuCCNodeWithSmallShape) {
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(add_ret.out_addrs), add_ret.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);
   DumpGraph(execute_graph.get(), "GeneralHostAiCpuExe");
+  ge::MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(AicpuNodeConverterUT, ConvertHostcpuRefNodeWithSmallShape) {
@@ -273,6 +274,7 @@ TEST_F(AicpuNodeConverterUT, ConvertHostcpuRefNodeWithSmallShape) {
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(slice_write_ret.out_addrs), slice_write_ret.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);
   DumpGraph(execute_graph.get(), "GeneralHostCupRefExe");
+  ge::MmpaStub::GetInstance().Reset();
 }
 
 TEST_F(AicpuNodeConverterUT, ConvertAicpuCC3rdNode) {
@@ -376,5 +378,6 @@ TEST_F(AicpuNodeConverterUT, ConvertAicpuHostCpu3rdNode) {
   ASSERT_NE(exe_graph, nullptr);
   auto execute_graph = bg::ValueHolder::PopGraphFrame(ConvertDevMemValueHoldersToValueHolders(non_zero_ret.out_addrs), non_zero_ret.order_holders)->GetExecuteGraph();
   ASSERT_NE(execute_graph, nullptr);
+  ge::MmpaStub::GetInstance().Reset();
 }
 }  // namespace gert

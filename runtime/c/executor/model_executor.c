@@ -33,7 +33,6 @@ static void *ModelGetIoAddr(uint32_t in_nums, uint32_t out_nums,
       output_data->ioa_size = 0;
       return NULL;
     }
-    output_data->io_addr_host = NULL; // dirty ptr for the first time
     output_data->ioa_size = ioa_size + fifo_num;
   }
   if (output_data->io_addr_host == NULL) {

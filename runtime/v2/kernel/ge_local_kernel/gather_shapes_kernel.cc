@@ -69,6 +69,7 @@ std::string PrintContinuousVectorVector(const ContinuousVectorVector *cvv) {
 template<typename T>
 ge::Status SetOutput(const int64_t *const output_data, size_t size, TensorAddress output_addr) {
   auto out_dims = ge::PtrToPtr<void, T>(output_addr);
+  GE_ASSERT_NOTNULL(out_dims);
   for (size_t i = 0U; i < size; ++i) {
     GE_ASSERT_TRUE(ge::IntegerChecker<int32_t>::Compat(output_data[i]));
     out_dims[i] = static_cast<T>(output_data[i]);

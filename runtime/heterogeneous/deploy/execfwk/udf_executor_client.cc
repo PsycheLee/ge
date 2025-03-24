@@ -296,7 +296,20 @@ Status UdfExecutorClient::ForkAndInit(const deployer::ExecutorRequest_BatchLoadM
                     kProcessName.c_str(), io_pid);
   GE_CHK_STATUS_RET(GrantDynamicSchedQueuesForUdf(model_desc, io_pid, process_device_type),
                     "Failed to grant queues for %s[%d].", kProcessName.c_str(), io_pid);
+  if (need_start_aicpu) {
+    GE_CHK_STATUS_RET(NotifyUdfContinue(message_client, child_pid, io_pid),
+                      "Failed to notify udf continue, udf_pid=%d.", child_pid);
+  }
   return SUCCESS;
+}
+
+Status UdfExecutorClient::NotifyUdfContinue(const std::shared_ptr<ExecutorMessageClient> &message_client, pid_t udf_pid,
+                                          pid_t aicpu_pid) {
+  deployer::ExecutorRequest notify_request;
+  notify_request.set_type(deployer::ExecutorRequestType::kNotify);
+  Status ret = message_client->SendRequestWithoutResponse(notify_request);
+  GELOGI("grant aicpu[%d] finished, notify udf continue. udf_pid=%d, ret=%u", aicpu_pid, udf_pid, ret);
+  return ret;
 }
 
 Status UdfExecutorClient::GrantAndGetUdfAicpuPid(int32_t phy_device_id, pid_t udf_pid, pid_t &aicpu_pid) {
