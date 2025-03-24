@@ -77,7 +77,9 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
 
 Status StreamSwitchTaskInfo::Distribute() {
   GELOGI("StreamSwitchTaskInfo Distribute Start.");
-  SetTaskTag(davinci_model_->GetOpByIndex(op_index_)->GetName().c_str());
+  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
+  GE_CHECK_NOTNULL(op_desc, ", stream switch op_index:%u out of range", op_index_);
+  SetTaskTag(op_desc->GetName().c_str());
   const rtError_t rt_ret = rtStreamSwitchEx(input_ptr_, cond_, value_ptr_, true_stream_, stream_, data_type_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtStreamSwitchEx fail, ret:%d", rt_ret);

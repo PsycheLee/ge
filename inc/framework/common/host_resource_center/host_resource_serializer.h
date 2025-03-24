@@ -26,7 +26,7 @@ struct HostResourcePartition {
 
 class HostResourceSerializer {
  public:
-  graphStatus SerializeTilingData(HostResourceCenter &host_resource_center, uint8_t *&data, size_t &len);
+  graphStatus SerializeTilingData(const HostResourceCenter &host_resource_center, uint8_t *&data, size_t &len);
   static graphStatus SerializeTilingData(const HostResourceCenter &host_resource_center,
                                          HostResourcePartition &partition);
   static graphStatus DeSerializeTilingData(const HostResourceCenter &host_resource_center, const uint8_t *const data,

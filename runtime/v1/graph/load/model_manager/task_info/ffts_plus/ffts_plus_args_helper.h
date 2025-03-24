@@ -185,7 +185,7 @@ class FftsPlusArgsHelper {
   OpDescPtr op_desc_;
   // args format res
   std::map<int64_t, ArgsFormatHolder> op_to_format_holder_;
-  CtxInfo ctx_info_;
+  CtxInfo ctx_info_{-1, nullptr};
   // temp solution for dump with args_format
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   // record for exception dump
