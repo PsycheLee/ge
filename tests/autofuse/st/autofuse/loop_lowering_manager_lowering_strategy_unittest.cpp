@@ -438,7 +438,9 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
   ASSERT_NE(exp2, nullptr);
 
   ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_priority", "2");
   ge::AttrUtils::SetStr(exp2->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp2->GetOpDesc(), "_user_stream_priority", "2");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
@@ -449,7 +451,14 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
   auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
   ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
   auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_NE(exp2_asc, nullptr);
+  std::string stream_label;
+  std::string stream_priority;
+  ASSERT_TRUE(AttrUtils::GetStr(exp2_asc->GetOpDesc(), "_user_stream_label", stream_label));
+  ASSERT_TRUE(AttrUtils::GetStr(exp2_asc->GetOpDesc(), "_user_stream_priority", stream_priority));
+  EXPECT_EQ(stream_label, "stream1");
+  EXPECT_EQ(stream_priority, "2");
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
@@ -471,6 +480,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
   ASSERT_NE(exp2, nullptr);
 
   ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_priority", "2");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
@@ -481,7 +491,14 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
   auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
   ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
   auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_NE(exp2_asc, nullptr);
+  std::string stream_label;
+  std::string stream_priority;
+  ASSERT_TRUE(AttrUtils::GetStr(exp2_asc->GetOpDesc(), "_user_stream_label", stream_label));
+  ASSERT_TRUE(AttrUtils::GetStr(exp2_asc->GetOpDesc(), "_user_stream_priority", stream_priority));
+  EXPECT_EQ(stream_label, "stream1");
+  EXPECT_EQ(stream_priority, "2");
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
@@ -503,6 +520,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
   ASSERT_NE(exp2, nullptr);
 
   ge::AttrUtils::SetStr(exp2->GetOpDesc(), "_user_stream_label", "stream1");
+  ge::AttrUtils::SetStr(exp1->GetOpDesc(), "_user_stream_priority", "2");
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
@@ -513,7 +531,14 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
   auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
   ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
   auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_NE(exp2_asc, nullptr);
+  std::string stream_label;
+  std::string stream_priority;
+  ASSERT_TRUE(AttrUtils::GetStr(exp2_asc->GetOpDesc(), "_user_stream_label", stream_label));
+  ASSERT_TRUE(AttrUtils::GetStr(exp2_asc->GetOpDesc(), "_user_stream_priority", stream_priority));
+  EXPECT_EQ(stream_label, "stream1");
+  EXPECT_EQ(stream_priority, "2");
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, FuseCaseStreamLabelLabel1ThenNULLThenLabel2) {

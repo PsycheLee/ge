@@ -79,8 +79,7 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
   }
   for (auto &anchor : kernel_box.TargetBuffer()->GetPeerInDataAnchors()) {
     std::string stream_label;
-    // todo: use metadef defined attr micro
-    if (AttrUtils::GetStr(anchor->GetOwnerNode()->GetOpDesc(), "_user_stream_label", stream_label) &&
+    if (AttrUtils::GetStr(anchor->GetOwnerNode()->GetOpDesc(), public_attr::USER_STREAM_LABEL, stream_label) &&
         !stream_label.empty() && stream_label != kernel_box.StreamLabel()) {
       return "stream label " + kernel_box.StreamLabel() + " != " + stream_label + " of user node " +
              anchor->GetOwnerNode()->GetName();
@@ -279,6 +278,22 @@ void PrintReadableAscGraph(const AscGraph &asc_graph) {
   }
 }
 
+graphStatus AssembleConcreteEdges(loop::KernelBox &kernel_box, AutoFuseAttrs &fuse_attrs,
+                                  const std::vector<const ge::OutDataAnchor *> &origin_inputs) {
+  const auto &concrete_edges = kernel_box.GetConcreteEdges();
+  std::map<const ge::OutDataAnchor *, size_t> input_index;
+  for (size_t i = 0U; i < origin_inputs.size(); ++i) {
+    input_index[origin_inputs[i]] = i;
+  }
+  for (const auto &edge : concrete_edges) {
+    auto iter = input_index.find(edge.first);
+    GE_WARN_ASSERT(iter != input_index.end(), "Edge %s->%s consumed by kernel box %s is not input",
+                   loop::BufferName(edge.first).c_str(), kernel_box.Name().c_str());
+    fuse_attrs.AddConcreteEdges(iter->second, edge.second);
+  }
+  return GRAPH_SUCCESS;
+}
+
 OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs) {
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(anchor);
@@ -299,6 +314,12 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
+  if (!kernel_box.StreamLabel().empty()) {
+    GELOGI("Set stream label %s and priority %s for kernel box %s", kernel_box.StreamLabel().c_str(),
+           kernel_box.StreamPriority().c_str(), kernel_box.Name().c_str());
+    GE_WARN_ASSERT(AttrUtils::SetStr(asc_desc, public_attr::USER_STREAM_LABEL, kernel_box.StreamLabel()));
+    GE_WARN_ASSERT(AttrUtils::SetStr(asc_desc, public_attr::USER_STREAM_PRIORITY, kernel_box.StreamPriority()));
+  }
   auto fuse_attrs = asc_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
   GE_ASSERT_NOTNULL(fuse_attrs);
   GE_ASSERT_NOTNULL(asc_graph->SharedGraph());
@@ -318,17 +339,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GE_ASSERT_GRAPH_SUCCESS(
       loop::GetBufferShape(anchor, sym_attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims()));
 
-  const auto &concrete_edges = kernel_box.GetConcreteEdges();
-  std::map<const ge::OutDataAnchor *, size_t> input_index;
-  for (size_t i = 0U; i < origin_inputs.size(); ++i) {
-    input_index[origin_inputs[i]] = i;
-  }
-  for (const auto &edge : concrete_edges) {
-    auto iter = input_index.find(edge.first);
-    GE_WARN_ASSERT(iter != input_index.end(), "Edge %s->%s consumed by kernel box %s is not input",
-                   loop::BufferName(edge.first).c_str(), kernel_box.Name().c_str());
-    fuse_attrs->AddConcreteEdges(iter->second, edge.second);
-  }
+  GE_WARN_ASSERT_GRAPH_SUCCESS(AssembleConcreteEdges(kernel_box, *fuse_attrs, origin_inputs));
 
   return asc_desc;
 }

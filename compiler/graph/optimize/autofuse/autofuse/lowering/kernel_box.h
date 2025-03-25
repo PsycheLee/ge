@@ -32,6 +32,7 @@ struct ExtraKernelBoxMeta {
   std::set<const ge::OutDataAnchor *> used_ascend_buffers;
   std::set<loop::Edge> concrete_edges;  // edges consumed by this fused kernel
   std::string stream_label;
+  std::string stream_priority;
   static ExtraKernelBoxMeta &Default() {
     static ExtraKernelBoxMeta kDefaultExtra;
     return kDefaultExtra;
@@ -74,8 +75,8 @@ struct KernelBoxMeta {
       const auto node = op->GetAscendIrNode();
       if (node != nullptr && seen_nodes.insert(node).second) {
         if (extra->stream_label.empty()) {
-          // todo: use metadef defined attr micro
-          (void)AttrUtils::GetStr(node->GetOpDesc(), "_user_stream_label", extra->stream_label);
+          (void)AttrUtils::GetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, extra->stream_label);
+          (void)AttrUtils::GetStr(node->GetOpDesc(), public_attr::USER_STREAM_PRIORITY, extra->stream_priority);
         }
         extra->ascend_ir_nodes.push_back(node.get());
       }
@@ -207,6 +208,10 @@ class KernelBox {
     return GetExtraMeta().stream_label;
   }
 
+  std::string StreamPriority() {
+    return GetExtraMeta().stream_priority;
+  }
+
   template <typename T, typename... Args>
   auto Realize(const std::string &graph_name = "graph", Args... rest) -> std::shared_ptr<T> {
     GE_WARN_ASSERT(Var().IsValid());
@@ -227,7 +232,6 @@ class KernelBox {
   const ExtraKernelBoxMeta &GetExtraMeta() {
     if (meta_ == nullptr) {
       return ExtraKernelBoxMeta::Default();
-      ;
     }
     return meta_->Extra();
   }
