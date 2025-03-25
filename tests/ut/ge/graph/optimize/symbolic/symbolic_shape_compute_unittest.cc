@@ -464,7 +464,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForDecomposedGraph) {
 
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  std::vector<std::string> expect_dim = {"s0", "s1", "s2", "s3"};
+  std::vector<std::string> expect_dim = {"s0", "s4", "s2", "s5"};
   const auto result_dim = attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
   ASSERT_EQ(result_dim.size(), expect_dim.size());
   for (size_t i = 0UL; i < result_dim.size(); i++) {

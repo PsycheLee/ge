@@ -45,5 +45,6 @@ IMPL_OP_INFER_SYMBOL_SHAPE(Square).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Erf).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Reciprocal).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(LeakyRelu).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE(Tanh).InferSymbolShape(InferShape4ElementWise);
 } // namespace
 } // namespace ge
