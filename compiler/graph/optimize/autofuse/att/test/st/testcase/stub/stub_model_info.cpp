@@ -1,13 +1,22 @@
 #include <iostream>
 #include "stub/stub_model_info.h"
 namespace att {
-ModelInfo CreateModelInfo()
+ModelInfo CreateModelInfo(const ge::ExprType expr_type)
 {
   ModelInfo model_info;
+  Expr default_expr;
+  bool is_const = true;
+  if (expr_type == ge::ExprType::kExprConstantRation) {
+    default_expr = ge::Symbol(8, "tmp") / ge::Symbol(3, "tmp");
+  } else if (expr_type == ge::ExprType::kExprConstantInteger) {
+    default_expr = ge::Symbol(2, "tmp");
+  } else if (expr_type == ge::ExprType::kExprVariable) {
+    is_const = false;
+  }
   // set m
-  Expr expr_m = CreateExpr("m_size");
-  Expr expr_tilem = CreateExpr("tilem_size");
-  Expr expr_stepm = CreateExpr("stepm_size");
+  Expr expr_m = is_const ? default_expr : CreateExpr("m_size");
+  Expr expr_tilem = is_const ? default_expr : CreateExpr("tilem_size");
+  Expr expr_stepm = is_const ? default_expr : CreateExpr("stepm_size");
   Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);

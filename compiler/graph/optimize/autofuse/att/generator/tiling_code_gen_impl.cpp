@@ -67,6 +67,16 @@ inline const std::string &AddSlogExtend() {
   }
   return kGeLogUtils;
 }
+template <typename T>
+ge::Status IsUpperBoundValid(Expr &min_expr, Expr &max_expr) {
+  T min_value{};
+  T max_value{};
+  (void)min_expr.GetConstValue(min_value);
+  (void)max_expr.GetConstValue(max_value);
+  GE_ASSERT_TRUE(min_value <= max_value, "Args manager process failed, min[%u] can not be less than max[%u].",
+                 min_value, max_value);
+  return ge::SUCCESS;
+}
 
 inline const std::string &GetGeLogDefine(const int64_t log_level) {
   // event log is special, it will be enabled when event enable is true
@@ -714,8 +724,6 @@ Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   std::string set_code;
   std::string param;
-  uint32_t min_value;
-  uint32_t max_value;
   Expr min_expr;
   Expr max_expr;
   for (const auto &arg : args_manager.GetInputVars()) {
@@ -723,13 +731,18 @@ Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
     param += ", tiling_data.get_" + Str(arg) + "()";
   }
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Set input params." + set_code + "\"" + param + ");");
-  for (const auto& arg : args_manager.GetSearchableVars()) {
+  for (const auto &arg : args_manager.GetSearchableVars()) {
     min_expr = args_manager.GetMinValue(arg);
     max_expr = args_manager.GetMaxValue(arg);
-    GE_ASSERT_TRUE(
-        (!min_expr.IsConstExpr() || !max_expr.IsConstExpr()) ||
-            (min_expr.GetConstValue(min_value) && max_expr.GetConstValue(max_value) && (min_value <= max_value)),
-        "Args manager process failed, min[%u] can not be less than max[%u].", min_value, max_value);
+    if (min_expr.IsConstExpr() && max_expr.IsConstExpr()) {
+      if (max_expr.GetExprType() == ge::ExprType::kExprConstantRation) {
+        GE_ASSERT_TRUE(IsUpperBoundValid<double>(min_expr, max_expr));
+      } else {
+        GE_ASSERT_TRUE(IsUpperBoundValid<uint32_t>(min_expr, max_expr));
+      }
+      GELOGD("Check upper bound %s and lower bound %s for %s", min_expr.Str().get(), max_expr.Str().get(),
+             arg.Str().get());
+    }
   }
   return SUCCESS;
 }
@@ -1441,7 +1454,9 @@ Status TilingCodeGenImpl::GenTilingHead(std::map<std::string, std::string> &tili
   tiling_func_.AddLine("using namespace std;");
   GE_ASSERT_SUCCESS(GenCommonFrameWork(), "Generate common framework failed.");
   GE_ASSERT_SUCCESS(GenGetPlatformInfo(), "Generate get platform failed.");
-  tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+  if (config_.gen_tiling_data) {
+    tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+  }
   tiling_res[kTilingFuncIdentify] += tiling_func_.GetOutputStr();
   return SUCCESS;
 }
@@ -1468,7 +1483,9 @@ Status TilingCodeGenImpl::GenTilingTail(std::map<std::string, std::string> &tili
   tiling_data_.Reset();
   GE_ASSERT_SUCCESS(GenScheduleGroupTilingTail(), "Generate tiling data tail inner failed.");
   tiling_func_.AddLine("} // namespace optiling");
-  tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+  if (config_.gen_tiling_data) {
+    tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+  }
   tiling_res[kTilingFuncIdentify] += tiling_func_.GetOutputStr();
   return SUCCESS;
 }
@@ -1516,7 +1533,9 @@ Status TilingCodeGenImpl::GenTiling(std::map<std::string, std::string> &tiling_r
     GE_ASSERT_SUCCESS(GenGetSummary(), "Generate getsummary failed.");
     tiling_func_.AddLine("} // namespace " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix());
   }
-  tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+  if (config_.gen_tiling_data) {
+    tiling_res[config_.tiling_data_type_name] += tiling_data_.GetOutputStr();
+  }
   tiling_res[kTilingFuncIdentify] += tiling_func_.GetOutputStr();
   return SUCCESS;
 }

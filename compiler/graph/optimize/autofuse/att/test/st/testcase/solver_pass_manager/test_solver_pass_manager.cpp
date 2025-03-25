@@ -3,10 +3,7 @@
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/solver_pass_manager.h"
 #include "stub/stub_model_info.h"
-#include <symengine/functions.h>
-#include <symengine/simplify.h>
-#include <symengine/integer.h>
-#include <symengine/real_double.h>
+#include "tiling_code_generator.h"
 using namespace att;
 
 class TestSolverPassManager : public ::testing::Test {
@@ -45,5 +42,38 @@ TEST_F(TestSolverPassManager, case0)
   EXPECT_NE(base_class, "");
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
-  
+}
+
+TEST_F(TestSolverPassManager, NormalStaticUint32Shape) {
+  TilingModelInfo model_infos;
+  ModelInfo modelInfo = CreateModelInfo(ge::ExprType::kExprConstantInteger);
+  model_infos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = false;
+  config.gen_tiling_data = false;
+  att::TilingCodeGenerator generator;
+  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
+  model_infos_new[0][0] = model_infos;
+  std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(generator.GenTilingCode("OpTest", model_infos, config, tiling_res), SUCCESS);
+  ASSERT_EQ(tiling_res.size(), 1);
+}
+
+TEST_F(TestSolverPassManager, NormalStaticRationShape) {
+  TilingModelInfo model_infos;
+  ModelInfo modelInfo = CreateModelInfo(ge::ExprType::kExprConstantRation);
+  model_infos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = false;
+  config.gen_tiling_data = false;
+  TilingCodeGenerator generator;
+  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
+  model_infos_new[0][0] = model_infos;
+  std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(generator.GenTilingCode("OpTest", model_infos, config, tiling_res), SUCCESS);
+  ASSERT_EQ(tiling_res.size(), 1);
 }

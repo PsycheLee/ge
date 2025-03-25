@@ -20,7 +20,11 @@
 #include <gmock/gmock.h>
 #include "tiling_code_generator.h"
 #include "high_perf_tiling_code_gen_impl.h"
+#define private public
+#define protected public
 #include "tiling_code_gen_impl.h"
+#undef private
+#undef protected
 #include "args_manager.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 
@@ -59,123 +63,148 @@ class MockTilingCodeGenerator : public TilingCodeGenerator {
 class GeneratorUT : public testing::Test {};
 
 TEST(GeneratorUT, Normal) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
-  // compile failed, to solve
-  // auto ret = std::system("cp ../test/ut/testcase/tiling_func_main.cpp ./ -f");
-  // EXPECT_EQ(ret, 0);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
+}
 
-  // ret = std::system("g++ tiling_func_main.cpp tiling_func.cpp -o tiling_func_main -g");
-  // EXPECT_EQ(ret, 0);
+TEST(GeneratorUT, NormalStaticUint32Shape) {
+  TilingModelInfo model_infos;
+  ModelInfo modelInfo = CreateModelInfo(1, ge::ExprType::kExprConstantInteger);
+  model_infos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = false;
+  config.gen_tiling_data = false;
+  TilingCodeGenerator generator;
+  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
+  model_infos_new[0][0] = model_infos;
+  std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), SUCCESS);
+  ASSERT_EQ(tiling_res.size(), 1);
+}
 
-  // ret = std::system("./tiling_func_main");
-  // EXPECT_EQ(ret, 0);
+TEST(GeneratorUT, NormalStaticRationShape) {
+  TilingModelInfo model_infos;
+  ModelInfo modelInfo = CreateModelInfo(1, ge::ExprType::kExprConstantRation);
+  model_infos.emplace_back(modelInfo);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::HIGH_PERF;
+  config.gen_extra_infos = false;
+  config.gen_tiling_data = false;
+  TilingCodeGenerator generator;
+  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
+  model_infos_new[0][0] = model_infos;
+  std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), SUCCESS);
+  ASSERT_EQ(tiling_res.size(), 1);
 }
 
 TEST(GeneratorUT, Golden) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::GOLDEN;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenWithTilingCTX) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenAxesReorderTilingCTX) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::AXES_REORDER;
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenWithTilingCTXAlignM) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo(8);
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenTilingSolverSuccess) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenWithTilingCTXSuccess) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.with_tiling_ctx = true;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 TEST(GeneratorUT, GenWithTilingCTXSuccess2) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo = CreateModelInfo();
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   config.with_tiling_ctx = true;
   config.gen_extra_infos = true;
   MockTilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), SUCCESS);
 }
 
 
 TEST(GeneratorUT, InvalidConfig) {
-  TilingModelInfo modelInfos;
+  TilingModelInfo model_infos;
   ModelInfo modelInfo;
-  modelInfos.emplace_back(modelInfo);
+  model_infos.emplace_back(modelInfo);
   TilingCodeGenConfig config;
   config.path = "./";
   config.type = TilingImplType::MAX;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), FAILED);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), FAILED);
 }
 
 TEST(GeneratorUT, TestSymengine) {

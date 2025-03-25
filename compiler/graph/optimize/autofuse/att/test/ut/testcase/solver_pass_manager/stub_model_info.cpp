@@ -1,12 +1,21 @@
 #include "solver_pass_manager/stub_model_info.h"
 namespace att {
-ModelInfo CreateModelInfo(const uint32_t m_align)
+ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
 {
   ModelInfo model_info;
+  Expr default_expr;
+  bool is_const = true;
+  if (expr_type == ge::ExprType::kExprConstantRation) {
+    default_expr = ge::Symbol(8, "tmp") / ge::Symbol(3, "tmp");
+  } else if (expr_type == ge::ExprType::kExprConstantInteger) {
+    default_expr = ge::Symbol(2, "tmp");
+  } else if (expr_type == ge::ExprType::kExprVariable) {
+    is_const = false;
+  }
   // set m
-  Expr expr_m = CreateExpr("m_size");
-  Expr expr_tilem = CreateExpr("tilem_size");
-  Expr expr_stepm = CreateExpr("stepm_size");
+  Expr expr_m = is_const ? default_expr : CreateExpr("m_size");
+  Expr expr_tilem = is_const ? default_expr : CreateExpr("tilem_size");
+  Expr expr_stepm = is_const ? default_expr : CreateExpr("stepm_size");
   Expr expr_basem = CreateExpr("basem_size");
   SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(expr_m);
   SymVarInfoPtr sym_tilem = std::make_shared<SymVarInfo>(expr_tilem);
@@ -83,10 +92,10 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.graph_input_infos.input_atts[1U] = input_tensor;
 
   // set n
-  Expr expr_n = CreateExpr("n_size");
-  Expr expr_tilen = CreateExpr("tilen_size");
-  Expr expr_stepn = CreateExpr("stepn_size");
-  Expr expr_basen = CreateExpr("basen_size");
+  Expr expr_n = is_const ? default_expr : CreateExpr("n_size");
+  Expr expr_tilen = is_const ? default_expr : CreateExpr("tilen_size");
+  Expr expr_stepn = is_const ? default_expr : CreateExpr("stepn_size");
+  Expr expr_basen = is_const ? default_expr : CreateExpr("basen_size");
   SymVarInfoPtr sym_n = std::make_shared<SymVarInfo>(expr_n);
   SymVarInfoPtr sym_tilen = std::make_shared<SymVarInfo>(expr_tilen);
   sym_tilen->align = 16;

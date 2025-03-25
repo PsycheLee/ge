@@ -24,7 +24,7 @@ file(GLOB SOURCES
     testcase/solver_pass/general_solver/*.cpp
     testcase/solver_pass_manager/*.cpp
     testcase/util/*.cpp
-    testcase/att_generator_unittest.cpp
+    testcase/generator/*.cpp
     testcase/gen_model_info/api_perf_register/*.cpp
     testcase/gen_model_info/expr_gen/*.cpp
     testcase/gen_model_info/parser/*.cpp
