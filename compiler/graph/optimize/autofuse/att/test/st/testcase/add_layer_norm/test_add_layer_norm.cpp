@@ -45,11 +45,13 @@ class TestGenAddLayerNormalModelInfo : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   }
 
   void TearDown() override {
     // Code here will be called immediately after each test (right
     // before the destructor).
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
 
@@ -1903,6 +1905,52 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2)
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse");
   EXPECT_EQ(ret, 0);
+}
+
+TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_set_log_debug)
+{
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleGroup schedule_group3;
+  ascir::ScheduleResult schedule_result1;
+  ascir::ScheduleResult schedule_result2;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
+  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
+  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
+  schedule_group1.impl_graphs.emplace_back(graph_normal);
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
+  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
+  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
+  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
+  schedule_group2.impl_graphs.emplace_back(graph_slice);
+  // 1151
+  ascir::AscGraph graph_welford("graph_welford");
+  graph_welford.SetTilingKey(1151u);
+  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
+  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
+  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
+  schedule_group3.impl_graphs.emplace_back(graph_welford);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.schedule_groups.emplace_back(schedule_group3);
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+  std::map<std::string, std::string> options;
+  std::string tiling_func;
+  std::string op_name = "AddLayerNorm";
+  options.emplace(kGenConfigType, "HighPerf");
+  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 
 TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)

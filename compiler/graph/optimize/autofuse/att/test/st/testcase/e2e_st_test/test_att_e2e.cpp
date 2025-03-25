@@ -252,6 +252,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_003) {
 }
 
 TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   auto ret = std::system(GetGenCodeCmd("gelu_v2").c_str());
   EXPECT_EQ(ret, 0);
   ASSERT_TRUE(FileExists(kTilingPath, kTilingDataSuffix));
@@ -293,6 +294,7 @@ TEST_F(TestAttE2e, test_elementwise_gelu_v2_006) {
     EXPECT_TRUE(pair.second <= std::stoi(result[pair.first]));
   }
   ret = std::system(std::string("rm ").append(kGenDataFile).c_str());
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
 
 

@@ -21,12 +21,14 @@ class TestAtt : public ::testing::Test {
   }
   
   void SetUp() override {
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
     model_info_ = CreateModelInfo();
   }
 
   void TearDown() override {
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
- ModelInfo model_info_;
+  ModelInfo model_info_;
 };
 
 TEST_F(TestAtt, test_generator)

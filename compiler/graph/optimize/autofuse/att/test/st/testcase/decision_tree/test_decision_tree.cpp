@@ -51,11 +51,13 @@ class TestDecisionTreeGen : public ::testing::Test {
     // Code here will be called immediately after the constructor (right
     // before each test).
     system("rm -rf tiling_func/");
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   }
 
   void TearDown() override {
     // Code here will be called immediately after each test (right
     // before the destructor).
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
 

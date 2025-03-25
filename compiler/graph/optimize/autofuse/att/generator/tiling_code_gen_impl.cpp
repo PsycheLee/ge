@@ -30,42 +30,65 @@ namespace att {
 namespace {
 constexpr char log_level_str[] = "ASCEND_GLOBAL_LOG_LEVEL";
 constexpr char event_enable_str[] = "ASCEND_GLOBAL_EVENT_ENABLE";
-constexpr int32_t kDlogErrorLevel = 3;
+const std::unordered_map<int32_t, std::string> kGeLogLevelMap = {
+    {DLOG_DEBUG, R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"},
+    {DLOG_INFO, R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))"},
+    {DLOG_WARN, R"( GELOGW("[%s]" fmt, name, ##__VA_ARGS__))"},
+    {DLOG_ERROR, R"( GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))"},
+    {DLOG_EVENT, R"( GEEVENT("[%s]" fmt, name, ##__VA_ARGS__))"},
+};
 inline bool IsEventEnable() {
   char env_path[MMPA_MAX_PATH] = {};
   bool enable = (mmGetEnv(event_enable_str, env_path, MMPA_MAX_PATH) == EN_OK) && (strcmp(env_path, "1") == 0);
   return enable;
 }
-inline bool IsLogLevelEnable() {
+
+inline int32_t GotLogLevel() {
   char env_path[MMPA_MAX_PATH] = {};
-  bool enable_tiling_slog =
-      (mmGetEnv(log_level_str, env_path, MMPA_MAX_PATH) == EN_OK) && (std::atoi(env_path) < kDlogErrorLevel);
-  return enable_tiling_slog;
+  bool has_got = (mmGetEnv(log_level_str, env_path, MMPA_MAX_PATH) == EN_OK);
+  int32_t got_log_level = DLOG_ERROR;
+  if (has_got) {
+    got_log_level = std::atoi(env_path);
+  }
+  return got_log_level;
 }
+
+inline bool IsLogLevelEnable(const int64_t log_level) {
+  return GotLogLevel() <= log_level;
+}
+
 inline const std::string &AddSlogExtend() {
-  const static std::string null_str;
   const static std::string ge_log_utils = {
 #include "ge_log_utils_src.h"
   };
-  if (!IsLogLevelEnable() && !IsEventEnable()) {
+  if (GotLogLevel() == DLOG_NULL) {
+    const static std::string null_str;
     return null_str;
   }
   return ge_log_utils;
 }
 
+inline const std::string &GetGeLogDefine(const int64_t log_level) {
+  // event log is special, it will be enabled when event enable is true
+  const bool is_enable1 = IsEventEnable() && (log_level == DLOG_EVENT);
+  // other log is enabled when log level is enabled and log level is not event
+  const bool is_enable2 = IsLogLevelEnable(log_level) && (log_level != DLOG_EVENT);
+  const auto iter = kGeLogLevelMap.find(log_level);
+  if ((is_enable1 || is_enable2) && (iter != kGeLogLevelMap.cend())) {
+    return iter->second;
+  }
+  const static std::string null_str;
+  return null_str;
+}
+
 void GenLogDefine(ge::CodePrinter &print) {
   const auto &slog_extend = AddSlogExtend();
   const auto &extend_define = slog_extend.empty() ? "\n" : slog_extend + "\n";
-  std::string append_define = (slog_extend.empty() ? "" : R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))");
-  std::string debug_log_define = std::string("#define OP_LOGD(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))");
-  std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : R"( GELOGW("[%s]" fmt, name, ##__VA_ARGS__))");
-  std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(append_define);
-  append_define = (slog_extend.empty() ? "" : R"( GELOGE(-1, "[%s]" fmt, name, ##__VA_ARGS__))");
-  std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(append_define);
-  append_define = (IsEventEnable() ? R"( GEEVENT("[%s]" fmt, name, ##__VA_ARGS__))" : "");
-  std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(append_define);
+  std::string debug_log_define = std::string("#define OP_LOGD(name, fmt, ...)").append(GetGeLogDefine(DLOG_DEBUG));
+  std::string info_log_define = std::string("#define OP_LOGI(name, fmt, ...)").append(GetGeLogDefine(DLOG_INFO));
+  std::string warn_log_define = std::string("#define OP_LOGW(name, fmt, ...)").append(GetGeLogDefine(DLOG_WARN));
+  std::string err_log_define = std::string("#define OP_LOGE(name, fmt, ...)").append(GetGeLogDefine(DLOG_ERROR));
+  std::string event_log_define = std::string("#define OP_EVENT(name, fmt, ...)").append(GetGeLogDefine(DLOG_EVENT));
   print.AddLine(extend_define);
   print.AddLine(debug_log_define);
   print.AddLine(info_log_define);

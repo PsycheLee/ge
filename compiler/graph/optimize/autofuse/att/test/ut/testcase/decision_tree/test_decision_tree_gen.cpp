@@ -43,8 +43,12 @@ class TestDecisionTreeGen : public ::testing::Test {
     setenv("ASCEND_SLOG_PRINT_TO_STDOUT", "0", 1);
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override {}
-  void TearDown() override {}
+  void SetUp() override {
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
+  }
+  void TearDown() override {
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+  }
 };
 
 

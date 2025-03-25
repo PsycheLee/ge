@@ -52,12 +52,14 @@ class TestBaselineOperators : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
+    setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
     system("rm -rf tiling_func/");
   }
 
   void TearDown() override {
     // Code here will be called immediately after each test (right
     // before the destructor).
+    unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
   }
 };
 
