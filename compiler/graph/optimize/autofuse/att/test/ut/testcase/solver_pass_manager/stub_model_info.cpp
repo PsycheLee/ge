@@ -178,10 +178,10 @@ ModelInfo CreateModelInfo(const uint32_t m_align)
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.objects[PipeType::AIC_MTE2] = mte;
   model_info.tiling_case_id = 0;
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepn, expr_basen));
-  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_stepm));
-  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilen - expr_stepn));
+  model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_stepm, expr_basem));
+  model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_stepn, expr_basen));
+  model_info.leq_exprs[kFatherToChildLarger].push_back((expr_tilem - expr_stepm));
+  model_info.leq_exprs[kFatherToChildLarger].push_back((expr_tilen - expr_stepn));
   model_info.container_exprs["Q1"] = (expr_m + expr_n);
   model_info.tensor_exprs["MATMUL_OUTPUT1"] = (expr_m + expr_n);
   model_info.output_size = 1;

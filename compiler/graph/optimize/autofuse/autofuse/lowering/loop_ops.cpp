@@ -121,9 +121,9 @@ graphStatus LoopOp::InferLoadIndex(const Index &index, const LoopOp *start, Loop
   std::vector<std::string> dst_dims;
   for (size_t i = 0U; i < broadcast_.size(); i++) {
     auto kind = broadcast_[i];
-    if (kind == DimKind::kNewAxis) {
+    if (kind == DimKind::NEW_AXIS) {
       dst_dims.push_back("d" + std::to_string(i));
-    } else if (kind == DimKind::kBroadcast) {
+    } else if (kind == DimKind::BROADCAST) {
       src_dims.emplace_back("1");
       dst_dims.push_back("d" + std::to_string(i));
     } else {

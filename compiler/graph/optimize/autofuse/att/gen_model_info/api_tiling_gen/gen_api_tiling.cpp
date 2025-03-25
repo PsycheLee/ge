@@ -400,44 +400,44 @@ public:
   }
 
   void GetTensorShapes() {
-    auto tensor_A_shape = GetNodeInputTensorShape(node_, graph_, "x1");
-    Expr M;
-    Expr Ka;
-    Expr N;
-    Expr Kb;
-    if (tensor_A_shape.size() == 2u) {
+    auto tensor_a_shape = GetNodeInputTensorShape(node_, graph_, "x1");
+    Expr m;
+    Expr ka;
+    Expr n;
+    Expr kb;
+    if (tensor_a_shape.size() == 2u) {
       // [M, K]
       size_t m_dim_idx_in_mm = 0u;
-      size_t Ka_dim_idx_in_mm = 1u;
-      M = tensor_A_shape[m_dim_idx_in_mm];
-      Ka = tensor_A_shape[Ka_dim_idx_in_mm];
-    } else if (tensor_A_shape.size() == 3u) {
+      size_t ka_dim_idx_in_mm = 1u;
+      m = tensor_a_shape[m_dim_idx_in_mm];
+      ka = tensor_a_shape[ka_dim_idx_in_mm];
+    } else if (tensor_a_shape.size() == 3u) {
       // [B, M, K]
       size_t m_dim_idx_in_bmm = 1u;
-      size_t Ka_dim_idx_in_bmm = 2u;
-      M = tensor_A_shape[m_dim_idx_in_bmm];
-      Ka = tensor_A_shape[Ka_dim_idx_in_bmm];
+      size_t ka_dim_idx_in_bmm = 2u;
+      m = tensor_a_shape[m_dim_idx_in_bmm];
+      ka = tensor_a_shape[ka_dim_idx_in_bmm];
     }
-    auto tensor_B_shape = GetNodeInputTensorShape(node_, graph_, "x2");
-    if (tensor_B_shape.size() == 2u) {
+    auto tensor_b_shape = GetNodeInputTensorShape(node_, graph_, "x2");
+    if (tensor_b_shape.size() == 2u) {
       // [M, K]
       size_t kb_dim_idx_in_mm = 0u;
-      size_t N_dim_idx_in_mm = 1u;
-      Kb = tensor_B_shape[kb_dim_idx_in_mm];
-      N = tensor_B_shape[N_dim_idx_in_mm];
-    } else if (tensor_B_shape.size() == 3u) {
+      size_t n_dim_idx_in_mm = 1u;
+      kb = tensor_b_shape[kb_dim_idx_in_mm];
+      n = tensor_b_shape[n_dim_idx_in_mm];
+    } else if (tensor_b_shape.size() == 3u) {
       // [B, M, K]
       size_t kb_dim_idx_in_bmm = 1u;
       size_t n_dim_idx_in_bmm = 2u;
-      Kb = tensor_A_shape[kb_dim_idx_in_bmm];
-      N = tensor_A_shape[n_dim_idx_in_bmm];
+      kb = tensor_a_shape[kb_dim_idx_in_bmm];
+      n = tensor_a_shape[n_dim_idx_in_bmm];
     }
     std::string shape_str;
-    if ((M.IsValid()) && (Ka.IsValid()) && (N.IsValid()) && (Kb.IsValid())) {
-      if (Ka == Kb) {
-        shape_str = GetAxisizeStr(M) + ", " + GetAxisizeStr(N) + ", " + GetAxisizeStr(Ka);
+    if ((m.IsValid()) && (ka.IsValid()) && (n.IsValid()) && (kb.IsValid())) {
+      if (ka == kb) {
+        shape_str = GetAxisizeStr(m) + ", " + GetAxisizeStr(n) + ", " + GetAxisizeStr(ka);
       } else {
-        shape_str = GetAxisizeStr(M) + ", " + GetAxisizeStr(N) + ", " + GetAxisizeStr(Ka) + "," + GetAxisizeStr(Kb);
+        shape_str = GetAxisizeStr(m) + ", " + GetAxisizeStr(n) + ", " + GetAxisizeStr(ka) + "," + GetAxisizeStr(kb);
       }
     } else {
       shape_str = "-1, -1, -1";
@@ -517,11 +517,11 @@ std::string GetSoftmaxTiling(const ge::AscGraph &graph, const ge::AscNodePtr &no
 }  // namespace att
 
 namespace att {
-const std::set<std::string> tiling_ops = {"MatMul", "FlashSoftmax"};
+const std::set<std::string> kTilingOps = {"MatMul", "FlashSoftmax"};
 
 inline bool NeedTiling(const std::string &node_type)
 {
-  return tiling_ops.find(node_type) != tiling_ops.end();
+  return kTilingOps.find(node_type) != kTilingOps.end();
 }
 
 std::string GetApiTilingFunc(const ge::AscGraph &graph, const ge::AscNodePtr &node, const uint32_t model_id = 0u) {

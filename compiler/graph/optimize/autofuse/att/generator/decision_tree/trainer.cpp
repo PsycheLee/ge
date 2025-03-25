@@ -17,7 +17,7 @@
 #include "decision_tree/decision_tree_eval.h"
 #include "cache_gen/cache_gen.h"
 namespace att {
-const std::string dt_header_file = "decision_tree.h";
+const std::string kDtHeaderFile = "decision_tree.h";
 void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &input_shapes,
                                   const std::vector<std::vector<uint64_t>> &output_tilings, uint64_t tiling_case_id,
                                   std::vector<std::string> &dt_strs, std::vector<DecisionTreeRegressor *> &trees) {
@@ -89,7 +89,7 @@ Status DecisionTreeTrainer::DoTraining() {
     }
   }
   GenMainCode();
-  std::ofstream out_file(tiling_func_path_  + op_name_ + "_" + dt_header_file);
+  std::ofstream out_file(tiling_func_path_  + op_name_ + "_" + kDtHeaderFile);
   if (out_file.is_open()) {
     out_file << ss_.str();
     out_file.close();

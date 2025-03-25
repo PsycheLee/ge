@@ -79,10 +79,10 @@ enum class AxisPosition {
 };
 
 enum SocVersion {
-  Ascend910B2 = 0,
-  Ascend910B4,
-  Ascend910D,
-  Unknown = -1
+  ASCEND910B2 = 0,
+  ASCEND910B4,
+  ASCEND910D,
+  UNKNOWN = -1
 };
 
 enum class TilingDataType {

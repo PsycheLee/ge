@@ -21,8 +21,8 @@
 #include "common/checker.h"
 
 namespace att {
-const Expr mte2_pipe_headcost = CreateExpr(1305.67f);
-const Expr mte3_pipe_headcost = CreateExpr(497.36f);
+const Expr kMte2PipeHeadcost = CreateExpr(1305.67f);
+const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
 // axis按原始轴分组
 std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> GetAxisGroup(const std::vector<SubAxis *> &axis_list) {
   std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> axis_group;
@@ -437,11 +437,11 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
   }
   auto iter = pipe_costs.find(PipeType::AIV_MTE2);
   if (iter != pipe_costs.end()) {
-    iter->second = ge::sym::Add(iter->second, mte2_pipe_headcost);
+    iter->second = ge::sym::Add(iter->second, kMte2PipeHeadcost);
   }
   iter = pipe_costs.find(PipeType::AIV_MTE3);
   if (iter != pipe_costs.end()) {
-    iter->second = ge::sym::Add(iter->second, mte3_pipe_headcost);
+    iter->second = ge::sym::Add(iter->second, kMte3PipeHeadcost);
   }
   return SUCCESS;
 }

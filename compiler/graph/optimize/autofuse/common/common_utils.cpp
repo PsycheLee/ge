@@ -81,9 +81,9 @@ std::string SubStringReplace(std::string& ori, const std::string& from, const st
 }
 
 std::string GenValidName(const std::string& t_name) {
-  static const std::vector<std::string> invalid_str = {"/", ".", "+", "-", "*", "%"};
+  static const std::vector<std::string> kInvalidStr = {"/", ".", "+", "-", "*", "%"};
   std::string tensor_val_name = t_name;
-  for (auto str : invalid_str) {
+  for (auto str : kInvalidStr) {
     tensor_val_name = SubStringReplace(tensor_val_name, str, "_");
   }
   if (std::isdigit(tensor_val_name[0]) != 0) {

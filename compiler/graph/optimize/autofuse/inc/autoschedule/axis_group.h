@@ -22,14 +22,14 @@
 
 namespace optimize::autoschedule {
 struct AxisGroup {
-  std::vector<ge::AxisId> x_group_;  // 当为了和elemwise的ygroup分开切分时需要放入x_group,比如transpose前和transpose后
-  std::vector<ge::AxisId> y_group_;  // elemwise轴的分组
-  std::vector<ge::AxisId> r_group_;  // Reduce轴所在分组
-  std::vector<ge::AxisId> n_group_;  // 不可切分轴，或者只能作向量化轴
-  std::vector<size_t> axes_order_;
+  std::vector<ge::AxisId> x_group;  // 当为了和elemwise的ygroup分开切分时需要放入x_group,比如transpose前和transpose后
+  std::vector<ge::AxisId> y_group;  // elemwise轴的分组
+  std::vector<ge::AxisId> r_group;  // Reduce轴所在分组
+  std::vector<ge::AxisId> n_group;  // 不可切分轴，或者只能作向量化轴
+  std::vector<size_t> axes_order;
   bool operator==(const AxisGroup &other) const {
-    return x_group_ == other.x_group_ && y_group_ == other.y_group_ && r_group_ == other.r_group_ &&
-           n_group_ == other.n_group_ && axes_order_ == other.axes_order_;
+    return x_group == other.x_group && y_group == other.y_group && r_group == other.r_group &&
+           n_group == other.n_group && axes_order == other.axes_order;
   }
 
   std::string ToString() const;

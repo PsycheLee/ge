@@ -28,14 +28,14 @@ enum class TilingImplType {
     UNKNOWN,
 };
 enum class TilingScenarioType : int32_t {
-  kAttTools,
-  kCannAutoFused,
-  kScenarioInvalid,
+  ATT_TOOLS,
+  CANN_AUTOFUSED,
+  SCENARIO_INVALID,
 };
 
 struct TilingCodeGenConfig {
     TilingImplType type;
-    SocVersion soc_version{SocVersion::Ascend910B2};
+    SocVersion soc_version{SocVersion::ASCEND910B2};
     std::string path;
     std::string op_name;
     std::string tiling_data_type_name{"TilingData"};
@@ -46,7 +46,7 @@ struct TilingCodeGenConfig {
     bool training_phase{false};
     bool debug_mode{false};
     bool high_precision{false};
-    TilingScenarioType scenario_type{TilingScenarioType::kScenarioInvalid};
+    TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};
     std::string Debug() const {
       std::stringstream ss;
       ss << "TilingCodeGenConfig[type(" << static_cast<int32_t>(type) << ")"

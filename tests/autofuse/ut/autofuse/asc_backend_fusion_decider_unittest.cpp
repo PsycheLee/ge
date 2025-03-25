@@ -17,7 +17,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "ascir_ops.h"
 #include "utils/autofuse_attrs.h"
-#include "attribute_group/attr_group_symbolic_desc.h"
+#include "attribute_group/attr_groupsymbolic_desc.h"
 #include "can_fuse/fusion_strategy_solver.h"
 #include "utils/auto_fuse_config.h"
 #include "post_process/asc_backend_post_processor.h"
@@ -1926,24 +1926,24 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
   auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
   ASSERT_NE(attr1, nullptr);
   optimize::autoschedule::AxisGroup axes_group;
-  GetInterAttrs(attr1).axis_group.y_group_ = {0};
-  GetInterAttrs(attr1).axis_group.x_group_ = {1};
+  GetInterAttrs(attr1).axis_group.y_group = {0};
+  GetInterAttrs(attr1).axis_group.x_group = {1};
   AxisPairSet axis_map = {{0, 1}};
   ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
 
-  GetInterAttrs(attr1).axis_group.x_group_ = {1};
+  GetInterAttrs(attr1).axis_group.x_group = {1};
   ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
 
-  GetInterAttrs(attr1).axis_group.x_group_ = {0};
-  GetInterAttrs(attr1).axis_group.y_group_ = {1};
+  GetInterAttrs(attr1).axis_group.x_group = {0};
+  GetInterAttrs(attr1).axis_group.y_group = {1};
   ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
 
-  GetInterAttrs(attr1).axis_group.y_group_ = {0};
-  GetInterAttrs(attr1).axis_group.r_group_ = {1};
+  GetInterAttrs(attr1).axis_group.y_group = {0};
+  GetInterAttrs(attr1).axis_group.r_group = {1};
   ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
 
-  GetInterAttrs(attr1).axis_group.r_group_ = {0};
-  GetInterAttrs(attr1).axis_group.n_group_ = {1};
+  GetInterAttrs(attr1).axis_group.r_group = {0};
+  GetInterAttrs(attr1).axis_group.n_group = {1};
   ASSERT_NE(BackendUtils::GetAscGraphAxisGroup(add1, axes_group, axis_map), SUCCESS);
 
   compute_graph = BuildGraph3();
@@ -1962,16 +1962,16 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
   ASSERT_NE(BackendUtils::ConvertAxis({{1, 0}}, base_line_axis, true), SUCCESS);
 
   optimize::autoschedule::AxisGroup group1;
-  group1.y_group_ = {1, 2, 3};
+  group1.y_group = {1, 2, 3};
   optimize::autoschedule::AxisGroup group2;
-  group2.y_group_ = {1, 2, 3, 4};
+  group2.y_group = {1, 2, 3, 4};
   optimize::autoschedule::AxisGroup merged_axes_group;
   EXPECT_TRUE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
-  group1.y_group_ = {1, 2, 3, 4};
-  group2.y_group_ = {1, 2, 3};
+  group1.y_group = {1, 2, 3, 4};
+  group2.y_group = {1, 2, 3};
   EXPECT_TRUE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
-  group1.y_group_ = {2, 1, 3, 4};
-  group2.y_group_ = {1, 2, 3, 5};
+  group1.y_group = {2, 1, 3, 4};
+  group2.y_group = {1, 2, 3, 5};
   EXPECT_FALSE(BackendUtils::IsCanMergeAxisGroup(group1, group2, merged_axes_group));
 
   AscBackendPostProcessor post_processor;
@@ -1981,24 +1981,24 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroup
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_GetAscGraphAxisGroupOrder_Ok) {
   optimize::autoschedule::AxisGroup group1;
   optimize::autoschedule::AxisGroup group2;
-  group1.axes_order_ = {1, 2, 3};
-  group2.axes_order_ = {1, 2, 3, 4};
+  group1.axes_order = {1, 2, 3};
+  group2.axes_order = {1, 2, 3, 4};
   BackendUtils::MergeAxesOrder(group1, group2);
-  EXPECT_TRUE(group1.axes_order_.size() == 4);
-  EXPECT_TRUE(group1.axes_order_.at(3) == 4);
+  EXPECT_TRUE(group1.axes_order.size() == 4);
+  EXPECT_TRUE(group1.axes_order.at(3) == 4);
 
-  group1.axes_order_ = {1, 2, 3, 4};
-  group2.axes_order_ = {1, 2, 3};
+  group1.axes_order = {1, 2, 3, 4};
+  group2.axes_order = {1, 2, 3};
   BackendUtils::MergeAxesOrder(group1, group2);
-  EXPECT_TRUE(group2.axes_order_.size() == 4);
-  EXPECT_TRUE(group2.axes_order_.at(3) == 4);
+  EXPECT_TRUE(group2.axes_order.size() == 4);
+  EXPECT_TRUE(group2.axes_order.at(3) == 4);
 
-  group1.axes_order_ = {1, 2, 3, 4};
-  group2.axes_order_ = {2, 3, 4, 5};
+  group1.axes_order = {1, 2, 3, 4};
+  group2.axes_order = {2, 3, 4, 5};
   BackendUtils::MergeAxesOrder(group1, group2);
-  EXPECT_TRUE(group1.axes_order_.size() == 4);
-  EXPECT_TRUE(group1.axes_order_.at(3) == 4);
-  EXPECT_TRUE(group2.axes_order_.at(3) == 5);
+  EXPECT_TRUE(group1.axes_order.size() == 4);
+  EXPECT_TRUE(group1.axes_order.at(3) == 4);
+  EXPECT_TRUE(group2.axes_order.at(3) == 5);
 }
 
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CheckAxisSubsetRelation_Ok) {

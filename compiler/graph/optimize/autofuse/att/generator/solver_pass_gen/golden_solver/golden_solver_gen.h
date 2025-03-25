@@ -28,8 +28,8 @@ namespace att
 class GoldenSolverGen : public GeneralSolverGen
 {
  public:
-  explicit GoldenSolverGen(const std::string &tiling_caseId, const std::string &type_name, bool open_dt = false, bool training = false)
-      : GeneralSolverGen(tiling_caseId, type_name, open_dt, training) {}
+  explicit GoldenSolverGen(const std::string &tiling_case_id, const std::string &type_name, bool open_dt = false, bool training = false)
+      : GeneralSolverGen(tiling_case_id, type_name, open_dt, training) {}
   ~GoldenSolverGen() = default;
   void ForceSearchCodeGen();
   bool RunSolver(bool is_dt = false) override;

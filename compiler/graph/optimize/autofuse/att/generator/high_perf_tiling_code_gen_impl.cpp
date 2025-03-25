@@ -131,8 +131,8 @@ Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
   }
   for (auto scope : hardware_cons) {
     std::string scope_name = BaseTypeUtils::DumpHardware(scope.first);
-    auto soc_iter = hardware_default_size_map.find(config_.soc_version);
-    if (soc_iter == hardware_default_size_map.end()) {
+    auto soc_iter = kHardwareDefaultSizeMap.find(config_.soc_version);
+    if (soc_iter == kHardwareDefaultSizeMap.end()) {
       return FAILED;
     }
     auto iter = soc_iter->second.find(scope_name);
@@ -150,8 +150,8 @@ Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
 Status HighPerfTilingCodeGenImpl::GenGetDtTiling() {
   tiling_func_.AddLine("extern \"C\" bool GetTiling(std::vector<uint64_t> input_features, "
                 "std::vector<uint64_t> &output_tilings, uint64_t tiling_case_id) {");
-  auto soc_iter = hardware_default_size_map.find(config_.soc_version);
-  if (soc_iter == hardware_default_size_map.end()) {
+  auto soc_iter = kHardwareDefaultSizeMap.find(config_.soc_version);
+  if (soc_iter == kHardwareDefaultSizeMap.end()) {
     return FAILED;
   }
   auto iter = soc_iter->second.find("block_dim");
@@ -170,7 +170,7 @@ Status HighPerfTilingCodeGenImpl::ObtainInnerParams(std::map<std::string, std::s
   std::string obj_name;
   for (const auto &model_info : tiling_model_info_) {
     obj_name = model_info.schedule_group_ident.GetItemPrefix();
-    namespace_map[model_info.schedule_group_ident.impl_graph_id_][model_info.schedule_group_ident.group_id_]
+    namespace_map[model_info.schedule_group_ident.impl_graph_id][model_info.schedule_group_ident.group_id]
       = std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
     ArgsManager args_manager(model_info);
     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");

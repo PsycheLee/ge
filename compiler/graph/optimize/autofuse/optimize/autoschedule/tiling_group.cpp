@@ -33,13 +33,13 @@ void PrintGroup(std::stringstream &ss, const std::string &name, const std::vecto
 
 std::string AxisGroup::ToString() const {
   std::stringstream ss;
-  PrintGroup(ss, "XGroup:", x_group_);
-  PrintGroup(ss, "YGroup:", y_group_);
-  PrintGroup(ss, "RGroup:", r_group_);
-  PrintGroup(ss, "NGroup:", n_group_);
+  PrintGroup(ss, "XGroup:", x_group);
+  PrintGroup(ss, "YGroup:", y_group);
+  PrintGroup(ss, "RGroup:", r_group);
+  PrintGroup(ss, "NGroup:", n_group);
 
   ss << "Order:[";
-  for (auto &axis : axes_order_) {
+  for (auto &axis : axes_order) {
     ss << axis << ",";
   }
   ss << "]";
@@ -95,17 +95,17 @@ static bool CheckYAndYR(const std::vector<ascir::AxisId> &cur_y_group, const std
 }
 
 static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
-  if (lhs_group.y_group_.size() != rhs_group.y_group_.size()) {
+  if (lhs_group.y_group.size() != rhs_group.y_group.size()) {
     return false;
   }
   if (is_disorder_mode) {
-    std::set<int64_t> lhs(lhs_group.y_group_.begin(), lhs_group.y_group_.end());
-    std::set<int64_t> rhs(rhs_group.y_group_.begin(), rhs_group.y_group_.end());
+    std::set<int64_t> lhs(lhs_group.y_group.begin(), lhs_group.y_group.end());
+    std::set<int64_t> rhs(rhs_group.y_group.begin(), rhs_group.y_group.end());
     return lhs == rhs;
   }
 
-  for (size_t i = 0UL; i < lhs_group.y_group_.size(); i++) {
-    if (lhs_group.y_group_[i] != rhs_group.y_group_[i]) {
+  for (size_t i = 0UL; i < lhs_group.y_group.size(); i++) {
+    if (lhs_group.y_group[i] != rhs_group.y_group[i]) {
       return false;
     }
   }
@@ -113,7 +113,7 @@ static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
 }
 
 static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
-  if (!CheckYAndYR(lhs_group.y_group_, rhs_group.y_group_, rhs_group.r_group_, rhs_group.axes_order_,
+  if (!CheckYAndYR(lhs_group.y_group, rhs_group.y_group, rhs_group.r_group, rhs_group.axes_order,
                    is_disorder_mode)) {
     return false;
   }
@@ -122,17 +122,17 @@ static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool i
 }
 
 static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
-  return CheckYAndYR(rhs_group.y_group_, lhs_group.y_group_, lhs_group.r_group_, lhs_group.axes_order_,
+  return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order,
                      is_disorder_mode);
 }
 
 static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
   // y0 == y1, r0 == r1，可以做融合
   if (is_disorder_mode) {
-    std::set<int64_t> l_y(lhs_group.y_group_.begin(), lhs_group.y_group_.end());
-    std::set<int64_t> r_y(rhs_group.y_group_.begin(), rhs_group.y_group_.end());
-    std::set<int64_t> l_r(lhs_group.r_group_.begin(), lhs_group.r_group_.end());
-    std::set<int64_t> r_r(rhs_group.r_group_.begin(), rhs_group.r_group_.end());
+    std::set<int64_t> l_y(lhs_group.y_group.begin(), lhs_group.y_group.end());
+    std::set<int64_t> r_y(rhs_group.y_group.begin(), rhs_group.y_group.end());
+    std::set<int64_t> l_r(lhs_group.r_group.begin(), lhs_group.r_group.end());
+    std::set<int64_t> r_r(rhs_group.r_group.begin(), rhs_group.r_group.end());
     return (l_y == r_y) && (l_r == r_r);
   }
   return (lhs_group == rhs_group);
@@ -140,13 +140,13 @@ static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool 
 
 GroupType TilingGroup::GetGroupType(const AxisGroup &axes_group) {
   GroupType type = GroupType::GROUP_INVALID;
-  if (!axes_group.x_group_.empty()) {
+  if (!axes_group.x_group.empty()) {
     type = static_cast<GroupType>(type | GroupType::GROUP_X);
   }
-  if (!axes_group.y_group_.empty()) {
+  if (!axes_group.y_group.empty()) {
     type = static_cast<GroupType>(type | GroupType::GROUP_Y);
   }
-  if (!axes_group.r_group_.empty()) {
+  if (!axes_group.r_group.empty()) {
     type = static_cast<GroupType>(type | GroupType::GROUP_R);
   }
   return type;
@@ -156,47 +156,47 @@ static void RemoveNGroupAxisInXYRGroup(const std::set<ge::AxisId> &n_groups, Axi
   if (n_groups.empty()) {
     return;
   }
-  single_node_axes_group.n_group_.assign(n_groups.begin(), n_groups.end());
+  single_node_axes_group.n_group.assign(n_groups.begin(), n_groups.end());
   std::vector<size_t> new_axes_order;
   size_t idx = 0UL;
-  for (auto iter = single_node_axes_group.x_group_.begin(); iter != single_node_axes_group.x_group_.end();) {
+  for (auto iter = single_node_axes_group.x_group.begin(); iter != single_node_axes_group.x_group.end();) {
     if (n_groups.count(*iter) > 0UL) {
-      iter = single_node_axes_group.x_group_.erase(iter);
+      iter = single_node_axes_group.x_group.erase(iter);
     } else {
       ++iter;
-      new_axes_order.push_back(single_node_axes_group.axes_order_[idx]);
+      new_axes_order.push_back(single_node_axes_group.axes_order[idx]);
     }
     ++idx;
   }
 
-  for (auto iter = single_node_axes_group.y_group_.begin(); iter != single_node_axes_group.y_group_.end();) {
+  for (auto iter = single_node_axes_group.y_group.begin(); iter != single_node_axes_group.y_group.end();) {
     if (n_groups.count(*iter) > 0UL) {
-      iter = single_node_axes_group.y_group_.erase(iter);
+      iter = single_node_axes_group.y_group.erase(iter);
     } else {
       ++iter;
-      new_axes_order.push_back(single_node_axes_group.axes_order_[idx]);
+      new_axes_order.push_back(single_node_axes_group.axes_order[idx]);
     }
     ++idx;
   }
 
-  for (auto iter = single_node_axes_group.r_group_.begin(); iter != single_node_axes_group.r_group_.end();) {
+  for (auto iter = single_node_axes_group.r_group.begin(); iter != single_node_axes_group.r_group.end();) {
     if (n_groups.count(*iter) > 0UL) {
-      iter = single_node_axes_group.r_group_.erase(iter);
+      iter = single_node_axes_group.r_group.erase(iter);
     } else {
       ++iter;
-      new_axes_order.push_back(single_node_axes_group.axes_order_[idx]);
+      new_axes_order.push_back(single_node_axes_group.axes_order[idx]);
     }
     ++idx;
   }
 
-  single_node_axes_group.axes_order_ = new_axes_order;
+  single_node_axes_group.axes_order = new_axes_order;
 }
 
 static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
-  std::set<ge::AxisId> n_group_set(lhs_group.n_group_.begin(), lhs_group.n_group_.end());
-  n_group_set.insert(rhs_group.n_group_.begin(), rhs_group.n_group_.end());
-  RemoveNGroupAxisInXYRGroup(n_group_set, lhs_group);
-  RemoveNGroupAxisInXYRGroup(n_group_set, rhs_group);
+  std::set<ge::AxisId> n_groupset(lhs_group.n_group.begin(), lhs_group.n_group.end());
+  n_groupset.insert(rhs_group.n_group.begin(), rhs_group.n_group.end());
+  RemoveNGroupAxisInXYRGroup(n_groupset, lhs_group);
+  RemoveNGroupAxisInXYRGroup(n_groupset, rhs_group);
 }
 
 // 在此之前不应该做任何的合轴，否则很难推断出轴关系
@@ -246,17 +246,17 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
 
 Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
-  std::set<ge::AxisId> n_group_set;
+  std::set<ge::AxisId> n_groupset;
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
     AxisGroup single_node_axes_group;
     GE_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group));
-    n_group_set.insert(single_node_axes_group.n_group_.begin(), single_node_axes_group.n_group_.end());
+    n_groupset.insert(single_node_axes_group.n_group.begin(), single_node_axes_group.n_group.end());
     node_name_to_tiling_group.emplace_back(node->GetName(), single_node_axes_group);
   }
-  tiling_group.n_group_.assign(n_group_set.begin(), n_group_set.end());
+  tiling_group.n_group.assign(n_groupset.begin(), n_groupset.end());
 
   // merge xyr groups.
   for (auto &iter : node_name_to_tiling_group) {
@@ -269,10 +269,10 @@ Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup
 }
 
 Status TilingGroup::GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
-  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group_));
-  axes_group.axes_order_.reserve(axes_group.y_group_.size());
-  for (size_t i = 0UL; i < axes_group.y_group_.size(); ++i) {
-    axes_group.axes_order_.push_back(i);
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group));
+  axes_group.axes_order.reserve(axes_group.y_group.size());
+  for (size_t i = 0UL; i < axes_group.y_group.size(); ++i) {
+    axes_group.axes_order.push_back(i);
   }
   return ge::SUCCESS;
 }
@@ -295,13 +295,13 @@ Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
     }
   }
   GE_ASSERT_TRUE((reduce_dim < axes.size()), "reduce dim is unsupported for ub_reduce.");
-  axes_group.axes_order_.reserve(axes.size());
+  axes_group.axes_order.reserve(axes.size());
   for (size_t i = 0UL; i < axes.size(); ++i) {
     if (i < reduce_dim) {
-      axes_group.y_group_.push_back(axes[i]);
-      axes_group.axes_order_.push_back(i);
+      axes_group.y_group.push_back(axes[i]);
+      axes_group.axes_order.push_back(i);
     } else {
-      axes_group.n_group_.push_back(axes[i]);
+      axes_group.n_group.push_back(axes[i]);
     }
   }
   return ge::SUCCESS;
@@ -327,44 +327,44 @@ Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   }
   // 首轴concat在schedule前会被替换成store，因此canfuse会按照elewise生成AxisGroup
   if (concat_dim == 0U || pre_size == (ge::ops::One)) {
-    GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group_));
-    axes_group.axes_order_.reserve(axes_group.y_group_.size());
-    for (size_t i = 0UL; i < axes_group.y_group_.size(); ++i) {
-      axes_group.axes_order_.push_back(i);
+    GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group));
+    axes_group.axes_order.reserve(axes_group.y_group.size());
+    for (size_t i = 0UL; i < axes_group.y_group.size(); ++i) {
+      axes_group.axes_order.push_back(i);
     }
     return ge::SUCCESS;
   }
 
-  axes_group.axes_order_.reserve(axes.size());
+  axes_group.axes_order.reserve(axes.size());
   for (size_t i = 0UL; i < axes.size(); ++i) {
     if (i < concat_dim) {
-      axes_group.y_group_.push_back(axes[i]);
-      axes_group.axes_order_.push_back(i);
+      axes_group.y_group.push_back(axes[i]);
+      axes_group.axes_order.push_back(i);
     } else {
-      axes_group.n_group_.push_back(axes[i]);
+      axes_group.n_group.push_back(axes[i]);
     }
   }
   // 由于concat的输入和输出大小不同，codegen需要输入输出在concat_dim上用不同符号来表达
   // 因此需要同时将输入和输出的concat_dim的axis_id加到中ngroup中
   for (auto &input_view : node.inputs()) {
     if (input_view->attr.axis.size() > concat_dim) {
-      axes_group.n_group_.push_back(input_view->attr.axis[concat_dim]);
+      axes_group.n_group.push_back(input_view->attr.axis[concat_dim]);
     }
   }
   return ge::SUCCESS;
 }
 
 void TilingGroup::NormGroup(AxisGroup &group) {
-  if (group.x_group_.empty()) {
-    group.x_group_.push_back(kDefaultGroup);
+  if (group.x_group.empty()) {
+    group.x_group.push_back(kDefaultGroup);
   }
-  if (group.r_group_.empty()) {
-    group.r_group_.push_back(kDefaultGroup);
+  if (group.r_group.empty()) {
+    group.r_group.push_back(kDefaultGroup);
   }
 }
 
 bool TilingGroup::IsXYREmptyGroup(const AxisGroup &axis_group) {
-  return axis_group.x_group_.empty() && axis_group.y_group_.empty() && axis_group.r_group_.empty();
+  return axis_group.x_group.empty() && axis_group.y_group.empty() && axis_group.r_group.empty();
 }
 
 // tiling group的生成应该考虑api的能力，特别是当api有明确的轴不可切时，应当放入Ngroup

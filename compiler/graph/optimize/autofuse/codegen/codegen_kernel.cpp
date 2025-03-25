@@ -193,15 +193,15 @@ Status Tensor::SetGlobalBuffer(GM_ADDR global, const std::string &offset, std::s
 }
 
 Status codegen::PositionValue(ascir::Position position, std::string &result) {
-  static std::unordered_map<size_t, std::string> positionValues = {
+  static std::unordered_map<size_t, std::string> position_values = {
     {static_cast<size_t>(ge::Position::kPositionGM), "TPosition::GM"},
     {static_cast<size_t>(ge::Position::kPositionVecIn), "TPosition::VECIN"},
     {static_cast<size_t>(ge::Position::kPositionVecCalc), "TPosition::VECCALC"},
     {static_cast<size_t>(ge::Position::kPositionVecOut), "TPosition::VECOUT"}
   };
 
-  auto it = positionValues.find(static_cast<size_t>(position));
-  if (it == positionValues.end()) {
+  auto it = position_values.find(static_cast<size_t>(position));
+  if (it == position_values.end()) {
     GELOGE(ge::FAILED, "Codegen position value[%d] invalid", static_cast<int32_t>(position));
     return ge::FAILED;
   }
@@ -554,7 +554,7 @@ const Axis &Tiler::GetAxis(const ascir::AxisId id) const {
   return iter->second;
 }
 
-Axis &Tiler::_GetAxis(const ascir::AxisId id) {
+Axis &Tiler::GetAxis(const ascir::AxisId id) {
   auto iter = this->axis.find(id);
   if (iter == this->axis.end()) {
     GELOGE(ge::FAILED, "Codegen axis[%ld] not found", id);
@@ -1330,7 +1330,7 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   // 浮点转整形：CAST_TRUNC
   // 整形转整形：CAST_NONE
   // 整形转浮点：CAST_NONE
-  static std::map<std::pair<std::string, std::string>, std::string> conversionMap = {
+  static std::map<std::pair<std::string, std::string>, std::string> conversion_map = {
     {std::make_pair("float", "half"), "RoundMode::CAST_RINT"},      // 浮点高转低
     {std::make_pair("float", "int64_t"), "RoundMode::CAST_TRUNC"},
     {std::make_pair("float", "int32_t"), "RoundMode::CAST_TRUNC"},
@@ -1353,8 +1353,8 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
   GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, y_dtype), "get name of dtype:%d failed", static_cast<int32_t>(y.dtype));
   auto key = std::make_pair(x_dtype, y_dtype);
-  auto it = conversionMap.find(key);
-  std::string round_mode = (it != conversionMap.end()) ? it->second : "RoundMode::CAST_NONE";
+  auto it = conversion_map.find(key);
+  std::string round_mode = (it != conversion_map.end()) ? it->second : "RoundMode::CAST_NONE";
   GELOGI("cast s_dtype:%d, y.dtype:%d, mode:%s",
       static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype), round_mode.c_str());
 
@@ -1449,10 +1449,10 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
     const auto& x1 = inputs[x1_idx].get();
     const auto& x2 = inputs[x2_idx].get();
 
-    bool isScalar = (x2.is_constant);
+    bool is_scalar = (x2.is_constant);
     const auto& y = outputs[0].get();
     stringstream ss;
-    if (isScalar) {
+    if (is_scalar) {
       std::string dtype_name;
       GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(x1.dtype));
@@ -3180,11 +3180,11 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name) {
   ss << "using namespace AscendC;" << std::endl;
   ss << std::endl;
 
-  const static string ascendc_api_extend = {
+  const static string kAscendcApiExtend = {
     #include "ascendc_api_extend_text.h"
   };
 
-  ss << ascendc_api_extend << std::endl;
+  ss << kAscendcApiExtend << std::endl;
 
   return ss.str();
 }

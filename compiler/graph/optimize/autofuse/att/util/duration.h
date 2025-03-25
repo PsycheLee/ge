@@ -163,7 +163,7 @@ enum class TilingFuncDurationType {
   TILING_FUNC_DURATION_MAX,
 };
 
-extern DurationDef g_TilingFuncDurationDef[static_cast<uint32_t>(
+extern DurationDef g_tiling_func_duration_def[static_cast<uint32_t>(
   TilingFuncDurationType::TILING_FUNC_DURATION_MAX)];
 
 std::string DurationGenCommonCode();

@@ -148,7 +148,7 @@ std::string GetPerfFuncKey(const std::string &op_type, const std::vector<TensorS
 }
 #endif
 
-perf GetPerfFunc(const std::string &op_type) {
+Perf GetPerfFunc(const std::string &op_type) {
   return EvalCosts::Instance().GetFunc(op_type);
 }
 
@@ -168,10 +168,10 @@ std::map<PipeType, Expr> Copy(const std::string &op_type, const std::vector<Tens
   auto dims = output_shapes[0].dims;
   auto input_dims = input_shapes[0].dims;
   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
-  Expr inputDimProduct = accumulate(input_dims.begin(), input_dims.end(), CreateExpr(1),
+  Expr input_dim_product = accumulate(input_dims.begin(), input_dims.end(), CreateExpr(1),
                                     [](Expr a, Expr b) { return Mul(a, b); });
   if (op_type == kMoveL0cToGm) {
-    dim_product = inputDimProduct;
+    dim_product = input_dim_product;
   }
   if (dims.size() == 0U) {
     return perf;
@@ -328,11 +328,11 @@ std::map<PipeType, Expr> MatmulCompute(const std::string &op_type, const std::ve
   auto factor_a = Add(Mul(k, gamma_a), eps_a);
   auto factor_b = Add(Mul(n, gamma_b), eps_b);
   auto repeat_a = Add(Mul(n, alpha_a), beta_a);
-  auto repeatB = Add(Mul(m, alpha_b), beta_b);
+  auto repeat_b = Add(Mul(m, alpha_b), beta_b);
   auto load_a_gm = Div(Mul(m, k), bw_gm);
   auto load_a_l2 = Mul(Div(Mul(m, k), bw_l2), repeat_a);
   auto load_b_gm = Div(Mul(k, n), bw_gm);
-  auto load_b_l2 = Mul(Div(Mul(k, n), bw_l2), repeatB);
+  auto load_b_l2 = Mul(Div(Mul(k, n), bw_l2), repeat_b);
   auto mte2_cycle = Add(Mul(Add(load_a_gm, load_a_l2), factor_a), Mul(Add(load_b_gm, load_b_l2), factor_b));
   auto factor1 = CreateExpr(0.005784f);
   auto factor2 = CreateExpr(0.003456f);
@@ -431,7 +431,7 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   Expr uint8_size = CreateExpr(1);
   Expr bf16_size = CreateExpr(2);
   Expr blockdim = CreateExpr("block_dim");
-  Expr T = ge::sym::Add(a, ge::sym::Div(b, blockdim));
+  Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
 
   std::map<PipeType, Expr> perf;
   (void)output_shapes;
@@ -456,7 +456,7 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   } else {
     return perf;
   }
-  auto cycles = ge::sym::Div(data_size, T);
+  auto cycles = ge::sym::Div(data_size, t);
   cycles = ge::sym::Add(cycles, h);
   perf[GetPipeType(op_type)] = cycles;
   return perf;
@@ -482,7 +482,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   Expr uint8_size = CreateExpr(1);
   Expr bf16_size = CreateExpr(2);
   Expr blockdim = CreateExpr("block_dim");
-  Expr T = ge::sym::Add(a, ge::sym::Div(b, blockdim));
+  Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
 
   std::map<PipeType, Expr> perf;
   (void)input_shapes;
@@ -507,7 +507,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   } else {
     return perf;
   }
-  auto cycles = ge::sym::Div(data_size, T);
+  auto cycles = ge::sym::Div(data_size, t);
   cycles = ge::sym::Add(cycles, h);
   perf[GetPipeType(op_type)] = cycles;
   return perf;

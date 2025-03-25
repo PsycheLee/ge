@@ -415,10 +415,10 @@ bool ArgListReorderManager::AxisCmp(AttAxisPtr &a, AttAxisPtr &b) {
 //轴排序函数-将有对应注册node的轴排序
 vector<AttAxisPtr> ArgListReorderManager::SortArgList(const vector<AttAxisPtr> &arg_list) {
   //拓扑排序
-  map<uint32_t, vector<AttAxisPtr>> AxisDepthMap = TopoSortAxis(arg_list);
+  map<uint32_t, vector<AttAxisPtr>> axis_depth_map = TopoSortAxis(arg_list);
   vector<AttAxisPtr> res;
   //根据轴的深度对轴进行分组排序
-  for (auto &pair : AxisDepthMap) {
+  for (auto &pair : axis_depth_map) {
     sort(pair.second.begin(), pair.second.end(), [this](AttAxisPtr &a, AttAxisPtr &b) {
       return AxisCmp(a, b);
     });

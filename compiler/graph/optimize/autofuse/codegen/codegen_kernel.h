@@ -246,7 +246,7 @@ class Tiler : public Code {
   std::string CalcFromAxis(const ascir::AxisId id) const;
 
   private:
-  Axis& _GetAxis(const ascir::AxisId id);
+  Axis& GetAxis(const ascir::AxisId id);
 };
 
 class TPipe : public Variable {

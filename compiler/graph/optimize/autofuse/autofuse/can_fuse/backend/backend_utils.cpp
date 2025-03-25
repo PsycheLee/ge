@@ -666,7 +666,7 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
                                           const AxisPairSet &axis_map) {
   auto attr = GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(attr);
-  if (GetInterAttrs(attr).axis_group.y_group_.empty()) {
+  if (GetInterAttrs(attr).axis_group.y_group.empty()) {
     if ((node->GetType() != kAscBackendType)) {
       GELOGD("node(%s) fusedascbackend node no axis group info", node->GetNamePtr());
       return FAILED;
@@ -680,19 +680,19 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
   }
   GELOGD("node:%s(%s) origin group info:%s", node->GetNamePtr(), node->GetType().c_str(),
          axes_group.ToString().c_str());
-  if (ConvertAxis(axis_map, axes_group.x_group_, true) != SUCCESS) {
+  if (ConvertAxis(axis_map, axes_group.x_group, true) != SUCCESS) {
     GELOGD("node(%s) convert xgroup axis faild", node->GetNamePtr());
     return FAILED;
   }
-  if (ConvertAxis(axis_map, axes_group.y_group_, true) != SUCCESS) {
+  if (ConvertAxis(axis_map, axes_group.y_group, true) != SUCCESS) {
     GELOGD("node(%s) convert ygroup axis faild", node->GetNamePtr());
     return FAILED;
   }
-  if (ConvertAxis(axis_map, axes_group.r_group_, true) != SUCCESS) {
+  if (ConvertAxis(axis_map, axes_group.r_group, true) != SUCCESS) {
     GELOGD("node(%s) convert rgroup axis faild", node->GetNamePtr());
     return FAILED;
   }
-  if (ConvertAxis(axis_map, axes_group.n_group_, true) != SUCCESS) {
+  if (ConvertAxis(axis_map, axes_group.n_group, true) != SUCCESS) {
     GELOGD("node(%s) convert ngroup axis faild", node->GetNamePtr());
     return FAILED;
   }
@@ -704,30 +704,30 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
 void BackendUtils::MergeAxesOrder(optimize::autoschedule::AxisGroup &group1,
                                   optimize::autoschedule::AxisGroup &group2) {
   std::set<size_t> merged_set;
-  merged_set.insert(group1.axes_order_.begin(), group1.axes_order_.end());
-  merged_set.insert(group2.axes_order_.begin(), group2.axes_order_.end());
+  merged_set.insert(group1.axes_order.begin(), group1.axes_order.end());
+  merged_set.insert(group2.axes_order.begin(), group2.axes_order.end());
 
-  bool is_group1_subset = (group2.axes_order_.size() == merged_set.size());
-  bool is_group2_subset = (group1.axes_order_.size() == merged_set.size());
+  bool is_group1_subset = (group2.axes_order.size() == merged_set.size());
+  bool is_group2_subset = (group1.axes_order.size() == merged_set.size());
   if (is_group1_subset && is_group2_subset) {
     // 如果两者互为子集，说明它们完全相同，无需合并
     // no op
   } else if (is_group1_subset) {
-    // 如果 group1 是 group2 的子集，将 group2 的差异元素追加到 group1.axes_order_ 中
+    // 如果 group1 是 group2 的子集，将 group2 的差异元素追加到 group1.axes_order 中
     std::vector<size_t> difference;
-    std::set_difference(group2.axes_order_.begin(), group2.axes_order_.end(), group1.axes_order_.begin(),
-                        group1.axes_order_.end(), std::back_inserter(difference));
-    group1.axes_order_.insert(group1.axes_order_.end(), difference.begin(), difference.end());
-    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order_.size(),
-           group2.axes_order_.size());
+    std::set_difference(group2.axes_order.begin(), group2.axes_order.end(), group1.axes_order.begin(),
+                        group1.axes_order.end(), std::back_inserter(difference));
+    group1.axes_order.insert(group1.axes_order.end(), difference.begin(), difference.end());
+    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order.size(),
+           group2.axes_order.size());
   } else if (is_group2_subset) {
-    // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.axes_order_ 中
+    // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.axes_order 中
     std::vector<size_t> difference;
-    std::set_difference(group1.axes_order_.begin(), group1.axes_order_.end(), group2.axes_order_.begin(),
-                        group2.axes_order_.end(), std::back_inserter(difference));
-    group2.axes_order_.insert(group2.axes_order_.end(), difference.begin(), difference.end());
-    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order_.size(),
-           group2.axes_order_.size());
+    std::set_difference(group1.axes_order.begin(), group1.axes_order.end(), group2.axes_order.begin(),
+                        group2.axes_order.end(), std::back_inserter(difference));
+    group2.axes_order.insert(group2.axes_order.end(), difference.begin(), difference.end());
+    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order.size(),
+           group2.axes_order.size());
   } else {
     // 如果两者都不是对方的子集，无需合并
     GELOGD("axes_order not map, can merge failed.");
@@ -749,8 +749,8 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
     result.insert(vec4.begin(), vec4.end());
     return result;
   };
-  auto group1_all_elements = collect_elements(group1.x_group_, group1.y_group_, group1.r_group_, group1.n_group_);
-  auto group2_all_elements = collect_elements(group2.x_group_, group2.y_group_, group2.r_group_, group2.n_group_);
+  auto group1_all_elements = collect_elements(group1.x_group, group1.y_group, group1.r_group, group1.n_group);
+  auto group2_all_elements = collect_elements(group2.x_group, group2.y_group, group2.r_group, group2.n_group);
 
   std::set<int64_t> merged_set;
   merged_set.insert(group1_all_elements.begin(), group1_all_elements.end());
@@ -762,18 +762,18 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
     // 如果两者互为子集，说明它们完全相同，无需合并
     // no op
   } else if (is_group1_subset) {
-    // 如果 group1 是 group2 的子集，将 group2 的差异元素追加到 group1.y_group_ 中
+    // 如果 group1 是 group2 的子集，将 group2 的差异元素追加到 group1.y_group 中
     std::vector<int64_t> difference;
     std::set_difference(group2_all_elements.begin(), group2_all_elements.end(), group1_all_elements.begin(),
                         group1_all_elements.end(), std::back_inserter(difference));
-    group1.y_group_.insert(group1.y_group_.end(), difference.begin(), difference.end());
+    group1.y_group.insert(group1.y_group.end(), difference.begin(), difference.end());
     GELOGD("complete group1 info:%s, group2 info:%s", group1.ToString().c_str(), group2.ToString().c_str());
   } else if (is_group2_subset) {
-    // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.y_group_ 中
+    // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.y_group 中
     std::vector<int64_t> difference;
     std::set_difference(group1_all_elements.begin(), group1_all_elements.end(), group2_all_elements.begin(),
                         group2_all_elements.end(), std::back_inserter(difference));
-    group2.y_group_.insert(group2.y_group_.end(), difference.begin(), difference.end());
+    group2.y_group.insert(group2.y_group.end(), difference.begin(), difference.end());
     GELOGD("complete group1 info:%s, group2 info:%s", group1.ToString().c_str(), group2.ToString().c_str());
   } else {
     // 如果两者都不是对方的子集，无需合并

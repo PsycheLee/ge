@@ -16,8 +16,8 @@ class TilingData {
   std::string class_name;
   std::string kernel_name;
 
-  static std::string kMacrosAndIncludes;
-  static std::string kCommonTilingFiled;
+  static std::string macros_and_includes;
+  static std::string common_tiling_filed;
 
   std::string ClassBegin(const std::string& kernel_name, const std::string& class_name);
   std::string DataFieldDefine(ascir::SizeVar &size);

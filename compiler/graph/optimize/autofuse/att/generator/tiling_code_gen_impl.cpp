@@ -28,8 +28,8 @@
 
 namespace att {
 namespace {
-constexpr char log_level_str[] = "ASCEND_GLOBAL_LOG_LEVEL";
-constexpr char event_enable_str[] = "ASCEND_GLOBAL_EVENT_ENABLE";
+constexpr char kLogLevelStr[] = "ASCEND_GLOBAL_LOG_LEVEL";
+constexpr char kEventEnableStr[] = "ASCEND_GLOBAL_EVENT_ENABLE";
 const std::unordered_map<int32_t, std::string> kGeLogLevelMap = {
     {DLOG_DEBUG, R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"},
     {DLOG_INFO, R"( GELOGI("[%s]" fmt, name, ##__VA_ARGS__))"},
@@ -39,13 +39,13 @@ const std::unordered_map<int32_t, std::string> kGeLogLevelMap = {
 };
 inline bool IsEventEnable() {
   char env_path[MMPA_MAX_PATH] = {};
-  bool enable = (mmGetEnv(event_enable_str, env_path, MMPA_MAX_PATH) == EN_OK) && (strcmp(env_path, "1") == 0);
+  bool enable = (mmGetEnv(kEventEnableStr, env_path, MMPA_MAX_PATH) == EN_OK) && (strcmp(env_path, "1") == 0);
   return enable;
 }
 
 inline int32_t GotLogLevel() {
   char env_path[MMPA_MAX_PATH] = {};
-  bool has_got = (mmGetEnv(log_level_str, env_path, MMPA_MAX_PATH) == EN_OK);
+  bool has_got = (mmGetEnv(kLogLevelStr, env_path, MMPA_MAX_PATH) == EN_OK);
   int32_t got_log_level = DLOG_ERROR;
   if (has_got) {
     got_log_level = std::atoi(env_path);
@@ -58,14 +58,14 @@ inline bool IsLogLevelEnable(const int64_t log_level) {
 }
 
 inline const std::string &AddSlogExtend() {
-  const static std::string ge_log_utils = {
+  const static std::string kGeLogUtils = {
 #include "ge_log_utils_src.h"
   };
   if (GotLogLevel() == DLOG_NULL) {
-    const static std::string null_str;
-    return null_str;
+    const static std::string kNullStr;
+    return kNullStr;
   }
-  return ge_log_utils;
+  return kGeLogUtils;
 }
 
 inline const std::string &GetGeLogDefine(const int64_t log_level) {
@@ -177,8 +177,8 @@ Status TilingCodeGenImpl::GetRelatedHardware(std::map<std::string, std::string> 
       if (hardware_info.find(scope) != hardware_info.end()) {
         continue;
       }
-      auto iter = core_memsize_map.find(scope);
-      if (iter != core_memsize_map.end()) {
+      auto iter = kCoreMemsizeMap.find(scope);
+      if (iter != kCoreMemsizeMap.end()) {
         cur_code.clear();
         cur_code += "  uint64_t " + scope + ";\n";
         cur_code +=
@@ -657,8 +657,8 @@ Status TilingCodeGenImpl::GenHardwareCons(const ModelInfo &model_info) {
     return FAILED;
   }
   for (const auto &pair : args_manager.GetTotalHardwareCons()) {
-    auto iter = g_hardware_name_map.find(pair.first);
-    if (iter == g_hardware_name_map.end()) {
+    auto iter = kHardwareNameMap.find(pair.first);
+    if (iter == kHardwareNameMap.end()) {
       continue;
     }
     tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name +
@@ -998,7 +998,7 @@ Status TilingCodeGenImpl::GenMacroInclude() {
   tiling_func_.AddLine("#include <chrono>");
   tiling_func_.AddLine("#include <cstdint>");
   tiling_func_.AddLine("#include <string>");
-  if ((!(config_.open_dt && config_.training_phase)) && config_.scenario_type == TilingScenarioType::kAttTools) {
+  if ((!(config_.open_dt && config_.training_phase)) && config_.scenario_type == TilingScenarioType::ATT_TOOLS) {
     tiling_func_.AddLine("#include \"op_log.h\"");
   } else {
     GenLogDefine(tiling_func_);
@@ -1193,8 +1193,8 @@ Status TilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
   auto tiling_id_str = std::to_string(args_manager.GetTilingCaseId());
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   for (const auto &pair : args_manager.GetObjectFunc()) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter == g_pipetype_name_map.end()) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter == kPipetypeNameMap.end()) {
       continue;
     }
     tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name +
@@ -1209,8 +1209,8 @@ Status TilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
 
 Status TilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manager) {
   for (const auto &pair : args_manager.GetObjectFunc()) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter != g_pipetype_name_map.end()) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter != kPipetypeNameMap.end()) {
       tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + iter->second + " is %f.\", Get"
                          + iter->second + "(tiling_data));");
     }
@@ -1248,8 +1248,8 @@ Status TilingCodeGenImpl::GenGetObj(const ModelInfo &model_info) {
   Expr head_cost = args_manager.GetHeadCost();
   tiling_func_.AddLine("  double GetPerf(" + config_.tiling_data_type_name + "& tiling_data) {");
   for (const auto &pair : args_manager.GetObjectFunc()) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter != g_pipetype_name_map.end()) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter != kPipetypeNameMap.end()) {
       funcs.emplace_back(pair.second);
       expression = CreateExpr(iter->second.c_str());
       codes += "    double " + Str(expression) + " = " + Str(pair.second) + ";\n";

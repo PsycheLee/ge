@@ -110,8 +110,8 @@ bool att::ValidateNotEmptyOption(const std::string &value) {
 }
 
 bool att::ValidateIdentifierName(const std::string &value) {
-  std::regex identifierRegex("^[a-zA-Z_][a-zA-Z0-9_]*$");
-  return std::regex_match(value, identifierRegex);
+  std::regex identifier_regex("^[a-zA-Z_][a-zA-Z0-9_]*$");
+  return std::regex_match(value, identifier_regex);
 }
 
 bool att::ValidateNotNegativeNumber(const std::string &value) {

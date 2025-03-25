@@ -25,9 +25,9 @@
 #include "generator/preprocess/preprocess_utils.h"
 
 namespace att {
-const std::string g_align_delim = "_div_align";
-const std::string g_pow_base = "_base";
-const int32_t g_defualt_init_value = 0;
+const std::string kAlignDelim = "_div_align";
+const std::string kPowBase = "_base";
+const int32_t kDefualtInitValue = 0;
 
 inline bool IsPowerOfTwo(int32_t n) {
   if (n <= 0) {
@@ -77,7 +77,7 @@ Expr ArgsReplacer::ReplaceCommonExpr(const Expr &e, uint32_t align,
     new_expr_replacements.emplace(e, e);
     return e;
   }
-  Expr new_epxr = CreateExpr((Str(e) + g_align_delim).c_str());
+  Expr new_epxr = CreateExpr((Str(e) + kAlignDelim).c_str());
   new_expr_ori_expr_map.emplace(new_epxr, e);
   auto replace_var = ge::sym::Mul(CreateExpr(align), new_epxr);
   new_expr_replacements.emplace(new_epxr, ge::sym::Div(e, CreateExpr(align)));
@@ -97,7 +97,7 @@ bool ArgsReplacer::IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::ve
 bool ArgsReplacer::InitWithEqCons(const std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs) {
   for (const auto &eq_cons : eq_exprs) {
     // 如果等式约束中包含非整除约束，返回失败
-    GE_ASSERT_TRUE(eq_cons.first == g_father_to_child_no_tail,
+    GE_ASSERT_TRUE(eq_cons.first == kFatherToChildNoTail,
                    "CreateExpr[%s] Repalce doesn't support non notail eq exprs.", eq_cons.first.c_str());
     for (const auto &expr : eq_cons.second) {
       expr_factors_map_[expr.first].emplace_back(expr.second);
@@ -126,7 +126,7 @@ bool ArgsReplacer::GetLeafExprs() {
         GE_ASSERT_TRUE(ori_expr_new_expr_map_.find(factor) == ori_expr_new_expr_map_.end(),
                        "CreateExpr Repalce doesn't support multi-parent case.");
         // 对于存在变量整除关系的子节点，变量替换规则为align * 2^new_var
-        Expr new_variable = CreateExpr((Str(factor) + g_pow_base).c_str());
+        Expr new_variable = CreateExpr((Str(factor) + kPowBase).c_str());
         Expr new_factor_expr = ge::sym::Mul(CreateExpr(factor_align), ge::sym::Pow(CreateExpr(kBaseTwo), new_variable));
         new_expr_replacements_.emplace(new_variable, ge::sym::Log(ge::sym::Div(factor, CreateExpr(factor_align)),
           CreateExpr(kBaseTwo)));
@@ -164,12 +164,12 @@ void ArgsReplacer::GetFactorReplacedVars(const Expr &expr) {
     Expr new_variable;
     Expr new_expr;
     if (factor_expr_map_.find(expr) == factor_expr_map_.end()) {
-      new_variable = CreateExpr((Str(expr) + g_align_delim).c_str());
+      new_variable = CreateExpr((Str(expr) + kAlignDelim).c_str());
       new_expr = ge::sym::Mul(new_align_expr, new_variable);
       new_expr_replacements_.emplace(new_variable, ge::sym::Div(expr, new_align_expr));
       new_expr_init_values_.emplace(new_variable, ge::sym::kSymbolOne);
     } else {
-      new_variable = CreateExpr((Str(expr) + g_pow_base).c_str());
+      new_variable = CreateExpr((Str(expr) + kPowBase).c_str());
       new_expr = ge::sym::Mul(new_align_expr, ge::sym::Pow(CreateExpr(kBaseTwo), new_variable));
       new_expr_replacements_.emplace(new_variable, ge::sym::Log(ge::sym::Div(expr, new_align_expr), CreateExpr(kBaseTwo)));
       new_expr_init_values_.emplace(new_variable, ge::sym::kSymbolZero);

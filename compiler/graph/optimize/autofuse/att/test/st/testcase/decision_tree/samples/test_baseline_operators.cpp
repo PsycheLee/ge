@@ -276,7 +276,7 @@ TEST_F(TestBaselineOperators, ffn_910B2) {
   config.open_dt = true;
   config.training_phase = true;
   config.debug_mode = true;
-  config.soc_version = SocVersion::Ascend910B2;
+  config.soc_version = SocVersion::ASCEND910B2;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/ffn.json ./ -f").c_str());
@@ -309,7 +309,7 @@ TEST_F(TestBaselineOperators, ffn_910B4) {
   config.open_dt = true;
   config.training_phase = true;
   config.debug_mode = true;
-  config.soc_version = SocVersion::Ascend910B4;
+  config.soc_version = SocVersion::ASCEND910B4;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/ffn.json ./ -f").c_str());
@@ -342,7 +342,7 @@ TEST_F(TestBaselineOperators, matmul_910B2) {
   config.open_dt = true;
   config.training_phase = true;
   config.debug_mode = true;
-  config.soc_version = SocVersion::Ascend910B2;
+  config.soc_version = SocVersion::ASCEND910B2;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/matmul.json ./ -f").c_str());
@@ -373,7 +373,7 @@ TEST_F(TestBaselineOperators, matmul_910B4) {
   config.open_dt = true;
   config.training_phase = true;
   config.debug_mode = true;
-  config.soc_version = SocVersion::Ascend910B4;
+  config.soc_version = SocVersion::ASCEND910B4;
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode("Matmul", modelInfos, config), SUCCESS);
   auto ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/matmul.json ./ -f").c_str());
@@ -421,7 +421,7 @@ TEST_F(TestBaselineOperators, fa_910B2)
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
-  options[kSocVersion] = SocVersion::Ascend910B2;
+  options[kSocVersion] = SocVersion::ASCEND910B2;
   options["solver_type"] = "HighPerf";
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/flash_attention.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);
@@ -456,7 +456,7 @@ TEST_F(TestBaselineOperators, fa_910B4)
   options[kGenExtraInfo] = kIsTrue;
   options[kOpenDT] = kIsTrue;
   options[kDTDebug] = kIsTrue;
-  options[kSocVersion] = SocVersion::Ascend910B4;
+  options[kSocVersion] = SocVersion::ASCEND910B4;
   options["solver_type"] = "HighPerf";
   ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/st/testcase/decision_tree/config_files/flash_attention.json ./ -f").c_str());
   EXPECT_EQ(ret, 0);

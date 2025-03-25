@@ -21,7 +21,7 @@ const std::string GenNullThrow(const std::string var, const std::string indent);
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
 const std::string GenRelatedVars(const std::vector<Expr> &funcs);
-const std::map<HardwareDef, std::string> g_hardware_name_map = {
+const std::map<HardwareDef, std::string> kHardwareNameMap = {
   {HardwareDef::GM, "hbm_size"},
   {HardwareDef::L1, "l1_size"},
   {HardwareDef::L2, "l2_size"},
@@ -34,7 +34,7 @@ const std::map<HardwareDef, std::string> g_hardware_name_map = {
   {HardwareDef::HARDWAREERR, "Hardware_unknow"}
 };
 
-const std::map<std::string, std::string> core_memsize_map = {
+const std::map<std::string, std::string> kCoreMemsizeMap = {
   {"ub_size", "UB"},
   {"hbm_size", "HBM"},
   {"l1_size", "L1"},
@@ -44,7 +44,7 @@ const std::map<std::string, std::string> core_memsize_map = {
   {"l0c_size", "L0_C"}
 };
 
-const std::map<PipeType, std::string> g_pipetype_name_map = {
+const std::map<PipeType, std::string> kPipetypeNameMap = {
   {PipeType::AIC_MTE1, "AIC_MTE1"},
   {PipeType::AIC_MTE2, "AIC_MTE2"},
   {PipeType::AIC_FIXPIPE, "AIC_FIXPIPE"},
@@ -60,47 +60,47 @@ const std::map<PipeType, std::string> g_pipetype_name_map = {
   {PipeType::PIPE_NONE, "PIPE_NONE"}
 };
 
-const std::map<SocVersion, std::map<std::string, uint64_t>> hardware_default_size_map = {
-  {SocVersion::Ascend910B2, {{"hbm_size", 1024 * 1024 * 1024},
-  {"l1_size", 512 * 1024},
-  {"l2_size", 180 * 1024 * 1024},
-  {"l0a_size", 64 * 1024},
-  {"l0b_size", 64 * 1024},
-  {"l0c_size", 128 * 1024},
-  {"ub_size", 192 * 1024},
-  {"btbuf_size", 1 * 1024},
-  {"block_dim", 48},
-  {"Hardware_unknow", 0}}},
-  {SocVersion::Ascend910B4, {{"hbm_size", 1024 * 1024 * 1024},
-  {"l1_size", 512 * 1024},
-  {"l2_size", 180 * 1024 * 1024},
-  {"l0a_size", 64 * 1024},
-  {"l0b_size", 64 * 1024},
-  {"l0c_size", 128 * 1024},
-  {"ub_size", 192 * 1024},
-  {"btbuf_size", 1 * 1024},
-  {"block_dim", 40},
-  {"Hardware_unknow", 0}}},
-  {SocVersion::Ascend910D, {{"hbm_size", 1024 * 1024 * 1024},
-  {"l1_size", 512 * 1024},
-  {"l2_size", 180 * 1024 * 1024},
-  {"l0a_size", 64 * 1024},
-  {"l0b_size", 64 * 1024},
-  {"l0c_size", 128 * 1024},
-  {"ub_size", 240 * 1024},
-  {"btbuf_size", 1 * 1024},
-  {"block_dim", 64},
-  {"Hardware_unknow", 0}}},
+const std::map<SocVersion, std::map<std::string, uint64_t>> kHardwareDefaultSizeMap = {
+  {SocVersion::ASCEND910B2, {{"hbm_size", 1024 * 1024 * 1024},
+                             {"l1_size", 512 * 1024},
+                             {"l2_size", 180 * 1024 * 1024},
+                             {"l0a_size", 64 * 1024},
+                             {"l0b_size", 64 * 1024},
+                             {"l0c_size", 128 * 1024},
+                             {"ub_size", 192 * 1024},
+                             {"btbuf_size", 1 * 1024},
+                             {"block_dim", 48},
+                             {"Hardware_unknow", 0}}},
+  {SocVersion::ASCEND910B4, {{"hbm_size", 1024 * 1024 * 1024},
+                             {"l1_size", 512 * 1024},
+                             {"l2_size", 180 * 1024 * 1024},
+                             {"l0a_size", 64 * 1024},
+                             {"l0b_size", 64 * 1024},
+                             {"l0c_size", 128 * 1024},
+                             {"ub_size", 192 * 1024},
+                             {"btbuf_size", 1 * 1024},
+                             {"block_dim", 40},
+                             {"Hardware_unknow", 0}}},
+  {SocVersion::ASCEND910D, {{"hbm_size", 1024 * 1024 * 1024},
+                            {"l1_size", 512 * 1024},
+                            {"l2_size", 180 * 1024 * 1024},
+                            {"l0a_size", 64 * 1024},
+                            {"l0b_size", 64 * 1024},
+                            {"l0c_size", 128 * 1024},
+                            {"ub_size", 240 * 1024},
+                            {"btbuf_size", 1 * 1024},
+                            {"block_dim", 64},
+                            {"Hardware_unknow", 0}}},
 };
 
 class BaseTypeUtils {
  public:
   static std::string DumpHardware(const HardwareDef hardware)
   {
-    if (g_hardware_name_map.find(hardware) == g_hardware_name_map.end()) {
-      return g_hardware_name_map.at(HardwareDef::HARDWAREERR);
+    if (kHardwareNameMap.find(hardware) == kHardwareNameMap.end()) {
+      return kHardwareNameMap.at(HardwareDef::HARDWAREERR);
     }
-    return g_hardware_name_map.at(hardware);
+    return kHardwareNameMap.at(hardware);
   }
 }; 
 }  // namespace att

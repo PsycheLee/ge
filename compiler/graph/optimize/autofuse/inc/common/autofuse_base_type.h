@@ -13,9 +13,9 @@
 #include <cstdint>
 namespace ge {
 enum class AutoFuseConfigType : int32_t {
-  kIniConfigFile,
-  kEnvConfig,
-  kInvalidConfigType,
+  INI_CONFIG_FILE,
+  ENV_CONFIG,
+  INVALID_CONFIG_TYPE,
 };
 }
 

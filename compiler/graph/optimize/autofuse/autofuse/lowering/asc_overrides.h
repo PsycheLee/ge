@@ -979,16 +979,16 @@ class AscOverrides final : public OpOverrides {
   }
 
   AscVar MakeReduceVar(const CseVar &src, ReduceType reduce_type) {
-    if (reduce_type == ReduceType::kSum) {
+    if (reduce_type == ReduceType::SUM) {
       return MakeAscVar<ascir_op::Sum>(src);
     }
-    if (reduce_type == ReduceType::kMax) {
+    if (reduce_type == ReduceType::MAX) {
       return MakeAscVar<ascir_op::Max>(src);
     }
-    if (reduce_type == ReduceType::kMean) {
+    if (reduce_type == ReduceType::MEAN) {
       return MakeAscVar<ascir_op::Mean>(src);
     }
-    if (reduce_type == ReduceType::kMin) {
+    if (reduce_type == ReduceType::MIN) {
       return MakeAscVar<ascir_op::Min>(src);
     }
     GE_WARN_ASSERT(false, "Unsupported reduce type %d", reduce_type);

@@ -153,12 +153,12 @@ void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<st
       }
       auto size = cur_axis->repeat;
       if (cur_axis->enable_tail == false) {
-        eq_exprs[g_father_to_child_no_tail].emplace_back(std::make_pair(father_size, size));
+        eq_exprs[kFatherToChildNoTail].emplace_back(std::make_pair(father_size, size));
       } else if (cur_axis->enable_pad == true) {
         // 目前不需要
         continue;
       } else {
-        leq_exprs[g_father_to_child_larger].emplace_back(ge::sym::Sub(size, father_size));
+        leq_exprs[kFatherToChildLarger].emplace_back(ge::sym::Sub(size, father_size));
       }
     }
   }

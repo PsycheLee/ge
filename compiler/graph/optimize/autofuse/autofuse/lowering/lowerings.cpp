@@ -540,7 +540,7 @@ graphStatus LowerTile(const NodePtr &node) {
   GE_WARN_ASSERT(multiples.size() >= in_dims.size(), "Not support multiples.size=%zu < in_dims.size=%zu",
                  multiples.size(), in_dims.size());
   auto new_axis_count = multiples.size() - in_dims.size();
-  std::vector<loop::BroadcastOp::DimKind> brc_status{new_axis_count, loop::BroadcastOp::DimKind::kNewAxis};
+  std::vector<loop::BroadcastOp::DimKind> brc_status{new_axis_count, loop::BroadcastOp::DimKind::NEW_AXIS};
 
   // 4. 然后比较剩余的轴是否需要广播
   for (auto i = 0U; i < in_dims.size(); i++) {
@@ -548,8 +548,8 @@ graphStatus LowerTile(const NodePtr &node) {
     GE_WARN_ASSERT((in_dims[i] == Symbol(1) or multiples[m_index] == 1L),
                    "Not support in_dims[%zu]=%s and multiples_dims[%zu]=%ld.", i, in_dims[i].Str(), m_index,
                    multiples[m_index]);
-    brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::kNormal
-                                                     : loop::BroadcastOp::DimKind::kBroadcast);
+    brc_status.emplace_back(multiples[m_index] == 1L ? loop::BroadcastOp::DimKind::NORMAL
+                                                     : loop::BroadcastOp::DimKind::BROADCAST);
   }
 
   // 5. 获取输出Shape, Lowering成broadcast
@@ -970,14 +970,14 @@ REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
 REGISTER_POINTWISE_LOWER(Select, loop::Where);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 
-REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::kSum);
-REGISTER_REDUCTION_LOWER(ReduceSumD, loop::ReduceType::kSum);
-REGISTER_REDUCTION_LOWER(ReduceMean, loop::ReduceType::kMean);
-REGISTER_REDUCTION_LOWER(ReduceMeanD, loop::ReduceType::kMean);
-REGISTER_REDUCTION_LOWER(ReduceMax, loop::ReduceType::kMax);
-REGISTER_REDUCTION_LOWER(ReduceMaxD, loop::ReduceType::kMax);
-REGISTER_REDUCTION_LOWER(ReduceMin, loop::ReduceType::kMin);
-REGISTER_REDUCTION_LOWER(ReduceMinD, loop::ReduceType::kMin);
+REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::SUM);
+REGISTER_REDUCTION_LOWER(ReduceSumD, loop::ReduceType::SUM);
+REGISTER_REDUCTION_LOWER(ReduceMean, loop::ReduceType::MEAN);
+REGISTER_REDUCTION_LOWER(ReduceMeanD, loop::ReduceType::MEAN);
+REGISTER_REDUCTION_LOWER(ReduceMax, loop::ReduceType::MAX);
+REGISTER_REDUCTION_LOWER(ReduceMaxD, loop::ReduceType::MAX);
+REGISTER_REDUCTION_LOWER(ReduceMin, loop::ReduceType::MIN);
+REGISTER_REDUCTION_LOWER(ReduceMinD, loop::ReduceType::MIN);
 
 REGISTER_LOWERING_WITH_EXISTED(Concat, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatD, LowerConcat);
@@ -1006,8 +1006,8 @@ REGISTER_LOWERING(BiasAdd) {
   }
 
   std::vector<loop::BroadcastOp::DimKind> status;
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
-  status[offset] = loop::BroadcastOp::DimKind::kNormal;
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status[offset] = loop::BroadcastOp::DimKind::NORMAL;
   std::vector<loop::LoopVar> vars = {loop::Load(node->GetInDataAnchor(0)),
                                      loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), status)};
   auto out_anchor = node->GetOutDataAnchor(0);
@@ -1026,8 +1026,8 @@ REGISTER_LOWERING(ZerosLike) {
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
 
   loop::LoopVar scalar_var = loop::Scalar("0", dtype);
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::kNewAxis);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
   return GRAPH_SUCCESS;
 }
@@ -1116,7 +1116,7 @@ REGISTER_LOWERING(BatchMatMulV2) {
   // [BS, 1, K] -> [BS, M, K]
   y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
   const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
-  loop::StoreReduction(loop::ReduceType::kSum, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
                        {2});  // [BS, M, K] -> [BS, M, 1]
   return GRAPH_SUCCESS;
 }

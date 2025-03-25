@@ -61,8 +61,8 @@ void GeneralSolverGen::SetInputAlign(const ExprUintMap &input_align) {
 
 void GeneralSolverGen::SetObj(const std::map<PipeType, Expr> &obj) {
   for (const auto &pair : obj) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter != g_pipetype_name_map.end()) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter != kPipetypeNameMap.end()) {
       std::string pipetype = iter->second;
       obj_[pipetype] = pair.second;
     }
@@ -97,8 +97,8 @@ void GeneralSolverGen::SetBufferCons(const std::map<HardwareDef, Expr> &buffer_c
   Expr hardware_expr;
   std::string hardware_cost;
   for (const auto &pair : buffer_cons) {
-    auto iter = g_hardware_name_map.find(pair.first);
-    if (iter != g_hardware_name_map.end()) {
+    auto iter = kHardwareNameMap.find(pair.first);
+    if (iter != kHardwareNameMap.end()) {
       std::string hardware = iter->second;
       hardware_expr = CreateExpr(hardware.c_str());
       cons_expr = ge::sym::Sub(pair.second, hardware_expr);

@@ -257,7 +257,7 @@ class ReductionBaseOp : public LoopOp {
 
 class StoreReductionOp : public ReductionBaseOp {
  public:
-  enum class DimKind : int32_t { kNorm, kRemove, kReduce, kEnd };
+  enum class DimKind : int32_t { NORM, REMOVE, REDUCE, END };
   explicit StoreReductionOp(ReduceType reduce_type, const ge::OutDataAnchorPtr &dst, LoopOpPtr src,
                             std::vector<Expression> src_dims, std::vector<DimKind> reduce_status)
       : ReductionBaseOp(std::move(src)),
@@ -275,7 +275,7 @@ class StoreReductionOp : public ReductionBaseOp {
     std::vector<Expression> dst_dims;
     for (size_t i = 0U; i < reduce_status_.size(); i++) {
       const auto kind = reduce_status_[i];
-      if (kind == DimKind::kNorm) {
+      if (kind == DimKind::NORM) {
         dst_dims.push_back(src_dims_[i]);
       } else {
         dst_dims.emplace_back(Symbol(1));
@@ -306,9 +306,9 @@ class StoreReductionOp : public ReductionBaseOp {
     for (size_t i = 0U; i < reduce_status_.size(); i++) {
       auto kind = reduce_status_[i];
       src_dims.push_back("d" + std::to_string(i));
-      if (kind == DimKind::kNorm) {
+      if (kind == DimKind::NORM) {
         dst_dims.push_back(src_dims.back());
-      } else if (kind == DimKind::kReduce) {
+      } else if (kind == DimKind::REDUCE) {
         dst_dims.emplace_back("1");
       }
     }
@@ -331,7 +331,7 @@ class StoreReductionOp : public ReductionBaseOp {
 
 class StoreConcatOp : public LoopOp {
  public:
-  enum class DimKind : int32_t { kNorm, kRemove, kReduce, kEnd };
+  enum class DimKind : int32_t { NORM, REMOVE, REDUCE, END };
   explicit StoreConcatOp(const ge::OutDataAnchor *dst, std::vector<LoopOpPtr> inputs,
                          std::vector<std::vector<Expression>> input_dims, size_t concat_dim,
                          std::vector<Expression> dims)
@@ -438,7 +438,7 @@ class ScalarOp : public LoopOp {
 
 class BroadcastOp : public LoopOp {
  public:
-  enum class DimKind : int32_t { kNormal, kBroadcast, kNewAxis };
+  enum class DimKind : int32_t { NORMAL, BROADCAST, NEW_AXIS };
   explicit BroadcastOp(LoopOpPtr input, std::vector<DimKind> broadcast)
       : LoopOp(std::move(input)), broadcast_(std::move(broadcast)) {}
   graphStatus ReIndex(const Index &index, Index &reindex) const override {
@@ -447,10 +447,10 @@ class BroadcastOp : public LoopOp {
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t i = 0U; i < index.size(); i++) {
-      if (broadcast_[i] == DimKind::kNewAxis) {
+      if (broadcast_[i] == DimKind::NEW_AXIS) {
         continue;
       }
-      reindex.push_back((broadcast_[i] == DimKind::kBroadcast) ? kZero : index[i]);
+      reindex.push_back((broadcast_[i] == DimKind::BROADCAST) ? kZero : index[i]);
     }
     GELOGD("BroadcastOp reindex %s -> %s", loop::StrJoin(index).c_str(), loop::StrJoin(reindex).c_str());
     return GRAPH_SUCCESS;

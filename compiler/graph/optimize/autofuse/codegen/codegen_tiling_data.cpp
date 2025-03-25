@@ -8,7 +8,7 @@ using namespace ascgen_utils;
 codegen::TilingData::TilingData(const std::string &kernel_name, const std::string &class_name)
     : kernel_name(kernel_name), class_name(class_name) {}
 
-std::string codegen::TilingData::kMacrosAndIncludes = {
+std::string codegen::TilingData::macros_and_includes = {
     "#include <stdint.h>\n"
     "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
     "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
@@ -19,7 +19,7 @@ std::string codegen::TilingData::kMacrosAndIncludes = {
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n"};
 
-std::string codegen::TilingData::kCommonTilingFiled = {
+std::string codegen::TilingData::common_tiling_filed = {
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
@@ -33,11 +33,11 @@ std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResul
 
   ss << "#ifndef __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << "#define __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
-  ss << kMacrosAndIncludes;
+  ss << macros_and_includes;
   ss << std::endl;
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
-  ss1 << kCommonTilingFiled << std::endl;
+  ss1 << common_tiling_filed << std::endl;
 
   uint64_t results_size = schedule_results.size();
   for (uint64_t i = 0; i < results_size; i++) {
@@ -114,7 +114,7 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
     ss1 << "  " << this->StructDataFiledDefine(struct_name.str() + this->class_name, filed_name) << std::endl;
     std::unordered_set<std::string> size_var_names;
     ss2 << this->ClassBegin(struct_name.str(), this->class_name) << std::endl;
-    ss2 << kCommonTilingFiled << std::endl;
+    ss2 << common_tiling_filed << std::endl;
     for (auto graph : schedule_groups[i].impl_graphs) {
       for (auto size : graph.GetAllSizeVar()) {
         if (size->expr.IsConstExpr()) {

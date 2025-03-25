@@ -51,7 +51,7 @@ struct TensorShapeInfo {
   std::vector<Expr> dims;
 };
 
-typedef std::map<PipeType, Expr> (*perf)(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+typedef std::map<PipeType, Expr> (*Perf)(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                          const std::vector<TensorShapeInfo> &output_shapes,
                                          const std::map<HardwareDef, Expr> &left_space);
 
@@ -59,14 +59,14 @@ class EvalCosts {
 public:
   static EvalCosts &Instance();
 
-  void RegisterFunc(const std::string &op_type, const perf &perf_func, const PipeType type)
+  void RegisterFunc(const std::string &op_type, const Perf &perf_func, const PipeType type)
   {
     op_type_list_.emplace_back(op_type);
     func_container_[op_type] = perf_func;
     pipeline_map_[op_type] = type;
   }
 
-  perf GetFunc(const std::string &op_type)
+  Perf GetFunc(const std::string &op_type)
   {
     if (func_container_.find(op_type) == func_container_.end()) {
       return nullptr;
@@ -88,20 +88,20 @@ private:
 
 private:
   std::vector<std::string> op_type_list_;
-  std::unordered_map<std::string, perf> func_container_;
+  std::unordered_map<std::string, Perf> func_container_;
   std::map<std::string, PipeType> pipeline_map_;
 };
 
 class FuncRegister {
 public:
-  FuncRegister(const std::string &op_type, const perf &func, const PipeType type)
+  FuncRegister(const std::string &op_type, const Perf &func, const PipeType type)
   {
     EvalCosts::Instance().RegisterFunc(op_type, func, type);
   }
   ~FuncRegister() = default;
 };
 
-perf GetPerfFunc(const std::string &op_type);
+Perf GetPerfFunc(const std::string &op_type);
 
 #define REGISTER_EVAL_FUNC(op_type, func_name, pipe_type) \
   FuncRegister eval_##op_type(op_type, func_name, pipe_type)

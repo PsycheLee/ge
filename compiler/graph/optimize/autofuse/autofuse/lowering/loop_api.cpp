@@ -113,9 +113,9 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
   std::vector<StoreReductionOp::DimKind> reduce_status;
   for (size_t i = 0U; i < src_dims.size(); i++) {
     if (std::find(reduced_axis.begin(), reduced_axis.end(), i) == reduced_axis.end()) {
-      reduce_status.emplace_back(StoreReductionOp::DimKind::kNorm);
+      reduce_status.emplace_back(StoreReductionOp::DimKind::NORM);
     } else {
-      reduce_status.emplace_back(is_keep_dim ? StoreReductionOp::DimKind::kReduce : StoreReductionOp::DimKind::kRemove);
+      reduce_status.emplace_back(is_keep_dim ? StoreReductionOp::DimKind::REDUCE : StoreReductionOp::DimKind::REMOVE);
     }
   }
   auto loop_var = LoopVar(std::make_shared<StoreReductionOp>(type, dst, src.Op(), src_dims, reduce_status));
@@ -186,7 +186,7 @@ LoopVar Scalar(std::string face, ge::DataType dtype) {
 LoopVar Broadcast(const LoopVar &op, std::vector<BroadcastOp::DimKind> status) {
   GE_WARN_ASSERT(op.IsValid());
   if (std::all_of(status.begin(), status.end(),
-                  [](const BroadcastOp::DimKind &kind) { return kind == BroadcastOp::DimKind::kNormal; })) {
+                  [](const BroadcastOp::DimKind &kind) { return kind == BroadcastOp::DimKind::NORMAL; })) {
     return op;
   }
   return LoopVar(std::make_shared<BroadcastOp>(op.Op(), std::move(status)));
@@ -197,7 +197,7 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
   GE_WARN_ASSERT(dst.size() >= src.size());
   size_t num_new_axis = dst.size() - src.size();
   std::vector<BroadcastOp::DimKind> status;
-  status.resize(num_new_axis, BroadcastOp::DimKind::kNewAxis);
+  status.resize(num_new_axis, BroadcastOp::DimKind::NEW_AXIS);
   auto *src_p = src.data();
   auto *dst_p = dst.data() + num_new_axis;
   for (size_t i = 0U; i < src.size(); i++) {
@@ -205,9 +205,9 @@ LoopVar Broadcast(const LoopVar &op, std::vector<Expression> src, std::vector<Ex
     // [s0]，s1和s0会guard相等，此时判断s0和s1相等要返回true
     if (src_p[i].Simplify() != dst_p[i].Simplify()) {
       GE_WARN_ASSERT(src_p[i] == Symbol(1), "Failed broadcast %s to %s", src_p[i].Str().get(), dst_p[i].Str().get());
-      status.push_back(BroadcastOp::DimKind::kBroadcast);
+      status.push_back(BroadcastOp::DimKind::BROADCAST);
     } else {
-      status.push_back(BroadcastOp::DimKind::kNormal);
+      status.push_back(BroadcastOp::DimKind::NORMAL);
     }
   }
   return LoopVar(Broadcast(op, std::move(status)));

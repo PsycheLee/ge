@@ -92,7 +92,7 @@ void DurationEnd(const DurationType type) {
   }
 }
 
-DurationDef g_TilingFuncDurationDef[static_cast<uint32_t>(
+DurationDef g_tiling_func_duration_def[static_cast<uint32_t>(
   TilingFuncDurationType::TILING_FUNC_DURATION_MAX)] = {
   {"TILING_FUNC_DURATION_TOTAL", 0U},
   {"TILING_FUNC_DURATION_DOTILING", 1U}
@@ -109,11 +109,11 @@ std::string DurationGenCommonCode() {
   int32_t duration_num = 0;
   for (uint32_t index = 0U; index < static_cast<uint32_t>(
     TilingFuncDurationType::TILING_FUNC_DURATION_MAX); index++) {
-    if (g_duration_level > g_TilingFuncDurationDef[index].level) {
+    if (g_duration_level > g_tiling_func_duration_def[index].level) {
       if (duration_num == 0) {
-        code += ("  " + g_TilingFuncDurationDef[index].name + " = 0,\n");
+        code += ("  " + g_tiling_func_duration_def[index].name + " = 0,\n");
       } else {
-        code += ("  " + g_TilingFuncDurationDef[index].name + ",\n");
+        code += ("  " + g_tiling_func_duration_def[index].name + ",\n");
       }
       duration_num++;
     }
@@ -130,8 +130,8 @@ std::string DurationGenCommonCode() {
     "DurationDef g_duration_def[TILING_FUNC_DURATION_MAX] = {\n";
   for (uint32_t index = 0U; index < static_cast<uint32_t>(
     TilingFuncDurationType::TILING_FUNC_DURATION_MAX); index++) {
-    if (g_duration_level > g_TilingFuncDurationDef[index].level) {
-        code += ("  {\"" + g_TilingFuncDurationDef[index].name + "\"},\n");
+    if (g_duration_level > g_tiling_func_duration_def[index].level) {
+        code += ("  {\"" + g_tiling_func_duration_def[index].name + "\"},\n");
     }
   }
   code +=
@@ -348,26 +348,26 @@ std::string DurationClearGenCode() {
 }
 
 std::string DurationBeginGenCode(const TilingFuncDurationType type) {
-  if (g_duration_level <= g_TilingFuncDurationDef[static_cast<int32_t>(type)].level) {
+  if (g_duration_level <= g_tiling_func_duration_def[static_cast<int32_t>(type)].level) {
     return "";
   }
-  return std::string("DurationBegin(") + g_TilingFuncDurationDef[static_cast<int32_t>(
+  return std::string("DurationBegin(") + g_tiling_func_duration_def[static_cast<int32_t>(
     type)].name + ");";
 }
 
 std::string DurationEndGenCode(const TilingFuncDurationType type) {
-  if (g_duration_level <= g_TilingFuncDurationDef[static_cast<int32_t>(type)].level) {
+  if (g_duration_level <= g_tiling_func_duration_def[static_cast<int32_t>(type)].level) {
     return "";
   }
-  return std::string("DurationEnd(") + g_TilingFuncDurationDef[static_cast<int32_t>(
+  return std::string("DurationEnd(") + g_tiling_func_duration_def[static_cast<int32_t>(
     type)].name + ");";
 }
 
 std::string DurationGuardGenCode(const TilingFuncDurationType type) {
-  if (g_duration_level <= g_TilingFuncDurationDef[static_cast<int32_t>(type)].level) {
+  if (g_duration_level <= g_tiling_func_duration_def[static_cast<int32_t>(type)].level) {
     return "";
   }
   return std::string("DURATION_GUARD(") +
-    g_TilingFuncDurationDef[static_cast<int32_t>(type)].name + ")";
+    g_tiling_func_duration_def[static_cast<int32_t>(type)].name + ")";
 }
 } //namespace att

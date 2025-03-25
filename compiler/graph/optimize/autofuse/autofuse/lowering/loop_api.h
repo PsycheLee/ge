@@ -28,9 +28,9 @@ namespace loop {
 #define MAKE_POINTWISE_INST1(OP)                                                                                   \
   inline LoopVar OP(const LoopVar &x) {                                                                            \
     GE_WARN_ASSERT(x.IsValid());                                                                                   \
-    const static LoopKernel kernel = [](const std::vector<CseVar> &vars) -> CseVar { return Ops()->OP(vars[0]); }; \
+    const static LoopKernel kKernel = [](const std::vector<CseVar> &vars) -> CseVar { return Ops()->OP(vars[0]); }; \
     std::vector<LoopOpPtr> inputs = {x.Op()};                                                                      \
-    return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP));                          \
+    return LoopVar(std::make_shared<PointwiseOp>(kKernel, std::move(inputs), "ops." #OP));                          \
   }                                                                                                                \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                                                      \
     GE_WARN_ASSERT(vars.size() == 1);                                                                              \
@@ -41,11 +41,11 @@ namespace loop {
   inline LoopVar OP(const LoopVar &x1, const LoopVar &x2) {                               \
     GE_WARN_ASSERT(x1.IsValid());                                                         \
     GE_WARN_ASSERT(x2.IsValid());                                                         \
-    const static LoopKernel kernel = [](const std::vector<CseVar> &vars) -> CseVar {      \
+    const static LoopKernel kKernel = [](const std::vector<CseVar> &vars) -> CseVar {      \
       return Ops()->OP(vars[0], vars[1]);                                                 \
     };                                                                                    \
     std::vector<LoopOpPtr> inputs = {x1.Op(), x2.Op()};                                   \
-    return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP)); \
+    return LoopVar(std::make_shared<PointwiseOp>(kKernel, std::move(inputs), "ops." #OP)); \
   }                                                                                       \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                             \
     GE_WARN_ASSERT(vars.size() == 2);                                                     \
@@ -57,11 +57,11 @@ namespace loop {
     GE_WARN_ASSERT(x1.IsValid());                                                         \
     GE_WARN_ASSERT(x2.IsValid());                                                         \
     GE_WARN_ASSERT(x3.IsValid());                                                         \
-    const static LoopKernel kernel = [](const std::vector<CseVar> &vars) -> CseVar {      \
+    const static LoopKernel kKernel = [](const std::vector<CseVar> &vars) -> CseVar {      \
       return Ops()->OP(vars[0], vars[1], vars[2]);                                        \
     };                                                                                    \
     std::vector<LoopOpPtr> inputs = {x1.Op(), x2.Op(), x3.Op()};                          \
-    return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP)); \
+    return LoopVar(std::make_shared<PointwiseOp>(kKernel, std::move(inputs), "ops." #OP)); \
   }                                                                                       \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                             \
     GE_WARN_ASSERT(vars.size() == 3);                                                     \
@@ -74,11 +74,11 @@ namespace loop {
     GE_WARN_ASSERT(x2.IsValid());                                                                 \
     GE_WARN_ASSERT(x3.IsValid());                                                                 \
     GE_WARN_ASSERT(x4.IsValid());                                                                 \
-    const static LoopKernel kernel = [](const std::vector<CseVar> &vars) -> CseVar {              \
+    const static LoopKernel kKernel = [](const std::vector<CseVar> &vars) -> CseVar {              \
       return Ops()->OP(vars[0], vars[1], vars[2], vars[3]);                                       \
     };                                                                                            \
     std::vector<LoopOpPtr> inputs = {x1.Op(), x2.Op(), x3.Op(), x4.Op()};                         \
-    return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops." #OP));         \
+    return LoopVar(std::make_shared<PointwiseOp>(kKernel, std::move(inputs), "ops." #OP));         \
   }                                                                                               \
   inline LoopVar OP(const std::vector<loop::LoopVar> &vars) {                                     \
     GE_WARN_ASSERT(vars.size() == 4);                                                             \

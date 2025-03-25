@@ -1,7 +1,7 @@
 #include "tiling_key_stub.h"
 
 namespace stub {
-std::string trim(const std::string &str) {
+std::string Trim(const std::string &str) {
   size_t first = str.find_first_not_of(" \t\n\r\f\v");
   if (first == std::string::npos) return "";
   size_t last = str.find_last_not_of(" \t\n\r\f\v");
@@ -33,15 +33,15 @@ void TilingKeyStub::ParseConfig() {
     }
 
     if (line[0] == '[' && line.back() == ']') {
-      graph_name = trim(line.substr(1, line.size() - 2));
+      graph_name = Trim(line.substr(1, line.size() - 2));
       continue;
     }
 
     std::istringstream iss(line);
     std::string key, value;
     if (std::getline(iss, key, '=') && std::getline(iss, value)) {
-      key = trim(key);
-      value = trim(value);
+      key = Trim(key);
+      value = Trim(value);
       hint_graph_to_index_[graph_name] = std::strtol(value.c_str(), nullptr, 10);
     }
   }

@@ -41,20 +41,20 @@ std::vector<Expr> SolverPassManager::GetL0Args(ArgsManager args_manager, bool is
     }
     return l0_args;
   }
-  std::vector<Expr> l0A_args = args_manager.GetSearchableVars(HardwareDef::L0A);
-  std::vector<Expr> l0B_args = args_manager.GetSearchableVars(HardwareDef::L0B);
-  std::vector<Expr> l0C_args = args_manager.GetSearchableVars(HardwareDef::L0C);
-  for (auto arg : l0C_args) {
+  std::vector<Expr> l0a_args = args_manager.GetSearchableVars(HardwareDef::L0A);
+  std::vector<Expr> l0b_args = args_manager.GetSearchableVars(HardwareDef::L0B);
+  std::vector<Expr> l0c_args = args_manager.GetSearchableVars(HardwareDef::L0C);
+  for (auto arg : l0c_args) {
     if (!CheckArgExist(arg, l0_args)) {
       l0_args.emplace_back(arg);
     }
   }
-  for (auto arg : l0A_args) {
+  for (auto arg : l0a_args) {
     if (!CheckArgExist(arg, l0_args)) {
       l0_args.emplace_back(arg);
     }
   }
-  for (auto arg : l0B_args) {
+  for (auto arg : l0b_args) {
     if (!CheckArgExist(arg, l0_args)) {
       l0_args.emplace_back(arg);
     }

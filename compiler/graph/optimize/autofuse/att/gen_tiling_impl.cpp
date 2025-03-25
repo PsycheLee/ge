@@ -42,14 +42,14 @@ TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
 
 SocVersion GetSocVersion(const std::string &sov_version) {
   static const std::map<std::string, SocVersion> kSocVersionMap = {
-      {"Ascend910D", SocVersion::Ascend910D},
-      {"Ascend910B4", SocVersion::Ascend910B4},
+      {"Ascend910D", SocVersion::ASCEND910D},
+      {"Ascend910B4", SocVersion::ASCEND910B4},
   };
   const auto iter = kSocVersionMap.find(sov_version);
   if (iter != kSocVersionMap.cend()) {
     return iter->second;
   }
-  return SocVersion::Ascend910B2;
+  return SocVersion::ASCEND910B2;
 }
 
 void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
@@ -78,7 +78,7 @@ uint32_t GetDurationLevel(const std::map<std::string, std::string> &options) {
 
 void InitializeConfig(TilingCodeGenConfig &generator_config, std::map<std::string, std::string> &options) {
   generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
-  generator_config.scenario_type = TilingScenarioType::kAttTools;
+  generator_config.scenario_type = TilingScenarioType::ATT_TOOLS;
   generator_config.path = options[kOutputFilePath];
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = (options[kGenTilingDataDef] == kIsTrue);
@@ -112,8 +112,8 @@ static Status GetModelInfoMap(const std::vector<std::vector<std::vector<ge::AscG
           GenerateModelInfo(all_graphs_lists[impl_graph_id][schedule_group_id], model_info_list, options),
           "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id, schedule_group_id);
       for (auto &model_info : model_info_list) {
-        model_info.schedule_group_ident.impl_graph_id_ = impl_graph_id;
-        model_info.schedule_group_ident.group_id_ = schedule_group_id;
+        model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
+        model_info.schedule_group_ident.group_id = schedule_group_id;
       }
     }
   }
@@ -203,7 +203,7 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     GE_ASSERT_SUCCESS(GenerateModelInfo(graphs, model_info_list, options), "Get model info failed.");
     TilingCodeGenConfig generator_config;
     generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
-    generator_config.scenario_type = TilingScenarioType::kCannAutoFused;
+    generator_config.scenario_type = TilingScenarioType::CANN_AUTOFUSED;
     generator_config.tiling_data_type_name = options[kTilingDataTypeName];
     generator_config.gen_tiling_data = false;
     generator_config.gen_extra_infos = false;

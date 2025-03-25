@@ -170,7 +170,7 @@ ModelInfo GenFFNModelInfo() {
   model_info.objects[PipeType::AIC_MTE2] = mte2;
   model_info.objects[PipeType::AIV_VEC] = vec;
   model_info.tiling_case_id = 0;
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_basem1, expr_ubm));
+  model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_basem1, expr_ubm));
   model_info.output_size = 1;
   
   model_info.arg_list.emplace_back(maxTokens);

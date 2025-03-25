@@ -34,8 +34,8 @@ namespace att
   class GeneralSolverGen : public SolverGen
   {
   public:
-    explicit GeneralSolverGen(const std::string &tiling_caseId, const std::string &type_name, bool open_dt = false, bool training = false)
-      : SolverGen(tiling_caseId, type_name), open_dt_(open_dt), training_(training) {}
+    explicit GeneralSolverGen(const std::string &tiling_case_id, const std::string &type_name, bool open_dt = false, bool training = false)
+      : SolverGen(tiling_case_id, type_name), open_dt_(open_dt), training_(training) {}
     ~GeneralSolverGen() = default;
     std::string GenSolverClassImpl() override;
     std::string GenSolverFuncImpl() override;

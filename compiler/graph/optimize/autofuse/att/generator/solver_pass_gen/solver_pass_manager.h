@@ -47,7 +47,7 @@ namespace att
     std::pair<std::string, std::string> GenAxesReorderFunc();
   private:
     // solver pass
-    static bool CheckArgExist(Expr newArg, std::vector<Expr> args);
+    static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
     static std::vector<Expr> GetL0Args(ArgsManager args_manager, bool is_solved);
     static bool IsNeedSolver(std::vector<ArgsManager> args_managers,
                              SolverType type);

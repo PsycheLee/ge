@@ -224,16 +224,16 @@ TEST(GeneratorUT, TestSchedGroup) {
   std::map<size_t, std::vector<ModelInfo>> model_infos1;
   
   model_infos1[0] = {modelInfo, modelInfo};
-  model_infos1[0][0].schedule_group_ident.impl_graph_id_ = 0;
-  model_infos1[0][0].schedule_group_ident.group_id_ = 0;
+  model_infos1[0][0].schedule_group_ident.impl_graph_id = 0;
+  model_infos1[0][0].schedule_group_ident.group_id = 0;
   model_infos1[0][0].tiling_case_id = 0;
-  model_infos1[0][1].schedule_group_ident.impl_graph_id_ = 0;
-  model_infos1[0][1].schedule_group_ident.group_id_ = 0;
+  model_infos1[0][1].schedule_group_ident.impl_graph_id = 0;
+  model_infos1[0][1].schedule_group_ident.group_id = 0;
   model_infos1[0][1].tiling_case_id = 1;
 
   model_infos1[1] = {modelInfo};
-  model_infos1[1][0].schedule_group_ident.impl_graph_id_ = 0;
-  model_infos1[1][0].schedule_group_ident.group_id_ = 1;
+  model_infos1[1][0].schedule_group_ident.impl_graph_id = 0;
+  model_infos1[1][0].schedule_group_ident.group_id = 1;
   model_infos1[1][0].tiling_case_id = 2;
   all_model_infos[0] = model_infos1;
   TilingCodeGenConfig config;

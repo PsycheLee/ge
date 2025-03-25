@@ -31,41 +31,41 @@ const std::string kInputNamePrefix = "_input_";
 const std::string kOutputNamePrefix = "_output_";
 
 AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
-  static const std::map<ge::Axis::Type, AxisPosition> axis_type_map = {
+  static const std::map<ge::Axis::Type, AxisPosition> kAxisTypeMap = {
       {ge::Axis::kAxisTypeOriginal, AxisPosition::ORIGIN},   {ge::Axis::kAxisTypeBlockOuter, AxisPosition::OUTER},
       {ge::Axis::kAxisTypeBlockInner, AxisPosition::INNER}, {ge::Axis::kAxisTypeTileOuter, AxisPosition::OUTER},
       {ge::Axis::kAxisTypeTileInner, AxisPosition::INNER},  {ge::Axis::kAxisTypeMerged, AxisPosition::MERGED},
   };
-  if (axis_type_map.find(type) == axis_type_map.end()) {
+  if (kAxisTypeMap.find(type) == kAxisTypeMap.end()) {
     GELOGE(FAILED, "Convert ascir axis type[%d] failed.", type);
     return AxisPosition::POSERR;
   }
-  return axis_type_map.at(type);
+  return kAxisTypeMap.at(type);
 }
 
 std::string DtypeToStr(ge::DataType dtype) {
-  static const std::map<ge::DataType, std::string> type_name = {
+  static const std::map<ge::DataType, std::string> kTypeName = {
       {ge::DT_FLOAT, "float32"},
       {ge::DT_FLOAT16, "float16"},
       {ge::DT_BF16, "bfloat16"},
       {ge::DT_UINT8, "uint8"},
   };
-  if (type_name.find(dtype) == type_name.end()) {
+  if (kTypeName.find(dtype) == kTypeName.end()) {
     return "unknown";
   }
-  return type_name.at(dtype);
+  return kTypeName.at(dtype);
 }
 
 // 当前所有形态的MemHardware转换关系是确定的，若未来需要按照形态区分，需要根据soc_version进行判断
 Status GetPhyType(const ge::Position pos, ge::MemHardware &phy_type) {
-  static const std::map<ge::Position, ge::MemHardware> def_pos_to_phy = {
+  static const std::map<ge::Position, ge::MemHardware> kDefPosToPhy = {
       {ge::Position::kPositionGM, ge::MemHardware::kMemHardwareGM},
       {ge::Position::kPositionVecIn, ge::MemHardware::kMemHardwareUB},
       {ge::Position::kPositionVecOut, ge::MemHardware::kMemHardwareUB},
       {ge::Position::kPositionVecCalc, ge::MemHardware::kMemHardwareUB},
   };
-  const auto iter = def_pos_to_phy.find(pos);
-  if (iter == def_pos_to_phy.cend()) {
+  const auto iter = kDefPosToPhy.find(pos);
+  if (iter == kDefPosToPhy.cend()) {
     GELOGE(PARAM_INVALID, "[Get][PhyType] failed, pos=%d", static_cast<int32_t>(pos));
     return PARAM_INVALID;
   }
@@ -644,7 +644,7 @@ void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t n
 
 Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs,
                                            const ge::AscGraph &graph) {
-  static const std::map<ge::ComputeUnit, std::string> unit_map = {
+  static const std::map<ge::ComputeUnit, std::string> kUnitMap = {
     {ge::ComputeUnit::kUnitNone, "UnitNone"}, {ge::ComputeUnit::kUnitMTE1, "UnitMTE1"},
     {ge::ComputeUnit::kUnitMTE2, "UnitMTE2"}, {ge::ComputeUnit::kUnitMTE3, "UnitMTE3"},
     {ge::ComputeUnit::kUnitScalar, "UnitScalar"},  {ge::ComputeUnit::kUnitVector, "UnitVector"},
@@ -653,10 +653,10 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
   NodeInfo node_info;
   node_info.name = ge_node->GetName();
   node_info.node_type = ge_node->GetType();
-  if (unit_map.find(ge_node->attr.api.unit) == unit_map.end()) {
+  if (kUnitMap.find(ge_node->attr.api.unit) == kUnitMap.end()) {
     node_info.node_unit = "UnitInvalid";
   } else {
-    node_info.node_unit = unit_map.at(ge_node->attr.api.unit);
+    node_info.node_unit = kUnitMap.at(ge_node->attr.api.unit);
   }
   node_info.trans_config = "";
 

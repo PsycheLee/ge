@@ -389,8 +389,8 @@ TEST(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
   AxisGroup expect_group;
   size_t base_order = 0UL;
   for (auto axis : abs->attr.sched.axis) {
-    expect_group.y_group_.push_back(axis);
-    expect_group.axes_order_.push_back(base_order++);
+    expect_group.y_group.push_back(axis);
+    expect_group.axes_order.push_back(base_order++);
   }
 
   EXPECT_EQ(group, expect_group);
@@ -405,11 +405,11 @@ TEST(AutoSchedulerUT, AutoSchedule_eletwise_gen_tilingGroup) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoSchedule(graph, impl_graphs);
   EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoSchedule.axes_group_), 0);
-  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 0UL);
-  EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 3UL);
-  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 0UL);
+  EXPECT_EQ(autoSchedule.axes_group_.x_group.size(), 0UL);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group.size(), 3UL);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group.size(), 0UL);
   std::vector<ge::AxisId> y_group(abs->attr.sched.axis);
-  EXPECT_EQ(autoSchedule.axes_group_.y_group_, y_group);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group, y_group);
 }
 
 TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
@@ -421,12 +421,12 @@ TEST(AutoSchedulerUT, AutoSchedule_eletwise_fusion_gen_tilingGroup) {
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoSchedule(graph, impl_graphs);
   EXPECT_EQ(TilingGroup::GenTilingGroup(graph, autoSchedule.axes_group_), 0);
-  EXPECT_EQ(autoSchedule.axes_group_.x_group_.size(), 0);
-  EXPECT_EQ(autoSchedule.axes_group_.y_group_.size(), 1);
-  EXPECT_EQ(autoSchedule.axes_group_.r_group_.size(), 0);
+  EXPECT_EQ(autoSchedule.axes_group_.x_group.size(), 0);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group.size(), 1);
+  EXPECT_EQ(autoSchedule.axes_group_.r_group.size(), 0);
 
   std::vector<ge::AxisId> y_group(abs->attr.sched.axis);
-  EXPECT_EQ(autoSchedule.axes_group_.y_group_, y_group);
+  EXPECT_EQ(autoSchedule.axes_group_.y_group, y_group);
 }
 
 TEST(AutoSchedulerUT, AutoSchedule_Tiling) {
@@ -436,8 +436,8 @@ TEST(AutoSchedulerUT, AutoSchedule_Tiling) {
   auto abs = graph.FindNode("abs");
   std::vector<ge::AxisId> y_group = abs->attr.sched.axis;
   AxisGroup axes_group;
-  axes_group.y_group_ = y_group;
-  axes_group.axes_order_ = {0, 1, 2};
+  axes_group.y_group = y_group;
+  axes_group.axes_order = {0, 1, 2};
   TilingCase tiling_case;
   tiling_case.ub_tiling_id_y = y_group[1];
   tiling_case.block_tiling_id = 0;
@@ -467,8 +467,8 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_3axis) {
   std::vector<ge::AxisId> y_group = abs->attr.sched.axis;
 
   AxisGroup axes_group;
-  axes_group.y_group_ = y_group;
-  axes_group.axes_order_ = {0, 1, 2};
+  axes_group.y_group = y_group;
+  axes_group.axes_order = {0, 1, 2};
   TilingCase tiling_case;
   tiling_case.ub_tiling_id_y = 1;
   tiling_case.block_tiling_id = 0;
@@ -523,8 +523,8 @@ TEST(AutoSchedulerUT, Autoschedule_scheduler_elementwise_1axis) {
   std::vector<ge::AxisId> y_group = abs->attr.sched.axis;
 
   AxisGroup axes_group;
-  axes_group.y_group_ = y_group;
-  axes_group.axes_order_ = {0};
+  axes_group.y_group = y_group;
+  axes_group.axes_order = {0};
   TilingCase tiling_case;
   tiling_case.ub_tiling_id_y = 0;
   tiling_case.block_tiling_id = 0;
@@ -906,8 +906,8 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   auto abs_node = graph.FindNode("abs");
   std::vector<ge::AxisId> y_group = abs_node->attr.sched.axis;
   AxisGroup axes_group;
-  axes_group.y_group_ = y_group;
-  axes_group.axes_order_ = {0, 1, 2};
+  axes_group.y_group = y_group;
+  axes_group.axes_order = {0, 1, 2};
   TilingCase tiling_case;
   tiling_case.ub_tiling_id_y = 1;
   tiling_case.block_tiling_id = 0;
@@ -946,7 +946,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
 
   AxisGroup axis_group;
-  axis_group.y_group_ = {0};
+  axis_group.y_group = {0};
   TilingCase tiling_case;
   Scheduler scheduler(graph, axis_group, tiling_case);
 
@@ -993,9 +993,9 @@ TEST(AutoSchedulerUT, merge_axis_x_y) {
 
   std::vector<ImplGraph> results;
   AutoSchedule schedule(graph, results);
-  schedule.axes_group_.x_group_ = {z1.id, z2.id, z3.id, z6.id};
-  schedule.axes_group_.y_group_ = {z0.id, z4.id, z5.id, z7.id};
-  schedule.axes_group_.axes_order_ = {1, 2, 3, 6, 0, 4, 5, 7};
+  schedule.axes_group_.x_group = {z1.id, z2.id, z3.id, z6.id};
+  schedule.axes_group_.y_group = {z0.id, z4.id, z5.id, z7.id};
+  schedule.axes_group_.axes_order = {1, 2, 3, 6, 0, 4, 5, 7};
 
   schedule.MergeContinuousAxis();
   EXPECT_EQ(load.attr.sched.axis.size(), 5);
@@ -1005,10 +1005,10 @@ TEST(AutoSchedulerUT, merge_axis_x_y) {
 
   std::vector<ge::Expression> golden_strides{s1 * s2 * s3 * s0 * s1 * s2 * s3, s0 * s1 * s2 * s3, s2 * s3, s3, {}};
   EXPECT_EQ(*load.y.strides, golden_strides);
-  EXPECT_EQ(schedule.axes_group_.x_group_.size(), 2);
-  EXPECT_EQ(schedule.axes_group_.y_group_.size(), 3);
+  EXPECT_EQ(schedule.axes_group_.x_group.size(), 2);
+  EXPECT_EQ(schedule.axes_group_.y_group.size(), 3);
   std::vector<size_t> golden_exe_order{1, 3, 0, 2, 4};
-  EXPECT_EQ(schedule.axes_group_.axes_order_, golden_exe_order);
+  EXPECT_EQ(schedule.axes_group_.axes_order, golden_exe_order);
 }
 
 TEST(AutoSchedulerUT, merge_axis_load_broadcast) {
@@ -1101,17 +1101,17 @@ TEST(AutoSchedulerUT, merge_axis_load_reduce) {
 
   std::vector<ImplGraph> results;
   AutoSchedule schedule(graph, results);
-  schedule.axes_group_.x_group_ = {-1};
-  schedule.axes_group_.y_group_ = {0, 3, 4};
-  schedule.axes_group_.r_group_ = {1, 2};
-  schedule.axes_group_.axes_order_ = {0, 3, 4, 1, 2};
+  schedule.axes_group_.x_group = {-1};
+  schedule.axes_group_.y_group = {0, 3, 4};
+  schedule.axes_group_.r_group = {1, 2};
+  schedule.axes_group_.axes_order = {0, 3, 4, 1, 2};
   ASSERT_EQ(schedule.MergeContinuousAxis(), 0UL);
 
   AxisGroup golden_group;
-  golden_group.x_group_ = {-1};
-  golden_group.y_group_ = {0, 5};
-  golden_group.r_group_ = {6};
-  golden_group.axes_order_ = {0, 2, 1};
+  golden_group.x_group = {-1};
+  golden_group.y_group = {0, 5};
+  golden_group.r_group = {6};
+  golden_group.axes_order = {0, 2, 1};
   EXPECT_EQ(schedule.axes_group_, golden_group);
   std::vector<TilingCase> tiling_cases;
   schedule.GenTilingCase(tiling_cases);
@@ -1171,10 +1171,10 @@ TEST(AutoSchedulerUT, reorder_vectorized_axes_ok) {
 
   // mock: group:{()(z0, z4)(z1, z3)(z2)}, cut z0&z1
   AxisGroup axes_group;
-  axes_group.y_group_ = {z0.id, z4.id};
-  axes_group.r_group_ = {z1.id, z3.id};
-  axes_group.n_group_ = {z2.id};
-  axes_group.axes_order_ = {0, 4, 1, 3};
+  axes_group.y_group = {z0.id, z4.id};
+  axes_group.r_group = {z1.id, z3.id};
+  axes_group.n_group = {z2.id};
+  axes_group.axes_order = {0, 4, 1, 3};
 
   TilingCase tiling_case;
   tiling_case.block_tiling_id = z0.id;
@@ -1239,11 +1239,11 @@ TEST(AutoSchedulerUT, DoTilingOk) {
 
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
-  autoschedule.axes_group_.x_group_ = {z0.id};
-  autoschedule.axes_group_.y_group_ = {z4.id};
-  autoschedule.axes_group_.r_group_ = {z1.id, z3.id};
-  autoschedule.axes_group_.n_group_ = {z2.id};
-  autoschedule.axes_group_.axes_order_ = {0, 4, 1, 3};
+  autoschedule.axes_group_.x_group = {z0.id};
+  autoschedule.axes_group_.y_group = {z4.id};
+  autoschedule.axes_group_.r_group = {z1.id, z3.id};
+  autoschedule.axes_group_.n_group = {z2.id};
+  autoschedule.axes_group_.axes_order = {0, 4, 1, 3};
 
   std::vector<TilingCase> tiling_cases;
   autoschedule.GenTilingCase(tiling_cases);
@@ -1267,10 +1267,10 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_axesgroup) {
 
   AxisGroup axis_group;
   ASSERT_EQ(TilingGroup::GenTilingGroup(graph, axis_group), 0);
-  EXPECT_EQ(axis_group.x_group_.size(), 0);
-  EXPECT_EQ(axis_group.y_group_.size(), 1);
-  EXPECT_EQ(axis_group.y_group_, y_group);
-  EXPECT_EQ(axis_group.r_group_.size(), 0);
+  EXPECT_EQ(axis_group.x_group.size(), 0);
+  EXPECT_EQ(axis_group.y_group.size(), 1);
+  EXPECT_EQ(axis_group.y_group, y_group);
+  EXPECT_EQ(axis_group.r_group.size(), 0);
 }
 
 TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_tilingcase) {

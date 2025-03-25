@@ -236,8 +236,8 @@ std::string AxesReorderSolverGen::GenObjFunc() {
         + std::to_string(i) + "]->value);\n";
   }
   for (const auto &pair : pipe_2_obj_map_) {
-    auto iter = g_pipetype_name_map.find(pair.first);
-    if (iter != g_pipetype_name_map.end()) {
+    auto iter = kPipetypeNameMap.find(pair.first);
+    if (iter != kPipetypeNameMap.end()) {
       funcs.emplace_back(pair.second);
       expression = CreateExpr(iter->second.c_str());
       codes += "    double " + Str(expression) + " = " + GetSmoothString(Str(pair.second)) + ";\n";

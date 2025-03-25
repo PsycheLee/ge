@@ -58,7 +58,7 @@ REGISTER_LOWERING(ZeroLikeStub) {
   (void)loop::Store(node->GetOutDataAnchor(0),
                     loop::Broadcast(zero, std::vector<loop::BroadcastOp::DimKind>(
                                               node->GetOpDesc()->GetOutputDesc(0).GetShape().GetDimNum(),
-                                              loop::BroadcastOp::DimKind::kNormal)));
+                                              loop::BroadcastOp::DimKind::NORMAL)));
   return GRAPH_SUCCESS;
 }
 

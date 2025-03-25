@@ -321,7 +321,7 @@ TEST_F(LoopApiUT, BroadcastWithNoRealBroadcast) {
   auto broadcast_box0 = loop::Broadcast(box, src_dims, src_dims);
 
   std::vector<loop::BroadcastOp::DimKind> status = {
-      loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal};
+      loop::BroadcastOp::DimKind::NORMAL, loop::BroadcastOp::DimKind::NORMAL, loop::BroadcastOp::DimKind::NORMAL};
   auto broadcast_box1 = loop::Broadcast(box, status);
 
   EXPECT_EQ(broadcast_box0.Readable(), "tmp0 = ops.Load(\"data0:0\")\n");
@@ -349,7 +349,7 @@ TEST_F(LoopApiUT, BroadcastWithOnlyBroadcast) {
   auto broadcast_box0 = loop::Broadcast(box, src_dims, dst_dims);
 
   std::vector<loop::BroadcastOp::DimKind> status = {
-      loop::BroadcastOp::DimKind::kBroadcast, loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal};
+      loop::BroadcastOp::DimKind::BROADCAST, loop::BroadcastOp::DimKind::NORMAL, loop::BroadcastOp::DimKind::NORMAL};
   auto broadcast_box1 = loop::Broadcast(box, status);
 
   EXPECT_EQ(broadcast_box0.Readable(),
@@ -381,7 +381,7 @@ TEST_F(LoopApiUT, BroadcastWithNewAxis) {
   auto broadcast_box0 = loop::Broadcast(box, src_dims, dst_dims);
 
   std::vector<loop::BroadcastOp::DimKind> status = {
-      loop::BroadcastOp::DimKind::kNewAxis, loop::BroadcastOp::DimKind::kNormal, loop::BroadcastOp::DimKind::kNormal};
+      loop::BroadcastOp::DimKind::NEW_AXIS, loop::BroadcastOp::DimKind::NORMAL, loop::BroadcastOp::DimKind::NORMAL};
   auto broadcast_box1 = loop::Broadcast(box, status);
 
   EXPECT_EQ(broadcast_box0.Readable(),
@@ -412,9 +412,9 @@ TEST_F(LoopApiUT, BroadcastWithAllKind) {
   std::vector<Expression> dst_dims = {Symbol(2), Symbol(3), Symbol(4)};
   auto broadcast_box0 = loop::Broadcast(box, src_dims, dst_dims);
 
-  std::vector<loop::BroadcastOp::DimKind> status = {loop::BroadcastOp::DimKind::kNewAxis,
-                                                    loop::BroadcastOp::DimKind::kNormal,
-                                                    loop::BroadcastOp::DimKind::kBroadcast};
+  std::vector<loop::BroadcastOp::DimKind> status = {loop::BroadcastOp::DimKind::NEW_AXIS,
+                                                    loop::BroadcastOp::DimKind::NORMAL,
+                                                    loop::BroadcastOp::DimKind::BROADCAST};
   auto broadcast_box1 = loop::Broadcast(box, status);
 
   EXPECT_EQ(broadcast_box0.Readable(),
@@ -504,7 +504,7 @@ TEST_F(LoopApiUT, StoreReductionKeepDim) {
 
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1});
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -528,7 +528,7 @@ TEST_F(LoopApiUT, StoreReductionNotKeepDim) {
 
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1});
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -552,7 +552,7 @@ TEST_F(LoopApiUT, StoreReductionDimEndNotKeepDim) {
 
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {2});
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {2});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -576,7 +576,7 @@ TEST_F(LoopApiUT, StoreReductionDimBeginNotKeepDim) {
 
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {0});
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -600,7 +600,7 @@ TEST_F(LoopApiUT, StoreReduction2Dim) {
 
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -624,7 +624,7 @@ TEST_F(LoopApiUT, StoreReduction2DimKeepDim) {
 
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
+  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -649,7 +649,7 @@ TEST_F(LoopApiUT, StoreReductionAllDim) {
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
   auto reduce_box =
-      loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
+      loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),
@@ -674,7 +674,7 @@ TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
   auto reduce_box =
-      loop::StoreReduction(loop::ReduceType::kSum, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
+      loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
 
   EXPECT_TRUE(!reduce_box.IsExternKernel());
   EXPECT_EQ(reduce_box.Readable(),

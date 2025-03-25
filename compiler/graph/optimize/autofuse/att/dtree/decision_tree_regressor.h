@@ -388,9 +388,9 @@ class DecisionTreeRegressor {
       DecisionTreeRegressor *child = new (std::nothrow) DecisionTreeRegressor();
       GE_ASSERT_NOTNULL(child);
       // 对子树递归训练
-      double childGain =
+      double child_gain =
           child->Train(data, cur_child_begin, cur_col - cur_child_begin, labels, max_depth - 1U, gain_function);
-      best_gain += double(child_counts->at(i)) / double(count) * (-childGain);
+      best_gain += double(child_counts->at(i)) / double(count) * (-child_gain);
       children_.push_back(child);
     }
     return SUCCESS;

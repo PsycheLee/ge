@@ -157,8 +157,8 @@ ModelInfo StubModelInfo()
   Expr mac = (expr_basem / CreateExpr(256));
   model_info.objects[PipeType::AIC_MAC] = mac;
   model_info.tiling_case_id = 0;
-  model_info.eq_exprs[g_father_to_child_no_tail].push_back(std::pair(expr_stepm, expr_basem));
-  model_info.leq_exprs[g_father_to_child_larger].push_back((expr_tilem - expr_stepm));
+  model_info.eq_exprs[kFatherToChildNoTail].push_back(std::pair(expr_stepm, expr_basem));
+  model_info.leq_exprs[kFatherToChildLarger].push_back((expr_tilem - expr_stepm));
   return model_info;
 }
 

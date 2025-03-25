@@ -27,16 +27,16 @@
 #include "decision_tree/header_file/tiling_api.h"
 #include "decision_tree/decision_tree_gen.h"
 namespace att {
-static const size_t TWO = 2;
-static const uint64_t max_sample_size = 50000;
-static const uint64_t max_sample_space_size = UINT64_MAX;
-static const uint64_t max_dim_size = 256 * 1024;
-static const std::string input_shapes_file = "input_shapes.h";
-static const std::string tilingdata_base_header = "tilingdata_base.h";
-static const std::string tiling_context_header = "tiling_context.h";
-static const std::string platform_ascendc_header = "platform_ascendc.h";
-static const std::string tiling_api_header = "tiling_api.h";
-static const std::string tiling_func_so = "tiling_func.so";
+static const size_t kTwo = 2;
+static const uint64_t kMaxSampleSize = 50000;
+static const uint64_t kMaxSampleSpaceSize = UINT64_MAX;
+static const uint64_t kMaxDimSize = 256UL * 1024UL;
+static const std::string kInputShapesFile = "input_shapes.h";
+static const std::string kTilingDataBaseHeader = "tilingdata_base.h";
+static const std::string kTilingContextHeader = "tiling_context.h";
+static const std::string kPlatformAscendCHeader = "platform_ascendc.h";
+static const std::string kTilingApiHeader = "tiling_api.h";
+static const std::string kTilingFuncSo = "tiling_func.so";
 
 void DecisionTreeGenerator::CartesionProduct(
     const std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range, uint64_t cur_idx,
@@ -78,7 +78,7 @@ void DecisionTreeGenerator::GetShape(const std::vector<std::tuple<uint64_t, uint
   GetShape(train_shapes_range, index % dim_size, dim_idx + 1, shape);
 }
 
-void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs,
+void TrainTestSplit(const std::vector<std::vector<uint64_t>> &train_inputs,
                       const std::vector<std::vector<uint64_t>> &output_tilings,
                       std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &train_set,
                       std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &test_set,
@@ -109,7 +109,7 @@ void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs,
 
 void GetKnownDimSize(std::pair<int64_t, int64_t> &range, uint64_t &dim_size, uint64_t &min_val, uint64_t &max_val,
                      uint32_t align) {
-  range.second = std::min(static_cast<uint64_t>(range.second), max_dim_size);
+  range.second = std::min(static_cast<uint64_t>(range.second), kMaxDimSize);
   if (align != 0u) {
     min_val = (range.first + align - 1) / align * align;
     max_val = (range.second + align - 1) / align * align;
@@ -139,14 +139,14 @@ Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, in
       GetKnownDimSize(range, dim_size, min_val, max_val, align);
     }
     GE_ASSERT_TRUE(shape_range_size != 0u, "shape size[%lu] should be 0.", shape_range_size);
-    GE_ASSERT_TRUE(((max_sample_space_size / shape_range_size) >= dim_size),
+    GE_ASSERT_TRUE(((kMaxSampleSpaceSize / shape_range_size) >= dim_size),
                    "shape range is too large, exceeds UINT64_MAX. Decision tree won't be effective in this scenario，"
-                   "max_sample_space_size[%lu], shape_range_size[%lu], dim_size[%lu].",
-                   max_sample_space_size, shape_range_size, dim_size);
+                   "kMaxSampleSpaceSize[%lu], shape_range_size[%lu], dim_size[%lu].",
+                   kMaxSampleSpaceSize, shape_range_size, dim_size);
     shape_range_size *= dim_size;
   }
   if (unknown_range_num > 0u) {
-    double base = max_sample_space_size / shape_range_size;
+    double base = static_cast<double>(kMaxSampleSpaceSize) / shape_range_size;
     double exponent = 1.0 / unknown_range_num;
     upper_bound = std::pow(base, exponent);
   }
@@ -165,7 +165,7 @@ Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_
     if ((range.first == -1) && (range.second == -1)) {
       if (align != 0u) {
         min_val = align;
-        max_val = std::min(upper_bound * align, (max_dim_size + align - 1) / align * align);
+        max_val = std::min(upper_bound * align, (kMaxDimSize + align - 1) / align * align);
         dim_size = (max_val - min_val + align) / align;
       }
     } else {
@@ -203,7 +203,7 @@ void DecisionTreeGenerator::DumpShapes() {
   ss << "}};\n";
   ge::CodePrinter printer;
   printer.AddLine(ss.str());
-  printer.SaveToFile(tiling_func_path_ + input_shapes_file);
+  printer.SaveToFile(tiling_func_path_ + kInputShapesFile);
 }
 Status ReadConfigJson(json &config_json, const std::string &config_path) {
   std::ifstream config_file(config_path);
@@ -230,7 +230,7 @@ Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::
     return FAILED;
   }
   auto &range_pair = train_range.at("range");
-  if (!range_pair.is_array() || range_pair.size() != TWO) {
+  if (!range_pair.is_array() || range_pair.size() != kTwo) {
     GELOGE(FAILED, "train range is invalid.");
     return FAILED;
   }
@@ -249,14 +249,14 @@ Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::
   if (range.second != -1) {
     max_val = std::min(range.second, max_val);
   }
-  if (max_val > static_cast<int64_t>(max_dim_size)) {
-    GELOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var.Str().get(), max_dim_size);
+  if (max_val > static_cast<int64_t>(kMaxDimSize)) {
+    GELOGE(FAILED, "upper bound[%ld] of input var [%s] is larger than max dim size[%ld].", max_val, input_var.Str().get(), kMaxDimSize);
   }
   if (min_val > max_val) {
     GELOGE(FAILED, "minval is larger than maxval.");
     return FAILED;
   }
-  if (align > static_cast<int64_t>(max_dim_size)) {
+  if (align > static_cast<int64_t>(kMaxDimSize)) {
     GELOGE(FAILED, "align is larger than max dim size.");
     return FAILED;
   }
@@ -319,8 +319,8 @@ Status DecisionTreeGenerator::SampleDataSet() {
     GE_ASSERT_SUCCESS(CalUpperBound(input_vars_range, upper_bound), "CalUpperBound failed.");
     GE_ASSERT_SUCCESS(GenTrainShapeRange(input_vars_range, upper_bound, shape_range_size, train_shapes_range),
                       "GenTrainShapeRange failed.");
-    if (shape_range_size > max_sample_size) {
-      uint64_t interval = shape_range_size / max_sample_size;
+    if (shape_range_size > kMaxSampleSize) {
+      uint64_t interval = shape_range_size / kMaxSampleSize;
       for (uint64_t index = 0u; index < shape_range_size; index += interval) {
         std::vector<uint64_t> sampled_shape;
         GetShape(train_shapes_range, index, 0, sampled_shape);
@@ -338,7 +338,7 @@ Status DecisionTreeGenerator::SampleDataSet() {
   return SUCCESS;
 }
 
-Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
+Status DecisionTreeGenerator::InferTiling(GetTilingT &get_tiling,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
                                           std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
@@ -360,7 +360,7 @@ Status DecisionTreeGenerator::InferTiling(get_tiling_t &get_tiling,
     if (debug_mode_) {
       std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> train_set;
       std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> test_set;
-      train_test_split(train_inputs, output_tilings, train_set, test_set);
+      TrainTestSplit(train_inputs, output_tilings, train_set, test_set);
       train_inputs_map.emplace(tiling_case_id, train_set.first);
       train_tilings_map.emplace(tiling_case_id, train_set.second);
       test_inputs_map.emplace(tiling_case_id, test_set.first);
@@ -379,22 +379,22 @@ Status DecisionTreeGenerator::DumpDependencyFiles() {
   std::string build_tiling_dir = "mkdir " + tiling_func_path_ + "tiling";
   int ret2 = std::system(build_tiling_dir.c_str());
   GE_ASSERT_TRUE((ret1 == 0 && ret2 == 0), "mkdir failed");
-  std::ofstream tilingdata_base(tiling_func_path_ + "register/" + tilingdata_base_header);
+  std::ofstream tilingdata_base(tiling_func_path_ + "register/" + kTilingDataBaseHeader);
   if (tilingdata_base.is_open()) {
     tilingdata_base << TILING_DATA_BASE;
     tilingdata_base.close();
   }
-  std::ofstream tiling_context(tiling_func_path_ + "tiling/" + tiling_context_header);
+  std::ofstream tiling_context(tiling_func_path_ + "tiling/" + kTilingContextHeader);
   if (tiling_context.is_open()) {
     tiling_context << TILING_CONTEXT;
     tiling_context.close();
   }
-  std::ofstream platform_ascendc(tiling_func_path_ + "tiling/" + platform_ascendc_header);
+  std::ofstream platform_ascendc(tiling_func_path_ + "tiling/" + kPlatformAscendCHeader);
   if (platform_ascendc.is_open()) {
     platform_ascendc << PLATFORM;
     platform_ascendc.close();
   }
-  std::ofstream tiling_api(tiling_func_path_ + "tiling/" + tiling_api_header);
+  std::ofstream tiling_api(tiling_func_path_ + "tiling/" + kTilingApiHeader);
   if (tiling_api.is_open()) {
     tiling_api << TILING_API;
     tiling_api.close();
@@ -405,13 +405,13 @@ Status DecisionTreeGenerator::DumpDependencyFiles() {
 Status DecisionTreeGenerator::StartTrainingProcess() {
   GE_ASSERT_SUCCESS(DumpDependencyFiles());
   std::string compile_so =
-      "g++ -shared -fPIC -o  " + tiling_func_so + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
+      "g++ -shared -fPIC -o  " + kTilingFuncSo + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
   auto ret = std::system(compile_so.c_str());
   if (ret == -1) {
     return FAILED;
   }
   void *handle = nullptr;
-  std::string tiling_func_so_path = tiling_func_path_ + tiling_func_so;
+  std::string tiling_func_so_path = tiling_func_path_ + kTilingFuncSo;
   handle = dlopen(tiling_func_so_path.c_str(), RTLD_LAZY);
   GE_ASSERT_NOTNULL(handle);
   GE_MAKE_GUARD(close_handle, [handle]() {
@@ -419,7 +419,7 @@ Status DecisionTreeGenerator::StartTrainingProcess() {
       dlclose(handle);
     }
   });
-  auto get_tiling = (get_tiling_t)dlsym(handle, "GetTiling");
+  auto get_tiling = (GetTilingT)dlsym(handle, "GetTiling");
   GE_ASSERT_NOTNULL(get_tiling, "dlsym failed.");
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_inputs_map;
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> train_tilings_map;

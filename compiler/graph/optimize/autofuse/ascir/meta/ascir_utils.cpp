@@ -18,17 +18,17 @@ const int32_t kBaseOfIntegerValue = 10;
 
 namespace ascir::utils {
 static std::string DtypeToStr(ge::DataType dtype) {
-  const char *TypeName[] = {
+  const char *kTypeName[] = {
       [ge::DT_FLOAT] = "float32", [ge::DT_FLOAT16] = "float16", [ge::DT_INT8] = "int8_t",
       [ge::DT_INT32] = "int32_t", [ge::DT_UINT8] = "uint8_t",   "",
       [ge::DT_INT16] = "int16_t", [ge::DT_UINT16] = "uint16_t", [ge::DT_UINT32] = "uint32_t",
       [ge::DT_INT64] = "int64_t", [ge::DT_UINT64] = "uint64_t",
   };
 
-  if (dtype >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (dtype >= sizeof(kTypeName) / sizeof(kTypeName[0])) {
     return ge::TypeUtils::DataTypeToSerialString(dtype);
   }
-  return TypeName[dtype];
+  return kTypeName[dtype];
 };
 
 std::stringstream GetDumpGraphPrefixAndCreateDir() {
@@ -60,7 +60,7 @@ std::stringstream GetDumpGraphPrefixAndCreateDir() {
 }
 
 static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
-  static const std::map<ge::ComputeType, std::string> type_to_str = {
+  static const std::map<ge::ComputeType, std::string> kTypeToStr = {
     {ge::ComputeType::kComputeLoad, "load"},
     {ge::ComputeType::kComputeStore, "store"},
     {ge::ComputeType::kComputeReduceStore, "reduce_store"},
@@ -72,27 +72,27 @@ static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
     {ge::ComputeType::kComputeInvalid, "invalid"}
   };
 
-  auto it = type_to_str.find(compute_type);
-  if (it != type_to_str.end()) {
+  auto it = kTypeToStr.find(compute_type);
+  if (it != kTypeToStr.end()) {
     return it->second;
   }
   return "unknown";
 }
 
 static std::string ApiTypeToStr(ge::ApiType compute_type) {
-  const char *TypeName[] = {
+  const char *kTypeName[] = {
       [static_cast<int32_t>(ge::ApiType::kAPITypeBuffer)] = "Buffer",
       [static_cast<int32_t>(ge::ApiType::kAPITypeCompute)] = "Compute",
   };
 
-  if (static_cast<size_t>(compute_type) >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<size_t>(compute_type) >= sizeof(kTypeName) / sizeof(kTypeName[0])) {
     return "unknown";
   }
-  return TypeName[static_cast<size_t>(compute_type)];
+  return kTypeName[static_cast<size_t>(compute_type)];
 };
 
 static std::string ComputeUnitToStr(ge::ComputeUnit compute_unit) {
-  const char *TypeName[] = {
+  const char *kTypeName[] = {
       [static_cast<int32_t>(ge::ComputeUnit::kUnitNone)] = "None",
       [static_cast<int32_t>(ge::ComputeUnit::kUnitMTE1)] = "MTE1",
       [static_cast<int32_t>(ge::ComputeUnit::kUnitMTE2)] = "MTE2",
@@ -102,14 +102,14 @@ static std::string ComputeUnitToStr(ge::ComputeUnit compute_unit) {
       [static_cast<int32_t>(ge::ComputeUnit::kUnitCube)] = "Cube",
   };
 
-  if (static_cast<size_t>(compute_unit) >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<size_t>(compute_unit) >= sizeof(kTypeName) / sizeof(kTypeName[0])) {
     return "unknown";
   }
-  return TypeName[static_cast<size_t>(compute_unit)];
+  return kTypeName[static_cast<size_t>(compute_unit)];
 }
 
 static std::string AllocTypeToStr(ge::AllocType alloc_type) {
-  const char *TypeName[] = {
+  const char *kTypeName[] = {
       [static_cast<int32_t>(ge::AllocType::kAllocTypeGlobal)] = "Global",
       [static_cast<int32_t>(ge::AllocType::kAllocTypeL1)] = "L1",
       [static_cast<int32_t>(ge::AllocType::kAllocTypeL2)] = "L2",
@@ -117,33 +117,33 @@ static std::string AllocTypeToStr(ge::AllocType alloc_type) {
       [static_cast<int32_t>(ge::AllocType::kAllocTypeQueue)] = "Queue",
   };
 
-  if (static_cast<size_t>(alloc_type) >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<size_t>(alloc_type) >= sizeof(kTypeName) / sizeof(kTypeName[0])) {
     return "unknown";
   }
-  return TypeName[static_cast<size_t>(alloc_type)];
+  return kTypeName[static_cast<size_t>(alloc_type)];
 }
 
 static std::string MemHardwareToStr(ge::MemHardware mem_hardware) {
-  const char *TypeName[] = {
+  const char *kTypeName[] = {
       [static_cast<int32_t>(ge::MemHardware::kMemHardwareGM)] = "GM",
       [static_cast<int32_t>(ge::MemHardware::kMemHardwareUB)] = "UB",
   };
 
-  if (static_cast<size_t>(mem_hardware) >= sizeof(TypeName) / sizeof(TypeName[0])) {
+  if (static_cast<size_t>(mem_hardware) >= sizeof(kTypeName) / sizeof(kTypeName[0])) {
     return "unknown";
   }
-  return TypeName[static_cast<size_t>(mem_hardware)];
+  return kTypeName[static_cast<size_t>(mem_hardware)];
 }
 
 static std::string PositionToStr(ge::Position position) {
-  static const std::map<ge::Position, std::string> position_to_str = {
+  static const std::map<ge::Position, std::string> gPositionToStr = {
     {ge::Position::kPositionGM, "TPosition::GM"},
     {ge::Position::kPositionVecIn, "TPosition::VECIN"},
     {ge::Position::kPositionVecCalc, "TPosition::VECCALC"},
     {ge::Position::kPositionVecOut, "TPosition::VECOUT"}
   };
-  auto it = position_to_str.find(position);
-  if (it != position_to_str.end()) {
+  auto it = gPositionToStr.find(position);
+  if (it != gPositionToStr.end()) {
     return it->second;
   }
   return "unknown";

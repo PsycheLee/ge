@@ -22,9 +22,9 @@
 
 namespace att {
 // NO_TAIL用于modelifno等式约束表达父轴大小要整除子轴，no_tail对应的表达式应为div
-const std::string g_father_to_child_no_tail = "NO_TAIL";
+const std::string kFatherToChildNoTail = "NO_TAIL";
 // NORMAL 用于modelinfo不等式约束中表达父轴大于子轴， normal对应的表达式应为sub
-const std::string g_father_to_child_larger = "NORMAL";
+const std::string kFatherToChildLarger = "NORMAL";
 
 struct SymInfo {
   SymInfo() = default;
@@ -90,13 +90,13 @@ struct GraphInputInfo {
 };
 
 struct ScheduleGroupIdent {
-  size_t impl_graph_id_{0L}; // ImplGraph的ID
-  size_t group_id_{0L}; // ScheduleGroup的ID
+  size_t impl_graph_id{0L}; // ImplGraph的ID
+  size_t group_id{0L}; // ScheduleGroup的ID
   std::string GetGroupPrefix() const {
-    return "ScheduleResult" + std::to_string(impl_graph_id_) + "G" + std::to_string(group_id_);
+    return "ScheduleResult" + std::to_string(impl_graph_id) + "G" + std::to_string(group_id);
   }
   std::string GetItemPrefix() const {
-    return "schedule_result" + std::to_string(impl_graph_id_) + "_g" + std::to_string(group_id_);
+    return "schedule_result" + std::to_string(impl_graph_id) + "_g" + std::to_string(group_id);
   }
 };
 

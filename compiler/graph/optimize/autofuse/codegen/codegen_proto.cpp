@@ -35,7 +35,7 @@ OpProto OpProto::FromGraph(const ascir::HintGraph &graph) {
 void codegen::to_json(nlohmann::json &j, const OpParamDesc &param) {
   j = nlohmann::json{{"name", param.name}, {"param_type", param.param_type}};
 
-  static const std::string dtypes[] = {
+  static const std::string kDtypes[] = {
     [ge::DT_FLOAT] = "fp32" ,
     [ge::DT_FLOAT16] = "fp16" ,
     [ge::DT_INT8] = "int8" ,
@@ -72,11 +72,11 @@ void codegen::to_json(nlohmann::json &j, const OpParamDesc &param) {
     [ge::DT_COMPLEX32] = "" ,
   };
   for (auto dtype : param.type) {
-    if (dtype > sizeof(dtypes) / sizeof(std::string)) {
+    if (dtype > sizeof(kDtypes) / sizeof(std::string)) {
         throw std::runtime_error("Unsupported dtype");
     }
 
-    j["type"].push_back(dtypes[dtype]);
+    j["type"].push_back(kDtypes[dtype]);
   }
 
   const std::string formats[] = {[ge::FORMAT_NCHW] = "NCHW", [ge::FORMAT_NHWC] = "NHWC", [ge::FORMAT_ND] = "ND"};

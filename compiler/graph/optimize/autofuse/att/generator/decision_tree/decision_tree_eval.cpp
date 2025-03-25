@@ -20,7 +20,7 @@
 #include "decision_tree/decision_tree_eval.h"
 
 namespace att {
-const std::string log_file_name = "train_log";
+const std::string kLogFileName = "train_log";
 std::string DecisionTreeEvaluator::DoEvaluating(
     const std::map<uint64_t, std::vector<std::vector<uint64_t>>> &shapes_map,
     const std::map<uint64_t, std::vector<std::vector<uint64_t>>> &tilings_map) {
@@ -57,7 +57,7 @@ Status DecisionTreeEvaluator::Evaluate() {
   ss << DoEvaluating(train_shapes_map_, train_tiling_map_);
   ss << "start evaluating test set\n";
   ss << DoEvaluating(test_shapes_map_, test_tiling_map_);
-  std::ofstream out_file(tiling_func_path_ + log_file_name);
+  std::ofstream out_file(tiling_func_path_ + kLogFileName);
   GE_ASSERT_TRUE(!out_file.is_open(), "failed to open file");
   out_file << ss.str();
   out_file.close();

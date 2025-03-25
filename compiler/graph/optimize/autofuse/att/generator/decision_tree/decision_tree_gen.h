@@ -29,7 +29,7 @@
 
 using json = nlohmann::json;
 namespace att {
-typedef bool (*get_tiling_t)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
+typedef bool (*GetTilingT)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
 class DecisionTreeGenerator {
  public:
   DecisionTreeGenerator(const std::vector<ModelInfo> &model_info_list, const std::string &op_name,
@@ -54,7 +54,7 @@ class DecisionTreeGenerator {
                         uint64_t cur_idx, std::vector<std::vector<uint64_t>> &train_shapes,
                         std::vector<uint64_t> tmp_shape);
   // infer tiling labels for trainset/testset
-  Status InferTiling(get_tiling_t &get_tiling,
+  Status InferTiling(GetTilingT &get_tiling,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
@@ -78,7 +78,7 @@ class DecisionTreeGenerator {
   // key: tilingcaseid, value: trainingset
   std::map<uint64_t, std::vector<std::vector<uint64_t>>> tiling_case_2_trainset_;
 };
-void train_test_split(const std::vector<std::vector<uint64_t>> &train_inputs, const std::vector<std::vector<uint64_t>> &output_tilings,
+void TrainTestSplit(const std::vector<std::vector<uint64_t>> &train_inputs, const std::vector<std::vector<uint64_t>> &output_tilings,
   std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &train_set,
   std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &test_set, double split_ratio);
 void GetKnownDimSize(std::pair<int64_t, int64_t> &range, uint64_t &dim_size, uint64_t &min_val, uint64_t &max_val,

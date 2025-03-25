@@ -35,11 +35,11 @@ const size_t kTqueReuseThreshold = 2UL;
 
 // Ensure the axes order starts from 0 and increments sequentially.
 static void NormalizeAxisOrder(AxisGroup &axes_group_) {
-  std::vector<size_t> temp = axes_group_.axes_order_;
+  std::vector<size_t> temp = axes_group_.axes_order;
   std::sort(temp.begin(), temp.end());
   auto last = std::unique(temp.begin(), temp.end());
   temp.erase(last, temp.end());
-  for (auto &num : axes_group_.axes_order_) {
+  for (auto &num : axes_group_.axes_order) {
     auto it = std::lower_bound(temp.begin(), temp.end(), num);
     num = std::distance(temp.begin(), it);
   }
@@ -48,14 +48,14 @@ static void NormalizeAxisOrder(AxisGroup &axes_group_) {
 void GetOuterAxes(const std::vector<ascir::AxisId> &axes_group, const ascir::AxisId &ub_tiling_id,
                   const ascir::Axis &ub_tiling_outer_axis, const std::vector<size_t> &axes_order,
                   std::vector<ascir::AxisId> &outer_axes, std::vector<size_t> &outer_axes_index,
-                  size_t axes_order_index) {
+                  size_t axes_orderindex) {
   for (const ascir::AxisId axis_id : axes_group) {
     if (axis_id != ub_tiling_id) {
       outer_axes.push_back(axis_id);
-      outer_axes_index.push_back(axes_order[axes_order_index++]);
+      outer_axes_index.push_back(axes_order[axes_orderindex++]);
     } else if (axis_id == ub_tiling_id) {
       outer_axes.push_back(ub_tiling_outer_axis.id);
-      outer_axes_index.push_back(axes_order[axes_order_index++]);
+      outer_axes_index.push_back(axes_order[axes_orderindex++]);
       break;
     }
   }
@@ -72,20 +72,20 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
   std::vector<ascir::AxisId> reduce_outer_axes;
   std::vector<size_t> non_reduce_outer_axes_index;
   std::vector<size_t> reduce_outer_axes_index;
-  size_t axes_order_index = 0UL;
+  size_t axes_orderindex = 0UL;
   if (HasXGroup()) {
-    GetOuterAxes(axes_group_.x_group_, tiling_case_.ub_tiling_id_x, *(tiling_case_.ub_tiling_x.first),
-                 axes_group_.axes_order_, non_reduce_outer_axes, non_reduce_outer_axes_index, axes_order_index);
-    axes_order_index += axes_group_.x_group_.size();
+    GetOuterAxes(axes_group_.x_group, tiling_case_.ub_tiling_id_x, *(tiling_case_.ub_tiling_x.first),
+                 axes_group_.axes_order, non_reduce_outer_axes, non_reduce_outer_axes_index, axes_orderindex);
+    axes_orderindex += axes_group_.x_group.size();
   }
-  GetOuterAxes(axes_group_.y_group_, tiling_case_.ub_tiling_id_y, *(tiling_case_.ub_tiling_y.first),
-               axes_group_.axes_order_, non_reduce_outer_axes, non_reduce_outer_axes_index, axes_order_index);
-  axes_order_index += axes_group_.y_group_.size();
+  GetOuterAxes(axes_group_.y_group, tiling_case_.ub_tiling_id_y, *(tiling_case_.ub_tiling_y.first),
+               axes_group_.axes_order, non_reduce_outer_axes, non_reduce_outer_axes_index, axes_orderindex);
+  axes_orderindex += axes_group_.y_group.size();
   // todo: transpose reorder, 考虑transpose分组中轴相同的场景
 
   if (HasRGroup()) {
-    GetOuterAxes(axes_group_.r_group_, tiling_case_.ub_tiling_id_r, *(tiling_case_.ub_tiling_r.first),
-                 axes_group_.axes_order_, reduce_outer_axes, reduce_outer_axes_index, axes_order_index);
+    GetOuterAxes(axes_group_.r_group, tiling_case_.ub_tiling_id_r, *(tiling_case_.ub_tiling_r.first),
+                 axes_group_.axes_order, reduce_outer_axes, reduce_outer_axes_index, axes_orderindex);
   }
   // todo: transpose reorder
 
@@ -129,7 +129,7 @@ void Scheduler::ReorderAndAppendVectorizedAxes(const ascir::NodeView &node,
   std::vector<size_t> node_vectorized_axes_order = vectorized_axes_order;
 
   auto axes = node->attr.sched.axis;
-  const auto &n_group = this->axes_group_.n_group_;
+  const auto &n_group = this->axes_group_.n_group;
   for (size_t i = 0UL; i < axes.size(); ++i) {
     if (std::find(n_group.begin(), n_group.end(), axes[i]) != n_group.end()) {
       node_vectorized_axes.push_back(axes[i]);
@@ -168,17 +168,17 @@ void Scheduler::ApplyTilingOneNode(ascir::NodeView &node) {
   ApplyTiling(node, tiling_case_.block_tiling_id, tiling_case_.block_tling);
 }
 
-void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vector<ascir::AxisId> &axisGroup,
-                   ascir::AxisId ubTilingId, const std::pair<ge::AxisPtr, ge::AxisPtr> &ubTiling) {
-  bool findTileIn = false;
-  for (const auto &axis : axisGroup) {
-    if (axis == ubTilingId) {
-      findTileIn = true;
-      vectorize_axis.push_back(ubTiling.second->id);
+void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vector<ascir::AxisId> &axis_group,
+                   ascir::AxisId ub_tiling_id, const std::pair<ge::AxisPtr, ge::AxisPtr> &ub_tiling) {
+  bool find_tile_in = false;
+  for (const auto &axis : axis_group) {
+    if (axis == ub_tiling_id) {
+      find_tile_in = true;
+      vectorize_axis.push_back(ub_tiling.second->id);
       continue;
     }
 
-    if (findTileIn) {
+    if (find_tile_in) {
       vectorize_axis.push_back(axis);
     }
   }
@@ -190,33 +190,33 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
   int64_t inner_axis_begin_idx = 0;
   int64_t inner_axis_end_idx = 0;
   if (this->HasXGroup()) {
-    FindInnerAxes(vectorized_axes, axes_group_.x_group_, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
+    FindInnerAxes(vectorized_axes, axes_group_.x_group, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
     last_ub_size = vectorized_axes.size();
-    group_axis_size += axes_group_.x_group_.size();
+    group_axis_size += axes_group_.x_group.size();
     inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - last_ub_size);
     inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + vectorized_axes.size());
     vectorized_axes_order.insert(vectorized_axes_order.end(),
-                                 this->axes_group_.axes_order_.begin() + inner_axis_begin_idx,
-                                 this->axes_group_.axes_order_.begin() + inner_axis_end_idx);
+                                 this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
+                                 this->axes_group_.axes_order.begin() + inner_axis_end_idx);
   }
 
-  FindInnerAxes(vectorized_axes, axes_group_.y_group_, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
-  group_axis_size += axes_group_.y_group_.size();
+  FindInnerAxes(vectorized_axes, axes_group_.y_group, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
+  group_axis_size += axes_group_.y_group.size();
   inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
   inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
   last_ub_size = vectorized_axes.size();
   vectorized_axes_order.insert(vectorized_axes_order.end(),
-                               this->axes_group_.axes_order_.begin() + inner_axis_begin_idx,
-                               this->axes_group_.axes_order_.begin() + inner_axis_end_idx);
+                               this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
+                               this->axes_group_.axes_order.begin() + inner_axis_end_idx);
 
   if (this->HasRGroup()) {
-    group_axis_size += axes_group_.r_group_.size();
-    FindInnerAxes(vectorized_axes, axes_group_.r_group_, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
+    group_axis_size += axes_group_.r_group.size();
+    FindInnerAxes(vectorized_axes, axes_group_.r_group, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
     inner_axis_begin_idx = static_cast<int64_t>(group_axis_size - (vectorized_axes.size() - last_ub_size));
     inner_axis_end_idx = static_cast<int64_t>(inner_axis_begin_idx + (vectorized_axes.size() - last_ub_size));
     vectorized_axes_order.insert(vectorized_axes_order.end(),
-                                 this->axes_group_.axes_order_.begin() + inner_axis_begin_idx,
-                                 this->axes_group_.axes_order_.begin() + inner_axis_end_idx);
+                                 this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
+                                 this->axes_group_.axes_order.begin() + inner_axis_end_idx);
   }
 }
 
@@ -548,23 +548,23 @@ Status AutoSchedule::MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &grou
 Status AutoSchedule::MergeContinuousAxis() {
   std::vector<ge::AxisPtr> merged_axes;
   size_t begin_axis_order{0UL};
-  if (!axes_group_.x_group_.empty() && axes_group_.x_group_[0] != kDefaultAxisId) {
+  if (!axes_group_.x_group.empty() && axes_group_.x_group[0] != kDefaultAxisId) {
     GE_CHK_STATUS_RET(
-        MergeContinuousAxisInGroup(axes_group_.x_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
+        MergeContinuousAxisInGroup(axes_group_.x_group, axes_group_.axes_order, begin_axis_order, merged_axes),
         "Merge continuous xgroup axis failed.");
-    begin_axis_order += axes_group_.x_group_.size();
+    begin_axis_order += axes_group_.x_group.size();
   }
 
-  if (!axes_group_.y_group_.empty() && axes_group_.y_group_[0] != kDefaultAxisId) {
+  if (!axes_group_.y_group.empty() && axes_group_.y_group[0] != kDefaultAxisId) {
     GE_CHK_STATUS_RET(
-        MergeContinuousAxisInGroup(axes_group_.y_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
+        MergeContinuousAxisInGroup(axes_group_.y_group, axes_group_.axes_order, begin_axis_order, merged_axes),
         "Merge continuous ygroup axis failed.");
-    begin_axis_order += axes_group_.y_group_.size();
+    begin_axis_order += axes_group_.y_group.size();
   }
 
-  if (!axes_group_.r_group_.empty() && axes_group_.r_group_[0] != kDefaultAxisId) {
+  if (!axes_group_.r_group.empty() && axes_group_.r_group[0] != kDefaultAxisId) {
     GE_CHK_STATUS_RET(
-        MergeContinuousAxisInGroup(axes_group_.r_group_, axes_group_.axes_order_, begin_axis_order, merged_axes),
+        MergeContinuousAxisInGroup(axes_group_.r_group, axes_group_.axes_order, begin_axis_order, merged_axes),
         "Merge continuous Rgroup axis failed.");
   }
 
@@ -599,11 +599,11 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
 
   // 生成通用pattern
   // 遍历所有的group，分别从每个group中取出1个值，组成所有的tiling case
-  for (const auto &x_id : axes_group_.x_group_) {
-    for (const auto &y_id : axes_group_.y_group_) {
-      for (const auto &r_id : axes_group_.r_group_) {
+  for (const auto &x_id : axes_group_.x_group) {
+    for (const auto &y_id : axes_group_.y_group) {
+      for (const auto &r_id : axes_group_.r_group) {
         TilingCase tiling_case;
-        tiling_case.schedule_pattern = SchedulePattern::kScheduleGeneral;
+        tiling_case.schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
         set_tiling_id(tiling_case.ub_tiling_id_x, x_id);
         set_tiling_id(tiling_case.ub_tiling_id_y, y_id);
         set_tiling_id(tiling_case.ub_tiling_id_r, r_id);
@@ -626,18 +626,18 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
 std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &tiling_case) {
   std::stringstream ss;
   ss << graph_name;
-  if (tiling_case.schedule_pattern == SchedulePattern::kScheduleGeneral) {
+  if (tiling_case.schedule_pattern == SchedulePattern::SCHEDULE_GENERAL) {
     ss << "_general";
-  } else if (tiling_case.schedule_pattern == SchedulePattern::kScheduleAlign) {
+  } else if (tiling_case.schedule_pattern == SchedulePattern::SCHEDULE_ALIGN) {
     ss << "_align";
-  } else if (tiling_case.schedule_pattern == SchedulePattern::kScheduleInnerAlign) {
+  } else if (tiling_case.schedule_pattern == SchedulePattern::SCHEDULE_INNER_ALIGN) {
     ss << "_inner_align";
   }
 
-  auto IdStr = ascir::utils::IdentifierToStr;
-  ss << "_" << IdStr(tiling_case.block_tiling_id);
-  ss << "_" << IdStr(tiling_case.ub_tiling_id_x) << "_" << IdStr(tiling_case.ub_tiling_id_y) << "_"
-     << IdStr(tiling_case.ub_tiling_id_r);
+  auto id_str = ascir::utils::IdentifierToStr;
+  ss << "_" << id_str(tiling_case.block_tiling_id);
+  ss << "_" << id_str(tiling_case.ub_tiling_id_x) << "_" << id_str(tiling_case.ub_tiling_id_y) << "_"
+     << id_str(tiling_case.ub_tiling_id_r);
   return ss.str();
 }
 

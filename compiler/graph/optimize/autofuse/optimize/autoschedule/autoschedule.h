@@ -32,9 +32,9 @@ constexpr int32_t kDefaultGroup = -1;
 constexpr int32_t kDefaultAxisId = -1;
 
 enum class SchedulePattern : char {
-  kScheduleGeneral,    // 通用模板
-  kScheduleAlign,      // 对齐模板
-  kScheduleInnerAlign  // UB对齐模板
+  SCHEDULE_GENERAL,    // 通用模板
+  SCHEDULE_ALIGN,      // 对齐模板
+  SCHEDULE_INNER_ALIGN  // UB对齐模板
 };
 
 typedef struct TilingCase {
@@ -47,14 +47,14 @@ typedef struct TilingCase {
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_y;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_r;
   std::pair<ge::AxisPtr, ge::AxisPtr> block_tling;
-  SchedulePattern schedule_pattern = SchedulePattern::kScheduleGeneral;
+  SchedulePattern schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
 } TilingCase;
 
 class Scheduler {
  public:
   Scheduler() = delete;
-  explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group_, TilingCase tiling_case)
-      : graph_(graph), axes_group_(axes_group_), tiling_case_(std::move(tiling_case)) {};
+  explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase tiling_case)
+      : graph_(graph), axes_group_(axes_group), tiling_case_(std::move(tiling_case)) {};
 
   Status DoScheduler();
   Status Tiling(std::vector<ascir::AxisId> &tile_out_axes);

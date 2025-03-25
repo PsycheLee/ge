@@ -41,31 +41,31 @@ TEST(TilingGroupUT, get_group_type) {
   EXPECT_EQ(TilingGroup::GetGroupType(g0), GroupType::GROUP_INVALID);
 
   AxisGroup g1;
-  g1.x_group_ = {0};
+  g1.x_group = {0};
   EXPECT_EQ(TilingGroup::GetGroupType(g1), GroupType::GROUP_X);
 
   AxisGroup g2;
-  g2.y_group_ = {0, 1};
+  g2.y_group = {0, 1};
   EXPECT_EQ(TilingGroup::GetGroupType(g2), GroupType::GROUP_Y);
 
   AxisGroup g3;
-  g3.r_group_ = {0, 2};
+  g3.r_group = {0, 2};
   EXPECT_EQ(TilingGroup::GetGroupType(g3), GroupType::GROUP_R);
 
   AxisGroup g4;
-  g4.x_group_ = {0};
-  g4.y_group_ = {1};
+  g4.x_group = {0};
+  g4.y_group = {1};
   EXPECT_EQ(TilingGroup::GetGroupType(g4), GroupType::GROUP_XY);
 
   AxisGroup g5;
-  g5.y_group_ = {1};
-  g5.r_group_ = {2};
+  g5.y_group = {1};
+  g5.r_group = {2};
   EXPECT_EQ(TilingGroup::GetGroupType(g5), GroupType::GROUP_YR);
 
   AxisGroup g6;
-  g6.x_group_ = {0};
-  g6.y_group_ = {1};
-  g6.r_group_ = {2};
+  g6.x_group = {0};
+  g6.y_group = {1};
+  g6.r_group = {2};
   EXPECT_EQ(TilingGroup::GetGroupType(g6), GroupType::GROUP_XYR);
 }
 
@@ -78,27 +78,27 @@ TEST(TilingGroupUT, group_merge_y_y) {
 
   // Y merge Y
   AxisGroup axes_group;
-  axes_group.y_group_ = {0, 1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0, 1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case1;
-  y_case1.y_group_ = {0, 1};
-  y_case1.axes_order_ = {0, 1};
+  y_case1.y_group = {0, 1};
+  y_case1.axes_order = {0, 1};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
   // Y merge Y different axis_order
-  axes_group.y_group_ = {0, 1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0, 1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case2;
-  y_case2.y_group_ = {1, 0};
-  y_case2.axes_order_ = {1, 0};
+  y_case2.y_group = {1, 0};
+  y_case2.axes_order = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 
   // Y merge Y different axis_num
-  axes_group.y_group_ = {0, 1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0, 1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case3;
-  y_case3.y_group_ = {0};
-  y_case3.axes_order_ = {0};
+  y_case3.y_group = {0};
+  y_case3.axes_order = {0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
@@ -111,29 +111,29 @@ TEST(TilingGroupUT, group_merge_y_yr) {
 
   // Y merge YR
   AxisGroup axes_group;
-  axes_group.y_group_ = {0, 1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0, 1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case1;
-  y_case1.y_group_ = {0};
-  y_case1.r_group_ = {1};
-  y_case1.axes_order_ = {0, 1};
+  y_case1.y_group = {0};
+  y_case1.r_group = {1};
+  y_case1.axes_order = {0, 1};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
   // Y merge YR different axis_order
-  axes_group.y_group_ = {0, 1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0, 1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case2;
-  y_case2.y_group_ = {1};
-  y_case2.r_group_ = {0};
-  y_case2.axes_order_ = {1, 0};
+  y_case2.y_group = {1};
+  y_case2.r_group = {0};
+  y_case2.axes_order = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 
   // Y merge YR different axis_num
-  axes_group.y_group_ = {0};
-  axes_group.axes_order_ = {0};
+  axes_group.y_group = {0};
+  axes_group.axes_order = {0};
   AxisGroup y_case3;
-  y_case3.y_group_ = {0};
-  y_case3.axes_order_ = {0};
+  y_case3.y_group = {0};
+  y_case3.axes_order = {0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
@@ -146,30 +146,30 @@ TEST(TilingGroupUT, group_merge_yr_y) {
 
   // YR merge Y
   AxisGroup axes_group;
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case1;
-  y_case1.y_group_ = {0, 1};
-  y_case1.axes_order_ = {0, 1};
+  y_case1.y_group = {0, 1};
+  y_case1.axes_order = {0, 1};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
   // YR merge Y different axis_order
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case2;
-  y_case2.y_group_ = {1, 0};
-  y_case2.axes_order_ = {1, 0};
+  y_case2.y_group = {1, 0};
+  y_case2.axes_order = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 
   // YR merge Y different axis_num
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case3;
-  y_case3.y_group_ = {0};
-  y_case3.axes_order_ = {0};
+  y_case3.y_group = {0};
+  y_case3.axes_order = {0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
@@ -182,34 +182,34 @@ TEST(TilingGroupUT, group_merge_yr_yr) {
 
   // YR merge YR
   AxisGroup axes_group;
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case1;
-  y_case1.y_group_ = {0};
-  y_case1.r_group_ = {1};
-  y_case1.axes_order_ = {0, 1};
+  y_case1.y_group = {0};
+  y_case1.r_group = {1};
+  y_case1.axes_order = {0, 1};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
   // YR merge YR different axis_order
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case2;
-  y_case2.y_group_ = {0};
-  y_case2.r_group_ = {1};
-  y_case2.axes_order_ = {1, 0};
+  y_case2.y_group = {0};
+  y_case2.r_group = {1};
+  y_case2.axes_order = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
   EXPECT_TRUE(!axes_group.ToString().empty());
 
   // YR merge Y different axis_num
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case3;
-  y_case3.y_group_ = {0};
-  y_case3.r_group_ = {1, 2};
-  y_case3.axes_order_ = {0, 1, 2};
+  y_case3.y_group = {0};
+  y_case3.r_group = {1, 2};
+  y_case3.axes_order = {0, 1, 2};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case3));
 }
 
@@ -223,18 +223,18 @@ TEST(TilingGroupUT, group_merge_concat_like) {
   auto z2 = graph.CreateAxis("z2", s2);
 
   AxisGroup axes_group;
-  axes_group.y_group_ = {0};
-  axes_group.n_group_ = {1, 2};
-  axes_group.axes_order_ = {0};
+  axes_group.y_group = {0};
+  axes_group.n_group = {1, 2};
+  axes_group.axes_order = {0};
   AxisGroup y_case1;
-  y_case1.y_group_ = {0, 1, 2};
-  y_case1.axes_order_ = {0, 1, 2};
+  y_case1.y_group = {0, 1, 2};
+  y_case1.axes_order = {0, 1, 2};
   EXPECT_TRUE(TilingGroup::MergeAxesGroup(axes_group, y_case1));
 
   // no loop axis
   AxisGroup y_case2;
-  y_case2.y_group_ = {2};
-  y_case2.axes_order_ = {0};
+  y_case2.y_group = {2};
+  y_case2.axes_order = {0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 }
 
@@ -319,11 +319,11 @@ TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   AxisGroup res;
   EXPECT_EQ(TilingGroup::GenConcatTilingGroup(*concat_node, res), 0);
   std::vector<int64_t> golden_y{0, 1};
-  EXPECT_EQ(res.y_group_, golden_y);
+  EXPECT_EQ(res.y_group, golden_y);
   std::vector<size_t> golden_order{0, 1};
-  EXPECT_EQ(res.axes_order_, golden_order);
+  EXPECT_EQ(res.axes_order, golden_order);
   std::vector<int64_t> golden_n{3, 2, 3, 3, 3};
-  EXPECT_EQ(res.n_group_, golden_n);
+  EXPECT_EQ(res.n_group, golden_n);
 }
 
 TEST(TilingGroupUT, gen_first_axis_concat_axis_group) {
@@ -417,20 +417,20 @@ TEST(TilingGroupUT, gen_first_axis_concat_axis_group) {
   EXPECT_EQ(TilingGroup::GenConcatTilingGroup(*concat_node, res), 0);
   std::vector<int64_t> golden_y{0, 1, 3, 2};
   std::vector<size_t> golden_order{0, 1, 2, 3};
-  EXPECT_EQ(res.y_group_, golden_y);
-  EXPECT_EQ(res.axes_order_, golden_order);
-  EXPECT_TRUE(res.n_group_.empty());
+  EXPECT_EQ(res.y_group, golden_y);
+  EXPECT_EQ(res.axes_order, golden_order);
+  EXPECT_TRUE(res.n_group.empty());
 }
 
 TEST(TilingGroupUT, t_merge_tr) {
   AxisGroup axes_group;
-  axes_group.y_group_ = {0};
-  axes_group.r_group_ = {1};
-  axes_group.axes_order_ = {0, 1};
+  axes_group.y_group = {0};
+  axes_group.r_group = {1};
+  axes_group.axes_order = {0, 1};
   AxisGroup y_case2;
-  y_case2.y_group_ = {0};
-  y_case2.r_group_ = {1};
-  y_case2.axes_order_ = {1, 0};
+  y_case2.y_group = {0};
+  y_case2.r_group = {1};
+  y_case2.axes_order = {1, 0};
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
   EXPECT_TRUE(!axes_group.ToString().empty());
 }
@@ -678,127 +678,127 @@ TEST(TilingGroupUT, hint_graph_2axis_gencase_success) {
 
 TEST(TilingGroupUT, gencase_cannot_fuse) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 1, 2};
-  rhs.axes_order_ = {0, 1, 2};
+  rhs.y_group = {0, 1, 2};
+  rhs.axes_order = {0, 1, 2};
   AxisGroup res;
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, canfuse_disorder_y_y) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 3, 1, 2};
-  rhs.axes_order_ = {0, 1, 2};
+  rhs.y_group = {0, 3, 1, 2};
+  rhs.axes_order = {0, 1, 2};
   AxisGroup res;
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, cannot_fuse_disorder_y_y) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 1, 2, 4};
-  rhs.axes_order_ = {0, 1, 2, 3};
+  rhs.y_group = {0, 1, 2, 4};
+  rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, canfuse_disorder_y_yr) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {2, 1};
-  rhs.r_group_ = {0, 3};
-  rhs.axes_order_ = {2, 1, 0, 3};
+  rhs.y_group = {2, 1};
+  rhs.r_group = {0, 3};
+  rhs.axes_order = {2, 1, 0, 3};
   AxisGroup res;
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, cannot_fuse_disorder_y_yr) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {2, 1};
-  rhs.r_group_ = {0, 4};
-  rhs.axes_order_ = {2, 1, 0, 3};
+  rhs.y_group = {2, 1};
+  rhs.r_group = {0, 4};
+  rhs.axes_order = {2, 1, 0, 3};
   AxisGroup res;
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, canfuse_disorder_yr_y) {
   AxisGroup lhs;
-  lhs.y_group_ = {2, 1};
-  lhs.r_group_ = {0, 3};
-  lhs.axes_order_ = {2, 1, 0, 3};
+  lhs.y_group = {2, 1};
+  lhs.r_group = {0, 3};
+  lhs.axes_order = {2, 1, 0, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 1, 2, 3};
-  rhs.axes_order_ = {0, 1, 2, 3};
+  rhs.y_group = {0, 1, 2, 3};
+  rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, cannot_fuse_disorder_yr_y) {
   AxisGroup lhs;
-  lhs.y_group_ = {2, 1};
-  lhs.r_group_ = {0, 3};
-  lhs.axes_order_ = {2, 1, 0, 3};
+  lhs.y_group = {2, 1};
+  lhs.r_group = {0, 3};
+  lhs.axes_order = {2, 1, 0, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 1, 2, 4};
-  rhs.axes_order_ = {0, 1, 2, 3};
+  rhs.y_group = {0, 1, 2, 4};
+  rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, canfuse_disorder_yr_yr) {
   AxisGroup lhs;
-  lhs.y_group_ = {2, 1};
-  lhs.r_group_ = {0, 3};
-  lhs.axes_order_ = {2, 1, 0, 3};
+  lhs.y_group = {2, 1};
+  lhs.r_group = {0, 3};
+  lhs.axes_order = {2, 1, 0, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {1, 2};
-  rhs.r_group_ = {3, 0};
-  rhs.axes_order_ = {0, 1, 2, 3};
+  rhs.y_group = {1, 2};
+  rhs.r_group = {3, 0};
+  rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, cannot_fuse_disorder_yr_yr) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 3};
-  lhs.r_group_ = {2};
-  lhs.axes_order_ = {0, 1, 3, 2};
+  lhs.y_group = {0, 1, 3};
+  lhs.r_group = {2};
+  lhs.axes_order = {0, 1, 3, 2};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 1, 2};
-  lhs.r_group_ = {3};
-  rhs.axes_order_ = {0, 1, 2, 3};
+  rhs.y_group = {0, 1, 2};
+  lhs.r_group = {3};
+  rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
   ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, gencase_canfuse) {
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {0, 1};
-  rhs.r_group_ = {2, 3};
-  rhs.axes_order_ = {0, 1, 2, 3};
+  rhs.y_group = {0, 1};
+  rhs.r_group = {2, 3};
+  rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
   std::vector<int64_t> golden_y{0, 1};
   std::vector<int64_t> golden_r{2, 3};
   std::vector<size_t> golden_order{0, 1, 2, 3};
-  ASSERT_EQ(rhs.y_group_, golden_y);
-  ASSERT_EQ(rhs.r_group_, golden_r);
-  ASSERT_EQ(rhs.axes_order_, golden_order);
+  ASSERT_EQ(rhs.y_group, golden_y);
+  ASSERT_EQ(rhs.r_group, golden_r);
+  ASSERT_EQ(rhs.axes_order, golden_order);
 }
 
 TEST(TilingGroupUT, get_loop_strides_0dim) {

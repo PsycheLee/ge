@@ -663,7 +663,7 @@ TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   AxisGroup rhs;
   EXPECT_EQ(GenAscGraphAxisGroup(graph2, rhs), 0);
   // CanFuse do axis-mapping
-  rhs.y_group_.emplace_back(1);
+  rhs.y_group.emplace_back(1);
 
   AxisGroup res;
   EXPECT_TRUE(autoschedule::CanMergeAxisGroup(lhs, rhs, res));
@@ -707,11 +707,11 @@ TEST_F(OptimizerSt, DoTilingOk) {
 
   std::vector<ge::AscGraph> impl_graphs;
   optimize::autoschedule::AutoSchedule autoschedule(graph, impl_graphs);
-  autoschedule.axes_group_.x_group_ = {z0.id};
-  autoschedule.axes_group_.y_group_ = {z4.id};
-  autoschedule.axes_group_.r_group_ = {z1.id, z3.id};
-  autoschedule.axes_group_.n_group_ = {z2.id};
-  autoschedule.axes_group_.axes_order_ = {0, 4, 1, 3};
+  autoschedule.axes_group_.x_group = {z0.id};
+  autoschedule.axes_group_.y_group = {z4.id};
+  autoschedule.axes_group_.r_group = {z1.id, z3.id};
+  autoschedule.axes_group_.n_group = {z2.id};
+  autoschedule.axes_group_.axes_order = {0, 4, 1, 3};
 
   std::vector<optimize::autoschedule::TilingCase> tiling_cases;
   autoschedule.GenTilingCase(tiling_cases);
@@ -724,12 +724,12 @@ TEST_F(OptimizerSt, DoTilingOk) {
 TEST_F(OptimizerSt, ReduceCanMergeMock) {
   // 当前ST构造不出rgroup，先手动构造，待后续支持reduce后删除
   AxisGroup lhs;
-  lhs.y_group_ = {0, 1, 2, 3};
-  lhs.axes_order_ = {0, 1, 2, 3};
+  lhs.y_group = {0, 1, 2, 3};
+  lhs.axes_order = {0, 1, 2, 3};
   AxisGroup rhs;
-  rhs.y_group_ = {2, 1};
-  rhs.r_group_ = {0, 3};
-  rhs.axes_order_ = {2, 1, 0, 3};
+  rhs.y_group = {2, 1};
+  rhs.r_group = {0, 3};
+  rhs.axes_order = {2, 1, 0, 3};
   AxisGroup res1;
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res1));
 
@@ -737,13 +737,13 @@ TEST_F(OptimizerSt, ReduceCanMergeMock) {
   ASSERT_TRUE(CanMergeAxisGroup(rhs, lhs, res2));
 
   AxisGroup lhs1;
-  lhs1.y_group_ = {2, 1};
-  lhs1.r_group_ = {0, 3};
-  lhs1.axes_order_ = {2, 1, 0, 3};
+  lhs1.y_group = {2, 1};
+  lhs1.r_group = {0, 3};
+  lhs1.axes_order = {2, 1, 0, 3};
   AxisGroup rhs1;
-  rhs1.y_group_ = {1, 2};
-  rhs1.r_group_ = {3, 0};
-  rhs1.axes_order_ = {0, 1, 2, 3};
+  rhs1.y_group = {1, 2};
+  rhs1.r_group = {3, 0};
+  rhs1.axes_order = {0, 1, 2, 3};
   AxisGroup res3;
   ASSERT_TRUE(CanMergeAxisGroup(lhs1, rhs1, res3));
 }

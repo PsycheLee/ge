@@ -12,20 +12,20 @@
 namespace optimize::autoschedule {
 std::string optimize::autoschedule::AxisGroup::ToString() const {
   std::ostringstream oss;
-  oss << "x_group_: ";
-  for (const auto &value : x_group_) {
+  oss << "x_group: ";
+  for (const auto &value : x_group) {
     oss << value << " ";
   }
-  oss << "; y_group_: ";
-  for (const auto &value : y_group_) {
+  oss << "; y_group: ";
+  for (const auto &value : y_group) {
     oss << value << " ";
   }
-  oss << "; r_group_: ";
-  for (const auto &value : r_group_) {
+  oss << "; r_group: ";
+  for (const auto &value : r_group) {
     oss << value << " ";
   }
-  oss << "; n_group_: ";
-  for (const auto &value : n_group_) {
+  oss << "; n_group: ";
+  for (const auto &value : n_group) {
     oss << value << " ";
   }
   return oss.str();
@@ -34,10 +34,10 @@ std::string optimize::autoschedule::AxisGroup::ToString() const {
 
 extern "C" {
 int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, optimize::autoschedule::AxisGroup &axes_group) {
-  axes_group.x_group_.push_back(0);
-  axes_group.y_group_.push_back(0);
-  axes_group.r_group_.push_back(0);
-  axes_group.n_group_.push_back(0);
+  axes_group.x_group.push_back(0);
+  axes_group.y_group.push_back(0);
+  axes_group.r_group.push_back(0);
+  axes_group.n_group.push_back(0);
   for (const auto &node : ge::AscGraphUtils::GetComputeGraph(graph)->GetAllNodes()) {
     auto attr = ge::GetOrCreateAutoFuseAttrs(node->GetOpDesc());
     GE_ASSERT_NOTNULL(attr);
