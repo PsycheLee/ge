@@ -13,30 +13,16 @@ TEST(TestUtilsApi, TestCeilRational) {
     ASSERT_EQ((32 * Ceiling(Rational(1, 32) * 60)), 64);
 }
 
-TEST(TestUtilsApi, TestGetAxesIndices) {
-
-    int64_t axes_indices[2] = {0};
-    int64_t block_idx = 1;
-    int64_t block_former = 10;
-    int64_t prod_idx = block_idx * block_former;
-    int64_t total_dims[2] = {20, 5};
-    int64_t total_product = 100;
-    KernelUtils::GetAxesIndices(axes_indices, prod_idx, total_dims, total_product);
-    ASSERT_EQ(axes_indices[0], 2);
-    ASSERT_EQ(axes_indices[1], 0);
+TEST(TestUtilsApi, TestFindNearestPower2) {
+    uint64_t n1 = KernelUtils::FindNearestPower2(0);
+    ASSERT_EQ(n1, 0);
+    uint64_t n2 = KernelUtils::FindNearestPower2(1);
+    ASSERT_EQ(n2, 1);
+    uint64_t n3 = KernelUtils::FindNearestPower2(3);
+    ASSERT_EQ(n3, 2);
 }
 
-TEST(TestUtilsApi, TestUpdateAxesIndices) {
-    int64_t axes_indices[2] = {2, 0};
-    int64_t total_dims[2] = {20, 5};
-    KernelUtils::UpdateAxesIndices(axes_indices, total_dims);
-    ASSERT_EQ(axes_indices[0], 2);
-    ASSERT_EQ(axes_indices[1], 1);
-}
-
-TEST(TestUtilsApi, TestGetGmOffset) {
-    int64_t axes_indices[2] = {2, 0};
-    int64_t total_strides[2] = {32, 8};
-    int64_t gm_offset = KernelUtils::GetGmOffset(axes_indices, total_strides);
-    ASSERT_EQ(gm_offset, 64);
+TEST(TestUtilsApi, TestCalLog2) {
+    uint64_t n = KernelUtils::CalLog2(8);
+    ASSERT_EQ(n, 3);
 }

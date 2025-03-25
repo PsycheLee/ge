@@ -1615,103 +1615,6 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
     return ge::SUCCESS;
 }
 
-/* schedule默认按照向量化轴对齐，对于split、concat这种需要按照concat_dim/split_dim来对齐的，codegen的load/store根据axis_strides
-   和vectorized_strides找到对齐的轴 */
-void MergeVecAxisContinous(const Tensor& tensor, uint32_t &vec_cur_index, ge::Expression cur_gm_stride,
-                           std::vector<std::pair<ge::Expression, ge::Expression>> &ub_info,
-                           std::vector<std::pair<ge::Expression, ge::Expression>> &gm_info) {
-  if (tensor.axis.size() < tensor.vectorized_axis.size()) {
-    GELOGE(ge::FAILED, "vectorized_axis is not match with tensor axis");
-    return;
-  }
-  for (uint32_t i = 0; i < tensor.axis.size(); i++) {
-    if (tensor.vectorized_axis[vec_cur_index] != tensor.axis[i]) {
-      continue;
-    }
-    if (tensor.axis_strides[i] == 0) {
-      vec_cur_index++;
-      continue;
-    }
-    if (ub_info.empty() && gm_info.empty()) {
-      ub_info.push_back({tensor.axis_size[i], tensor.vectorized_strides[vec_cur_index]});
-      gm_info.push_back({tensor.axis_size[i], tensor.axis_strides[i]});
-      cur_gm_stride = tensor.axis_strides[i];
-      vec_cur_index++;
-    } else {
-      if (cur_gm_stride == tensor.axis_size[i] * tensor.axis_strides[i]) {
-        cur_gm_stride = tensor.axis_strides[i];
-        vec_cur_index++;
-      } else {
-        cur_gm_stride = tensor.axis_strides[i];
-        ub_info.push_back({tensor.axis_size[i], tensor.vectorized_strides[vec_cur_index]});
-        gm_info.push_back({tensor.axis_size[i], tensor.axis_strides[i]});
-        vec_cur_index++;
-      }
-    }
-  }
-
-  // 轴连续时按照axis_strides和vectorized_strides调整padding轴
-  if (gm_info.size() == 1) {
-    int32_t padding_axis = -1;
-    // 从后往前找第一个axis_strides和vectorized_strides不相等的轴
-    for (uint32_t i = tensor.vectorized_axis.size() - 1; i > 0; i--) {
-      if (tensor.vectorized_strides[i] != tensor.axis_strides[tensor.axis_strides.size() - tensor.vectorized_strides.size() + i]) {
-        padding_axis = i;
-        break;
-      }
-    }
-
-    //找到了padding轴，把padding轴及前边的轴的shape合并
-    if (padding_axis != -1) {
-      ub_info[0].first = One;
-      for (uint32_t i = 0; i <= padding_axis; i++) {
-        ub_info[0].first = ub_info[0].first * tensor.axis_size[tensor.axis.size() - tensor.vectorized_axis.size() + i];
-      }
-      gm_info[0].first = ub_info[0].first;
-      ub_info[0].second = tensor.vectorized_strides[padding_axis];
-      gm_info[0].second = tensor.axis_strides[tensor.axis.size() - tensor.vectorized_axis.size() + padding_axis];
-    }
-  }
-}
-
-std::tuple<std::vector<std::pair<ge::Expression, ge::Expression>>,
-           std::vector<std::pair<ge::Expression, ge::Expression>>>
-MakeMteDataCopyStride(const Tensor &tensor) {
-  std::vector<std::pair<ge::Expression, ge::Expression>> ub_info;
-  std::vector<std::pair<ge::Expression, ge::Expression>> gm_info;
-  ge::Expression cur_gm_stride;
-  uint32_t vec_index = 0U;
-  MergeVecAxisContinous(tensor, vec_index, cur_gm_stride, ub_info, gm_info);
-  return std::make_tuple(gm_info, ub_info);
-}
-
-std::string GetGmRemainOffset(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &ub,
-                              const std::vector<ascir::AxisId> &merged_axis) {
-  std::vector<ascir::AxisId> inner_current_axis;
-  for (uint64_t i = 0; i < current_axis.size(); i++) {
-    bool is_from = false;
-    for (uint64_t j = 0; j < merged_axis.size(); j++) {
-      if (tpipe.tiler.IsFrom(current_axis[i], merged_axis[j])) {
-        is_from = true;
-        break;
-      }
-    }
-    if (is_from) {
-      continue;
-    }
-    inner_current_axis.push_back(current_axis[i]);
-  }
-  return tpipe.tiler.Offset(inner_current_axis, ub.axis, ub.axis_strides);
-}
-
-std::string GetCopyInGmOffset(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &ub, 
-                              const Tensor &gm) {
-  if (!ub.has_block_merged) {
-    return tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
-  }
-  return gm.Str() + "_offset";
-}
-
 void SetDmaParams(const std::vector<ascir::SizeExpr>& merge_repeats, const std::vector<ascir::SizeExpr>& merge_gm_strides,
   const std::vector<ascir::SizeExpr>& merge_ub_strides, DataCopyParams &param, bool copy_in = true) {
   if (merge_repeats.size() == 1) {
@@ -1823,54 +1726,22 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
   std::stringstream ss;
   const auto& gm = inputs[0].get();
   const auto& ub = outputs[0].get();
-
-  auto [gm_info, ub_info] = MakeMteDataCopyStride(ub);
-
-  if (ub.has_block_merged) {
-    auto block_merged_axis = tpipe.tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
-    ss << "int64_t " << gm << "_strides[" << std::to_string(block_merged_axis.size()) << "] = {";
-    for (uint64_t i = 0; i < block_merged_axis.size(); i++) {
-      ss << tpipe.tiler.Size(ub.axis_strides[i]);
-      if (i != block_merged_axis.size() - 1) {
-        ss << ", ";
-      }
-    }
-    ss << "};" << std::endl;
-    ss << "int64_t " << gm << "_offset = " << KernelUtils::GetGmOffset() 
-       << "(axes_indices, " << gm << "_strides);" << std::endl;
-  }
-  std::string gm_offset = GetCopyInGmOffset(tpipe, current_axis, ub, gm);
-  if (gm_info.size() == 0) {
-    ss << "DataCopyExtend("
-       << ub << "[0], "
-       << gm << "[" << gm_offset << "], "
-       << "1);" << std::endl;
-  } else if (gm_info.size() == 1) {
-    ss << "DataCopyExtend("
-       << ub << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, ub) << "], "
-       << gm << "[" << gm_offset << "], "
-       << tpipe.tiler.ActualSize(ub_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(ub_info[0].second) << ", "
-       << tpipe.tiler.ActualSize(gm_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(gm_info[0].second)
-       << ");" << std::endl;
-  } else if (gm_info.size() == 2) {
-    // 非对齐 并且 跳轴场景在执行阶段判断是否支持
-    ss << "if (" << tpipe.tiler.ActualSize(gm_info[1].second) << " != "
-       << tpipe.tiler.ActualSize(ub_info[1].second) << ") {"
-       << "  ASSERT(false && \"not align and skip axis, load not support.\");  }" << std::endl;
-
-    ss << "DataCopyExtend("
-       << ub << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, ub) << "], "
-       << gm << "[" << gm_offset << "], "
-       << tpipe.tiler.ActualSize(ub_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(ub_info[0].second) << ", "
-       << tpipe.tiler.ActualSize(gm_info[0].first) << ", "
-       << tpipe.tiler.ActualSize(gm_info[0].second)
-       << ");" << std::endl;
+  DataCopyParams param;
+  (void)CalculateDmaParams(ub, true, param);
+  std::string gm_offset = tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
+  if (param.outer_repeats.size() == 0) {
+    ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << "], "
+       << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
+       << tpipe.tiler.ActualSize(param.src_stride) << ", " << tpipe.tiler.ActualSize(param.dst_stride) << ");"
+       << std::endl;
   } else {
-    GELOGE(ge::FAILED, "Not support load api call");
-    return ge::FAILED;
+    std::string gm_inner_offset = DmaOffset(tpipe, param.gm_strides);
+    std::string ub_inner_offset = DmaOffset(tpipe, param.ub_strides);
+    std::stringstream ss1;
+    ss1 << "DataCopyPadExtend(" << ub << "[" << ub_inner_offset << "], " << gm << "[" << gm_offset << " + " << gm_inner_offset << "], " << tpipe.tiler.ActualSize(param.block_count) << ", "
+       << tpipe.tiler.ActualSize(param.block_len) << ", " << tpipe.tiler.ActualSize(param.src_stride) << ", " 
+       << tpipe.tiler.ActualSize(param.dst_stride) << ");" << std::endl;
+    CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
   result = ss.str();
   return ge::SUCCESS;

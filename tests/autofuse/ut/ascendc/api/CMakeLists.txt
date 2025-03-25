@@ -1,4 +1,5 @@
 add_library(test_ascendc OBJECT
+    ./test_utils.cpp
     ./test_broadcast.cpp
     ./test_clipbyvalue.cpp
     ./test_pow.cpp
@@ -13,7 +14,6 @@ add_library(test_ascendc OBJECT
     ./test_duplicate.cpp
     ./test_isnan.cpp
     ./test_sign.cpp
-    ./test_utils.cpp
     ./test_reduce.cpp)
 target_link_libraries(test_ascendc
     ascendc_api_extend

@@ -17,6 +17,11 @@ constexpr inline __aicore__ float Rational(float a, float b) {
 
 }
 namespace KernelUtils {
+static constexpr uint64_t CONST1 = 1;
+static constexpr uint64_t CONST2 = 2;
+static constexpr uint64_t CONST4 = 4;
+static constexpr uint64_t CONST63 = 63;
+
 constexpr inline __aicore__ int Ceil(float num) {
 int ceil_num = (int)num;
 return num == (float)ceil_num ? ceil_num : (ceil_num + 1);
@@ -89,38 +94,27 @@ inline __aicore__ LocalTensor<T> NewTensor(LocalTensor<T1> &tmp_buf, uint32_t of
   return alloc_buf;
 }
 
-template <std::size_t N>
-__aicore__ inline void GetAxesIndices(int64_t (&axesIndices)[N], int64_t prodIdx, const int64_t (&totalDims)[N],
-                                      int64_t totalProduct) {
-  for (int64_t idx = 0; idx < N; idx++) {
-    totalProduct = totalProduct / totalDims[idx];
-    int64_t curIdx = prodIdx / totalProduct;
-    axesIndices[idx] = curIdx;
-    prodIdx = prodIdx - curIdx * totalProduct;
+__aicore__ inline uint64_t FindNearestPower2(const uint64_t value) {
+  if (value == 0) {
+    return 0;
+  } else if (value <= CONST2) {
+    return CONST1;
+  } else if (value <= CONST4) {
+    return CONST2;
+  } else {
+    const uint64_t num = value - CONST1;
+    const uint64_t pow = CONST63 - clz(num);
+    return (CONST1 << pow);
   }
-  return;
 }
 
-template <std::size_t N>
-__aicore__ inline void UpdateAxesIndices(int64_t (&axesIndices)[N], const int64_t (&totalDims)[N]) {
-  axesIndices[N - 1]++;
-  for (int64_t idx = N - 1; idx >= 0; idx--) {
-    if (axesIndices[idx] == totalDims[idx]) {
-      axesIndices[idx] = 0;
-      axesIndices[idx - 1]++;
-    }
+__aicore__ inline uint64_t CalLog2(uint64_t value) {
+  uint64_t res = 0;
+  while (value > CONST1) {
+    value = value >> CONST1;
+    res++;
   }
-
-  return;
-}
-
-template <std::size_t N>
-__aicore__ inline int64_t GetGmOffset(const int64_t (&axesIndices)[N], const int64_t (&totalStrides)[N]) {
-  int64_t gmOffset = 0;
-  for (int64_t idx = 0; idx < N; idx++) {
-    gmOffset += axesIndices[idx] * totalStrides[idx];
-  }
-  return gmOffset;
+  return res;
 }
 
 }  // namespace KernelUtils
