@@ -1,0 +1,19 @@
+#include "ascend_ir.h"
+
+#include <sstream>
+
+extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
+                              std::map<std::string, std::string> &options,
+                              std::string &tiling_func) {
+  std::stringstream ss;
+
+  ss << "extern \"C\" void GetTiling(concat_inter_dimTilingData& tiling_data) {" << std::endl;
+  ss << "  tiling_data.set_block_dim(48);" << std::endl;
+  ss << "  tiling_data.set_z0Tb_size(11);" << std::endl;
+  ss << "  tiling_data.set_z0t_size(3);" << std::endl;
+  ss << "}";
+
+  tiling_func = ss.str();
+  return true;
+}
+

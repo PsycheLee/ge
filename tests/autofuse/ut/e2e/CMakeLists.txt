@@ -9,7 +9,6 @@ add_library(e2e SHARED
     ./e2e_constant_load_gt_store.cpp
     ./e2e_multi_vectorize_axis.cpp
     ./e2e_rmin.cpp
-    ./e2e_load_concat_store.cpp
     ./e2e_rmean.cpp
     ./e2e_constant_load_le_store.cpp
     ./e2e_load_zeros_like_store.cpp
@@ -49,6 +48,5 @@ else()
     add_subdirectory(constant_load_gt_store_expect_code)
     add_subdirectory(tail_process_z0_split_t_b)
     add_subdirectory(load_broadcast_multi_axis_store_expect_code)
-    add_subdirectory(load_concat_store_expect_code)
     add_subdirectory(constant_load_le_store_expect_code)
 endif()

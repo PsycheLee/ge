@@ -14,7 +14,7 @@ add_library(e2e_com SHARED
     # ./e2e_constant_load_gt_store.cpp
     ./e2e_multi_vectorize_axis.cpp
     ./e2e_rmin.cpp
-    # ./e2e_load_concat_store.cpp
+    ./e2e_load_concat_store.cpp
     ./e2e_rprod.cpp
     ./e2e_broadcast_force_merge.cpp
     # ./e2e_constant_load_le_store.cpp
@@ -59,3 +59,6 @@ add_subdirectory(load_zeros_like_store_expect_code)
 add_subdirectory(load_abs_store_expect_code)
 add_subdirectory(load_sub_store_expect_code)
 add_subdirectory(broadcast_merge_axis)
+add_subdirectory(concat_last_dim)
+add_subdirectory(concat_inter_dim)
+add_subdirectory(concat_3d_last_dim)

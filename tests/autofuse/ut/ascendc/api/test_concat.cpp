@@ -171,14 +171,28 @@ void TestConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
 }
 
 TEST(TestApiConcat, Test_concat_last_axis) {
-  std::vector<std::vector<uint32_t>> input1_shape = {{1, 1}, {5, 3}, {13, 3}, {13, 3}, {16, 2}, {16, 5}, {31, 17}, {31, 33}, {32, 8}, {64, 14}};
-  std::vector<std::vector<uint32_t>> input2_shape = {{1, 1}, {5, 4}, {13, 2}, {13, 6}, {16, 3}, {16, 10}, {31, 6}, {31, 6}, {32, 16}, {64, 13}};
-  std::vector<std::vector<uint32_t>> output_shape = {{1, 2}, {5, 7}, {13, 5}, {13, 9}, {16, 5}, {16, 15}, {31, 23}, {31, 39}, {32, 24}, {64, 27}};
-  for (auto idx = 0; idx < input1_shape.size(); idx++) {
-    TestConcatExtendLastAxis<float>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
-    TestConcatExtendLastAxis<half>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
-    TestConcatExtendLastAxis<uint8_t>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
-    TestConcatExtendLastAxis<int64_t>(input1_shape[idx], input2_shape[idx], output_shape[idx]);
+  std::vector<std::vector<std::vector<uint32_t>>> shape = {
+    {{1, 1}, {1, 1}, {1, 2},},
+    {{5, 3}, {5, 4}, {5, 7},},
+    {{13, 3}, {13, 2}, {13, 5},},
+    {{13, 3}, {13, 6}, {13, 9},},
+    {{16, 2}, {16, 3}, {16, 5},},
+    {{16, 13}, {16, 7}, {16, 20}},
+    {{31, 17}, {31, 6}, {31, 23},},
+    {{31, 33}, {31, 6}, {31, 39},},
+    {{32, 8}, {32, 16}, {32, 24},},
+    {{64, 14}, {64, 13}, {64, 27}},
+    {{31, 7}, {31, 97}, {31, 104},},
+    {{31, 1}, {31, 47}, {31, 48},},
+    {{31, 15}, {31, 150}, {31, 165}},
+    {{15, 31}, {15, 129}, {15, 160}},
+    {{23, 1}, {23, 127}, {23, 128}},
+    {{48, 10}, {48, 1}, {48, 11}}};
+  for (auto idx = 0; idx < shape.size(); idx++) {
+    TestConcatExtendLastAxis<float>(shape[idx][0], shape[idx][1], shape[idx][2]);
+    TestConcatExtendLastAxis<half>(shape[idx][0], shape[idx][1], shape[idx][2]);
+    TestConcatExtendLastAxis<uint8_t>(shape[idx][0], shape[idx][1], shape[idx][2]);
+    TestConcatExtendLastAxis<int64_t>(shape[idx][0], shape[idx][1], shape[idx][2]);
   }
 }
 

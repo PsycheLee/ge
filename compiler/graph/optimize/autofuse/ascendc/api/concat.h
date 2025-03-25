@@ -101,7 +101,7 @@ inline __aicore__ uint64_t CalcDstLocalList(LocalTensor<T> &tmp_buf, uint32_t ds
  * 单位是datablock
  */
 template <typename T>
-inline __aicore__ constexpr uint32_t GetDstRepStride() {
+inline __aicore__ constexpr uint32_t GetFirstTransDstRepStride() {
   constexpr uint32_t kOneByteRepStride = 32;
   constexpr uint32_t kTwoOrFourBytesRepStride = 16;
 
@@ -109,6 +109,36 @@ inline __aicore__ constexpr uint32_t GetDstRepStride() {
     return kOneByteRepStride;
   } else {
     return kTwoOrFourBytesRepStride;
+  }
+}
+
+template <typename T>
+inline __aicore__ constexpr uint32_t GetSecondTransSrcRepStride() {
+  constexpr uint32_t kOneByteRepStride = 32;
+  constexpr uint32_t kTwoBytesRepStride = 16;
+  constexpr uint32_t kFourBytesRepStride = 32;
+
+  if (sizeof(T) == kOneByte) {
+    return kOneByteRepStride;
+  } else if (sizeof(T) == kTwoBytes) {
+    return kTwoBytesRepStride;
+  } else {
+    return kFourBytesRepStride;
+  }
+}
+
+template <typename T>
+inline __aicore__ constexpr uint32_t GetSecondTransDstRepStride() {
+  constexpr uint32_t kOneByteRepStride = 1;
+  constexpr uint32_t kTwoBytesRepStride = 1;
+  constexpr uint32_t kFourBytesRepStride = 2;
+
+  if (sizeof(T) == kOneByte) {
+    return kOneByteRepStride;
+  } else if (sizeof(T) == kTwoBytes) {
+    return kTwoBytesRepStride;
+  } else {
+    return kFourBytesRepStride;
   }
 }
 
@@ -129,7 +159,7 @@ inline __aicore__ void FirstTransposeMatrix(LocalTensor<T> &tmp_buf1,   // 用�
     transDataParams.dstRepStride = 0;
   } else {
     transDataParams.srcRepStride = 1;  // 单位是datablock
-    transDataParams.dstRepStride = GetDstRepStride<T>();
+    transDataParams.dstRepStride = GetFirstTransDstRepStride<T>();
   }
 
   // 单位datablock
@@ -165,45 +195,41 @@ template <typename T>
 inline __aicore__ void SecondTransposeMatrix(
     LocalTensor<T> &tmp_buf2,        // 用于存放二次转置结果的临时buff
     const LocalTensor<T> &tmp_buf1,  // 存放了两个输入第一次转置拼接结果的临时buff
-    uint32_t column_cnt,             // 矩阵的列数
-    const struct RowParam &row,
-    uint32_t total_rows) {  // 第二次转置前一共有多少行
+    uint32_t total_columns,             // 矩阵的列数
+    uint32_t total_rows,
+    uint32_t src_offset,
+    uint32_t dst_offset,
+    uint32_t dst_width,
+    bool is_second = false) {
   AscendC::TransDataTo5HDParams transDataParams;
   transDataParams.srcHighHalf = false;
   transDataParams.dstHighHalf = false;
   // 单字节场景，低半部和高半部交替着放
   if (sizeof(T) == kOneByte) {
-    if (row.row_loop % 2 != 0) {
+    if (is_second) {
       transDataParams.dstHighHalf = true;
+      transDataParams.repeatTimes = (total_rows + 15) >> 5; // 计算2次转置次数的时候先减掉16行
+    } else {
+      transDataParams.repeatTimes = (total_rows + 31) >> 5; // 1次转置repeat是行向32对齐之后，取32的倍数
     }
+  } else {
+    transDataParams.repeatTimes = (total_rows + 15) >> 4; // 行向16对齐之后，取16的倍数
   }
-  const uint32_t repeat_times = CalcRepeatTimes<T>(column_cnt);
-  transDataParams.repeatTimes = repeat_times;
 
-  if (repeat_times == 1) {
+  if (transDataParams.repeatTimes == 1) {
     transDataParams.srcRepStride = 0;
     transDataParams.dstRepStride = 0;
   } else {
-    transDataParams.srcRepStride = 1;  // 单位是datablock
-
-    // 4字节的repeat不等于1，dst间隔8行，因此dstRepStride正好等于列数
-    transDataParams.dstRepStride = (total_rows + kPerLoopRowSize - 1) / kPerLoopRowSize * kPerLoopRowSize;
+    transDataParams.srcRepStride = GetSecondTransSrcRepStride<T>();
+    transDataParams.dstRepStride = GetSecondTransDstRepStride<T>();
   }
 
   uint64_t dst_local_list[kAddrListSize];
   uint64_t src_local_list[kAddrListSize];
   constexpr uint32_t src_width = GetTotalColums<T>();
-  constexpr uint32_t align = GetColumnAlign<T>();
-  uint32_t dst_width = (total_rows + align - 1) / align * align;
-  const uint32_t src_offset = row.row_loop * (kPerLoopRowSize * src_width);
-  uint32_t dst_offset = row.row_loop * kPerLoopRowSize;
-  if (sizeof(T) == 1) {
-    dst_offset = (row.row_loop % 2 == 0) ? row.row_loop * kPerLoopRowSize : (row.row_loop - 1) * kPerLoopRowSize;
-  }
 
   for (int i = 0; i < kAddrListSize; i++) {
-    const uint32_t src_id = (i < row.rows_cur_loop) ? i : row.rows_cur_loop - 1;  // first轴尾块场景
-    src_local_list[i] = (uint64_t)(tmp_buf1[src_offset + src_id * src_width].GetPhyAddr());
+    src_local_list[i] = (uint64_t)(tmp_buf1[src_offset + i * src_width].GetPhyAddr());
     dst_local_list[i] = CalcDstLocalList(tmp_buf2, dst_offset, dst_width, i);
   }
 
@@ -262,24 +288,23 @@ inline __aicore__ void Concat16MultipleColumns(const ConcatParams<T, dim_size> &
   trans_param.columns_cur_loop = trans_para.columns_cur_loop;
   FirstTransposeMatrix(tmp_buf1, src.tensor, trans_param, col_not_align_cnt, src.stride[0]);
 
-  // 2.第二次转置回来
+  // 2.第二次转置回来,转置策略为竖着取横着放，尽量增大repeat
   uint32_t row_cnt = col_not_align_cnt + trans_para.columns_cur_loop;  // 第二次转置前的总行数
   constexpr uint32_t column_cnt = GetTotalColums<T>();                 // 第二次转置前的总列数
   LocalTensor<T> tmp_buf2 = tmp_buf1[column_cnt * row_cnt];
-  // 同样的按16行拆循环转置回来
-  struct RowParam row;
-  uint32_t max_row_loop = row_cnt / kPerLoopRowSize;
-  for (int j = 0; j < max_row_loop; j++) {
-    row.row_loop = j;
-    row.rows_cur_loop = kPerLoopRowSize;
-    SecondTransposeMatrix(tmp_buf2, tmp_buf1, column_cnt, row, row_cnt);
-  }
-
-  uint32_t remainder = row_cnt % kPerLoopRowSize;
-  if (remainder != 0) {
-    row.row_loop = max_row_loop;
-    row.rows_cur_loop = remainder;
-    SecondTransposeMatrix(tmp_buf2, tmp_buf1, column_cnt, row, row_cnt);
+  constexpr uint32_t align = GetColumnAlign<T>();
+  uint32_t dst_width = (row_cnt + align - 1) / align * align;
+  SecondTransposeMatrix(tmp_buf2, tmp_buf1, column_cnt,  row_cnt, 0, 0, dst_width);
+  if (sizeof(T) == kFourBytes) {
+    /* src_offset是8: 2次转置相比于1次转置，src向右移了一个datablock因此是8，
+    dst_width是dst_width << 3：偏移是8*dst_width */
+    SecondTransposeMatrix(tmp_buf2, tmp_buf1, column_cnt, row_cnt,
+      8, dst_width << 3, dst_width, true);
+  } else if (sizeof(T) == kOneByte) {
+    // src_offset是16*32: 2次转置从第2个16行开始，一行是32个数，因此偏移是16*32
+    SecondTransposeMatrix(tmp_buf2, tmp_buf1, column_cnt, row_cnt,
+      16*32, 0, dst_width, true);
+  } else {
   }
 
   // 3.拼接回dst
