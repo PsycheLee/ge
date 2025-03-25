@@ -5930,3 +5930,27 @@ TEST_F(TestAscendcApiPerf, TestMinsEmptyInput) {
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
   EXPECT_TRUE(result.empty());
 }
+
+// 测试default api
+TEST_F(TestAscendcApiPerf, TestDefaultApi) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "uint8";
+  output.dims = {CreateExpr(100), CreateExpr(200)};
+  output_shapes.push_back(output);
+  auto expected_value = CreateExpr(1.0f);
+
+  std::string op_type = "UnitMTE1";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+}

@@ -92,6 +92,12 @@ static const std::string kCalcRstdSlice = "CalcRstdSlice";
 static const std::string kVFWelfordPart1Update = "VFWelfordPart1Update";
 static const std::string kVFWelfordPart1Finalize = "VFWelfordPart1Finalize";
 static const std::string kVFCalcYWelford = "VFCalcYWelford";
+
+static const std::string kUnitMTE1 = "UnitMTE1";
+static const std::string kUnitMTE2 = "UnitMTE2";
+static const std::string kUnitMTE3 = "UnitMTE3";
+static const std::string kUnitVector = "UnitVector";
+static const std::string kUnitCube = "UnitCube";
 // bandwidth
 const std::map<std::string, Expr> kBandwidthMap = {
   {kMoveGmToL1, CreateExpr(32U)},
@@ -1862,6 +1868,14 @@ std::map<PipeType, Expr> LogicalOrApi(const std::string &op_type, const std::vec
   return perf;
 }
 
+std::map<PipeType, Expr> DefaultApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  perf[GetPipeType(op_type)] = CreateExpr(1.0f);
+  return perf;
+}
+
 EvalCosts &EvalCosts::Instance() {
   static EvalCosts eval_costs;
   return eval_costs;
@@ -1934,5 +1948,11 @@ REGISTER_EVAL_FUNC(kCalcRstdSlice, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kVFWelfordPart1Update, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kVFWelfordPart1Finalize, VectorCompute, PipeType::AICORE_VEC);
 REGISTER_EVAL_FUNC(kVFCalcYWelford, VectorCompute, PipeType::AICORE_VEC);
+
+REGISTER_EVAL_FUNC(kUnitMTE1, DefaultApi, PipeType::AICORE_MTE1);
+REGISTER_EVAL_FUNC(kUnitMTE2, DefaultApi, PipeType::AICORE_MTE2);
+REGISTER_EVAL_FUNC(kUnitMTE3, DefaultApi, PipeType::AICORE_MTE3);
+REGISTER_EVAL_FUNC(kUnitVector, DefaultApi, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kUnitCube, DefaultApi, PipeType::AICORE_CUBE);
 } // namespace att
 
