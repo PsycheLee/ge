@@ -23,6 +23,7 @@ void InfershapeGen::GenInferDefine(ge::CodePrinter &printer) const {
       "#define Log(a) (std::log(a))\n"
       "#define Sqrt(a) (std::sqrt(a))\n"
       "#define Ceiling(a) (std::ceil(a))\n"
+      "#define Floor(a) (std::floor(a))\n"
       "#define Abs(a) (std::abs(a))\n"
       "#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))\n");
   printer.AddLine(
