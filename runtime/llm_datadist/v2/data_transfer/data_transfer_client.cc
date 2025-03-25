@@ -232,7 +232,12 @@ ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, con
                          static_cast<int32_t>(cache_entry.placement),
                          static_cast<int32_t>(remote_cache_entry.placement));
   D2DDataTransferJob job;
-  GE_CHK_STATUS_RET(job.Initialize(remote_cache_entry, *comm_entity_, 0U));
+  uint64_t offset = 0;
+  if (cache_entry.num_blocks == 0) {
+    offset += cache_key.prompt_batch_index * cache_entry.stride;
+  }
+  GELOGI("pull_cache begin from the offset: %u.", offset);
+  GE_CHK_STATUS_RET(job.Initialize(remote_cache_entry, *comm_entity_, offset));
   GE_CHK_STATUS_RET(job.PullCache(), "Failed to pull cache");
   return ge::SUCCESS;
 }

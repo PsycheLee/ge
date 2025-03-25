@@ -46,5 +46,8 @@ IMPL_OP_INFER_SYMBOL_SHAPE(LogicalOr).InferSymbolShape(InferShape4BroadcastCommo
 IMPL_OP_INFER_SYMBOL_SHAPE(Div).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(LessEqual).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(SquaredDifference).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(GreaterEqual).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(DivNoNan).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(LeakyReluGrad).InferSymbolShape(InferShape4BroadcastCommon);
 }  // namespace
 }  // namespace ge

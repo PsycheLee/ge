@@ -351,6 +351,7 @@ Status NanoDavinciModel::SetAnchorsOffset(const ge::NodePtr &node, const uint32_
 }
 
 Status NanoDavinciModel::SetPeerInDataOffset(const OutDataAnchorPtr out_anchor, const uint32_t offset) const {
+  GE_CHECK_NOTNULL(out_anchor);
   for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
     GE_IF_BOOL_EXEC(in_anchor == nullptr, continue);
     auto owner_node = in_anchor->GetOwnerNode();
@@ -365,7 +366,7 @@ Status NanoDavinciModel::SetPeerInDataOffset(const OutDataAnchorPtr out_anchor, 
   return SUCCESS;
 }
 
-Status NanoDavinciModel::UpdateFifoWindowCacheRefOffset(const ge::NodePtr &node) {
+Status NanoDavinciModel::UpdateFifoWindowCacheRefOffset(const ge::NodePtr &node) const {
   uint32_t offset;
   auto op_desc = node->GetOpDesc();
   auto input_offset_list = op_desc->GetInputOffset();

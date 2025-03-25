@@ -31,7 +31,9 @@ ge::graphStatus CreateCmoLaunchArgs(const ge::FastNode *node, KernelContext *con
   auto *cmo_task_info = new (std::nothrow) rtCmoTaskInfo_t();
   GE_ASSERT_NOTNULL(cmo_task_info);
   cmo_task_info->opCode = static_cast<uint16_t>(op_code);
-  context->GetOutput(0UL)->SetWithDefaultDeleter(cmo_task_info);
+  auto launch_result = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(launch_result);
+  launch_result->SetWithDefaultDeleter(cmo_task_info);
   return ge::GRAPH_SUCCESS;
 }
 
@@ -49,6 +51,7 @@ ge::graphStatus UpdatePrefetchTaskInfo(KernelContext *const context) {
   const auto dtype = context->GetInputValue<ge::DataType>(3UL);
   const auto max_len = context->GetInputValue<uint32_t>(4UL);
   const int64_t *offset = context->GetInputPointer<int64_t>(5UL);
+  GE_ASSERT_NOTNULL(offset);
   int64_t tensor_len = ge::GetSizeInBytes(shape_size, dtype);
   GE_ASSERT_TRUE(tensor_len > 0);
   const bool is_offset_valid = (*offset >= 0) && (*offset < tensor_len);

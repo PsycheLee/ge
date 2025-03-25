@@ -28,7 +28,7 @@ Status ModelDescPartition::GenModelDescInfo(const GeModelPtr &ge_model, ModelDes
   model_desc_info.weight_type = ge::WeightType::PREFETCH_EVERYTIME;
   ComputeGraphPtr compute_graph = ge_model->GetGraph();
   bool is_graph_prefetch = false;
-  ge::AttrUtils::GetBool(compute_graph, kAttrIsGraphPrefetch, is_graph_prefetch);
+  (void)ge::AttrUtils::GetBool(compute_graph, kAttrIsGraphPrefetch, is_graph_prefetch);
   if (is_graph_prefetch) {
     model_desc_info.weight_type = ge::WeightType::PREFETCH_ALL;
     GELOGI("Graph prefetch enable");

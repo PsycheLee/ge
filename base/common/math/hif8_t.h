@@ -32,7 +32,7 @@ public:
   explicit operator float() const;
   explicit operator fp16_t() const;
 
-  friend bool operator==(const HiF8 &lhs, const HiF8 &rhs) noexcept {
+  friend bool operator==(const HiF8 lhs, const HiF8 rhs) noexcept {
     return lhs.u8_ == rhs.u8_;
   }
 };

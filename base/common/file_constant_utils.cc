@@ -390,8 +390,10 @@ ConstNodeWeightHashMap FileConstantUtils::GetAllConstNodesAndWeightHash(const Co
 Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap &const_to_weight_hash_map,
                                                     const std::string &weight_dir, FileConstantMeta &meta) {
   char_t value[kMaxEnvValueLen] = {};
+  errno = 0;
   (void)mmGetEnv("MAX_COMPILE_CORE_NUMBER", &(value[0U]), kMaxEnvValueLen);
   const int64_t thread_num = (value[0U] != '\0') ? std::strtol(&(value[0U]), nullptr, 10) : kDefaultThreadNum;
+  GE_ASSERT_TRUE(errno == 0, "strtol failed, value: %s", &(value[0U]));
   GELOGI("Start to save weight to file, thread num[%ld]", thread_num);
   ThreadPool thread_pool("ge_savweigh", static_cast<uint32_t>(thread_num), false);
   std::vector<std::future<Status>> fut_rets;

@@ -133,7 +133,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
   EXPECT_EQ(checker_->GetUnLoadOpMappingInfoSize(), 0U);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
   EXPECT_EQ(checker_->GetModelName("_add_0"), "one_add_0");
@@ -141,7 +141,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Graph) {
   checker_->ClearAllOpMappingInfos();
 
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
   EXPECT_EQ(checker_->GetStepId(), 1U);
 }
 
@@ -152,7 +152,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_SingleOp) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
   EXPECT_EQ(checker_->GetUnLoadOpMappingInfoSize(), 0U);
   EXPECT_TRUE(checker_->CheckOpMappingInfoClear());
   EXPECT_EQ(checker_->GetModelName("_add_0"), "");
@@ -167,7 +167,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Hccl_Graph) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 4U);
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Hccl_SingleOp) {
@@ -177,7 +177,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Hccl_SingleOp) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 2U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 4U);
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Aclnn_Graph) {
@@ -187,7 +187,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Aclnn_Graph) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
   EXPECT_EQ(checker_->GetTaskInputSize("_add_0"), 2U);
 }
 
@@ -198,7 +198,7 @@ TEST_F(DynamicShapeDumpST, Dynamic_DataDump_Aclnn_SingleOp) {
 
   // check dump task
   wrapper.Run();
-  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 1U);
+  EXPECT_EQ(checker_->GetLoadOpMappingInfoSize(), 3U);
 }
 
 TEST_F(DynamicShapeDumpST, Dynamic_WatchDump_Graph) {

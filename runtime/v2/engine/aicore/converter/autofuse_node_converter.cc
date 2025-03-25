@@ -10,7 +10,6 @@
 #include "autofuse_node_converter.h"
 
 #include "common/ge_common/debug/ge_log.h"
-#include "exe_graph/lowering/lowering_definitions.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils.h"
@@ -51,7 +50,7 @@ bg::ValueHolderPtr DlsymFunctionFromHandles(const ge::NodePtr &node,
   return global_data->GetOrCreateUniqueValueHolder(BuildDlsymFuncName(function_name, node), builder);
 }
 
-std::vector<bg::ValueHolderPtr> GetInputDataShape(LoweringGlobalData *global_data) {
+std::vector<bg::ValueHolderPtr> GetInputDataShape(const LoweringGlobalData *global_data) {
   std::vector<bg::ValueHolderPtr> input_data_shape_holders;
   size_t index = 0UL;
   // 按照索引获取输入的shape

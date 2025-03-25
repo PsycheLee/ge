@@ -54,7 +54,7 @@ Status ExternalWeightManager::CreateWeightPath() {
 bool ExternalWeightManager::CheckAndSetWeightLoaded(const std::string &file_name, const uint32_t device_id) {
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto &iter = loaded_external_weight_files_.find(device_id);
-  if ((iter == loaded_external_weight_files_.cend()) || (iter->second.count(file_name) == 0U)) {
+  if ((iter == loaded_external_weight_files_.end()) || (iter->second.count(file_name) == 0U)) {
     (void)loaded_external_weight_files_[device_id].insert(file_name);
     return false;
   }
@@ -127,7 +127,7 @@ void ExternalWeightManagerPool::RemoveManager(const uint64_t session_id) {
   {
     const std::lock_guard<std::mutex> lock(mutex_);
     const auto &session_and_manager = session_id_to_manager_.find(session_id);
-    if (session_and_manager != session_id_to_manager_.cend()) {
+    if (session_and_manager != session_id_to_manager_.end()) {
       external_weight_manager = session_and_manager->second;
       (void) session_id_to_manager_.erase(session_and_manager);
       GELOGI("Success to remove external weight manager, session id:%" PRIu64 "", session_id);

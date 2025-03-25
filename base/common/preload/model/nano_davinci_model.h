@@ -32,7 +32,7 @@ class NanoDavinciModel : public PreDavinciModel {
   Status InitSwitchWeightData(ComputeGraphPtr &compute_graph);
   Status InitSwitchNodes(const ComputeGraphPtr &compute_graph);
   Status InitFifoWindowCacheOffset(const ge::NodePtr &node);
-  Status UpdateFifoWindowCacheRefOffset(const ge::NodePtr &node);
+  Status UpdateFifoWindowCacheRefOffset(const ge::NodePtr &node) const;
   Status SetAnchorsOffset(const ge::NodePtr &node, const uint32_t index, const bool is_input,
                           const uint32_t offset) const;
   Status SetPeerInDataOffset(const OutDataAnchorPtr out_anchor, const uint32_t offset) const;

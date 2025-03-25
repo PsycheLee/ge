@@ -640,6 +640,7 @@ Status FftsPlusTaskInfo::InitTilingInfo() {
 
 Status FftsPlusTaskInfo::TilingDataHandle(const domi::FftsPlusCtxDef &ctx_def,
                                           const OpDescPtr &op_desc) const {
+  GE_CHECK_NOTNULL(op_desc);
   const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
   GE_ASSERT_SUCCESS(HandleSoftSyncOp(ctx_def.op_index(), op_desc),
                     "Handle soft sync op %s failed.", op_desc->GetNamePtr());

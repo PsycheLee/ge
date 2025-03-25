@@ -33,6 +33,7 @@ ge::graphStatus GetCurDynamicShapeFunc(KernelContext *context) {
       static_cast<size_t>(GetCurDynamicShapeOutputs::kTensorData));
   GE_ASSERT_NOTNULL(tensor_data);
   auto current_shape = reinterpret_cast<int32_t *>(tensor_data->GetAddr());
+  GE_ASSERT_NOTNULL(current_shape);
   size_t index = 0UL;
   for (size_t i = 0UL; i < input_and_unknown_dim_index->GetSize(); i++) {
     auto storage_shape =
@@ -84,11 +85,12 @@ std::vector<std::string> PrintCurDynamicShape(const KernelContext *context) {
       context->GetOutputPointer<GertTensorData>(static_cast<size_t>(GetCurDynamicShapeOutputs::kTensorData));
   GE_ASSERT_NOTNULL(tensor_data);
   const auto shape_data = reinterpret_cast<int32_t *>(tensor_data->GetAddr());
+  GE_ASSERT_NOTNULL(shape_data);
   const size_t shape_size = tensor_data->GetSize() / sizeof(int32_t);
   ss << "tensor data is: [";
-  for (size_t i = 0UL; i < shape_size; i++) {
+  for (size_t i = 0U; i < shape_size; i++) {
     ss << std::to_string(shape_data[i]);
-    if (i < shape_size - 1) {
+    if (i < shape_size - 1U) {
       ss << ", ";
     }
   }

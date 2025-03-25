@@ -551,6 +551,12 @@ REG_OP(PlaceHolder)
     .ATTR(anchorIndex, Int, 0)
     .OP_END_FACTORY_REG(PlaceHolder)
 
+REG_OP(Square)
+    .INPUT(x, TensorType({DT_FLOAT}))
+    .OUTPUT(y, TensorType({DT_FLOAT}))
+    .ATTR(alpha, Float, 1.0)
+    .ATTR(beta, Float, 0.0)
+    .OP_END_FACTORY_REG(Square)
 FAKE_NS_END
 
 namespace domi {

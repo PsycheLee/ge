@@ -759,6 +759,7 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
   int64_t host_svm_size = 0;
   (void)AttrUtils::GetInt(model_ptr, MODEL_ATTR_HOST_SVM_SIZE, host_svm_size);
   auto var_manager = VarManager::Instance(session_id);
+  GE_ASSERT_NOTNULL(var_manager);
   // since var_mem_logic_base_ = graph_mem_max_size_ + kGraphMemoryBuffer in graph_var_manager.cc,
   const int32_t bit_move = 4;
   auto *get_mem_base = PtrToPtr<void, uint8_t>(ValueToPtr(kGraphMemoryBuffer >> bit_move));
@@ -837,6 +838,7 @@ Status GraphBuilder::SetInputSize(const ge::NodePtr &node_ptr) {
     GE_IF_BOOL_EXEC(node_op_desc == nullptr, continue);
     // Set the input_desc of dst_node to 'src_node.output_desc'
     auto output_desc = src_op->MutableOutputDesc(peer_out_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(output_desc);
     int64_t size = 0;
     GE_IF_BOOL_EXEC(ge::TensorUtils::GetSize(*output_desc, size) != SUCCESS, GELOGI("Tensor has no size!"));
     GELOGD("src node %s output desc, dim_size: %zu, mem_size: %ld, format: %s, type: %s.", src_node->GetName().c_str(),

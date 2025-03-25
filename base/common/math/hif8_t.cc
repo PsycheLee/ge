@@ -15,14 +15,14 @@
 #include "common/checker.h"
 
 namespace {
-const std::array<uint8_t, 24> kHiF8ExpToMantissaWidth = {{
+constexpr std::array<uint8_t, 24> kHiF8ExpToMantissaWidth = {{
   3, 3, 3, 3,                   // [0, 3]
   2, 2, 2, 2,                   // [4, 7]
   1, 1, 1, 1, 1, 1, 1, 1,       // [8, 15]
   0, 0, 0, 0, 0, 0, 0,          // [16, 22]
   static_cast<uint8_t>(-1),     // [23]
 }};
-const std::array<uint8_t, 16> kHiF8ExpToDot = {{
+constexpr std::array<uint8_t, 16> kHiF8ExpToDot = {{
   0b0001,                                                               // [0]
   0b0010,                                                               // [1]
   0b0100, 0b0100,                                                       // [2, 3]
@@ -45,18 +45,18 @@ constexpr uint8_t kIeeeFp16ExpBits = 5;
 constexpr uint8_t kIeeeFp16ManBits = 16 - 1 - kIeeeFp16ExpBits;
 
 uint32_t Extract32(uint32_t u32, uint8_t width, uint8_t offset) {
-  return (u32 >> offset) & ((1u << width) - 1u);
+  return (u32 >> offset) & ((1U << width) - 1U);
 }
 uint32_t Deposit32(uint32_t u32, uint8_t width, uint8_t offset, uint32_t value) {
-  const uint32_t mask = (1u << width) - 1;
+  const uint32_t mask = (1U << width) - 1U;
   return (u32 & ~(mask << offset)) | ((value & mask) << offset);
 }
 
 uint8_t EncodeHiF8(int8_t exp, uint8_t mantissa) {
   if (exp <= kHiF8DmlExpMax) {
-    return exp + kHiF8DmlExpBias;
+    return static_cast<uint8_t>(exp + kHiF8DmlExpBias);
   }
-  const uint8_t mag = std::abs(exp);
+  const uint8_t mag = static_cast<uint8_t>(exp < 0 ? -exp : exp);
   auto encode_em = [](uint8_t m, uint8_t se_bit) -> uint8_t {
     if (m == 0) {
       return 0;
@@ -79,19 +79,19 @@ enum class IeeeType : int8_t {
 
 template <uint8_t exp_bits, uint8_t mantissa_bits>
 IeeeType UnpackIeeeFp(uint32_t bits, uint8_t *sign_bit, int8_t *exp, uint32_t *mantissa) {
-  constexpr uint32_t ieee_sign_bit = 1u << (exp_bits + mantissa_bits);
-  constexpr int8_t bias = static_cast<int8_t>((1u << (exp_bits - 1u)) - 1);
+  constexpr uint32_t ieee_sign_bit = 1U << (exp_bits + mantissa_bits);
+  constexpr int8_t bias = static_cast<int8_t>((1U << (exp_bits - 1U)) - 1U);
 
   if ((bits & ~ieee_sign_bit) == 0) {
     return IeeeType::kZero;
   }
 
-  *sign_bit = (bits & ieee_sign_bit) != 0 ? kHiF8SignMask : 0;
-  *exp = Extract32(bits, exp_bits, mantissa_bits) - bias;
+  *sign_bit = (bits & ieee_sign_bit) != 0 ? kHiF8SignMask : 0U;
+  *exp = static_cast<int8_t>(Extract32(bits, exp_bits, mantissa_bits)) - bias;
   *mantissa = Extract32(bits, mantissa_bits, 0);
 
   // Handle NaN or Inf.
-  if (static_cast<uint8_t>(*exp) == (1u << (exp_bits - 1u))) {
+  if (static_cast<uint8_t>(*exp) == (1U << (exp_bits - 1U))) {
     return *mantissa != 0 ? IeeeType::kNaN : IeeeType::kInf;
   }
   // Handle IEEE subnormal values.
@@ -107,7 +107,7 @@ template <uint8_t mantissa_bits>
 bool RoundMantissa(uint32_t *mantissa, uint32_t probe_bit) {
   const uint32_t tmp = *mantissa + probe_bit;
   *mantissa = Extract32(tmp, mantissa_bits, 0);
-  return (tmp & (1u << mantissa_bits)) != 0;
+  return (tmp & (1U << mantissa_bits)) != 0;
 }
 
 template <uint8_t exp_bits, uint8_t mantissa_bits>
@@ -121,16 +121,16 @@ uint8_t HiF8FromIeeeBits(uint32_t bits) {
   } else if (type == IeeeType::kNaN) {
     return 0b10000000;
   } else if (type == IeeeType::kInf || (type == IeeeType::kOrdinary && exp > kHiF8NmlExpMax)) {
-    return sign_bit | 0b01101111u;
+    return sign_bit | 0b01101111U;
   }
 
   // TA rounding.
-  const uint8_t bits_to_discard = mantissa_bits - kHiF8ExpToMantissaWidth[std::abs(exp)];
-  if (RoundMantissa<mantissa_bits>(&mantissa, 1u << (bits_to_discard - 1u))) {
+  const uint8_t bits_to_discard = mantissa_bits - kHiF8ExpToMantissaWidth[static_cast<ssize_t>(std::abs(exp))];
+  if (RoundMantissa<mantissa_bits>(&mantissa, 1U << (bits_to_discard - 1U))) {
     exp += 1;
     // Handle overflow after TA rounding.
     if (exp > kHiF8NmlExpMax) {
-      return sign_bit | 0b01101111u;
+      return sign_bit | 0b01101111U;
     }
   }
   return sign_bit | EncodeHiF8(exp, mantissa >> bits_to_discard);
@@ -167,13 +167,13 @@ bool HiF8::IsNaN() const {
 }
 
 bool HiF8::IsInf() const {
-  return (u8_ & static_cast<uint8_t>(~kHiF8SignMask)) == 0b01101111u;
+  return (u8_ & static_cast<uint8_t>(~kHiF8SignMask)) == 0b01101111U;
 }
 
 HiF8::operator float() const {
   constexpr uint8_t kHiF8DmlMask = 0b01111000;
   constexpr uint8_t kHiF8DmlFlag = static_cast<uint8_t>(-1);
-  constexpr float kExpBase = 2.0f;
+  constexpr float kExpBase = 2.0F;
   if (IsNaN()) {
     return NAN;
   } else if (IsInf()) {
@@ -188,24 +188,24 @@ HiF8::operator float() const {
     { 3, 2 }, { 3, 2 }, { 3, 2 }, { 3, 2 },     // 0b10..
     { 4, 2 }, { 4, 2 }, { 4, 2 }, { 4, 2 },     // 0b11..
   }};
-  const float sign = (u8_ & kHiF8SignMask) != 0 ? -1.0f : 1.0f;
+  const float sign = (u8_ & kHiF8SignMask) != 0 ? -1.0F : 1.0F;
   const auto pair = kDotTable[(u8_ & kHiF8DmlMask) >> kHiF8DotOffset];
   const uint8_t dot = pair.first;
   const uint8_t width = pair.second;
   if (dot == kHiF8DmlFlag) {
-    const int8_t dml_exp = u8_ & static_cast<uint8_t>(~(kHiF8SignMask | kHiF8DmlMask));
+    const int8_t dml_exp = static_cast<int8_t>(u8_ & static_cast<uint8_t>(~(kHiF8SignMask | kHiF8DmlMask)));
     if (dml_exp == 0) {
-      return 0.0f;
+      return 0.0F;
     }
-    return sign * powf(kExpBase, dml_exp - kHiF8DmlExpBias);
+    return sign * powf(kExpBase, static_cast<float>(dml_exp - kHiF8DmlExpBias));
   }
   const uint8_t mantissa_width = 7 - (dot + width);
-  float mantissa_value = 0.0f;
+  float mantissa_value = 0.0F;
   for (uint8_t n = 0; n < mantissa_width; n ++) {
-    if ((u8_ & static_cast<uint8_t>(1u << n)) == 0) {
+    if ((u8_ & static_cast<uint8_t>(1U << n)) == 0) {
       continue;
     }
-    mantissa_value += powf(kExpBase, static_cast<int8_t>(n - mantissa_width));
+    mantissa_value += powf(kExpBase, -static_cast<float>(mantissa_width - n));
   }
 
   auto ei = [mantissa_width](uint8_t d, uint8_t raw) -> int8_t {
@@ -213,11 +213,11 @@ HiF8::operator float() const {
       return 0;
     }
     const uint8_t em = Extract32(raw, d, mantissa_width);
-    const uint8_t se = em & static_cast<uint8_t>(1u << (d - 1u));
-    const uint8_t mag = Deposit32(em, 1, d - 1, 1);
-    return se != 0 ? -mag : mag;
+    const uint8_t se = em & static_cast<uint8_t>(1U << (d - 1U));
+    const uint8_t mag = Deposit32(em, 1, d - 1U, 1);
+    return (se != 0 ? -1 : 1) * static_cast<int8_t>(mag);
   };
-  return sign * powf(kExpBase, ei(dot, u8_)) * (1.0f + mantissa_value);
+  return sign * powf(kExpBase, static_cast<float>(ei(dot, u8_))) * (1.0F + mantissa_value);
 }
 
 HiF8::operator fp16_t() const {

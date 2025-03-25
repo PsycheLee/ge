@@ -206,7 +206,7 @@ void InitGertTensor(gert::Tensor &tensor, const GeTensorDescPtr &tensor_desc, co
 
 Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
                           std::vector<Adx::TensorInfo> &tensor_infos, std::vector<gert::Tensor> &input_tensors) {
-  size_t size = extra_op_info.input_addrs.size();
+  const size_t size = extra_op_info.input_addrs.size();
   input_tensors.resize(size);
   size_t addr_index = 0U;
   const bool is_host_args = extra_op_info.is_host_args;
@@ -215,7 +215,7 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
     if ((tensor_desc == nullptr) || (addr_index >= size)) {
       continue;
     }
-    const auto idx = addr_index;
+    const size_t idx = addr_index;
     addr_index++;
 
     // In the scenarios of single op and rt2, is_host_args is set to true and cust_to_relevant_offset_ is not set
@@ -250,7 +250,7 @@ Status PrepareInputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
 Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info,
                            std::vector<Adx::TensorInfo> &tensor_infos, std::vector<gert::Tensor> &output_tensors) {
   const auto input_num = extra_op_info.input_addrs.size();
-  size_t size = extra_op_info.output_addrs.size();
+  const size_t size = extra_op_info.output_addrs.size();
   output_tensors.resize(size);
   const bool is_host_args = extra_op_info.is_host_args;
   for (size_t i = 0U; i < size; ++i) {
@@ -278,7 +278,7 @@ Status PrepareOutputTensor(const OpDescPtr &op, const ExtraOpInfo &extra_op_info
     tensor_info.tensor = &tensor;
     tensor_info.type = Adx::TensorType::OUTPUT;
     tensor_info.addrType = Adx::AddressType::TRADITIONAL;
-    tensor_info.argsOffSet = args_offset;
+    tensor_info.argsOffSet = static_cast<uint32_t>(args_offset);
     tensor_infos.emplace_back(tensor_info);
     GELOGI("output[%u] addr %p, size %ld, argsOffSet %lu", i, extra_op_info.output_addrs[i], tensor_size, args_offset);
   }
@@ -552,6 +552,7 @@ void ExceptionDumper::LogExceptionArgs(const OpDescInfo &op_desc_info) const {
     GELOGE(FAILED, "[Call][RtMemcpy] failed, size:%zu, ret:%d", op_desc_info.args_size, ret);
     return;
   }
+
   std::stringstream ss;
   ss << "args after execute: ";
   gert::PrintHex(reinterpret_cast<void **>(host_addr), op_desc_info.args_size / sizeof(void *), ss);

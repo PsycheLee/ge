@@ -318,7 +318,7 @@ TEST_F(UtestGraphVarManagerTest, var_address_op_fail) {
   EXPECT_EQ(retInt, 0);
 #endif
   const map<string, string> options{};
-  Status ret = VarManager::Instance(session_id)->Init(0x5a, session_id, 0, 0x5a5a);
+  Status ret = VarManager::Instance(session_id)->Init(0U, session_id, 0, 0x5a5a);
   EXPECT_EQ(ret, SUCCESS);
   ret = VarManager::Instance(session_id)->SetMemoryMallocSize(options, 1024UL * 1024UL * 1024UL);
   EXPECT_EQ(ret, SUCCESS);

@@ -92,7 +92,7 @@ graphStatus HostResourceSerializer::RecoverOpRunInfoToExtAttrs(const HostResourc
   return GRAPH_SUCCESS;
 }
 
-graphStatus HostResourceSerializer::SerializeTilingData(HostResourceCenter &host_resource_center, uint8_t *&data,
+graphStatus HostResourceSerializer::SerializeTilingData(const HostResourceCenter &host_resource_center, uint8_t *&data,
                                                         size_t &len) {
   HostResourcePartition partition;
   partition.total_size_ = 0UL;
@@ -212,7 +212,7 @@ graphStatus HostResourceSerializer::SerializeTilingData(const HostResourceCenter
     GE_ASSERT_SUCCESS(SerializeTilingDataToIds(tiling_stream, tiling_data_len, iter.second, head, remaining_size));
   }
 
-  tiling_head->data_len -= remaining_size;
+  tiling_head->data_len -= static_cast<uint32_t>(remaining_size);
   GELOGI("SerializeTilingData successfully, total size:[%zu], data_len:[%u].", total_size, tiling_head->data_len);
   return GRAPH_SUCCESS;
 }
@@ -290,7 +290,8 @@ graphStatus HostResourceSerializer::DeSerializeTilingData(const HostResourceCent
         for (uint32_t i = 0U; i < cnt; ++i) {
           std::shared_ptr<HostResource> host_resource = MakeShared<TilingResource>(op_run_info);
           GE_ASSERT_NOTNULL(host_resource);
-          tiling_resource_manager->RecoverResource(*tiling_id, host_resource);
+          GE_ASSERT_SUCCESS(tiling_resource_manager->RecoverResource(*tiling_id, host_resource),
+                            "Failed to recover tiling resource.");
           tiling_id++;
         }
         op_run_info = nullptr;

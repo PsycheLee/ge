@@ -778,7 +778,8 @@ Status TbeOpTask::ReportProfExtendInfo(const uint64_t end_time, const uint64_t o
   context_info.threadId = static_cast<uint32_t>(tid);
   context_info.dataLen = static_cast<uint32_t>(sizeof(MsprofContextIdInfo));
   context_info.timeStamp = end_time;
-  auto context_data = reinterpret_cast<MsprofContextIdInfo *>(context_info.data);
+  auto context_data = PtrToPtr<uint8_t, MsprofContextIdInfo>(context_info.data);
+  GE_ASSERT_NOTNULL(context_data);
   context_data->opName = op_name_hash;
   context_data->ctxIdNum = 1U;
   context_data->ctxIds[0] = 0U;
@@ -813,6 +814,7 @@ Status AtomicAddrCleanOpTask::UpdateIoAddr(const std::vector<DataBuffer> &inputs
     ++arg_base;
 
     const auto tensor_desc = op_desc_->MutableOutputDesc(static_cast<uint32_t>(atomic_output_index));
+    GE_ASSERT_NOTNULL(tensor_desc);
     int64_t size = 0;
     const graphStatus graph_status = TensorUtils::GetTensorMemorySizeInBytes(*tensor_desc, size);
     if (graph_status != GRAPH_SUCCESS) {

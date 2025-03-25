@@ -1667,6 +1667,9 @@ Status HeterogeneousModelExecutor::ModelRunStart() {
   });
   if (is_dynamic_sched_) {
     uint32_t threadNum = sched_output_queue_attrs_.size();
+    for (auto iter : datagw_rqt_to_rsp_) {
+      sched_input_cnt_[iter.first] = 0;
+    }
     for (uint32_t i = 0U; i < threadNum; i++) {
       std::thread sched_thread = std::thread([this, i]() {
         std::string threadName = "ge_dpl_iosc_" + std::to_string(i);
@@ -1984,9 +1987,6 @@ void HeterogeneousModelExecutor::DynamicSchedDurationEnd() {
 Status HeterogeneousModelExecutor::SchedRun(uint32_t index) {
   GELOGD("DynamicSched datagw request process thread started, model id=%u, deployed model id=%u",
       model_id_, deployed_model_id_);
-  for (auto iter : datagw_rqt_to_rsp_) {
-    sched_input_cnt_[iter.first] = 0;
-  }
   while (run_flag_) {
     GELOGD("DynamicSched datagw request process input queue info, size=%zu", sched_output_queue_attrs_.size());
     domi::FlowgwRequest flowgw_request;

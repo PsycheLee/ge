@@ -4801,7 +4801,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousDynamicModel) {
   CpuSchedEventDispatcher::GetInstance().models_.clear();
   CpuSchedEventDispatcher::GetInstance().Initialize(0, false);
 
-  EXPECT_EQ(VarManager::Instance(0)->Init(0x5a, 1, 0, 0x5a5a), SUCCESS);
+  EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
   // 3. BuildAndExecuteGrap
   auto graph = BuildDynamicGraph();
   const map<AscendString, AscendString> session_options{{"ge.exec.placement", "DEVICE"}, {"ge.outputMaxSize", "64"}};
@@ -4930,7 +4930,7 @@ TEST_F(STEST_helper_runtime, TestDeployHeterogeneousDynamicModel_WithAlignAttr) 
   CpuSchedEventDispatcher::GetInstance().models_.clear();
   CpuSchedEventDispatcher::GetInstance().Initialize(0, false);
 
-  EXPECT_EQ(VarManager::Instance(0)->Init(0x5a, 1, 0, 0x5a5a), SUCCESS);
+  EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
   // 3. BuildAndExecuteGrap
   auto graph = BuildDynamicGraph();
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
@@ -6690,7 +6690,7 @@ TEST_F(STEST_helper_runtime, TestDeployModelWithEventDef) {
   flow_model->AddSubModel(submodel_1);
   flow_model->AddSubModel(submodel_2);
 
-  EXPECT_EQ(VarManager::Instance(0)->Init(0x5a, 1, 0, 0x5a5a), SUCCESS);
+  EXPECT_EQ(VarManager::Instance(0)->Init(0U, 1, 0, 0x5a5a), SUCCESS);
   std::unique_ptr<ModelRelation> model_relation;
   graph->TopologicalSorting();
   ModelRelationBuilder().BuildFromRootGraph(*graph, model_relation);

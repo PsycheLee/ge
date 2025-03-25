@@ -23,6 +23,9 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "graph/symbolic.h"
 #include "graph/utils/attr_utils.h"
+#include "common/share_graph.h"
+#include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+
 
 namespace ge {
 class GuardCodeGenUT : public testing::Test {
@@ -57,13 +60,16 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   auto symbol0 = attr->CreateSymbol(3, InputSource(0, 0));
   auto symbol1 = attr->CreateSymbol(4, InputSource(0, 1));
   auto symbol2 = attr->CreateSymbol(5, InputSource(0, 2));
-  // 产生guard
-  auto symbol4 = attr->CreateSymbol(3, InputSource(1, 0));
-  auto symbol5 = attr->CreateSymbol(4, InputSource(1, 1));
-  auto symbol6 = attr->CreateSymbol(5, InputSource(1, 2));
+  auto symbol3 = attr->CreateSymbol(7, InputSource(1, 0));
+  auto symbol4 = attr->CreateSymbol(3, InputSource(1, 1));
+  auto symbol5 = attr->CreateSymbol(4, InputSource(1, 2));
+  auto symbol6 = attr->CreateSymbol(5, InputSource(1, 3));
   EXPECT_SYMBOL_EQ(symbol0, symbol4);
-  EXPECT_SYMBOL_EQ(symbol1, symbol5);
-  EXPECT_SYMBOL_EQ(symbol2, symbol6);
+  EXPECT_SYMBOL_NE(symbol1, symbol2);
+  EXPECT_SYMBOL_LE(sym::Max(symbol0, symbol1), sym::Min(symbol6, Symbol(8)));
+  EXPECT_SYMBOL_LT(sym::Pow(symbol1, sym::Rational(1, 2)), symbol3);
+  EXPECT_SYMBOL_GE(sym::Pow(symbol4 + symbol5, Symbol(2)), sym::Ceiling(symbol3));
+  EXPECT_SYMBOL_GT(sym::Abs(symbol0 - symbol6), sym::Log(Symbol(1)));
 
   // 根据guard生成代码
   EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
@@ -84,12 +90,12 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   // 传入合法参数，校验返回值成功
   void* func = dlsym(handle, "GuardCheckFunc");
 
-  gert::Tensor tensor0 = {{{3, 2, 9}, {3, 2, 9}},                      // shape
+  gert::Tensor tensor0 = {{{3, 4, 5}, {3, 4, 5}},                      // shape
                           {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
                           gert::kOnDeviceHbm,                          // placement
                           ge::DT_FLOAT16,                              // data type
                           (void *)0x0};
-  gert::Tensor tensor1 = {{{3, 2, 9}, {3, 2, 9}},                      // shape
+  gert::Tensor tensor1 = {{{7, 3, 4, 5}, {7, 3, 4, 5}},                      // shape
                           {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
                           gert::kOnDeviceHbm,                          // placement
                           ge::DT_FLOAT16,                              // data type
@@ -101,11 +107,11 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, true);
   // 传入非法参数，校验返回值失败
-  inputs[1].MutableOriginShape().SetDim(0, 10);
+  inputs[0].MutableOriginShape().SetDim(1, 81);
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: (s0 == s3) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: (Sqrt(s1) < s3) failed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
   dlog_setlevel(0, 3, 0);
