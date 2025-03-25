@@ -29,6 +29,7 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source = f"################ {kernel_name}.so ################\n"
 
     machine = platform.machine()
+    source += f"set(CMAKE_CXX_STANDARD 17)\n"
     source += f"link_directories({ASCEND_PATH}/{machine}-linux/lib64/)\n"
     source += f"add_library({kernel_name} SHARED\n"
     source += f"    {asc_graph_name}_tiling_func.cpp\n"
