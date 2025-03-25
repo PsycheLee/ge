@@ -362,6 +362,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReciprocal) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyRelu) {
   TestForElementWise("leakyRelu", "LeakyRelu");
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTanh) {
+  TestForElementWise("tanh", "Tanh");
+}
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
