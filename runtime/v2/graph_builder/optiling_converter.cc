@@ -62,6 +62,7 @@ LowerResult LoweringOpTiling(const ge::NodePtr &node, const LowerInput &lower_in
     return {HyperStatus::ErrorStatus("Optiling node's outputsize is larger than expected"), {}, {}, {}};
   }
   auto compile_result = lower_input.global_data->FindCompiledResult(tiling_node);
+  GE_ASSERT_NOTNULL(compile_result);
   if (compile_result->task_defs.empty()) {
     GELOGE(ge::PARAM_INVALID, "Unexpected task defs count %zu", compile_result->task_defs.size());
     return {HyperStatus::ErrorStatus("Unexpected task defs count"), {}, {}, {}};

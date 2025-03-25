@@ -3171,4 +3171,90 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV3) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape1.GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
+  auto func = GetInferFunc("Conv2DBackpropInputD");
+  ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(4, InputSource(0, 4));
+  InferSymbolShapeContextTestBuilder builder("Conv2DBackpropInputD", "conv2DBackpropInputD");
+  // 1. 异常场景1：Attr input原始形状输入维度不为4
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("input_size");
+  std::vector<int64_t> input_list0 = {1, 2, 3};
+  AttrUtils::SetListInt(op_desc, "input_size", input_list0);
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                           .AppendInputSymbolTensor(gert::SymbolShape({s2}))
+                           .OutputNum(1)
+                           .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+  // 2. 正常场景1
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("input_size");
+  std::vector<int64_t> input_list1 = {1, 2, 3, 4};
+  AttrUtils::SetListInt(op_desc, "input_size", input_list1);
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2, s3}))
+                      .AppendInputSymbolTensor(gert::SymbolShape({s2}))
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+
+  ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+  // dim1
+  ASSERT_EQ(out_shape->GetDim(0), Symbol(input_list1[0]));
+  // dim2
+  ASSERT_EQ(out_shape->GetDim(1), Symbol(input_list1[1]));
+  // dim3
+  ASSERT_EQ(out_shape->GetDim(2), Symbol(input_list1[2]));
+  // dim4
+  ASSERT_EQ(out_shape->GetDim(3), Symbol(input_list1[3]));
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropFilterD) {
+  auto func = GetInferFunc("Conv2DBackpropFilterD");
+  ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(4, InputSource(0, 4));
+  InferSymbolShapeContextTestBuilder builder("Conv2DBackpropFilterD", "conv2DBackpropFilterD");
+  // 1. 异常场景1：Attr input原始形状输入维度不为4
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("input_size");
+  std::vector<int64_t> input_list0 = {1, 2, 3};
+  AttrUtils::SetListInt(op_desc, "input_size", input_list0);
+  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                           .AppendInputSymbolTensor(gert::SymbolShape({s2}))
+                           .OutputNum(1)
+                           .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+  // 2. 正常场景1
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("input_size");
+  std::vector<int64_t> input_list1 = {1, 2, 3, 4};
+  AttrUtils::SetListInt(op_desc, "input_size", input_list1);
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2, s3}))
+                      .AppendInputSymbolTensor(gert::SymbolShape({s2}))
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+
+  ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
+  // dim1
+  ASSERT_EQ(out_shape->GetDim(0), Symbol(input_list1[0]));
+  // dim2
+  ASSERT_EQ(out_shape->GetDim(1), Symbol(input_list1[1]));
+  // dim3
+  ASSERT_EQ(out_shape->GetDim(2), Symbol(input_list1[2]));
+  // dim4
+  ASSERT_EQ(out_shape->GetDim(3), Symbol(input_list1[3]));
+}
 } // namespace ge

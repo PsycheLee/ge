@@ -87,7 +87,7 @@ ge::Status GraphUnfolder::UnfoldPartitionedCallSubgraph(const ge::ComputeGraphPt
   GELOGD("[%s] Done merging subgraph. remove it from root graph", sub_graph->GetName().c_str());
   auto anchors = node->GetAllInDataAnchors();
   std::for_each(anchors.begin(), anchors.end(), [](ge::InDataAnchorPtr &anchor)->void {
-    anchor->UnlinkAll();
+    return anchor->UnlinkAll();
   });
   root_graph->RemoveSubgraph(sub_graph->GetName());
   GELOGD("[%s] Done merging subgraph", sub_graph->GetName().c_str());
@@ -215,17 +215,21 @@ ge::Status GraphUnfolder::MergeInputNodes(ge::ComputeGraph &compute_graph) {
   wrapped_node->GetInControlAnchor()->UnlinkAll();
   return ge::SUCCESS;
 }
-
-ge::Status GraphUnfolder::MergeInputInData(const ge::NodePtr &node, const ge::NodePtr &wrapped_node,
-                                           std::set<ge::NodePtr> &root_nodes) {
+ge::Status GraphUnfolder::CheckInputInData(const ge::NodePtr &node, std::set<ge::NodePtr> &root_nodes) {
   GE_CHECK_NOTNULL(node);
   if (node->GetType() != ge::DATA_TYPE) {
     if (node->GetInAllNodes().empty()) {
-      (void) root_nodes.emplace(node);
+      (void)root_nodes.emplace(node);
     }
     return ge::SUCCESS;
   }
-
+  return ge::FAILED;
+}
+ge::Status GraphUnfolder::MergeInputInData(const ge::NodePtr &node, const ge::NodePtr &wrapped_node,
+                                           std::set<ge::NodePtr> &root_nodes) {
+  if (CheckInputInData(node, root_nodes) == ge::SUCCESS) {
+    return ge::SUCCESS;
+  }
   const auto &data_op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(data_op_desc);
 
@@ -254,8 +258,11 @@ ge::Status GraphUnfolder::MergeInputInData(const ge::NodePtr &node, const ge::No
       const auto &dst_node = peer_in_data_anchor->GetOwnerNode();
       GE_CHECK_NOTNULL(dst_node);
       const auto &in_nodes = dst_node->GetInAllNodes();
-      if (std::all_of(in_nodes.begin(), in_nodes.end(), [](const ge::NodePtr &n) { return n->GetType() == ge::DATA; })) {
-        (void) root_nodes.emplace(dst_node);
+      bool is_data = std::all_of(in_nodes.begin(), in_nodes.end(), [](const ge::NodePtr &n) {
+        return n->GetType() == ge::DATA;
+      });
+      if (is_data) {
+        (void)root_nodes.emplace(dst_node);
       }
       GE_CHK_STATUS_RET_NOLOG(DoUnlinkDataAnchors(out_data_anchor, peer_in_data_anchor));
       GE_CHK_STATUS_RET_NOLOG(DoLinkDataAnchors(src_out_anchor, peer_in_data_anchor));

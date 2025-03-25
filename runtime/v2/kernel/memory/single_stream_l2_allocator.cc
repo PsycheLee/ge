@@ -29,8 +29,6 @@ SingleStreamL2Allocator::~SingleStreamL2Allocator() noexcept {
     if (free_set.count(block) > 0U) {
       continue;
     }
-    GELOGW("The block %p address %p does not recycled when l2 allocator destructing, will be recycled force", block,
-           block->GetAddr());
     BirthRecycle(block);
   }
 }

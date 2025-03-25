@@ -79,7 +79,7 @@ struct SpscQueue {
  private:
   using QueueIndex = std::atomic<uint32_t>;
 
-  char pad_infer_before_[kHardwareDestructiveInterferenceSize];
+  char pad_infer_before_[kHardwareDestructiveInterferenceSize]{};
   const uint32_t size_;
   const uint32_t mask_;
   T *const items_;

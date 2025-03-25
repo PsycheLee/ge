@@ -1945,4 +1945,80 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForGreaterequalDivnonanLeakyrelugrad)
   dlog_setlevel(0, 3, 0);
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropInputD) {
+  dlog_setlevel(0, 0, 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0", "1"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto c1 = ge::Symbol(1);
+  auto c2 = ge::Symbol(2);
+  auto c3 = ge::Symbol(3);
+  auto c4 = ge::Symbol(4);
+  std::vector<int64_t> data1_value = {1,2,3,4};
+  std::vector<int64_t> data2_value = {1,1,1,1};
+  std::vector<int64_t> data3_value = {1,1,1,1};
+  std::vector<int64_t> data4_value = {1,1,1,1};
+  auto conv2dback = EsConv2DBackpropInputD(data0, data1, data1_value.data(), 4, data2_value.data(), 4, data3_value.data(), 4,
+                                           data4_value.data(), 4, 1, "NHWC");
+
+  ASSERT_EQ(EsSetGraphOutput(conv2dback, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Conv2DBackpropInputD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({c1, c2, c3, c4}));
+  dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForConv2DBackpropFilterD) {
+  dlog_setlevel(0, 0, 0);
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0", "1"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto c1 = ge::Symbol(1);
+  auto c2 = ge::Symbol(2);
+  auto c3 = ge::Symbol(3);
+  auto c4 = ge::Symbol(4);
+  std::vector<int64_t> data1_value = {1,2,3,4};
+  std::vector<int64_t> data2_value = {1,1,1,1};
+  std::vector<int64_t> data3_value = {1,1,1,1};
+  std::vector<int64_t> data4_value = {1,1,1,1};
+  auto conv2dback = EsConv2DBackpropFilterD(data0, data1, data1_value.data(), 4, data2_value.data(), 4, data3_value.data(), 4,
+                                           data4_value.data(), 4, 1, "NHWC");
+
+  ASSERT_EQ(EsSetGraphOutput(conv2dback, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Conv2DBackpropFilterD");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({c1, c2, c3, c4}));
+  dlog_setlevel(0, 3, 0);
+}
+
 }  // namespace ge

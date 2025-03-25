@@ -105,7 +105,7 @@ graphStatus InferShape4BiasAddGrad(gert::InferSymbolShapeContext *context) {
     }
   }
 
-  return ReduceDimsWithoutKeepDims<int64_t>(in_shape, reduce_axes, reduce_axes.size(), out_shape);
+  return SymbolicInferUtil::ReduceDimsWithoutKeepDims<int64_t>(in_shape, reduce_axes, reduce_axes.size(), out_shape);
 }
 
 graphStatus InferShape4LayerNormBetaGammaBackpropV2(gert::InferSymbolShapeContext *context) {
@@ -149,8 +149,8 @@ graphStatus InferShape4LayerNormBetaGammaBackpropV2(gert::InferSymbolShapeContex
     }
   }
   GE_ASSERT_GRAPH_SUCCESS(SymbolicInfoUtils::Broadcast({dy_shape->GetDims(), res_for_gamma_shape->GetDims()}, out_shape->MutableDims()));
-  GE_ASSERT_GRAPH_SUCCESS(ReduceDimsWithKeepDims<int64_t>(out_shape, reduce_axes, reduce_axes.size(), out_shape));
-  GE_ASSERT_GRAPH_SUCCESS(ReduceDimsWithKeepDims<int64_t>(dy_shape, reduce_axes, reduce_axes.size(), out1_shape));
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(out_shape, reduce_axes, reduce_axes.size(), out_shape));
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(dy_shape, reduce_axes, reduce_axes.size(), out1_shape));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -189,8 +189,8 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
     reduce_axes.emplace_back(i);
   }
 
-  GE_ASSERT_GRAPH_SUCCESS(ReduceDimsWithKeepDims<int64_t>(x_shape, reduce_axes, reduce_axes.size(), out_mean_shape));
-  GE_ASSERT_GRAPH_SUCCESS(ReduceDimsWithKeepDims<int64_t>(x_shape, reduce_axes, reduce_axes.size(), out_rstd_shape));
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(x_shape, reduce_axes, reduce_axes.size(), out_mean_shape));
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::ReduceDimsWithKeepDims<int64_t>(x_shape, reduce_axes, reduce_axes.size(), out_rstd_shape));
   return ge::GRAPH_SUCCESS;
 }
 
