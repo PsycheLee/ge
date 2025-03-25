@@ -580,6 +580,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLogicalNot) {
   TestForElementWise("logicalnot", "LogicalNot");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIdentity) {
+  TestForElementWise("Identity", "Identity");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   auto func = GetInferFunc("Split");
   ASSERT_TRUE(func.first != nullptr);
@@ -2918,5 +2922,145 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {
   ASSERT_EQ(output_shape->GetDimNum(), 2);
   ASSERT_EQ(output_shape->GetDim(0), Symbol(2));
   ASSERT_EQ(output_shape->GetDim(1), Symbol(3));
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  InferSymbolShapeContextTestBuilder builder("BiasAddGrad", "BiasAddGrad");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("data_format");
+  AttrUtils::SetStr(op_desc, "data_format", "NCHW");
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  auto func = GetInferFunc("BiasAddGrad");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s2}).GetDims());
+
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("data_format");
+  AttrUtils::SetStr(op_desc, "data_format", "TEST");
+  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_NE(func.first(infer_context), ge::GRAPH_SUCCESS);
+
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("data_format");
+  AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+  infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto input_shape = gert::SymbolShape({s0});
+  InferSymbolShapeContextTestBuilder builder("BroadcastTo", "BroadcastTo");
+  std::vector<ge::Expression> symbol_value = {s0, s1};
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                              .AppendInputSymbolTensor({s0}, true, &symbol_value)
+                              .OutputNum(1).Build();
+  auto func = GetInferFunc("BroadcastTo");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), symbol_value);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConfusionSoftmaxGrad) {
+  TestForBroadCast("ConfusionSoftmaxGrad", "ConfusionSoftmaxGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackpropV2) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto kone = ge::Symbol(1);
+  auto ktwo = ge::Symbol(2);
+  auto dy_shape = gert::SymbolShape({s0, s1, s2});
+  auto res_for_gamma_shape = gert::SymbolShape({s0, s1, s2});
+  InferSymbolShapeContextTestBuilder builder("LayerNormBetaGammaBackpropV2", "LayerNormBetaGammaBackpropV2");
+
+  vector<int64_t> gamma_shape = {-1, 0, -1};
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("gamma_shape");
+  AttrUtils::SetListInt(op_desc, "gamma_shape", gamma_shape);
+  auto infer_context = builder.AppendInputSymbolTensor(dy_shape)
+                              .AppendInputSymbolTensor(res_for_gamma_shape)
+                              .OutputNum(2).Build();
+
+  auto func = GetInferFunc("LayerNormBetaGammaBackpropV2");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({kone, s1, kone}).GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({kone, s1, kone}).GetDims());
+
+  builder.Destroy();
+  gamma_shape = {2};
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("gamma_shape");
+  AttrUtils::SetListInt(op_desc, "gamma_shape", gamma_shape);
+  infer_context = builder.AppendInputSymbolTensor(dy_shape)
+                         .AppendInputSymbolTensor(res_for_gamma_shape)
+                         .OutputNum(2).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({ktwo}).GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({ktwo}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto kone = ge::Symbol(1);
+  auto x_shape = gert::SymbolShape({s0, s1, s2});
+  auto gamma_shape = gert::SymbolShape({s0, s1, s2});
+  auto beta_shape = gert::SymbolShape({s0, s1, s2});
+  InferSymbolShapeContextTestBuilder builder("LayerNormV3", "LayerNormV3");
+
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("begin_norm_axis");
+  AttrUtils::SetInt(op_desc, "begin_norm_axis", 2);
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                              .AppendInputSymbolTensor(gamma_shape)
+                              .AppendInputSymbolTensor(beta_shape)
+                              .OutputNum(3).Build();
+
+  auto func = GetInferFunc("LayerNormV3");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), x_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1, kone}).GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), gert::SymbolShape({s0, s1, kone}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV3) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
+  auto input_shape2 = gert::SymbolShape({s0, s1});
+  auto input_shape3 = gert::SymbolShape({s0, s1});
+  auto input_shape4 = gert::SymbolShape({s0, s1});
+  InferSymbolShapeContextTestBuilder builder("LayerNormXBackpropV3", "LayerNormXBackpropV3");
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape0)
+                              .AppendInputSymbolTensor(input_shape1)
+                              .AppendInputSymbolTensor(input_shape2)
+                              .AppendInputSymbolTensor(input_shape3)
+                              .AppendInputSymbolTensor(input_shape4)
+                              .OutputNum(2).Build();
+  auto func = GetInferFunc("LayerNormXBackpropV3");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape1.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
 }
 } // namespace ge

@@ -66,5 +66,6 @@ graphStatus InferShape4MatMul(gert::InferSymbolShapeContext *context) {
 
 IMPL_OP_INFER_SYMBOL_SHAPE(MatMul).InferSymbolShape(InferShape4MatMul);
 IMPL_OP_INFER_SYMBOL_SHAPE(MatMulV2).InferSymbolShape(InferShape4MatMul);
+IMPL_OP_INFER_SYMBOL_SHAPE(MatMulV3).InferSymbolShape(InferShape4MatMul);
 }  // namespace
 }  // namespace ge
