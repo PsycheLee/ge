@@ -21,6 +21,7 @@
 #include "ascir_utils.h"
 #include "ascir_ops_utils.h"
 #include "ascir_ops.h"
+#include "schedule_utils.h"
 
 namespace optimize {
 namespace {
@@ -103,9 +104,7 @@ Status ConcatFusionCaseGenerator::ConvertConcatToStores(ascir::HintGraph &owner_
   }
   UpdateAxes(owner_graph, new_store_nodes_, concat_dim);
   GE_CHK_STATUS_RET(RemoveUnusedNodes(concat_node), "RemoveUnusedNodes failed");
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(owner_graph);
-  GE_ASSERT_NOTNULL(compute_graph);
-  GE_CHK_STATUS_RET(compute_graph->TopologicalSorting(), "TopologicalSorting failed");
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(owner_graph));
   ascir::utils::DumpGraph(owner_graph, "AfterConvertConcatToStore");
   return ge::SUCCESS;
 }

@@ -20,14 +20,14 @@
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "ascend_ir.h"
 #include "ascir_ops.h"
-
-#include <util/mem_utils.h>
+#include "schedule_utils.h"
+#include "util/mem_utils.h"
 
 using namespace ge;
 
 namespace optimize {
 Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::ImplGraph &optimize_graph,
-                                                               std::vector<::ascir::ImplGraph> &sub_optimize_graphs) {
+                                                              std::vector<::ascir::ImplGraph> &sub_optimize_graphs) {
   std::vector<::ascir::NodeView> root_nodes;
   size_t num_nodes = 0;
   for (const auto &node : optimize_graph.GetAllNodes()) {
@@ -45,9 +45,7 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
       CopyHintGraphAttr(optimize_graph, sub_graph);
       GE_CHK_STATUS_RET(AddConnectedNodes(root_node, sub_graph, visited),
                         "Failed to add connected nodes, root_node = %s", root_node->GetNamePtr());
-      auto compute_graph = ge::AscGraphUtils::GetComputeGraph(sub_graph);
-      GE_ASSERT_NOTNULL(compute_graph);
-      compute_graph->TopologicalSorting();
+      GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(sub_graph));
       sub_optimize_graphs.emplace_back(sub_graph);
       ++index;
     }
@@ -67,7 +65,7 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
 }
 
 Status ScheduleGroupGraphPartitioner::AddConnectedNodes(const ge::AscNodePtr &root_node, ::ascir::ImplGraph &sub_graph,
-                                                         std::set<ge::NodePtr> &all_visited) {
+                                                        std::set<ge::NodePtr> &all_visited) {
   GELOGI("AddConnectedNodes in, root_node = %s[%s]", root_node->GetName().c_str(), root_node->GetType().c_str());
   std::unordered_map<std::string, ge::NodePtr> all_new_nodes;
   std::list<ge::NodePtr> next_nodes{root_node};
@@ -133,7 +131,7 @@ Status ScheduleGroupGraphPartitioner::DoCopyAscNodeTensorAttr(const AscNodePtr &
 }
 
 Status ScheduleGroupGraphPartitioner::CopyHintGraphAttr(const ::ascir::HintGraph &src_graph,
-                                                         ::ascir::HintGraph &dst_graph) {
+                                                        ::ascir::HintGraph &dst_graph) {
   const auto &dst_compute_graph = ge::AscGraphUtils::GetComputeGraph(dst_graph);
   const auto &src_compute_graph = ge::AscGraphUtils::GetComputeGraph(src_graph);
   GE_CHECK_NOTNULL(src_compute_graph, "src_compute_graph is null");

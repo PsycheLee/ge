@@ -590,20 +590,20 @@ TEST_F(TestOptimizer, ConcatFirstDim) {
   EXPECT_EQ(schedule_results.size(), 1);
   auto &schedule_result = schedule_results[0];
 
-  std::vector<std::string> offsets;
+  std::set<std::string> offsets;
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     for (auto &sub_impl_graph : schedule_group.impl_graphs) {
       for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
         if (sub_node->GetType() == "Store") {
           std::string offset;
           EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-          offsets.emplace_back(offset);
+          offsets.emplace(offset);
         }
       }
     }
   }
 
-  EXPECT_EQ(offsets, (std::vector<std::string>{"0", "(s0 * s2)"}));
+  EXPECT_EQ(offsets, (std::set<std::string>{"0", "(s0 * s2)"}));
   EXPECT_EQ(schedule_result.input_nodes.size(), 3);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
@@ -698,18 +698,18 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   EXPECT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
 
-  std::vector<std::string> offsets;
+  std::set<std::string> offsets;
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     auto &sub_impl_graph = schedule_group.impl_graphs.front();
     for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
       if (sub_node->GetType() == "Store") {
         std::string offset;
         EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-        offsets.emplace_back(offset);
+        offsets.emplace(offset);
       }
     }
   }
-  EXPECT_EQ(offsets, (std::vector<std::string>{"0", "s1"}));
+  EXPECT_EQ(offsets, (std::set<std::string>{"0", "s1"}));
   EXPECT_EQ(schedule_result.input_nodes.size(), 3);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
@@ -900,18 +900,18 @@ TEST_F(TestOptimizer, ConcatTailDim_sharing_input) {
   EXPECT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
 
-  std::vector<std::string> offsets;
+  std::set<std::string> offsets;
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     auto &sub_impl_graph = schedule_group.impl_graphs.front();
     for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
       if (sub_node->GetType() == "Store") {
         std::string offset;
         EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-        offsets.emplace_back(offset);
+        offsets.emplace(offset);
       }
     }
   }
-  EXPECT_EQ(offsets, (std::vector<std::string>{"0", "s1"}));
+  EXPECT_EQ(offsets, (std::set<std::string>{"0", "s1"}));
   EXPECT_EQ(schedule_result.input_nodes.size(), 2);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);

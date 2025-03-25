@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef __AUTOFUSE_OPTIMIZE_H__
-#define __AUTOFUSE_OPTIMIZE_H__
+#ifndef OPTIMIZE_OPTIMIZE_H_
+#define OPTIMIZE_OPTIMIZE_H_
 
 #include "ascir.h"
 #include "schedule_result.h"
@@ -60,4 +60,4 @@ class Optimizer {
 };
 }  // namespace optimize
 
-#endif
+#endif  // OPTIMIZE_OPTIMIZE_H_

@@ -281,9 +281,7 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
-  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(optimize_graph);
-  GE_ASSERT_NOTNULL(compute_graph);
-  GE_CHK_STATUS_RET(compute_graph->TopologicalSorting(), "TopologicalSorting failed");
+  GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
   ascir::utils::DumpGraph(optimize_graph, "AfterRunPass");
 
   std::vector<ScheduleTask> schedule_tasks;

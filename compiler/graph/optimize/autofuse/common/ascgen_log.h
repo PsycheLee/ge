@@ -38,11 +38,6 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
     dlog_warn(ASCGEN_MODULE_NAME, ASCGEN_LOG_HEADER fmt ".\n", ##__VA_ARGS__); \
   } while (0)
 
-#define ASCCOMMONLOG(fmt, ...)                                             \
-  do {                                                                     \
-    dlog_info(ASCGEN_MODULE_NAME, "[ASCCOMMON]" fmt ".\n", ##__VA_ARGS__); \
-  } while (false)
-
 #define ASCCOMMON_CHK_STATUS_RET(expr, ...) \
   do {                                      \
     if ((expr) != ASCCOMMON_SUC) {          \
@@ -51,28 +46,12 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
     }                                       \
   } while (false)
 
-#define ASCCOMMON_ASSERT_NOTNULL(ptr, ...) \
-  do {                                     \
-    if ((ptr) == nullptr) {                \
-      ERROR_PRINT(__VA_ARGS__);            \
-      return ASCCOMMON_ERR;                \
-    }                                      \
-  } while (false)
-
 #define ASCCOMMON_ASSERT_TRUE(ptr, ...) \
   do {                                  \
     if (!(ptr)) {                       \
       ERROR_PRINT(__VA_ARGS__);         \
       return ASCCOMMON_ERR;             \
     }                                   \
-  } while (false)
-
-#define ASCCOMMON_CHECK_NOTNULL(ptr, ...) \
-  do {                                    \
-    if ((ptr) == nullptr) {               \
-      ERROR_PRINT(__VA_ARGS__);           \
-      return ASCCOMMON_ERR;               \
-    }                                     \
   } while (false)
 
 #ifdef __cplusplus

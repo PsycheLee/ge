@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#ifndef __OPTIMIZE_SCHEDULE_UTILS_H__
-#define __OPTIMIZE_SCHEDULE_UTILS_H__
+#ifndef OPTIMIZE_SCHEDULE_UTILS_H_
+#define OPTIMIZE_SCHEDULE_UTILS_H_
 
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir_def.h"
 #include "asc_graph_utils.h"
 #include "ascir_ops_utils.h"
+#include "ascgen_log.h"
+#include "ascir.h"
 
 namespace optimize {
 class ScheduleUtils {
@@ -28,6 +30,9 @@ class ScheduleUtils {
   static ge::ComputeType GetComputeType(const ge::AscNodePtr &node) {
     return node->attr.api.compute_type;
   }
+
+  // 后端默认采用逆dfs的拓扑排序方式
+  static Status TopologicalSorting(ge::AscGraph &graph);
 
   static bool IsElewise(const ge::AscNodePtr &node) {
     return node->attr.api.compute_type == ge::ComputeType::kComputeElewise;
@@ -215,4 +220,4 @@ class ScheduleUtils {
 };
 }  // namespace optimize
 
-#endif  //__OPTIMIZE_SCHEDULE_UTILS_H__
+#endif  // OPTIMIZE_SCHEDULE_UTILS_H_

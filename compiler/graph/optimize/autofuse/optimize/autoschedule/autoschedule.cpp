@@ -31,6 +31,8 @@
 #include "graph/ascend_ir/utils/asc_tensor_utils.h"
 
 namespace optimize::autoschedule {
+const size_t kTqueReuseThreshold = 2UL;
+
 // Ensure the axes order starts from 0 and increments sequentially.
 static void NormalizeAxisOrder(AxisGroup &axes_group_) {
   std::vector<size_t> temp = axes_group_.axes_order_;
@@ -301,13 +303,24 @@ int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) 
   return reuse_id;
 }
 
+int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, const size_t used_cnt, int64_t &cur_id) {
+  int64_t reuse_id;
+  if (free_budget.size() >= kTqueReuseThreshold || (!free_budget.empty() && used_cnt >= kTqueReuseThreshold)) {
+    reuse_id = free_budget.front();
+    free_budget.pop();
+    return reuse_id;
+  }
+  reuse_id = cur_id++;
+  return reuse_id;
+}
+
 void Scheduler::AssignGroupId() {
-  std::array<std::queue<int64_t>, kQueueSize> vecin_free;
+  std::queue<int64_t> vecin_free;
   std::array<std::queue<int64_t>, kQueueSize> vec_free;
   std::array<std::queue<int64_t>, kQueueSize> vecout_free;
 
-  std::set<ascir::Identifier> vecin_used;
-  std::set<ascir::Identifier> vecout_used;
+  std::set<int64_t> vecin_used;
+  std::set<int64_t> vecout_used;
 
   int64_t cur_id = 0;
   auto axis_ids = ScheduleUtils::GetAxisIdByAxisType(graph_.GetAllAxis(), ascir::Axis::Type::kAxisTypeTileInner);
@@ -329,7 +342,7 @@ void Scheduler::AssignGroupId() {
           continue;
         }
         // vecin复用vecin
-        output->attr.opt.reuse_id = SetReuseIdByPriority(vecin_free[group], cur_id);
+        output->attr.opt.reuse_id = SetReuseIdByDB(vecin_free, vecin_used.size(), cur_id);
         vecin_used.insert(output->attr.opt.reuse_id);
       } else if (IsWriteNode(node)) {
         // vecout复用vecout
@@ -356,7 +369,8 @@ void Scheduler::AssignGroupId() {
       auto group = tensor_attr_to_sch_attr_[&input->attr].group_id;
       auto reuse_id = input->attr.opt.reuse_id;
       if (vecin_used.count(reuse_id)) {
-        vecin_free[group].push(reuse_id);
+        vecin_free.push(reuse_id);
+        vecin_used.erase(reuse_id);
       } else if (vecout_used.count(reuse_id)) {
         vecout_free[group].push(reuse_id);
       } else {
