@@ -142,7 +142,6 @@ public:
     gert::UnLoadDefaultSpaceRegistry();
   }
 };
-
 #define RUN_BROADCAST_TEST(input_shape0, input_shape1, expect_output_shape)                                       \
   {                                                                                                               \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                                 \
@@ -314,6 +313,7 @@ public:
     }                                                                                                    \
   }
 
+
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
@@ -347,6 +347,21 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForZerosLike) {
   TestForElementWise("zerosLike", "ZerosLike");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSquare) {
+  TestForElementWise("square", "Square");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForErf) {
+  TestForElementWise("erf", "Erf");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReciprocal) {
+  TestForElementWise("reciprocal", "Reciprocal");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyRelu) {
+  TestForElementWise("leakyRelu", "LeakyRelu");
+}
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
@@ -437,6 +452,18 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDiv) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLessEqual) {
   TestForBroadCast("lessequal", "LessEqual");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGreaterEqual) {
+  TestForBroadCast("greaterEqual", "GreaterEqual");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDivNoNan) {
+  TestForBroadCast("divNoNan", "DivNoNan");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyReluGrad) {
+  TestForBroadCast("leakyReluGrad", "LeakyReluGrad");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {

@@ -220,9 +220,7 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
 
-  virtual rtError_t rtEventRecord(rtEvent_t event, rtStream_t stream) {
-    return RT_ERROR_NONE;
-  }
+  virtual rtError_t rtEventRecord(rtEvent_t event, rtStream_t stream);
   virtual rtError_t rtStreamWaitEvent(rtStream_t stream, rtEvent_t event);
   virtual rtError_t rtStreamWaitEventWithTimeout(rtStream_t stream, rtEvent_t event, uint32_t timeout);
 
@@ -267,7 +265,7 @@ class RuntimeStub {
     (void)bSupport;
     return RT_ERROR_NONE;
   }
-  
+
   virtual rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm);
 
   virtual rtError_t rtDatadumpInfoLoad(const void *dump_info, uint32_t length) {
@@ -345,6 +343,8 @@ RTS_STUB_RETURN_EXTERN(rtStreamWaitEvent, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtStreamWaitEventWithTimeout, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtEventReset, rtError_t);
+
+RTS_STUB_RETURN_EXTERN(rtEventRecord, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtEventQueryStatus, rtError_t);
 

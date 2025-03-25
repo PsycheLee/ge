@@ -15,6 +15,7 @@ import time
 import unittest
 import ctypes
 from typing import Optional
+import traceback
 
 from llm_datadist import *
 from llm_datadist.v2.llm_types import RegisterMemStatus, Cache, TransferWithCacheKeyConfig
@@ -153,4 +154,18 @@ class LlmCacheManagerSt(unittest.TestCase):
                                   [0, 1], [0, 1], src_layer_range=range(0, 1), dst_layer_range=range(0, 1))
         except:
             has_err = True
+        self.assertEqual(has_err, False)
+
+    def test_pull_cache_with_correct_key(self):
+        self.create_link()
+        cache_mgr = self.llm_datadist.cache_manager
+        cache_desc = CacheDesc(2, [2, 8], DataType.DT_INT8, Placement.DEVICE)
+        kv_cache = cache_mgr.allocate_cache(cache_desc)
+        has_err = False
+        try:
+            cache_mgr.pull_cache(CacheKeyByIdAndIndex(cluster_id=2, cache_id=kv_cache.cache_id), kv_cache,
+                                 0, -1)
+        except Exception as e:
+            has_err = True
+            print(e)
         self.assertEqual(has_err, False)

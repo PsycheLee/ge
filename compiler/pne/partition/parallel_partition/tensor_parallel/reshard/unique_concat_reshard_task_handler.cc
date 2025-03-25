@@ -74,8 +74,8 @@ Status UniqueConcatReshardTaskHandler::AddConstantNodes(vector<NodePtr> &nodes) 
                     "Failed to set tensor value");
   NodePtr concat_dim_node;
   const auto &op_desc = OpDescUtils::CreateConstOp(concat_dim_tensor);
-  op_desc->SetName("const" + GetNameSuffix());
   GE_CHECK_NOTNULL(op_desc);
+  op_desc->SetName("const" + GetNameSuffix());
   concat_dim_node = context_->AddNode(op_desc, &task_info->dst_device_index);
   GE_CHECK_NOTNULL(concat_dim_node);
   GE_CHK_STATUS_RET_NOLOG(TensorParallelUtils::InferShape(concat_dim_node));

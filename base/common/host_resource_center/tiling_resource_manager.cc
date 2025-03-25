@@ -18,7 +18,7 @@ namespace {
 constexpr uint64_t kBitFlagType = 0xFFFFFFFFFFFFFFUL;
 constexpr uint64_t kBit8Shift = 56UL;
 constexpr uint8_t kBit8Mask = 0xFFU;
-constexpr const ge::char_t *kOpTilingId = "_op_tiling_ids";
+const std::string kOpTilingId = "_op_tiling_ids";
 }  // namespace
 namespace ge {
 const HostResource *TilingResourceManager::GetResource(const std::shared_ptr<AttrHolder> &attr_holder,

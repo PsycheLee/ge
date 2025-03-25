@@ -130,7 +130,7 @@ Status VarResource::GetReuseAddr(const OpDescPtr &op_desc, uint8_t **const dev_p
   const auto weight_size = weight->MutableData().size();
   for (const auto &var_maps : var_addr_mgr_map_) {
     const auto &var_map = var_maps.second;
-    const bool skip_var = (var_map.op_desc == nullptr) || strcmp(var_map.op_desc->GetTypePtr(), CONSTANTOP) != 0 ||
+    const bool skip_var = (var_map.op_desc == nullptr) || (var_map.op_desc->GetType() != CONSTANTOP) ||
                           (GetSizeByTensoDataType(var_map.op_desc) != type_size);
     if (skip_var) {
       continue;
@@ -164,7 +164,7 @@ Status VarResource::GetReuseAddr(const OpDescPtr &op_desc, uint8_t **const dev_p
 void VarResource::CheckAndCacheFileConstantVar(const OpDescPtr &op_desc, const std::string &var_key) {
   if ((op_desc != nullptr) && (op_desc->GetType() == FILECONSTANT)) {
     const auto file_constant_info = FileConstantUtils::GetFileConstantInfo(op_desc);
-    if (file_constant_var_map_.find(file_constant_info.weight_path) == file_constant_var_map_.cend()) {
+    if (file_constant_var_map_.find(file_constant_info.weight_path) == file_constant_var_map_.end()) {
       file_constant_var_map_[file_constant_info.weight_path] = var_key;
     }
   }
@@ -389,7 +389,7 @@ rtMemType_t VarResource::GetVarMemType(const int64_t offset) {
 void VarResource::UpdateDevVarMgrInfo(const uint32_t device_id) {
   GELOGI("Update var manager info on device[%u]", device_id);
   const auto &device_id_and_var_dev_addr_mgr = device_id_to_var_dev_addr_mgr_map_.find(device_id);
-  if (device_id_and_var_dev_addr_mgr == device_id_to_var_dev_addr_mgr_map_.cend()) {
+  if (device_id_and_var_dev_addr_mgr == device_id_to_var_dev_addr_mgr_map_.end()) {
     device_id_to_var_dev_addr_mgr_map_[device_id] = var_dev_addr_mgr_map_;
     return;
   }
@@ -403,7 +403,7 @@ void VarResource::UpdateDevVarMgrInfo(const uint32_t device_id) {
 
 VarDevAddrMgr *VarResource::GetVarMgrInfo(const uint32_t device_id, const int64_t offset) {
   const auto &iter = device_id_to_var_dev_addr_mgr_map_.find(device_id);
-  if (iter == device_id_to_var_dev_addr_mgr_map_.cend()) {
+  if (iter == device_id_to_var_dev_addr_mgr_map_.end()) {
     GELOGW("Var manager info on device[%u] has not been initialized", device_id);
     return nullptr;
   }
@@ -818,6 +818,7 @@ Status VarManager::Init(const uint32_t version, const uint64_t session_id, const
   const std::lock_guard<std::recursive_mutex> lock(mutex_);
   GELOGI("VarManager::Init, session id = %" PRIu64 " device id = %u.", session_id, device_id);
   if (var_resource_ == nullptr) {
+    GE_ASSERT_TRUE(version <= static_cast<uint32_t>(SessionVersion::OTHER_VERSION), "Version [%u] is invalid", version);
     version_ = static_cast<SessionVersion>(version);
     device_id_ = device_id;
     session_id_ = session_id;
@@ -1043,19 +1044,19 @@ Status VarManager::RestoreVarMem(const std::string &var_name, const OpDescPtr &o
   } else {
     std::vector<int64_t> output_offset = op_desc->GetOutputOffset();
     GE_ASSERT(!output_offset.empty());
-    int64_t logic_offset = output_offset[0UL] - var_mem_logic_base_;
+    const int64_t logic_offset = output_offset[0UL] - var_mem_logic_base_;
     GE_ASSERT_TRUE(logic_offset >= 0, "The output offset [%ld] of [%s] is invalid.", output_offset[0UL],
                    var_name.c_str());
-    uint64_t total_size = static_cast<uint64_t>(logic_offset + tensor_desc_size);
+    const uint64_t total_size = static_cast<uint64_t>(logic_offset + tensor_desc_size);
     GE_ASSERT_TRUE(total_size <= var_mem_max_size_,
                    "Variable offset overflow max_size:[%lu], offset:[%ld], tensor_size:[%ld].", var_mem_max_size_,
                    logic_offset, tensor_desc_size);
-    uint8_t *mem_offset = nullptr;
-    mem_offset = PtrToPtr<void, uint8_t>(ValueToPtr(logic_offset));
-    GE_ASSERT_SUCCESS(var_resource_->SaveVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc),
+    uint8_t *mem_addr = nullptr;
+    mem_addr = PtrToPtr<void, uint8_t>(ValueToPtr(logic_offset));
+    GE_ASSERT_SUCCESS(var_resource_->SaveVarAddr(var_name, tensor_desc, mem_addr, memory_type, op_desc),
                       "[Save][VarAddr] by offset failed, memory type:%u, session_id:%" PRIu64 ".", memory_type,
                       session_id_);
-    var_resource_->SetVarAddr(var_name, tensor_desc, mem_offset, memory_type, op_desc);
+    var_resource_->SetVarAddr(var_name, tensor_desc, mem_addr, memory_type, op_desc);
   }
   return SUCCESS;
 }
@@ -1438,8 +1439,8 @@ uint8_t *VarManager::GetAutoMallocVarAddr(const std::string &graph_name,
       auto &mem_statistic = graph_var_mem_statistic_[graph_name];
       const auto &it = mem_statistic.dev_addrs.find(var_mgr->dev_addr);
       int64_t variable_size = 0;
-      const bool is_shared_mem = (it == mem_statistic.dev_addrs.cend()) &&
-                                 (GetVarMallocSize(var_mgr->tensor_desc, variable_size) == SUCCESS);
+      const bool is_shared_mem =
+          (GetVarMallocSize(var_mgr->tensor_desc, variable_size) == SUCCESS) && (it == mem_statistic.dev_addrs.cend());
       if (is_shared_mem) {
         mem_statistic.shared_size += static_cast<uint64_t>(variable_size);
       }

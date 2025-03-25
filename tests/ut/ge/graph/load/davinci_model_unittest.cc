@@ -45,6 +45,8 @@
 #include "graph/load/model_manager/model_args_manager.h"
 #include "graph/manager/active_memory_allocator.h"
 #include "stub/gert_runtime_stub.h"
+#include "external/hcom/hcom_topo_info.h"
+#include "runtime_stub.h"
 
 using namespace std;
 
@@ -6062,6 +6064,145 @@ TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
   // 模拟ACL在执行前设置超时时间的方法，同步方式调用该接口
   ge::GetContext().SetStreamSyncTimeout(15000);
   EXPECT_EQ(model.NnExecute(stream, false, input_tensor, output_tensor), PARAM_INVALID);
+}
+
+TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group2", (void*)3), GRAPH_SUCCESS);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 4096);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy0", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy1", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    NodePtr node = graph->AddNode(op_desc);
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group1", "group2"});
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy0" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  EXPECT_EQ(model.Init(), SUCCESS);
+  EXPECT_EQ(model.hccl_group_ordered_event_list_.size(), 3);
+  EXPECT_EQ(model.hccl_group_ordered_stream_list_.size(), 3);
+  EXPECT_TRUE(std::find(model.hccl_group_ordered_stream_list_.begin(), model.hccl_group_ordered_stream_list_.end(), (void*)1) != model.hccl_group_ordered_stream_list_.end());
+  EXPECT_TRUE(std::find(model.hccl_group_ordered_stream_list_.begin(), model.hccl_group_ordered_stream_list_.end(), (void*)2) != model.hccl_group_ordered_stream_list_.end());
+  EXPECT_TRUE(std::find(model.hccl_group_ordered_stream_list_.begin(), model.hccl_group_ordered_stream_list_.end(), (void*)3) != model.hccl_group_ordered_stream_list_.end());
+
+  rtStream_t stream = nullptr;
+  InputData input_buffer;
+  input_buffer.index = 0U;
+  input_buffer.model_id = 0;
+  OutputData output_buffer;
+  output_buffer.index = 0U;
+  output_buffer.model_id = 0;
+
+  std::vector<GeTensor> input_tensor;
+  GeTensor ge_tensor_i;
+  GeTensorDesc tensor_desc_i(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_i.SetTensorDesc(tensor_desc_i);
+  std::vector<int32_t> input_data_1(1 * 4 * 4 * 8, 0);
+  ge_tensor_i.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i);
+
+  std::vector<GeTensor> output_tensor;
+  GeTensor ge_tensor_o;
+  GeTensorDesc tensor_desc_o(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_o.SetTensorDesc(tensor_desc_i);
+  std::vector<int32_t> input_data_2(1 * 4 * 4 * 8, 0);
+  ge_tensor_o.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  output_tensor.push_back(ge_tensor_o);
+
+  EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group2");
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
+TEST_F(UtestDavinciModel, LaunchEventForKfcStreamFailed) {
+  DavinciModel model(0, nullptr);
+  rtEvent_t event_1;
+  rtEvent_t event_2;
+  model.hccl_group_ordered_event_list_.push_back(event_1);
+  model.hccl_group_ordered_event_list_.push_back(event_2);
+  model.hccl_group_ordered_stream_list_.push_back((void*)1);
+  model.hccl_group_ordered_stream_list_.push_back((void*)2);
+  model.is_async_mode_ = true;
+
+  RTS_STUB_RETURN_VALUE(rtEventRecord, rtError_t, 0x78000001);
+  EXPECT_NE(model.LaunchEventForHcclGroupOrderedStream((void*)1), SUCCESS);
+
+  RTS_STUB_RETURN_VALUE(rtEventRecord, rtError_t, RT_ERROR_NONE);
+  RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, 0x78000001);
+  EXPECT_NE(model.LaunchEventForHcclGroupOrderedStream((void*)1), SUCCESS);
+
+  RTS_STUB_RETURN_VALUE(rtStreamWaitEvent, rtError_t, RT_ERROR_NONE);
+  RTS_STUB_RETURN_VALUE(rtEventReset, rtError_t, 0x78000001);
+  EXPECT_NE(model.LaunchEventForHcclGroupOrderedStream((void*)1), SUCCESS);
+
+  model.hccl_group_ordered_event_list_.clear();
+  model.hccl_group_ordered_stream_list_.clear();
 }
 
 TEST_F(UtestDavinciModel, NnExecute_FmMemoryRefreshOk) {

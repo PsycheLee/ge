@@ -28,6 +28,7 @@ target_compile_definitions(aihacb_autofusion_stub PRIVATE
         )
 
 target_include_directories(aihacb_autofusion_stub PRIVATE
+        "src/"
         ${AIR_CODE_DIR}/
         ${AIR_CODE_DIR}/compiler
         ${AIR_CODE_DIR}/base/ascgen-dev/autofuse

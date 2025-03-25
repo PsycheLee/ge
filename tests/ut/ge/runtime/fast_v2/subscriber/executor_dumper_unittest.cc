@@ -213,27 +213,31 @@ TEST_F(ExecutorDumperUT, DumperInit_InitInputTest) {
   auto dumper = executor->GetSubscribers().MutableBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper);
   ASSERT_NE(dumper, nullptr);
   EXPECT_FALSE(dumper->node_names_to_dump_units_.empty());
-  auto dump_unit = dumper->node_names_to_dump_units_["add1"];
+  auto &dump_unit = dumper->node_names_to_dump_units_["add1"];
   EXPECT_EQ(dump_unit.total_update_count, 3);
 
-  const auto node = dump_unit.node;
+  auto node = dump_unit.node;
   auto input_info = node->GetOpDescBarePtr()->TryGetExtAttr(kLoweringInputInfo, LowerInputInfo());
   EXPECT_NE(input_info.input_shapes.size(), 0);
   EXPECT_NE(input_info.input_addrs.size(), 0);
 
-  std::vector<bg::ValueHolderPtr> input_shapes;
-  std::vector<bg::DevMemValueHolderPtr> input_addrs;
-  input_shapes.push_back(nullptr);
-  input_addrs.push_back(nullptr);
+  // add a invalid input to node
+  ge::GeShape shape({3, 2, 3});
+  ge::GeTensorDesc input_desc(shape, ge::FORMAT_RESERVED, ge::DT_UNDEFINED);
+  node->GetOpDescBarePtr()->AddInputDesc(input_desc);
 
-  LowerInputInfo test;
-  test.input_shapes = input_shapes;
-  test.input_addrs = input_addrs;
-  auto res = dumper->InitInputShapes(test, &dump_unit);
-  EXPECT_EQ(res, ge::GRAPH_SUCCESS);
+  dump_unit.input_shapes.clear();
+  dump_unit.input_addrs.clear();
 
-  res = dumper->InitInputAddrs(test, &dump_unit);
+  auto res = dumper->InitInputShapes(input_info, &dump_unit);
   EXPECT_EQ(res, ge::GRAPH_SUCCESS);
+  EXPECT_EQ(dump_unit.input_shapes.size(), node->GetOpDescBarePtr()->GetAllInputsSize());
+  EXPECT_EQ(dump_unit.input_shapes.back(), nullptr);  // last input must be null as the last input is invalid
+
+  res = dumper->InitInputAddrs(input_info, &dump_unit);
+  EXPECT_EQ(res, ge::GRAPH_SUCCESS);
+  EXPECT_EQ(dump_unit.input_addrs.size(), node->GetOpDescBarePtr()->GetAllInputsSize());
+  EXPECT_EQ(dump_unit.input_addrs.back(), nullptr);  // last input must be null as the last input is invalid
 }
 
 TEST_F(ExecutorDumperUT, IncreaseUpdataCount_Ok_AfterKernelDone) {

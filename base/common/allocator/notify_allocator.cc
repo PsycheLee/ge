@@ -18,11 +18,12 @@ namespace gert {
 NotifyAllocator::~NotifyAllocator() noexcept {
   auto notifies = Notifies();
   for (size_t i = 0U; i < notifies->GetSize(); ++i) {
-    GE_CHK_RT(rtNotifyDestroy(notifies->MutableData()[i]));
+    (void)rtNotifyDestroy(notifies->MutableData()[i]);
   }
 }
 
-TypedContinuousVector<rtNotify_t> *NotifyAllocator::AcquireNotifies(const int32_t device_id, const size_t notify_num) {
+TypedContinuousVector<rtNotify_t> *NotifyAllocator::AcquireNotifies(const int32_t device_id,
+                                                                    const size_t notify_num) const {
   GE_ASSERT_TRUE(notify_num < kMaxNotifyNum);
   auto notifies = Notifies();
   for (size_t i = notifies->GetSize(); i < notify_num; ++i) {

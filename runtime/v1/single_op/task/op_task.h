@@ -177,11 +177,11 @@ class OpTask {
 };
 
 struct ArgItemOffset {
-  size_t overflow_addr_offset;
-  size_t workspace_addr_offset;
-  size_t tiling_addr_offset;
-  size_t tiling_data_offset;
-  size_t host_input_data_offset;
+  size_t overflow_addr_offset{0UL};
+  size_t workspace_addr_offset{0UL};
+  size_t tiling_addr_offset{0UL};
+  size_t tiling_data_offset{0UL};
+  size_t host_input_data_offset{0UL};
 };
 
 class TbeOpTask : public OpTask {

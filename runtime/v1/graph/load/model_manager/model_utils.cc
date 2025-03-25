@@ -1194,6 +1194,33 @@ Status ModelUtils::CalculateAicpuBlockingEventNum(const GeModelPtr &ge_model, ui
   return SUCCESS;
 }
 
+Status ModelUtils::CalculateHcclGroupOrderedEventNum(const GeModelPtr &ge_model,
+  uint32_t &hccl_group_ordered_event_num) {
+  const auto &model_def = ge_model->GetModelTaskDefPtr();
+  GE_CHECK_NOTNULL(model_def);
+  const auto compute_graph = ge_model->GetGraph().get();
+  GE_CHECK_NOTNULL(compute_graph);
+
+  std::unordered_set<std::string > hccl_group_id_set;
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    OpDescPtr op_desc = node->GetOpDesc();
+    GE_CHECK_NOTNULL(op_desc);
+
+    std::vector<std::string> hccl_group_id_list;
+    const bool has_gropu_id_list = (AttrUtils::GetListStr(op_desc, ATTR_NAME_HCCL_GROUP_ID_LIST, hccl_group_id_list) &&
+      !hccl_group_id_list.empty());
+    if (has_gropu_id_list) {
+      for (const auto &group_id : hccl_group_id_list) {
+        GELOGI("Get op:%s attribute(hccl_group_id_list) group id:%s", op_desc->GetName().c_str(), group_id.c_str());
+        hccl_group_id_set.insert(group_id);
+      }
+    }
+  }
+
+  hccl_group_ordered_event_num = static_cast<uint32_t>(hccl_group_id_set.size());
+  return SUCCESS;
+}
+
 Status ModelUtils::CalculateFollowStream(const GeModelPtr &ge_model, uint64_t &hccl_fellow_stream_num) {
   const auto &model_def = ge_model->GetModelTaskDefPtr();
   GE_CHECK_NOTNULL(model_def);

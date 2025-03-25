@@ -16,7 +16,6 @@
 #include "exe_graph/runtime/tiling_context.h"
 #include "kernel/memory/multi_stream_mem_block.h"
 #include "kernel/common_kernel_impl/tiling.h"
-#include "graph/tensor.h"
 #include "exe_graph/runtime/continuous_vector.h"
 #include "mmpa/mmpa_api.h"
 #include "exe_graph/runtime/gert_mem_allocator.h"
@@ -92,8 +91,10 @@ ge::graphStatus SymbolTilingKernel(KernelContext *context) {
 
   GE_ASSERT_SUCCESS(tiling_func(reinterpret_cast<TilingSymbolEvalContext *>(context)));
   auto workspace_size = ((TilingContext *)context)->GetWorkspaceSizes(1);
+  GE_ASSERT_NOTNULL(workspace_size);
   auto block_dim =
       context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputBlockDim));
+  GE_ASSERT_NOTNULL(block_dim);
   KLOGI("workspace size: %u, block dim size: %u", *workspace_size, *block_dim);
   return ge::GRAPH_SUCCESS;
 }

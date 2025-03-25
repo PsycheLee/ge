@@ -85,6 +85,7 @@ REG_OP(FooTestGuard)
     .INPUT(x2, TensorType::NumberType())
     .OUTPUT(y, TensorType::NumberType())
     .OP_END_FACTORY_REG(FooTestGuard);
+
 TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest1) {
   dlog_setlevel(0, 1, 0);
   auto data1 = OP_CFG(DATA)

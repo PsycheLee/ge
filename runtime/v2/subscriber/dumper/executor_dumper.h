@@ -215,7 +215,7 @@ private:
                                                     std::vector<Chain *> &output_chain);
   ge::Status InitOutputChainFromMainGraph(const KernelNameAndIdx &kernel_name_and_idx, NodeDumpUnit *dump_unit,
                                           vector<Chain *> &output_chain, bool is_input);
-  ge::Status InitOutputChainFromInitGraph(const KernelNameAndIdx &kernel_name_and_idx, NodeDumpUnit *dump_unit,
+  ge::Status InitOutputChainFromInitGraph(const KernelNameAndIdx &kernel_name_and_idx, const NodeDumpUnit *dump_unit,
                                           std::vector<Chain *> &output_chain, bool is_input);
   ge::Status InitInputShapes(const LowerInputInfo &input_info, NodeDumpUnit *dump_unit);
   ge::Status InitInputAddrs(const LowerInputInfo &input_info, NodeDumpUnit *dump_unit);

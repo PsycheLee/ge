@@ -1186,7 +1186,12 @@ Status ModelExecutor::GetEventNum(const FlowModelPtr &flow_model, uint32_t &even
   GE_ASSERT_SUCCESS(ModelUtils::CalculateAicpuBlockingEventNum(ge_model, aicpu_blocking_event_num),
                     "Calculate aicpu blocking event num failed");
 
-  event_num = event_num + aicpu_blocking_event_num;
+  uint32_t hccl_group_ordered_event_num = 0U;
+  GE_ASSERT_SUCCESS(ModelUtils::CalculateHcclGroupOrderedEventNum(ge_model, hccl_group_ordered_event_num),
+    "Calculate hccl group ordered event num failed");
+  GELOGI("Model event num[%u] aicpu blocking event num[%u], hccl group ordered event num[%u].",
+    event_num, aicpu_blocking_event_num, hccl_group_ordered_event_num);
+  event_num = event_num + aicpu_blocking_event_num + hccl_group_ordered_event_num;
   return SUCCESS;
 }
 

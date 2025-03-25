@@ -45,7 +45,7 @@ PreTaskResult GenerateNanoHostFuncTask(const domi::TaskDef &task_def, const OpDe
   pre_task_desc_info.seq_info.u.nanoHostFuncTask.type = HWTS_DYNAMIC_TASK_DESC;
   pre_task_desc_info.seq_info.bufType = HWTS_DYNAMIC_TASK_DESC;
   rtHwtsDynamicTaskDesc_t hwts_dynamic_task_desc = {};
-  hwts_dynamic_task_desc.vld = DEFAULT_INFO_VALUE_ONE;
+  hwts_dynamic_task_desc.vld = static_cast<uint8_t>(DEFAULT_INFO_VALUE_ONE);
   hwts_dynamic_task_desc.codeSize = DEFAULT_INFO_VALUE_EIGHT;
   hwts_dynamic_task_desc.dynTaskDescSize = DEFAULT_INFO_VALUE_ONE;
   hwts_dynamic_task_desc.blockDim = (kernel_def.block_dim() == 0U) ? 1U : kernel_def.block_dim();

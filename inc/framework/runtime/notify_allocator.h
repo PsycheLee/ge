@@ -25,7 +25,7 @@ class VISIBILITY_EXPORT NotifyAllocator {
   NotifyAllocator &operator=(const NotifyAllocator &) = delete;
   ~NotifyAllocator() noexcept;
 
-  TypedContinuousVector<rtNotify_t> *AcquireNotifies(const int32_t device_id, const size_t notify_num);
+  TypedContinuousVector<rtNotify_t> *AcquireNotifies(const int32_t device_id, const size_t notify_num) const;
 
  private:
   TypedContinuousVector<rtNotify_t> *Notifies() const;
