@@ -1319,10 +1319,10 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 6);
   ASSERT_EQ(out_shape.GetDim(0), Symbol(1));
-  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
-  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
-  ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
-  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4"));
+  ASSERT_EQ(out_shape.GetDim(1), sym::Max(Symbol(0), Symbol("s1")));
+  ASSERT_EQ(out_shape.GetDim(2), sym::Max(Symbol(0), Symbol("s2")));
+  ASSERT_EQ(out_shape.GetDim(3), sym::Max(Symbol(0), Symbol("s3")));
+  ASSERT_EQ(out_shape.GetDim(4), sym::Max(Symbol(0), Symbol("s4")));
   ASSERT_EQ(out_shape.GetDim(5), Symbol(1));
 }
 
@@ -1358,11 +1358,11 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 5);
-  ASSERT_EQ(out_shape.GetDim(0), Symbol(5));
-  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1")-Symbol(1));
-  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2")-Symbol(2));
-  ASSERT_EQ(out_shape.GetDim(3), Symbol(2));
-  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4")-Symbol(4));
+  ASSERT_EQ(out_shape.GetDim(0), sym::Max(Symbol(0), (sym::Min(Symbol(5), Symbol("s0")) - sym::Min(Symbol(0), Symbol("s0")))));
+  ASSERT_EQ(out_shape.GetDim(1), sym::Max(Symbol(0), (Symbol("s1") - sym::Min(Symbol(1), Symbol("s1")))));
+  ASSERT_EQ(out_shape.GetDim(2), sym::Max(Symbol(0), (Symbol("s2") - sym::Min(Symbol(2), Symbol("s2")))));
+  ASSERT_EQ(out_shape.GetDim(3), sym::Max(Symbol(0), (sym::Min(Symbol(5), Symbol("s3")) - sym::Min(Symbol(3), (Symbol("s3"))))));
+  ASSERT_EQ(out_shape.GetDim(4), sym::Max(Symbol(0), (Symbol("s4") - sym::Min(Symbol(4), Symbol("s4")))));
 }
 
 /*
@@ -1517,7 +1517,6 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph1) {
   EXPECT_EQ(std::string(reshape_symbol_shape.GetDim(2).Serialize().get()), "3");
   EXPECT_EQ(std::string(reshape_symbol_shape.GetDim(3).Serialize().get()), "3");
   EXPECT_EQ(std::string(reshape_symbol_shape.GetDim(4).Serialize().get()), "(Rational(1 , 9) * s5 * s6)");
-
   auto matmul_node = cg->FindFirstNodeMatchType("BatchMatMulV2");
   ASSERT_NE(matmul_node, nullptr);
   auto matmul_op_desc = matmul_node->GetOpDesc();

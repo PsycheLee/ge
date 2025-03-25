@@ -21,10 +21,14 @@ namespace {
 graphStatus GetConstInt(const Expression &expr, DataType dt, int64_t &value) {
   if (dt == DT_INT32) {
     int32_t tmp_value = 0;
-    GE_ASSERT_TRUE(expr.GetConstValue<int32_t>(tmp_value));
+    if (expr.GetConstValue<int32_t>(tmp_value) == false) {
+      return UNSUPPORTED;
+    }
     value = static_cast<int64_t>(tmp_value);
   } else if (dt == DT_INT64) {
-    GE_ASSERT_TRUE(expr.GetConstValue<int64_t>(value));
+    if (expr.GetConstValue<int64_t>(value) == false) {
+      return UNSUPPORTED;
+    }
   } else {
     GELOGE(PARAM_INVALID, "dt must in [int32, int64]");
     return ge::PARAM_INVALID;
@@ -42,7 +46,9 @@ graphStatus ReshapeInferCommon(const gert::SymbolShape *in_shape, gert::SymbolSh
     if (dim_expr.IsConstExpr()) {
       // 如果dim是常量，只能是int32或者int64类型
       int64_t dim;
-      GE_ASSERT_GRAPH_SUCCESS(GetConstInt(dim_expr, dt, dim), "get dim value failed");
+      if (GetConstInt(dim_expr, dt, dim) == UNSUPPORTED) {
+        return UNSUPPORTED;
+      }
       if (dim == 0) {
         // 输入为0表示使用输入的维度
         GE_ASSERT_TRUE(i < in_shape->GetDimNum());

@@ -59,7 +59,9 @@ graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
   int64_t dim_num = in_shape->GetDimNum();
   // 获取split_dim，存储在input0中
   int32_t split_dim = 0;
-  GE_ASSERT_TRUE(GetInputSymbolTensorValue(context, 0, 0, split_dim));
+  if (GetInputSymbolTensorValue(context, 0, 0, split_dim) == false) {
+    return UNSUPPORTED;
+  }
   split_dim = split_dim >= 0 ? split_dim : split_dim + dim_num;
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < dim_num);
   auto out_shape = context->GetOutputSymbolShape(0);
@@ -93,24 +95,33 @@ graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
  * {2(10-3-5), 3, 5}
  * {5, 3, 5}
  */
-graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
-  auto in_shape = context->GetInputSymbolShape(0);
-  GE_ASSERT_NOTNULL(in_shape);
+graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_split, int64_t &split_dim, size_t dim_num) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto numSplit = attrs->GetAttrPointer<int64_t>(0);
   GE_ASSERT_NOTNULL(numSplit);
-  int64_t num_split = *numSplit;
+  num_split = *numSplit;
   GE_ASSERT_TRUE(num_split > 0);
-  // 获取split_dim的值
-  int64_t split_dim = 0;
+
   constexpr size_t TENSOR_IDX = 2;
   constexpr size_t EXPR_IDX = 0;
-  GE_ASSERT_TRUE(GetInputSymbolTensorValue(context, TENSOR_IDX, EXPR_IDX, split_dim));
-  auto dim_num = in_shape->GetDimNum();
+  if (GetInputSymbolTensorValue(context, TENSOR_IDX, EXPR_IDX, split_dim) == false) {
+    return UNSUPPORTED;
+  }
   split_dim = split_dim >= 0 ? split_dim : split_dim + static_cast<int64_t>(dim_num);
   // 检查split_dim是否在有效范围内
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < static_cast<int64_t>(dim_num), "split_dim wrong");
+  return SUCCESS;
+}
+graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
+  auto in_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(in_shape);
+  int64_t num_split = 0;
+  int64_t split_dim = 0;
+  auto ret = GetSplitVInput(context,num_split,split_dim,in_shape->GetDimNum());
+  if (ret != SUCCESS) {
+    return ret;
+  }
   // todo 是否要加guard保证size_splits之和小于等于dim
   auto in_tensor1 = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(in_tensor1);
@@ -120,7 +131,9 @@ graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
   std::vector<int64_t> size_splits;
   for (auto &expr : in_tensor1_exprs) {
     int64_t expr_value = 0;
-    GE_ASSERT_TRUE(expr.GetConstValue(expr_value));
+    if (expr.GetConstValue(expr_value) == false) {
+      return UNSUPPORTED;
+    }
     size_splits.push_back(expr_value);
   }
   int64_t dynamic_value_idx = -1L;
@@ -191,7 +204,7 @@ graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(numSplit);
   int64_t num_split = *numSplit;
   GE_ASSERT_TRUE(num_split > 0);
-  //获取split_dim
+  // 获取split_dim
   const auto *splitDim = attrs->GetAttrPointer<int64_t>(1);
   GE_ASSERT_NOTNULL(splitDim);
   int64_t split_dim = *splitDim;
@@ -200,7 +213,7 @@ graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
   split_dim = split_dim >= 0 ? split_dim : split_dim + indim_num;
   // 检查split_dim是否在有效范围内
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < static_cast<int64_t>(indim_num), "split_dim wrong");
-  //size_splits
+  // 获取size_splits
   const auto cv = attrs->GetListInt(0);
   GE_ASSERT_NOTNULL(cv);
   GE_ASSERT_TRUE(static_cast<int64_t>(cv->GetSize()) == num_split, "size_splits should equal num_split");
