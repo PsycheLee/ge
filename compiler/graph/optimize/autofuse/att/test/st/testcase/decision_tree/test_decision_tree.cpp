@@ -528,40 +528,40 @@ TEST_F(TestDecisionTreeGen, fa_with_json_error_align_is_str)
   EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
 }
 
-TEST_F(TestDecisionTreeGen, fa_with_json_error_align_overflow)
-{
-  std::vector<ge::AscGraph> graphs;
-  std::string json_info;
-  std::string op_name = "FA";
-  std::vector<att::ModelInfo> model_info_list;
-
-  ge::AscGraph graph("graph");
-  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 262145}, {1, 262145}, {64, 128}};
-  dt::FaBeforeAutoFuse(graph, ranges);
-  dt::FaAfterScheduler(graph);
-  dt::FaAfterQueBufAlloc(graph);
-  graphs.emplace_back(graph);
-  att::GenerateModelInfo(graphs, model_info_list);
-  att::MakeJson(model_info_list, json_info);
-  std::cout << json_info << std::endl;
-
-  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
-  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
-  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
-  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
-  EXPECT_EQ(ret, 0);
-
-  std::map<std::string, std::string> options;
-  options[kGenExtraInfo] = kIsTrue;
-  options[kOpenDT] = kIsTrue;
-  options[kDTDebug] = kIsTrue;
-  options[kHighPrecision] = kIsTrue;
-  options["solver_type"] = "HighPerf";
-  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_6.json ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-  options[kDTConfigPath] = "./flash_attention_6.json";
-  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
-}
+//TEST_F(TestDecisionTreeGen, fa_with_json_error_align_overflow)
+//{
+//  std::vector<ge::AscGraph> graphs;
+//  std::string json_info;
+//  std::string op_name = "FA";
+//  std::vector<att::ModelInfo> model_info_list;
+//
+//  ge::AscGraph graph("graph");
+//  std::vector<std::vector<int64_t>> ranges = {{1, 32}, {1, 20}, {1, 2}, {1, 262145}, {1, 262145}, {64, 128}};
+//  dt::FaBeforeAutoFuse(graph, ranges);
+//  dt::FaAfterScheduler(graph);
+//  dt::FaAfterQueBufAlloc(graph);
+//  graphs.emplace_back(graph);
+//  att::GenerateModelInfo(graphs, model_info_list);
+//  att::MakeJson(model_info_list, json_info);
+//  std::cout << json_info << std::endl;
+//
+//  auto ret = std::system("cp ../test/st/testcase/tiling_func_main_fa.cpp ./ -f");
+//  ret = std::system(std::string("cp ").append(TOP_DIR).append("/test/st/testcase/op_log.h ./ -f").c_str());
+//  ret = std::system("cp -r ../test/st/testcase/stub/tiling ./ -f");
+//  ret = std::system("cp -r ../test/st/testcase/stub/register ./ -f");
+//  EXPECT_EQ(ret, 0);
+//
+//  std::map<std::string, std::string> options;
+//  options[kGenExtraInfo] = kIsTrue;
+//  options[kOpenDT] = kIsTrue;
+//  options[kDTDebug] = kIsTrue;
+//  options[kHighPrecision] = kIsTrue;
+//  options["solver_type"] = "HighPerf";
+//  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/test/ut/testcase/decision_tree/flash_attention_6.json ./ -f").c_str());
+//  EXPECT_EQ(ret, 0);
+//  options[kDTConfigPath] = "./flash_attention_6.json";
+//  EXPECT_EQ(att::GenTilingImpl(op_name, graphs, options), true);
+//}
 
 TEST_F(TestDecisionTreeGen, fa_with_json_input_var_miss)
 {

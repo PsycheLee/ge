@@ -150,12 +150,12 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
     }
     // 设置轴的size信息
     info = SetSizeInfo(info, size_var_info, arg_axis);
-    info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
+    info = SetInitSize(info, arg_axis->is_last);
     info.value_range = size_var_info->value_range;
   } else if (size_const_info != nullptr) {
     info.is_const_var = true;
     info.const_value = size_const_info->const_value;
-    info = SetInitSize(info, (arg_axis->is_last && arg_axis->is_node_innerest_dim));
+    info = SetInitSize(info, arg_axis->is_last);
     info.value_range = size_const_info->value_range;
   } else {
     GELOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
