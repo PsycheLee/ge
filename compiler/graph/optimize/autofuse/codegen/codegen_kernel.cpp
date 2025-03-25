@@ -23,6 +23,7 @@ constexpr size_t kAxisIndex1 = 1U;
 constexpr uint64_t kStrideOne = 1U;
 constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
+const std::string kEnCache = "enable_cache";
 }  // namespace
 
 
@@ -414,6 +415,30 @@ void codegen::Tiler::CollectCandidateAxis(const ascir::Axis &current_axis) {
       return;
     }
     candidate_axis.erase(current_axis.from[0]);
+  }
+}
+
+bool GetSplitBAttr(const Tiler *tiler, const Axis &axis)
+{
+  if (axis.type == ascir::Axis::Type::kAxisTypeTileInner || axis.type == ascir::Axis::Type::kAxisTypeTileOuter) {
+    return true;
+  }
+  if (axis.type == ascir::Axis::Type::kAxisTypeInvalid) {
+    return false;
+  }
+  for (const auto from : axis.from) {
+    auto from_axis = tiler->GetAxis(from);
+    if (GetSplitBAttr(tiler, from_axis)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void codegen::Tiler::AddAxisSplitBAttr() {
+  for (auto& [id, cur_axis] : axis) {
+    (void)id;
+    cur_axis.is_split_b = GetSplitBAttr(this, cur_axis);
   }
 }
 
@@ -2535,8 +2560,67 @@ void Loop::AddCall(ApiCall *call) {
   this->body.emplace_back(tmp);
 }
 
+bool IsLinkToBrdcst(const ascir::NodeView &node)
+{
+  if (IsOps<Broadcast>(node)) {
+    return true;
+  }
+  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
+    return false;
+  }
+  for (auto &out : node->outputs()) {
+    if (out == nullptr) {
+      continue;
+    }
+    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+      if (IsOps<Broadcast>(next_node) || IsLinkToBrdcst(next_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
-Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
+bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, bool is_link_to_brc = false)
+{
+  if (IsOps<Data>(node) || node->GetInDataNodesSize() == 0U) {
+    return false;
+  }
+  if (IsOps<Load>(node)) {
+    auto out = node->outputs[0];
+    bool split_b = false;
+    for (auto axis : out.attr.vectorized_axis) {
+      if (axis == ge::kIdNone || tiler.GetAxis(axis).type != ascir::Axis::Type::kAxisTypeTileInner) {
+        continue;
+      }
+      auto axis_iter = std::find(out.attr.axis.begin(), out.attr.axis.end(), axis);
+      if (axis_iter != out.attr.axis.end()) {
+        split_b = split_b || (out.attr.strides.at(axis_iter - out.attr.axis.begin()) == 0);
+      }
+    }
+    if (is_link_to_brc) {
+      return split_b;
+    } else {
+      return split_b && IsLinkToBrdcst(node);
+    }
+  }
+  bool node_link_to_brc = IsLinkToBrdcst(std::dynamic_pointer_cast<ge::AscNode>(node));
+  if (!node_link_to_brc) {
+    return false;
+  }
+  for (auto &in : node->inputs()) {
+    if (in != nullptr) {
+      auto prev_node = in->anchor.GetOwnerNode();
+      if (IsNodeSplitB(std::dynamic_pointer_cast<ge::AscNode>(prev_node), tiler, true)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler) {
   auto current_loop = this;
   std::vector<ascir::AxisId> current_axis;
 
@@ -2573,8 +2657,9 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
     auto call = new ApiCall(node);
     current_loop->AddCall(call);
     call->api_attr.offset = Zero;
+    call->enable_cache = IsNodeSplitB(node, tiler);
     if (node->GetType() == Store::Type) {
-      std::string offset{"0"};
+      std::string offset { "0" };
       if (node->attr.ir_attr->GetAttrValue("offset", offset) == ge::GRAPH_SUCCESS) {
         call->api_attr.offset = ge::Expression::Parse(offset.c_str());
       }
@@ -2597,7 +2682,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes) {
       in_tensor->reads.push_back(call);
       call->inputs.emplace_back(in_tensor);
       GELOGI("node[%s] input tensor id[%ld] from call type[%s] outputs[%d], read by call type[%s]",
-                node->GetNamePtr(), in->attr.mem.tensor_id, in_call->second->type.c_str(), in_index, call->type.c_str());
+              node->GetNamePtr(), in->attr.mem.tensor_id, in_call->second->type.c_str(), in_index, call->type.c_str());
     }
 
     if (IsOps<Output>(node)) {
@@ -2671,12 +2756,23 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         continue;
       }
       body.call->WaitInputs(tpipe, ss);
-      GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss),
-        "Codegen alloc outputs failed");
+      GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
 
       std::string call;
+      if (this->axis != ge::kIdNone) {
+        auto axis = tiler.GetAxis(this->axis);
+        if (axis.is_split_b && body.call->enable_cache) {
+          ss << "if (" << kEnCache << ") {" << std::endl;
+        }
+      }
       GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
       ss << call;
+      if (this->axis != ge::kIdNone) {
+        auto axis = tiler.GetAxis(this->axis);
+        if (axis.is_split_b && body.call->enable_cache) {
+          ss << "}" << std::endl;
+        }
+      }
 
       body.call->SyncOutputs(tpipe, ss);
       body.call->FreeInputs(tpipe, ss);
@@ -2707,12 +2803,49 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
        << "{" << std::endl;
     GenerateBlockUpdateAxesIndices(tiler, tpipe, axis, ss);
     ss << tiler.CalcFromAxis(axis.id);
+    GenerateEnCacheCondition(tiler, tpipe, axis, ss);
     this->GenerateBody(tiler, tpipe, current_axis, ss);
     ss << "}" << std::endl;
   }
 
   current_axis.pop_back();
 }
+
+const Axis& GetTileOutAxis(const Tiler &tiler, const Axis& axis)
+{
+  for (auto& [id, cur_axis] : tiler.axis) {
+    (void)id;
+    if (cur_axis.type == ascir::Axis::Type::kAxisTypeTileOuter) {
+      return cur_axis;
+    }
+  }
+  return axis;
+}
+
+void Loop::GenerateEnCacheCondition(
+  const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss) const {
+  if (!axis.is_split_b) {
+    return;
+  }
+  ge::Expression block_in_size = Zero;
+  for (auto& [id, cur_axis] : tiler.axis) {
+    (void)id;
+    if (cur_axis.type == ascir::Axis::Type::kAxisTypeBlockInner) {
+      block_in_size = ge::Symbol(cur_axis.axis_size.name.c_str());
+      break;
+    }
+  }
+  Axis tile_out_axis = GetTileOutAxis(tiler, axis);
+  for (auto body: this->body) {
+    if (body.type != LoopBody::CALL || body.call->unit == ge::ComputeUnit::kUnitNone || !body.call->enable_cache) {
+      continue;
+    }
+    ss << "bool " << kEnCache << " = (" << axis << " < 1) || ((" << tiler.block_dim << " * " <<
+    block_in_size.Str().get() << " + " << axis << ") % "<< tile_out_axis.loop_size << " < 1);" << std::endl;
+    break;
+  }
+}
+
 
 void Loop::GenerateBlockGetAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
                                        std::stringstream &ss) const {
@@ -2928,6 +3061,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
 	  kernel.tiler.CollectCandidateAxis(*axis);
   }
   kernel.tiler.AddMergedOriginAxis();
+  kernel.tiler.AddAxisSplitBAttr();
 
   for (auto size : graph.GetAllSizeVar()) {
     kernel.tiler.AddSizeVar(*size);
@@ -3000,7 +3134,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   }
 
   // Parse for loop
-  return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes());
+  return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler);
 }
 
 Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result) {

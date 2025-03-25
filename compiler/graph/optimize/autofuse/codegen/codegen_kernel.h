@@ -71,6 +71,7 @@ class Axis : public ascir::Axis, public Variable {
 
   Int elem_size;
   Int actual_size;
+  bool is_split_b { false };
 };
 
 class Tensor : public Variable {
@@ -211,6 +212,7 @@ class Tiler : public Code {
   void AddMergedOriginAxis();
   void CollectCandidateAxis(const ascir::Axis &current_axis);
   const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
+  void AddAxisSplitBAttr();
 
   // generate
   std::string Str() const override;
@@ -314,6 +316,7 @@ struct ApiCall {
   std::vector<const ApiTensor*> inputs;
   std::vector<ApiTensor> outputs;
   ApiAttr api_attr;
+  bool enable_cache { false };
 
   explicit ApiCall(const ascir::NodeView &node);
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
@@ -336,7 +339,7 @@ struct Loop {
   void AddCall(ApiCall *call);
 
   /* 将会通过new 申请内存，需要通过Destruct释放 */
-  Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes);
+  Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler);
   void Destruct();
 
   std::string Generate(const Tiler& tiler, const TPipe& tpipe) const;
@@ -348,6 +351,7 @@ struct Loop {
                                    std::stringstream &ss) const;
   void GenerateBlockUpdateAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
                                       std::stringstream &ss) const;
+  void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss) const;
 };
 
 struct DataCopyParams {

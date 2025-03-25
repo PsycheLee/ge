@@ -310,6 +310,7 @@ void Scheduler::AssignGroupId() {
   std::set<ascir::Identifier> vecout_used;
 
   int64_t cur_id = 0;
+  auto axis_ids = ScheduleUtils::GetAxisIdByAxisType(graph_.GetAllAxis(), ascir::Axis::Type::kAxisTypeTileInner);
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -321,6 +322,12 @@ void Scheduler::AssignGroupId() {
       tensor_attr_to_sch_attr_[&output->attr].depends = output->anchor.GetPeerInDataNodesSize();
       auto group = tensor_attr_to_sch_attr_[&output->attr].group_id;
       if (ScheduleUtils::IsLoad(node)) {
+        if (ScheduleUtils::IsAxisStrideAllZero(output->attr.axis, output->attr.strides, axis_ids)) {
+          output->attr.opt.reuse_id = cur_id;
+          cur_id++;
+          vecin_used.insert(output->attr.opt.reuse_id);
+          continue;
+        }
         // vecin复用vecin
         output->attr.opt.reuse_id = SetReuseIdByPriority(vecin_free[group], cur_id);
         vecin_used.insert(output->attr.opt.reuse_id);
@@ -329,6 +336,14 @@ void Scheduler::AssignGroupId() {
         output->attr.opt.reuse_id = SetReuseIdByPriority(vecout_free[group], cur_id);
         vecout_used.insert(output->attr.opt.reuse_id);
       } else {
+        if (ScheduleUtils::IsBroadcast(node)) {
+          bool mem_unique = ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids);
+          bool is_compute = ScheduleUtils::IsComputeNodes(node);
+          if (mem_unique && is_compute) {
+            output->attr.opt.reuse_id = cur_id++;
+            continue;
+          }
+        }
         // vec复用vec
         output->attr.opt.reuse_id = SetReuseIdByPriority(vec_free[group], cur_id);
       }

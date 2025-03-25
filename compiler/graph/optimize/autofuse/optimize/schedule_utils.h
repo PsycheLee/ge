@@ -20,6 +20,7 @@
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir_def.h"
 #include "asc_graph_utils.h"
+#include "ascir_ops_utils.h"
 
 namespace optimize {
 class ScheduleUtils {
@@ -151,6 +152,65 @@ class ScheduleUtils {
     }
     GELOGD("GetLoopStrides attr.axis.size=%zu", attr->axis.size());
     return ge::SUCCESS;
+  }
+
+  static std::vector<ascir::AxisId> GetAxisIdByAxisType(const std::vector<ge::AxisPtr> &axes,
+                                                        const ascir::Axis::Type &axis_type) {
+    std::vector<ascir::AxisId> targets;
+    for (auto axis : axes) {
+      if (axis->type == axis_type) {
+        targets.emplace_back(axis->id);
+      }
+    }
+    return targets;
+  }
+
+  static bool IsAxisStrideAllZero(const std::vector<ascir::AxisId> &origin_ids,
+                                  const std::vector<ascir::SizeExpr> &axis_strides,
+                                  const std::vector<ascir::AxisId> &axis_ids) {
+    for (uint64_t i = 0; i < axis_ids.size(); i++) {
+      for (uint64_t j = 0; j < origin_ids.size(); j++) {
+        if (axis_ids[i] != origin_ids[j]) {
+          continue;
+        }
+        if (axis_strides[j] != ge::ops::Zero) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  static bool IsBroadcastNeedMemUnique(const ascir::NodeView &node, const std::vector<ascir::AxisId> &axis_ids) {
+    if (IsBuffer(node) || node->GetInDataNodesSize() == 0) {
+      return false;
+    }
+    if (IsLoad(node)) {
+      auto output = node->outputs[0];
+      bool is_all_zero = IsAxisStrideAllZero(output.attr.axis, output.attr.strides, axis_ids);
+      return is_all_zero;
+    }
+
+    for (auto &in : node->inputs()) {
+      if (in == nullptr) {
+        continue;
+      }
+      auto prev_node = std::dynamic_pointer_cast<ge::AscNode>(in->anchor.GetOwnerNode());
+      if (IsBroadcastNeedMemUnique(prev_node, axis_ids)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  static bool IsComputeNodes(const ascir::NodeView &node) {
+    for (auto &out_node : node->GetOutDataNodes()) {
+      auto cur_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+      if (cur_node->attr.api.type == ge::ApiType::kAPITypeCompute && !IsBroadcast(cur_node)) {
+        return true;
+      }
+    }
+    return false;
   }
 };
 }  // namespace optimize

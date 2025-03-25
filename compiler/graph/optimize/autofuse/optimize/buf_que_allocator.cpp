@@ -18,6 +18,7 @@
 #include "ascir_ops.h"
 #include "ascgen_log.h"
 #include "ascir_ops_utils.h"
+#include "schedule_utils.h"
 
 using namespace ge::ascir_op;
 using namespace ge::ops;
@@ -97,6 +98,7 @@ int32_t BufQueAllocator::AllocateForIoNodes(::ascir::ScheduleResult &schedule_re
 
 int32_t BufQueAllocator::DoAllocate(ascir::ImplGraph &impl_graph) const {
   auto tensor_id = prev_tensor_id_;
+  auto axis_ids = ScheduleUtils::GetAxisIdByAxisType(impl_graph.GetAllAxis(), ascir::Axis::Type::kAxisTypeTileInner);
   for (auto node : impl_graph.GetAllNodes()) {
     // 前面在IO分配时已经分配过了
     if (IsOps<Data>(node) || IsOps<Store>(node) || IsOps<Workspace>(node)) {
@@ -114,6 +116,8 @@ int32_t BufQueAllocator::DoAllocate(ascir::ImplGraph &impl_graph) const {
 
       // if tensor is used by other unit
       bool output_use_by_other_unit = IsTensorUsedByOtherUnit(node, output);
+      bool not_need_double_buffer =
+          ScheduleUtils::IsAxisStrideAllZero(output->attr.axis, output->attr.strides, axis_ids) && IsOps<Load>(node);
       if ((node->attr.api.unit == ge::ComputeUnit::kUnitMTE2) && output_use_by_other_unit) {
         output->attr.mem.position = ge::Position::kPositionVecIn;
       } else if ((node->attr.api.unit == ge::ComputeUnit::kUnitVector) && output_use_by_other_unit) {
@@ -123,7 +127,11 @@ int32_t BufQueAllocator::DoAllocate(ascir::ImplGraph &impl_graph) const {
       }
 
       if (output_use_by_other_unit) {
-        output->attr.que = {.id = output->attr.opt.reuse_id, .depth = 2, .buf_num = 2, .name = output->attr.que.name};
+        if (not_need_double_buffer) {
+          output->attr.que = {.id = output->attr.opt.reuse_id, .depth = 2, .buf_num = 1, .name = output->attr.que.name};
+        } else {
+          output->attr.que = {.id = output->attr.opt.reuse_id, .depth = 2, .buf_num = 2, .name = output->attr.que.name};
+        }
         output->attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
         output->attr.buf.id = ge::kIdNone;
       } else {
