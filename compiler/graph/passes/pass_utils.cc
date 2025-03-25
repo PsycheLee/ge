@@ -17,6 +17,7 @@
 #include "framework/common/op/ge_op_utils.h"
 #include "framework/common/types.h"
 #include "common/omg_util.h"
+#include "common/checker.h"
 #include "graph/ge_context.h"
 #include "graph/manager/graph_var_manager.h"
 #include "graph/utils/graph_utils.h"
@@ -218,6 +219,7 @@ bool PassUtils::IsNeedTrainIteFlowCtrl(const ComputeGraphPtr &compute_graph) {
     GELOGI("Unknown shape graph %s no need flow ctrl.", compute_graph->GetName().c_str());
     return false;
   }
+  GE_ASSERT_NOTNULL(ge::VarManager::Instance(compute_graph->GetSessionID()));
   if (!ge::VarManager::Instance(compute_graph->GetSessionID())->IsVarExist(NODE_NAME_FLOWCTRL_LOOP_PER_ITER)) {
     return false;
   }

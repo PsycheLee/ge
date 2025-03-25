@@ -14,6 +14,7 @@
 #include "formats/formats.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "common/datatype_transfer.h"
+#include "common/checker.h"
 #include "graph/ge_context.h"
 #include "external/graph/graph.h"
 #include "graph/manager/graph_var_manager.h"
@@ -131,6 +132,7 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
     GELOGE(INTERNAL_ERROR, "[Check][Param] Failed to run variable op pass, null graph");
     return INTERNAL_ERROR;
   }
+  GE_ASSERT_NOTNULL(VarManager::Instance(graph->GetSessionID()));
   // In the multi-batch training scenario, multiple branches use and update the same variable weight,
   // so it cannot fuse variables and conversion operators based on format.
   bool no_need_fusion = (graph->GetParentGraph() != nullptr) ||
@@ -362,6 +364,7 @@ Status VariableOpPass::CheckSameAndTransOp(const SameVarPtr &same_vars, bool &is
     return SUCCESS;
   }
 
+  GE_ASSERT_NOTNULL(out_node);
   int32_t tran_in_index = TransOpUtil::GetTransOpDataIndex(out_node->GetType());
   auto out_op_desc = out_node->GetOpDesc();
   GE_CHECK_NOTNULL(out_op_desc);
@@ -662,6 +665,7 @@ Status VariableOpPass::UpdateIOFormatInfo(const GeTensorDesc &final_output, cons
 
 Status VariableOpPass::RenewVarDesc(const ge::ComputeGraphPtr &graph) const {
   GE_CHECK_NOTNULL(graph);
+  GE_ASSERT_NOTNULL(ge::VarManager::Instance(graph->GetSessionID()));
   // renew var manager desc
   auto graph_id = graph->GetGraphID();
   Status ret = SUCCESS;
@@ -704,7 +708,7 @@ Status VariableOpPass::RenewVarDesc(uint64_t session_id, const NodePtr &node, co
       return SUCCESS;
     }
   }
-
+  GE_ASSERT_NOTNULL(ge::VarManager::Instance(session_id));
   if (!ge::VarManager::Instance(session_id)->IsVarExist(node->GetName())) {
     GELOGD("var manager does not exist var node[%s]", node->GetName().c_str());
     return SUCCESS;

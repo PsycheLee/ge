@@ -254,6 +254,9 @@ void MemcpyAddrAsyncPass::FindUserDataForKnown(const NodePtr &parent_node, const
 void MemcpyAddrAsyncPass::FindUserDataForNonDynamic(const ge::NodePtr &parent_node, uint32_t &parent_index) {
   GELOGI("Start to FindUserDataForNonDynamic of %s.", parent_node->GetName().c_str());
   InDataAnchorPtr in_data_anchor = parent_node->GetInDataAnchor(parent_index);
+  if (in_data_anchor == nullptr) {
+    return;
+  }
   OutDataAnchorPtr out_anchor = in_data_anchor->GetPeerOutAnchor();
   GE_IF_BOOL_EXEC(out_anchor == nullptr,
                   REPORT_INNER_ERROR("E19999", "Index:%u in data node of op:%s(%s) not exist, check invalid",
@@ -324,6 +327,7 @@ NodePtr MemcpyAddrAsyncPass::CreateMemcpyAddrAsyncNode(const ComputeGraphPtr &gr
                                                        const NodePtr &out_of_user_data) const {
   GELOGD("Start CreateMemcpyAddrAsyncNode.");
   static uint32_t new_node_index = 0;
+  GE_ASSERT_NOTNULL(out_data_anchor);
   OpDescPtr pre_op_desc = out_data_anchor->GetOwnerNode()->GetOpDesc();
   GE_CHK_BOOL_EXEC(pre_op_desc != nullptr,
                    REPORT_INNER_ERROR("E19999", "OpDesc in node is nullptr, check invalid");
@@ -460,6 +464,7 @@ Status MemcpyAddrAsyncPass::InsertMemAddrAsyncNodeBeforeNetoutput(const ComputeG
     auto in_node = NodeUtils::GetInDataNodeByIndex(*node, in_data_anchor->GetIdx());
     GE_CHECK_NOTNULL(in_node);
     auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(peer_out_anchor);
     if ((in_node->GetType() != CONSTANT) && (in_node->GetType() != CONSTANTOP) &&
         (!(OpTypeUtils::IsDataNode(in_node->GetType()) && NeedInsertMemAddrAsyncNodeAfterData(graph)))) {
       continue;

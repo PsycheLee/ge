@@ -10,6 +10,7 @@
 #include "graph/passes/multi_batch/subgraph_const_migration_pass.h"
 
 #include "graph/utils/node_utils.h"
+#include "common/checker.h"
 #include "local_engine/engine/host_cpu_engine.h"
 #include "graph/passes/standard_optimize/constant_folding/folding_pass.h"
 
@@ -223,6 +224,9 @@ Status SubgraphConstMigrationPass::ClassifyGraphNodes(const ComputeGraphPtr &gra
 
 void SubgraphConstMigrationPass::GetPeerNameList(const NodePtr &node, std::set<std::string> &peer_name_list) const {
   const auto &out_anchor = node->GetOutDataAnchor(kZeroIndex);
+  if (out_anchor == nullptr) {
+    return;
+  }
   for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
     const auto &peer_node = in_anchor->GetOwnerNode();
     // Trim subgraph node name prefix.

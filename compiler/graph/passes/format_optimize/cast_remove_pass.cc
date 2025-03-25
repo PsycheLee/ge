@@ -76,9 +76,11 @@ bool CastRemovePass::HasSameDataType(const OpDescPtr &begin_op_desc, const OpDes
     return false;
   }
   auto end_out_desc = end_op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(end_out_desc);
   DataType end_out_datatype = end_out_desc->GetDataType();
 
   auto begin_out_desc = begin_op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(begin_out_desc);
   DataType begin_out_datatype = begin_out_desc->GetDataType();
   if (begin_out_datatype == end_out_datatype &&
       (begin_out_datatype == DT_FLOAT16 || begin_out_datatype == DT_FLOAT || begin_out_datatype == DT_HIFLOAT8 ||
@@ -139,6 +141,7 @@ Status CastRemovePass::RemoveCast(DataType &type, std::vector<NodePtr> &nodes_to
 NodePtr CastRemovePass::GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &nodes_to_fuse) const {
   while (begin_node->GetOutDataNodes().size() == 1) {
     auto out_node = begin_node->GetOutDataNodes().at(0);
+    GE_ASSERT_NOTNULL(begin_node->GetOutDataAnchor(0));
     auto peer_in_anchor = begin_node->GetOutDataAnchor(0)->GetFirstPeerAnchor();
     if (!TransOpUtil::IsTransOp(out_node) ||
         !(TransOpUtil::GetTransOpDataIndex(out_node) == peer_in_anchor->GetIdx())) {
