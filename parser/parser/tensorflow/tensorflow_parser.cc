@@ -1468,6 +1468,7 @@ Status TensorFlowModelParser::Parse(const char *model_path, ge::ComputeGraphPtr 
 
     GELOGI("Begin to parse graph %s", arg.function_name.c_str());
     auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(domi::FrameworkType::TENSORFLOW);
+    GE_ASSERT_NOTNULL(model_parser);
     auto ret = model_parser->ParseAllGraph(arg.proto, arg.graph);
     if (ret != SUCCESS) {
       GELOGE(ret, "Failed to parse graph %s, instance name %s", arg.function_name.c_str(),
@@ -2430,6 +2431,7 @@ Status TensorFlowModelParser::ParseProtoWithSubgraph(const google::protobuf::Mes
 
     GELOGI("Begin to parse graph %s", arg.function_name.c_str());
     auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(domi::FrameworkType::TENSORFLOW);
+    GE_ASSERT_NOTNULL(model_parser);
     auto ret = model_parser->ParseProto(arg.proto, arg.graph);
     if (ret != SUCCESS) {
       GELOGE(ret, "Failed to parse graph %s, instance name %s", arg.function_name.c_str(),
@@ -2563,7 +2565,7 @@ Status TensorFlowModelParser::ParseProtoWithSubgraph(const std::vector<std::stri
     tasks.pop_front();
 
     auto model_parser = domi::ModelParserFactory::Instance()->CreateModelParser(domi::FrameworkType::TENSORFLOW);
-
+    GE_ASSERT_NOTNULL(model_parser);
     Status ret = SUCCESS;
     if (root_parsed) {
       GELOGI("Begin to parse serialized proto of sub graph %s", arg.function_name.c_str());

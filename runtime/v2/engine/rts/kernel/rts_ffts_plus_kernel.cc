@@ -203,7 +203,9 @@ ge::graphStatus BuildSdmaDataLenHolder(const ge::FastNode *node, KernelContext *
   (void)node;
   auto *addr_holder = new (std::nothrow) SdmaDataLenHolder();
   GE_ASSERT_NOTNULL(addr_holder);
-  context->GetOutput(1UL)->SetWithDefaultDeleter(addr_holder);
+  auto chain = context->GetOutput(1UL);
+  GE_ASSERT_NOTNULL(chain);
+  chain->SetWithDefaultDeleter(addr_holder);
   return ge::GRAPH_SUCCESS;
 }
 

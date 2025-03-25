@@ -317,8 +317,10 @@ ge::graphStatus AddPointFromForConflicts(const std::string &name, const std::set
 ge::graphStatus SortAllSubgraphs(const ValueHolderPtr &holder) {
   auto node = holder->GetFastNode();
   for (size_t i = 1U; i < node->GetOpDescBarePtr()->GetSubgraphInstanceNames().size(); ++i) {
-    GE_ASSERT_SUCCESS(ge::FastNodeUtils::GetSubgraphFromNode(node, i)->TopologicalSorting(),
-                      "Failed to topo sort on %zu graph , node %s type %s", i, node->GetNamePtr(), node->GetTypePtr());
+    const auto subgraph = ge::FastNodeUtils::GetSubgraphFromNode(node, i);
+    GE_ASSERT_NOTNULL(subgraph);
+    GE_ASSERT_SUCCESS(subgraph->TopologicalSorting(), "Failed to topo sort on %zu graph , node %s type %s", i,
+                      node->GetNamePtr(), node->GetTypePtr());
   }
   return ge::GRAPH_SUCCESS;
 }
