@@ -44,7 +44,7 @@ target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
         ge_graph_dsl_b
         eager_graph_builder_lib
         ascir_ops_headers
-        aihacb_autofusion
+        aihac_autofusion
         aihac_ir
         graph_base
         graph

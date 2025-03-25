@@ -9,28 +9,27 @@
 
 #########
 file(GLOB_RECURSE SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
-add_library(aihacb_autofusion SHARED
+add_library(aihac_autofusion SHARED
         ${SOURCES}
 )
 
-add_dependencies(aihacb_autofusion metadef_graph_protos_obj ascir_ops_headers)
+add_dependencies(aihac_autofusion metadef_graph_protos_obj ascir_ops_headers)
 
-target_compile_definitions(aihacb_autofusion PRIVATE
+target_compile_definitions(aihac_autofusion PRIVATE
     PROTOBUF_INLINE_NOT_IN_HEADERS=0
     google=ascend_private
 )
 if (ENABLE_OPEN_SRC)
-        target_include_directories(aihacb_autofusion PUBLIC
+        target_include_directories(aihac_autofusion PUBLIC
                ${CMAKE_CURRENT_SOURCE_DIR}
         )
 else ()
-        target_include_directories(aihacb_autofusion PRIVATE
+        target_include_directories(aihac_autofusion PRIVATE
                ${CMAKE_CURRENT_SOURCE_DIR}
         )
 endif ()
 
-
-target_compile_options(aihacb_autofusion PRIVATE
+target_compile_options(aihac_autofusion PRIVATE
         -fvisibility=default
         -O2
         -Werror
@@ -40,7 +39,7 @@ target_compile_options(aihacb_autofusion PRIVATE
 )
 
 if (ENABLE_OPEN_SRC)
-        target_link_libraries(aihacb_autofusion PUBLIC
+        target_link_libraries(aihac_autofusion PUBLIC
                graph
                slog
                graph_base
@@ -56,7 +55,7 @@ if (ENABLE_OPEN_SRC)
                aihac_codegen
         )
 else ()
-        target_link_libraries(aihacb_autofusion PRIVATE
+        target_link_libraries(aihac_autofusion PRIVATE
                graph
                slog
                graph_base

@@ -37,7 +37,7 @@ target_include_directories(autofusion_st PUBLIC
         )
 
 target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
-        aihacb_autofusion
+        aihac_autofusion
         easy_graph_b
         ge_graph_dsl_b
         eager_graph_builder_lib

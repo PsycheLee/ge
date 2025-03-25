@@ -241,16 +241,16 @@ install(TARGETS aihac_codegen
 
 add_subdirectory(autofuse)
 # #########################以下内容是生成一个autofuse的so################################
-install(TARGETS aihacb_autofusion
+install(TARGETS aihac_autofusion
         LIBRARY DESTINATION lib OPTIONAL
         ARCHIVE DESTINATION lib OPTIONAL
         RUNTIME DESTINATION bin OPTIONAL
-        )
+)
 
 if (NOT ENABLE_OPEN_SRC)
     install_package(
         PACKAGE ascgen
-        TARGETS aihac_codegen pyautofuse aihacb_autofusion
+        TARGETS aihac_codegen pyautofuse aihac_autofusion
         DESTINATION ${INSTALL_INCLUDE_DIR}/ascgen
     )
 endif ()
@@ -258,7 +258,7 @@ endif ()
 if (ENABLE_OPEN_SRC)
     set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
 
-    install(TARGETS aihacb_autofusion
+    install(TARGETS aihac_autofusion
         LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
         RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
