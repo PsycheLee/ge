@@ -87,6 +87,9 @@ class LoopOp {
   virtual graphStatus RealizeImpl() {
     GE_WARN_ASSERT(false, "LoopOp %s can not realize", Type().c_str());
   }
+  [[nodiscard]] virtual bool IsReduction() const {
+    return false;
+  }
 
   [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
     return nullptr;
@@ -244,12 +247,20 @@ class StoreOp : public LoopOp {
   std::vector<Expression> dims_;
 };
 
-class StoreReductionOp : public LoopOp {
+class ReductionBaseOp : public LoopOp {
+ public:
+  explicit ReductionBaseOp(LoopOpPtr src) : LoopOp(std::move(src)) {}
+  [[nodiscard]] bool IsReduction() const override {
+    return true;
+  }
+};
+
+class StoreReductionOp : public ReductionBaseOp {
  public:
   enum class DimKind : int32_t { kNorm, kRemove, kReduce, kEnd };
   explicit StoreReductionOp(ReduceType reduce_type, const ge::OutDataAnchorPtr &dst, LoopOpPtr src,
                             std::vector<Expression> src_dims, std::vector<DimKind> reduce_status)
-      : LoopOp(std::move(src)),
+      : ReductionBaseOp(std::move(src)),
         reduce_type_(reduce_type),
         src_dims_(std::move(src_dims)),
         reduce_status_(std::move(reduce_status)),
@@ -371,6 +382,35 @@ class StoreConcatOp : public LoopOp {
   std::vector<Expression> dims_;
 };
 
+class ReduceThenBroadcastOp : public ReductionBaseOp {
+ public:
+  explicit ReduceThenBroadcastOp(ReduceType type, LoopOpPtr input, int64_t dim)
+      : ReductionBaseOp(std::move(input)), reduce_type_(type), reduce_dim_(dim) {}
+  graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex = index;
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return Ops()->ReduceThenBroadcast(ctx.Get(inputs_[0]), reduce_type_, reduce_dim_);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.ReduceThenBroadcast";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << "ops." << ReduceTypeToString(reduce_type_) << "Broadcast(" << var_names[0] << ", dim=" << reduce_dim_ << ")";
+    return ss.str();
+  }
+
+ private:
+  ReduceType reduce_type_;
+  int64_t reduce_dim_;
+};
+
 class ScalarOp : public LoopOp {
  public:
   explicit ScalarOp(std::string face, ge::DataType dtype) : face_(std::move(face)), dtype_(dtype) {}
@@ -425,26 +465,7 @@ class BroadcastOp : public LoopOp {
     return kType;
   }
 
-  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
-    std::stringstream ss;
-    ss << Type() << "(" << var_names[0] << ", \"";
-    std::vector<std::string> src_dims;
-    std::vector<std::string> dst_dims;
-    for (size_t i = 0U; i < broadcast_.size(); i++) {
-      auto kind = broadcast_[i];
-      if (kind == DimKind::kNewAxis) {
-        dst_dims.push_back("d" + std::to_string(i));
-      } else if (kind == DimKind::kBroadcast) {
-        src_dims.emplace_back("1");
-        dst_dims.push_back("d" + std::to_string(i));
-      } else {
-        src_dims.push_back("d" + std::to_string(i));
-        dst_dims.push_back("d" + std::to_string(i));
-      }
-    }
-    ss << StrJoin(src_dims) << "->" << StrJoin(dst_dims) << "\")";
-    return ss.str();
-  }
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override;
 
  private:
   std::vector<DimKind> broadcast_;

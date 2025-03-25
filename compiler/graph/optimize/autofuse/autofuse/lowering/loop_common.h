@@ -183,6 +183,11 @@ inline std::string ReduceTypeToString(ReduceType type) {
   }
 }
 
+inline std::ostream& operator<<(std::ostream& os, ReduceType type) {
+  os << ReduceTypeToString(type);
+  return os;
+}
+
 enum class FuseType : int32_t { kDefault = 0, kPointwise, kReduction, kConcat, kExtern };
 
 // some common functions

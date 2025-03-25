@@ -114,6 +114,27 @@ graphStatus LoopOp::InferLoadIndex(const Index &index, const LoopOp *start, Loop
   return ss.str();
 }
 
+[[nodiscard]] std::string BroadcastOp::ReadableLine(const std::vector<std::string> &var_names) const {
+  std::stringstream ss;
+  ss << Type() << "(" << var_names[0] << ", \"";
+  std::vector<std::string> src_dims;
+  std::vector<std::string> dst_dims;
+  for (size_t i = 0U; i < broadcast_.size(); i++) {
+    auto kind = broadcast_[i];
+    if (kind == DimKind::kNewAxis) {
+      dst_dims.push_back("d" + std::to_string(i));
+    } else if (kind == DimKind::kBroadcast) {
+      src_dims.emplace_back("1");
+      dst_dims.push_back("d" + std::to_string(i));
+    } else {
+      src_dims.push_back("d" + std::to_string(i));
+      dst_dims.push_back("d" + std::to_string(i));
+    }
+  }
+  ss << StrJoin(src_dims) << "->" << StrJoin(dst_dims) << "\")";
+  return ss.str();
+}
+
 CseVar LoadOp::Compute(const LoopCtx &ctx) const {
   const auto god_spec_iter = ctx.load_2_god_desc.find(this);
   if (god_spec_iter != ctx.load_2_god_desc.end()) {

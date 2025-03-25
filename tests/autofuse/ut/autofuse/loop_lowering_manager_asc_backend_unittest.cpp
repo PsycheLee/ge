@@ -97,6 +97,17 @@ REGISTER_LOWERING(SquaredDifferenceStub) {
   return GRAPH_SUCCESS;
 }
 
+REGISTER_LOWERING(SoftmaxStub) {
+  auto box = loop::Load(node->GetInDataAnchor(0));
+  auto max = loop::ReduceThenBroadcast(loop::ReduceType::kMax, box, -1);
+  auto sub = loop::Sub(box, max);
+  auto exp = loop::Exp(sub);
+  auto sum = loop::ReduceThenBroadcast(loop::ReduceType::kSum, exp, -1);
+  auto div = loop::Div(exp, sum);
+  loop::Store(node->GetOutDataAnchor(0), div);
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_LOWERING(LogAddExpStub) {
   auto box0 = loop::Load(node->GetInDataAnchor(0));
   auto box1 = loop::Load(node->GetInDataAnchor(1));
@@ -829,6 +840,54 @@ tmp4.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, 5], strides = [(5 * s1), 5, 1]}
 tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringSoftmaxLikeExample) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1"});
+    auto softmax = es::SoftmaxV2(data, {-1});
+    softmax.SetSymbolShape({"s0", "s1"});
+    auto abs = es::Abs(softmax);
+    abs.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto softmax = cg->FindNode("SoftmaxV2_0");
+  softmax->GetOpDesc()->SetType("SoftmaxStub");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(softmax->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  auto fused_softmax = cg->FindNode(loop::BufferName(softmax->GetOutDataAnchor(0)) + "_asc");
+  ASSERT_NE(fused_softmax, nullptr);
+  auto fuse_attr = fused_softmax->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fuse_attr, nullptr);
+  EXPECT_EQ(fuse_attr->GetFuseType(), loop::FuseType::kReduction);
+  EXPECT_EQ(ReadableAscGraph(*fuse_attr->GetAscGraph()),
+          R"(AscGraph(SoftmaxV2_0_out0_graph, axis=[0:s0, 1:s1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp2 = ascir.Max(Max_0, [tmp1])
+tmp2.attr = {axis = [0, 1], repeats = [s0, 1], strides = [1, 0]}
+tmp3 = ascir.Broadcast(Broadcast_0, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp4 = ascir.Sub(Sub_0, [tmp1, tmp3])
+tmp5 = ascir.Exp(Exp_0, [tmp4])
+tmp6 = ascir.Sum(Sum_0, [tmp5])
+tmp6.attr = {axis = [0, 1], repeats = [s0, 1], strides = [1, 0]}
+tmp7 = ascir.Broadcast(Broadcast_1, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp8 = ascir.Div(Div_0, [tmp5, tmp7])
+tmp9 = ascir.Store(Store_0, [tmp8])
+tmp9.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp10 = ascir.Output(Output_0, [tmp9])
 )");
 }
 

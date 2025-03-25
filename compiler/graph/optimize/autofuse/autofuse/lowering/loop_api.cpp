@@ -15,6 +15,7 @@
 #include "common/checker.h"
 #include "graph/node.h"
 #include "graph/symbolic.h"
+#include "utils/auto_fuse_config.h"
 #include "asc_overrides.h"
 #include "kernel_box.h"
 #include "loop_common.h"
@@ -60,7 +61,18 @@ KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
 namespace {
 KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) {
   const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
-  return lowered->Set(dst, std::make_shared<KernelBoxMeta>(result));
+  auto meta = std::make_shared<KernelBoxMeta>(result);
+  if (meta->type == FuseType::kReduction && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_reduce) {
+    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_REDUCE=1",
+           result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  if (meta->type == FuseType::kConcat && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_concat) {
+    GELOGI("Drop lower result %s of %s as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_CONCAT=1",
+           result.Readable().c_str(), BufferName(dst).c_str());
+    meta->type = FuseType::kExtern;
+  }
+  return lowered->Set(dst, meta);
 }
 }  // namespace
 
@@ -226,6 +238,11 @@ LoopVar LoadSeed(const std::string &name, const LoopVar &offset) {
   };
   std::vector<LoopOpPtr> inputs = {offset.Op()};
   return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LoadSeed", std::move(readable)));
+}
+
+LoopVar ReduceThenBroadcast(ReduceType type, const LoopVar &op, int64_t dim) {
+  GE_WARN_ASSERT(op.IsValid());
+  return LoopVar(std::make_shared<ReduceThenBroadcastOp>(type, op.Op(), dim));
 }
 
 LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type) {

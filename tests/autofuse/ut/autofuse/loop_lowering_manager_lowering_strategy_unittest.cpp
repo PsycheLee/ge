@@ -55,8 +55,9 @@ REGISTER_LOWERING(ZeroLikeStub) {
 
   auto zero = loop::Scalar("0", dtype);
   (void)loop::Store(node->GetOutDataAnchor(0),
-                    loop::Broadcast(zero, std::vector(node->GetOpDesc()->GetOutputDesc(0).GetShape().GetDimNum(),
-                                                      loop::BroadcastOp::DimKind::kNormal)));
+                    loop::Broadcast(zero, std::vector<loop::BroadcastOp::DimKind>(
+                                              node->GetOpDesc()->GetOutputDesc(0).GetShape().GetDimNum(),
+                                              loop::BroadcastOp::DimKind::kNormal)));
   return GRAPH_SUCCESS;
 }
 
@@ -267,6 +268,57 @@ TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReduction) {
   auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_TRUE(kernel.IsRealized());
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipReductionAsDisabled) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    auto abs = es::Abs(reduce);
+    abs.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().experimental_lowering_reduce;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = origin; });
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_reduce = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
+TEST_F(LoopGraphLoweringStrategyUT, SkipConcatAsDisabled) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"2", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"3", "s1", "s2"});
+    auto concat = es::ConcatD({data0, data1}, 0);
+    concat.SetSymbolShape({"5", "s1", "s2"});
+    es_graph_->SetOutput(concat, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto concat = cg->FindNode("ConcatD_0");
+  ASSERT_NE(concat, nullptr);
+
+  auto origin = AutoFuseConfig::LoweringConfig().experimental_lowering_concat;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = origin; });
+  AutoFuseConfig::MutableLoweringConfig().experimental_lowering_concat = false;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(concat->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, SkippedFuseToAscBackendAsTooFewAscIrNodes) {

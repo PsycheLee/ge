@@ -453,9 +453,6 @@ graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<co
 }
 
 graphStatus LowerConcat(const NodePtr &node) {
-  GE_WARN_ASSERT(AutoFuseConfig::LoweringConfig().experimental_lowering_concat,
-                 "Skip lowering %s(%s) as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_CONCAT=1",
-                 node->GetTypePtr(), node->GetNamePtr());
   int64_t concat_dim = 0;
   int64_t concat_dim_tensor_index = -1L;
   if (!AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim)) {
@@ -911,9 +908,6 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
 }
 
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
-  GE_WARN_ASSERT(AutoFuseConfig::LoweringConfig().experimental_lowering_reduce,
-                 "Skip lowering %s(%s) as disabled, you can enable it by setting EXPERIMENTAL_LOWERING_REDUCE=1",
-                 node->GetTypePtr(), node->GetNamePtr());
   std::vector<int64_t> reduce_axes;
   GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
   GE_WARN_ASSERT(reduce_axes.size() == 1U, "Only support reduce sum with one axis now");

@@ -119,6 +119,7 @@ LoopVar Permute(const LoopVar &op, std::vector<size_t> order);
 LoopVar Squeeze(const LoopVar &op, int64_t dim);
 LoopVar Unsqueeze(const LoopVar &op, int64_t dim);
 LoopVar LoadSeed(const std::string &name, const LoopVar &offset);
+LoopVar ReduceThenBroadcast(ReduceType type, const LoopVar &op, int64_t dim);
 LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type);
 
 MAKE_POINTWISE_INST1(Abs);

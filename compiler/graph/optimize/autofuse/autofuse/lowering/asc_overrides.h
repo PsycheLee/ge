@@ -201,19 +201,8 @@ class AscOverrides final : public OpOverrides {
     static_cast<void>(offset);
     GE_WARN_ASSERT(loop_desc.repeats.size() == asc_axis_.size());
     GE_WARN_ASSERT(loop_desc.strides.size() == asc_axis_.size());
-    AscVar reduce_op(nullptr);
-    if (reduce_type == ReduceType::kSum) {
-      reduce_op = MakeAscVar<ascir_op::Sum>(src);
-    } else if (reduce_type == ReduceType::kMax) {
-      reduce_op = MakeAscVar<ascir_op::Max>(src);
-    } else if (reduce_type == ReduceType::kMean) {
-      reduce_op = MakeAscVar<ascir_op::Mean>(src);
-    } else if (reduce_type == ReduceType::kMin) {
-      reduce_op = MakeAscVar<ascir_op::Min>(src);
-    } else {
-      // todo: 需要lowering补齐其他类型的ReduceType支持，当前只支持Sum
-      GE_WARN_ASSERT(false, "Unsupported reduce type %d", reduce_type);
-    }
+    AscVar reduce_op = MakeReduceVar(src, reduce_type);
+    GE_WARN_ASSERT(reduce_op.IsValid());
 
     reduce_op.SetTensorLoop(asc_axis_, loop_desc.repeats, loop_desc.strides);
     return CseVar(AddOutput(buffer, reduce_op, loop_desc.repeats, loop_desc.strides).Shared());
@@ -240,6 +229,26 @@ class AscOverrides final : public OpOverrides {
     auto ir_attr = op.Src()->attr.ir_attr.get();
     static_cast<ascir_op::Scalar::AscScalarIrAttrDef *>(ir_attr)->SetValue(face);
     return MakeCse(cse_key, op);
+  }
+
+  CseVar ReduceThenBroadcast(const CseVar &src, ReduceType reduce_type, int64_t reduce_dim) override {
+    const auto cse_key = CseKey<ascir_op::Scalar>(src, reduce_type, reduce_dim);
+    auto cached = LookUp(cse_key);
+    if (cached.IsValid()) {
+      return cached;
+    }
+    AscVar reduce_op = MakeReduceVar(src, reduce_type);
+    GE_WARN_ASSERT(reduce_op.IsValid());
+
+    auto repeats = asc_axis_repeats_;
+    reduce_dim = reduce_dim < 0 ? reduce_dim + static_cast<int64_t>(repeats.size()) : reduce_dim;
+    GE_WARN_ASSERT(reduce_dim >= 0 && static_cast<size_t>(reduce_dim) < repeats.size());
+    repeats[reduce_dim] = Symbol(1);
+    reduce_op.SetTensorLoop(asc_axis_, repeats, ContiguousStrides(repeats));
+
+    auto broadcast = MakeAscVar<ascir_op::Broadcast>(reduce_op);
+    broadcast.SetTensorLoop(asc_axis_, asc_axis_repeats_, ContiguousStrides(asc_axis_repeats_));
+    return MakeCse(cse_key, broadcast);
   }
 
   CseVar LoadSeed(const std::string &name, const CseVar &x) override {
@@ -967,6 +976,22 @@ class AscOverrides final : public OpOverrides {
 
   std::string NextName(const std::string &op_type) {
     return graph_->GetName() + "/" + op_type + "_" + std::to_string(typed_op_nums_[op_type]++);
+  }
+
+  AscVar MakeReduceVar(const CseVar &src, ReduceType reduce_type) {
+    if (reduce_type == ReduceType::kSum) {
+      return MakeAscVar<ascir_op::Sum>(src);
+    }
+    if (reduce_type == ReduceType::kMax) {
+      return MakeAscVar<ascir_op::Max>(src);
+    }
+    if (reduce_type == ReduceType::kMean) {
+      return MakeAscVar<ascir_op::Mean>(src);
+    }
+    if (reduce_type == ReduceType::kMin) {
+      return MakeAscVar<ascir_op::Min>(src);
+    }
+    GE_WARN_ASSERT(false, "Unsupported reduce type %d", reduce_type);
   }
 
   int64_t NextOrder() {

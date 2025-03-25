@@ -50,6 +50,12 @@ struct KernelBoxMeta {
         type = FuseType::kConcat;
       } else {
         type = FuseType::kPointwise;
+        LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
+          if (op != nullptr && op->IsReduction()) {
+            type = FuseType::kReduction;
+          }
+          return GRAPH_SUCCESS;
+        });
       }
     }
   }
@@ -97,7 +103,11 @@ struct KernelBoxMeta {
 class KernelBox {
  public:
   explicit KernelBox(const ge::OutDataAnchorPtr &target, std::shared_ptr<KernelBoxMeta> meta)
-      : target_(target.get()), meta_(std::move(meta)) {}
+      : target_(target.get()), meta_(std::move(meta)) {
+    if (IsReduction()) {
+      Realize();
+    }
+  }
   std::string Name() const {
     if (target_ == nullptr) {
       return "Invalid";
