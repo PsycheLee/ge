@@ -24,11 +24,6 @@
 #include "ascgen_log.h"
 
 namespace optimize::autoschedule {
-constexpr int32_t kQueueSize = 4;
-constexpr int32_t kDefaultGid = 0;
-constexpr int32_t kBeforeBrcGid = 1;
-constexpr int32_t kAfterReduceGid = 2;
-constexpr int32_t kDefaultGroup = -1;
 constexpr int32_t kDefaultAxisId = -1;
 
 enum class SchedulePattern : char {
@@ -62,7 +57,6 @@ class Scheduler {
                      const std::vector<ascir::AxisId> &vectorized_axes,
                      const std::vector<size_t> &vectorized_axes_order);
   void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
-  void NodeNumber();
 
  private:
   void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type);
@@ -95,17 +89,10 @@ class Scheduler {
   inline bool HasRGroup() {
     return tiling_case_.ub_tiling_id_r != kDefaultAxisId;
   }
-
- private:
-  struct MemReuseAttr {
-    int64_t group_id = -1;
-    int64_t depends;
-  };
   ascir::ImplGraph &graph_;
   const AxisGroup &axes_group_;
   TilingCase tiling_case_;
   bool is_reuse_input_ = false;
-  std::map<ge::AscTensorAttr *, MemReuseAttr> tensor_attr_to_sch_attr_;
 };
 
 class AutoSchedule {

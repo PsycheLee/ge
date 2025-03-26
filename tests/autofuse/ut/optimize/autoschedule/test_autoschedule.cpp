@@ -1,3 +1,13 @@
+/* Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+* This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+
 #include <ascend_ir.h>
 #include <ascir_ops.h>
 #include <ascir_utils.h>
@@ -373,8 +383,6 @@ namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
   virtual void SetUp() {
-    setenv("ASCGEN_LOG_ENABLE", "1", 1);
-    setenv("DUMP_GE_GRAPH", "1", 1);
   }
 };
 TEST(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
@@ -643,99 +651,6 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_elementwise_fusion) {
   auto dump_except_graph = utils::DebugStr(except_graph);
 
   EXPECT_EQ(dump_graph, dump_except_graph);
-}
-
-TEST(AutoSchedulerUT, Autoschedule_number_of_node) {
-  ge::AscGraph graph("LoadAbsStore");
-  ge::ascir_op::Data x("x", graph);
-  x.attr.api.compute_type = ComputeType::kComputeInvalid;
-  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  ge::ascir_op::Load load("load");
-  load.x = x.y;
-  load.attr.api.compute_type = ComputeType::kComputeLoad;
-
-  ge::ascir_op::Abs abs0("abs0");
-  abs0.x = load.y;
-  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  ge::ascir_op::Abs abs1("abs1");
-  abs1.x = abs0.y;
-  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  ge::ascir_op::Abs abs2("abs2");
-  abs2.x = abs1.y;
-  abs2.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  ge::ascir_op::Abs abs3("abs3");
-  abs3.x = abs2.y;
-  abs3.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  ge::ascir_op::Store store("store");
-  store.x = abs3.y;
-  store.attr.api.compute_type = ComputeType::kComputeStore;
-
-  ge::ascir_op::Output y("y");
-  y.x = store.y;
-  y.attr.api.compute_type = ComputeType::kComputeInvalid;
-  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  AxisGroup axes_group;
-  TilingCase tiling_case;
-  Scheduler autoSchedule(graph, axes_group, tiling_case);
-  autoSchedule.NodeNumber();
-
-  auto load_result = graph.FindNode(load.GetName().c_str());  // vec in
-  EXPECT_EQ(load_result->outputs[0].attr.opt.reuse_id, 0);
-  auto abs0_result = graph.FindNode(abs0.GetName().c_str());  // vec calc
-  EXPECT_EQ(abs0_result->outputs[0].attr.opt.reuse_id, 1);
-  auto abs1_result = graph.FindNode(abs1.GetName().c_str());  // vec calc
-  EXPECT_EQ(abs1_result->outputs[0].attr.opt.reuse_id, 2);
-  auto abs2_result = graph.FindNode(abs2.GetName().c_str());  // vec calc
-  EXPECT_EQ(abs2_result->outputs[0].attr.opt.reuse_id, 1);
-  auto abs3_result = graph.FindNode(abs3.GetName().c_str());  // vecout
-  EXPECT_EQ(abs3_result->outputs[0].attr.opt.reuse_id, 3);
-}
-
-TEST(AutoSchedulerUT, Autoschedule_number_of_node_no_reuse_input) {
-  ge::AscGraph graph("LoadAbsStore");
-  ge::ascir_op::Data x("x", graph);
-  x.attr.api.compute_type = ComputeType::kComputeInvalid;
-  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  ge::ascir_op::Load load("load");
-  load.x = x.y;
-  load.attr.api.compute_type = ComputeType::kComputeLoad;
-
-  ge::ascir_op::Abs abs0("abs0");
-  abs0.x = load.y;
-  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  ge::ascir_op::Abs abs1("abs1");
-  abs1.x = abs0.y;
-  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  ge::ascir_op::Store store("store");
-  store.x = abs1.y;
-  store.attr.api.compute_type = ComputeType::kComputeStore;
-
-  ge::ascir_op::Output y("y");
-  y.x = store.y;
-  y.attr.api.compute_type = ComputeType::kComputeInvalid;
-  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
-
-  AxisGroup axes_group;
-  TilingCase tiling_case;
-  Scheduler autoSchedule(graph, axes_group, tiling_case);
-  autoSchedule.is_reuse_input_ = false;
-  autoSchedule.NodeNumber();
-
-  auto load_result = graph.FindNode(load.GetName().c_str());
-  EXPECT_EQ(load_result->outputs[0].attr.opt.reuse_id, 0);
-  auto abs0_result = graph.FindNode(abs0.GetName().c_str());
-  EXPECT_EQ(abs0_result->outputs[0].attr.opt.reuse_id, 1);
-  auto abs1_result = graph.FindNode(abs1.GetName().c_str());
-  EXPECT_EQ(abs1_result->outputs[0].attr.opt.reuse_id, 2);  // vecout should not reuse vecin
 }
 
 TEST(AutoSchedulerUT, ConcatGraph_scheduler) {

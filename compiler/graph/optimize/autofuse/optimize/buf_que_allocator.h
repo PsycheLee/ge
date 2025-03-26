@@ -19,24 +19,31 @@
 
 #include "ascir.h"
 #include "schedule_result.h"
+#include "ascgen_log.h"
 
 namespace optimize {
+struct MemReuseAttr {
+  int64_t group_id{-1};
+  int64_t depends{std::numeric_limits<int64_t>::max()};
+};
 class BufQueAllocator {
  public:
-  int32_t AllocBufQue(::ascir::ScheduleResult &schedule_result);
+  Status AllocBufQue(::ascir::ScheduleResult &schedule_result);
 
  private:
-  int32_t AllocateForIoNodes(::ascir::ScheduleResult &schedule_result);
-  int32_t AllocateForIoNodes(::ascir::ImplGraph &impl_graph);
-  int32_t DoAllocate(ascir::ImplGraph &impl_graph) const;
+  Status AllocateForIoNodes(::ascir::ScheduleResult &schedule_result);
+  Status AllocateForIoNodes(::ascir::ImplGraph &impl_graph);
+  Status DoAllocate(ascir::ImplGraph &impl_graph) const;
   static void SetGlobalMemInfo(ge::AscTensor &tensor, int64_t tensor_id);
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
+  void NodeNumber(ge::AscGraph &graph);
+  void AssignReuseId(ge::AscGraph &graph, std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr);
 
   int64_t prev_tensor_id_ = 0;
   int64_t workspace_tensor_id_ = -1L;
   std::map<std::string, std::map<int64_t, int64_t>> node_type_to_index_to_tensor_id_;
   std::map<std::string, std::map<int64_t, ::ascir::NodeView>> node_type_to_index_to_node_;
 };
-}  // optimize
+}  // namespace optimize
 
 #endif  // ASCGEN_DEV_SRC_OPTIMIZE_BUF_QUE_ALLOCATOR_H_
