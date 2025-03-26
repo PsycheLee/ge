@@ -106,7 +106,30 @@ void GenLogDefine(ge::CodePrinter &print) {
   print.AddLine(err_log_define);
   print.AddLine(event_log_define);
 }
+
+std::string GenInputParamsPrint(const ArgsManager &args_manager,
+                                const std::string &group_prefix,
+                                const int32_t log_level) {
+  std::string set_code;
+  std::string param;
+  for (const auto &arg : args_manager.GetInputVars()) {
+    set_code.append(" ").append(Str(arg)).append(" = %u.");
+    param.append(", tiling_data.get_").append(Str(arg)).append("()");
+  }
+  std::string output("    OP_LOG");
+  std::string log_level_str = (log_level == DLOG_ERROR) ? "E" : "I";
+  return output.append(log_level_str)
+      .append("(OP_NAME, \"[PROF]Set input params for tiling case ")
+      .append(std::to_string(args_manager.GetTilingCaseId()))
+      .append(" of ")
+      .append(group_prefix)
+      .append(". ")
+      .append(set_code)
+      .append("\"")
+      .append(param)
+      .append(");");
 }
+}  // namespace
 inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
     std::set<std::string> &tiling_data_vars,
     std::map<std::string, std::string> &type_name_to_definition) {
@@ -722,23 +745,15 @@ Status TilingCodeGenImpl::GenHardwareSummary(const ModelInfo &model_info) {
 Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  std::string set_code;
-  std::string param;
-  Expr min_expr;
-  Expr max_expr;
-  for (const auto &arg : args_manager.GetInputVars()) {
-    set_code += " " + Str(arg) + " = %u.";
-    param += ", tiling_data.get_" + Str(arg) + "()";
-  }
-  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Set input params." + set_code + "\"" + param + ");");
+  tiling_func_.AddLine(GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), DLOG_INFO));
   for (const auto &arg : args_manager.GetSearchableVars()) {
-    min_expr = args_manager.GetMinValue(arg);
-    max_expr = args_manager.GetMaxValue(arg);
+    Expr min_expr = args_manager.GetMinValue(arg);
+    Expr max_expr = args_manager.GetMaxValue(arg);
     if (min_expr.IsConstExpr() && max_expr.IsConstExpr()) {
       if (max_expr.GetExprType() == ge::ExprType::kExprConstantRation) {
-        GE_ASSERT_TRUE(IsUpperBoundValid<double>(min_expr, max_expr));
+        GE_ASSERT_SUCCESS(IsUpperBoundValid<double>(min_expr, max_expr));
       } else {
-        GE_ASSERT_TRUE(IsUpperBoundValid<uint32_t>(min_expr, max_expr));
+        GE_ASSERT_SUCCESS(IsUpperBoundValid<uint32_t>(min_expr, max_expr));
       }
       GELOGD("Check upper bound %s and lower bound %s for %s", min_expr.Str().get(), max_expr.Str().get(),
              arg.Str().get());
@@ -1407,6 +1422,12 @@ Status TilingCodeGenImpl::GenGetTilingKey() {
   tiling_func_.AddLine("  uint32_t corenum = tiling_data.get_" + core_num + "();");
   GE_ASSERT_SUCCESS(GenGetTilingbyCaseId(), "Gen GetTilingbyCaseId failed.");
   tiling_func_.AddLine("  if (!ret) {");
+  for (const auto &model_info : tiling_model_info_) {
+    ArgsManager args_manager(model_info);
+    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    tiling_func_.AddLine(
+        GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), DLOG_ERROR));
+  }
   GE_ASSERT_SUCCESS(GenOpLog("    ", "Failed to execute tiling func."));
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("  return ret;");
