@@ -14,6 +14,7 @@
 #include "eager_style_graph_builder/esb_graph.h"
 #include "eager_style_graph_builder/all_ops.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "compiler/graph/passes/feature/auto_fuse_pass.h"
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
 #include "graph/utils/tensor_adapter.h"
@@ -21,11 +22,21 @@
 #include "common/topo_checker.h"
 #include "utils/autofuse_utils.h"
 #include "ge_graph_dsl/graph_dsl.h"
+#include "ge_common/ge_api_types.h"
+#include "graph/compute_graph.h"
+#include "common/plugin/ge_util.h"
+#include "graph/ge_context.h"
+#include "graph/ge_local_context.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/op_desc_utils.h"
+#include "graph/utils/op_desc_utils_ex.h"
+#include "common/omg_util.h"
+#include "mmpa/mmpa_api.h"
+#include "graph/node.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "register/op_impl_register_v2_impl.h"
-#include "autofuser.h"
 #include "operator_reg.h"
 
 namespace ge {
@@ -126,10 +137,9 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest1) {
   ge_tensor2.MutableTensorDesc().MutableShape() = shape2;
   SymbolicShapeInference::Symbolize(compute_graph, {ge_tensor1, ge_tensor2});
 
-  SymbolicShapeInference symbolic_shape_inference;
-  ASSERT_EQ(symbolic_shape_inference.Infer(compute_graph), SUCCESS);
-  Autofuser autofuser;
-  ASSERT_EQ(autofuser.Fuse(compute_graph), SUCCESS);
+  AutoFusePass pass;
+  EXPECT_EQ(pass.Run(compute_graph), ge::SUCCESS);
+
   GuardCodegen codegen;
   ASSERT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), SUCCESS);
   // 检查生成的代码
