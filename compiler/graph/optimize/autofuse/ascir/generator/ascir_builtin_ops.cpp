@@ -143,6 +143,9 @@ REG_ASC_IR(Where).Input("x1", "T").Input("x2", "T").Input("x3", "T").Output("y",
 REG_ASC_IR(ZerosLike).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
+REG_ASC_IR(Ub2ub).Input("x", "T").Output("y", "T")
+.DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
+
 // gtc 用的暂时保留
 REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
 
