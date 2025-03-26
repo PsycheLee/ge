@@ -1425,8 +1425,9 @@ Status TilingCodeGenImpl::GenGetTilingKey() {
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+    int32_t log_level = is_uniq_group_ ? DLOG_ERROR : DLOG_INFO;
     tiling_func_.AddLine(
-        GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), DLOG_ERROR));
+        GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), log_level));
   }
   GE_ASSERT_SUCCESS(GenOpLog("    ", "Failed to execute tiling func."));
   tiling_func_.AddLine("  }");
