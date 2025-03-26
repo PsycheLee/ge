@@ -130,6 +130,7 @@ TEST(HostCpuOpsKernelBuilder, GenerateTask_SUCCESS)
     vector<domi::TaskDef> tasks;
     ASSERT_EQ(hostCpuKernelBuilder.CalcOpRunningParam(*node2), SUCCESS);
     ASSERT_EQ(hostCpuKernelBuilder.GenerateTask(*node2, context, tasks), SUCCESS);
+    ASSERT_EQ(hostCpuKernelBuilder.UpdateTask(*node2, tasks), SUCCESS);
     DestroyContext(context);
 
     OpDescPtr op2DescPtr = make_shared<OpDesc>("RandomChoiceWithMask", "RandomChoiceWithMask");

@@ -162,14 +162,14 @@ class TfKernelBuilder : public KernelBuilder {
       ::aicpu::FWKAdapter::TensorDataInfo *tensor_data_info,
       const std::vector<int64_t> &tensor_shape, bool is_ref = false,
       bool skip_dim_check = false) const;
-  /**
-   * Task's callback, in the Gen model, client register the callback in the runtime,
-   * after launch kernel, runtime will feedback the taskinfo to client
-   * @param model runtime's model
-   * @param task_info runtime's task info
-   * @return whether handle successfully
-   */
-  static rtError_t GetTaskInfoCallback(rtModel_t model, rtTaskInfo_t *task_info);
+
+  ge::Status ConstructTfKernel(const ge::Node &node, const ge::RunContext &run_context,
+                               FWKAdapter::FWKOperateParam *str_tf_kernel) const;
+
+  ge::Status ConstructExtendInfoAndTaskdef(const ge::Node &node,
+                                           const ge::RunContext &run_context,
+                                           FWKAdapter::FWKOperateParam *str_tf_kernel) const;
+  ge::Status UpdateTask(const ge::Node &node, std::vector<domi::TaskDef> &tasks) override;
 
   /**
    * Build the struct StrFWKKernel and set the real value, then launch the task

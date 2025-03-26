@@ -191,6 +191,19 @@ aicpu::State TfKernelBuilder::SetTensorDataInfo(const ge::GeTensorDesc &ge_tenso
   return aicpu::State(ge::SUCCESS);
 }
 
+ge::Status TfKernelBuilder::UpdateTask(const ge::Node &node, std::vector<domi::TaskDef> &tasks) {
+  std::shared_ptr<ge::OpDesc> op_desc_ptr = node.GetOpDesc();
+  AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, ErrorCode::INPUT_PARAM_NULL)
+
+  for (size_t index = 0; index < tasks.size(); index++) {
+    tasks[index].set_stream_id(static_cast<uint32_t>(op_desc_ptr->GetStreamId()));
+  }
+
+  AICPUE_LOGI("TFKernel's op[%s], op type[%s] run UpdateTask, stream_id=%ld, task def size:%zu.",
+    node.GetName().c_str(), node.GetType().c_str(), op_desc_ptr->GetStreamId(), tasks.size());
+  return ge::SUCCESS;
+}
+
 ge::Status TfKernelBuilder::GenerateTask(const ge::Node &node, const ge::RunContext &run_context,
                                          std::vector<domi::TaskDef> &tasks) {
   AICPUE_LOGI("TFKernel's op[%s], op type[%s] run GenerateTask. ", node.GetName().c_str(), node.GetType().c_str());
@@ -203,15 +216,9 @@ ge::Status TfKernelBuilder::GenerateTask(const ge::Node &node, const ge::RunCont
     return GenerateFftsPlusTask(node, run_context);
   }
   AICPU_CHECK_NOTNULL_ERRCODE(run_context.model, ErrorCode::INPUT_PARAM_NULL)
-  AICPU_CHECK_NOTNULL_ERRCODE(run_context.stream, ErrorCode::INPUT_PARAM_NULL)
   std::lock_guard<std::mutex> lock(mutex_);
   g_op_index = op_desc_ptr->GetId();
 
-  // rtTaskGenCallback callback.
-  rtError_t rt_ret = rtSetTaskGenCallback(GetTaskInfoCallback);
-  AICPU_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-      AICPUE_LOG_RUN_INFO(
-          "Call rtSetTaskGenCallback function failed, ret[0x%X]", rt_ret))
   AICPU_CHECK_RES_WITH_LOG(BuildAndLaunchKernel(node, run_context),
       "Call TfKernelBuilder::BuildAndLaunchKernel function failed, op[%s].",
       node.GetName().c_str())
@@ -495,53 +502,11 @@ ge::Status TfKernelBuilder::BuildAicpuFftsPlusKernel(const ge::Node &node,
   return ge::SUCCESS;
 }
 
-rtError_t TfKernelBuilder::GetTaskInfoCallback(rtModel_t model, rtTaskInfo_t *task_info) {
-  (void)model;
-  AICPUE_LOGI("Invoke the runtime successfully, begin to get the task_info in the callback.");
-  // Verify the task info
-  if (task_info == nullptr) {
-    AICPU_REPORT_INNER_ERROR("The task_info from AICPU is null.");
-    return ACL_ERROR_RT_PARAM_INVALID;
-  }
-
-  if (task_info->type != RT_MODEL_TASK_KERNEL_EX) {
-    AICPU_REPORT_INNER_ERROR("The task type[%u] is not RT_MODEL_TASK_KERNEL_EX[%d].",
-        task_info->type, RT_MODEL_TASK_KERNEL_EX);
-    return ACL_ERROR_RT_PARAM_INVALID;
-  }
-  // Convert the task_info to g_task_def
-  g_task_def.set_stream_id(task_info->streamID);
-  g_task_def.set_type(task_info->type);
-  domi::KernelExDef *kernel_def_ex = g_task_def.mutable_kernel_ex();
-  AICPU_CHECK_NOTNULL(kernel_def_ex);
-  kernel_def_ex->set_args(reinterpret_cast<void *>(g_str_fwkop_kernel_ptr.get()), task_info->u.kernelTaskEx.argsSize);
-  kernel_def_ex->set_args_size(task_info->u.kernelTaskEx.argsSize);
-  kernel_def_ex->set_task_info(g_task_info);
-  kernel_def_ex->set_task_info_size(g_task_info.size());
-  kernel_def_ex->set_op_index(g_op_index);
-  kernel_def_ex->set_flags(task_info->u.kernelTaskEx.flags);
-
-  g_task_info.clear();
-  return RT_ERROR_NONE;
-}
-
-/**
- * blocks of memory are needed:
- *  1.STR_FWK_OP_KERNEL, in this struct, the other's pointer is defined;
- *  2.InputOuputBuf, defined by protobuf, inside this struct, input and output buffer's pointer are defined;
- *  3.NodeDefBuf, defined by protobuf, definition is from tensorflow, data is from GE's graph;
- *  4.FuncDef, defined by protobuf, for the fused graph.
- */
-ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge::RunContext &run_context) const {
+ge::Status TfKernelBuilder::ConstructTfKernel(const ge::Node &node, const ge::RunContext &run_context,
+  FWKAdapter::FWKOperateParam *str_tf_kernel) const {
   ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
   AICPU_CHECK_NOTNULL(op_desc_ptr)
-  // Step1 : define the task api struct.
-  AICPU_MAKE_SHARED(g_str_fwkop_kernel_ptr = std::make_shared<STR_FWK_OP_KERNEL>(),
-      AICPU_REPORT_INNER_ERROR("Create STR_FWK_OP_KERNEL object failed, op[%s]", node.GetName().c_str());
-      return ErrorCode::MEMORY_ALLOC_FAILED)
-  // Type 0 represent tensorflow
-  g_str_fwkop_kernel_ptr->fwkKernelType = FMK_KERNEL_TYPE_TF;
-  FWKAdapter::FWKOperateParam *str_tf_kernel = &(g_str_fwkop_kernel_ptr->fwkKernelBase.fwk_kernel);
+
   str_tf_kernel->opType = FWKAdapter::FWK_ADPT_KERNEL_RUN;
   str_tf_kernel->sessionID = run_context.sessionId;
   str_tf_kernel->stepIDAddr = 0;
@@ -557,15 +522,13 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
   // Serialize the kernel_run_param
   str_tf_kernel->inputOutputLen = static_cast<int64_t>(kernel_run_param.ByteSizeLong());
   str_tf_kernel->inputOutputBuf = 0;
-  AICPUE_LOGI("The kernel_run_param_size size is [%lu], op type[%s]", str_tf_kernel->inputOutputLen,
-              node.GetType().c_str());
+  AICPUE_LOGI("The param_size size [%lu], op type[%s]", str_tf_kernel->inputOutputLen, node.GetType().c_str());
   ge::Buffer kernel_run_param_buffer(kernel_run_param.ByteSizeLong());
   auto state = SerializeKernelRunParamToBuffer(kernel_run_param, node.GetName(), kernel_run_param_buffer);
   if (state != ge::SUCCESS) {
     return state;
   }
-  g_task_info.append(reinterpret_cast<const char *>(kernel_run_param_buffer.GetData()),
-                     kernel_run_param_buffer.GetSize());
+  g_task_info.append(reinterpret_cast<const char *>(kernel_run_param_buffer.GetData()), kernel_run_param_buffer.GetSize());
 
   // Step3~4 : build the tf's node_def and funcDef
   ge::Buffer node_def_bytes;
@@ -579,9 +542,7 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
   str_tf_kernel->nodeDefLen = node_def_size;
   str_tf_kernel->nodeDefBuf = str_tf_kernel->inputOutputBuf + str_tf_kernel->inputOutputLen;
   if (node_def_bytes.GetData() == nullptr) {
-    AICPU_REPORT_INNER_ERROR(
-        "Append node def to g_task_info failed data, node def is null, op[%s].",
-        node.GetName().c_str());
+    AICPU_REPORT_INNER_ERROR("Append node def to g_task_info failed op[%s].", node.GetName().c_str());
     return INPUT_PARAM_NULL;
   }
   g_task_info.append(reinterpret_cast<const char *>(node_def_bytes.GetData()), node_def_size);
@@ -592,33 +553,23 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
     str_tf_kernel->funDefLibBuf = str_tf_kernel->nodeDefBuf + str_tf_kernel->nodeDefLen;
     const char *func_def_lib_data = reinterpret_cast<const char *>(func_def_lib_bytes.GetData());
     if (func_def_lib_data == nullptr) {
-      AICPU_REPORT_INNER_ERROR("Append function def to g_task_info failed data,"
-          " function def is null, op[%s].", node.GetName().c_str());
+      AICPU_REPORT_INNER_ERROR("Append function def to g_task_info failed op[%s],", node.GetName().c_str());
       return INPUT_PARAM_NULL;
     }
-    g_task_info.append(func_def_lib_data, func_def_lib_size);
+    g_task_info.append(func_def_lib_data, static_cast<size_t>(func_def_lib_size));
   }
 
   // Init inputOutputAddr and workspaceBaseAddr, GE will refresh this value
   str_tf_kernel->inputOutputAddr = 0;
   str_tf_kernel->workspaceBaseAddr = 0;
 
-  // Update the FmkOp info
-  AICPU_CHECK_RES(UpdateImplyTypeInfo(op_desc_ptr))
-  CHECK_UINT64_ADD_OVERFLOW(str_tf_kernel->inputOutputLen,
-      str_tf_kernel->nodeDefLen,
-      ErrorCode::DATA_OVERFLOW,
-      "Overflow occurred when calculate total bytes of input/output info[%lu] and"
-      " node def[%lu]. Calculate workspace total bytes failed, op[%s]",
-      str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen,
-      node.GetName().c_str())
-  CHECK_UINT64_ADD_OVERFLOW(str_tf_kernel->inputOutputLen + str_tf_kernel->nodeDefLen,
-      str_tf_kernel->funDefLibLen,
-      ErrorCode::DATA_OVERFLOW,
-      "Overflow occurred when calculate total bytes of input/output info[%lu], node "
-      "def[%lu] and function def[%lu]. Calculate workspace total bytes failed, op[%s]",
-      str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen,
-      str_tf_kernel->funDefLibLen, node.GetName().c_str())
+  return ge::SUCCESS;
+}
+
+ge::Status TfKernelBuilder::ConstructExtendInfoAndTaskdef(const ge::Node &node, const ge::RunContext &run_context,
+  FWKAdapter::FWKOperateParam *str_tf_kernel) const {
+  ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
+  AICPU_CHECK_NOTNULL(op_desc_ptr)
 
   bool is_unknown_shape = false;
   if (ge::AttrUtils::HasAttr(op_desc_ptr, kAttrNameUnknownShape)) {
@@ -629,11 +580,9 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
     uint64_t workspace_bytes_size = 0;
     AICPU_CHECK_RES_WITH_LOG(GetWorkspaceInfo(op_desc_ptr, run_context.dataMemBase, workspace_bytes_size),
                              "Call KernelBuilder::GetWorkspaceInfo function failed, op[%s].", node.GetName().c_str())
-    uint64_t min_size = str_tf_kernel->inputOutputLen +
-                        str_tf_kernel->nodeDefLen + str_tf_kernel->funDefLibLen;
+    uint64_t min_size = str_tf_kernel->inputOutputLen + str_tf_kernel->nodeDefLen + str_tf_kernel->funDefLibLen;
     if (workspace_bytes_size < min_size) {
-      AICPU_REPORT_INNER_ERROR(
-          "Workspace memory not enough, given[%lu] bytes, expected[%lu] bytes, op[%s]",
+      AICPU_REPORT_INNER_ERROR("Workspace memory not enough, given[%lu] bytes, expected[%lu] bytes, op[%s]",
           workspace_bytes_size, min_size, node.GetType().c_str());
       return GE_MEM_NOT_ENOUGH;
     }
@@ -642,6 +591,7 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
   // make and set extend info
   std::vector<char> task_ext_info;
   domi::KernelExDef *kernel_def_ex = g_task_def.mutable_kernel_ex();
+  AICPU_CHECK_NOTNULL(kernel_def_ex);
   FftsPlusInfo ffts_info;
   AICPU_CHECK_RES_WITH_LOG(MakeTaskExtInfo(node, task_ext_info, ffts_info),
                            "Call TfKernelBuilder::MakeTaskExtInfo function failed, op[%s].", node.GetName().c_str())
@@ -656,14 +606,50 @@ ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge:
   }
   AICPUE_LOGI("Node info: unknown shape is [%d], extend info length[%lu], op[%s], op type[%s].", is_unknown_shape,
               str_tf_kernel->extInfoLen, op_desc_ptr->GetName().c_str(), op_desc_ptr->GetType().c_str());
-  // Dispatch the task, then get the task_info.
-  rtError_t rt_res = rtKernelLaunchEx(
-      reinterpret_cast<void *>(g_str_fwkop_kernel_ptr.get()),
-      static_cast<uint64_t>(sizeof(STR_FWK_OP_KERNEL)), 0, run_context.stream);
-  AICPU_IF_BOOL_EXEC(rt_res != RT_ERROR_NONE,
-      AICPU_REPORT_CALL_ERROR(
-          "Call rtKernelLaunchEx function failed, op[%s]", node.GetName().c_str());
-      return CALL_RT_API_FAILED)
+
+  g_task_def.set_stream_id(op_desc_ptr->GetStreamId());
+  g_task_def.set_type(RT_MODEL_TASK_KERNEL_EX);
+
+  return ge::SUCCESS;
+}
+
+ge::Status TfKernelBuilder::BuildAndLaunchKernel(const ge::Node &node, const ge::RunContext &run_context) const {
+  // Step1 : define the task api struct.
+  AICPU_MAKE_SHARED(g_str_fwkop_kernel_ptr = std::make_shared<STR_FWK_OP_KERNEL>(),
+      AICPU_REPORT_INNER_ERROR("Create STR_FWK_OP_KERNEL object failed, op[%s]", node.GetName().c_str());
+      return ErrorCode::MEMORY_ALLOC_FAILED)
+
+  ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
+  AICPU_CHECK_NOTNULL(op_desc_ptr)
+
+  // Type 0 represent tensorflow
+  g_str_fwkop_kernel_ptr->fwkKernelType = FMK_KERNEL_TYPE_TF;
+  FWKAdapter::FWKOperateParam *str_tf_kernel = &(g_str_fwkop_kernel_ptr->fwkKernelBase.fwk_kernel);
+
+  AICPU_CHECK_RES_WITH_LOG(ConstructTfKernel(node, run_context, str_tf_kernel),
+                           "construct tf kernel fail, op[%s].", node.GetName().c_str());
+  // Update the FmkOp info
+  AICPU_CHECK_RES(UpdateImplyTypeInfo(op_desc_ptr))
+  CHECK_UINT64_ADD_OVERFLOW(str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen, ErrorCode::DATA_OVERFLOW,
+      "Overflow occurred when calculate total bytes of input/output info[%lu] and node def[%lu] op[%s].",
+      str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen, node.GetName().c_str())
+  CHECK_UINT64_ADD_OVERFLOW(str_tf_kernel->inputOutputLen + str_tf_kernel->nodeDefLen,
+      str_tf_kernel->funDefLibLen, ErrorCode::DATA_OVERFLOW,
+      "Overflow occurred when calculate total bytes of input/output [%lu] node def[%lu] function def[%lu] op[%s].",
+      str_tf_kernel->inputOutputLen, str_tf_kernel->nodeDefLen, str_tf_kernel->funDefLibLen, node.GetName().c_str())
+
+  AICPU_CHECK_RES_WITH_LOG(ConstructExtendInfoAndTaskdef(node, run_context, str_tf_kernel),
+                           "construct tf task def fail, op[%s].", node.GetName().c_str());
+
+  domi::KernelExDef *kernel_def_ex = g_task_def.mutable_kernel_ex();
+  AICPU_CHECK_NOTNULL(kernel_def_ex);
+  kernel_def_ex->set_args(reinterpret_cast<void *>(g_str_fwkop_kernel_ptr.get()), sizeof(STR_FWK_OP_KERNEL));
+  kernel_def_ex->set_args_size(sizeof(STR_FWK_OP_KERNEL));
+  kernel_def_ex->set_task_info(g_task_info);
+  kernel_def_ex->set_task_info_size(g_task_info.size());
+  kernel_def_ex->set_op_index(g_op_index);
+  kernel_def_ex->set_flags(0);
+  g_task_info.clear();
 
   AICPUE_LOGI("BuildAndLaunchKernel success, kernel id[%lu], op[%s], op type[%s]",
               str_tf_kernel->kernelID, node.GetName().c_str(), node.GetType().c_str());

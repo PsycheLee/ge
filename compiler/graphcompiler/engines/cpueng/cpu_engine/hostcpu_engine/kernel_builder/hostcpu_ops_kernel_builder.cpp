@@ -90,4 +90,11 @@ ge::Status HostCpuOpsKernelBuilder::GenerateTask(
   AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER);
   return kernel_builder->GenerateTask(ge_node, context, tasks);
 }
+
+ge::Status HostCpuOpsKernelBuilder::UpdateTask(const ge::Node &node,
+  std::vector<domi::TaskDef> &tasks) {
+  const KernelBuilderPtr &kernel_builder = kernel_builder_map_["HOSTCPUBuilder"];
+  AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER);
+  return kernel_builder->UpdateTask(node, tasks);
+}
 }  // namespace aicpu

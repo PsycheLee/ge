@@ -124,6 +124,28 @@ Status AicpuOpsKernelBuilder::GenerateTask(const Node &node, RunContext &context
   return kernel_builder->GenerateTask(node, context, tasks);
 }
 
+ge::Status AicpuOpsKernelBuilder::UpdateTask(const ge::Node &node, std::vector<domi::TaskDef> &tasks) {
+  OpDescPtr op_desc_ptr = node.GetOpDesc();
+  AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, ErrorCode::INPUT_PARAM_NULL);
+  string op_type = op_desc_ptr->GetType();
+  if (op_type == kFrameworkOp) {
+    string original_type;
+    AICPU_IF_BOOL_EXEC((!AttrUtils::GetStr(op_desc_ptr, kOriginalType, original_type)),
+        AICPU_REPORT_CALL_ERROR("failed to get attr[%s], op[%s].", kOriginalType.c_str(),
+          node.GetName().c_str());
+        return ErrorCode::GET_ORIGINAL_TYPE_FAILED)
+    op_type = original_type;
+  }
+
+  map<string, OpFullInfo> all_op_info;
+  AICPU_CHECK_RES(GetOpsInfo(all_op_info));
+  string kernel_name = all_op_info[op_type].opKernelLib;
+  const KernelBuilderPtr &kernel_builder = GetKernelBuilderByName(kernel_name);
+  AICPU_CHECK_NOTNULL_ERRCODE(kernel_builder, ErrorCode::NONE_KERNEL_BUILDER);
+
+  return kernel_builder->UpdateTask(node, tasks);
+}
+
 Status AicpuOpsKernelBuilder::GenSingleOpRunTask(const NodePtr &node,
                                                  STR_FWK_OP_KERNEL &task,
                                                  string &task_info) {

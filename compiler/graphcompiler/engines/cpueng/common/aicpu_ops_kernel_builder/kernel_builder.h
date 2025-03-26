@@ -86,6 +86,9 @@ class KernelBuilder {
   virtual ge::Status GenerateTask(const ge::Node &node,
                                   const ge::RunContext &context,
                                   std::vector<domi::TaskDef> &tasks) = 0;
+
+  virtual ge::Status UpdateTask(const ge::Node &node,
+                                std::vector<domi::TaskDef> &tasks) = 0;
   /**
    * Generate the task
    * @param node Node information
