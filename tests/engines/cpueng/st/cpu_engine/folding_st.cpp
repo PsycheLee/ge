@@ -19,7 +19,7 @@ TEST(AicpuConstFoldingST, InitCpuConstantFoldingNew_001)
     ASSERT_EQ(ret, 0);
 }
 
-TEST(AicpuConstFoldingUT, CpuConstantFoldingComputeNew_001)
+TEST(AicpuConstFoldingST, CpuConstantFoldingComputeNew_001)
 {
     ge::Operator op("testop");
     auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
@@ -71,5 +71,6 @@ TEST(AicpuConstFoldingUT, CpuConstantFoldingComputeNew_001)
     ge::Tensor testTensor;
     inputs.emplace("testop", testTensor);
     outputs.emplace("testop", testTensor);
-    CpuConstantFoldingComputeNew(op, inputs, outputs);
+    int32_t ret = CpuConstantFoldingComputeNew(op, inputs, outputs);
+    ASSERT_EQ(ret, 0);
 }
