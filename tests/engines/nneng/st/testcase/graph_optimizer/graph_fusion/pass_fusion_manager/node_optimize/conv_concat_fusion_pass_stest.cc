@@ -62,7 +62,7 @@ protected:
     OpsKernelManager::Instance(AI_CORE_NAME).sub_ops_store_map_[EN_IMPL_HW_TBE] = subOpInfoStorePtr;
   }
   void TearDown() {}
-  void InitNoQuantGraph(ComputeGraphPtr& graph, string relu_str) {
+  void InitNoQuantGraph(ComputeGraphPtr& graph, string relu_str, bool dyn_input) {
     OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
     OpDescPtr conv2 = std::make_shared<OpDesc>("conv2", CONV2D);
     OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
@@ -80,6 +80,14 @@ protected:
     out_desc2.SetOriginFormat(ge::FORMAT_NCHW);
     out_desc2.SetOriginDataType(ge::DT_FLOAT);
     out_desc2.SetOriginShape(shape2);
+    if (dyn_input) {
+      ge::GeShape shape3({NCHW_DIM_N, 16, NCHW_DIM_H, -1});
+      GeTensorDesc out_desc3(shape3, ge::FORMAT_NCHW, ge::DT_FLOAT);
+      out_desc3.SetOriginFormat(ge::FORMAT_NCHW);
+      out_desc3.SetOriginDataType(ge::DT_FLOAT);
+      out_desc3.SetOriginShape(shape3);
+      conv1->AddInputDesc(out_desc3);
+    }
     conv1->AddOutputDesc(out_desc1);
     conv2->AddOutputDesc(out_desc2);
     concat->AddInputDesc(out_desc1);
@@ -689,18 +697,28 @@ protected:
 // con2d+concat
 TEST_F(STEST_conv_concat_fusion_pass, con2d_success) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  InitNoQuantGraph(graph, "");
+  InitNoQuantGraph(graph, "", false);
   ConvConcatFusionPass pass;
   vector<GraphPass*> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   CheckGraph(graph, 1);
 }
 
+// dyn.conv2d+concat
+// dyn.con2d+concat
+TEST_F(STEST_conv_concat_fusion_pass, dyn_con2d_no_pass) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitNoQuantGraph(graph, "", true);
+  ConvConcatFusionPass pass;
+  vector<GraphPass*> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+}
+
 // conv2d+concat
 // conv2d+relu+concat
 TEST_F(STEST_conv_concat_fusion_pass, con2d_relu_success) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  InitNoQuantGraph(graph, RELU);
+  InitNoQuantGraph(graph, RELU, false);
   ConvConcatFusionPass pass;
   vector<GraphPass*> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
@@ -745,7 +763,7 @@ TEST_F(STEST_conv_concat_fusion_pass, conv2d_requant_success) {
 // conv2d+leakyrelu+concat
 TEST_F(STEST_conv_concat_fusion_pass, con2d_leakyrelu_success) {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  InitNoQuantGraph(graph, RELU);
+  InitNoQuantGraph(graph, RELU, false);
   ConvConcatFusionPass pass;
   vector<GraphPass*> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
@@ -887,7 +905,7 @@ TEST_F(STEST_conv_concat_fusion_pass, con2d_mish_not_change) {
   PlatformInfoManager::Instance().opti_compilation_info_.soc_version = "Ascend910B2";
   PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend910B2");
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
-  InitNoQuantGraph(graph, "Mish");
+  InitNoQuantGraph(graph, "Mish", false);
   EXPECT_EQ(graph->GetDirectNodesSize(), 6);
   ConvConcatFusionPass pass;
   vector<GraphPass*> passes = {&pass};
