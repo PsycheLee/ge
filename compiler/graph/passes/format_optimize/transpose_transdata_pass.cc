@@ -75,7 +75,9 @@ Status TransposeTransDataPass::Run(NodePtr &node) {
   if ((op_desc->GetType() != TRANSPOSED) && (op_desc->GetType() != TRANSPOSE)) {
     return SUCCESS;
   }
+  GE_ASSERT_NOTNULL(op_desc->GetInputDescPtr(0));
   auto input_format = op_desc->GetInputDescPtr(0)->GetFormat();
+  GE_ASSERT_NOTNULL(op_desc->GetOutputDescPtr(0));
   auto output_format = op_desc->GetOutputDescPtr(0)->GetFormat();
   if (input_format ==  output_format) {
     GELOGW("Node %s input format is %s, output format is %s, should not happend. Ignore pass.",

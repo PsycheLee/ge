@@ -136,6 +136,7 @@ Status SetOpMaxShape(OpDescPtr &op_desc, size_t id, std::vector<std::vector<int6
       if (i == id) {
         max_shape.push_back(max_shape_str);
       } else {
+        GE_ASSERT_NOTNULL(op_desc->GetOutputDescPtr(i));
         max_shape.push_back(formats::ShapeToString(op_desc->GetOutputDescPtr(i)->GetShape()));
       }
     }

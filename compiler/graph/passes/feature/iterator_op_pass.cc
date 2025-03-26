@@ -80,8 +80,9 @@ Status IteratorOpPass::Run(ge::ComputeGraphPtr graph) {
 
       int64_t loop_per_iter = 0;
       ge::GeTensorDesc ge_tensor_desc;
-      status =
-          VarManager::Instance(graph->GetSessionID())->GetCurVarDesc(NODE_NAME_FLOWCTRL_LOOP_PER_ITER, ge_tensor_desc);
+      const auto var_manager = VarManager::Instance(graph->GetSessionID());
+      GE_CHECK_NOTNULL(var_manager);
+      status = var_manager->GetCurVarDesc(NODE_NAME_FLOWCTRL_LOOP_PER_ITER, ge_tensor_desc);
       GE_IF_BOOL_EXEC(status != SUCCESS, GELOGW("Fail to Get var_desc of NODE_NAME_FLOWCTRL_LOOP_PER_ITER failed.");
                       continue);
       Status ret = SetRtContext(graph->GetSessionID(), graph->GetGraphID(), rtContext_t(), RT_CTX_NORMAL_MODE);
@@ -126,28 +127,29 @@ Status IteratorOpPass::Run(ge::ComputeGraphPtr graph) {
 
 Status IteratorOpPass::GetVariableValue(uint64_t session_id, const ge::GeTensorDesc &tensor_desc,
                                         const std::string &var_name, void *dest) const {
+  const auto var_manager = VarManager::Instance(session_id);
+  GE_CHECK_NOTNULL(var_manager);
   uint8_t *variable_addr = nullptr;
-  if (!VarManager::Instance(session_id)->IsVarMemAutoMalloc()) {
+  if (!var_manager->IsVarMemAutoMalloc()) {
     // base_addr
-    uint8_t *var_mem_base = VarManager::Instance(session_id)->GetVarMemoryBase(RT_MEMORY_HBM, GetContext().DeviceId());
+    uint8_t *var_mem_base = var_manager->GetVarMemoryBase(RT_MEMORY_HBM, GetContext().DeviceId());
     GE_CHECK_NOTNULL(var_mem_base);
     // offset + logic_base
     uint8_t *dev_ptr = nullptr;
-    GE_CHK_STATUS_RET(VarManager::Instance(session_id)->GetVarAddr(var_name, tensor_desc, dev_ptr),
+    GE_CHK_STATUS_RET(var_manager->GetVarAddr(var_name, tensor_desc, dev_ptr),
         "[Get][VarAddr] by name:%s failed, session_id:%lu", var_name.c_str(), session_id);
+    GE_CHECK_NOTNULL(dev_ptr);
     int64_t offset = static_cast<int64_t>(PtrToValue(dev_ptr));
     // logic_base_addr
-    auto logic_var_base = VarManager::Instance(session_id)->GetVarMemLogicBase();
+    auto logic_var_base = var_manager->GetVarMemLogicBase();
     // devcice_addr
     variable_addr = static_cast<uint8_t *>(var_mem_base + offset - logic_var_base);
   } else {
     uint8_t *var_logic_addr = nullptr;
-    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
-    GE_CHK_STATUS_RET(VarManager::Instance(session_id)->GetVarAddr(var_name, tensor_desc, var_logic_addr),
+    GE_CHK_STATUS_RET(var_manager->GetVarAddr(var_name, tensor_desc, var_logic_addr),
         "[Get][VarAddr] failed, node:%s, session_id:%lu.", var_name.c_str(), session_id);
 
-    variable_addr =
-        VarManager::Instance(session_id)->GetVarMemoryAddr(var_logic_addr, RT_MEMORY_HBM, GetContext().DeviceId());
+    variable_addr = var_manager->GetVarMemoryAddr(var_logic_addr, RT_MEMORY_HBM, GetContext().DeviceId());
     GE_CHK_BOOL_RET_STATUS(variable_addr != nullptr, INTERNAL_ERROR, "[Get][VarAddr] failed.");
   }
 

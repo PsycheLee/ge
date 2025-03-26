@@ -10,6 +10,7 @@
 #include "graph/passes/standard_optimize/unused_args_clean_pass.h"
 
 #include "graph/utils/node_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 Status UnusedArgsCleanPass::Run(ComputeGraphPtr graph) {
@@ -160,6 +161,7 @@ Status UnusedArgsCleanPass::UpdateInputTensor(const std::map<ComputeGraphPtr, st
 
   const auto &new_anchor = func_node->GetInDataAnchor(update_index);
   const auto &old_anchor = func_node->GetInDataAnchor(parent_index);
+  GE_ASSERT_NOTNULL(old_anchor);
   const auto &out_anchor = old_anchor->GetPeerOutAnchor();
   const auto &out_node = out_anchor->GetOwnerNode();
 
@@ -209,7 +211,9 @@ Status UnusedArgsCleanPass::RemoveInputTensor(const std::map<ComputeGraphPtr, st
   }
 
   const auto &old_anchor = func_node->GetInDataAnchor(parent_index);
+  GE_ASSERT_NOTNULL(old_anchor);
   const auto &out_anchor = old_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(out_anchor);
   const auto &out_node = out_anchor->GetOwnerNode();
 
   GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(out_anchor, old_anchor),
