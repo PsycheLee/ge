@@ -459,6 +459,7 @@ Status ParserGraphOptimizer::RebuildFusionNode(vector<ge::InDataAnchorPtr> &inpu
   src_index = 0;
   for (auto in_anchor : input_anchors) {
     OutDataAnchorPtr out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(out_anchor);
     out_anchor->Unlink(in_anchor);
     GE_RETURN_WITH_LOG_IF_ERROR(GraphUtils::AddEdge(out_anchor, fusion_node->GetInDataAnchor(src_index)),
                                 "Add anchor between out anchor node and fusion node!");

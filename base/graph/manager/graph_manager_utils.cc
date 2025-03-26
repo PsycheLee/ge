@@ -8,9 +8,7 @@
  * ===================================================================================================================*/
 
 #include "graph/manager/graph_manager_utils.h"
-
 #include <set>
-
 #include "common/checker.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/ge_context.h"
@@ -27,7 +25,7 @@ constexpr size_t kIndexOfFrozenDataLen = 2UL;
 Status IsDigitStrings(const std::vector<std::string> &input_vec) {
   for (const auto &input : input_vec) {
     for (const char ch : input) {
-      if (ch != ' ' && (isdigit(static_cast<unsigned char>(ch)) == 0)) {
+      if (ch != ' ' && (static_cast<bool>(isdigit(static_cast<int32_t>(ch))) == false)) {
         REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
                            std::vector<std::string>({kFrozenInputIndexes, input.c_str(),
                            " param index is not digit."}));

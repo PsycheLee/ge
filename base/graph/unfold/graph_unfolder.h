@@ -31,6 +31,7 @@ class GraphUnfolder {
     static ge::Status DoLinkDataAnchors(const ge::OutDataAnchorPtr &out_data_anchor,
                                         const ge::InDataAnchorPtr &in_data_anchor);
     static ge::Status MergeInputNodes(ge::ComputeGraph &compute_graph);
+    static ge::Status CheckInputInData(const ge::NodePtr &node, std::set<ge::NodePtr> &root_nodes);
     static ge::Status MergeInputInData(const ge::NodePtr &node, const ge::NodePtr &wrapped_node,
                                        std::set<ge::NodePtr> &root_nodes);
     static ge::Status MergeNetOutputNode(ge::ComputeGraph &compute_graph);

@@ -627,6 +627,9 @@ Status HeterogeneousDeployPlanner::PrepareTargetDevices(std::map<std::string, Pn
       auto &model_queue_info = resolved_model_relation.submodel_endpoint_infos.at(model_instance_name);
       model_queue_info.model_name = model_name;
       device_deployed_model_num_[target_device.first]++;
+      if (target_device.first.WithProxy()) {
+        device_deployed_model_num_[target_device.first.ProxyDevice()]++;
+      }
       GELOGI("Model[%s] emplace model instance[%s].", model_name.c_str(), model_instance_name.c_str());
     }
   }

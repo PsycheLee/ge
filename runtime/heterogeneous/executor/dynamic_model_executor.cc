@@ -48,6 +48,8 @@ const std::string kGatherDequeue = "gatherDequeue";
 std::mutex DynamicModelExecutor::exec_mutex_;
 
 DynamicModelExecutor::DynamicModelExecutor(bool is_host) : is_host_(is_host) {
+  model_execute_param_.req_mbuf = nullptr;
+  model_execute_param_.resp_mbuf = nullptr;
 }
 
 DynamicModelExecutor::~DynamicModelExecutor() {
