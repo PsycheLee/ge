@@ -26,7 +26,6 @@ target_link_libraries(test_main PRIVATE
 target_link_libraries(test_main PRIVATE
     error_manager
     aihac_symbolizer
-    autofuse_ut
     test_common
     test_ascendc
     test_codegen

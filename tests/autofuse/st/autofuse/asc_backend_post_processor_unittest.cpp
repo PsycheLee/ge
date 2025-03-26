@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "ascir_ops.h"
+#include "src/ascir_ops.h"
 #include "graph/utils/node_utils.h"
 #include "utils/autofuse_utils.h"
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"

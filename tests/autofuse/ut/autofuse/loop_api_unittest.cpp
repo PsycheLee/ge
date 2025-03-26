@@ -7,13 +7,13 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "compliant_op_desc_builder.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/debug/ge_op_types.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
-#include "../../eager_style_graph_builder/all_ops_cpp.h"
-#include "../../eager_style_graph_builder/esb_graph.h"
+#include "all_ops_cpp.h"
+#include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 
 #include "lowering/loop_api.h"

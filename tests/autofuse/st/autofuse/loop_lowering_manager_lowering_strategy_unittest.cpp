@@ -14,8 +14,8 @@
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
-#include "../../eager_style_graph_builder/all_ops_cpp.h"
-#include "../../eager_style_graph_builder/esb_graph.h"
+#include "all_ops_cpp.h"
+#include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/graph_utils.h"
 
@@ -23,7 +23,7 @@
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
-#include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "compliant_op_desc_builder.h"
 
 using namespace std;
 using namespace testing;

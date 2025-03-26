@@ -14,9 +14,9 @@
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
-#include "../../eager_style_graph_builder/all_ops_cpp.h"
-#include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
-#include "../../eager_style_graph_builder/esb_graph.h"
+#include "all_ops_cpp.h"
+#include "compliant_op_desc_builder.h"
+#include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 
 #include "lowering/loop_api.h"

@@ -1,38 +1,49 @@
-add_library(autofuse_ut OBJECT
-        ./loop_api_unittest.cpp
-        ./loop_ascir_lowerer_pruner_unittest.cpp
-        ./loop_lowering_manager_asc_backend_unittest.cpp
-        ./loop_lowering_manager_lowering_strategy_unittest.cpp
-        ./loop_lowering_manager_node_lowering_unittest.cpp
-        ./ascir_ops.h
-        ./asc_backend_fusion_decider_unittest.cpp
-        ./asc_backend_post_processor_unittest.cpp
-        ./asc_graph_axis_mapping_unittest.cpp
-        ./autofuse_backend_stub.cpp
-        ./autofuse_utils_unittest.cpp
-        ./fusion_strategy_solver_manual_test.cpp
-        ./fusion_strategy_solver_unittest.cpp
-        ../../eager_style_graph_builder/all_ops.cpp
-        ../../eager_style_graph_builder/all_ops.h
-        ../../eager_style_graph_builder/all_ops_cpp.h
-        ../../eager_style_graph_builder/compliant_op_desc_builder.cpp
-        ../../eager_style_graph_builder/compliant_op_desc_builder.h
-        ../../eager_style_graph_builder/esb_funcs.cpp
-        ../../eager_style_graph_builder/esb_funcs.h
-        ../../eager_style_graph_builder/esb_funcs_cpp.h
-        ../../eager_style_graph_builder/esb_graph.cpp
-        ../../eager_style_graph_builder/esb_graph.h
-        ../../eager_style_graph_builder/esb_tensor.h
-)
+set(AUTOFUSE_ROOT_DIR ${CODE_ROOT_DIR}/src/autofuse)
+file(GLOB_RECURSE AUTOFUSE_SRC_FILES CONFIGURE_DEPENDS
+        "${AUTOFUSE_ROOT_DIR}/*.cpp"
+        )
 
-target_include_directories(autofuse_ut PRIVATE
+file(GLOB_RECURSE AUTOFUSE_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+
+add_executable(autofusion_ut
+        test.cpp
+        ${AUTOFUSE_SRC_FILES}
+        ${AUTOFUSE_TEST_FILES}
+        )
+
+set(ASCGEN_DT_COMPILE_OPTION
+        -O0
+        -g
+        --coverage -fprofile-arcs -ftest-coverage
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        )
+
+set(ASCGEN_COMMON_LINK_OPTION
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -lrt -ldl -lgcov
+        )
+
+add_dependencies(autofusion_ut ascir_ops_headers)
+
+target_compile_options(autofusion_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal
+        #        -Werror
+        -Wno-subobject-linkage
+        )
+
+target_include_directories(autofusion_ut PUBLIC
         ${CODE_ROOT_DIR}/tests/ut/framework/easy_graph/include
         ${CODE_ROOT_DIR}/tests/ut/framework/ge_graph_dsl/include
-)
+        ${CODE_ROOT_DIR}/tests/ut/framework/eager_style_graph_builder
+        )
 
-target_link_libraries(autofuse_ut
+target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
         easy_graph_b
         ge_graph_dsl_b
+        eager_graph_builder_lib
+        ascir_ops_headers
         aihacb_autofusion
         aihac_ir
         graph_base
@@ -40,4 +51,4 @@ target_link_libraries(autofuse_ut
         metadef_headers
         GTest::gtest
         json
-)
+        )

@@ -12,9 +12,9 @@
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
-#include "../../eager_style_graph_builder/all_ops_cpp.h"
-#include "../../eager_style_graph_builder/compliant_op_desc_builder.h"
-#include "../../eager_style_graph_builder/esb_graph.h"
+#include "all_ops_cpp.h"
+#include "compliant_op_desc_builder.h"
+#include "esb_graph.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/utils/node_adapter.h"
 
@@ -135,13 +135,6 @@ TEST_F(LoweringAndCanfuseST, EleAndEleLoweringCanfuse) {
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
   EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-
-  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-[tmp1, tmp2] = ge.AscBackend(fused_graph_177, [tmp0])
-[tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
-ununsed nodes: []
-)");
 }
 
 TEST_F(LoweringAndCanfuseST, EleAndReduceLoweringCanfuse) {

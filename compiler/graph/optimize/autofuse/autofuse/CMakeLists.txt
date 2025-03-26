@@ -53,7 +53,7 @@ if (ENABLE_OPEN_SRC)
                c_sec
                json
                aihac_symbolizer
-               optimize
+               aihac_codegen
         )
 else ()
         target_link_libraries(aihacb_autofusion PRIVATE

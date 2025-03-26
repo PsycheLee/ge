@@ -126,9 +126,7 @@ target_link_directories(depends INTERFACE
     ${ASCEND_ROOT}/x86_64-linux/devlib)
 
 if (ENABLE_OPEN_SRC AND RUN_TEST)
-    add_subdirectory(tests/ut)
-    add_subdirectory(tests/st/)
-    add_subdirectory(tests/depends/slog)
+    add_subdirectory(tests)
 endif ()
 
 if (DEFINED RUN_TEST)

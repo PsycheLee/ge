@@ -8,3 +8,4 @@
 # ======================================================================================================================
 add_subdirectory(easy_graph)
 add_subdirectory(ge_graph_dsl)
+#add_subdirectory(eager_style_graph_builder)
