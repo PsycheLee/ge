@@ -37,6 +37,17 @@ class TestComputeGraphInput():
         schedule_results, asc_graph = scheduler.scheduleV2(compute_graph)
         assert (len(schedule_results) != 0) or (asc_graph != None)
 
+    def test_scheduleV2_fail(self):
+        options = AutofuserOptions()
+        scheduler = Schedule(options)
+
+        compute_graph = ascir.HintComputeGraph("test")
+        try:
+            scheduler.scheduleV2(compute_graph)
+        except RuntimeError as e:
+            print(f"Caught a RuntimeError: {e}", flush=True)
+            pass
+
     def test_computegraph_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")

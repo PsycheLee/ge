@@ -334,22 +334,22 @@ PyObject *Schedule::scheduleV2(PyObject *self_pyobject, PyObject *args, PyObject
 
   std::vector<ascir::ScheduleResult> schedule_results;
   PyObject* hint_graph_obj = pyascir::HintGraph::_new(&pyascir::HintGraph::Type, nullptr, nullptr);
-  if (hint_graph_obj == nullptr) {
-    throw std::runtime_error("HintGraph new fail.");
-  }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_graph_obj == nullptr, PyErr_Format(PyExc_RuntimeError, "HintGraph new fail"),
+                                 "HintGraph new fail");
 
-  try {
-    if (hint_compute_graph->compute_graph == nullptr) {
-      throw std::runtime_error("compute_graph is nullptr.");
-    }
-    if (pyascir::HintGraph::_init(hint_graph_obj, nullptr, nullptr) < 0) {
-      Py_DECREF(hint_graph_obj);
-      throw std::runtime_error("HintGraph init fail.");
-    }
-    auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
-    self->optimizer->Optimize(hint_compute_graph->compute_graph, *(hint_graph->graph), schedule_results);
-  } catch (const std::runtime_error &e) {
-    GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_compute_graph->compute_graph == nullptr,
+                                 PyErr_Format(PyExc_RuntimeError, "compute_graph is nullptr"),
+                                 "HintGraph new fail");
+
+  auto ret_init = pyascir::HintGraph::_init(hint_graph_obj, nullptr, nullptr);
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
+                                   "HintGraph init fail");
+
+  auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
+  auto ret = self->optimizer->Optimize(hint_compute_graph->compute_graph, *(hint_graph->graph), schedule_results);
+  if (ret != 0) {
+    ERROR_PRINT("Optimize fail ret %d", ret);
+    return PyErr_Format(PyExc_RuntimeError, "Optimize fail");
   }
 
   PyObject* ret_schedule_results = PyList_New(0);
