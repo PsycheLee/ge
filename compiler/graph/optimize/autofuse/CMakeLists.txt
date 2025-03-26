@@ -125,7 +125,7 @@ add_library(depends INTERFACE)
 target_link_directories(depends INTERFACE
     ${ASCEND_ROOT}/x86_64-linux/devlib)
 
-if (ENABLE_OPEN_SRC)
+if (ENABLE_OPEN_SRC AND RUN_TEST)
     add_subdirectory(tests/ut)
     add_subdirectory(tests/st/)
     add_subdirectory(tests/depends/slog)
@@ -257,4 +257,54 @@ if (NOT ENABLE_OPEN_SRC)
     )
 endif ()
 
+if (ENABLE_OPEN_SRC)
+    set(ARCH_LINX_PATH "${CMAKE_SYSTEM_PROCESSOR}-linux")
 
+    install(TARGETS aihacb_autofusion
+        LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+        RUNTIME DESTINATION ${ARCH_LINX_PATH}/bin OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+    )
+
+    install(TARGETS pyautofuse
+        LIBRARY DESTINATION python/site-packages/autofuse OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+    )
+
+    install(FILES compiler/python/__init__.py
+                  compiler/python/asc_codegen_compile.py
+                  compiler/python/ascbc_kernel_compile.py
+        DESTINATION python/site-packages/autofuse OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
+    )
+
+    set(version_info "${ASCEND_INSTALL_PATH}/runtime/version.info")
+    set(install_script_dir "${CMAKE_CURRENT_BINARY_DIR}/install_scripts/")
+
+    add_custom_target(generate_install_script_autofuse ALL
+        COMMAND rm -rf ${install_script_dir}
+        COMMAND cp -rf ${ASCEND_INSTALL_PATH}/toolkit/tools/ascend_project/open_install_scripts ${install_script_dir}
+        COMMAND chmod -R u+w ${install_script_dir}
+        COMMAND echo "base_package=compiler" > ${install_script_dir}/version.info
+        COMMAND echo "backup_dir=autofuse" >> ${install_script_dir}/version.info
+        COMMAND grep -iE "'^(version|version_dir)='" ${version_info} >> ${install_script_dir}/version.info
+    )
+
+    install(DIRECTORY ${install_script_dir}
+        DESTINATION . OPTIONAL
+        FILE_PERMISSIONS OWNER_EXECUTE OWNER_READ GROUP_READ
+        COMPONENT . EXCLUDE_FROM_ALL
+    )
+
+    set(CPACK_COMPONENTS_ALL ".;packages")
+    set(CPACK_PACKAGE_NAME ${CMAKE_PROJECT_NAME})
+    set(CPACK_PACKAGE_VERSION ${CMAKE_PROJECT_VERSION})
+    set(CPACK_PACKAGE_DESCRIPTION "CPack autofuse project")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "CPack autofuse project")
+    set(CPACK_PACKAGE_DIRECTORY ${CMAKE_INSTALL_PREFIX}/package)
+    set(CPACK_PACKAGE_FILE_NAME "CANN-autofuse-linux.${CMAKE_SYSTEM_PROCESSOR}.run")
+    set(CPACK_GENERATOR External)
+    set(CPACK_CMAKE_GENERATOR "Unix Makefiles")
+    set(CPACK_EXTERNAL_ENABLE_STAGING TRUE)
+    set(CPACK_EXTERNAL_PACKAGE_SCRIPT ${ASCEND_INSTALL_PATH}/toolkit/tools/op_project_templates/ascendc/customize/cmake/makeself.cmake)
+    set(CPACK_EXTERNAL_BUILT_PACKAGES ${CPACK_PACKAGE_DIRECTORY}/_CPack_Packages/Linux/External/${CPACK_PACKAGE_FILE_NAME}/${CPACK_PACKAGE_FILE_NAME})
+    include(CPack)
+endif()

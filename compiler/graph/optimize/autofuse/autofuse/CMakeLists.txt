@@ -29,6 +29,7 @@ else ()
         )
 endif ()
 
+
 target_compile_options(aihacb_autofusion PRIVATE
         -fvisibility=default
         -O2
