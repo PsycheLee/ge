@@ -13,7 +13,6 @@ add_subdirectory(local_engine)
 add_subdirectory(offline)
 add_subdirectory(pne/cpu)
 add_subdirectory(pne/udf)
-add_subdirectory(graph/optimize/autofuse)
 
 set(GRAPHENGINE_PROTO_LIST
     "${METADEF_DIR}/proto/om.proto"
@@ -462,9 +461,11 @@ target_compile_options(ge_compiler PRIVATE
 target_include_directories(ge_compiler SYSTEM PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${AIR_CODE_DIR}/base
+    ${AIR_CODE_DIR}/base/ascgen-dev/inc
     ${AIR_CODE_DIR}/inc
     ${AIR_CODE_DIR}/inc/external
     ${AIR_CODE_DIR}/inc/framework
+    ${ASCGEN_DIR}/inc
     ${CMAKE_BINARY_DIR}
     ${CMAKE_BINARY_DIR}/proto/graphengine_protos
     ${ASCGEN_DIR}/inc
@@ -504,7 +505,7 @@ target_link_libraries(ge_compiler
         air_headers
 )
 
-###############################################################
+    ###############################################################
 add_custom_target(
     engine_conf.json ALL
     DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/engine_conf.json

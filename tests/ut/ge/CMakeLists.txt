@@ -1737,6 +1737,14 @@ target_compile_options(ge_pass_common PRIVATE -g ${AIR_COV_COMPILE_OPTION}
     -Wno-subobject-linkage
 )
 
+target_include_directories(ge_pass_common PRIVATE
+        ${AIR_CODE_DIR}
+        ${AIR_CODE_DIR}/base/
+        ${AIR_CODE_DIR}/base/ascgen-dev/inc
+        ${ASCGEN_DIR}
+        ${ASCGEN_DIR}/inc
+)
+
 target_link_libraries(ge_pass_common PRIVATE
     intf_pub
     metadef_headers
@@ -1747,6 +1755,7 @@ target_link_libraries(ge_pass_common PRIVATE
     c_sec
     json
     aihac_autofusion
+#    aihacb_autofusion
 )
 
 # build single_op common

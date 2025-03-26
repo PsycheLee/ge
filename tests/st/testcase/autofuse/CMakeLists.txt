@@ -1,13 +1,12 @@
 
 file(GLOB_RECURSE AUTO_FUSE_TEST_SRCS CONFIGURE_DEPENDS "*.cc")
-file(GLOB_RECURSE AUTO_FUSE_SRCS CONFIGURE_DEPENDS "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/*.cc")
 file(GLOB_RECURSE SYMBOLIC_SRCS CONFIGURE_DEPENDS  "${AIR_CODE_DIR}/compiler/graph/optimize/symbolic/*.cc")
 add_executable(autofuse_test
-        ${AUTO_FUSE_TEST_SRCS} ${AUTO_FUSE_SRCS}
+        ${AUTO_FUSE_TEST_SRCS}
         "${AIR_CODE_DIR}/tests/st/testcase/autofuse/test_symbolic_shape_inference.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic/symbolic_shape_test_utils.cc"
         "${AIR_CODE_DIR}/tests/ut/ge/graph/optimize/symbolic/symbolic_shape_compute_unittest.cc"
-        ${AUTO_FUSE_TEST_SRCS} ${SYMBOLIC_SRCS}
+        ${SYMBOLIC_SRCS}
 )
 
 set_target_properties(autofuse_test PROPERTIES CXX_STANDARD 17)
@@ -27,7 +26,6 @@ target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}
         ${AIR_CODE_DIR}/base/
         ${AIR_CODE_DIR}/compiler/
-        ${AIR_CODE_DIR}/compiler/graph/optimize/autofuse
         ${AIR_CODE_DIR}/tests/depends/
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework/
@@ -42,7 +40,6 @@ target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${ASCGEN_DIR}
         ${ASCGEN_DIR}/autofuse
-        ${ASCGEN_DIR}/autofuse/inc
 )
 
 target_link_libraries(autofuse_test PRIVATE

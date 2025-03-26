@@ -43,7 +43,6 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         )
 
 target_link_libraries(aihacb_autofusion_stub PRIVATE
-        #        ascgen_common_stub
         intf_pub_cxx17
         metadef_headers
         mmpa_headers
@@ -53,4 +52,5 @@ target_link_libraries(aihacb_autofusion_stub PRIVATE
         ascend_protobuf
         )
 
-stub_module(aihacb_autofusion aihacb_autofusion_stub)
+#stub_module(aihacb_autofusion aihacb_autofusion_stub)
+stub_module(aihac_autofusion aihacb_autofusion_stub)
