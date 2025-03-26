@@ -1,15 +1,41 @@
 set(COMMON_ROOT_DIR ${CODE_ROOT_DIR}/common)
 file(GLOB_RECURSE COMMON_SRC_FILES CONFIGURE_DEPENDS
         "${COMMON_ROOT_DIR}/*.cpp"
-        "${COMMON_ROOT_DIR}/*.cc"
+        )
+
+file(GLOB_RECURSE COMMON_TEST_SRCS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
+
+add_executable(test_common_st
+        test.cpp
+        ${COMMON_TEST_SRCS}
 )
 
-file(GLOB_RECURSE COMMON_TEST_SRCS CONFIGURE_DEPENDS "*.cpp" "*.cc")
-add_library(test_common_st OBJECT
-        ${COMMON_TEST_SRCS}
-        ${COMMON_SRC_FILES}
+set(ASCGEN_DT_COMPILE_OPTION
+        -O0
+        -g
+        --coverage -fprofile-arcs -ftest-coverage
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
 )
-target_link_libraries(test_common_st
-    ascgen_common
-    json
-    GTest::gtest)
+
+set(ASCGEN_COMMON_LINK_OPTION
+        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+        -lrt -ldl -lgcov
+)
+
+target_compile_options(test_common_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal
+        -Wno-subobject-linkage
+)
+
+target_link_libraries(test_common_st ${ASCGEN_COMMON_LINK_OPTION}
+        ascgen_common
+        json
+        mmpa_headers
+        metadef_headers
+        error_manager
+        GTest::gtest
+        GTest::gtest_main
+)
+

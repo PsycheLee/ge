@@ -47,6 +47,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         aihac_symbolizer
         GTest::gtest
         GTest::gtest_main
+        asc_slog_stub
         json
         GTest::gtest
 )

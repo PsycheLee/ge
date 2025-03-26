@@ -33,18 +33,18 @@ REG_OP(AscGraph)
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   ge::AscIrLowerer lowerer;
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
-  GE_DUMP(graph, "Autufuser_AfterLowering");
+  GE_DUMP(graph, "Autofuser_AfterLowering");
 
   ge::FusionStrategySolver fusion_strategy_solver;
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
-  GE_DUMP(graph, "Autufuser_AfterFusionStrategySolve");
+  GE_DUMP(graph, "Autofuser_AfterFusionStrategySolve");
 
   GE_ASSERT_SUCCESS(lowerer.Lifting(graph));
-  GE_DUMP(graph, "Autufuser_AfterLifting");
+  GE_DUMP(graph, "Autofuser_AfterLifting");
 
   AscBackendPostProcessor post_processor;
   GE_ASSERT_SUCCESS(post_processor.Do(graph));
-  GE_DUMP(graph, "Autufuser_AscBackendPostProcess");
+  GE_DUMP(graph, "Autofuser_AscBackendPostProcess");
   return ge::SUCCESS;
 }
 
