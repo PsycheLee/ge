@@ -248,7 +248,7 @@ void CommLinkManager::Finalize() {
   }
 }
 
-ge::Status CommLinkManager::Initialize(const int32_t device_id) {
+ge::Status CommLinkManager::Initialize(int32_t device_id) {
   GE_ASSERT_RT_OK(rtSetDevice(device_id));
   device_id_ = device_id;
   GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));

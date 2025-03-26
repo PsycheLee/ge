@@ -54,7 +54,7 @@ class HcclAdapter {
   HcclResult HcclBatchPut(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
                           rtStream_t stream);
   HcclResult HcclBatchGet(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
-                          rtStream_t stream);
+                          rtStream_t stream) const;
   HcclAdapter(const HcclAdapter &) = delete;
   HcclAdapter(const HcclAdapter &&) = delete;
   HcclAdapter &operator=(const HcclAdapter &) = delete;

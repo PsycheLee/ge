@@ -137,7 +137,7 @@ class LlmFlowService {
   ge::Status GetCacheTensors(int64_t cache_id,
                              std::vector<ge::Tensor> &outputs,
                              int32_t tensor_index) const;
-  ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
+  ge::Status CheckLinkStatus(uint64_t remote_cluster_id) const;
   ge::Status LinkClusters(const std::vector<ClusterInfo> &clusters, std::vector<ge::Status> &rets,
                           const int32_t timeout);
 
