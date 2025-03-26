@@ -71,5 +71,6 @@ TEST(AicpuConstFoldingUT, CpuConstantFoldingComputeNew_001)
     ge::Tensor testTensor;
     inputs.emplace("testop", testTensor);
     outputs.emplace("testop", testTensor);
-    CpuConstantFoldingComputeNew(op, inputs, outputs);
+    int32_t ret = CpuConstantFoldingComputeNew(op, inputs, outputs);
+    ASSERT_EQ(ret, 0);
 }

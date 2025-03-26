@@ -59,6 +59,8 @@ class AicpuTfOpsKernelBuilder : public ge::OpsKernelBuilder {
    */
   ge::Status GenerateTask(const ge::Node &node, ge::RunContext &context,
                           std::vector<domi::TaskDef> &tasks) override;
+
+  ge::Status UpdateTask(const ge::Node &node, std::vector<domi::TaskDef> &tasks) override;
   
   /**
   * Generate the task

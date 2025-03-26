@@ -310,7 +310,6 @@ ge::Status CpuKernelBuilder::GenerateTask(const ge::Node &node,
   }
 
   AICPU_CHECK_NOTNULL_ERRCODE(run_context.model, INPUT_PARAM_NULL)
-  AICPU_CHECK_NOTNULL_ERRCODE(run_context.stream, INPUT_PARAM_NULL)
   g_op_index = op_desc_ptr->GetId();
   domi::TaskDef task_def;
   task_def.set_type(RT_MODEL_TASK_KERNEL);
@@ -348,6 +347,20 @@ ge::Status CpuKernelBuilder::GenerateTask(const ge::Node &node,
                   node.GetName().c_str(), node.GetType().c_str(), tasks.size());
     }
   }
+  return ge::SUCCESS;
+}
+
+ge::Status CpuKernelBuilder::UpdateTask(const ge::Node &node,
+  std::vector<domi::TaskDef> &tasks) {
+  std::shared_ptr<ge::OpDesc> op_desc_ptr = node.GetOpDesc();
+  AICPU_CHECK_NOTNULL_ERRCODE(op_desc_ptr, ErrorCode::INPUT_PARAM_NULL)
+
+  for (size_t index = 0; index < tasks.size(); index++) {
+    tasks[index].set_stream_id(static_cast<uint32_t>(op_desc_ptr->GetStreamId()));
+  }
+
+  AICPUE_LOGI("CpuKernel's op[%s], op type[%s] run UpdateTask, stream_id=%ld, task def size:%zu.",
+    node.GetName().c_str(), node.GetType().c_str(), op_desc_ptr->GetStreamId(), tasks.size());
   return ge::SUCCESS;
 }
 

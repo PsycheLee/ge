@@ -146,6 +146,7 @@ TEST(AicpuKernelBuilder, GenerateTask_SUCCESS)
     RunContext context = CreateContext();
     vector<domi::TaskDef> tasks;
     ASSERT_EQ(opsKernelBuilders["aicpu_ascend_builder"]->GenerateTask(*node2, context, tasks), SUCCESS);
+    ASSERT_EQ(opsKernelBuilders["aicpu_ascend_builder"]->UpdateTask(*node2, tasks), SUCCESS);
     DestroyContext(context);
     printf("end===================\n");
 }
