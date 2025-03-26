@@ -55,7 +55,7 @@ std::unordered_map<std::string, std::string> ParseIniFile(const std::string &fil
   std::unordered_map<std::string, std::string> config;
   // 定义等号左边和右边的正则表达式
   std::regex left_regex(R"([a-zA-Z_.]+)");
-  std::regex right_regex(R"(\".*\"|\d+)");;
+  std::regex right_regex(R"(\".*\"|\d+|-)");
   std::string line;
   while (std::getline(file, line)) {
     // 去除行首和行尾的空白字符

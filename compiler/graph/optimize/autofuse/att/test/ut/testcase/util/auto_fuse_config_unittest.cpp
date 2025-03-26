@@ -89,4 +89,22 @@ TEST_F(AutoFuseConfigTest, SetIniValid) {
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
 }
+
+TEST_F(AutoFuseConfigTest, SetIniInValid) {
+  std::ofstream config_file("config.txt");
+  if (config_file.is_open()) {
+    config_file << "Experimental.Autofusion.att.tiling_algorithm = \"AxesReorder\"" << std::endl;
+    config_file << "experimental.autofusion.att.max_iter_num = -1000" << std::endl;
+    config_file << "experimental.autofusion.att.solution_accuracy_level = 1" << std::endl;
+    config_file.close();
+    std::cout << "Configuration information has been written to config.txt." << std::endl;
+  } else {
+    std::cerr << "Unable to open file." << std::endl;
+  }
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), SUCCESS);
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
+  constexpr int64_t kExpectMaxIterNum = 100;
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
+}
 } //namespace
