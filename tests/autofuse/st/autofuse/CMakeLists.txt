@@ -1,4 +1,4 @@
-set(AUTOFUSION_ROOT_DIR ${CODE_ROOT_DIR}/src/autofuse)
+set(AUTOFUSION_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
 file(GLOB_RECURSE AUTOFUSION_SRC_FILES CONFIGURE_DEPENDS
         "${AUTOFUSION_ROOT_DIR}/*.cpp"
         )
@@ -7,7 +7,7 @@ file(GLOB_RECURSE AUTOFUSION_TEST_FILES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 
 add_executable(autofusion_st
         test.cpp
-        ${OPTIMIZE_SRC_FILES}
+        ${AUTOFUSION_SRC_FILES}
         ${AUTOFUSION_TEST_FILES}
         )
 
@@ -21,6 +21,13 @@ set(ASCGEN_DT_COMPILE_OPTION
 set(ASCGEN_COMMON_LINK_OPTION
         -fsanitize=address -fsanitize=leak -fsanitize-recover=address
         -lrt -ldl -lgcov
+        )
+
+add_dependencies(autofusion_st metadef_graph_protos_obj ascir_ops_headers)
+
+target_compile_definitions(autofusion_st PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
         )
 
 target_compile_options(autofusion_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
@@ -44,6 +51,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         graph_base
         graph
         metadef_headers
+        ascend_protobuf
         aihac_symbolizer
         GTest::gtest
         GTest::gtest_main

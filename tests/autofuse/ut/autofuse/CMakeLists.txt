@@ -1,4 +1,4 @@
-set(AUTOFUSE_ROOT_DIR ${CODE_ROOT_DIR}/src/autofuse)
+set(AUTOFUSE_ROOT_DIR ${CODE_ROOT_DIR}/autofuse)
 file(GLOB_RECURSE AUTOFUSE_SRC_FILES CONFIGURE_DEPENDS
         "${AUTOFUSE_ROOT_DIR}/*.cpp"
         )
@@ -23,7 +23,12 @@ set(ASCGEN_COMMON_LINK_OPTION
         -lrt -ldl -lgcov
         )
 
-add_dependencies(autofusion_ut ascir_ops_headers)
+add_dependencies(autofusion_ut metadef_graph_protos_obj ascir_ops_headers)
+
+target_compile_definitions(autofusion_ut PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+        )
 
 target_compile_options(autofusion_ut PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
         -Werror=format
@@ -45,6 +50,7 @@ target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
         eager_graph_builder_lib
         ascir_ops_headers
         aihac_autofusion
+        ascend_protobuf
         aihac_ir
         graph_base
         graph
