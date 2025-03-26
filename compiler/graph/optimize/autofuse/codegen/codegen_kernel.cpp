@@ -554,16 +554,6 @@ const Axis &Tiler::GetAxis(const ascir::AxisId id) const {
   return iter->second;
 }
 
-Axis &Tiler::GetAxis(const ascir::AxisId id) {
-  auto iter = this->axis.find(id);
-  if (iter == this->axis.end()) {
-    GELOGE(ge::FAILED, "Codegen axis[%ld] not found", id);
-    throw std::runtime_error("Axis not found " + to_string(id));
-  }
-
-  return iter->second;
-}
-
 std::string codegen::Tiler::AxisSize(const ascir::AxisId id) const {
   return this->Size(this->GetAxis(id).size);
 }

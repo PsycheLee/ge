@@ -245,8 +245,6 @@ class Tiler : public Code {
   std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id) const;
   std::string CalcFromAxis(const ascir::AxisId id) const;
 
-  private:
-  Axis& GetAxis(const ascir::AxisId id);
 };
 
 class TPipe : public Variable {

@@ -99,10 +99,10 @@ REGISTER_LOWERING(SquaredDifferenceStub) {
 
 REGISTER_LOWERING(SoftmaxStub) {
   auto box = loop::Load(node->GetInDataAnchor(0));
-  auto max = loop::ReduceThenBroadcast(loop::ReduceType::kMax, box, -1);
+  auto max = loop::ReduceThenBroadcast(loop::ReduceType::MAX, box, -1);
   auto sub = loop::Sub(box, max);
   auto exp = loop::Exp(sub);
-  auto sum = loop::ReduceThenBroadcast(loop::ReduceType::kSum, exp, -1);
+  auto sum = loop::ReduceThenBroadcast(loop::ReduceType::SUM, exp, -1);
   auto div = loop::Div(exp, sum);
   loop::Store(node->GetOutDataAnchor(0), div);
   return GRAPH_SUCCESS;
