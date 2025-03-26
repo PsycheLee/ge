@@ -21,13 +21,13 @@ class Type : public Code {
   std::string Str() const override;
 };
 
-const Type Void_t{"void"};
-const Type Int_t{"int"};
-const Type Int32_t{"int32_t"};
-const Type Int64_t{"int64_t"};
-const Type Uint32_t{"uint32_t"};
-const Type Half_t{"half"};
-const Type GM_ADDR_t{"GM_ADDR"};
+const Type kVoidT{"void"};
+const Type kIntT{"int"};
+const Type kInt32T{"int32_t"};
+const Type kInt64T{"int64_t"};
+const Type kUint32T{"uint32_t"};
+const Type kHalfT{"half"};
+const Type kGmAddrT{"GM_ADDR"};
 
 class Variable : public Code {
 public:
@@ -45,15 +45,15 @@ public:
 };
 
 struct Int : public Variable {
-  explicit inline Int(const std::string &name) : Variable(Int_t, name) {}
+  explicit inline Int(const std::string &name) : Variable(kIntT, name) {}
 };
 
 struct GM_ADDR : public Variable {
-  explicit inline GM_ADDR(std::string name) : Variable{GM_ADDR_t, name} {};
+  explicit inline GM_ADDR(std::string name) : Variable{kGmAddrT, name} {};
 };
 
 struct Uint32 : public Variable {
-  explicit inline Uint32(const std::string &name) : Variable(Uint32_t, name) {}
+  explicit inline Uint32(const std::string &name) : Variable(kUint32T, name) {}
 };
 
 class Axis : public ascir::Axis, public Variable {
@@ -280,7 +280,7 @@ class TPipe : public Variable {
   Status LocalTQueAlloc(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
-  void CheckNonContinousMerge(const ascir::TensorId tensor_id);
+  void CheckNonContinousMerge(const ascir::TensorId tid);
 };
 
 struct ApiCall;
@@ -411,7 +411,7 @@ class Kernel {
 
   static std::string IncludeAndDefines(const std::string &graph_name);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
-  std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data_name,
+  std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                 uint32_t index) const;
   static std::string KernelFuncDeclare(const std::string& graph_name, const ascir::ScheduleResult& schedule_result);
   Status GlobalTensorInit(std::string &result) const;

@@ -27,8 +27,8 @@ const std::string kEnCache = "enable_cache";
 }  // namespace
 
 
-std::ostream& operator<<(std::ostream &os, const Code &code) {
-  return os << code.Str();
+std::ostream& operator<<(std::ostream &os, const Code &obj) {
+  return os << obj.Str();
 }
 
 Type::Type(const string& name) : name(name) {}
@@ -70,7 +70,7 @@ std::string Variable::DefineConstReciprocal() const {
 }
 
 Axis::Axis(const ascir::Axis& axis)
-    : ascir::Axis(axis), Variable(Int_t, axis.name), loop_size(Variable(Int_t, axis.name + "_loop_size")),
+    : ascir::Axis(axis), Variable(kIntT, axis.name), loop_size(Variable(kIntT, axis.name + "_loop_size")),
       elem_size(axis.name + "_elem_size"),
       actual_size(axis.name + "_actual_size"),
       axis_size(axis.name + "_axis_size"),
@@ -78,7 +78,7 @@ Axis::Axis(const ascir::Axis& axis)
       size_expr(ge::Symbol(axis.size.Str().get())) {}
 
 Status Tensor::DtypeName(ge::DataType dtype, std::string &dtype_name) {
-  static const std::string type_names[] = {
+  static const std::string kTypeNames[] = {
     [ge::DT_FLOAT] = "float" ,
     [ge::DT_FLOAT16] = "half" ,
     [ge::DT_INT8] = "int8_t" ,
@@ -115,11 +115,11 @@ Status Tensor::DtypeName(ge::DataType dtype, std::string &dtype_name) {
     [ge::DT_COMPLEX32] = "" ,
   };
 
-  if (dtype >= sizeof(type_names) / sizeof(type_names[0]) || type_names[dtype] == "") {
+  if (dtype >= sizeof(kTypeNames) / sizeof(kTypeNames[0]) || kTypeNames[dtype] == "") {
       GELOGE(ge::FAILED, "Codegen unsupported data type:%d", static_cast<int32_t>(dtype));
       return ge::FAILED;
   }
-  dtype_name = type_names[dtype];
+  dtype_name = kTypeNames[dtype];
   return ge::SUCCESS;
 }
 
@@ -238,7 +238,7 @@ TQue::TQue(ascir::QueId id,
         buf_num(this->name + "_buf_num"),
         buf(Type("LocalTensor<uint8_t>"), name + "_buf") {}
 
-std::string TQue::AllocBuf(bool with_define) const {
+std::string TQue::AllocBuf(const bool with_define) const {
   stringstream ss;
   if (with_define) {
     ss << this->buf.AsArg();
@@ -261,7 +261,7 @@ std::string TQue::EnqueBuf() const {
   return ss.str();
 }
 
-std::string TQue::DequeBuf(bool is_unit_first) const {
+std::string TQue::DequeBuf(const bool is_unit_first) const {
   stringstream ss;
   if (is_unit_first) {
     ss << this->buf.AsArg() << " = " << this->name << ".DeQue<uint8_t>();" << std::endl;
@@ -285,7 +285,7 @@ std::string TBuf::AllocBuf() const {
 }
 
 Tiler::Tiler(const std::string& tiling_data_type, const std::string &tiling_data_name)
-    : tiling_data(Type{tiling_data_type}, tiling_data_name), gm_tiling(GM_ADDR_t, "gm_tiling"),
+    : tiling_data(Type{tiling_data_type}, tiling_data_name), gm_tiling(kGmAddrT, "gm_tiling"),
       block_dim("block_dim")
 {}
 
@@ -442,11 +442,11 @@ void codegen::Tiler::AddAxisSplitBAttr() {
   }
 }
 
-const bool IsOuter(ascir::Axis &axis) {
+static const bool IsOuter(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockOuter || axis.type == ascir::Axis::Type::kAxisTypeTileOuter);
 }
 
-const bool IsInner(ascir::Axis &axis) {
+static const bool IsInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockInner || axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
@@ -1308,6 +1308,12 @@ ApiCall::ApiCall(const ascir::NodeView& node) {
 Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)func;
+  (void)tpipe;
+  (void)current_axis;
+  (void)inputs;
+  (void)outputs;
+  (void)api_attr;
   result = "";
   return ge::SUCCESS;
 }
@@ -1315,6 +1321,8 @@ Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir:
 Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)unaryname;
+  (void)api_attr;
   // 对标单算子和torch
   // 浮点转浮点：低转高：CAST_NONE，高转低：CAST_RINT
   // 浮点转整形：CAST_TRUNC
@@ -1359,6 +1367,7 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
 Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     auto x = inputs[0].get();
     auto y = outputs[0].get();
     stringstream ss;
@@ -1368,17 +1377,10 @@ Status UnaryApicall(std::string unaryname, const TPipe &tpipe, const std::vector
     return ge::SUCCESS;
 }
 
-Status NoImplApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) {
-  stringstream ss;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     auto x = inputs[0].get();
     auto y = outputs[0].get();
     stringstream ss;
@@ -1395,6 +1397,7 @@ Status UnaryApiTmpCall(std::string unaryname, const TPipe &tpipe, const std::vec
 Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     auto x = inputs[0].get();
     auto y = outputs[0].get();
     stringstream ss;
@@ -1411,6 +1414,8 @@ Status UnaryApiTmpV2Call(std::string unaryname, const TPipe &tpipe, const std::v
 Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)binaryname;
+  (void)api_attr;
   auto x = inputs[0].get();
   auto y = outputs[0].get();
   stringstream ss;
@@ -1428,6 +1433,7 @@ Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<
 Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     size_t x1_idx = 0;
     size_t x2_idx = 1;
     bool switch_scalar = false;
@@ -1475,6 +1481,7 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
 Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)api_attr;
   size_t x1_idx = 0;
   size_t x2_idx = 1;
   size_t x3_idx = 2;
@@ -1510,6 +1517,7 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
 Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                              const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                              const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)api_attr;
   size_t x1_idx = 0;
   size_t x2_idx = 1;
 
@@ -1531,6 +1539,7 @@ Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::v
 Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                 const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     auto x1 = inputs[0].get();
     auto x2 = inputs[1].get();
     auto y = outputs[0].get();
@@ -1558,6 +1567,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
 Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     std::map<std::string, pair<std::string, std::string>> api_names = {
         {"Max", {"WholeReduceMaxAdapt", "Max"}},
         {"Min", {"WholeReduceMinAdapt", "Min"}},
@@ -1603,6 +1613,7 @@ Status ReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector
 Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    (void)api_attr;
     auto x = inputs[0].get();
     auto y = outputs[0].get();
 
@@ -1766,6 +1777,7 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
                          const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)api_name;
   std::stringstream ss;
   const auto& gm = outputs[0].get();
   const auto& ub = inputs[0].get();
@@ -1809,10 +1821,10 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     src1 = in.axis_size[in.vectorized_axis_pos[1]];
 
     dst0 = out.axis_size[out.vectorized_axis_pos[0]];
-    dst1 = ge::sym::Align(out.axis_size[out.vectorized_axis_pos[1]], 32 / dtype_size);
+    dst1 = ge::sym::Align(out.axis_size[out.vectorized_axis_pos[1]], UB_ALIGN_SIZE / dtype_size);
     if (brd_axis_idx[0] == 0) {
       // 首轴广播要求尾轴32B对齐
-      src1 = ge::sym::Align(in.axis_size[in.vectorized_axis_pos[1]], 32 / dtype_size);
+      src1 = ge::sym::Align(in.axis_size[in.vectorized_axis_pos[1]], UB_ALIGN_SIZE / dtype_size);
     }
   } else {
     if (brd_axis_idx[0] == 0) {
@@ -1830,8 +1842,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         }
         if (i == in.vectorized_axis.size() - 1) {
           // 要求尾轴对齐
-          src1 = src1 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], 32 / dtype_size);
-          dst1 = dst1 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], 32 / dtype_size);
+          src1 = src1 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
+          dst1 = dst1 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
         } else  {
           src1 = src1 * in.axis_size[in.vectorized_axis_pos[i]];
           dst1 = dst1 * out.axis_size[out.vectorized_axis_pos[i]];
@@ -1861,8 +1873,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
           }
           if (i == in.vectorized_axis.size() - 1) {
             // 要求尾轴对齐
-            src2 = src2 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], 32 / dtype_size);
-            dst2 = dst2 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], 32 / dtype_size);
+            src2 = src2 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
+            dst2 = dst2 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
           } else  {
             src2 = src2 * in.axis_size[in.vectorized_axis_pos[i]];
             dst2 = dst2 * out.axis_size[out.vectorized_axis_pos[i]];
@@ -1916,8 +1928,8 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         }
         if (i == in.vectorized_axis.size() - 1) {
           // 要求尾轴对齐
-          src2 = src2 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], 32 / dtype_size);
-          dst2 = dst2 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], 32 / dtype_size);
+          src2 = src2 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
+          dst2 = dst2 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
         } else  {
           src2 = src2 * in.axis_size[in.vectorized_axis_pos[i]];
           dst2 = dst2 * out.axis_size[out.vectorized_axis_pos[i]];
@@ -1940,8 +1952,8 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         }
         if (i == in.vectorized_axis.size() - 1) {
           // 要求尾轴对齐
-          src0 = src0 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], 32 / dtype_size);
-          dst0 = dst0 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], 32 / dtype_size);
+          src0 = src0 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
+          dst0 = dst0 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
         } else  {
           src0 = src0 * in.axis_size[in.vectorized_axis_pos[i]];
           dst0 = dst0 * out.axis_size[out.vectorized_axis_pos[i]];
@@ -1991,6 +2003,8 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
                              const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                              const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result)
 {
+    (void)api_name;
+    (void)api_attr;
     const auto& x = inputs[0].get();
     const auto& y = outputs[0].get();
     // constant-broadcast scene.
@@ -2054,6 +2068,8 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
 Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)api_name;
+  (void)api_attr;
   if (inputs.empty() || outputs.empty()) {
     GELOGE(ge::FAILED, "Codegen input or output tensor is empty");
     return ge::FAILED;
@@ -2156,6 +2172,8 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
 Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)binaryname;
+  (void)api_attr;
   auto x = inputs[0].get();
   auto y = outputs[0].get();
   stringstream ss;
@@ -2175,6 +2193,8 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
 Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)binaryname;
+  (void)api_attr;
   const auto& x1 = inputs[0].get();
   const auto& x2 = inputs[1].get();
   const auto& y = outputs[0].get();
@@ -2210,6 +2230,8 @@ Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<
 Status ClipByValueApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  (void)binaryname;
+  (void)api_attr;
   const auto& x1 = inputs[0].get();
   const auto& x2 = inputs[1].get();
   const auto& x3 = inputs[2].get();
@@ -2341,7 +2363,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
   return ge::SUCCESS;
 }
 
-bool IsFirstRead(const ApiCall& call, const ApiTensor& tensor) {
+static bool IsFirstRead(const ApiCall& call, const ApiTensor& tensor) {
   return !tensor.reads.empty() && tensor.reads[0] == &call;
 }
 
@@ -2361,11 +2383,11 @@ bool IsUnitFirstRead(const ApiCall& call, const ApiTensor& tensor) {
   return false;
 }
 
-bool IsLastRead(const ApiCall& call, const ApiTensor& tensor) {
+static bool IsLastRead(const ApiCall& call, const ApiTensor& tensor) {
   return !tensor.reads.empty() && tensor.reads.back() == &call;
 }
 
-bool IsInplaceOutput(const ApiCall& call, const ApiTensor& tensor) {
+static bool IsInplaceOutput(const ApiCall& call, const ApiTensor& tensor) {
   for (auto in: call.inputs) {
     if (in->reuse_next == &tensor) {
       return true;
@@ -3005,7 +3027,7 @@ Status Kernel::LocalTensorQueBufAlloc(std::string &result) const {
   return ge::SUCCESS;
 }
 
-bool IsWorkspaceTensor(ascir::TensorView &output) {
+static bool IsWorkspaceTensor(ascir::TensorView &output) {
   for (auto &peer_input : output.anchor.GetPeerInDataAnchors()) {
     auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
     if (IsOps<Workspace>(next_node)) {
@@ -3017,7 +3039,6 @@ bool IsWorkspaceTensor(ascir::TensorView &output) {
 }
 
 Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel) {
-
   // Parse kernel input output
   for (auto input : schedule_result.input_nodes) {
     if (!IsOps<Data>(input)) {
