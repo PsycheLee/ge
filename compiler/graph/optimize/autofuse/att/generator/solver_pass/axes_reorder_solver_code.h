@@ -48,9 +48,8 @@ inline std::string GenStructDef() {
 
 inline std::string GenVariable() {
   std::string codes = "";
-  codes += "struct alignas(64) Variable {\n";
+  codes += "struct Variable {\n";
   codes += "  int32_t value = -1;\n";
-  codes += "  char padding[64 - sizeof(int32_t)];\n";
   codes += "};\n";
   codes += "\n";
   return codes;
@@ -58,7 +57,7 @@ inline std::string GenVariable() {
 
 inline std::string GenConstraint() {
   std::string codes = "";
-  codes += "struct alignas(64) Constraint {\n";
+  codes += "struct Constraint {\n";
   codes += "  int32_t rel_hw_spec = 0;\n";
   codes += "  uint32_t rel_tiling_vars_size = 0u;\n";
   codes += "  uint32_t rel_in_shapes_size = 0u;\n";
@@ -73,7 +72,7 @@ inline std::string GenConstraint() {
 
 inline std::string GenTilingVariable() {
   std::string codes = "";
-  codes += "struct alignas(64) TilingVariable : public Variable {\n";
+  codes += "struct TilingVariable : public Variable {\n";
   codes += "  int32_t align = 1;\n";
   codes += "  bool notail = false;\n";
   codes += "  TilingVariable *notail_var = nullptr;\n";
@@ -92,7 +91,7 @@ inline std::string GenTilingVariable() {
 
 inline std::string GenAxesReorderSolverInput() {
   std::string codes = "";
-  codes += "struct alignas(64) AxesReorderSolverInput {\n";
+  codes += "struct AxesReorderSolverInput {\n";
   codes += "  uint32_t core_num = 0u;\n";
   codes += "  uint32_t input_vars_size = 0u;\n";
   codes += "  uint32_t tiling_vars_size = 0u;\n";
@@ -118,7 +117,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  ~AxesReorderSolver() = default;\n";
   codes += "  bool Run();\n";
   codes += "protected:\n";
-  codes += "  virtual bool CalUsedCoreNum(int32_t &used_core_num) = 0;\n";
+  codes += "  virtual bool CalUsedCoreNum(double &used_core_num) = 0;\n";
   codes += "  virtual double GetPerf() = 0;\n";
   codes += "  AxesReorderSolverInput input_;\n";
   codes += "private:\n";
@@ -209,7 +208,7 @@ inline std::string GenSatisfyCons() {
   codes += "  return true;\n";
   codes += "}\n";
   codes += "bool AxesReorderSolver::SatisfyMCCons() {\n";
-  codes += "  int32_t used_core_num = 0;\n";
+  codes += "  double used_core_num = 0;\n";
   codes += "  CalUsedCoreNum(used_core_num);\n";
   codes += "  return used_core_num <= static_cast<int32_t>(input_.core_num); \n";
   codes += "}\n";
