@@ -22,6 +22,10 @@
 
 using namespace ge::sym;
 namespace att {
+static const std::map<std::string, uint32_t> datasize_map = {
+  {"float16", 2},
+  {"float32", 4},
+};
 // mte
 static const std::string kMoveGmToL1 = "T_LoadTscm";
 static const std::string kMoveL2ToL1 = "CopyL2ToL1";
@@ -41,6 +45,8 @@ static const std::string kAdds = "Adds";
 static const std::string kAdd = "Add";
 static const std::string kAnd = "And";
 static const std::string kBroadcast = "Broadcast";
+static const std::string kBlockReduceMax = "BlockReduceMax";
+static const std::string kBlockReduceMin = "BlockReduceMin";
 static const std::string kCast = "Cast";
 static const std::string kCompareScalarEQ = "CompareScalarEQ";
 static const std::string kCompareScalarGE = "CompareScalarGE";
@@ -53,6 +59,7 @@ static const std::string kErf = "Erf";
 static const std::string kExp = "Exp";
 static const std::string kLogicalAnd = "LogicalAnd";
 static const std::string kLogicalOr = "LogicalOr";
+static const std::string kLogicalNot = "LogicalNot";
 static const std::string kMaximum = "Maximum";
 static const std::string kMaxs = "Maxs";
 static const std::string kMax = "Max";
@@ -64,6 +71,13 @@ static const std::string kMul = "Mul";
 static const std::string kNeg = "Neg";
 static const std::string kReciprocal = "Reciprocal";
 static const std::string kRelu = "Relu";
+static const std::string kReduceAll = "ReduceAll";
+static const std::string kReduceAny = "ReduceAny";
+static const std::string kReduceMax = "ReduceMax";
+static const std::string kReduceMean = "ReduceMean";
+static const std::string kReduceMin = "ReduceMin";
+static const std::string kReduceSum = "ReduceSum";
+static const std::string kReduceProd = "ReduceProd";
 static const std::string kRsqrt = "Rsqrt";
 static const std::string kSelect = "Select";
 static const std::string kSetVectorMask = "SetVectorMask";
@@ -514,222 +528,1125 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
 }
 
 /*
-Absapi的性能公式：
-  float16: 0.008 * data_size + 69.118
-  float32: 0.015 * data_size + 67.571
+线性表达式:
+datatype * k + h
+param_mask:
+  key : datatype
+  value[0] : k
+  value[1] : h
 */
+bool LinearFunc(const std::map<std::string, std::vector<float>> &param_map,
+                const std::string &dtype, const Expr &data_size, Expr &res) {
+  auto it = param_map.find(dtype);
+  if (it != param_map.end()) {
+    res = data_size * CreateExpr(it->second[0]) + CreateExpr(it->second[1]);
+    return true;
+  }
+  return false;
+}
+
+bool GetDatasize(const std::vector<TensorShapeInfo> &shapes, Expr &dim_product) {
+  if (shapes.size() == 0U) {
+    return false;
+  }
+  auto dims = shapes[0].dims;
+  if (dims.size() == 0U) {
+    return false;
+  }
+  dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
+  return true;
+}
+
+/*
+Absapi的性能公式：
+  float16: (0.008 * data_size + 5.118) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 3.571) + 64(PIPE头开销)
+*/
+bool AbsPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 5.118f};
+  param_dtype["float32"] = {0.015f, 3.571f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
 std::map<PipeType, Expr> AbsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                 const std::vector<TensorShapeInfo> &output_shapes,
                                 const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
   std::map<PipeType, Expr> perf;
-  (void)output_shapes;
   (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(69.118f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.015f);
-    h = CreateExpr(67.571f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (AbsPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
   }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
   return perf;
 }
- 
+
 /*
 Addsapi的性能公式：
-  float16: 0.007 * data_size + 86.259
-  float32: 0.014 * data_size + 86.479
+  float16: (0.007 * data_size + 22.259) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 22.479) + 64(PIPE头开销)
 */
+bool AddsPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 22.259f};
+  param_dtype["float32"] = {0.014f, 22.479f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
 std::map<PipeType, Expr> AddsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                 const std::vector<TensorShapeInfo> &output_shapes,
                                 const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
   std::map<PipeType, Expr> perf;
-  (void)output_shapes;
   (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(86.259f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(86.479f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (AddsPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
   }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
   return perf;
 }
- 
+
 /*
 Addapi的性能公式：
-  float16: 0.010 * data_size + 107.079
-  float32: 0.021 * data_size + 107.966
+  float16: (0.010 * data_size + 43.079) + 64(PIPE头开销)
+  float32: (0.021 * data_size + 43.966) + 64(PIPE头开销)
 */
+bool AddPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.010f, 43.079f};
+  param_dtype["float32"] = {0.021f, 43.966f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
 std::map<PipeType, Expr> AddApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                   const std::vector<TensorShapeInfo> &output_shapes,
                                   const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
   std::map<PipeType, Expr> perf;
-  (void)output_shapes;
   (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.010f);
-    h = CreateExpr(107.079f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.021f);
-    h = CreateExpr(107.966f);
-  } else {
-    // TTODO:缺省值,需要补充
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (AddPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+
+/*
+Andapi的性能公式：
+  float16: (0.011 * data_size + 36.863) + 64(PIPE头开销)
+  float32: (0.011 * data_size + 24.844) + 64(PIPE头开销)
+*/
+bool AndPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.011f, 36.863f};
+  param_dtype["float32"] = {0.011f, 24.844f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+ 
+std::map<PipeType, Expr> AndApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (AndPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+
+/*
+BlockReduceMaxapi的性能公式：
+  float16: (0.054 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.020 * data_size + 4.406) + 64(PIPE头开销)
+*/
+bool BlockReduceMaxPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.054f, 0.0f};
+  param_dtype["float32"] = {0.020f, 4.406f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+ 
+std::map<PipeType, Expr> BlockReduceMaxApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (output_shapes.size() == 0U) {
     return perf;
   }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
+  if (GetDatasize(input_shapes, data_size)) {
+    Expr cur_perf;
+    if (BlockReduceMaxPerf(input_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+
+/*
+BlockReduceMinapi的性能公式：
+  float16: (0.054 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.020 * data_size + 4.427) + 64(PIPE头开销)
+*/
+bool BlockReduceMinPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.054f, 0.0f};
+  param_dtype["float32"] = {0.020f, 4.427f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+ 
+std::map<PipeType, Expr> BlockReduceMinApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (output_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(input_shapes, data_size)) {
+    Expr cur_perf;
+    if (BlockReduceMinPerf(input_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+
+
+/*
+Castapi的性能公式：
+  fp16touint8: (0.008 * data_size + 31.164) + 64(PIPE头开销)
+  fp16tofp32: (0.015 * data_size + 50.183) + 64(PIPE头开销)
+  fp32tofp16: (0.009 * data_size + 24.247) + 64(PIPE头开销)
+*/
+bool CastPerf(const std::string &input_dtype, const std::string &output_dtype, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  if (input_dtype == output_dtype) {
+    res = ge::sym::kSymbolZero;
+    return true;
+  }
+  std::string cast_type = input_dtype + "to" + output_dtype;
+  param_dtype["float16tofloat32"] = {0.015f, 50.183f};
+  param_dtype["float32tofloat16"] = {0.009f, 24.247f};
+  param_dtype["float16touint8"] = {0.008f, 31.164f};
+  return LinearFunc(param_dtype, cast_type, data_size, res);
+}
+
+std::map<PipeType, Expr> CastApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (CastPerf(input_shapes[0].data_type, output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
   return perf;
 }
  
 /*
-Andapi的性能公式：
-  float16: 0.011 * data_size + 100.863
-  float32: 0.011 * data_size + 88.844
+CompareScalarEQapi的性能公式：
+  float16: (0.008 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 0.0) + 64(PIPE头开销)
 */
-std::map<PipeType, Expr> AndApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+bool CompareScalarEQPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 0.0f};
+  param_dtype["float32"] = {0.014f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> CompareScalarEQApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                 const std::vector<TensorShapeInfo> &output_shapes,
                                 const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
   std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (CompareScalarEQPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+CompareScalarGEapi的性能公式：
+  float16: (0.007 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 0.0) + 64(PIPE头开销)
+*/
+bool CompareScalarGEPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 0.0f};
+  param_dtype["float32"] = {0.014f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> CompareScalarGEApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (CompareScalarGEPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+CompareScalarGTapi的性能公式：
+  float16: (0.008 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 0.0) + 64(PIPE头开销)
+*/
+bool CompareScalarGTPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 0.0f};
+  param_dtype["float32"] = {0.015f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> CompareScalarGTApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (CompareScalarGTPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+CompareScalarLEapi的性能公式：
+  float16: (0.008 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 0.0) + 64(PIPE头开销)
+*/
+bool CompareScalarLEPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 0.0f};
+  param_dtype["float32"] = {0.015f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> CompareScalarLEApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (CompareScalarLEPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+CompareScalarNEapi的性能公式：
+  float16: (0.008 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 0.0) + 64(PIPE头开销)
+*/
+bool CompareScalarNEPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 0.0f};
+  param_dtype["float32"] = {0.015f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> CompareScalarNEApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (CompareScalarNEPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Divapi的性能公式：
+  float16: (0.046 * data_size + 26.516) + 64(PIPE头开销)
+  float32: (0.045 * data_size + 27.648) + 64(PIPE头开销)
+*/
+bool DivPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.046f, 26.516f};
+  param_dtype["float32"] = {0.045f, 27.648f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> DivApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (DivPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Duplicateapi的性能公式：
+  float16: (0.007 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 0.0) + 64(PIPE头开销)
+*/
+bool DuplicatePerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 0.0f};
+  param_dtype["float32"] = {0.015f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> DuplicateApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (DuplicatePerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Erfapi的性能公式：
+  float16: (0.698 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.601 * data_size + 0.0) + 64(PIPE头开销)
+*/
+bool ErfPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.698f, 0.0f};
+  param_dtype["float32"] = {0.601f, 0.0f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> ErfApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (ErfPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Expapi的性能公式：
+  float16: (0.031 * data_size + 2.936) + 64(PIPE头开销)
+  float32: (0.031 * data_size + 6.328) + 64(PIPE头开销)
+*/
+bool ExpPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.031f, 2.936f};
+  param_dtype["float32"] = {0.031f, 6.328f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> ExpApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (ExpPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Maxsapi的性能公式：
+  float16: (0.007 * data_size + 18.905) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 19.688) + 64(PIPE头开销)
+*/
+bool MaxsPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 18.905f};
+  param_dtype["float32"] = {0.014f, 19.688f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> MaxsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (MaxsPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Maxapi的性能公式：
+  float16: (0.011 * data_size + 38.256) + 64(PIPE头开销)
+  float32: (0.022 * data_size + 41.048) + 64(PIPE头开销)
+*/
+bool MaxPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.011f, 38.256f};
+  param_dtype["float32"] = {0.022f, 41.048f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> MaxApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (MaxPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Minsapi的性能公式：
+  float16: (0.007 * data_size + 20.175) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 19.740) + 64(PIPE头开销)
+*/
+bool MinsPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 20.175f};
+  param_dtype["float32"] = {0.014f, 19.740f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> MinsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (MinsPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Minapi的性能公式：
+  float16: (0.011 * data_size + 38.233) + 64(PIPE头开销)
+  float32: (0.022 * data_size + 40.881) + 64(PIPE头开销)
+*/
+bool MinPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.011f, 38.233f};
+  param_dtype["float32"] = {0.022f, 40.881f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> MinApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (MinPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Mulsapi的性能公式：
+  float16: (0.007 * data_size + 21.893) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 22.186) + 64(PIPE头开销)
+*/
+bool MulsPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 21.893f};
+  param_dtype["float32"] = {0.014f, 22.186f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> MulsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (MulsPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Mulapi的性能公式：
+  float16: (0.011 * data_size + 44.428) + 64(PIPE头开销)
+  float32: (0.022 * data_size + 45.539) + 64(PIPE头开销)
+*/
+bool MulPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.011f, 44.428f};
+  param_dtype["float32"] = {0.022f, 45.539f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> MulApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (MulPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Reciprocalapi的性能公式：
+  float16: (0.008 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 9.909) + 64(PIPE头开销)
+*/
+bool ReciprocalPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 0.0f};
+  param_dtype["float32"] = {0.015f, 9.909f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> ReciprocalApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (ReciprocalPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Reluapi的性能公式：
+  float16: (0.008 * data_size + 5.372) + 64(PIPE头开销)
+  float32: (0.015 * data_size + 4.871) + 64(PIPE头开销)
+*/
+bool ReluPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.008f, 5.372f};
+  param_dtype["float32"] = {0.015f, 4.871f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> ReluApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (ReluPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Rsqrtapi的性能公式：
+  float16: (0.007 * data_size + 19.556) + 64(PIPE头开销)
+  float32: (0.014 * data_size + 18.356) + 64(PIPE头开销)
+*/
+bool RsqrtPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.007f, 19.556f};
+  param_dtype["float32"] = {0.014f, 18.356f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> RsqrtApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (RsqrtPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Selectapi的性能公式：
+  float16: (0.012 * data_size + 41.215) + 64(PIPE头开销)
+  float32: (0.023 * data_size + 49.463) + 64(PIPE头开销)
+*/
+bool SelectPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.012f, 41.215f};
+  param_dtype["float32"] = {0.023f, 49.463f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> SelectApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (SelectPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+SetVectorMaskApi与shape无关，性能为0
+*/
+std::map<PipeType, Expr> SetVectorMaskApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)op_type;
+  (void)input_shapes;
   (void)output_shapes;
   (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+  return perf;
+}
+ 
+/*
+Sigmoidapi的性能公式：
+  float16: (0.101 * data_size + 109.242) + 64(PIPE头开销)
+  float32: (0.126 * data_size + 98.248) + 64(PIPE头开销)
+*/
+bool SigmoidPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.101f, 109.242f};
+  param_dtype["float32"] = {0.126f, 98.248f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> SigmoidApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.011f);
-    h = CreateExpr(100.863f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.011f);
-    h = CreateExpr(88.844f);
-  } else {
-    // TTODO:缺省值,需要补充
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (SigmoidPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Signapi的性能公式：
+  float16: (0.085 * data_size + 84.317) + 64(PIPE头开销)
+  float32: (0.170 * data_size + 74.481) + 64(PIPE头开销)
+*/
+bool SignPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.085f, 84.317f};
+  param_dtype["float32"] = {0.170f, 74.481f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> SignApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (SignPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Sqrtapi的性能公式：
+  float16: (0.031 * data_size + 8.931) + 64(PIPE头开销)
+  float32: (0.031 * data_size + 11.542) + 64(PIPE头开销)
+*/
+bool SqrtPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.031f, 8.931f};
+  param_dtype["float32"] = {0.031f, 11.542f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> SqrtApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
     return perf;
   }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (SqrtPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Subapi的性能公式：
+  float16: (0.011 * data_size + 45.197) + 64(PIPE头开销)
+  float32: (0.021 * data_size + 45.468) + 64(PIPE头开销)
+*/
+bool SubPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.011f, 45.197f};
+  param_dtype["float32"] = {0.021f, 45.468f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> SubApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (SubPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+Tanhapi的性能公式：
+  float16: (0.196 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.157 * data_size + 147.023) + 64(PIPE头开销)
+*/
+bool TanhPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.196f, 0.0f};
+  param_dtype["float32"] = {0.157f, 147.023f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> TanhApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cur_perf;
+    if (TanhPerf(output_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+WholeReduceMaxapi的性能公式：
+  float16: (0.055 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.109 * data_size + 2.517) + 64(PIPE头开销)
+*/
+bool WholeReduceMaxPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.055f, 0.0f};
+  param_dtype["float32"] = {0.109f, 2.517f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> WholeReduceMaxApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (output_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(input_shapes, data_size)) {
+    Expr cur_perf;
+    if (WholeReduceMaxPerf(input_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+WholeReduceMinapi的性能公式：
+  float16: (0.055 * data_size + 0.0) + 64(PIPE头开销)
+  float32: (0.109 * data_size + 2.516) + 64(PIPE头开销)
+*/
+bool WholeReduceMinPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.055f, 0.0f};
+  param_dtype["float32"] = {0.109f, 2.516f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> WholeReduceMinApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (output_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(input_shapes, data_size)) {
+    Expr cur_perf;
+    if (WholeReduceMinPerf(input_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
+  return perf;
+}
+ 
+/*
+WholeReduceSumapi的性能公式：
+  float16: (0.055 * data_size + 12.318) + 64(PIPE头开销)
+  float32: (0.109 * data_size + 14.505) + 64(PIPE头开销)
+*/
+bool WholeReduceSumPerf(const std::string &data_type, const Expr &data_size, Expr &res) {
+  std::map<std::string, std::vector<float>> param_dtype;
+  param_dtype["float16"] = {0.055f, 12.318f};
+  param_dtype["float32"] = {0.109f, 14.505f};
+  return LinearFunc(param_dtype, data_type, data_size, res);
+}
+
+std::map<PipeType, Expr> WholeReduceSumApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                const std::vector<TensorShapeInfo> &output_shapes,
+                                const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  Expr data_size;
+  if (output_shapes.size() == 0U) {
+    return perf;
+  }
+  if (GetDatasize(input_shapes, data_size)) {
+    Expr cur_perf;
+    if (WholeReduceSumPerf(input_shapes[0].data_type, data_size, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
+  }
   return perf;
 }
 
-Expr BroadcastOuter(const std::string &data_type, const std::vector<Expr> &input_dims,
-                    const std::vector<Expr> &output_dims) {
-  Expr k;
-  Expr h;
+bool BroadcastOuter(const std::string &data_type, const std::vector<Expr> &input_dims,
+                    const std::vector<Expr> &output_dims,
+                    Expr &res) {
+  (void)input_dims;
   Expr perf;
-  if (data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(86.259f);
-  } else if (data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(86.479f);
-  } else {
-    return perf;
+  Expr dim_product = accumulate(output_dims.begin() + 1, output_dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
+  if (AddPerf(data_type, dim_product, perf)) {
+    res = output_dims[0] * perf;
+    return true;
   }
-  Expr dim_product = accumulate(input_dims.begin() + 1, input_dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  perf = output_dims[0] * (dim_product * k + h);
-  return perf;
+  return false;
 }
 
-Expr BroadcastInner(const std::string &data_type, const std::vector<Expr> &input_dims,
-                    const std::vector<Expr> &output_dims) {
-  Expr k;
-  Expr h;
+bool BroadcastInner(const std::string &data_type, const std::vector<Expr> &input_dims,
+                    const std::vector<Expr> &output_dims,
+                    Expr &res) {
+  (void)input_dims;
   Expr perf;
-  if (data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(56.985f);
-  } else if (data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(56.664f);
-  } else {
-    return perf;
+  if (DuplicatePerf(data_type, output_dims[1], perf)) {
+    res = output_dims[0] * perf;
+    return true;
   }
-  perf = output_dims[0] * (output_dims[1] * k + h);
-  return perf;
+  return false;
 }
 
-Expr BroadcastMiddle(const std::string &data_type, const std::vector<Expr> &input_dims,
-                    const std::vector<Expr> &output_dims) {
-  Expr k;
-  Expr h;
+bool BroadcastMiddle(const std::string &data_type, const std::vector<Expr> &input_dims,
+                    const std::vector<Expr> &output_dims,
+                    Expr &res) {
+  (void)input_dims;
   Expr perf;
-  if (data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(86.259f);
-  } else if (data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(86.479f);
-  } else {
-    return perf;
+  if (AddsPerf(data_type, output_dims[2], perf)) {
+    res = output_dims[0] * output_dims[1] * perf;
+    return true;
   }
-  perf = output_dims[0] * output_dims[1] * (output_dims[2] * k + h);
-  return perf;
+  return false;
 }
 
-Expr BroadcastBoth(const std::string &data_type, const std::vector<Expr> &input_dims,
-                  const std::vector<Expr> &output_dims) {
-  Expr k1;
-  Expr h1;
-  Expr k2;
-  Expr h2;
-  Expr perf;
-  if (data_type == "float16") {
-    k1 = CreateExpr(0.007f);
-    h1 = CreateExpr(86.259f);
-    k2 = CreateExpr(0.008f);
-    h2 = CreateExpr(56.985f);
-  } else if (data_type == "float32") {
-    k1 = CreateExpr(0.014f);
-    h1 = CreateExpr(86.479f);
-    k2 = CreateExpr(0.016f);
-    h2 = CreateExpr(56.664f);
-  } else {
-    return perf;
+bool BroadcastBoth(const std::string &data_type, const std::vector<Expr> &input_dims,
+                  const std::vector<Expr> &output_dims,
+                  Expr &res) {
+  (void)input_dims;
+  Expr op_perf1;
+  Expr op_perf2;
+  if (DuplicatePerf(data_type, output_dims[1], op_perf1) && AddsPerf(data_type, output_dims[1], op_perf2)) {
+    res = op_perf1 + output_dims[0] * op_perf2;
+    return true;
   }
-  perf = (output_dims[1] * k2 + h2) + output_dims[0] * (output_dims[1] * k1 + h1);
-  return perf;
+  return false;
 }
 
 /*
@@ -754,1117 +1671,435 @@ Broadcastapi的性能公式：
 std::map<PipeType, Expr> BroadcastApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                 const std::vector<TensorShapeInfo> &output_shapes,
                                 const std::map<HardwareDef, Expr> &left_space) {
-  (void)output_shapes;
   (void)left_space;
   uint32_t valid_dims_size = 2U;
+  Expr cur_perf;
   std::map<PipeType, Expr> perf;
   if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
     return perf;
   }
   auto input_dims = input_shapes[0].dims;
   auto output_dims = output_shapes[0].dims;
-  if (input_dims.size() <= 1U) {
+  if (input_dims.size() != 2U && input_dims.size() != 3U) {
     return perf;
   }
   if (input_dims[0] == 1 && input_dims[1] == output_dims[1]) {
-    perf[GetPipeType(op_type)] = BroadcastOuter(input_shapes[0].data_type, input_dims, output_dims);
+    if (BroadcastOuter(input_shapes[0].data_type, input_dims, output_dims, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
   } else if (input_dims[0] == output_dims[0] && input_dims[1] == 1) {
     if (input_dims.size() == valid_dims_size) {
-      perf[GetPipeType(op_type)] = BroadcastInner(input_shapes[0].data_type, input_dims, output_dims);
+      if (BroadcastInner(input_shapes[0].data_type, input_dims, output_dims, cur_perf)) {
+        perf[GetPipeType(op_type)] = cur_perf;
+      }
     } else {
-      perf[GetPipeType(op_type)] = BroadcastMiddle(input_shapes[0].data_type, input_dims, output_dims);
+      if (BroadcastMiddle(input_shapes[0].data_type, input_dims, output_dims, cur_perf)) {
+        perf[GetPipeType(op_type)] = cur_perf;
+      }
     }
   } else if (input_dims.size() == valid_dims_size && output_dims.size() == valid_dims_size && input_dims[0] == 1 && input_dims[1] == 1) {
-    perf[GetPipeType(op_type)] = BroadcastBoth(input_shapes[0].data_type, input_dims, output_dims);
+    if (BroadcastBoth(input_shapes[0].data_type, input_dims, output_dims, cur_perf)) {
+      perf[GetPipeType(op_type)] = cur_perf;
+    }
   } else {
     // TTODO:缺省值,需要补充
     return perf;
   }
-  return perf;
-}
- 
-/*
-Castapi的性能公式：
-  fp16tofp32: 0.015 * data_size + 114.183
-  fp32tofp16: 0.009 * data_size + 88.247
-  fp16touint8: 0.008 * data_size + 95.164
-*/
-std::map<PipeType, Expr> CastApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (input_shapes[0].data_type == "float16" && output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.015f);
-    h = CreateExpr(114.183f);
-  } else if (input_shapes[0].data_type == "float32" && output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.009f);
-    h = CreateExpr(88.247f);
-  } else if (input_shapes[0].data_type == "float16" && output_shapes[0].data_type == "uint8") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(95.164f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-CompareScalarEq的性能公式：
-  float16: 0.008 * data_size + 46.191
-  float32: 0.016 * data_size + 48.287
-*/
-std::map<PipeType, Expr> CompareScalarEQApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(46.191f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(48.287f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-CompareScalarGE的性能公式：
-  float16: 0.009 * data_size + 44.718
-  float32: 0.016 * data_size + 47.621
-*/
-std::map<PipeType, Expr> CompareScalarGEApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.009f);
-    h = CreateExpr(44.718f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(47.621f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-CompareScalarGT的性能公式：
-  float16: 0.008 * data_size + 46.564
-  float32: 0.016 * data_size + 48.397
-*/
-std::map<PipeType, Expr> CompareScalarGTApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(46.564f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(48.397f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-CompareScalarLE的性能公式：
-  float16: 0.008 * data_size + 46.635
-  float32: 0.016 * data_size + 48.010
-*/
-std::map<PipeType, Expr> CompareScalarLEApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(46.635f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(48.010f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-CompareScalarNE的性能公式：
-  float16: 0.008 * data_size + 45.888
-  float32: 0.016 * data_size + 47.770
-*/
-std::map<PipeType, Expr> CompareScalarNEApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(45.888f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(47.770f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Divapi的性能公式：
-  float16: 0.046 * data_size + 90.516
-  float32: 0.045 * data_size + 91.648
-*/
-std::map<PipeType, Expr> DivApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.046f);
-    h = CreateExpr(90.516f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.045f);
-    h = CreateExpr(91.648f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Duplicateapi的性能公式：
-  float16: 0.008 * data_size + 56.985
-  float32: 0.016 * data_size + 56.664
-*/
-std::map<PipeType, Expr> DuplicateApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(56.985f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.016f);
-    h = CreateExpr(56.664f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
-
-/*
-Erfapi的性能公式：
-  float16: 0.701 * data_size
-  float32: 0.607 * data_size
-*/
-std::map<PipeType, Expr> ErfApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.701f);
-    h = CreateExpr(0.0f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.607f);
-    h = CreateExpr(0.0f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Expapi的性能公式：
-  float16: 0.031 * data_size + 66.936
-  float32: 0.031 * data_size + 70.328
-*/
-std::map<PipeType, Expr> ExpApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.031f);
-    h = CreateExpr(66.936f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.031f);
-    h = CreateExpr(70.328f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Maxsapi的性能公式：
-  float16: 0.007 * data_size + 82.905
-  float32: 0.014 * data_size + 83.688
-*/
-std::map<PipeType, Expr> MaxsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(82.905f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(83.688f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Maxapi的性能公式：
-  float16: 0.011 * data_size + 102.256
-  float32: 0.022 * data_size + 105.048
-*/
-std::map<PipeType, Expr> MaxApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.011f);
-    h = CreateExpr(102.256f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.022f);
-    h = CreateExpr(105.048f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Minsapi的性能公式：
-  float16: 0.007 * data_size + 84.175
-  float32: 0.014 * data_size + 83.740
-*/
-std::map<PipeType, Expr> MinsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(84.175f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(83.740f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Minapi的性能公式：
-  float16: 0.011 * data_size + 102.233
-  float32: 0.022 * data_size + 104.881
-*/
-std::map<PipeType, Expr> MinApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.011f);
-    h = CreateExpr(102.233f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.022f);
-    h = CreateExpr(104.881f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Mulsapi的性能公式：
-  float16: 0.007 * data_size + 85.893
-  float32: 0.014 * data_size + 86.186
-*/
-std::map<PipeType, Expr> MulsApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(85.893f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(86.186f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Mulapi的性能公式：
-  float16: 0.011 * data_size + 108.428
-  float32: 0.021 * data_size + 109.539
-*/
-std::map<PipeType, Expr> MulApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.011f);
-    h = CreateExpr(108.428f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.021f);
-    h = CreateExpr(109.539f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Reciprocalapi的性能公式：
-  float16: 0.008 * data_size + 60.669
-  float32: 0.015 * data_size + 73.909
-*/
-std::map<PipeType, Expr> ReciprocalApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(60.669f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.015f);
-    h = CreateExpr(73.909f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Reluapi的性能公式：
-  float16: 0.008 * data_size + 69.372
-  float32: 0.015 * data_size + 68.871
-*/
-std::map<PipeType, Expr> ReluApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.008f);
-    h = CreateExpr(69.372f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.015f);
-    h = CreateExpr(68.871f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Rsqrtapi的性能公式：
-  float16: 0.007 * data_size + 83.556
-  float32: 0.014 * data_size + 82.356
-*/
-std::map<PipeType, Expr> RsqrtApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.007f);
-    h = CreateExpr(83.556f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.014f);
-    h = CreateExpr(82.356f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-SetVectorMaskApi的性能公式：
-  float16: 31.420
-  float32: 31.545
-*/
-std::map<PipeType, Expr> SetVectorMaskApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    h = CreateExpr(31.420f);
-  } else if (output_shapes[0].data_type == "float32") {
-    h = CreateExpr(31.545f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = h;
-  return perf;
-}
- 
-/*
-Sigmoidapi的性能公式：
-  float16: 0.101 * data_size + 173.242
-  float32: 0.126 * data_size + 162.248
-*/
-std::map<PipeType, Expr> SigmoidApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.101f);
-    h = CreateExpr(173.242f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.126f);
-    h = CreateExpr(162.248f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Signapi的性能公式：
-  float16: 0.085 * data_size + 148.317
-  float32: 0.170 * data_size + 138.481
-*/
-std::map<PipeType, Expr> SignApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.085f);
-    h = CreateExpr(148.317f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.170f);
-    h = CreateExpr(138.481f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Sqrtapi的性能公式：
-  float16: 0.031 * data_size + 72.931
-  float32: 0.031 * data_size + 75.542
-*/
-std::map<PipeType, Expr> SqrtApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.031f);
-    h = CreateExpr(72.931f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.031f);
-    h = CreateExpr(75.542f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Subapi的性能公式：
-  float16: 0.011 * data_size + 109.197
-  float32: 0.021 * data_size + 109.468
-*/
-std::map<PipeType, Expr> SubApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.011f);
-    h = CreateExpr(109.197f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.021f);
-    h = CreateExpr(109.468f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Tanhapi的性能公式：
-  float16: 0.199 * data_size
-  float32: 0.157 * data_size + 211.023
-*/
-std::map<PipeType, Expr> TanhApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.199f);
-    h = CreateExpr(0.0f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.157f);
-    h = CreateExpr(211.023f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-Selectapi的性能公式：
-  float16: 0.012 * data_size + 105.215
-  float32: 0.023 * data_size + 113.463
-*/
-std::map<PipeType, Expr> SelectApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (output_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.012f);
-    h = CreateExpr(105.215f);
-  } else if (output_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.023f);
-    h = CreateExpr(113.463f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = output_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-WholeReduceMaxapi的性能公式：
-  float16: 0.055 * data_size + 62.525
-  float32: 0.109 * data_size + 66.517
-*/
-std::map<PipeType, Expr> WholeReduceMaxApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (input_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.055f);
-    h = CreateExpr(62.525f);
-  } else if (input_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.109f);
-    h = CreateExpr(66.517f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = input_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
-/*
-WholeReduceMinapi的性能公式：
-  float16: 0.055 * data_size + 62.377
-  float32: 0.109 * data_size + 66.516
-*/
-std::map<PipeType, Expr> WholeReduceMinApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                const std::vector<TensorShapeInfo> &output_shapes,
-                                const std::map<HardwareDef, Expr> &left_space) {
-  Expr k;
-  Expr h;
-  std::map<PipeType, Expr> perf;
-  (void)output_shapes;
-  (void)left_space;
-  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-    return perf;
-  }
-  if (input_shapes[0].data_type == "float16") {
-    k = CreateExpr(0.055f);
-    h = CreateExpr(62.377f);
-  } else if (input_shapes[0].data_type == "float32") {
-    k = CreateExpr(0.109f);
-    h = CreateExpr(66.516f);
-  } else {
-    // TTODO:缺省值,需要补充
-    return perf;
-  }
-  auto dims = input_shapes[0].dims;
-  Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  if (dims.size() == 0U) {
-    return perf;
-  }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
-  return perf;
-}
- 
- /*
- WholeReduceSumapi的性能公式：
-   float16: 0.055 * data_size + 76.318
-   float32: 0.109 * data_size + 78.505
- */
- std::map<PipeType, Expr> WholeReduceSumApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                  const std::vector<TensorShapeInfo> &output_shapes,
-                                  const std::map<HardwareDef, Expr> &left_space) {
-   Expr k;
-   Expr h;
-   std::map<PipeType, Expr> perf;
-   (void)output_shapes;
-   (void)left_space;
-   if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-     return perf;
-   }
-   if (input_shapes[0].data_type == "float16") {
-     k = CreateExpr(0.055f);
-     h = CreateExpr(76.318f);
-   } else if (input_shapes[0].data_type == "float32") {
-     k = CreateExpr(0.109f);
-     h = CreateExpr(78.505f);
-   } else {
-     // TTODO:缺省值,需要补充
-     return perf;
-   }
-   auto dims = input_shapes[0].dims;
-   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-   if (dims.size() == 0U) {
-     return perf;
-   }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
   return perf;
 }
 
 /*
 LogicalAndapi的性能公式：
-  float16: 1个Cast(halftouint8_t)+1个Mul
-  0.019 * data_size + 203.592
-  float32: 1个Cast(halftouint8_t)+1个Mul+2个Cast(fp32tofp16)
-  0.037 * data_size + 373.914
+  float16：1个Cast(halftouint8_t)搭配1个Mul
+  float32: 1个Cast(halftouint8_t)搭配1个Mul搭配2个Cast(fp32tofp16)
 */
 std::map<PipeType, Expr> LogicalAndApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                   const std::vector<TensorShapeInfo> &output_shapes,
                                   const std::map<HardwareDef, Expr> &left_space) {
-   Expr k;
-   Expr h;
-   std::map<PipeType, Expr> perf;
-   (void)output_shapes;
-   (void)left_space;
-   if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-     return perf;
-   }
-   if (input_shapes[0].data_type == "float16") {
-     k = CreateExpr(0.019f);
-     h = CreateExpr(203.592f);
-   } else if (input_shapes[0].data_type == "float32") {
-     k = CreateExpr(0.037f);
-     h = CreateExpr(380.086f);
-   } else {
-     // TTODO:缺省值,需要补充
-     return perf;
-   }
-   auto dims = input_shapes[0].dims;
-   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-   if (dims.size() == 0U) {
-     return perf;
-   }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  Expr data_size;
+  Expr buf_size = CreateExpr(8192);
+  Expr max_repeat_size = ge::sym::Min(buf_size / CreateExpr(256), CreateExpr(255)) * CreateExpr(128);
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cast_perf1;
+    Expr cast_perf2;
+    Expr cast_perf3;
+    Expr cast_perf4;
+    Expr mul_perf1;
+    Expr mul_perf2;
+    Expr cycle_num = data_size / max_repeat_size;
+    if (CastPerf(output_shapes[0].data_type, "float16", max_repeat_size, cast_perf1) &&
+        CastPerf("float16", "uint8", max_repeat_size, cast_perf2) &&
+        CastPerf(output_shapes[0].data_type, "float16", data_size - cycle_num * max_repeat_size, cast_perf3) &&
+        CastPerf("float16", "uint8", data_size - cycle_num * max_repeat_size, cast_perf4) &&
+        MulPerf("float16", max_repeat_size, mul_perf1) &&
+        MulPerf("float16", data_size - cycle_num * max_repeat_size, mul_perf2)) {
+      perf[GetPipeType(op_type)] = CreateExpr(2) * cycle_num * cast_perf1 +
+        cycle_num * mul_perf1 + cycle_num * cast_perf2 +
+        CreateExpr(2) * cast_perf3 + mul_perf2 + cast_perf4;
+    }
+  }
   return perf;
 }
 
 /*
 LogicalOrapi的性能公式：
-  float16: 1个Cast(halftouint8_t)+1个Max
-  0.019 * data_size + 197.420
-  float32: 1个Cast(halftouint8_t)+1个Max+2个Cast(fp32tofp16)
-  0.037 * data_size + 373.914
+  float16：1个Cast(halftouint8_t)搭配1个Max
+  float32: 1个Cast(halftouint8_t)搭配1个Max搭配2个Cast(fp32tofp16)
 */
 std::map<PipeType, Expr> LogicalOrApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
                                   const std::vector<TensorShapeInfo> &output_shapes,
                                   const std::map<HardwareDef, Expr> &left_space) {
-   Expr k;
-   Expr h;
-   std::map<PipeType, Expr> perf;
-   (void)output_shapes;
-   (void)left_space;
-   if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
-     return perf;
-   }
-   if (input_shapes[0].data_type == "float16") {
-     k = CreateExpr(0.019f);
-     h = CreateExpr(197.420f);
-   } else if (input_shapes[0].data_type == "float32") {
-     k = CreateExpr(0.037f);
-     h = CreateExpr(373.914f);
-   } else {
-     // TTODO:缺省值,需要补充
-     return perf;
-   }
-   auto dims = input_shapes[0].dims;
-   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-   if (dims.size() == 0U) {
-     return perf;
-   }
-  perf[GetPipeType(op_type)] = dim_product * k + h;
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  Expr data_size;
+  Expr buf_size = CreateExpr(8192);
+  Expr max_repeat_size = ge::sym::Min(buf_size / CreateExpr(256), CreateExpr(255)) * CreateExpr(128);
+  if (GetDatasize(output_shapes, data_size)) {
+    Expr cast_perf1;
+    Expr cast_perf2;
+    Expr cast_perf3;
+    Expr cast_perf4;
+    Expr max_perf1;
+    Expr max_perf2;
+    Expr cycle_num = data_size / max_repeat_size;
+    if (CastPerf(output_shapes[0].data_type, "float16", max_repeat_size, cast_perf1) &&
+        CastPerf("float16", "uint8", max_repeat_size, cast_perf2) &&
+        CastPerf(output_shapes[0].data_type, "float16", data_size - cycle_num * max_repeat_size, cast_perf3) &&
+        CastPerf("float16", "uint8", data_size - cycle_num * max_repeat_size, cast_perf4) &&
+        MaxPerf("float16", max_repeat_size, max_perf1) &&
+        MaxPerf("float16", data_size - cycle_num * max_repeat_size, max_perf2)) {
+      perf[GetPipeType(op_type)] = CreateExpr(2) * cycle_num * cast_perf1 +
+        cycle_num * max_perf1 + cycle_num * cast_perf2 +
+        CreateExpr(2) * cast_perf3 + max_perf2 + cast_perf4;
+    }
+  }
+  return perf;
+}
+
+/*
+LogicalNotapi的性能公式：
+  比较复杂，按顺序执行Abs、Min、Sub、Abs算子
+*/
+std::map<PipeType, Expr> LogicalNotApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (input_shapes.size() == 0U) {
+    return perf;
+  }
+  Expr data_size;
+  Expr max_repeat_size = ge::sym::Min((CreateExpr(8160)) / CreateExpr(256), CreateExpr(255)) * CreateExpr(128);
+  if (GetDatasize(output_shapes, data_size)) {
+    if (output_shapes[0].data_type == "float32") {
+      return perf;
+    }
+    Expr duplicate_perf;
+    Expr abs_perf1;
+    Expr min_perf1;
+    Expr sub_perf1;
+    Expr abs_perf2;
+    Expr min_perf2;
+    Expr sub_perf2;
+    Expr cycle_num = data_size / max_repeat_size;
+    if (DuplicatePerf("float16", CreateExpr(16), duplicate_perf) &&
+        AbsPerf("float16", max_repeat_size, abs_perf1) &&
+        MinPerf("float16", max_repeat_size, min_perf1) &&
+        SubPerf("float16", max_repeat_size, sub_perf1) &&
+        AbsPerf("float16", data_size - cycle_num * max_repeat_size, abs_perf2) &&
+        MinPerf("float16", data_size - cycle_num * max_repeat_size, min_perf2) &&
+        SubPerf("float16", data_size - cycle_num * max_repeat_size, sub_perf2)) {
+      perf[GetPipeType(op_type)] = duplicate_perf + CreateExpr(2) * cycle_num * abs_perf1 +
+        cycle_num * min_perf1 + cycle_num * sub_perf1 +
+        CreateExpr(2) * abs_perf2 + min_perf2 + sub_perf2;
+    }
+  }
+  return perf;
+}
+
+/*
+ReduceMaxapi的性能公式：
+  比较复杂，目前先实现AR形式且isReuseSource=false的场景
+  建模时根据尾轴>32B且<256B的分支建模
+*/
+bool ReduceMaxPerf(const std::vector<TensorShapeInfo> &input_shapes, Expr &res) {
+  std::string data_type = input_shapes[0].data_type;
+  auto dims = input_shapes[0].dims;
+  if (dims.size() != 2U) {
+    return false;
+  }
+  auto it = datasize_map.find(input_shapes[0].data_type);
+  if (it == datasize_map.end()) {
+    return false;
+  }
+  Expr adds_perf;
+  Expr max_perf1;
+  Expr max_perf2;
+  Expr max_perf3;
+  Expr blockreducemax_perf;
+  Expr first = dims[0];
+  Expr last = dims[1];
+  Expr first_repeat = first / CreateExpr(255);
+  Expr repeat_tail = first - first_repeat * CreateExpr(255);
+  Expr ele_per_blk = CreateExpr(32 / it->second);
+  Expr blk_count = last / ele_per_blk;
+  Expr blk_tail = last - blk_count * ele_per_blk;
+  Expr blk_pad = ge::sym::Ceiling(blk_tail / (blk_tail + CreateExpr(1)));
+  if (AddsPerf(data_type, first * ele_per_blk, adds_perf) && 
+      MaxPerf(data_type, first * ele_per_blk, max_perf1) &&
+      MaxPerf(data_type, CreateExpr(255), max_perf2) &&
+      MaxPerf(data_type, repeat_tail, max_perf3) && 
+      BlockReduceMaxPerf(data_type, first * ele_per_blk, blockreducemax_perf)) {
+    res = adds_perf + blk_count * max_perf1 +
+        blk_pad * first_repeat * max_perf2 + blk_pad * max_perf3 +
+        blockreducemax_perf;
+    return true;
+  }
+  return false;
+}
+
+std::map<PipeType, Expr> ReduceMaxApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  Expr res_perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (ReduceMaxPerf(input_shapes, res_perf)) {
+    perf[GetPipeType(op_type)] = res_perf;
+  }
+  return perf;
+}
+
+/*
+ReduceMinapi的性能公式：
+  比较复杂，目前先实现AR形式且isReuseSource=false的场景
+  建模时根据尾轴>32B且<256B的分支建模
+*/
+bool ReduceMinPerf(const std::vector<TensorShapeInfo> &input_shapes, Expr &res) {
+  std::string data_type = input_shapes[0].data_type;
+  auto dims = input_shapes[0].dims;
+  if (dims.size() != 2U) {
+    return false;
+  }
+  auto it = datasize_map.find(input_shapes[0].data_type);
+  if (it == datasize_map.end()) {
+    return false;
+  }
+  Expr adds_perf;
+  Expr min_perf1;
+  Expr min_perf2;
+  Expr min_perf3;
+  Expr blockreducemin_perf;
+  Expr first = dims[0];
+  Expr last = dims[1];
+  Expr first_repeat = first / CreateExpr(255);
+  Expr repeat_tail = first - first_repeat * CreateExpr(255);
+  Expr ele_per_blk = CreateExpr(32 / it->second);
+  Expr blk_count = last / ele_per_blk;
+  Expr blk_tail = last - blk_count * ele_per_blk;
+  Expr blk_pad = ge::sym::Ceiling(blk_tail / (blk_tail + CreateExpr(1)));
+  if (AddsPerf(data_type, first * ele_per_blk, adds_perf) && 
+      MinPerf(data_type, first * ele_per_blk, min_perf1) &&
+      MinPerf(data_type, CreateExpr(255), min_perf2) &&
+      MinPerf(data_type, repeat_tail, min_perf3) && 
+      BlockReduceMinPerf(data_type, first * ele_per_blk, blockreducemin_perf)) {
+    res = adds_perf + blk_count * min_perf1 + blk_pad * first_repeat * min_perf2 + 
+        blk_pad * min_perf3 + blockreducemin_perf;
+    return true;
+  }
+  return false;
+}
+
+std::map<PipeType, Expr> ReduceMinApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  Expr res_perf;
+  if (ReduceMinPerf(input_shapes, res_perf)) {
+    perf[GetPipeType(op_type)] = res_perf;
+  }
+  return perf;
+}
+
+/*
+  ReduceAllapi的性能公式：
+*/
+std::map<PipeType, Expr> ReduceAllApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (input_shapes[0].data_type != "uint8") {
+    Expr res_perf;
+    if (ReduceMinPerf(input_shapes, res_perf)) {
+      perf[GetPipeType(op_type)] = res_perf;
+    }
+  }
+  return perf;
+}
+
+/*
+  ReduceAnyapi的性能公式：
+*/
+std::map<PipeType, Expr> ReduceAnyApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  if (input_shapes[0].data_type != "uint8") {
+    Expr res_perf;
+    if (ReduceMaxPerf(input_shapes, res_perf)) {
+      perf[GetPipeType(op_type)] = res_perf;
+    }
+  }
+  return perf;
+}
+
+/*
+ReduceSumapi的性能公式：
+  比较复杂，目前先实现RA形式且isReuseSource=false的场景
+  ReduceSum在计算时会触发log2(first)次Add操作，由于目前symengine不支持，因此不建模
+  这会导致计算出的cycle数偏小(差不多少log2(first/2)*40cycle)
+*/
+bool ReduceSumPerf(const std::vector<TensorShapeInfo> &input_shapes, Expr &res) {
+  std::string data_type = input_shapes[0].data_type;
+  auto dims = input_shapes[0].dims;
+  if (dims.size() != 2U) {
+    return false;
+  }
+  auto it = datasize_map.find(input_shapes[0].data_type);
+  if (it == datasize_map.end()) {
+    return false;
+  }
+  Expr adds_perf1;
+  Expr adds_perf2;
+  Expr add_perf1;
+  Expr add_perf2;
+  Expr first = dims[0];
+  Expr last = dims[1];
+  Expr split_k = (first / CreateExpr(2)) * CreateExpr(2);
+  Expr tail = first - split_k;
+  Expr ele_per_blk = CreateExpr(32 / it->second);
+  Expr tail_pad = ge::sym::Ceiling(tail / (tail + CreateExpr(1)));
+  Expr pad_last = ge::sym::Ceiling(last / ele_per_blk) * ele_per_blk;
+  if (AddsPerf(data_type, split_k * pad_last, adds_perf1) && 
+      AddPerf(data_type, tail * pad_last, add_perf1) &&
+      AddPerf(data_type, (CreateExpr(2) * split_k - CreateExpr(2)) * pad_last, add_perf2) && 
+      AddsPerf(data_type, last, adds_perf2)) {
+    res = tail_pad * adds_perf1 + tail_pad * add_perf1 +
+          add_perf2 + adds_perf2;
+    return true;
+  }
+  return false;
+}
+
+std::map<PipeType, Expr> ReduceSumApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  Expr res_perf;
+  if (ReduceSumPerf(input_shapes, res_perf)) {
+    perf[GetPipeType(op_type)] = res_perf;
+  }
+  return perf;
+}
+
+/*
+ReduceProdapi的性能公式：
+  比较复杂，目前先实现RA形式且isReuseSource=false的场景
+  ReduceProd在计算时会触发log2(first)次Mul操作，由于目前symengine不支持，因此不建模
+  这会导致计算出的cycle数偏小(差不多少log2(first/2)*40cycle)
+*/
+bool ReduceProdPerf(const std::vector<TensorShapeInfo> &input_shapes, Expr &res) {
+  std::string data_type = input_shapes[0].data_type;
+  auto dims = input_shapes[0].dims;
+  if (dims.size() != 2U) {
+    return false;
+  }
+  auto it = datasize_map.find(input_shapes[0].data_type);
+  if (it == datasize_map.end()) {
+    return false;
+  }
+  Expr adds_perf1;
+  Expr adds_perf2;
+  Expr mul_perf1;
+  Expr mul_perf2;
+  Expr first = dims[0];
+  Expr last = dims[1];
+  Expr tmpBuf = CreateExpr(8192);
+  Expr split_k = (first / CreateExpr(2)) * CreateExpr(2);
+  Expr remain = first - split_k;
+  Expr remain_pad = ge::sym::Ceiling(remain / (remain + CreateExpr(1)));
+  Expr ele_per_blk = CreateExpr(32 / it->second);
+  Expr pad_last = ge::sym::Ceiling(last / ele_per_blk) * ele_per_blk;
+  if (AddsPerf(data_type, pad_last * split_k, adds_perf1) && 
+      MulPerf(data_type, pad_last * remain, mul_perf1) &&
+      MulPerf(data_type, (CreateExpr(2) * split_k - CreateExpr(2)) * pad_last, mul_perf2) && 
+      AddsPerf(data_type, last, adds_perf2)) {
+    res = remain_pad * adds_perf1 + remain_pad * mul_perf1 +
+          mul_perf2 + adds_perf2;
+    return true;
+  }
+  return false;
+}
+
+std::map<PipeType, Expr> ReduceProdApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  Expr res_perf;
+  if (ReduceProdPerf(input_shapes, res_perf)) {
+    perf[GetPipeType(op_type)] = res_perf;
+  }
+  return perf;
+}
+
+std::map<PipeType, Expr> ReduceMeanApi(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
+                                  const std::vector<TensorShapeInfo> &output_shapes,
+                                  const std::map<HardwareDef, Expr> &left_space) {
+  std::map<PipeType, Expr> perf;
+  (void)left_space;
+  if (output_shapes.size() == 0U || input_shapes.size() == 0U) {
+    return perf;
+  }
+  auto dims = input_shapes[0].dims;
+  if (dims.size() != 2U) {
+    return perf;
+  }
+  Expr reduce_perf;
+  Expr muls_perf;
+  if (ReduceSumPerf(input_shapes, reduce_perf) && MulsPerf(input_shapes[0].data_type, dims[1], muls_perf)) {
+    perf[GetPipeType(op_type)] = reduce_perf + muls_perf;
+  }
   return perf;
 }
 
@@ -1889,70 +2124,80 @@ REGISTER_EVAL_FUNC(kMoveL1ToL0a, CopyFromL1, PipeType::AICORE_MTE1);
 REGISTER_EVAL_FUNC(kMoveL1ToL0b, CopyFromL1, PipeType::AICORE_MTE1);
 REGISTER_EVAL_FUNC(kMoveL0cToL2, Copy, PipeType::AIC_FIXPIPE);
 REGISTER_EVAL_FUNC(kMoveL0cToGm, Copy, PipeType::AIC_FIXPIPE);
-REGISTER_EVAL_FUNC(kComputeVector, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kComputeVector, VectorCompute, PipeType::AIV_VEC);
 REGISTER_EVAL_FUNC(kComputeCube, CubeCompute, PipeType::AICORE_CUBE);
-REGISTER_EVAL_FUNC(kAbs, AbsApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kAdds, AddsApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kAdd, AddApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kAnd, AndApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kBroadcast, BroadcastApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCast, CastApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCompareScalarEQ, CompareScalarEQApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCompareScalarGE, CompareScalarGEApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCompareScalarGT, CompareScalarGTApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCompareScalarLE, CompareScalarLEApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCompareScalarNE, CompareScalarNEApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kDiv, DivApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kDuplicate, DuplicateApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kErf, ErfApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kExp, ExpApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kLogicalAnd, LogicalAndApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kLogicalOr, LogicalOrApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMaximum, MaxApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMaxs, MaxsApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMax, WholeReduceMaxApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMinimum, MinApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMins, MinsApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMin, WholeReduceMinApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMuls, MulsApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kMul, MulApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kNeg, MulsApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kReciprocal, ReciprocalApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kRelu, ReluApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kRsqrt, RsqrtApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSetVectorMask, SetVectorMaskApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSelect, SelectApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSigmoid, SigmoidApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSign, SignApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSqrt, SqrtApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSub, SubApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kSum, WholeReduceSumApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kTanh, TanhApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kWholeReduceMax, WholeReduceMaxApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kWholeReduceMin, WholeReduceMinApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kWholeReduceSum, WholeReduceSumApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kZerosLike, DuplicateApi, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kWhere, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kConstant, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kReduction, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kToType, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kDropOut, DropoutCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kAbs, AbsApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kAdds, AddsApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kAdd, AddApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kAnd, AndApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kBlockReduceMax, BlockReduceMaxApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kBlockReduceMin, BlockReduceMinApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kBroadcast, BroadcastApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCast, CastApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCompareScalarEQ, CompareScalarEQApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCompareScalarGE, CompareScalarGEApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCompareScalarGT, CompareScalarGTApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCompareScalarLE, CompareScalarLEApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCompareScalarNE, CompareScalarNEApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kDiv, DivApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kDuplicate, DuplicateApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kErf, ErfApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kExp, ExpApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kLogicalAnd, LogicalAndApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kLogicalOr, LogicalOrApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kLogicalNot, LogicalNotApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMaximum, MaxApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMaxs, MaxsApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMax, WholeReduceMaxApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMinimum, MinApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMins, MinsApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMin, WholeReduceMinApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMuls, MulsApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kMul, MulApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kNeg, MulsApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReciprocal, ReciprocalApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kRelu, ReluApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceAll, ReduceAllApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceAny, ReduceAnyApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceMax, ReduceMaxApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceMean, ReduceMeanApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceMin, ReduceMinApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceSum, ReduceSumApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduceProd, ReduceProdApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kRsqrt, RsqrtApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSetVectorMask, SetVectorMaskApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSelect, SelectApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSigmoid, SigmoidApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSign, SignApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSqrt, SqrtApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSub, SubApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kSum, WholeReduceSumApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kTanh, TanhApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kWholeReduceMax, WholeReduceMaxApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kWholeReduceMin, WholeReduceMinApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kWholeReduceSum, WholeReduceSumApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kZerosLike, DuplicateApi, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kWhere, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kConstant, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kReduction, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kToType, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kFlashSoftmax, SoftmaxFlashV2, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kDropOut, DropoutCompute, PipeType::AIV_VEC);
 REGISTER_EVAL_FUNC(kMatMul, MatmulCompute, PipeType::AIC_MTE2);
-REGISTER_EVAL_FUNC(kCalcMean, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCalcRstd, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCalcY, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCalcMeanSlice, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kCalcRstdSlice, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kVFWelfordPart1Update, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kVFWelfordPart1Finalize, VectorCompute, PipeType::AICORE_VEC);
-REGISTER_EVAL_FUNC(kVFCalcYWelford, VectorCompute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kCalcMean, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCalcRstd, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCalcY, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCalcMeanSlice, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kCalcRstdSlice, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kVFWelfordPart1Update, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kVFWelfordPart1Finalize, VectorCompute, PipeType::AIV_VEC);
+REGISTER_EVAL_FUNC(kVFCalcYWelford, VectorCompute, PipeType::AIV_VEC);
 
 REGISTER_EVAL_FUNC(kUnitMTE1, DefaultApi, PipeType::AICORE_MTE1);
 REGISTER_EVAL_FUNC(kUnitMTE2, DefaultApi, PipeType::AICORE_MTE2);
 REGISTER_EVAL_FUNC(kUnitMTE3, DefaultApi, PipeType::AICORE_MTE3);
-REGISTER_EVAL_FUNC(kUnitVector, DefaultApi, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kUnitVector, DefaultApi, PipeType::AIV_VEC);
 REGISTER_EVAL_FUNC(kUnitCube, DefaultApi, PipeType::AICORE_CUBE);
 } // namespace att
 

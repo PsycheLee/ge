@@ -21,6 +21,7 @@
 #include "common/checker.h"
 
 namespace att {
+const Expr kVecheadcost = CreateExpr(64.259f);
 const Expr kMte2PipeHeadcost = CreateExpr(1305.67f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
 // axis按原始轴分组
@@ -442,6 +443,10 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
   iter = pipe_costs.find(PipeType::AIV_MTE3);
   if (iter != pipe_costs.end()) {
     iter->second = ge::sym::Add(iter->second, kMte3PipeHeadcost);
+  }
+  iter = pipe_costs.find(PipeType::AIV_VEC);
+  if (iter != pipe_costs.end()) {
+    iter->second = ge::sym::Add(iter->second, kVecheadcost);
   }
   return SUCCESS;
 }

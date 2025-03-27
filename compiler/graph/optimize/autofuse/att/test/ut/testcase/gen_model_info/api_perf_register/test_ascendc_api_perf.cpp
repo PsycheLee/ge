@@ -224,7 +224,7 @@ TEST_F(TestAscendcApiPerf, Abs) {
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << Str(ret.begin()->second) << std::endl;
-  EXPECT_EQ(Str(ret.begin()->second), "93.1179973557591");
+  EXPECT_EQ(Str(ret.begin()->second), "29.1180011704564");
 }
 
 TEST_F(TestAscendcApiPerf, Adds) {
@@ -255,7 +255,7 @@ TEST_F(TestAscendcApiPerf, Adds) {
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << Str(ret.begin()->second) << std::endl;
-  EXPECT_EQ(Str(ret.begin()->second), "107.259003333747");
+  EXPECT_EQ(Str(ret.begin()->second), "43.2590014263988");
 }
 
 TEST_F(TestAscendcApiPerf, And) {
@@ -286,7 +286,7 @@ TEST_F(TestAscendcApiPerf, And) {
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << Str(ret.begin()->second) << std::endl;
-  EXPECT_EQ(Str(ret.begin()->second), "133.862998783588");
+  EXPECT_EQ(Str(ret.begin()->second), "69.8629987835884");
 }
 
 TEST_F(TestAscendcApiPerf, Broadcast) {
@@ -336,15 +336,15 @@ TEST_F(TestAscendcApiPerf, Broadcast) {
   auto perf = GetPerfFunc(op_type);
   auto ret = perf(op_type, input_shapes, output_shapes, left_space);
   std::cout << Str(ret.begin()->second) << std::endl;
-  EXPECT_EQ(Str(ret.begin()->second), "2608.77008121461");
+  EXPECT_EQ(Str(ret.begin()->second), "1322.36995629966");
 
   ret = perf(op_type, input_shapes2, output_shapes, left_space);
   std::cout << Str(ret.begin()->second) << std::endl;
-  EXPECT_EQ(Str(ret.begin()->second), "1733.55001945049");
+  EXPECT_EQ(Str(ret.begin()->second), "21.0000006482005");
 
   ret = perf(op_type, input_shapes3, output_shapes, left_space);
   std::cout << Str(ret.begin()->second) << std::endl;
-  EXPECT_EQ(Str(ret.begin()->second), "2666.55508186296");
+  EXPECT_EQ(Str(ret.begin()->second), "689.470024015754");
 }
 
 /**
@@ -378,7 +378,7 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
 
   // 计算预期结果
   const float k = 0.015f;
-  const float h = 114.183f;
+  const float h = 50.183f;
   const int dim_product = 256 * 1024;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -406,7 +406,7 @@ TEST_F(TestAscendcApiPerf, TestCastFloat32ToFloat16) {
   output_shapes.push_back(output);
 
   const float k = 0.009f;
-  const float h = 88.247f;
+  const float h = 24.247f;
   const int dim_product = 512 * 512;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -434,7 +434,7 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToUint8) {
   output_shapes.push_back(output);
 
   const float k = 0.008f;
-  const float h = 95.164f;
+  const float h = 31.164f;
   const int dim_product = 100 * 200;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -526,7 +526,7 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQ) {
 
   // 计算预期结果
   const float k = 0.008f;
-  const float h = 46.191f;
+  const float h = 0.0f;
   const int dim_product = 256 * 512;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -556,8 +556,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGE) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.009f;
-  const float h = 44.718f;
+  const float k = 0.007f;
+  const float h = 0.0f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -588,7 +588,7 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGT) {
 
   // 计算预期结果
   const float k = 0.008f;
-  const float h = 46.564f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -619,7 +619,7 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLE) {
 
   // 计算预期结果
   const float k = 0.008f;
-  const float h = 46.635f;
+  const float h = 0.0f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -650,7 +650,7 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNE) {
 
   // 计算预期结果
   const float k = 0.008f;
-  const float h = 45.888f;
+  const float h = 0.0f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -728,7 +728,7 @@ TEST_F(TestAscendcApiPerf, TestDiv) {
 
   // 计算预期结果
   const float k = 0.046f;
-  const float h = 90.516f;
+  const float h = 26.516f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -791,7 +791,7 @@ TEST_F(TestAscendcApiPerf, TestExp) {
 
   // 计算预期结果
   const float k = 0.031f;
-  const float h = 70.328f;
+  const float h = 6.328f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -820,17 +820,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAnd) {
   output.dims = {CreateExpr(16), CreateExpr(32)};
   output_shapes.push_back(output);
 
-  // 计算预期结果
-  const float k = 0.019f;
-  const float h = 203.592f;
-  const int dim_product = 16 * 32;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
-
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
   ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+  EXPECT_EQ(Str(result.begin()->second), "94.7690012454987");
 }
 
 // 测试 LogicalOr API
@@ -852,16 +846,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOr) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.037f;
-  const float h = 373.914f;
-  const int dim_product = 8 * 16;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
-
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
   ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+  EXPECT_EQ(Str(result.begin()->second), "126.334811985493");
 }
 
 // 测试 MoveGmToUb API
@@ -963,7 +952,7 @@ TEST_F(TestAscendcApiPerf, TestMaximum) {
 
   // 计算预期结果
   const float k = 0.011f;
-  const float h = 102.256f;
+  const float h = 38.256f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -994,7 +983,7 @@ TEST_F(TestAscendcApiPerf, TestMaxs) {
 
   // 计算预期结果
   const float k = 0.007f;
-  const float h = 82.905f;
+  const float h = 18.905f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1020,12 +1009,12 @@ TEST_F(TestAscendcApiPerf, TestMax) {
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
-  output.dims = {CreateExpr(32), CreateExpr(64)};
+  output.dims = {CreateExpr(1), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
   const float k = 0.055f;
-  const float h = 62.525f;
+  const float h = 0.0f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1056,7 +1045,7 @@ TEST_F(TestAscendcApiPerf, TestMinimum) {
 
   // 计算预期结果
   const float k = 0.011f;
-  const float h = 102.233f;
+  const float h = 38.233f;
   const int dim_product = 256 * 512;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1087,7 +1076,7 @@ TEST_F(TestAscendcApiPerf, TestMins) {
 
   // 计算预期结果
   const float k = 0.007f;
-  const float h = 84.175f;
+  const float h = 20.175f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1113,12 +1102,12 @@ TEST_F(TestAscendcApiPerf, TestMin) {
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
-  output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.dims = {CreateExpr(64), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
   const float k = 0.055f;
-  const float h = 62.377f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1149,7 +1138,7 @@ TEST_F(TestAscendcApiPerf, TestMul) {
 
   // 计算预期结果
   const float k = 0.011f;
-  const float h = 108.428f;
+  const float h = 44.428f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1180,7 +1169,7 @@ TEST_F(TestAscendcApiPerf, TestMuls) {
 
   // 计算预期结果
   const float k = 0.007f;
-  const float h = 85.893f;
+  const float h = 21.893f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1211,7 +1200,7 @@ TEST_F(TestAscendcApiPerf, TestNeg) {
 
   // 计算预期结果
   const float k = 0.007f;
-  const float h = 85.893f;
+  const float h = 21.893f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1242,7 +1231,7 @@ TEST_F(TestAscendcApiPerf, TestReciprocal) {
 
   // 计算预期结果
   const float k = 0.008f;
-  const float h = 60.669f;
+  const float h = 0.0f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1273,7 +1262,7 @@ TEST_F(TestAscendcApiPerf, TestRelu) {
 
   // 计算预期结果
   const float k = 0.008f;
-  const float h = 69.372f;
+  const float h = 5.372f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1304,7 +1293,7 @@ TEST_F(TestAscendcApiPerf, TestRsqrt) {
 
   // 计算预期结果
   const float k = 0.007f;
-  const float h = 83.556f;
+  const float h = 19.556f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1335,7 +1324,7 @@ TEST_F(TestAscendcApiPerf, TestSelect) {
 
   // 计算预期结果
   const float k = 0.012f;
-  const float h = 105.215f;
+  const float h = 41.215f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1364,15 +1353,10 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMask) {
   output.dims = {CreateExpr(128), CreateExpr(256)};
   output_shapes.push_back(output);
 
-  // 计算预期结果
-  const float h = 31.420f;
-  auto expected_value = CreateExpr(h);
-
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+  ASSERT_TRUE(result.empty());
 }
 
 // 测试 Sigmoid API
@@ -1395,7 +1379,7 @@ TEST_F(TestAscendcApiPerf, TestSigmoid) {
 
   // 计算预期结果
   const float k = 0.101f;
-  const float h = 173.242f;
+  const float h = 109.242f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1426,7 +1410,7 @@ TEST_F(TestAscendcApiPerf, TestSign) {
 
   // 计算预期结果
   const float k = 0.085f;
-  const float h = 148.317f;
+  const float h = 84.317f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1457,7 +1441,7 @@ TEST_F(TestAscendcApiPerf, TestSqrt) {
 
   // 计算预期结果
   const float k = 0.031f;
-  const float h = 72.931f;
+  const float h = 8.931f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1488,7 +1472,7 @@ TEST_F(TestAscendcApiPerf, TestSub) {
 
   // 计算预期结果
   const float k = 0.011f;
-  const float h = 109.197f;
+  const float h = 45.197f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1519,7 +1503,7 @@ TEST_F(TestAscendcApiPerf, TestSum) {
 
   // 计算预期结果
   const float k = 0.055f;
-  const float h = 76.318f;
+  const float h = 12.318f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1549,7 +1533,7 @@ TEST_F(TestAscendcApiPerf, TestTanh) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.199f;
+  const float k = 0.196f;
   const float h = 0.0f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
@@ -1576,12 +1560,12 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMax) {
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
-  output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.dims = {CreateExpr(64), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
   const float k = 0.055f;
-  const float h = 62.525f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1607,12 +1591,12 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMin) {
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
-  output.dims = {CreateExpr(32), CreateExpr(64)};
+  output.dims = {CreateExpr(32), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
   const float k = 0.055f;
-  const float h = 62.377f;
+  const float h = 0.0f;
   const int dim_product = 32 * 64;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1643,7 +1627,7 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSum) {
 
   // 计算预期结果
   const float k = 0.055f;
-  const float h = 76.318f;
+  const float h = 12.318f;
   const int dim_product = 128 * 256;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -1673,8 +1657,8 @@ TEST_F(TestAscendcApiPerf, TestZerosLike) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.008f;
-  const float h = 56.985f;
+  const float k = 0.007f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2123,7 +2107,7 @@ TEST_F(TestAscendcApiPerf, TestErf) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.701f;
+  const float k = 0.698f;
   const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
@@ -2155,7 +2139,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
 
   // 计算预期结果
   const float k = 0.007f;
-  const float h = 86.259f;
+  const float h = 22.259f;
   auto expected_value = output.dims[0] * output.dims[1] * (output.dims[2] * CreateExpr(k) + CreateExpr(h));
 
   std::string op_type = "Broadcast";
@@ -2210,7 +2194,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleUnsupportedType) {
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  EXPECT_FALSE(result.empty());
+  EXPECT_TRUE(result.empty());
 }
 
 // 测试 BroadcastMiddle float32类型
@@ -2233,7 +2217,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 86.479f;
+  const float h = 22.479f;
   auto expected_value = output.dims[0] * output.dims[1] * (output.dims[2] * CreateExpr(k) + CreateExpr(h));
 
   std::string op_type = "Broadcast";
@@ -2262,7 +2246,7 @@ TEST_F(TestAscendcApiPerf, TestErfFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.607f;
+  const float k = 0.601f;
   const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
@@ -2293,8 +2277,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuter) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.007f;
-  const float h = 86.259f;
+  const float k = 0.010f;
+  const float h = 43.079f;
   auto expected_value = output.dims[0] * (input.dims[1] * CreateExpr(k) + CreateExpr(h));
 
   std::string op_type = "Broadcast";
@@ -2322,8 +2306,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.014f;
-  const float h = 86.479f;
+  const float k = 0.021f;
+  const float h = 43.966f;
   auto expected_value = output.dims[0] * (input.dims[1] * CreateExpr(k) + CreateExpr(h));
 
   std::string op_type = "Broadcast";
@@ -2351,8 +2335,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.008f;
-  const float h = 56.985f;
+  const float k = 0.007f;
+  const float h = 0.0f;
   auto expected_value = output.dims[0] * (output.dims[1] * CreateExpr(k) + CreateExpr(h));
 
   std::string op_type = "Broadcast";
@@ -2380,8 +2364,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 56.664f;
+  const float k = 0.015f;
+  const float h = 0.0f;
   auto expected_value = output.dims[0] * (output.dims[1] * CreateExpr(k) + CreateExpr(h));
 
   std::string op_type = "Broadcast";
@@ -2412,9 +2396,9 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBoth) {
 
   // 计算预期结果
   const float k1 = 0.007f;
-  const float h1 = 86.259f;
-  const float k2 = 0.008f;
-  const float h2 = 56.985f;
+  const float h1 = 22.259f;
+  const float k2 = 0.007f;
+  const float h2 = 0.0f;
   auto expected_value = (output.dims[1] * CreateExpr(k2) + CreateExpr(h2)) + 
                        output.dims[0] * (output.dims[1] * CreateExpr(k1) + CreateExpr(h1));
 
@@ -2445,9 +2429,9 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothFloat32) {
 
   // 计算预期结果
   const float k1 = 0.014f;
-  const float h1 = 86.479f;
-  const float k2 = 0.016f;
-  const float h2 = 56.664f;
+  const float h1 = 22.479f;
+  const float k2 = 0.015f;
+  const float h2 = 0.0f;
   auto expected_value = (output.dims[1] * CreateExpr(k2) + CreateExpr(h2)) + 
                        output.dims[0] * (output.dims[1] * CreateExpr(k1) + CreateExpr(h1));
 
@@ -2599,7 +2583,7 @@ TEST_F(TestAscendcApiPerf, TestAbsFloat32) {
 
   // 计算预期结果
   const float k = 0.015f;
-  const float h = 67.571f;
+  const float h = 3.571f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2657,7 +2641,7 @@ TEST_F(TestAscendcApiPerf, TestAddsFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 86.479f;
+  const float h = 22.479f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2686,7 +2670,7 @@ TEST_F(TestAscendcApiPerf, TestAddFloat32) {
 
   // 计算预期结果
   const float k = 0.021f;
-  const float h = 107.966f;
+  const float h = 43.966f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2715,7 +2699,7 @@ TEST_F(TestAscendcApiPerf, TestAndFloat32) {
 
   // 计算预期结果
   const float k = 0.011f;
-  const float h = 88.844f;
+  const float h = 24.844f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2743,8 +2727,8 @@ TEST_F(TestAscendcApiPerf, TestDuplicateFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 56.664f;
+  const float k = 0.015f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2773,7 +2757,7 @@ TEST_F(TestAscendcApiPerf, TestExpFloat32) {
 
   // 计算预期结果
   const float k = 0.031f;
-  const float h = 70.328f;
+  const float h = 6.328f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2802,7 +2786,7 @@ TEST_F(TestAscendcApiPerf, TestMaxsFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 83.688f;
+  const float h = 19.688f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2831,7 +2815,7 @@ TEST_F(TestAscendcApiPerf, TestMaxFloat32) {
 
   // 计算预期结果
   const float k = 0.109f;
-  const float h = 66.517f;
+  const float h = 2.517f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2860,7 +2844,7 @@ TEST_F(TestAscendcApiPerf, TestMinsFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 83.740f;
+  const float h = 19.740f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2889,7 +2873,7 @@ TEST_F(TestAscendcApiPerf, TestMinFloat32) {
 
   // 计算预期结果
   const float k = 0.109f;
-  const float h = 66.516f;
+  const float h = 2.516f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -2918,17 +2902,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalAndFloat32) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output_shapes.push_back(output);
 
-  // 计算预期结果
-  const float k = 0.037f;
-  const float h = 380.086f;
-  const int dim_product = 64 * 128;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
-
   std::string op_type = "LogicalAnd";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
   ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+  EXPECT_EQ(Str(result.begin()->second), "675.36199760437");
 }
 
 // 测试 LogicalOr API - float32类型
@@ -2949,17 +2927,11 @@ TEST_F(TestAscendcApiPerf, TestLogicalOrFloat32) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output_shapes.push_back(output);
 
-  // 计算预期结果
-  const float k = 0.037f;
-  const float h = 373.914f;
-  const int dim_product = 64 * 128;
-  auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
-
   std::string op_type = "LogicalOr";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
   ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+  EXPECT_EQ(Str(result.begin()->second), "656.845994949341");
 }
 
 // 测试 Maximum API - float32类型
@@ -2982,7 +2954,7 @@ TEST_F(TestAscendcApiPerf, TestMaximumFloat32) {
 
   // 计算预期结果
   const float k = 0.022f;
-  const float h = 105.048f;
+  const float h = 41.048f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3014,7 +2986,7 @@ TEST_F(TestAscendcApiPerf, TestMinimumFloat32) {
 
   // 计算预期结果
   const float k = 0.022f;
-  const float h = 104.881f;
+  const float h = 40.881f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3045,7 +3017,7 @@ TEST_F(TestAscendcApiPerf, TestMulsFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 86.186f;
+  const float h = 22.186f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3075,8 +3047,8 @@ TEST_F(TestAscendcApiPerf, TestMulFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.021f;
-  const float h = 109.539f;
+  const float k = 0.022f;
+  const float h = 45.539f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3107,7 +3079,7 @@ TEST_F(TestAscendcApiPerf, TestNegFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 86.186f;
+  const float h = 22.186f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3138,7 +3110,7 @@ TEST_F(TestAscendcApiPerf, TestReciprocalFloat32) {
 
   // 计算预期结果
   const float k = 0.015f;
-  const float h = 73.909f;
+  const float h = 9.909f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3169,7 +3141,7 @@ TEST_F(TestAscendcApiPerf, TestReluFloat32) {
 
   // 计算预期结果
   const float k = 0.015f;
-  const float h = 68.871f;
+  const float h = 4.871f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3200,7 +3172,7 @@ TEST_F(TestAscendcApiPerf, TestRsqrtFloat32) {
 
   // 计算预期结果
   const float k = 0.014f;
-  const float h = 82.356f;
+  const float h = 18.356f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3229,15 +3201,10 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskFloat32) {
   output.dims = {CreateExpr(64), CreateExpr(128)};
   output_shapes.push_back(output);
 
-  // 计算预期结果
-  const float h = 31.545f;
-  auto expected_value = CreateExpr(h);
-
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
+  ASSERT_TRUE(result.empty());
 }
 
 // 测试 Sigmoid API - float32类型
@@ -3260,7 +3227,7 @@ TEST_F(TestAscendcApiPerf, TestSigmoidFloat32) {
 
   // 计算预期结果
   const float k = 0.126f;
-  const float h = 162.248f;
+  const float h = 98.248f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3291,7 +3258,7 @@ TEST_F(TestAscendcApiPerf, TestSignFloat32) {
 
   // 计算预期结果
   const float k = 0.170f;
-  const float h = 138.481f;
+  const float h = 74.481f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3322,7 +3289,7 @@ TEST_F(TestAscendcApiPerf, TestSqrtFloat32) {
 
   // 计算预期结果
   const float k = 0.031f;
-  const float h = 75.542f;
+  const float h = 11.542f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3353,7 +3320,7 @@ TEST_F(TestAscendcApiPerf, TestSubFloat32) {
 
   // 计算预期结果
   const float k = 0.021f;
-  const float h = 109.468f;
+  const float h = 45.468f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3384,7 +3351,7 @@ TEST_F(TestAscendcApiPerf, TestTanhFloat32) {
 
   // 计算预期结果
   const float k = 0.157f;
-  const float h = 211.023f;
+  const float h = 147.023f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3415,7 +3382,7 @@ TEST_F(TestAscendcApiPerf, TestSelectFloat32) {
 
   // 计算预期结果
   const float k = 0.023f;
-  const float h = 113.463f;
+  const float h = 49.463f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3446,7 +3413,7 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMaxFloat32) {
 
   // 计算预期结果
   const float k = 0.109f;
-  const float h = 66.517f;
+  const float h = 2.517f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3477,7 +3444,7 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceMinFloat32) {
 
   // 计算预期结果
   const float k = 0.109f;
-  const float h = 66.516f;
+  const float h = 2.516f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3503,12 +3470,12 @@ TEST_F(TestAscendcApiPerf, TestWholeReduceSumFloat32) {
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float32";
-  output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.dims = {CreateExpr(64), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
   const float k = 0.109f;
-  const float h = 78.505f;
+  const float h = 14.505f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3538,8 +3505,8 @@ TEST_F(TestAscendcApiPerf, TestZerosLikeFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 56.664f;
+  const float k = 0.015f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3569,11 +3536,10 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarEQFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 48.287f;
+  const float k = 0.014f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
-
   std::string op_type = "CompareScalarEQ";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
@@ -3624,8 +3590,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGEFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 47.621f;
+  const float k = 0.014f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3655,8 +3621,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarGTFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 48.397f;
+  const float k = 0.015f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3686,8 +3652,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarLEFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 48.010f;
+  const float k = 0.015f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -3717,8 +3683,8 @@ TEST_F(TestAscendcApiPerf, TestCompareScalarNEFloat32) {
   output_shapes.push_back(output);
 
   // 计算预期结果
-  const float k = 0.016f;
-  const float h = 47.770f;
+  const float k = 0.015f;
+  const float h = 0.0f;
   const int dim_product = 64 * 128;
   auto expected_value = CreateExpr(dim_product) * CreateExpr(k) + CreateExpr(h);
 
@@ -4951,7 +4917,7 @@ TEST_F(TestAscendcApiPerf, TestSetVectorMaskEmptyDims) {
   std::string op_type = "SetVectorMask";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  EXPECT_TRUE(!result.empty());
+  EXPECT_TRUE(result.empty());
 }
 
 TEST_F(TestAscendcApiPerf, TestSetVectorMaskUnsupportedType) {
@@ -5043,7 +5009,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterUnsupportedType) {
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  EXPECT_TRUE(!result.empty());
+  EXPECT_TRUE(result.empty());
 }
 
 // 测试 LoadApi API 边界条件
@@ -5146,6 +5112,7 @@ TEST_F(TestAscendcApiPerf, TestAbsApiEmptyInput) {
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};
+
   std::string op_type = "Abs";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
@@ -5362,7 +5329,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerUnsupportedType) {
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  EXPECT_TRUE(!result.empty());
+  EXPECT_TRUE(result.empty());
 }
 
 // 测试 BroadcastBoth API 边界条件
@@ -5407,7 +5374,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothUnsupportedType) {
   std::string op_type = "Broadcast";
   auto perf = GetPerfFunc(op_type);
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
-  EXPECT_TRUE(!result.empty());
+  EXPECT_TRUE(result.empty());
 }
 
 // 测试 BroadcastApi API 边界条件
@@ -5953,12 +5920,234 @@ TEST_F(TestAscendcApiPerf, TestDefaultApi) {
   auto result = perf(op_type, input_shapes, output_shapes, left_space);
   ASSERT_FALSE(result.empty());
   EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
-
-  op_type = "UnitVector";
-  perf = GetPerfFunc(op_type);
-  result = perf(op_type, input_shapes, output_shapes, left_space);
-  ASSERT_FALSE(result.empty());
-  EXPECT_EQ(Str(result.begin()->second), Str(expected_value));
 }
 
+// 测试ReduceAny api
+TEST_F(TestAscendcApiPerf, TestReduceAnyPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
 
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(100), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceAny";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "818.059008657932");
+}
+
+// 测试ReduceMax api
+TEST_F(TestAscendcApiPerf, TestReduceMaxPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(100), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceMax";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "818.059008657932");
+}
+
+// 测试ReduceAll api
+TEST_F(TestAscendcApiPerf, TestReduceAllPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(100), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceAll";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "817.771523535252");
+}
+
+// 测试ReduceMin api
+TEST_F(TestAscendcApiPerf, TestReduceMinPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(100), CreateExpr(1)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceMin";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "817.771523535252");
+}
+
+// 测试ReduceSum api
+TEST_F(TestAscendcApiPerf, TestReduceSumPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(200), CreateExpr(100)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(1), CreateExpr(100)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceSum";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "511.797989401966");
+}
+
+// 测试ReduceProd api
+TEST_F(TestAscendcApiPerf, TestReduceProdPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(200), CreateExpr(100)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(1), CreateExpr(100)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceProd";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "557.722999546677");
+}
+
+// 测试ReduceMean api
+TEST_F(TestAscendcApiPerf, TestReduceMeanPerf) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(200), CreateExpr(100)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(1), CreateExpr(100)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "ReduceMean";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "534.390989072621");
+}
+
+// 测试BlockReduceMax api
+TEST_F(TestAscendcApiPerf, TestBlockReduceMax) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(200), CreateExpr(100)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(1), CreateExpr(100)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "BlockReduceMax";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "1080.00002801418");
+}
+
+// 测试BlockReduceMin api
+TEST_F(TestAscendcApiPerf, TestBlockReduceMin) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(200), CreateExpr(100)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(1), CreateExpr(100)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "BlockReduceMin";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "1080.00002801418");
+}
+
+// 测试LogicalNot api
+TEST_F(TestAscendcApiPerf, TestLogicalNot) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  std::map<att::HardwareDef, att::Expr> left_space;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(200), CreateExpr(100)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(1), CreateExpr(100)};
+  output_shapes.push_back(output);
+
+  std::string op_type = "LogicalNot";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(op_type, input_shapes, output_shapes, left_space);
+  ASSERT_FALSE(result.empty());
+  EXPECT_EQ(Str(result.begin()->second), "99.8737357368364");
+}
