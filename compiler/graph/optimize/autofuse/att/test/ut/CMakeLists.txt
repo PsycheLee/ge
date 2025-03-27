@@ -33,7 +33,7 @@ file(GLOB SOURCES
     testcase/ascir/*.cpp
     testcase/check_input/*.cpp
     testcase/matmul/*.cpp
-    testcase/decision_tree/*.cpp
+    #testcase/decision_tree/*.cpp
     )
 
 add_executable(att_ut

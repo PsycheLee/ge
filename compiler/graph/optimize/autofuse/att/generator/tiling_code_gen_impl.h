@@ -48,6 +48,13 @@ class TilingCodeGenImpl {
   Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
   Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
 
+  // schedule group相关
+  Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
+    std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  // 生成sche group的tiling函数
+  Status GenGetTilingForAll();
+
   // 构造公用的check函数
   Status GenPublicCheck();
   // 对tiling context作校验
@@ -103,8 +110,6 @@ class TilingCodeGenImpl {
   virtual Status GenOptionParamCode(const ModelInfo &model_info);
   virtual Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
   virtual Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
-  // 生成sche group的tiling函数
-  virtual Status GenGetTilingForAll();
 
   ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;

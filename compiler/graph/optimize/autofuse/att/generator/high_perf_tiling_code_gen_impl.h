@@ -36,14 +36,9 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   Status GenSolverTiling(const ModelInfo &model_info) override;
   Status GenDoTiling(const ModelInfo &model_info) override;
   Status GenGetTilingKey() override;
-  Status GenGetTilingForAll() override;
   Status GenDoDtTiling(const ModelInfo &model_info);
  private:
   Status GenGetDtTiling();
-  
-  Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
-    std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
-  Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
 };
 }  // namespace att
 #endif
