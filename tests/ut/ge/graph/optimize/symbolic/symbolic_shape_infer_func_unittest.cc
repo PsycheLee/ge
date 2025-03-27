@@ -3144,7 +3144,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
   InferSymbolShapeContextTestBuilder builder("BiasAddGrad", "BiasAddGrad");
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("data_format");
-  AttrUtils::SetStr(op_desc, "data_format", "NCHW");
+  AttrUtils::SetStr(op_desc, "data_format", "NHWC");
   auto infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   auto func = GetInferFunc("BiasAddGrad");
   ASSERT_TRUE(func.first != nullptr);
@@ -3161,7 +3161,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("data_format");
-  AttrUtils::SetStr(op_desc, "data_format", "NHWC");
+  AttrUtils::SetStr(op_desc, "data_format", "NCHW");
   infer_context = builder.AppendInputSymbolTensor(input_shape).OutputNum(1).Build();
   ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0}).GetDims());

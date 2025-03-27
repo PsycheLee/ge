@@ -1184,7 +1184,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNHWC) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
-  auto s2 = ge::Symbol("s2");
+  auto s0 = ge::Symbol("s0");
 
   auto tensor = EsBiasAddGrad(data0, "NHWC");
   ASSERT_EQ(EsSetGraphOutput(tensor, 0), 0);
@@ -1203,14 +1203,14 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNHWC) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
 
-  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s2}).GetDims());
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0}).GetDims());
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNCHW) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0"}).data(), 3), 0);
   ASSERT_NE(data0, nullptr);
-  auto s0 = ge::Symbol("s0");
+  auto s2 = ge::Symbol("s2");
 
   auto tensor = EsBiasAddGrad(data0, "NCHW");
   ASSERT_EQ(EsSetGraphOutput(tensor, 0), 0);
@@ -1229,7 +1229,7 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradNCHW) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
 
-  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0}).GetDims());
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s2}).GetDims());
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForBiasAddGradFailure) {

@@ -93,15 +93,15 @@ graphStatus InferShape4BiasAddGrad(gert::InferSymbolShapeContext *context) {
     GELOGE(PARAM_INVALID, "data_format should be NHWC or NCHW");
     return ge::PARAM_INVALID;
   }
-  // 降维到只有特征维度，NCHW 特征维度在最后一个， NHWC特征维度在倒数第三个
-  const int64_t nchw_min_dim_size = 1;
+  // 降维到只有特征维度，NHWC特征维度在最后一个， NCHW特征维度在倒数第三个
+  const int64_t nhwc_min_dim_size = 1;
   int64_t dim_size = static_cast<int64_t>(in_shape->GetDimNum());
-  GE_ASSERT_TRUE(dim_size >= nchw_min_dim_size);
-  int64_t ignore_reduce_axes = dim_size - nchw_min_dim_size;
-  if (strcmp(data_format, "NHWC") == 0) {
-    const int64_t nhwc_min_dim_size = 3;
-    GE_ASSERT_TRUE(dim_size >= nhwc_min_dim_size);
-    ignore_reduce_axes = dim_size - nhwc_min_dim_size;
+  GE_ASSERT_TRUE(dim_size >= nhwc_min_dim_size);
+  int64_t ignore_reduce_axes = dim_size - nhwc_min_dim_size;
+  if (strcmp(data_format, "NCHW") == 0) {
+    const int64_t nchw_min_dim_size = 3;
+    GE_ASSERT_TRUE(dim_size >= nchw_min_dim_size);
+    ignore_reduce_axes = dim_size - nchw_min_dim_size;
   }
   for (int64_t i = 0; i < dim_size; i++) {
     if (ignore_reduce_axes != i) {
