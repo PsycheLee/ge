@@ -1,0 +1,67 @@
+#include <fstream>
+#include <gtest/gtest.h>
+
+#include "codegen.h"
+#include "e2e_load_ub2ub_abs_store.h"
+#include "e2e_common.h"
+
+std::vector<std::string> splitString(const std::string& input, char delimiter) {
+  std::vector<std::string> result;
+  std::stringstream ss(input);
+  std::string token;
+
+  while (std::getline(ss, token, delimiter)) {
+      result.push_back(token);
+  }
+
+  return result;
+}
+
+class LoadUb2ubAbsStoreTest : public testing::Test {
+};
+
+TEST_F(LoadUb2ubAbsStoreTest, LoadUb2ubAbsStoreCodegen) {
+
+  bool gen_success= true;
+  ge::AscGraph test_graph("load_ub2ub_abs_store");
+  std::string tilig_stub = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_ub2ub_abs_storeTilingData t = *(load_ub2ub_abs_storeTilingData*)tiling;
+)";
+  LoadUb2ubAbsStore_BeforeAutofuse(test_graph);
+  LoadUb2ubAbsStore_AfterInferOutput(test_graph);
+
+  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("load_ub2ub_abs_store_general_0_nil_0_nil")};
+  test_impl_graphs[0].CopyFrom(test_graph);
+  LoadUb2ubAbsStore_AfterGetApiInfo(test_impl_graphs[0]);
+  LoadUb2ubAbsStore_AfterScheduler(test_impl_graphs[0]);
+  LoadUb2ubAbsStore_AfterQueBufAlloc(test_impl_graphs[0]);
+
+  std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
+  std::string kernel_src_file_name = parts[0];      // load_ub2ub_abs_store_kernel.cpp
+  std::string tiling_src_file_name = parts[1];      // load_ub2ub_abs_store_tiling.cpp
+  std::string tiling_data_src_file_name = parts[2]; // load_ub2ub_abs_store_tiling_data.h
+
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+
+    std::fstream kernel_file(kernel_src_file_name, std::ios::out);
+    std::fstream tiling_file(tiling_src_file_name, std::ios::out);
+    std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
+
+    ascir::ScheduleResult schedule_result;
+    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+    InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result),0);
+    kernel_file << tilig_stub << result.kernel;
+    tiling_file << result.tiling;
+    tiling_data_file << result.tiling_data;
+  }
+  catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}

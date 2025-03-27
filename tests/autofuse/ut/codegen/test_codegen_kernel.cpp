@@ -1465,23 +1465,15 @@ TEST(CodegenKernel, CastApiCall) {
   Data x_op("x", graph);
   Load load_op("load");
   ge::ascir_op::Cast cast_op("cast");
-  ge::ascir_op::Div div_op("div");
-  // Scalar constant_op("constant");
-  // constant_op.ir_attr.SetValue("1.0");
   graph.AddNode(load_op);
-  // graph.AddNode(div_op);
   graph.AddNode(cast_op);
-  // graph.AddNode(constant_op);
 
   load_op.x = x_op.y;
   load_op.attr.sched.axis = {z0.id, z1.id};
   *load_op.y.axis = {z0.id, z1.id};
   *load_op.y.repeats = {s0, s1};
   *load_op.y.strides = {s1, One};
-  // div_op.x2 = load_op.y;
-  // div_op.x1 = constant_op.y;
   cast_op.x = load_op.y;
-  //graph.SetInputs({x_op});
 
   auto load = graph.FindNode("load");
   load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
@@ -1506,32 +1498,15 @@ TEST(CodegenKernel, CastApiCall) {
   cast->outputs[0].attr.que.id = 2;
   cast->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
-  // auto div = graph.FindNode("div");
-  // div->attr.api.unit = ge::ComputeUnit::kUnitVector;
-  // div->outputs[0].attr.dtype = ge::DT_FLOAT16;
-  // div->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  // div->outputs[0].attr.mem.tensor_id = 2;
-  // div->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
-  // div->outputs[0].attr.que.id = 2;
-  // div->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(cast->outputs[0]);
-  // tpipe.AddTensor(constant_node->outputs[0], 1.0, "const_y");
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
-
-  // codegen::ApiTensor x1, x2;
-  // x1.id = constant_node->outputs[0].attr.mem.tensor_id;
-  // x2.id = load->outputs[0].attr.mem.tensor_id;
-  // codegen::ApiCall call(div);
-  // call.inputs.push_back(&x1);
-  // call.inputs.push_back(&x2);
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
@@ -1542,6 +1517,73 @@ TEST(CodegenKernel, CastApiCall) {
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
     "Cast(local_1[0], local_0[0], RoundMode::CAST_TRUNC, local_0_actual_size);\n"
+  });
+}
+
+TEST(CodegenKernel, Ub2ubApiCall) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Ub2ub ub2ub_op("ub2ub");
+  //ge::ascir_op::Cast cast_op("cast");
+  graph.AddNode(load_op);
+  graph.AddNode(ub2ub_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+  ub2ub_op.x = load_op.y;
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto ub2ub = graph.FindNode("ub2ub");
+  ub2ub->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  ub2ub->outputs[0].attr.dtype = ge::DT_FLOAT;
+  ub2ub->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  ub2ub->outputs[0].attr.mem.tensor_id = 1;
+  ub2ub->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  ub2ub->outputs[0].attr.que.id = 2;
+  ub2ub->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(ub2ub->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiCall call(ub2ub);
+  call.inputs.push_back(&x1);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result, std::string{
+    "DataCopy(local_1[0], local_0[0], local_0_actual_size);\n"
   });
 }
 
