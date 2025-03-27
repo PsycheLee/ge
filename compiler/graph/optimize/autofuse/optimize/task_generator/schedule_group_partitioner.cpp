@@ -50,6 +50,11 @@ Status ScheduleGroupGraphPartitioner::PartitionByConnectivity(const ::ascir::Imp
       ++index;
     }
   }
+  if (sub_optimize_graphs.size() > 1U) {  // 切图后会产生冗余轴信息
+    for (auto &sub_optimize_graph : sub_optimize_graphs) {
+      GE_CHK_STATUS_RET(ScheduleUtils::RemoveUnusedAxes(sub_optimize_graph), "Failed to remove unused axes");
+    }
+  }
   if (visited.size() != num_nodes) {
     for (const auto &node : optimize_graph.GetAllNodes()) {
       if (visited.find(node) == visited.cend()) {

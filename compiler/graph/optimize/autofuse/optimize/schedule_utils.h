@@ -217,6 +217,10 @@ class ScheduleUtils {
     }
     return false;
   }
+
+  static Status RemoveUnusedAxes(ge::AscGraph &graph);
+
+  static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
 };
 }  // namespace optimize
 

@@ -620,6 +620,20 @@ TEST_F(TestOptimizer, ConcatFirstDim) {
   EXPECT_EQ(schedule_result.input_nodes[1]->GetName(), "x2");
   EXPECT_EQ(schedule_result.input_nodes[2]->GetName(), "x3");
   EXPECT_EQ(schedule_result.output_nodes[0]->GetName(), "y");
+
+  std::set<std::string> axis_names_0;
+  std::set<std::string> axis_names_1;
+  for (const auto &axis : schedule_result.schedule_groups[0].impl_graphs[0].GetAllAxis()) {
+    axis_names_0.emplace(axis->name);
+  }
+  for (const auto &axis : schedule_result.schedule_groups[1].impl_graphs[0].GetAllAxis()) {
+    axis_names_1.emplace(axis->name);
+  }
+
+  std::set<std::string> expected_0{"z2", "z3_s_0", "z3_s_0z2", "z3_s_0z2T", "z3_s_0z2TB", "z3_s_0z2Tb", "z3_s_0z2t"};
+  std::set<std::string> expected_1{"z2", "z3_s_1", "z3_s_1z2", "z3_s_1z2T", "z3_s_1z2TB", "z3_s_1z2Tb", "z3_s_1z2t"};
+  EXPECT_EQ(axis_names_0, expected_0);
+  EXPECT_EQ(axis_names_1, expected_1);
 }
 
 TEST_F(TestOptimizer, ConcatTailDim) {
@@ -702,7 +716,7 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   y_op.ir_attr.SetIndex(0);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
-  int res = optimizer.Optimize(graph, schedule_results);
+  auto res = optimizer.Optimize(graph, schedule_results);
   EXPECT_EQ(res, 0);
   EXPECT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
