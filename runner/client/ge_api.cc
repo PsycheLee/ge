@@ -348,16 +348,16 @@ Status GEInitialize(const std::map<std::string, std::string> &options) {
 Status GEInitialize(const std::map<AscendString, AscendString> &options) {
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   std::map<std::string, std::string> str_options;
-  for (const auto &option : options) {
-    if (option.first.GetLength() == 0) {
+  for (const auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "[Check][Param] GEInitialize failed, option key is empty.");
       REPORT_INNER_ERROR("E19999", "Check parameter's options invalid, option key is empty.");
       return FAILED;
     }
     const std::string &key =
-        std::string(option.first.GetString(), option.first.GetLength());
+        std::string(option_item.first.GetString(), option_item.first.GetLength());
     const std::string &val =
-        std::string(option.second.GetString(), option.second.GetLength());
+        std::string(option_item.second.GetString(), option_item.second.GetLength());
     str_options[key] = val;
   }
 
@@ -392,7 +392,7 @@ Status GEFinalize() {
   }
   ShutDownProfiling();
 
-  CustomPassHelper::Instance().Unload();
+  (void)CustomPassHelper::Instance().Unload();
   // call Finalize
   (void)GeExecutor::FinalizeEx();
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -490,14 +490,14 @@ Session::Session(const std::map<std::string, std::string> &options) {
 
 Session::Session(const std::map<AscendString, AscendString> &options) {
   std::map<std::string, std::string> str_options;
-  for (auto &option : options) {
-    if (option.first.GetLength() == 0) {
+  for (auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Construct session failed, option key is empty.");
       REPORT_INNER_ERROR("E19999", "Construct session failed, option key is empty.");
       return;
     }
-    const std::string &key = option.first.GetString();
-    const std::string &val = option.second.GetString();
+    const std::string &key = option_item.first.GetString();
+    const std::string &val = option_item.second.GetString();
     str_options[key] = val;
   }
   ConstructSession(str_options, sessionId_);
@@ -591,15 +591,15 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<A
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   std::map<std::string, std::string> str_options;
-  for (auto &option : options) {
-    if (option.first.GetLength() == 0) {
+  for (auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Add graph failed, option key is empty.");
       REPORT_INNER_ERROR("E19999", "Add graph failed, option key is empty.");
       return FAILED;
     }
 
-    const std::string &key = option.first.GetString();
-    const std::string &val = option.second.GetString();
+    const std::string &key = option_item.first.GetString();
+    const std::string &val = option_item.second.GetString();
     str_options[key] = val;
   }
 
@@ -752,7 +752,8 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
+  const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, status,
                          "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
 
   // print output
@@ -822,7 +823,7 @@ Status Session::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const s
 }
 
 Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<gert::Tensor> &inputs,
-                                        std::vector<gert::Tensor> &outputs) {
+                                        std::vector<gert::Tensor> &outputs) const{
   RT2_PROFILING_SCOPE(gert::profiling::kUnknownName, gert::profiling::kStaticGraphExecute);
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
@@ -845,7 +846,7 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
 }
 
 Status Session::RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                                   std::map<int32_t, std::vector<Tensor>> &device_to_outputs) {
+                                   std::map<int32_t, std::vector<Tensor>> &device_to_outputs) const {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Construct][Session]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERROR("E19999", "Creating session failed because lack GEInitialize call before.");
@@ -1026,7 +1027,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
   GELOGI("The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
       " graph_id: %u", graph_id);
 
-  const auto session_id = sessionId_;
+  const uint64_t session_id = sessionId_;
   auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
     RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
   };
@@ -1055,7 +1056,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inp
   GELOGI("The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
       " graph_id: %u", graph_id);
 
-  const auto session_id = sessionId_;
+  const uint64_t session_id = sessionId_;
   auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
     RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
   };
@@ -1139,7 +1140,7 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<Tensor> &
 }
 
 Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                  const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) {
+                                  const std::vector<Tensor> &inputs, const DataFlowInfo &info, int32_t timeout) const {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][Data]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERROR("E19999", "Feed data failed because lack GEInitialize call before.");
@@ -1162,12 +1163,12 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   return ret;
 }
 
-Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
+Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<FlowMsgPtr> &inputs, int32_t timeout) const {
   return FeedDataFlowGraph(graph_id, {}, inputs, timeout);
 }
 
 Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                  const std::vector<FlowMsgPtr> &inputs, int32_t timeout) {
+                                  const std::vector<FlowMsgPtr> &inputs, int32_t timeout) const {
   GE_CHK_BOOL_RET_STATUS(g_ge_initialized, FAILED,
                          "[Feed][FlowMsg]Failed because lack GEInitialize call before.");
 
@@ -1177,16 +1178,16 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   GELOGI("Feed flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
-  const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
+  Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
+  const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
-                         ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
-                         "[Feed][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         status, "[Feed][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   return ret;
 }
 
 Status Session::FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                            const DataFlowInfo &info, int32_t timeout) {
+                            const DataFlowInfo &info, int32_t timeout) const {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Feed][RawData]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERROR("E19999", "Feed raw data failed because lack GEInitialize call before.");
@@ -1215,7 +1216,7 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, std::vector<Tensor> &outpu
 }
 
 Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                   std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) {
+                                   std::vector<Tensor> &outputs, DataFlowInfo &info, int32_t timeout) const {
   if (!g_ge_initialized) {
     GELOGE(GE_CLI_GE_NOT_INITIALIZED, "[Fetch][Data]Failed because lack GEInitialize call before.");
     REPORT_INNER_ERROR("E19999", "Fetch data failed because lack GEInitialize call before.");
@@ -1240,12 +1241,12 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
   return ret;
 }
 
-Status Session::FetchDataFlowGraph(uint32_t graph_id, std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
+Status Session::FetchDataFlowGraph(uint32_t graph_id, std::vector<FlowMsgPtr> &outputs, int32_t timeout) const {
   return FetchDataFlowGraph(graph_id, {}, outputs, timeout);
 }
 
 Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                                   std::vector<FlowMsgPtr> &outputs, int32_t timeout) {
+                                   std::vector<FlowMsgPtr> &outputs, int32_t timeout) const {
   GE_CHK_BOOL_RET_STATUS(g_ge_initialized, FAILED,
                          "[Fetch][FlowMsg]Failed because lack GEInitialize call before.");
 
@@ -1258,9 +1259,9 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
   Status ret = inner_session->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
   const bool need_convert_error_code = ((ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) && timeout != 0);
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
+  const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
-                         ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
-                         "[Fetch][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         status, "[Fetch][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   return ret;
 }
@@ -1326,7 +1327,7 @@ Status Session::SetGraphFixedFeatureMemoryBase(uint32_t graph_id, const void *co
 }
 
 Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, MemoryType type, const void *const memory,
-                                                       size_t size) {
+                                                       size_t size) const {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
@@ -1339,7 +1340,8 @@ Status Session::SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, Memory
   return SUCCESS;
 }
 
-Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) {
+Status Session::UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory,
+  size_t size) const {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
@@ -1435,7 +1437,7 @@ Status GetSessionMemInfo(const uint64_t session_id, uint64_t &var_size,
 }  // namespace ge
 
 extern "C" {
-ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
+ge::Status GeSessionLoadGraph(const ge::Session &session, uint32_t graph_id,
                               const std::map<ge::AscendString, ge::AscendString> &options,
                               void *stream) {
   return session.LoadGraph(graph_id, options, stream);

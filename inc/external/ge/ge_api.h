@@ -145,7 +145,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @return Status result of function
   ///
   Status RunGraphDistribute(uint32_t graph_id, const std::map<int32_t, std::vector<Tensor>> &device_to_inputs,
-                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs);
+                            std::map<int32_t, std::vector<Tensor>> &device_to_outputs) const;
 
   ///
   /// @ingroup ge_graph
@@ -196,7 +196,7 @@ class GE_FUNC_VISIBILITY Session {
                                  std::vector<Tensor> &outputs);
   
   Status ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<gert::Tensor> &inputs,
-                                 std::vector<gert::Tensor> &outputs);
+                                 std::vector<gert::Tensor> &outputs) const;
 
   ///
   /// @ingroup ge_graph
@@ -289,7 +289,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [in] timeout data feed timeout(ms), -1 means never timeout
   /// @return Status result of function
   Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, const std::vector<Tensor> &inputs,
-                           const DataFlowInfo &info, int32_t timeout);
+                           const DataFlowInfo &info, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief Feed input data to graph.
@@ -300,7 +300,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [in] timeout data feed timeout(ms), -1 means never timeout
   /// @return Status result of function
   Status FeedRawData(uint32_t graph_id, const std::vector<RawData> &raw_data_list, const uint32_t index,
-                     const DataFlowInfo &info, int32_t timeout);
+                     const DataFlowInfo &info, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief Fetch graph output data in order.
@@ -320,7 +320,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [in] timeout data ftech timeout(ms), -1 means never timeout
   /// @return Status result of function
   Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes, std::vector<Tensor> &outputs,
-                            DataFlowInfo &info, int32_t timeout);
+                            DataFlowInfo &info, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief Feed input data to graph.
@@ -328,7 +328,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [in] inputs input data
   /// @param [in] timeout data feed timeout(ms), -1 means never timeout
   /// @return Status result of function
-  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
+  Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<FlowMsgPtr> &inputs, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief Feed input data to graph.
@@ -338,7 +338,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [in] timeout data feed timeout(ms), -1 means never timeout
   /// @return Status result of function
   Status FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                           const std::vector<FlowMsgPtr> &inputs, int32_t timeout);
+                           const std::vector<FlowMsgPtr> &inputs, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief Fetch graph output data in order.
@@ -346,7 +346,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [out] outputs output data
   /// @param [in] timeout data fetch timeout(ms), -1 means never timeout
   /// @return Status result of function
-  Status FetchDataFlowGraph(uint32_t graph_id, std::vector<FlowMsgPtr> &outputs, int32_t timeout);
+  Status FetchDataFlowGraph(uint32_t graph_id, std::vector<FlowMsgPtr> &outputs, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief Fetch graph output data in order.
@@ -356,7 +356,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [in] timeout data ftech timeout(ms), -1 means never timeout
   /// @return Status result of function
   Status FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t> &indexes,
-                            std::vector<FlowMsgPtr> &outputs, int32_t timeout);
+                            std::vector<FlowMsgPtr> &outputs, int32_t timeout) const;
 
   /// @ingroup ge_graph
   /// @brief compile graph in the session with specific session id
@@ -412,7 +412,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @return Status result of function
   ///
   Status SetGraphFixedFeatureMemoryBaseWithType(uint32_t graph_id, MemoryType type, const void *const memory,
-                                                size_t size);
+                                                size_t size) const;
 
   ///
   /// @ingroup ge_graph
@@ -422,7 +422,7 @@ class GE_FUNC_VISIBILITY Session {
   /// @param [out] size feature map memory size
   /// @return Status result of function
   ///
-  Status UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size);
+  Status UpdateGraphRefreshableFeatureMemoryBase(uint32_t graph_id, const void *const memory, size_t size) const;
 
   /// @ingroup ge_graph
   /// @brief register external allocator to GE.
@@ -465,7 +465,7 @@ class GE_FUNC_VISIBILITY Session {
 };
 }  // namespace ge
 extern "C" {
-ge::Status GeSessionLoadGraph(ge::Session &session, uint32_t graph_id,
+ge::Status GeSessionLoadGraph(const ge::Session &session, uint32_t graph_id,
                               const std::map<ge::AscendString, ge::AscendString> &options,
                               void *stream);
 
