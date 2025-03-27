@@ -56,6 +56,8 @@ REG_ASC_IR(Abs).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Exp).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Ln).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Sqrt).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Rsqrt).Input("x", "T").Output("y", "T")
@@ -69,6 +71,9 @@ REG_ASC_IR(Sign).Input("x", "T").Output("y", "T")
 REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Isnan).Input("x", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(IsFinite).Input("x", "T1").Output("y", "T2")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Relu).Input("x", "T").Output("y", "T")
@@ -129,6 +134,9 @@ REG_ASC_IR(Gt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Le).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
 
 REG_ASC_IR_1IO(Muls).UseFirstInputDataType().UseFirstInputView();

@@ -13,6 +13,7 @@ add_library(test_ascendc OBJECT
     ./test_compare.cpp
     ./test_duplicate.cpp
     ./test_isnan.cpp
+    ./test_isfinite.cpp
     ./test_sign.cpp
     ./test_reduce.cpp
     ./test_reduce_init.cpp)

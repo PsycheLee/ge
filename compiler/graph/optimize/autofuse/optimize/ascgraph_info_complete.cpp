@@ -92,6 +92,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Relu::Type, {&CompleteElewiseApiInfo}},        {Reciprocal::Type, {&CompleteElewiseApiInfo}},
     {Erf::Type, {&CompleteElewiseApiInfo}},         {Sign::Type, {&CompleteElewiseApiInfo}},
     {Tanh::Type, {&CompleteElewiseApiInfo}},        {Isnan::Type, {&CompleteElewiseApiInfo}},
+    {IsFinite::Type, {&CompleteElewiseApiInfo}},    {Ln::Type, {&CompleteElewiseApiInfo}},
     {LogicalNot::Type, {&CompleteElewiseApiInfo}},  {ZerosLike::Type, {&CompleteElewiseApiInfo}},
 
     {Add::Type, {&CompleteElewiseApiInfo}},         {Sub::Type, {&CompleteElewiseApiInfo}},
@@ -102,7 +103,8 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
 
     {Ge::Type, {&CompleteElewiseApiInfo}},          {Eq::Type, {&CompleteElewiseApiInfo}},
     {Ne::Type, {&CompleteElewiseApiInfo}},          {Gt::Type, {&CompleteElewiseApiInfo}},
-    {Le::Type, {&CompleteElewiseApiInfo}},          {Broadcast::Type, {&CompleteElewiseApiInfo}},
+    {Le::Type, {&CompleteElewiseApiInfo}},          {Lt::Type, {&CompleteElewiseApiInfo}},
+    {Broadcast::Type, {&CompleteElewiseApiInfo}},
     {Sigmoid::Type, {&CompleteElewiseApiInfo}},     {Concat::Type, {&CompleteConcatApiInfo}},
 
     {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
