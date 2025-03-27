@@ -85,6 +85,18 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     os.chdir(ori_directory)
 
 
+def gen_valid_name(t_name):
+    invalid_chars = ["/", ".", "+", "-", "*", "%"]
+    ret_name = t_name
+    for char in invalid_chars:
+        ret_name = ret_name.replace(char, "_")
+
+    if ret_name and ret_name[0].isdigit():
+        ret_name = "t_" + ret_name
+
+    return ret_name
+
+
 def is_valid_path(path):
     """
     判断路径是否合法。
@@ -155,15 +167,14 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
-    #codegen阶段统一graph name用于生成代码
-    asc_graph.set_name("fused_graph")
+    graph_name = gen_valid_name(graph_name)
     code_gen = CodeGen()
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
     os.makedirs(kernel_build_dir, exist_ok=True)
-    generate_file(kernel_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
-    generate_file(kernel_build_dir, "fused_graph_op_kernel.cpp", op_kernel_src)
-    kernel_file, json_file = ascbc_kernel_compile(args, graph_name="fused_graph", kernel_name=kernel_name,
+    generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
+    generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
+    kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
         input_num=input_num, output_num=output_num,
         temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'))
 
@@ -180,11 +191,11 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
         shape_info, output_symbol, kernel_file, json_file)
     host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(host_build_dir, exist_ok=True)
-    generate_file(host_build_dir, "fused_graph_tiling_data.h", tiling_data_src)
-    generate_file(host_build_dir, "fused_graph_tiling_func.cpp", tiling_func_src)
-    generate_file(host_build_dir, "fused_graph_infershape.cpp", infershape_src)
-    generate_file(host_build_dir, "fused_graph_get_kernel.cpp", get_kernel_src)
-    ascbc_host_compile("fused_graph", kernel_name, host_build_dir)
+    generate_file(host_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
+    generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
+    generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
+    generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
+    ascbc_host_compile(graph_name, kernel_name, host_build_dir)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")

@@ -7,6 +7,7 @@
 #include "codegen_tiling_data.h"
 #include "tiling_key_stub.h"
 #include "ascir_utils.h"
+#include "common_utils.h"
 #include "common/ge_common/debug/log.h"
 #include "codegen_infershape.h"
 
@@ -55,7 +56,8 @@ std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {
 std::string Codegen::GenerateTilingData(const ascir::HintGraph& graph,
                                         const std::vector<ascir::ScheduleResult>& schedule_results) const {
   std::stringstream ss;
-  ss << TilingData(graph.GetName()).Generate(schedule_results);
+  std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
+  ss << TilingData(graph_name).Generate(schedule_results);
   return ss.str();
 }
 
@@ -74,7 +76,8 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
 Status Codegen::GenerateKernel(const ascir::HintGraph &graph,
                                const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const {
   std::stringstream ss;
-  ss << Kernel::IncludeAndDefines(graph.GetName());
+  std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
+  ss << Kernel::IncludeAndDefines(graph_name);
   return Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, result);
 }
 

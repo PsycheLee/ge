@@ -42,10 +42,10 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
 std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                                 const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
-  std::string graph_name = CamelToLowerSneak(graph.GetName());
+  std::string graph_name = GenValidName(graph.GetName());
 
   ss << "#include <stdexcept>" << std::endl;
-  ss << "#include \"" << graph_name << "_tiling_data.h\"" << std::endl;
+  ss << "#include \"" << CamelToLowerSneak(graph_name) << "_tiling_data.h\"" << std::endl;
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << "#include \"register/op_def_registry.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
@@ -56,10 +56,10 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   if (this->codegen_func_ != nullptr) {
     std::map<std::string, std::string> options;
     std::string tiling_func;
-    std::string tiling_name = graph.GetName() + "TilingData";
+    std::string tiling_name = graph_name + "TilingData";
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "HighPerf");
-    if (!this->codegen_func_(graph_name, schedule_results, options, tiling_func)) {
+    if (!this->codegen_func_(graph.GetName(), schedule_results, options, tiling_func)) {
       GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
     }
@@ -68,7 +68,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   } else {
     GELOGI("TilingLib generate stub GetTiling func start");
     ss << "namespace optiling {" << std::endl;
-    ss << "extern \"C\" bool GetTiling(" << graph.GetName().c_str() << "TilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
+    ss << "extern \"C\" bool GetTiling(" << graph_name.c_str() << "TilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
     ss << "  return true;" << std::endl;
     ss << "}" << std::endl;
     ss << "}" << std::endl;
@@ -87,8 +87,9 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
 std::string TilingLib::TilingFuncDef(const HintGraph &graph,
                                      const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
-  std::string tiling_func_name = graph.GetName() + "TilingFunc";
-  std::string tiling_data_name = graph.GetName() + "TilingData";
+  std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
+  std::string tiling_func_name = graph_name + "TilingFunc";
+  std::string tiling_data_name = graph_name + "TilingData";
 
   ss << this->GenGetTilingSizeFunc(graph, tiling_data_name) << std::endl;
   ss << this->GenTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
@@ -239,38 +240,6 @@ std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
   return ss.str();
 }
 
-std::string TilingLib::OpDef(const HintGraph &graph) const {
-  std::stringstream ss;
-
-  ss << "namespace ops {" << std::endl;
-  ss << "class " << graph.GetName() << " : public OpDef {" << std::endl;
-  ss << "public:" << std::endl;
-  ss << "    explicit " << graph.GetName() << "(const char* name) : OpDef(name)" << std::endl;
-  ss << "    {" << std::endl;
-
-  for (auto input : graph.GetInputNodes()) {
-    ss << OpInputDef(input);
-  }
-  for (auto node : graph.GetAllNodes()) {
-    if (IsOps<Output>(node)) {
-      ss << OpOutputDef(node);
-    }
-  }
-  ss << std::endl;
-
-  ss << "        this->SetInferShape(ge::InferShape);" << std::endl;
-  ss << "        this->AICore().SetTiling(optiling::TilingFunc);" << std::endl;
-  ss << "        this->AICore().AddConfig(\"ascend910b\");" << std::endl;
-  ss << "    }" << std::endl;
-  ss << "};" << std::endl;
-  ss << std::endl;
-
-  ss << "OP_ADD(" << graph.GetName() << ");" << std::endl;
-  ss << "}" << std::endl;
-
-  return ss.str();
-}
-
 static const std::string GeDtypeName(ge::DataType dtype) {
   const std::map<ge::DataType, std::string> dtype_map = {
     {ge::DT_FLOAT, "ge::DT_FLOAT"},
@@ -315,28 +284,4 @@ static const std::string GeDtypeName(ge::DataType dtype) {
   }
 
   return it->second;
-}
-
-std::string TilingLib::OpInputDef(const NodeView &node) const {
-  std::stringstream ss;
-
-  ss << "        this->Input(\"" << node->GetName() << "\")" << std::endl;
-  ss << "            .ParamType(REQUIRED)" << std::endl;
-  ss << "            .DataType({" << GeDtypeName(node->outputs[0].attr.dtype) << "})" << std::endl;
-  ss << "            .Format({ge::FORMAT_ND})" << std::endl;
-  ss << "            .UnknownShapeFormat({ge::FORMAT_ND});" << std::endl;
-
-  return ss.str();
-}
-
-std::string TilingLib::OpOutputDef(const NodeView &node) const {
-  std::stringstream ss;
-
-  ss << "        this->Output(\"" << node->GetName() << "\")" << std::endl;
-  ss << "            .ParamType(REQUIRED)" << std::endl;
-  ss << "            .DataType({" << GeDtypeName(node->inputs[0].attr.dtype) << "})" << std::endl;
-  ss << "            .Format({ge::FORMAT_ND})" << std::endl;
-  ss << "            .UnknownShapeFormat({ge::FORMAT_ND});" << std::endl;
-
-  return ss.str();
 }
