@@ -298,6 +298,7 @@ ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue 
     workspace_sizes[i] = cached_workspace_sizes->GetData()[i];
   }
   const auto cached_launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(buffer.launch_arg_holder.get());
+  GE_ASSERT_NOTNULL(cached_launch_arg);
   cached_launch_arg->GetTilingData().SetDataSize(buffer.ori_tiling_data_size);
   cached_launch_arg->SetTilingCacheStatus(RtKernelLaunchArgsEx::TilingCacheStatus::kHit);
   GE_ASSERT_SUCCESS(RefreshOutputAddr(context, cached_launch_arg));
@@ -653,9 +654,9 @@ ge::graphStatus TilingAppendDfxInfo(KernelContext *context) {
   auto workspace = context->GetInputPointer<TypedContinuousVector<int64_t>>(begin_pos + kWorkSpaceOffset);
   GE_ASSERT_NOTNULL(workspace);
 
-  auto ori_param_size = context->GetInputValue<size_t>(begin_pos + kOriOpParamSizeOffset);
-  auto is_mem_check_enable = context->GetInputValue<size_t>(begin_pos + kIsMemCheckEnableOffset);
-  auto is_args_exception_enable = context->GetInputValue<size_t>(begin_pos + kIsArgsExceptionOffset);
+  const auto ori_param_size = context->GetInputValue<size_t>(begin_pos + kOriOpParamSizeOffset);
+  const auto is_mem_check_enable = context->GetInputValue<bool>(begin_pos + kIsMemCheckEnableOffset);
+  const auto is_args_exception_enable = context->GetInputValue<bool>(begin_pos + kIsArgsExceptionOffset);
 
   auto args_sizes = context->GetInputPointer<gert::ContinuousVector>(begin_pos + kArgsSizeListOffset);
   GE_ASSERT_NOTNULL(args_sizes);
@@ -685,7 +686,7 @@ ge::graphStatus TilingAppendDfxInfo(KernelContext *context) {
       FormatArgsException(context, args_sizes, args_idx_to_io_idx, workspace, shape_size_num, atomic_index));
   }
 
-  size_t tiling_capcity = (*tiling_data)->GetCapacity();
+  const size_t tiling_capcity = (*tiling_data)->GetCapacity();
   GELOGI("[TilingAppendDfxInfo] capacity:%zu datasize:%zu args size:%zu workspace size:%zu",
     tiling_capcity, (*tiling_data)->GetDataSize(), args_sizes->GetSize(), workspace->GetSize());
 

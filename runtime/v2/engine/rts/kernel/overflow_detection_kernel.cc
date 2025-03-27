@@ -58,7 +58,9 @@ ge::graphStatus CreateNpuGetFloatStatusArgs(const ge::FastNode *node, KernelCont
   (void)node;
   auto *args_holder = new (std::nothrow) NpuGetFloatStatusArgsHolder();
   GE_ASSERT_NOTNULL(args_holder);
-  context->GetOutput(0UL)->SetWithDefaultDeleter(args_holder);
+  auto chain = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(chain);
+  chain->SetWithDefaultDeleter(args_holder);
   return ge::GRAPH_SUCCESS;
 }
 REGISTER_KERNEL(NpuGetFloatStatusArgs).RunFunc(NpuGetFloatStatusArgs).OutputsCreator(CreateNpuGetFloatStatusArgs);

@@ -9,15 +9,50 @@
 
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-#include "graph/optimize/autofuse/autofuser.h"
+#include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "common/checker.h"
+#include "ge_common/ge_api_error_codes.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/symbolic.h"
+#include "graph/ge_context.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "graph/attribute_group/attr_group_shape_env.h"
+#include "graph/utils/node_utils.h"
+#include "autofuse_frame/autofuse_frames.h"
+#include "common/ge_types.h"
+#include "mmpa/mmpa_api.h"
 
  namespace ge {
+ namespace {
+ const std::unordered_set<std::string> kAutofuseNodeSet = {"AscBackend", "FusedAscBackend"};
+ // 标记ascbc node的引擎为AiCoreEngine
+ Status MarkEngineAttrForAutofuseNode(const ComputeGraphPtr &graph) {
+   for (const auto &node : graph->GetDirectNode()) {
+     const auto op_desc = node->GetOpDesc();
+     GE_ASSERT_NOTNULL(op_desc);
+     if (kAutofuseNodeSet.count(op_desc->GetType()) > 0) {
+       op_desc->SetOpEngineName(kEngineNameAiCore);
+       op_desc->SetOpKernelLibName(kEngineNameAiCore);
+       // AscBacendOp复用Tbe流程，设置ImplyType为TVM
+       AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, static_cast<int32_t>(domi::ImplyType::TVM));
+     }
+   }
+   return SUCCESS;
+ }
+ }  // namespace
  Status AutoFusePass::Run(ComputeGraphPtr graph) {
    SymbolicShapeInference symbolic_shape_inference;
    GE_ASSERT_SUCCESS(symbolic_shape_inference.Infer(graph));
-   Autofuser autofuser{};
-   GE_ASSERT_SUCCESS(autofuser.Fuse(graph));
+
+   GE_DUMP(graph, "AutoFuser_BeforeAutoFuse");
+   GE_ASSERT_SUCCESS(LoweringAndCanFuse(graph));
+
+   GE_ASSERT_SUCCESS(MarkEngineAttrForAutofuseNode(graph));
+   // todo: inner attrs 生命周期在自动融合结束时结束，外部只能看到公开的属性
+   GE_DUMP(graph, "AutoFuser_AfterAllFuse");
+
    return SUCCESS;
  }
  

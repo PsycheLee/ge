@@ -393,7 +393,7 @@ Status EventHandler::DoDataFlowExceptionNotify(const std::vector<uint32_t> &davi
 void EventHandler::HandleProfInfo(deployer::ExecutorRequest &request,
                                   deployer::ExecutorResponse &response) {
   GELOGI("[Handle][Set Proiling Info] begin.");
-  if (context_->UpdateProfInfo(request)) {
+  if (context_->UpdateProfInfo(request) != SUCCESS) {
     response.set_error_code(FAILED);
     response.set_error_message("Failed to set prof");
     return;

@@ -87,5 +87,6 @@ void SetUpInputsDataDependency() {
   IMPL_OP(BatchMatMulV2).InputsDataDependency({});
   IMPL_OP(Sigmoid).InputsDataDependency({});
   IMPL_OP(foo1).InferShape(nullptr);
+  IMPL_OP(BroadcastTo).InputsDataDependency({1});
 }
 }  // namespace ge

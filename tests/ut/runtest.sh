@@ -20,7 +20,6 @@ echo ${LD_LIBRARY_PATH}
 ${OUTPUT_PATH}/ut_libgraph &&
 ${OUTPUT_PATH}/ut_libge_multiparts_utest &&
 ${OUTPUT_PATH}/ut_libge_distinct_load_utest &&
-${OUTPUT_PATH}/ut_libautofusion_autofuse &&
 ${OUTPUT_PATH}/ut_libge_others_utest &&
 ${OUTPUT_PATH}/ut_libge_kernel_utest &&
 ${OUTPUT_PATH}/ut_libge_common_utest &&

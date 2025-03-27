@@ -17,6 +17,7 @@ ge::graphStatus GetSpaceRegistry(KernelContext *context) {
   auto opp_impl_version = context->GetInputValue<size_t>(1);
   GE_ASSERT_TRUE(opp_impl_version < static_cast<size_t>(ge::OppImplVersion::kVersionEnd));
   auto space_registry = context->GetOutputPointer<gert::OpImplSpaceRegistry *>(0);
+  GE_ASSERT_NOTNULL(space_registry);
   GE_ASSERT_NOTNULL(model_desc->GetSpaceRegistries());
   *space_registry = model_desc->GetSpaceRegistries()->at(opp_impl_version).get();
   return ge::GRAPH_SUCCESS;
@@ -26,6 +27,7 @@ ge::graphStatus GetSpaceRegistries(KernelContext *context) {
   auto model_desc = context->GetInputValue<ModelDesc *>(0);
   GE_ASSERT_NOTNULL(model_desc);
   auto space_registry_array = context->GetOutputPointer<gert::OpImplSpaceRegistryArray *>(0);
+  GE_ASSERT_NOTNULL(space_registry_array);
   GE_ASSERT_NOTNULL(model_desc->GetSpaceRegistries());
   *space_registry_array = model_desc->GetSpaceRegistries();
   return ge::GRAPH_SUCCESS;
@@ -35,6 +37,7 @@ ge::graphStatus GetFileConstantWeightDir(KernelContext *context) {
   auto model_desc = context->GetInputValue<ModelDesc *>(0);
   GE_ASSERT_NOTNULL(model_desc);
   auto file_constant_weight_dir = context->GetOutputPointer<const ge::char_t *>(0);
+  GE_ASSERT_NOTNULL(file_constant_weight_dir);
   *file_constant_weight_dir = model_desc->GetFileConstantWeightDir();
   return ge::GRAPH_SUCCESS;
 }

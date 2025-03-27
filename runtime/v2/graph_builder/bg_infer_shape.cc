@@ -48,7 +48,6 @@ bool NeedInferShapeCompatible(const std::string &type, const gert::OpImplSpaceRe
 bool NeedSymbolInferShape(const ge::NodePtr &node) {
   return ge::OpTypeUtils::IsAutofuseNode(node->GetOpDesc());
 }
-} // namespace
 
 std::vector<ValueHolderPtr> BuildCompatibleInferShapeGraph(const ge::NodePtr &node,
                                                            const std::vector<ValueHolderPtr> &input_shapes,
@@ -135,6 +134,7 @@ std::vector<ValueHolderPtr> BuildSymbolInferShapeGraph(const ge::NodePtr &node,
 
   return bg::ValueHolder::CreateDataOutput("InferShape", inputs_holders, op_desc->GetOutputsSize());
 }
+} // namespace
 
 // 在convert中打开函数放到global_data中
 std::vector<ValueHolderPtr> InferStorageShape(const ge::NodePtr &node, const std::vector<ValueHolderPtr> &input_shapes,

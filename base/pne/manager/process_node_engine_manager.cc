@@ -124,7 +124,7 @@ std::string ProcessNodeEngineManager::GetEngineName(const std::string &engine_id
                   GELOGE(GE_CLI_GE_NOT_INITIALIZED, "ProcessNodeEngineManager: node_ptr is nullptr");
                   return "");
   const auto &it = engines_map_.find(engine_id);
-  if (it != engines_map_.cend()) {
+  if (it != engines_map_.end()) {
     return it->second->GetEngineName(node_ptr);
   } else {
     GELOGE(INTERNAL_ERROR, "ProcessNodeEngine id:%s is not registered.", engine_id.c_str());

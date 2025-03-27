@@ -24,7 +24,9 @@ template <typename T>
 graphStatus ExpandDimsInferShapeImpl(const gert::SymbolShape *x_shape, const gert::SymbolTensor *axis_tensor,
                                      gert::SymbolShape *output_shape) {
   T axis_data;  // ExpandDims only support one axis
-  GE_ASSERT_TRUE(axis_tensor->GetSymbolicValue()->at(0).GetConstValue<T>(axis_data), "Invalid symbol for axis");
+  if (axis_tensor->GetSymbolicValue()->at(0).GetConstValue<T>(axis_data) == false) {
+    return UNSUPPORTED;
+  }
   axis_data = (axis_data < 0) ? (axis_data + static_cast<T>(x_shape->GetDimNum() + 1)) : axis_data;
   if (axis_data < 0 || axis_data > static_cast<int64_t>(x_shape->GetDimNum())) {
     GELOGE(PARAM_INVALID, "axis[%d] is not in [-%d,%d]", static_cast<int64_t>(axis_data), x_shape->GetDimNum() + 1,
