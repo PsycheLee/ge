@@ -189,6 +189,7 @@ TEST(TfKernelBuilder, GenerateTask_SUCCESS)
     RunContext context = CreateContext();
     vector<domi::TaskDef> tasks;
     ASSERT_EQ(opsKernelBuilders["aicpu_tf_builder"]->GenerateTask(*node, context, tasks), SUCCESS);
+    ASSERT_EQ(opsKernelBuilders["aicpu_tf_builder"]->UpdateTask(*node, tasks), SUCCESS);
     DestroyContext(context);
     printf("end===================\n");
 }
@@ -315,19 +316,6 @@ TEST(TfKernelBuilder, GenMemCopyTask_SUCCESS)
     GetOpsKernelBuilderObjs(opsKernelBuilders);
     std::string task_info;
     ASSERT_EQ(SUCCESS, opsKernelBuilders["aicpu_tf_builder"]->GenMemCopyTask(2, task, task_info));
-}
-
-TEST(TfKernelBuilder, GetTaskInfoCallback_SUCCESS)
-{
-    RunContext runContext;
-    runContext.model = (void *)123321;
-    rtTaskInfo_t taskInfo;
-    taskInfo.type = RT_MODEL_TASK_KERNEL_EX;
-    string str = "tf kernel";
-    taskInfo.u.kernelTaskEx.args = (void *)(str.c_str());
-    taskInfo.u.kernelTaskEx.argsSize = str.size();
-    auto ret = TfKernelBuilder::GetTaskInfoCallback(runContext.model, &taskInfo);
-    ASSERT_EQ(ret, 0);
 }
 
 TEST(TfKernelBuilder, GenerateTask_UNKNOWSHAPE_SUCCESS)

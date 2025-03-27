@@ -44,6 +44,8 @@ public:
   ge::Status GenerateTask(const ge::Node &node,
                           const ge::RunContext &run_context,
                           std::vector<domi::TaskDef> &tasks) override;
+
+  ge::Status UpdateTask(const ge::Node &node, std::vector<domi::TaskDef> &tasks) override;
 private:
   /**
    * Build the struct AicpuKernelFixedParam, then launch the task

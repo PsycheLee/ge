@@ -128,6 +128,7 @@ TEST(TfOpsKernelBuilder, GenerateTask_SUCCESS)
     RunContext context = CreateContext();
     vector<domi::TaskDef> tasks;
     ASSERT_EQ(tfOpsBuiler.GenerateTask(*node, context, tasks), SUCCESS);
+    ASSERT_EQ(tfOpsBuiler.UpdateTask(*node, tasks), SUCCESS);
     DestroyContext(context);
     printf("end===================\n");
 }

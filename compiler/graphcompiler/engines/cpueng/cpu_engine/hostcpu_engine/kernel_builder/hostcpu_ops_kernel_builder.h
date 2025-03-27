@@ -62,6 +62,8 @@ class HostCpuOpsKernelBuilder : public ge::OpsKernelBuilder {
   ge::Status GenerateTask(const ge::Node &ge_node, ge::RunContext &context,
                           std::vector<domi::TaskDef> &tasks) override;
 
+  ge::Status UpdateTask(const ge::Node &node, std::vector<domi::TaskDef> &tasks) override;
+
   // Copy prohibited
   HostCpuOpsKernelBuilder(const HostCpuOpsKernelBuilder
                           &hostcpu_ops_kernel_builder) = delete;

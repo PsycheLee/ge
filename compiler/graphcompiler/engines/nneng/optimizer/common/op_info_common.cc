@@ -1142,12 +1142,12 @@ bool IsStaticOrAutoFuseReuseBinaryOp(const ge::NodePtr &node) {
   if (op_desc == nullptr) {
     return false;
   }
+  if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
+    return false;
+  }
   if (ge::OpTypeUtils::IsAutofuseNode(op_desc)) {
     FE_LOGD("Op[name:%s] is auto fused node.", op_desc->GetName().c_str());
     return true;
-  }
-  if (UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    return false;
   }
   bool stc_tiling_depend = false;
   (void)ge::AttrUtils::GetBool(op_desc, kDynamicTilingDependOp, stc_tiling_depend);
