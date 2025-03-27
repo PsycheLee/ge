@@ -537,7 +537,7 @@ static void TestForReduce(const std::string &op_name, const std::string &op_type
 
   // keep_dims=false  {10, 7, 9} axes=nullptr -check return UNSUPPORTED
   RUN_REDUCE_TEST(gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(9)}), nullptr, false,
-                  gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(9)}), PARAM_INVALID);
+                  gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(9)}), UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReduceSum) {
@@ -702,6 +702,31 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
                               .OutputNum(3)
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // test no symbol value case 1
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+      .OutputNum(3)
+      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+
+  // test no symbol value case 2
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+      .OutputNum(3)
+      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+
   // 2. split_dim 校验失败
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
@@ -776,6 +801,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFill) {
 
   auto output_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(output_shape->GetDims(), gert::SymbolShape({s3, s3, s4, s5}).GetDims());
+
+  builder.Destroy();
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr).OutputNum(1).Build();
+
+  ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
@@ -828,6 +858,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   data_depends = {gert::SymbolTensor({}, {}), gert::SymbolTensor({k2}, {k36, k37})};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+
+  // test no symbol value case 1
+  input_shapes = {gert::SymbolShape({s0, s1})};
+  auto tensorx = gert::SymbolTensor();
+  data_depends = {gert::SymbolTensor(), gert::SymbolTensor()};
+  output_shapes = {gert::SymbolShape({unkown, unkown})};
+  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+
+  // test no symbol value case 2
+  input_shapes = {gert::SymbolShape({s0, s1})};
+  data_depends = {gert::SymbolTensor({k2}, {k36, k37}), gert::SymbolTensor()};
+  output_shapes = {gert::SymbolShape({unkown, unkown})};
+  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
@@ -1192,6 +1235,16 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
   expect_shape = gert::SymbolShape(
       {ge::Symbol(1) * ge::Symbol(2), s0 * ge::Symbol(3), s1 * ge::Symbol(4)});
   ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // test no symbol value
+  builder.Destroy();
+  input_shape = gert::SymbolShape({s0, s1, s2});
+  multiples = {Symbol(2), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+      .OutputNum(1)
+      .Build();
+  ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
@@ -1319,6 +1372,15 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   ASSERT_EQ(out_shape->GetDim(1), in_shape->GetDim(1));
   // dim3
   ASSERT_EQ(out_shape->GetDim(2), in_shape->GetDim(2));
+
+  // test no symbol value
+  builder.Destroy();
+  infer_context =
+      builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
+          .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+          .OutputNum(1)
+          .Build();
+  ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
@@ -1563,7 +1625,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
 
 static void GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus status = GRAPH_SUCCESS,
                                const gert::SymbolShape &indices_shape = gert::SymbolShape(),
-                               const std::vector<ge::Expression> &indices_symbol_value = {}, DataType dt = DT_INT32) {
+                               const std::vector<ge::Expression> &indices_symbol_value = {}, DataType dt = DT_INT32, bool add_axis = true) {
   auto func = GetInferFunc("GatherV2");
   ASSERT_TRUE(func.first != nullptr);
   InferSymbolShapeContextTestBuilder builder("GatherV2", "gatherv2");
@@ -1588,9 +1650,14 @@ static void GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus sta
   // indices shape: 函数入参输入, 可能是标量，向量，张量
   // axis: 常量，函数输入
   std::vector<ge::Expression> axis_symbolic_value = {Symbol(axis)};
+  auto axis_symbolic_value_ptr = &axis_symbolic_value;
+  if (!add_axis) {
+    axis_symbolic_value_ptr = nullptr;
+  }
+
   auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
                               .AppendInputSymbolTensor(indices_shape, false, &indices_symbol_value)
-                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &axis_symbolic_value)
+                              .AppendInputSymbolTensor(gert::SymbolShape(), true, axis_symbolic_value_ptr)
                               .OutputNum(1)
                               .Build();
   ASSERT_EQ(func.first(infer_context), status);
@@ -1677,6 +1744,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
   GatherV2CommonTest(1, 1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
   // axis、 batch_dims为负
   GatherV2CommonTest(-1, -1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
+
+  GatherV2CommonTest(0, 0, UNSUPPORTED, gert::SymbolShape({s0, s1, s2}), {}, DT_INT32, false);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
@@ -1826,6 +1895,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForExpandDims) {
   data_depends = {gert::SymbolTensor({k1}, {k3})};
   output_shapes = {gert::SymbolShape({s0, s1})};
   RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_FAILED);
+
+  // test no symbol value
+  input_shapes = {gert::SymbolShape({k3, k2})};
+  data_depends = {gert::SymbolTensor({k1})};
+  output_shapes = {gert::SymbolShape({k1, k3, k2})};
+  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
@@ -1878,6 +1953,15 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
                          .OutputNum(1)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // test no symbol value
+  builder.Destroy();
+  paddings_shape = gert::SymbolShape({ge::Symbol(3), ge::Symbol(1)});
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+      .AppendInputSymbolTensor(paddings_shape, true, nullptr)
+      .OutputNum(1)
+      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 }
 
 static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &builder,
@@ -2317,6 +2401,25 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
   output_shapes = {SymbolShape()};
   dim_value = {Symbol(0)};
   RUN_CONCATV2_TEST(input_shapes, dim_value, output_shapes, GRAPH_SUCCESS);
+
+  input_shapes = {SymbolShape()};
+  output_shapes = {SymbolShape()};
+  {
+    InferSymbolShapeContextTestBuilder builder(op_type, op_name);
+    auto op_descPtr = builder.GetOrCreateOpDescPtr();
+    op_descPtr->AppendIrAttrName("N");
+    AttrUtils::SetInt(op_descPtr, "N", static_cast<int64_t>(input_shapes.size()));
+    op_descPtr->AddDynamicInputDesc("x", input_shapes.size(), true);
+    op_descPtr->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+    for (auto &shape : input_shapes) {
+    builder.AppendInputSymbolTensor(shape);
+    }
+    builder.AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr);
+    auto infer_context = builder.OutputNum(output_shapes.size()).Build();
+    auto func = GetInferFunc(infer_context->GetNodeType());
+    ASSERT_TRUE(func.first != nullptr);
+    ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadD) {

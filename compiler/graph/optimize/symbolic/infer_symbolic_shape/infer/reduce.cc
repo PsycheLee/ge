@@ -26,7 +26,11 @@ graphStatus InferShape4ReduceCommon(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(in_shape);
   auto axes_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(axes_tensor);
-  GE_ASSERT_NOTNULL(axes_tensor->GetSymbolicValue());
+  if (axes_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("get axes tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
+
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto attrs = context->GetAttrs();

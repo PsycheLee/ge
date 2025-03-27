@@ -29,7 +29,10 @@ graphStatus InferShape4Tile(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(in_shape);
   const auto multiples = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(multiples);
-  GE_ASSERT_NOTNULL(multiples->GetSymbolicValue());
+  if (multiples->GetSymbolicValue() == nullptr) {
+    GELOGW("get multiples tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   const size_t in_shape_len = in_shape->GetDimNum();

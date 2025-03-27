@@ -64,7 +64,7 @@ static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContex
 
   auto symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
   if (symbol_tensor->GetSymbolicValue() == nullptr || symbol_tensor->GetSymbolicValue()->empty()) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
   auto out_symbol_tensor = context->GetOutputSymbolTensor(kOutputIndex);

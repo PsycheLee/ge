@@ -40,7 +40,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
 
   auto concat_axis = concat_dim;
   auto concat_num = context->GetComputeNodeInputNum();
-  if (!is_d) concat_num-=1;
+  if (!is_d) concat_num -= 1;
   // 把第1个输入的shape赋值给输出shape
   *out_shape = *fst_in_shape;
 
@@ -103,7 +103,10 @@ graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
   auto dim_index = num - 1;
   auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
   auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
-  GE_ASSERT_NOTNULL(concat_dim_value);
+  if (concat_dim_value == nullptr) {
+    GELOGW("get concat dim symbolic value failed");
+    return UNSUPPORTED;
+  }
   GE_ASSERT_EQ(static_cast<int32_t>(concat_dim_value->size()), 1);
   auto dt = context->GetInputDesc(dim_index)->GetDataType();
   int64_t concat_dim;

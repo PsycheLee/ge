@@ -70,10 +70,18 @@ graphStatus InferShape4Slice(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(in_shape);
   auto offsets_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(offsets_tensor);
-  GE_ASSERT_NOTNULL(offsets_tensor->GetSymbolicValue());
+  if (offsets_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("get offset tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
+
   auto size_tensor = context->GetInputSymbolTensor(2);
   GE_ASSERT_NOTNULL(size_tensor);
-  GE_ASSERT_NOTNULL(size_tensor->GetSymbolicValue());
+  if (size_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("get size tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
+
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   // 校验offsets、size的轴数应该与输入一致
