@@ -1,88 +1,86 @@
+
 #include "kernel_operator.h"
+
+template <typename T>
+inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint16_t src_m,
+                                 const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m, const uint16_t dst_k,
+                                 const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
+  uint16_t inner_offset = src_z == 0 ? 1 : src_z;
+  uint16_t dst_inner_offset = dst_k * inner_offset;
+  constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
+  constexpr uint32_t outer_dim_max_loop = MAX_REPEAT_NUM * one_blk_num;
+  const uint16_t src_inner_offset = src_k * inner_offset;
+  if (src_inner_offset >= outer_dim_max_loop) {
+    for (uint16_t i = 0; i < dst_m; i++) {
+      AscendC::DataCopy(dst[i * dst_inner_offset], src, dst_inner_offset);
+    }
+    AscendC::PipeBarrier<PIPE_V>();
+  } else {
+    AscendC::Duplicate(tmp_buf.ReinterpretCast<uint16_t>(), (uint16_t)0, ONE_BLK_SIZE / sizeof(uint16_t));
+    AscendC::PipeBarrier<PIPE_V>();
+    int32_t dtype_count = 1;
+    if constexpr (sizeof(T) == sizeof(float)) {
+      dtype_count = 2;
+    }
+    uint32_t loop_cnt = dst_m / 8;
+    uint32_t rpt = dst_inner_offset / one_blk_num;
+    AscendC::SetMaskNorm();
+    AscendC::SetVectorMask<uint16_t, MaskMode::NORMAL>(128);
+    uint8_t dst_blk_stride = dst_inner_offset * dtype_count / 16;
+    BinaryRepeatParams binary_params(dst_blk_stride, 0, 0, 1, 1, 0);
+    uint32_t dst_offset = 0;
+    for (uint32_t i = 0; i < loop_cnt; i++) {
+      AscendC::Or<uint16_t, false>(dst[dst_offset].template ReinterpretCast<uint16_t>(),
+        src.template ReinterpretCast<uint16_t>(), tmp_buf.template ReinterpretCast<uint16_t>(),
+        MASK_PLACEHOLDER, rpt, binary_params);
+        dst_offset += dst_inner_offset * 8;
+    }
+    uint32_t loop_tail = dst_m - loop_cnt * 8;
+    if (loop_tail > 0) {
+      AscendC::SetMaskNorm();
+      AscendC::SetVectorMask<uint16_t, MaskMode::NORMAL>(loop_tail * 16);
+      AscendC::Or<uint16_t, false>(
+        dst[dst_offset].template ReinterpretCast<uint16_t>(), src.template ReinterpretCast<uint16_t>(),
+        tmp_buf.template ReinterpretCast<uint16_t>(), MASK_PLACEHOLDER, rpt, binary_params);
+    }
+    AscendC::SetMaskNorm();
+    AscendC::ResetMask();
+  }
+}
 
 template <typename T>
 inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint16_t src_m,
                                  const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m, const uint16_t dst_k,
                                  const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
-  AscendC::TEventID event_id = GetTPipePtr()->AllocEventID<AscendC::HardEvent::MTE2_S>();
-  AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(event_id);
-  const uint16_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(T);
   uint16_t inner_offset = src_z == 0 ? 1 : src_z;
   uint16_t dst_inner_offset = dst_k * inner_offset;
   if (src_m == 1 && src_k == dst_k && src_z == dst_z) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
-    const T scalar = 0.0;
-    for (int i = 0; i < dst_m; i++) {
-      if (i == 0) {
-        AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-        GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-        pipe_barrier(PIPE_V);
-      }
-      AscendC::Adds(dst[i * dst_inner_offset], src[0], scalar, dst_inner_offset);
-      pipe_barrier(PIPE_V);
-    }
+    BroadcastFirstDim(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf);
   } else if (src_k == 1 && src_m == dst_m && src_z == dst_z) {
     if (src_z == 0) {  // (A,1) -> (A,B)
-      for (int i = 0; i < src_m; i++) {
-        if (i == 0) {
-          AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-          GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-          pipe_barrier(PIPE_V);
-        }
-        Duplicate(dst[i * dst_k], src.GetValue(i), dst_k);
-        pipe_barrier(PIPE_V);
-      }
+      const uint32_t dst_shape[2] { dst_m, dst_k };
+      const uint32_t src_shape[2] { src_m, src_k };
+      AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
     } else {  // (A,1,C) -> (A,B,C)
-      const T scalar = 0.0;
       for (int i = 0; i < src_m; i++) {
-        if (i == 0) {
-          AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-          GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-          pipe_barrier(PIPE_V);
-        }
-        for (int j = 0; j < dst_k; ++j) {
-          AscendC::Adds(dst[i * dst_inner_offset + inner_offset * j], src[i * inner_offset], scalar, inner_offset);
-          pipe_barrier(PIPE_V);
-        }
+        BroadcastFirstDim(dst[i * dst_inner_offset], src[i * src_z], src_k, src_z, 0,  dst_k, dst_z, 0, tmp_buf);
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
-    LocalTensor<T> dup_tmp = tmp_buf.template ReinterpretCast<T>();
-    AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-    GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-    pipe_barrier(PIPE_V);
-    const T scalarVlue = src.GetValue(0);
-    Duplicate(dup_tmp[0], scalarVlue, dst_k);
-    pipe_barrier(PIPE_V);
-    T scalar = 0.0;
-    for (int i = 0; i < dst_m; i++) {
-      AscendC::Adds(dst[i * dst_k], dup_tmp[0], scalar, dst_k);
-      pipe_barrier(PIPE_V);
-    }
-  } else if (src_k == 1 && src_m == 1 && src_z == dst_z) {
-    const T scalar = 0.0;
-    for (int i = 0; i < (dst_m * dst_k); i++) {
-      if (i == 0) {
-        AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-        GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-        pipe_barrier(PIPE_V);
-      }
-      AscendC::Adds(dst[i * inner_offset], src[0], scalar, inner_offset);
-      pipe_barrier(PIPE_V);
-    }
-  } else if (src_m == dst_m && src_k == 1 && src_z == 1) {
+    const uint32_t dst_shape[2] { dst_m, dst_k };
+    const uint32_t src_shape[2] { src_m, src_k };
+    AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
+  } else if (src_k == 1 && src_m == 1 && src_z == dst_z) { // (1, 1, C) -> (A, B, C)
+    const uint32_t dst_shape[2] { uint32_t(dst_m * dst_k), dst_z };
+    const uint32_t src_shape[2] { uint32_t(src_m * src_k), src_z };
+    AscendC::Broadcast<T, 2, 0>(dst, src, dst_shape, src_shape, tmp_buf);
+  } else if (src_m == dst_m && src_k == 1 && src_z == 1) { // (A, 1, 1) -> (A, B, C)
     uint16_t dst_offset = dst_k * dst_z;
     for (int i = 0; i < src_m; i++) {
-      AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-      GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-      pipe_barrier(PIPE_V);
       const T scalarVlue = src.GetValue(i);
-      Duplicate(dst[i * dst_offset], scalarVlue, dst_offset);
-      pipe_barrier(PIPE_V);
-      event_id = GetTPipePtr()->AllocEventID<AscendC::HardEvent::MTE2_S>();
-      AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(event_id);
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::Duplicate(dst[i * dst_offset], scalarVlue, dst_offset);
     }
-    AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-    GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
@@ -91,76 +89,108 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
 inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTensor<uint8_t> &src, const uint16_t src_m,
                                  const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m, const uint16_t dst_k,
                                  const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
-  AscendC::TEventID event_id = GetTPipePtr()->AllocEventID<AscendC::HardEvent::MTE2_S>();
-  AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(event_id);
-  const uint16_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(uint8_t);
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
-  uint16_t inner_offset = src_z == 0 ? 1 : src_z;
-  uint16_t dst_inner_offset = dst_k * inner_offset;
-  LocalTensor<half> dup_tmp = tmp_buf.template ReinterpretCast<half>();
+  constexpr uint32_t half_one_blk_size = 16;
+  LocalTensor<half> half_tmp_buf = tmp_buf.ReinterpretCast<half>();
+  const uint32_t one_loop_num = tmp_buf.GetSize();
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
-    const uint8_t scalar = 0.0;
-    for (int i = 0; i < dst_m; i++) {
-      if (i == 0) {
-        AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-        GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-        pipe_barrier(PIPE_V);
-      }
-      Cast(dup_tmp[0], src[0], RoundMode::CAST_NONE, dst_inner_offset);
-      pipe_barrier(PIPE_V);
-      Cast(dst[i * dst_inner_offset], dup_tmp[0], RoundMode::CAST_NONE, dst_inner_offset);
-      pipe_barrier(PIPE_V);
+    uint32_t inner_size = src_k * (src_z == 0 ? 1 : src_z);
+    uint32_t src_size = src_m * inner_size;
+    const uint32_t align_src_size = KernelUtils::SizeAlign(src_size, half_one_blk_size);
+    auto src_tmp_buf = half_tmp_buf;
+    const uint16_t outer_batch = (one_loop_num - align_src_size) / (2 * inner_size * sizeof(half));
+    uint16_t dst_loop_cnt = dst_m / outer_batch;
+    AscendC::SetMaskCount();
+    AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(src_size);
+    AscendC::Cast<half, uint8_t, false>(src_tmp_buf, src, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
+      1, {1, 1, DEFAULT_REPEAT_STRIDE, HALF_DEFAULT_REPEAT_STRIDE});
+    AscendC::SetMaskNorm();
+    AscendC::ResetMask();
+    const uint32_t offset = outer_batch * inner_size;
+    const uint32_t align_dst_size = KernelUtils::SizeAlign(offset, half_one_blk_size);
+    auto dst_tmp_buffer = half_tmp_buf[align_src_size];
+    auto inter_buf = dst_tmp_buffer[align_dst_size].template ReinterpretCast<uint8_t>();
+    uint32_t dst_offset = 0;
+    for (uint16_t idx = 0; idx < dst_loop_cnt; idx++) {
+      Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, outer_batch, src_k, dst_z, inter_buf);
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::SetMaskCount();
+      AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(offset);
+      AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
+        1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
+      AscendC::SetMaskNorm();
+      AscendC::ResetMask();
+      dst_offset += offset;
+    }
+    const uint16_t tail_outer_cnt = dst_m - dst_loop_cnt * outer_batch;
+    if (tail_outer_cnt > 0) {
+      Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, tail_outer_cnt, src_k, dst_z, inter_buf);
+      AscendC::PipeBarrier<PIPE_V>();
+      AscendC::SetMaskCount();
+      AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(tail_outer_cnt * inner_size);
+      AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
+        1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
+      AscendC::SetMaskNorm();
+      AscendC::ResetMask();
     }
   } else if (src_k == 1 && src_m == dst_m) {
-    if (src_z == 0) {  // (A,1) -> (A,B)
-      Cast(dup_tmp[0], src[0], RoundMode::CAST_NONE, src_m);
-      pipe_barrier(PIPE_V);
-      for (int i = 0; i < src_m; i++) {
-        if (i == 0) {
-          AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-          GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-          pipe_barrier(PIPE_V);
-        }
-        auto offset = KernelUtils::BlkAlign<half>(src_m);
-        Duplicate(dup_tmp[offset], dup_tmp.GetValue(i), dst_k);
-        pipe_barrier(PIPE_V);
-        Cast(dst[i * dst_k], dup_tmp[offset], RoundMode::CAST_NONE, dst_k);
-        pipe_barrier(PIPE_V);
+    if (src_z == 0) { 
+      auto src_tmp_buf = half_tmp_buf;
+      const uint32_t factor = src_m * (src_z == 0 ? 1 : src_z);
+      uint32_t src_size = src_k * factor;
+      const uint32_t align_src_size = KernelUtils::SizeAlign(src_size, half_one_blk_size);
+      const uint16_t inner_batch = (one_loop_num - align_src_size) / (2 * factor * sizeof(half));
+      uint16_t dst_loop_cnt = dst_k / inner_batch;
+      AscendC::SetMaskCount();
+      AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(src_size);
+      AscendC::Cast<half, uint8_t, false>(src_tmp_buf, src, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
+        1, {1, 1, DEFAULT_REPEAT_STRIDE, HALF_DEFAULT_REPEAT_STRIDE});
+      AscendC::SetMaskNorm();
+      AscendC::ResetMask();
+      const uint32_t offset = inner_batch * factor;
+      const uint32_t align_dst_size = KernelUtils::SizeAlign(offset, half_one_blk_size);
+      auto dst_tmp_buffer = half_tmp_buf[align_src_size];
+      auto inter_buf = dst_tmp_buffer[align_dst_size].template ReinterpretCast<uint8_t>();
+      uint32_t dst_offset = 0;
+      for (uint16_t idx = 0; idx < dst_loop_cnt; idx++) {
+        Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, dst_m, inner_batch, dst_z, inter_buf);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::SetMaskCount();
+        AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(offset);
+        AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
+          1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
+        AscendC::SetMaskNorm();
+        AscendC::ResetMask();
+        dst_offset += offset;
       }
-    } else {  // (A,1,C) -> (A,B,C)
+      const uint16_t tail_inner_cnt = dst_k - dst_loop_cnt * inner_batch;
+      if (tail_inner_cnt > 0) {
+        Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, dst_m, tail_inner_cnt, dst_z, inter_buf);
+        AscendC::PipeBarrier<PIPE_V>();
+        AscendC::SetMaskCount();
+        AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(tail_inner_cnt * factor);
+        AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
+          1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
+        AscendC::SetMaskNorm();
+        AscendC::ResetMask();
+      }
+    } else {
       const uint8_t scalar = 0.0;
+      const uint32_t dst_shape[2] { dst_k, dst_z };
+      const uint32_t src_shape[2] { src_k, src_z };
+      uint16_t inner_offset = src_z == 0 ? 1 : src_z;
+      uint16_t dst_inner_offset = dst_k * inner_offset;
       for (int i = 0; i < src_m; i++) {
-        if (i == 0) {
-          AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-          GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-          pipe_barrier(PIPE_V);
-        }
-        for (int j = 0; j < dst_k; ++j) {
-          Cast(dup_tmp[0], src[i * inner_offset], RoundMode::CAST_NONE, inner_offset);
-          pipe_barrier(PIPE_V);
-          Cast(dst[i * dst_inner_offset + inner_offset * j], dup_tmp[0], RoundMode::CAST_NONE, inner_offset);
-          pipe_barrier(PIPE_V);
-        }
+        AscendC::Broadcast<uint8_t, 2, 0>(dst[i * dst_inner_offset], src[i * inner_offset],
+          dst_shape, src_shape, tmp_buf);
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B) 
-    Cast(dup_tmp[0], src[0], RoundMode::CAST_NONE, 1);
-    pipe_barrier(PIPE_V);
-    Duplicate(dup_tmp[0], dup_tmp.GetValue(0), dst_k);
-    pipe_barrier(PIPE_V);
-
-    uint8_t scalar = 0.0;
-    for (int i = 0; i < dst_m; i++) {
-      if (i == 0) {
-        AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-        GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-        pipe_barrier(PIPE_V);
-      }
-      Cast(dst[i * dst_k], dup_tmp[0], RoundMode::CAST_NONE, dst_k);
-      pipe_barrier(PIPE_V);
-    }
+    const uint32_t dst_shape[2] { dst_m, dst_k };
+    const uint32_t src_shape[2] { src_m, src_k };
+    AscendC::Broadcast<uint8_t, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
@@ -169,66 +199,94 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
 inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTensor<int64_t> &src,
                                  const uint16_t src_m, const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m,
                                  const uint16_t dst_k, const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
-  AscendC::TEventID event_id = GetTPipePtr()->AllocEventID<AscendC::HardEvent::MTE2_S>();
-  AscendC::SetFlag<AscendC::HardEvent::MTE2_S>(event_id);
-  const uint16_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int64_t);
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
   LocalTensor<int32_t> dst_int32 = dst.ReinterpretCast<int32_t>();
   LocalTensor<int32_t> src_int32 = src.ReinterpretCast<int32_t>();
+  const uint16_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int32_t);
   uint16_t inner_offset = src_z == 0 ? 1 : src_z;
   uint16_t dst_inner_offset = dst_k * inner_offset;
   uint16_t kRatio = sizeof(int64_t) / sizeof(int32_t);
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
-    const int32_t scalar = 0.0;
-    for (int i = 0; i < dst_m; i++) {
-      if (i == 0) {
-        AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-        GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-        pipe_barrier(PIPE_V);
+    if (src_z == 0) {
+      const int32_t scalar = 0.0;
+      const uint32_t one_max_rpt_calc_m = MAX_REPEAT_NUM * k_repeat_size / dst_inner_offset;
+      const uint32_t max_cnt = one_max_rpt_calc_m * dst_inner_offset;
+      const uint16_t rpt_loop_num = dst_m / one_max_rpt_calc_m;
+      uint32_t dst_offset = 0;
+      uint16_t dst_rpt_stride = (dst_inner_offset * sizeof(int64_t)) / ONE_BLK_SIZE;
+      if (dst_rpt_stride < 256) {
+        AscendC::SetMaskCount();
+        AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
+        for (int32_t idx = 0; idx < rpt_loop_num; idx++) {
+          AscendC::Adds<int32_t, false>(dst_int32[dst_offset],
+            src_int32, scalar, MASK_PLACEHOLDER, MAX_REPEAT_NUM, {1, 1, (uint8_t)dst_rpt_stride, 0});
+          dst_offset += max_cnt;
+        }
+        uint32_t tail_cnt = dst_m - rpt_loop_num * one_max_rpt_calc_m;
+        AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(tail_cnt * dst_inner_offset * kRatio);
+        if (tail_cnt != 0) {
+          uint32_t tail_rpt = (tail_cnt * dst_inner_offset * sizeof(int64_t) + ONE_REPEAT_BYTE_SIZE - 1) /
+            ONE_REPEAT_BYTE_SIZE;
+          AscendC::Adds<int32_t, false>(dst_int32[dst_offset],
+            src_int32, scalar, MASK_PLACEHOLDER, tail_rpt, {1, 1, (uint8_t)dst_rpt_stride, 0});
+        }
+        AscendC::SetMaskNorm();
+        AscendC::ResetMask();
+      } else {
+        for (int i = 0; i < dst_m; i++) {
+          AscendC::Adds(dst_int32[i * dst_inner_offset * kRatio], src_int32, scalar, dst_inner_offset * kRatio);
+        }
       }
-      AscendC::Adds(dst_int32[i * dst_inner_offset * kRatio], src_int32[0], scalar, dst_inner_offset * kRatio);
-      pipe_barrier(PIPE_V);
+    } else {
+      for (int i = 0; i < dst_m; i++) {
+        DataCopy(dst_int32[i * dst_inner_offset * kRatio], src_int32, dst_inner_offset * kRatio);
+      }
     }
   } else if (src_k == 1 && src_m == dst_m) {
     if (src_z == 0) {  // (A,1) -> (A,B)
       for (int i = 0; i < src_m; i++) {
-        if (i == 0) {
-          AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-          GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-          pipe_barrier(PIPE_V);
-        }
         Duplicate(dst[i * dst_k], src.GetValue(i), dst_k, tmp_buf);
-        pipe_barrier(PIPE_V);
       }
     } else {  // (A,1,C) -> (A,B,C)
       const int32_t scalar = 0.0;
       for (int i = 0; i < src_m; i++) {
-        if (i == 0) {
-          AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-          GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-          pipe_barrier(PIPE_V);
-        }
-        for (int j = 0; j < dst_k; ++j) {
-          AscendC::Adds(dst_int32[(i * dst_inner_offset + inner_offset * j) * kRatio],
-                        src_int32[i * inner_offset * kRatio], scalar, inner_offset * kRatio);
-          pipe_barrier(PIPE_V);
+        const int32_t scalar = 0.0;
+        uint16_t dst_rpt_stride = (dst_z * sizeof(int64_t)) / ONE_BLK_SIZE;
+        if (dst_rpt_stride >= 256) {
+          for (int j = 0; j < dst_k; ++j) {
+            AscendC::Adds(dst_int32[(i * dst_inner_offset + inner_offset * j) * kRatio],
+              src_int32[i * inner_offset * kRatio], scalar, inner_offset * kRatio);
+          }
+        } else {
+          const uint32_t one_max_rpt_calc_k = MAX_REPEAT_NUM * k_repeat_size / dst_z;
+          const uint32_t max_cnt = dst_z * one_max_rpt_calc_k;
+          const uint16_t rpt_loop_num = dst_k / one_max_rpt_calc_k;
+          uint32_t dst_offset = i * dst_inner_offset * kRatio;
+          AscendC::SetMaskCount();
+          AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
+          for (int32_t idx = 0; idx < rpt_loop_num; idx++) {
+            AscendC::Adds<int32_t, false>(dst_int32[dst_offset], src_int32[i * inner_offset * kRatio], scalar,
+              MASK_PLACEHOLDER, MAX_REPEAT_NUM, {1, 1, (uint8_t)dst_rpt_stride, 0});
+            dst_offset += max_cnt;
+          }
+          uint32_t tail_cnt = dst_k - rpt_loop_num * one_max_rpt_calc_k;
+          AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(tail_cnt * dst_z * kRatio);
+          if (tail_cnt != 0) {
+            uint32_t tail_rpt = (tail_cnt * dst_z  * sizeof(int64_t) + ONE_REPEAT_BYTE_SIZE - 1) / ONE_REPEAT_BYTE_SIZE;
+            AscendC::Adds<int32_t, false>(dst_int32[dst_offset], src_int32[i * inner_offset * kRatio],
+              scalar, MASK_PLACEHOLDER, tail_rpt, {1, 1, (uint8_t)dst_rpt_stride, 0});
+          }
+          AscendC::SetMaskNorm();
+          AscendC::ResetMask();
         }
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
-    AscendC::WaitFlag<AscendC::HardEvent::MTE2_S>(event_id);
-    GetTPipePtr()->ReleaseEventID<AscendC::HardEvent::MTE2_S>(event_id);
-    pipe_barrier(PIPE_V);
     const int64_t scalarVlue = src.GetValue(0);
-    Duplicate(dst[0], scalarVlue, dst_k, tmp_buf);
-    pipe_barrier(PIPE_V);
-    int32_t scalar = 0.0;
-    for (int i = 0; i < dst_m; i++) {
-      AscendC::Adds(dst_int32[i * dst_k * kRatio], dst_int32[0], scalar, dst_k * kRatio);
-      pipe_barrier(PIPE_V);
-    }
+    AscendC::PipeBarrier<PIPE_V>();
+    Duplicate(dst[0], scalarVlue, dst_m * dst_k, tmp_buf);
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
