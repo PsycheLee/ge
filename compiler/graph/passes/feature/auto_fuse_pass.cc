@@ -37,6 +37,7 @@
        op_desc->SetOpKernelLibName(kEngineNameAiCore);
        // AscBacendOp复用Tbe流程，设置ImplyType为TVM
        AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, static_cast<int32_t>(domi::ImplyType::TVM));
+       (void)ge::AttrUtils::SetStr(op_desc, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
      }
    }
    return SUCCESS;
