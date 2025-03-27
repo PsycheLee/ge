@@ -108,6 +108,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Sigmoid::Type, {&CompleteElewiseApiInfo}},     {Concat::Type, {&CompleteConcatApiInfo}},
 
     {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
+    {ClipByValue::Type, {&CompleteElewiseApiInfo}},       {Pow::Type, {&CompleteElewiseApiInfo}},
 };
 
 Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {
