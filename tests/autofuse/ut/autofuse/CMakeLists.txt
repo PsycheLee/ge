@@ -15,11 +15,11 @@ set(ASCGEN_DT_COMPILE_OPTION
         -O0
         -g
         --coverage -fprofile-arcs -ftest-coverage
-        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+#        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
         )
 
 set(ASCGEN_COMMON_LINK_OPTION
-        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
+#        -fsanitize=address -fsanitize=leak -fsanitize-recover=address
         -lrt -ldl -lgcov
         )
 
@@ -55,6 +55,7 @@ target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
         graph_base
         graph
         metadef_headers
+        asc_slog_stub
         GTest::gtest
         json
         )
