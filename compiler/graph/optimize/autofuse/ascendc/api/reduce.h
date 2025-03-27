@@ -59,3 +59,20 @@ inline __aicore__ void ReduceLast(const LocalTensor<T> &dst, const LocalTensor<T
       ASSERT(false && "Reduce k size not support.");
     }
 }
+
+__aicore__ inline int64_t GetCacheID(const int64_t idx) {
+  return bcnt1(idx ^ (idx + 1)) - 1;
+}
+
+template <typename T, 
+          void (*operatorFunc)(const LocalTensor<T> &, const LocalTensor<T> &, const LocalTensor<T> &, const int32_t &)>
+__aicore__ inline void CacheUpdate(const LocalTensor<T> &dst, const LocalTensor<T> &src, int64_t index, int64_t dim_a) {
+  int64_t align_num = ONE_BLK_SIZE / sizeof(T);
+  int64_t dim_a_align = (dim_a + align_num - 1) / align_num * align_num;
+  int64_t cache_id = GetCacheID(index);
+  int64_t cache_offset = cache_id * dim_a_align;
+  for (uint64_t i = 0; i < cache_id; i++) {
+    operatorFunc(src, dst[i * dim_a_align], src, dim_a);
+  }
+  DataCopy(dst[cache_offset], src, dim_a_align);
+}

@@ -14,7 +14,8 @@ add_library(test_ascendc OBJECT
     ./test_duplicate.cpp
     ./test_isnan.cpp
     ./test_sign.cpp
-    ./test_reduce.cpp)
+    ./test_reduce.cpp
+    ./test_reduce_init.cpp)
 target_link_libraries(test_ascendc
     ascendc_api_extend
     tikicpulib_ascend910B1
