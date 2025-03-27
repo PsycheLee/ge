@@ -833,7 +833,7 @@ TEST_F(InputsConverterUt, ConvertRefDataInSubGraphOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 13);
 
 
   // 校验global data中有refdata的地址

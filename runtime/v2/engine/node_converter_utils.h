@@ -16,6 +16,7 @@
 #include "graph/ge_tensor.h"
 #include "exe_graph/lowering/value_holder.h"
 #include "exe_graph/lowering/lowering_global_data.h"
+#include "graph/compute_graph.h"
 
 namespace gert {
 enum class TaskDefType{
@@ -75,6 +76,8 @@ std::vector<bg::ValueHolderPtr> CreateInputOutputShapes(bool is_input, bool is_o
 std::vector<bg::ValueHolderPtr> CalcInputOutputTensorSize(bool is_input, bool is_orishape,
                                                           const ge::NodePtr &node,
                                                           const std::vector<bg::ValueHolderPtr> &shapes);
+std::vector<bg::ValueHolderPtr> GetOrCreateInputFeeds(LoweringGlobalData *global_data,
+    const ge::ComputeGraphPtr &graph);
 bool IsDataDumpOpen();
 bool IsExceptionDumpOpen();
 bool EnableHostCache();

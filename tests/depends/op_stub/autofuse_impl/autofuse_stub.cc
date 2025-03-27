@@ -53,12 +53,18 @@ uint32_t TilingFunc(TilingSymbolEvalContext *context) {
 size_t GetTilingDataSize() { return 128; }
 
 graphStatus InferShape(GetInputFromGraphDataContext *context) {
-  auto s0 = context->GetDimValueFromGraphInputData(0, 1);
-  auto s1 = context->GetDimValueFromGraphInputData(1, 1);
+  auto s0 = context->GetDimValueFromGraphInputData(0, 0);
+  auto s1 = context->GetDimValueFromGraphInputData(0, 1);
+  auto s2 = context->GetDimValueFromGraphInputData(1, 0);
+  auto s3 = context->GetDimValueFromGraphInputData(1, 1);
+  auto s4 = context->GetDimValueFromGraphInputData(2, 0);
+  auto s5 = context->GetDimValueFromGraphInputData(2, 1);
+  auto s6 = context->GetDimValueFromGraphInputData(3, 0);
+  auto s7 = context->GetDimValueFromGraphInputData(3, 1);
 
   context->GetOutputShape(0)->SetDimNum(0);
-  context->GetOutputShape(0)->AppendDim(s0 + s1);
-  context->GetOutputShape(0)->AppendDim(s0 * s1);
-  context->GetOutputShape(0)->AppendDim(s0 - s1);
+  context->GetOutputShape(0)->AppendDim(s4 + s7);
+  context->GetOutputShape(0)->AppendDim(s5 * s6);
+  context->GetOutputShape(0)->AppendDim(s0 + s2);
   return GRAPH_SUCCESS;
 }
