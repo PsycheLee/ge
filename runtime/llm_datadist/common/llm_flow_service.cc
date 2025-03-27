@@ -694,20 +694,20 @@ ge::Status LlmFlowService::PullCache(int64_t cache_id,
   return ge::SUCCESS;
 }
 
-ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfer_config,
+ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfer_cache_config,
                                          const llm::TransferBlockConfig &transfer_block_config) const {
   uint64_t tensor_size = sizeof(TransferKvReqInfo) + transfer_block_config.src_blocks.size() * sizeof(uint64_t) +
                          transfer_block_config.dst_blocks.size() * sizeof(uint64_t);
   std::vector<uint8_t> tensor_data(tensor_size);
   TransferKvReqInfo *req_info = ge::PtrToPtr<uint8_t, TransferKvReqInfo>(tensor_data.data());
-  req_info->cache_id = transfer_config.src_cache_id;
-  req_info->src_batch_index = transfer_config.batch_index;
-  req_info->src_layer_index = transfer_config.layer_index;
-  req_info->dst_cluster_id = transfer_config.cluster_id;
+  req_info->cache_id = transfer_cache_config.src_cache_id;
+  req_info->src_batch_index = transfer_cache_config.batch_index;
+  req_info->src_layer_index = transfer_cache_config.layer_index;
+  req_info->dst_cluster_id = transfer_cache_config.cluster_id;
   req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
   // already valid dst_addrs size before.
-  req_info->dst_key_addr = transfer_config.dst_addrs[0U];
-  req_info->dst_value_addr = transfer_config.dst_addrs[1U];
+  req_info->dst_key_addr = transfer_cache_config.dst_addrs[0U];
+  req_info->dst_value_addr = transfer_cache_config.dst_addrs[1U];
   req_info->block_len = transfer_block_config.dst_blocks.empty() ? 0U : transfer_block_config.block_mem_size;
   req_info->block_count = static_cast<uint32_t>(transfer_block_config.dst_blocks.size());
   req_info->prompt_block_count = static_cast<uint32_t>(transfer_block_config.src_blocks.size());
@@ -732,7 +732,7 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   GELOGI(
       "[LlmPerf] [Transfer] ended, cache_id = %ld, layer_index = %lu, cluster_id = %lu,"
       "feed_elapsed_us = %ld, total_elapsed_us = %ld.",
-      transfer_config.src_cache_id, transfer_config.layer_index, transfer_config.cluster_id,
+      transfer_cache_config.src_cache_id, transfer_cache_config.layer_index, transfer_cache_config.cluster_id,
       std::chrono::duration_cast<std::chrono::microseconds>(feed_end - tp_start).count(),
       std::chrono::duration_cast<std::chrono::microseconds>(tp_end - tp_start).count());
   return ge::SUCCESS;
@@ -865,7 +865,7 @@ ge::Status LlmFlowService::GetCacheTensors(int64_t cache_id,
   return ge::SUCCESS;
 }
 
-ge::Status LlmFlowService::CheckLinkStatus(uint64_t remote_cluster_id) {
+ge::Status LlmFlowService::CheckLinkStatus(uint64_t remote_cluster_id) const {
   uint64_t tensor_size = sizeof(CheckLinkReqInfo);
   std::vector<uint8_t> tensor_data(tensor_size);
   CheckLinkReqInfo *req_info = ge::PtrToPtr<uint8_t, CheckLinkReqInfo>(tensor_data.data());

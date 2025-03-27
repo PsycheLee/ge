@@ -36,7 +36,7 @@ class CacheManager {
                       Cache &cache);
   ge::Status Deallocate(int64_t cache_id);
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
-  ge::Status RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefixconst,
+  ge::Status RemoveCacheKey(const DataCacheKey &data_cache_key, bool is_prefix,
                             const std::unordered_set<uint64_t> &tensor_indices={});
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);
   void SetNpuMemPool(LlmMemPool *llm_mem_pool);

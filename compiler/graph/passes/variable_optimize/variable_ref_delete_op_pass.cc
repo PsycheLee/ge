@@ -81,6 +81,7 @@ Status VariableRefDeleteOpPass::DealVariableRef(ge::ComputeGraphPtr &graph, ge::
         (void) AttrUtils::GetInt(netoutput_node->GetOpDesc()->MutableInputDesc(i), ATTR_NAME_PARENT_NODE_INDEX, idx);
         if (idx == index) {
           // get previous node out_anchor of netoutput
+          GE_ASSERT_NOTNULL(netoutput_node->GetInDataAnchor(i));
           const auto out_anchor = netoutput_node->GetInDataAnchor(i)->GetPeerOutAnchor();
           GE_CHECK_NOTNULL(out_anchor);
           GE_CHECK_NOTNULL(out_anchor->GetOwnerNode()->GetOpDesc());
