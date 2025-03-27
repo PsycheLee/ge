@@ -107,7 +107,6 @@ class Tensor : public Variable {
 
   ascir::MergeScopeId merge_scope;
   bool is_constant{false};
-  bool has_block_merged{false};
 
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& name = "");
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& name = "");
@@ -200,17 +199,12 @@ class Tiler : public Code {
   std::map<ascir::AxisId, codegen::Axis> axis;
   std::vector<std::pair<ge::Expression, ge::Expression>> sizes;
   mutable std::vector<std::pair<ge::Expression, ge::Expression>> actual_sizes;
-  mutable std::map<ascir::Axis::Type, std::vector<ascir::AxisId>> merged_axis_ids;
-  mutable std::set<ascir::AxisId> candidate_axis;
 
   explicit Tiler(const std::string &tiling_data_type = "TilingData", const std::string &tiling_data_name = "t");
 
   // parse
   void AddSizeVar(ascir::SizeVar size);
   Status AddAxis(const ascir::Axis &axis);
-  void GetOriginalMergedAxis(const ascir::Axis &current_axis, std::vector<ascir::AxisId> &results);
-  void AddMergedOriginAxis();
-  void CollectCandidateAxis(const ascir::Axis &current_axis);
   const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
   void AddAxisSplitBAttr();
 
@@ -255,7 +249,6 @@ class TPipe : public Variable {
   map<ascir::MergeScopeId, MergeScope> merge_scopes;
   map<ascir::QueId, TQue> ques;
   map<ascir::BufId, TBuf> bufs;
-  bool has_block_merged{false};
   std::set<ascir::QueId> load_store_qids;
 
   TPipe(const std::string &name, const Tiler &tiler);
@@ -280,7 +273,6 @@ class TPipe : public Variable {
   Status LocalTQueAlloc(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
-  void CheckNonContinousMerge(const ascir::TensorId tid);
 };
 
 struct ApiCall;
@@ -345,10 +337,6 @@ struct Loop {
  private:
   void GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
   Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
-  void GenerateBlockGetAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
-                                   std::stringstream &ss) const;
-  void GenerateBlockUpdateAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
-                                      std::stringstream &ss) const;
   void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss) const;
 };
 
@@ -381,9 +369,6 @@ class KernelUtils {
   static Status BlkNum(ge::DataType dtype, std::string &result);
   static Status BlkAlign(ge::DataType dtype, std::string &result);
   static std::string SizeAlign();
-  static std::string GetAxesIndices();
-  static std::string UpdateAxesIndices();
-  static std::string GetGmOffset();
 };
 
 class Kernel {

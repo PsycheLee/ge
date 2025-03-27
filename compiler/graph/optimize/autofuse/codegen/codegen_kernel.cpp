@@ -381,43 +381,6 @@ Status codegen::Tiler::AddAxis(const ascir::Axis &axis) {
   return ge::SUCCESS;
 }
 
-void codegen::Tiler::GetOriginalMergedAxis(const ascir::Axis &current_axis, std::vector<ascir::AxisId> &results) {
-  if (current_axis.type == ascir::Axis::Type::kAxisTypeOriginal || 
-      current_axis.type == ascir::Axis::Type::kAxisTypeTileOuter) {
-    results.emplace_back(current_axis.id);
-    return;
-  }
-  for (auto id : current_axis.from) {
-    GetOriginalMergedAxis(GetAxis(id), results);
-  }
-}
-
-void codegen::Tiler::AddMergedOriginAxis() {
-  for (auto current_axis_id : candidate_axis) {
-    auto axis = GetAxis(current_axis_id);
-    auto from_axis = GetAxis(axis.from[0]);
-    if (axis.type == ascir::Axis::Type::kAxisTypeBlockInner && 
-        from_axis.type != ascir::Axis::Type::kAxisTypeMerged) {
-      continue;
-    }
-    GetOriginalMergedAxis(axis, merged_axis_ids[axis.type]);
-  }
-}
-
-void codegen::Tiler::CollectCandidateAxis(const ascir::Axis &current_axis) {
-  if (current_axis.type != ascir::Axis::Type::kAxisTypeBlockInner && 
-       current_axis.type != ascir::Axis::Type::kAxisTypeMerged) {
-    return;
-  }
-  candidate_axis.insert(current_axis.id);
-  if (current_axis.type == ascir::Axis::Type::kAxisTypeBlockInner) {
-    if (current_axis.from.size() != 1) {
-      return;
-    }
-    candidate_axis.erase(current_axis.from[0]);
-  }
-}
-
 bool GetSplitBAttr(const Tiler *tiler, const Axis &axis)
 {
   if (axis.type == ascir::Axis::Type::kAxisTypeTileInner || axis.type == ascir::Axis::Type::kAxisTypeTileOuter) {
@@ -723,18 +686,6 @@ Status KernelUtils::BlkAlign(ge::DataType dtype, std::string &result) {
 
 std::string KernelUtils::SizeAlign() {
   return "KernelUtils::SizeAlign";
-}
-
-std::string KernelUtils::GetAxesIndices() {
-  return "KernelUtils::GetAxesIndices";
-}
-
-std::string KernelUtils::UpdateAxesIndices() {
-  return "KernelUtils::UpdateAxesIndices";
-}
-
-std::string KernelUtils::GetGmOffset() {
-  return "KernelUtils::GetGmOffset";
 }
 
 bool IsNonContinuousMerge(const std::vector<ascir::AxisId> &merged_axis, const Tensor& tensor) {
@@ -1227,16 +1178,6 @@ std::string TPipe::SyncMte3ToMte2(const Tensor in_tensor) const {
       << sync_name << ".WaitFlag(" << event_name << ");" << std::endl
       << "tpipe.ReleaseEventID<HardEvent::MTE3_MTE2>(" << event_name << ");" << std::endl;
   return ss.str();
-}
-
-void TPipe::CheckNonContinousMerge(const ascir::TensorId tid) {
-  auto tensor = this->tensors.find(tid);
-  if (tensor == this->tensors.end()) {
-    return;
-  }
-  tensor->second.has_block_merged = 
-      IsNonContinuousMerge(tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner], tensor->second);
-  has_block_merged = tensor->second.has_block_merged ? true : has_block_merged;
 }
 
 Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
@@ -2813,10 +2754,8 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
     ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id);
     this->GenerateBody(tiler, tpipe, current_axis, ss);
   } else {
-    GenerateBlockGetAxesIndices(tiler, tpipe, axis, ss);
     ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
        << "{" << std::endl;
-    GenerateBlockUpdateAxesIndices(tiler, tpipe, axis, ss);
     ss << tiler.CalcFromAxis(axis.id);
     GenerateEnCacheCondition(tiler, tpipe, axis, ss);
     this->GenerateBody(tiler, tpipe, current_axis, ss);
@@ -2859,45 +2798,6 @@ void Loop::GenerateEnCacheCondition(
     block_in_size.Str().get() << " + " << axis << ") % "<< tile_out_axis.loop_size << " < 1);" << std::endl;
     break;
   }
-}
-
-
-void Loop::GenerateBlockGetAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
-                                       std::stringstream &ss) const {
-  if (axis.type != ascir::Axis::Type::kAxisTypeBlockInner) {
-    return;
-  }
-  if (!tpipe.has_block_merged) {
-    return;
-  }
-  auto from = tiler.GetAxis(axis.from[0]);
-  auto block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
-  ss << "int64_t output_dims[" << std::to_string(block_merged_axis.size()) << "] = {";
-  for (uint64_t i = 0; i < block_merged_axis.size(); i++) {
-    ss << tiler.GetAxis(block_merged_axis[i]).loop_size;
-    if (i != block_merged_axis.size() - 1) {
-      ss << ", ";
-    }
-  }
-  ss << "};" << std::endl;
-  ss << "int64_t axes_indices[" << std::to_string(block_merged_axis.size()) << "] = {0};" << std::endl;
-  ss << KernelUtils::GetAxesIndices() << "(axes_indices, " << tiler.block_dim.name << " * " << axis.axis_size 
-     << ", output_dims, " << from.loop_size << ");" << std::endl;
-}
-
-void Loop::GenerateBlockUpdateAxesIndices(const Tiler &tiler, const TPipe &tpipe, const Axis &axis,
-                                          std::stringstream &ss) const {
-  if (axis.type != ascir::Axis::Type::kAxisTypeBlockInner) {
-    return;
-  }
-  if (!tpipe.has_block_merged) {
-    return;
-  }
-  auto from = tiler.GetAxis(axis.from[0]);
-  auto block_merged_axis = tiler.merged_axis_ids[ascir::Axis::Type::kAxisTypeBlockInner];
-  ss << "if(" << axis.Str() <<" != 0) {" << std::endl;
-  ss << KernelUtils::UpdateAxesIndices() << "(axes_indices, output_dims);" << std::endl;
-  ss << "}" << std::endl;
 }
 
 std::string Loop::Generate(const Tiler& tiler, const TPipe& tpipe) const {
@@ -3072,9 +2972,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   for (auto axis : graph.GetAllAxis()) {
     GE_CHK_STATUS_RET(kernel.tiler.AddAxis(*axis),
       "Codegen add axis failed");
-	  kernel.tiler.CollectCandidateAxis(*axis);
   }
-  kernel.tiler.AddMergedOriginAxis();
   kernel.tiler.AddAxisSplitBAttr();
 
   for (auto size : graph.GetAllSizeVar()) {
