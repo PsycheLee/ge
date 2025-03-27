@@ -595,6 +595,8 @@ TEST_F(AICoreLoweringST, TestOptAndDynamic) {
 
 TEST_F(AICoreLoweringST, TestAutofuseNode) {
   //dlog_setlevel(-1, 0, 1);
+  GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevelInfo();
   // 1、构图
   auto graph = ShareGraph::AutoFuseNodeGraph();
   graph->TopologicalSorting();
@@ -642,6 +644,8 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
   EXPECT_EQ(outputs.GetTensorList()[0]->GetShape().GetStorageShape(), expect_out_shape);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbolic infer: symbol is from graph input"), -1);
+  stub.GetSlogStub().Clear();
 }
 // todo test launch with flag
 }  // namespace gert
