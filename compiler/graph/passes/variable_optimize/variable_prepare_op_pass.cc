@@ -12,6 +12,7 @@
 #include <memory>
 #include <string>
 #include "common/plugin/ge_util.h"
+#include "common/checker.h"
 #include "external/graph/graph.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/omg_util.h"
@@ -323,6 +324,7 @@ Status VariablePrepareOpPass::InsertIdentityNode(const NodePtr &src_node, const 
   auto identity_op_desc = op_desc_builder.AddInput("x", data_desc)
       .AddOutput("y", data_desc)
       .Build();
+  GE_ASSERT_NOTNULL(identity_op_desc);
   auto graph = src_node->GetOwnerComputeGraph();
   GE_CHECK_NOTNULL(graph);
   identity_node = graph->InsertNode(src_node, identity_op_desc);

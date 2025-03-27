@@ -1420,6 +1420,7 @@ NodePtr MultiBatchClonePass::CreateDataNode(const ComputeGraphPtr &graph, const 
     return nullptr;
   }
   NodePtr data_node = graph->AddNode(op_desc);
+  GE_ASSERT_NOTNULL(data_node);
   GELOGD("Success create %s node.", data_node->GetName().c_str());
   return data_node;
 }
@@ -1464,6 +1465,7 @@ Status MultiBatchClonePass::AddBatchSubgraph(const ComputeGraphPtr &graph,
     GE_CHECK_NOTNULL(node_op_desc);
     const std::string new_name = node->GetName() + suffix;
     if (node->GetType() == VARIABLE) {
+      GE_ASSERT_NOTNULL(VarManager::Instance(session_id_));
       VarManager::Instance(session_id_)->SetBatchVariablesKeyName(new_name, node->GetName());
     }
     node_op_desc->SetName(new_name);
@@ -1612,7 +1614,9 @@ Status MultiBatchClonePass::UpdateOutputTensor(uint32_t parent_index, uint32_t u
   for (const auto &item : all_branch_output_) {
     const auto &node = item.second;
     const auto &new_anchor = node->GetInDataAnchor(update_index);
+    GE_ASSERT_NOTNULL(new_anchor);
     const auto &old_anchor = node->GetInDataAnchor(parent_index);
+    GE_ASSERT_NOTNULL(old_anchor);
     const auto &out_anchor = old_anchor->GetPeerOutAnchor();
     const auto &out_node = out_anchor->GetOwnerNode();
 
@@ -1635,6 +1639,7 @@ Status MultiBatchClonePass::UpdateOutputTensor(uint32_t parent_index, uint32_t u
 
   const auto &new_anchor = case_node_->GetOutDataAnchor(update_index);
   const auto &old_anchor = case_node_->GetOutDataAnchor(parent_index);
+  GE_ASSERT_NOTNULL(old_anchor);
   for (const auto &in_anchor : old_anchor->GetPeerInDataAnchors()) {
     const auto &in_node = in_anchor->GetOwnerNode();
     GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(old_anchor, in_anchor),

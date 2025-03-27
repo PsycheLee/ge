@@ -111,6 +111,7 @@ Status SubexpressionMigrationPass::AddNewIdentityN(NodePtr &old_node,
       .AddDynamicInput("x", input_anchor_index.size())
       .AddDynamicOutput("y", input_anchor_index.size())
       .Build();
+  GE_ASSERT_NOTNULL(identityn_op_desc);
   for (size_t i = 0UL; i < input_anchor_index.size(); i++) {
     auto input_desc = old_op_desc->GetInputDesc(input_anchor_index[i]);
     auto output_desc = old_op_desc->GetOutputDesc(input_anchor_index[i]);
@@ -279,6 +280,7 @@ bool SubexpressionMigrationPass::GetAssociatedNodes(const NodePtr &node, std::ma
   uint32_t out_index = 0;
   for (uint32_t i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
     const auto &in_anchor = node->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_anchor);
     const auto &out_anchor = in_anchor->GetPeerOutAnchor();
     if (out_anchor == nullptr) {
         inputs[i] = kInvalidParent;
@@ -527,6 +529,7 @@ Status SubexpressionMigrationPass::DetachParallelNode(
 
     const auto &data_node = it_data->second;
     const auto &out_anchor = detach->GetOutDataAnchor(i);
+    GE_ASSERT_NOTNULL(out_anchor);
 
     const auto &out_desc = detach->GetOpDesc()->GetOutputDesc(i);
     const auto &data_desc = data_node->GetOpDesc();
@@ -580,6 +583,7 @@ Status SubexpressionMigrationPass::AttachParallelNode(const ComputeGraphPtr &gra
     const auto &in_anchor = func_node->GetInDataAnchor(it_idx->second);
     GE_CHECK_NOTNULL(in_anchor);
     const auto &out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(out_anchor);
     GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(out_anchor, attach->GetInDataAnchor(i)),
                             "[Add][Edge] between %s and %s failed",
                             out_anchor->GetOwnerNode()->GetName().c_str(), attach->GetName().c_str());

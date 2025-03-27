@@ -211,7 +211,7 @@ HcclResult HcclAdapter::HcclBatchGet(HcclComm comm,
                                      uint32_t remote_rank,
                                      HcclOneSideOpDesc *desc,
                                      uint32_t desc_num,
-                                     rtStream_t stream) {
+                                     rtStream_t stream) const {
   auto ret = hccl_batch_get_func_(comm, remote_rank, desc, desc_num, stream);
   return ret;
 }

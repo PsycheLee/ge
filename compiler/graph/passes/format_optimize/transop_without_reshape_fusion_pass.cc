@@ -183,7 +183,9 @@ graphStatus TransOpWithoutReshapeFusionPass::GetSubGraphNodesInfo() {
         break;
       }
       if ((in_node->GetType() == TRANSPOSE) || (in_node->GetType() == TRANSPOSED)) {
+        GE_ASSERT_NOTNULL(in_node->GetOpDesc()->GetInputDescPtr(0));
         auto input_format = in_node->GetOpDesc()->GetInputDescPtr(0)->GetFormat();
+        GE_ASSERT_NOTNULL(in_node->GetOpDesc()->GetOutputDescPtr(0));
         auto output_format = in_node->GetOpDesc()->GetOutputDescPtr(0)->GetFormat();
         bool is_unknown = false;
         // No need to fusion when input and output format is same or is unknown shape
