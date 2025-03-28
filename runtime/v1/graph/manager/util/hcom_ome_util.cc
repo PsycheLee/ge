@@ -203,6 +203,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
              (op_desc->GetType() == HCOMCOLLREMOTELOOKUPUNIQUEDANDPAIRED) ||
              (op_desc->GetType() == HCOMREMOTELOOKUP)) {
     const int32_t kHcomKeyIndex = (op_desc->GetType() == HCOMREMOTELOOKUP) ? 0 : 1;
+    GE_CHECK_NOTNULL(op_desc->GetInputDescPtr(kHcomKeyIndex));
     const int64_t shape_size = op_desc->GetInputDescPtr(kHcomKeyIndex)->GetShape().IsScalar() ? 1 :
                                op_desc->GetInputDescPtr(kHcomKeyIndex)->GetShape().GetShapeSize();
     count = shape_size;
