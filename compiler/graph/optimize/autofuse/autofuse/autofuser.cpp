@@ -31,6 +31,10 @@ REG_OP(AscGraph)
     .OP_END_FACTORY_REG(AscGraph);
 
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
+  ge::PatternFusion patter_fusion;
+  GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
+  GE_DUMP(graph, "Autufuser_AfterPatternFusion");
+  
   ge::AscIrLowerer lowerer;
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
   GE_DUMP(graph, "Autofuser_AfterLowering");

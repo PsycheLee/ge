@@ -16,6 +16,7 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
+#include "pattern_fusion/pattern_fusion.h"
 
 namespace ge {
 class Autofuser {
