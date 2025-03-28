@@ -28,6 +28,11 @@ graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
       GELOGW("Get input symbolic value failed, node %s", context->GetNodeName());
       return UNSUPPORTED;
     }
+    if (!input_symbols_value.empty() && input_symbols_value[0].size() != symbolicValue->size()) {
+      GELOGW("Get input symbolic value failed, node %s, size not match %u vs %u", context->GetNodeName(),
+             input_symbols_value[0].size(), symbolicValue->size());
+      return UNSUPPORTED;
+    }
     input_symbols_value.emplace_back(*symbolicValue);
   }
   return SUCCESS;
@@ -57,10 +62,13 @@ graphStatus PackInputSymbolsValue(const std::vector<std::vector<Expression>> &in
   }
   GE_ASSERT_TRUE(block_size > 0);
   int64_t block_num = input_symbols_value[0].size() / block_size;
+  GELOGD("block_size=%u, block_num=%u", block_size, block_num);
   for (int64_t cur_index = 0UL; cur_index < block_num; cur_index++) {
     for (size_t i = 0UL; i < input_symbols_value.size(); i++) {
       auto start_iter = input_symbols_value[i].begin() + cur_index * block_size;
       auto end_iter = input_symbols_value[i].begin() + (cur_index + 1) * block_size;
+      GELOGD("cur_index=%d, i=%u, vec_size=%u, start_iter=%u, end_iter=%u", cur_index, i, input_symbols_value[i].size(),
+             cur_index * block_size, (cur_index + 1) * block_size);
       output_symbols_value.insert(output_symbols_value.end(), start_iter, end_iter);
     }
   }

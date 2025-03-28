@@ -1065,6 +1065,34 @@ TEST_F(SymbolicShapeComputeUT, test_pack_with_const) {
   EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_symbolic_value);
 }
 
+TEST_F(SymbolicShapeComputeUT, test_pack_with_const_abormal_input) {
+  std::vector<EsbTensor *> const_nodes;
+  std::vector<int32_t> const_data0 = {1, 2, 3, 4, 5, 6};
+  std::vector<int64_t> const_dim0 = {2, 3};
+  const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data0.data(), const_dim0.data(), const_dim0.size()));
+  std::vector<int32_t> const_data1 = {7, 8, 9, 10, 11, 12};
+  std::vector<int64_t> const_dim1 = {2, 3};
+  const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data1.data(), const_dim1.data(), const_dim1.size()));
+  std::vector<int32_t> const_data2 = {13, 14, 15, 16, 17, 18, 19, 20};
+  std::vector<int64_t> const_dim2 = {2, 4};
+  const_nodes.emplace_back(EsCreateConstInt32(graph_, const_data2.data(), const_dim2.data(), const_dim2.size()));
+  auto pack = EsPack(const_nodes.data(), 3, 2, 3);
+  ASSERT_EQ(EsSetGraphOutput(pack, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto pack_node = cg->FindFirstNodeMatchType(PACK);
+  ASSERT_NE(pack_node, nullptr);
+  auto op_desc = pack_node->GetOpDesc();
+  op_desc->MutableInputDesc(0)->SetShape(GeShape({2, 3}));
+  op_desc->MutableInputDesc(1)->SetShape(GeShape({2, 3}));
+  op_desc->MutableInputDesc(2)->SetShape(GeShape({2, 4}));
+
+  SymbolicShapeInference ssi;
+  ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
+}
+
 TEST_F(SymbolicShapeComputeUT, test_pack_without_symbolic_value) {
   std::vector<EsbTensor *> const_nodes;
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
