@@ -47,7 +47,10 @@ graphStatus InferShape4GatherV2(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(indies_shape);
   auto axes_tensor = context->GetInputSymbolTensor(axes_idx);
   GE_ASSERT_NOTNULL(axes_tensor);
-  GE_ASSERT_NOTNULL(axes_tensor->GetSymbolicValue());
+  if (axes_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("get axes tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
   auto axes_size = static_cast<int32_t>(axes_tensor->GetSymbolicValue()->size());
   GE_ASSERT_EQ(axes_size, 1);
   int64_t axis = 0;

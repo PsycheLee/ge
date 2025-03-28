@@ -537,6 +537,7 @@ Status SubexpressionMigrationPass::DetachParallelNode(
     (void)data_desc->UpdateInputDesc(kDataOutIndex, out_desc);    // Set Data Input to new connect Node.
     (void)data_desc->UpdateOutputDesc(kDataOutIndex, out_desc);   // Set Data Output to new connect Node.
 
+    GE_CHECK_NOTNULL(out_anchor);
     for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
       GE_CHK_GRAPH_STATUS_RET(GraphUtils::RemoveEdge(out_anchor, in_anchor),
                               "[Remove][Edge] between %s and %s failed",

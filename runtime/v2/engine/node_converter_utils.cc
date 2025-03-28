@@ -61,6 +61,21 @@ bg::ValueHolderPtr NodeConverterUtils::CreateOutputShape(const ge::ConstGeTensor
   return bg::ValueHolder::CreateConst(&shape, sizeof(shape));
 }
 
+std::vector<bg::ValueHolderPtr> GetOrCreateInputFeeds(
+    LoweringGlobalData *global_data, const ge::ComputeGraphPtr &graph) {
+  GE_ASSERT_NOTNULL(graph);
+  int32_t data_num = static_cast<int32_t>(graph->GetInputNodes().size());
+  GE_ASSERT_NOTNULL(global_data);
+  const std::string feed_tensors_key = graph->GetName() + "_input_feed_tensors";
+  return global_data->GetOrCreateUniqueValueHolder(feed_tensors_key,
+      [&data_num] ()->std::vector<bg::ValueHolderPtr> {
+        std::vector<bg::ValueHolderPtr> feed_tensors;
+        for (int32_t i = 0; i < data_num; i++) {
+          feed_tensors.emplace_back(bg::ValueHolder::CreateFeed(i));
+        }
+        return feed_tensors;});
+}
+
 Shape NodeConverterUtils::GetShapeFromGeShape(const ge::GeShape &ge_shape) {
   Shape shape;
   if (ge_shape.IsUnknownDimNum()) {

@@ -595,6 +595,8 @@ TEST_F(AICoreLoweringST, TestOptAndDynamic) {
 
 TEST_F(AICoreLoweringST, TestAutofuseNode) {
   //dlog_setlevel(-1, 0, 1);
+  GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevelInfo();
   // 1、构图
   auto graph = ShareGraph::AutoFuseNodeGraph();
   graph->TopologicalSorting();
@@ -605,9 +607,13 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
   std::string cmake_binary_dir = CMAKE_BINARY_DIR;
   std::string autofuse_stub_so_path = cmake_binary_dir + "/tests/depends/op_stub/libautofuse_stub.so";
   (void)ge::AttrUtils::SetStr(fused_graph_node->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
+  auto fused_graph_node1 = graph->FindNode("fused_graph1");
+  (void)ge::AttrUtils::SetStr(fused_graph_node1->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
   // 3、设置lowringfunc
   auto op_desc = fused_graph_node->GetOpDesc();
   (void)ge::AttrUtils::SetStr(op_desc, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
+  auto op_desc1 = fused_graph_node1->GetOpDesc();
+  (void)ge::AttrUtils::SetStr(op_desc1, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
   // 3、图执行器
   ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
   model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
@@ -623,8 +629,8 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
   auto ess = StartExecutorStatistician(model_executor);
 
   EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
-  FakeTensors inputs = FakeTensors({2,3}, 2);
-  FakeTensors outputs = FakeTensors({3,4}, 1);
+  FakeTensors inputs = FakeTensors({2, 3}, 4);
+  FakeTensors outputs = FakeTensors({3, 4}, 2);
   // 4、图执行
   rtStream_t stream;
   ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
@@ -636,12 +642,23 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
             ge::GRAPH_SUCCESS);
   ess->PrintExecutionSummary();
 
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelWithHandle"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "LaunchKernelWithHandle"), 2);
 
-  Shape expect_out_shape{6, 9, 0};
-  EXPECT_EQ(outputs.GetTensorList()[0]->GetShape().GetStorageShape(), expect_out_shape);
+  Shape expect_out_shape{5, 6, 4};
+  auto output_shape0 = outputs.GetTensorList()[0]->GetShape().GetStorageShape();
+  ASSERT_EQ(output_shape0.GetDimNum(), expect_out_shape.GetDimNum());
+  for (size_t i = 0UL; i < output_shape0.GetDimNum(); i++) {
+    EXPECT_EQ(output_shape0.GetDim(i), expect_out_shape.GetDim(i));
+  }
+  auto output_shape1 = outputs.GetTensorList()[1]->GetShape().GetStorageShape();
+  ASSERT_EQ(output_shape1.GetDimNum(), expect_out_shape.GetDimNum());
+  for (size_t i = 0UL; i < output_shape1.GetDimNum(); i++) {
+    EXPECT_EQ(output_shape1.GetDim(i), expect_out_shape.GetDim(i));
+  }
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbolic infer: symbol is from graph input"), -1);
+  stub.GetSlogStub().Clear();
 }
 // todo test launch with flag
 }  // namespace gert

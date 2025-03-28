@@ -50,22 +50,6 @@ bg::ValueHolderPtr DlsymFunctionFromHandles(const ge::NodePtr &node,
   return global_data->GetOrCreateUniqueValueHolder(BuildDlsymFuncName(function_name, node), builder);
 }
 
-std::vector<bg::ValueHolderPtr> GetInputDataShape(const LoweringGlobalData *global_data) {
-  std::vector<bg::ValueHolderPtr> input_data_shape_holders;
-  size_t index = 0UL;
-  // 按照索引获取输入的shape
-  while (true) {
-    const std::string input_shape_name = "data_input_shape_" + std::to_string(index);
-    const auto data_shape_holder = global_data->GetUniqueValueHolder(input_shape_name);
-    if (data_shape_holder == nullptr) {
-      break;
-    }
-    input_data_shape_holders.emplace_back(data_shape_holder);
-    index++;
-  }
-  return input_data_shape_holders;
-}
-
 bg::ValueHolderPtr DlopenSoHandles(const std::string &so_path,
     const std::string &value_holder_name, LoweringGlobalData *global_data) {
   auto builder = [&so_path]() -> bg::ValueHolderPtr {
@@ -162,7 +146,7 @@ LowerResult LoweringAutofuseNode(const ge::NodePtr &node, const LowerInput &lowe
   }
   LOWER_REQUIRE_GRAPH_SUCCESS(BuildAutoFuseProcHandle(node, global_data));
   // infershape
-  const auto input_data_shape_handlers = GetInputDataShape(global_data);
+  const auto input_data_shape_handlers = GetOrCreateInputFeeds(global_data, node->GetOwnerComputeGraph());
   auto output_shapes = bg::InferStorageShape(node, input_data_shape_handlers, *global_data);
   auto output_sizes = bg::CalcTensorSize(node, output_shapes);
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, output_sizes,

@@ -65,7 +65,10 @@ graphStatus InferShape4Transpose(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(in_shape);
   auto perm_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(perm_tensor);
-  GE_ASSERT_NOTNULL(perm_tensor->GetSymbolicValue());
+  if (perm_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("get perm tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   auto perm_tensor_exprs = *perm_tensor->GetSymbolicValue();

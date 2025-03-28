@@ -21,10 +21,9 @@
 #include "exe_graph/runtime/gert_tensor_data.h"
 
 namespace gert {
-class GetInputFromGraphDataContext;
-
 namespace kernel {
 namespace {
+const std::unordered_set<std::string> kAutofuseNodeSet = {"AscBackend", "FusedAscBackend"};
 void ShapeToStringStream(std::stringstream &ss, const Shape &shape) {
   ss << "[";
   for (size_t j = 0U; j < shape.GetDimNum(); ++j) {
@@ -42,6 +41,15 @@ void PrintFormatDtypeShape(std::stringstream &ss, ge::Format format, ge::DataTyp
   ss << ge::TypeUtils::DataTypeToSerialString(type) << " ";
   ShapeToStringStream(ss, shape);
   ss << "]";
+}
+
+bool IsSymbolNode(const KernelContext *context) {
+  auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
+  auto compute_node_info = extend_context->GetComputeNodeInfo();
+  GE_ASSERT_NOTNULL(compute_node_info);
+  auto node_type = compute_node_info->GetNodeType();
+  GE_ASSERT_NOTNULL(node_type);
+  return (kAutofuseNodeSet.count(node_type) > 0);
 }
 } // namespace
 
@@ -158,8 +166,10 @@ KernelRegistry::KernelFunc GetOpInferShapeFun(const KernelContext *const context
 }
 
 std::vector<std::string> InferShapeKernelTrace(const KernelContext *context) {
+  auto input_shape_info =
+      IsSymbolNode(context) ? "Symbolic infer: symbol is from graph input" : PrintInputShapeInfo(context, 0U);
   return {PrintNodeType(context),
-          PrintInputShapeInfo(context, 0U),
+          input_shape_info,
           PrintOutputShapeInfo(context)};
 }
 

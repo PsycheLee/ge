@@ -104,6 +104,9 @@ EsbGraph *EsGetOwnerGraph(EsbTensor *tensor) {
 EsbTensor *EsCreateConstInt64(EsbGraph *graph, const int64_t *value, const int64_t *dims, int64_t dim_num) {
   return EsCreateConst<int64_t, ge::DT_INT64>(graph, value, dims, dim_num);
 }
+EsbTensor *EsCreateConstUInt64(EsbGraph *graph, const uint64_t *value, const int64_t *dims, int64_t dim_num) {
+  return EsCreateConst<uint64_t, ge::DT_UINT64>(graph, value, dims, dim_num);
+}
 EsbTensor *EsCreateVectorInt64(EsbGraph *graph, const int64_t *value, int64_t dim) {
   return EsCreateConstInt64(graph, value, &dim, 1);
 }
@@ -112,6 +115,9 @@ EsbTensor *EsCreateScalarInt64(EsbGraph *graph, int64_t value) {
 }
 EsbTensor *EsCreateConstInt32(EsbGraph *graph, const int32_t *value, const int64_t *dims, int64_t dim_num) {
   return EsCreateConst<int32_t, ge::DT_INT32>(graph, value, dims, dim_num);
+}
+EsbTensor *EsCreateConstUInt32(EsbGraph *graph, const uint32_t *value, const int64_t *dims, int64_t dim_num) {
+  return EsCreateConst<uint32_t, ge::DT_UINT32>(graph, value, dims, dim_num);
 }
 EsbTensor *EsCreateScalarInt32(EsbGraph *graph, int32_t value) {
   return EsCreateConstInt32(graph, &value, nullptr, 0);

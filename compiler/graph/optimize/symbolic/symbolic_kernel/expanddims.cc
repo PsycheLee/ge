@@ -52,7 +52,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
 
   auto input_symbol_value = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
   if (input_symbol_value == nullptr || input_symbol_value->empty()) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
 
@@ -60,7 +60,7 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
   int64_t axis_value;
   auto axis_symbols = context->GetInputSymbolTensor(kAxisInputIndex)->GetSymbolicValue();
   if (axis_symbols == nullptr || axis_symbols->empty() || !axis_symbols->begin()->GetConstValue(axis_value)) {
-    GELOGI("get Axis input symbolic value failed");
+    GELOGW("get Axis input symbolic value failed");
     return UNSUPPORTED;
   }
   GE_ASSERT_EQ(axis_symbols->size(), static_cast<size_t>(1));

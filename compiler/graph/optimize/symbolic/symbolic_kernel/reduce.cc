@@ -95,7 +95,7 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   // 获取输入shape
   std::vector<int64_t> input_x_dims = context->GetConstInputDims(kXInputIndex);
   if (input_x_dims.empty()) {
-    GELOGI("get const input dim failed");
+    GELOGW("get const input dim failed");
     return UNSUPPORTED;
   }
   // 获取轴属性
@@ -110,7 +110,7 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   // 获取输入的值
   auto input_x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
   if (input_x_symbols == nullptr || input_x_symbols->empty()) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
   // 获取axis

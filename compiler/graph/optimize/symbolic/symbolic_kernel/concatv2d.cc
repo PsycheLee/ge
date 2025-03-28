@@ -44,7 +44,7 @@ graphStatus GetInputsValueAndShape(gert::InferSymbolComputeContext *context, con
     std::vector<int64_t> input_dims;
     auto input_sym_values = context->GetInputSymbolTensor(i)->GetSymbolicValue();
     if (input_sym_values == nullptr || input_sym_values->empty()) {
-      GELOGI("get input symbolic value failed");
+      GELOGW("get input symbolic value failed");
       return UNSUPPORTED;
     }
     input_dims = context->GetConstInputDims(i);
