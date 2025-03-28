@@ -363,6 +363,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyRelu) {
   TestForElementWise("leakyRelu", "LeakyRelu");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRsqrtGrad) {
+  TestForElementWise("rsqrtgrad", "RsqrtGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMuls) {
+  TestForElementWise("muls", "Muls");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTanh) {
   TestForElementWise("tanh", "Tanh");
 }
@@ -468,6 +476,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDivNoNan) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyReluGrad) {
   TestForBroadCast("leakyReluGrad", "LeakyReluGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReluGrad) {
+  TestForBroadCast("relugrad", "ReluGrad");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
