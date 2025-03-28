@@ -179,7 +179,7 @@ ModelInfo CreateModelInfo(const uint32_t m_align, const ge::ExprType expr_type)
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
-  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(10);
+  model_info.hardware_cons[HardwareDef::UB] = expr_m * CreateExpr(10);
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
   
   Expr mac = ((expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256)));

@@ -29,19 +29,18 @@ cycle_ref = {
 
 def GetCase(info):
     res = dict()
-    pattern_getcase = r"\[([^\n]*?)\]\[INFO\]\[PROF\]Start GetTiling\.(.*?)\[([^\n]*?)\](\[INFO\]\[PROF\]End GetTiling\.|\[ERROR\])"
+    pattern_getcase = r"\[INFO\][^\n]*\[([^\n\[\]]*?)\]\[PROF\]Start GetTiling\.(.*?)(\[INFO\][^\n]*\[([^\n\[\]]*?)\]\[PROF\]End GetTiling\.|\[ERROR\])"
     matches = re.findall(pattern_getcase, info, re.DOTALL)
     for match in matches:
-        if (match[0] == match[2]):
-            op_name = match[0]
-            if op_name not in res:
-                res[op_name] = []
-            res[op_name].append(match[1])
+        op_name = match[0]
+        if op_name not in res:
+            res[op_name] = []
+        res[op_name].append(match[1])
     return res
 
 def GetSchedGroup(op_name, infos):
     res = dict()
-    pattern_getgraph = r"\[{}\]\[INFO\]\[PROF\]Start tiling for sched group (.*?)\.(.*?)\[{}\]\[INFO\]\[PROF\]End tiling for sched group\.".format(op_name, op_name)
+    pattern_getgraph = r"\[INFO\][^\n]*\[{}\]\[PROF\]Start tiling for sched group (.*?)\.(.*?)\[INFO\][^\n]*\[{}\]\[PROF\]End tiling for sched group\.".format(op_name, op_name)
     matches = re.findall(pattern_getgraph, infos, re.DOTALL)
     if len(matches) > 0:
         for match in matches:
@@ -52,7 +51,7 @@ def GetSchedGroup(op_name, infos):
 
 def GetSchedResult(op_name, infos):
     res = dict()
-    pattern_getcase = r"\[{}\]\[DEBUG\]\[PROF\]Among all schedule results, (.*?) is the best choice\.".format(op_name)
+    pattern_getcase = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Among all schedule results, (.*?) is the best choice\.".format(op_name)
     match = re.findall(pattern_getcase, infos, re.DOTALL)
     if len(match) > 0:
         return match[0][0]
@@ -66,9 +65,9 @@ def IsSchedResult(sched_group, sched_result):
 
 def GetGraph(op_name, infos):
     res = dict()
-    pattern_getgraph = r"\[{}\]\[DEBUG\]\[PROF\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[{}\]\[DEBUG\]\[PROF\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
+    pattern_getgraph = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
     matches = re.findall(pattern_getgraph, infos, re.DOTALL)
-    res_getgraph = r"\[{}\]\[INFO\]\[PROF\]Among the templates, tiling case (\d*?) is the best choice\.".format(op_name)
+    res_getgraph = r"\[INFO\][^\n]*\[{}\]\[PROF\]Among the templates, tiling case (\d*?) is the best choice\.".format(op_name)
     result = re.findall(res_getgraph, infos, re.DOTALL)
     for match in matches:
         if (match[0] == match[2]):
@@ -78,14 +77,14 @@ def GetGraph(op_name, infos):
     return res
 
 def PassValidCheck(op_name, infos):
-    pattern_keylog = r"\[{}]\[DEBUG\]Execute DoTiling\.".format(op_name)
+    pattern_keylog = r"\[DEBUG\][^\n]*\[{}\]Execute DoTiling\.".format(op_name)
     if re.search(pattern_keylog, infos):
         return True
     else:
         return False
 
 def CheckContext(op_name, infos):
-    pattern_keylog = r"\[{}]\[INFO\]Start context tiling\.".format(op_name)
+    pattern_keylog = r"\[INFO\][^\n]*\[{}\]Start context tiling\.".format(op_name)
     if re.search(pattern_keylog, infos):
         return True
     else:
@@ -93,7 +92,7 @@ def CheckContext(op_name, infos):
 
 def GetInputVars(op_name, tiling_key, infos):
     input_vars = dict()
-    pattern_getinput = r"\[{}\]\[DEBUG\]Start setting axis size for {}\.(.*?)\[{}\]\[DEBUG\]End setting axis size for {}\.".format(op_name, tiling_key, op_name, tiling_key)
+    pattern_getinput = r"\[DEBUG\][^\n]*\[{}\]Start setting axis size for {}\.(.*?)\[DEBUG\][^\n]*\[{}\]End setting axis size for {}\.".format(op_name, tiling_key, op_name, tiling_key)
     matches = re.findall(pattern_getinput, infos, re.DOTALL)
     initiate_info = matches[0]
     pattern_getvar = r"Initiate (.*?) to (\d*?)\."
@@ -115,13 +114,13 @@ def FindSolution(info):
         return False
 
 def ObtainErrorLog(op_name, info):
-    pattern_keylog = r"\[{}\]\[WARNING\](.*?)\n".format(op_name)
+    pattern_keylog = r"\[WARNING\][^\n]*\[{}\](.*?)\n".format(op_name)
     matches = re.findall(pattern_keylog, info)
     return matches[0]
 
 def GetHardwareInfo(op_name, info):
     params = dict()
-    pattern_getstatus = r"\[{}\]\[DEBUG\]\[PROF\]Set hardware params. (.*?)\n".format(op_name)
+    pattern_getstatus = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Set hardware params. (.*?)\n".format(op_name)
     pattern_getparams = r"(.*?) = (\d*?)\."
     matches = re.findall(pattern_getstatus, info)
     if len(matches) > 0:
@@ -137,10 +136,10 @@ def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res, df):
     real_cost = dict()
     occupy = dict()
     cycle_map = dict()
-    pattern_getsolution = r"\[{}\]\[DEBUG\]\[PROF\]Filling tilingdata for case{}\.\n(.*?)\[{}\]\[DEBUG\]\[PROF\]Objective value for case{} is (\d*?\.*?\d*?)\.\n".format(op_name, tiling_key, op_name, tiling_key)
-    pattern_getstatus = r"\[{}\]\[DEBUG\]\[PROF\](.*?) = (\d*?\.*?\d*?)\n".format(op_name)
-    pattern_split = r"\[{}\]\[DEBUG\]\[PROF\]Simulate the cost\.\n".format(op_name)
-    pattern_expr = r"\[{}\]\[DEBUG\]\[PROF\]The expression of (.*?) is (.*?)\n".format(op_name)
+    pattern_getsolution = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Filling tilingdata for case{}\.\n(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]Objective value for case{} is (\d*?\.*?\d*?)\.\n".format(op_name, tiling_key, op_name, tiling_key)
+    pattern_getstatus = r"\[DEBUG\][^\n]*\[{}\]\[PROF\](.*?) = (\d*?\.*?\d*?)\n".format(op_name)
+    pattern_split = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Simulate the cost\.\n".format(op_name)
+    pattern_expr = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]The expression of (.*?) is (.*?)\n".format(op_name)
     matches = re.findall(pattern_getsolution, tiling_info, re.DOTALL)[0]
     split_strs = re.split(pattern_split, matches[0], re.DOTALL)
     status = re.findall(pattern_getstatus, split_strs[0])
@@ -158,7 +157,7 @@ def SolutionAnalysis(op_name, tiling_key, tiling_info, tiling_res, df):
     exprs = re.findall(pattern_expr, split_strs[1])
     for item in exprs:
         sim_expr[item[0]] = item[1]
-    pattern_res = r"\[{}\]\[DEBUG\]\[PROF\]The output of the solver for tilingCaseId case{} is:\n(.*?)\[{}\]\[DEBUG\]\[PROF\]The solver executed successfully\.".format(op_name, tiling_key, op_name)
+    pattern_res = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]The output of the solver for tilingCaseId case{} is:\n(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]The solver executed successfully\.".format(op_name, tiling_key, op_name)
     res_info = re.findall(pattern_res, tiling_info, re.DOTALL)[0]
     val_res = re.findall(pattern_getstatus, res_info)
     for item in val_res:
@@ -299,7 +298,7 @@ def GetDataFrame(folder_path):
     return None
 
 def OutputRes(op_ret, has_summary, output_path):
-    header = ["op_name", "sched group", "tilingCaseId", "tilingData"]
+    header = ["op_name", "sched group", "tilingCaseId", "tilingData", "block_dim"]
     for pipetype in sim_map.keys():
         header += ["sim_" + pipetype, pipetype + "_expr"]
         if has_summary:
@@ -321,6 +320,10 @@ def OutputRes(op_ret, has_summary, output_path):
                             tiling_info += ","
                         tiling_info += "{} = {}".format(key, value)
                     col_info.append(tiling_info)
+                    if ("block_dim" in tiling_res["occupy"]):
+                        col_info.append(tiling_res["occupy"]["block_dim"])
+                    else:
+                        col_info.append(0)
                     if has_summary:
                         for value in tiling_res["real_cost"].values():
                             test_num = len(value)
@@ -345,7 +348,7 @@ def OutputRes(op_ret, has_summary, output_path):
                                 col_info += [0, 0]
                         data.append(col_info)
                     break
-    with open(output_path, mode = "w") as f:
+    with open(output_path, mode = "w", newline = '') as f:
         writer = csv.writer(f)
         writer.writerows(data)
 

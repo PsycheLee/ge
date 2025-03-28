@@ -21,7 +21,7 @@ void OP_LOGD(const std::string &op_name, const std::string &log, ...) {
   }
   if (g_log_level != nullptr) {
     if (std::atoi(g_log_level) <= 0) {
-      std::string slog = "[" + op_name + "][DEBUG]" + log + "\n";
+      std::string slog = "[DEBUG][" + op_name + "]" + log + "\n";
       va_list args;
       va_start(args, log);
       vprintf(slog.c_str(), args);
@@ -37,7 +37,7 @@ void OP_LOGI(const std::string &op_name, const std::string &log, ...) {
   }
   if (g_log_level != nullptr) {
     if (std::atoi(g_log_level) <= 1) {
-      std::string slog = "[" + op_name + "][INFO]" + log + "\n";
+      std::string slog = "[INFO][" + op_name + "]" + log + "\n";
       va_list args;
       va_start(args, log);
       vprintf(slog.c_str(), args);
@@ -53,7 +53,7 @@ void OP_LOGW(const std::string &op_name, const std::string &log, ...) {
   }
   if (g_log_level != nullptr) {
     if (std::atoi(g_log_level) <= 2) {
-      std::string slog = "[" + op_name + "][WARNING]" + log + "\n";
+      std::string slog = "[WARNING][" + op_name + "]" + log + "\n";
       va_list args;
       va_start(args, log);
       vprintf(slog.c_str(), args);
@@ -69,7 +69,7 @@ void OP_LOGE(const std::string &op_name, const std::string &log, ...) {
   }
   if (g_log_level != nullptr) {
     if (std::atoi(g_log_level) <= 3) {
-      std::string slog = "[" + op_name + "][ERROR]" + log + "\n";
+      std::string slog = "[ERROR][" + op_name + "]" + log + "\n";
       va_list args;
       va_start(args, log);
       vprintf(slog.c_str(), args);
@@ -84,7 +84,7 @@ void OP_EVENT(const std::string &op_name, const std::string &log, ...) {
   }
   if (g_event_enable != nullptr) {
     if (std::atoi(g_event_enable) == 1) {
-      std::string slog = "[" + op_name + "][EVENT]" + log + "\n";
+      std::string slog = "[EVENT][" + op_name + "]" + log + "\n";
       va_list args;
       va_start(args, log);
       vprintf(slog.c_str(), args);

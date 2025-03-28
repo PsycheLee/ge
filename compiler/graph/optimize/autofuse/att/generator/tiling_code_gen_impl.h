@@ -65,6 +65,8 @@ class TilingCodeGenImpl {
   Status GenCheckIsCapable(const ModelInfo &model_info);
   // 生成硬件信息的日志语句
   Status GenHardwareSummary(const ModelInfo &model_info);
+  // 生成硬件信息的判断语句
+  Status GenHardwareJudge(const ModelInfo &model_info);
   // 生成输入信息的日志语句
   Status GenInputSummary(const ModelInfo &model_info);
   // 生成目标函数

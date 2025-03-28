@@ -442,7 +442,7 @@ ModelInfo CreateCeilingModel()
 
   Expr core_num = ge::sym::Ceiling((expr_s1 * ge::sym::Ceiling(expr_s2 / expr_s2t)) / expr_s1s2Tb);
   std::map<HardwareDef, Expr> hardware_cons;
-  model_info.hardware_cons[HardwareDef::UB] = CreateExpr(10);
+  model_info.hardware_cons[HardwareDef::UB] = expr_s1 * CreateExpr(10);
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
 
   model_info.output_size = 1;

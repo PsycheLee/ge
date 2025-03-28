@@ -347,12 +347,12 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
         output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
         output.attr.mem.position = ge::Position::kPositionVecIn;
+        output.attr.opt.reuse_id = ge::ID_NONE;
         output.attr.buf.id = ge::ID_NONE;
         //        output.attr.que.id = queID++;
         output.attr.que.depth = 1;
         output.attr.que.buf_num = 1;
         output.attr.opt.ref_tensor = ge::ID_NONE;
-        output.attr.opt.merge_scope = ge::ID_NONE;
       }
     } else if (node->GetType() == "TbufData") {
       for (auto output : node->outputs()) {
@@ -360,12 +360,12 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output.attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
         output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
         output.attr.mem.position = ge::Position::kPositionVecIn;
+        output.attr.opt.reuse_id = ge::ID_NONE;
         output.attr.buf.id = bufID++;  // tbuf使能，tqueue不使能
         output.attr.que.id = ge::ID_NONE;
         output.attr.que.depth = ge::ID_NONE;
         output.attr.que.buf_num = ge::ID_NONE;
         output.attr.opt.ref_tensor = ge::ID_NONE;
-        output.attr.opt.merge_scope = ge::ID_NONE;
       }
     } else {  // 当前比较粗暴，其他的非图输出节点统一刷一下
       if (node->GetType() == "Output") {
@@ -376,12 +376,12 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
         output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
         output.attr.mem.position = ge::Position::kPositionVecOut;
+        output.attr.opt.reuse_id = ge::ID_NONE;
         output.attr.buf.id = ge::ID_NONE;
         //        output.attr.que.id = queID++;
         output.attr.que.depth = 1;
         output.attr.que.buf_num = 1;
         output.attr.opt.ref_tensor = ge::ID_NONE;
-        output.attr.opt.merge_scope = ge::ID_NONE;
       }
     }
   }

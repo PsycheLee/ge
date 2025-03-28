@@ -97,8 +97,8 @@ Nodes:
       .hardware = GM
       .position = GM
       .buf_ids = {}
-    .y.opt:
       .reuse_id = 0
+    .y.opt:
       .ref_tensor = 0
       .merge_scope = 0
 )";
@@ -140,8 +140,8 @@ Nodes:
       .hardware = GM
       .position = GM
       .buf_ids = {}
-    .y.opt:
       .reuse_id = 0
+    .y.opt:
       .ref_tensor = 0
       .merge_scope = 0
 )";

@@ -69,8 +69,8 @@ TEST_F(TestAttLog, test_att_logd)
   auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
-  EXPECT_TRUE(CheckOutput("\\[OpTest\\]\\[DEBUG\\]Start initializing the input."));
-  EXPECT_TRUE(CheckOutput("\\[OpTest\\]\\[DEBUG\\]\\[PROF\\]The solver executed successfully."));
+  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest\\]Start initializing the input."));
+  EXPECT_TRUE(CheckOutput("\\[DEBUG\\]\\[OpTest\\]\\[PROF\\]The solver executed successfully."));
 }
 
 TEST_F(TestAttLog, test_att_logi)
@@ -78,7 +78,7 @@ TEST_F(TestAttLog, test_att_logi)
   auto ret = std::system("./tiling_func_log_main 1024 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
-  EXPECT_TRUE(CheckOutput("\\[OpTest\\]\\[INFO\\]The user didn't specify tilingCaseId, iterate all templates."));
+  EXPECT_TRUE(CheckOutput("\\[INFO\\]\\[OpTest\\]The user didn't specify tilingCaseId, iterate all templates."));
 }
 
 TEST_F(TestAttLog, test_att_logw)
@@ -86,7 +86,7 @@ TEST_F(TestAttLog, test_att_logw)
   auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
-  EXPECT_TRUE(CheckOutput("\\[OpTest\\]\\[WARNING\\]The solver executed failed."));
+  EXPECT_TRUE(CheckOutput("\\[WARNING\\]\\[OpTest\\]The solver executed failed."));
 }
 
 TEST_F(TestAttLog, test_att_loge)
@@ -94,5 +94,5 @@ TEST_F(TestAttLog, test_att_loge)
   auto ret = std::system("./tiling_func_log_main 8192 2048 -1 > ./info.log");
   EXPECT_EQ(ret, 0);
 
-  EXPECT_TRUE(CheckOutput("\\[OpTest\\]\\[ERROR\\]Failed to execute tiling func."));
+  EXPECT_TRUE(CheckOutput("\\[ERROR\\]\\[OpTest\\]Failed to execute tiling func."));
 }

@@ -287,7 +287,7 @@ Status AscendGraphParser::ConstructGlobalContainer(const ge::AscTensorAttr &asci
     std::string name = "GlobalContainer-GM";
     auto container_ptr = ge::MakeShared<GlobalCache>(name);
     GE_ASSERT_NOTNULL(container_ptr, "Create global cache failed.");
-    container_ptr->container_id = ascir_tensor_info.opt.merge_scope;
+    container_ptr->container_id = ascir_tensor_info.opt.reuse_id;
     container_ptr->buf_location.emplace_back(location);
     global_containers_[location] = container_ptr;
   }
@@ -327,8 +327,8 @@ Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tens
     }
   }
 
-  if ((container != nullptr) && (ascir_tensor_info.opt.merge_scope != ge::kIdNone)) {
-    combined_tensors_[container][ascir_tensor_info.opt.merge_scope].emplace_back(tensor);
+  if ((container != nullptr) && (ascir_tensor_info.opt.reuse_id != ge::kIdNone)) {
+    combined_tensors_[container][ascir_tensor_info.opt.reuse_id].emplace_back(tensor);
   }
   if (container == nullptr) {
     GELOGW("Tensor [%s] container not get.", tensor->name.c_str());
