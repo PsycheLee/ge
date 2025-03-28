@@ -36,12 +36,6 @@ const std::string AICPU_ATTR_NAME_UNKNOWN_SHAPE_TYPE = "_aicpu_unknown_shape_typ
 const std::string AICPU_NODE_NAME_NETOUTPUT = "NetOutput";
 const std::string AICPU_NODE_NAME_DATA = "Data";
 std::mutex g_cust_mutex;
-const string kPlaceHolderOpType = "PlaceHolder";
-const string kEndOpType = "End";
-const string kMemoryCopy = "MemcpyAsync";
-const string kHostAicpuExecPlacement = "HostAicpu";
-const string kDeviceAicpuExecPlacement = "DeviceAicpu";
-const uint8_t kImplementOnDevice = 2;
 const std::string kOpsParallel = "aicpu_ops_parallel";
 }
 
@@ -95,17 +89,6 @@ ge::Status AicpuGraphOptimizer::Initialize(const map<string, string> &options,
   if (is_op_parallel_oo_enable_) {
     // get ops parallel rule info
     GetOpsParallelRule();
-  }
-
-  // get host aicpu run mode and cpu computing ratio
-  GetHostAicpuOpsRunMode();
-  AICPU_IF_BOOL_EXEC(
-      (ops_run_mode_ < kAicpuRunBalancedMode || ops_run_mode_ >= kInvalidRunMode),
-      AICPU_REPORT_INNER_ERROR("configuration AicpuOpsRunMode can not below 1 or over 4");
-      return LOAD_OPTIMIZER_CONFIG_FAILED)
-
-  if (ops_run_mode_ != kAicpuRunDeviceMode) {
-    CalAicpuComputingRatio();
   }
 
   return SUCCESS;
@@ -323,140 +306,6 @@ ge::Status AicpuGraphOptimizer::OptimizeOriginalGraphJudgeInsert(
   return SUCCESS;
 }
 
-void AicpuGraphOptimizer::GetHostAicpuOpsRunMode() {
-  std::string ops_run_mode = "";
-  if (!ConfigFile::GetInstance().GetValue("AicpuOpsRunMode", ops_run_mode)) {
-    ops_run_mode = kAicpuRunDeviceMode;
-    AICPUE_LOGW("Get Value[OpsRunMode] failed");
-  }
-  if (StringToNum(ops_run_mode, ops_run_mode_).state != ge::SUCCESS) {
-    AICPUE_LOGW("Tran ops_run_mode[%s] to integer failed, default value is[%u]",
-                ops_run_mode.c_str(), ops_run_mode_);
-  }
-}
-
-void AicpuGraphOptimizer::CalAicpuComputingRatio() {
-  // get host aicpu info
-  int32_t device_id = -1;
-  if ((rtGetDevice(&device_id) != RT_ERROR_NONE) || (device_id < 0)) {
-    ops_run_mode_ = kAicpuRunDeviceMode;
-    return;
-  }
-
-  int64_t host_core_num = -1;
-  rtError_t ret_value = RT_ERROR_NONE;
-  ret_value = rtGetDeviceInfo(static_cast<uint32_t>(device_id), kHostAicpuModelType,
-                              kCoreNumInfoType, &host_core_num);
-  rtError_t ret_freq = RT_ERROR_NONE;
-  int64_t host_core_freq = -1;
-  ret_freq = rtGetDeviceInfo(static_cast<uint32_t>(device_id), kHostAicpuModelType,
-                             kCoreFreqInfoType, &host_core_freq);
-  if (ret_value != RT_ERROR_NONE || ret_freq != RT_ERROR_NONE || host_core_num == 0) {
-    ops_run_mode_ = kAicpuRunDeviceMode;
-    return;
-  }
-
-  if (host_core_num > 0 && host_core_freq == 0) {
-    computing_power_ratio_ = 1.0;
-    return;
-  }
-
-  // get device aicpu info
-  int64_t device_core_num = -1;
-  ret_value = rtGetDeviceInfo(static_cast<uint32_t>(device_id), kDeviceAicpuModelType,
-                              kCoreNumInfoType, &device_core_num);
-  ops_run_mode_ = (ret_value != RT_ERROR_NONE) ? kAicpuRunHostMode : ops_run_mode_;
-  /* offline mode, we can not get device aicpu frequncy, so set default first. */
-  int64_t device_core_freq = kDeviceAicpuFreq;
-  computing_power_ratio_ = double(host_core_num * host_core_freq) /
-                           (kLossRatio * device_core_num * device_core_freq);
-}
-
-void AicpuGraphOptimizer::SelectExecutorEngine(
-    ge::ComputeGraph &graph, uint32_t run_mode,
-    std::string &executor_engine) {
-  uint64_t node_counts = 0;
-  bool is_user_defined = false;
-  bool is_implement_on_device = false;
-  bool is_ffts_plus_node = false;
-
-  for (const NodePtr &curr_node: graph.GetDirectNode()) {
-    if (curr_node == nullptr) {
-      continue;
-    }
-    OpDescPtr curr_op_desc_ptr = curr_node->GetOpDesc();
-    if (curr_op_desc_ptr == nullptr) {
-      continue;
-    }
-    string op_type = curr_op_desc_ptr->GetType();
-    if (op_type == kPlaceHolderOpType || op_type == kEndOpType) {
-      continue;
-    }
-
-    node_counts++;
-    std::map<std::string, OpFullInfo>::const_iterator iter = all_op_info_.find(op_type);
-    if (iter != all_op_info_.end()) {
-      OpFullInfo op_full_info = iter->second;
-      if (op_full_info.userDefined && !is_user_defined) {
-        is_user_defined = true;
-      }
-
-      if (op_full_info.implementType == kImplementOnDevice && !is_implement_on_device) {
-        is_implement_on_device = true;
-      }
-    }
-
-    if (!is_ffts_plus_node && curr_op_desc_ptr->HasAttr(kAttrNameThreadScopeId)) {
-        is_ffts_plus_node = true;
-    }
-  }
-
-  if (is_user_defined || is_implement_on_device || is_ffts_plus_node) {
-    device_aicpu_nodes_nums_ += node_counts;
-    executor_engine = kDeviceAicpuExecPlacement;
-    return;
-  }
-
-  AICPUE_LOGI("graph_name=[%s] node_numbes=[%lu] run_mode=[%u] "
-              "ratio=[%2f] current host nodes [%lu], device nodes [%lu]",
-              graph.GetName().c_str(), node_counts, run_mode, computing_power_ratio_,
-              host_aicpu_nodes_nums_, device_aicpu_nodes_nums_);
-
-  switch (run_mode) {
-    case kAicpuRunBalancedMode:
-      {
-        if (double(host_aicpu_nodes_nums_ / device_aicpu_nodes_nums_) > computing_power_ratio_) {
-          device_aicpu_nodes_nums_ += node_counts;
-          executor_engine = kDeviceAicpuExecPlacement;
-        } else {
-          host_aicpu_nodes_nums_ += node_counts;
-          executor_engine = kHostAicpuExecPlacement;
-        }
-      }
-      break;
-    case kAicpuRunPreferredMode:
-      {
-        if (computing_power_ratio_ > 1) {
-          host_aicpu_nodes_nums_ += node_counts;
-          executor_engine = kHostAicpuExecPlacement;
-        } else {
-          device_aicpu_nodes_nums_ += node_counts;
-          executor_engine = kDeviceAicpuExecPlacement;
-        }
-      }
-      break;
-    case kAicpuRunHostMode:
-      {
-        host_aicpu_nodes_nums_ += node_counts;
-        executor_engine = kHostAicpuExecPlacement;
-      }
-      break;
-    default:
-      break;
-  }
-  return;
-}
-
 ge::Status AicpuGraphOptimizer::OptimizeFusedGraph(ComputeGraph &graph) {
   std::string graph_name = graph.GetName();
   ge::TraceManager::GetInstance().SetTraceOwner(kModuleName, kTraceFusedOptimizer, graph_name);
@@ -513,43 +362,7 @@ ge::Status AicpuGraphOptimizer::OptimizeFusedGraph(ComputeGraph &graph) {
   suffix = "After_Aicpu_Optimized";
   GraphOptimizerUtils::DumpGraph(graph, suffix);
 
-  if (ops_run_mode_ != kAicpuRunDeviceMode) {
-    string executor_engine = kDeviceAicpuExecPlacement;
-    SelectExecutorEngine(graph, ops_run_mode_, executor_engine);
-    AICPUE_LOGI("host aicpu executor engine=[%s]", executor_engine.c_str());
-
-    if (executor_engine == kHostAicpuExecPlacement) {
-      int64_t topic_type = FWKAdapter::FWK_ADPT_TOPIC_HOST_ONLY;
-      AICPU_CHECK_RES(AutoMemCopyGraph::GenerateMemcpyAsyncNode(graph));
-      for (const NodePtr &curr_node : graph.GetDirectNode()) {
-        if (curr_node == nullptr) {
-          continue;
-        }
-        OpDescPtr curr_op_desc_ptr = curr_node->GetOpDesc();
-        if (curr_op_desc_ptr == nullptr) {
-          continue;
-        }
-        std::string op_type = curr_op_desc_ptr->GetType();
-        std::set<std::string> common_ops = { kPlaceHolderOpType, kEndOpType, kMemoryCopy };
-        if (common_ops.find(op_type) != common_ops.end()) {
-          continue;
-        }
-
-        (void)ge::AttrUtils::SetInt(curr_op_desc_ptr, kTopicType, topic_type);
-        size_t input_size = curr_op_desc_ptr->GetAllInputsSize();
-        size_t output_size = curr_op_desc_ptr->GetAllOutputsDescSize();
-        std::vector<int64_t> input_host_memory_type(input_size, RT_MEMORY_HOST_SVM);
-        std::vector<int64_t> output_host_memory_type(output_size, RT_MEMORY_HOST_SVM);
-        (void)ge::AttrUtils::SetListInt(curr_op_desc_ptr, ATTR_NAME_INPUT_MEM_TYPE_LIST, input_host_memory_type);
-        (void)ge::AttrUtils::SetListInt(curr_op_desc_ptr, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_host_memory_type);
-      }
-    }
-
-    suffix = "After_Host_Aicpu_Optimized";
-    GraphOptimizerUtils::DumpGraph(graph, suffix);
-  }
-
-  AICPUE_LOGI("success to optimizer graph[%s]", graph_name.c_str());
+  AICPUE_LOGI("optimizer fused graph[%s] success.", graph_name.c_str());
   ge::TraceManager::GetInstance().ClearTraceOwner();
   return ge::SUCCESS;
 }
