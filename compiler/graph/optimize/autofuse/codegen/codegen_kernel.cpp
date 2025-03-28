@@ -1,7 +1,6 @@
 #include "codegen_kernel.h"
 
 #include <sstream>
-
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "common_utils.h"
@@ -429,31 +428,30 @@ const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
 }
 
 std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_tiling_data) const {
-  std::string str_ret;
+  std::string constExprStr = std::string(size.Str().get());
   if (size.IsConstExpr()) {
-    return std::string(size.Str().get());
+    if (constExprStr.find("Rational") != std::string::npos) {
+      return "((int)" + constExprStr + ")";
+    } else {
+      return constExprStr;
+    }
   }
-  if (using_int_tiling_data) {
+  std::string str_ret = std::string((size.Replace(this->sizes)).Str().get());
+  if (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
     // 因此参与float计算时，需要特殊调整为int
-    str_ret = "((int)" + std::string((size.Replace(this->sizes)).Str().get()) + ")";
-  } else {
-    str_ret = std::string((size.Replace(this->sizes)).Str().get());
+    str_ret = "((int)" + str_ret + ")";
   }
   return str_ret;
 }
 
 std::string codegen::Tiler::ActualSize(const ascir::SizeExpr &size, bool using_int_tiling_data) const {
-  std::string str_ret;
-  if (using_int_tiling_data) {
+  auto replace_actual = size.Replace(this->actual_sizes);
+  std::string str_ret = std::string((replace_actual.Replace(this->sizes)).Str().get());
+  if (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
     // 因此参与float计算时，需要特殊调整为int
-    auto replace_actual = size.Replace(this->actual_sizes);
-    str_ret = "((int)" + std::string((replace_actual.Replace(this->sizes)).Str().get()) + ")";
-  } else {
-    // 优先替换为actual size,再替换tiling成员中设置的size
-    auto replace_actual = size.Replace(this->actual_sizes);
-    str_ret = std::string((replace_actual.Replace(this->sizes)).Str().get());
+    str_ret = "((int)" + str_ret + ")";
   }
   return str_ret;
 }
@@ -1706,7 +1704,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
     std::string ub_inner_offset = DmaOffset(tpipe, param.ub_strides);
     std::stringstream ss1;
     ss1 << "DataCopyPadExtend(" << ub << "[" << ub_inner_offset << "], " << gm << "[" << gm_offset << " + " << gm_inner_offset << "], " << tpipe.tiler.ActualSize(param.block_count) << ", "
-       << tpipe.tiler.ActualSize(param.block_len) << ", " << tpipe.tiler.ActualSize(param.src_stride) << ", " 
+       << tpipe.tiler.ActualSize(param.block_len) << ", " << tpipe.tiler.ActualSize(param.src_stride) << ", "
        << tpipe.tiler.ActualSize(param.dst_stride) << ");" << std::endl;
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
