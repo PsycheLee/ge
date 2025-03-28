@@ -500,7 +500,7 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
   std::vector<int32_t> node2_output_map(node1_output_map.size(), -1);
   BackendUtils::GetOutputMap({}, node_fuse_info.GetNode2OutNodeSize(), node2_output_map);
 
-  GELOGD("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map {}.",
+  GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map {}.",
          subgraph1_netoutput->GetNamePtr(), subgraph1_netoutput->GetType().c_str(), net_output_node->GetNamePtr(),
          net_output_node->GetType().c_str(), AutofuseUtils::VectorToStr(node1_output_map).c_str());
   GELOGI("replace data anchord from node %s(%s) to node %s(%s), input map %s, output map {}.",

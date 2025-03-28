@@ -411,8 +411,8 @@ void RealizeKernelBoxesByCategory(const NodePtr &node, std::vector<loop::KernelB
   auto node_realize_reason = WhyRealizeByNodeCategory(node);
   if (!node_realize_reason.empty()) {
     for (auto &kernel_box : kernel_boxes) {
-      GELOGI("Realize persistent kernel box %s because node %s %s.", kernel_box.Name().c_str(),
-             node->GetName().c_str(), node_realize_reason.c_str());
+      GELOGI("Realize persistent kernel box %s because node %s %s.", kernel_box.Name().c_str(), node->GetName().c_str(),
+             node_realize_reason.c_str());
       kernel_box.Realize();
     }
     return;
@@ -677,7 +677,7 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
     graphs.insert(graphs.begin(), graph);
   }
-  for (const auto& subgraph : graphs) {
+  for (const auto &subgraph : graphs) {
     GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out));
   }
   return GRAPH_SUCCESS;
@@ -1001,7 +1001,7 @@ REGISTER_LOWERING(BiasAdd) {
   } else if (data_format == "NCHW") {
     offset = dims.size() - 3;
   } else {
-    GELOGI("biasAdd data format can only be NHCW or NCHW.");
+    GELOGI("biasAdd data format can only be NHWC or NCHW.");
     return GRAPH_FAILED;
   }
 
@@ -1118,6 +1118,189 @@ REGISTER_LOWERING(BatchMatMulV2) {
   const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
   loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
                        {2});  // [BS, M, K] -> [BS, M, 1]
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(BiasAddGrad) {
+  std::vector<Expression> dims;
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::string data_format;
+  GE_ASSERT(AttrUtils::GetStr(node->GetOpDesc(), "data_format", data_format));
+  size_t offset = 0U;
+  if (data_format == "NCHW") {
+    GE_ASSERT(dims.size() >= 3U);
+    offset = dims.size() - 3U;
+  } else if (data_format == "NHWC") {
+    GE_ASSERT(!dims.empty());
+    offset = dims.size() - 1U;
+  } else {
+    GELOGI("BiasAddGrad data format can only be NHWC or NCHW.");
+    return GRAPH_FAILED;
+  }
+  std::vector<size_t> reduced_axis;
+  for (size_t i = 0U; i < dims.size(); i++) {
+    if (i != offset) {
+      reduced_axis.emplace_back(i);
+    }
+  }
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), x, dims, reduced_axis);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(BroadcastTo) {
+  std::vector<loop::Index> indices;
+  const auto x_anchor = node->GetInDataAnchor(0);
+  const auto shape_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(x_anchor);
+  GE_ASSERT_NOTNULL(shape_anchor);
+  auto x = loop::Load(x_anchor);
+  auto shape = loop::Load(shape_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetInDataAnchor(0), x_dims));
+  indices.emplace_back(x_dims);
+
+  std::vector<Expression> output_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  indices.emplace_back(output_dims);
+
+  loop::Index broadcast;
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(x, x_dims, broadcast));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ConfusionSoftmaxGrad) {
+  auto grad = loop::Load(node->GetInDataAnchor(0));
+  auto x = loop::Load(node->GetInDataAnchor(1));
+
+  // 计算Softmax输出
+  auto exp_x = loop::Exp(x);
+  std::vector<ge::Expression> x_dims;
+  auto x_src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(x_src);
+  auto x_desc = x_src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(x_src->GetIdx());
+  GE_ASSERT_NOTNULL(x_desc);
+  GE_WARN_ASSERT(loop::GetBufferShape(x_src, x_dims) == GRAPH_SUCCESS);
+  int64_t offset = static_cast<int64_t>(x_dims.size()) - 1;
+  auto sum_exp_x = loop::ReduceThenBroadcast(loop::ReduceType::SUM, exp_x, offset);
+  auto y = loop::Div(exp_x, sum_exp_x);
+
+  // 计算Softmax梯度
+  auto y_square = loop::Mul(y, y);
+  auto softmax_grad = loop::Mul(grad, loop::Sub(y, y_square));
+
+  loop::Store(node->GetOutDataAnchor(0), softmax_grad);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
+  auto dy = loop::Load(node->GetInDataAnchor(0));
+  auto res_for_gamma = loop::Load(node->GetInDataAnchor(1));
+  auto mul = loop::Mul(dy, res_for_gamma);
+  std::vector<loop::Index> indices;
+  std::vector<ge::Expression> dy_dims;
+  std::vector<ge::Expression> res_for_gamma_dims;
+  auto src_dy = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src_dy);
+  GE_WARN_ASSERT(loop::GetBufferShape(src_dy, dy_dims) == GRAPH_SUCCESS);
+  auto src_res_for_gamma = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src_res_for_gamma);
+  GE_WARN_ASSERT(loop::GetBufferShape(src_res_for_gamma, res_for_gamma_dims) == GRAPH_SUCCESS);
+
+  indices.emplace_back(dy_dims);
+  indices.emplace_back(res_for_gamma_dims);
+  loop::Index mul_shape;
+  Broadcast(indices, mul_shape);
+
+  // dy_shape compare with output_shape for get the reduce_axis. dy_shape [s0, s1, s2]  output_shape[s0, s1]
+  // reduce_axis[2]
+  std::vector<size_t> reduce_axis;
+  std::vector<Expression> output_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  vector<bool> check_reduce(mul_shape.size(), false);
+  for (size_t i = 0U; i < mul_shape.size(); i++) {
+    for (const auto &dim : output_dims) {
+      if (dim == mul_shape[i] && !check_reduce[i]) {
+        check_reduce[i] = true;
+        break;
+      }
+    }
+  }
+  for (size_t i = 0U; i < check_reduce.size(); i++) {
+    if (!check_reduce[i]) {
+      reduce_axis.emplace_back(i);
+    }
+  }
+
+  auto pd_gamma = loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), mul, mul_shape, reduce_axis);
+  auto pd_beta = loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(1), dy, dy_dims, reduce_axis);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ReluGrad) {
+  auto gradients = loop::Load(node->GetInDataAnchor(0));
+  auto features = loop::Load(node->GetInDataAnchor(1));
+
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  auto zero = loop::Scalar("0", dtype);
+  zero = loop::Broadcast(zero, status);
+  auto one = loop::Scalar("1", dtype);
+  one = loop::Broadcast(one, status);
+  auto features_gt = loop::Gt(features, zero);
+  auto mask = loop::Where(features_gt, one, zero);
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(gradients, mask));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(RsqrtGrad) {
+  auto y = loop::Load(node->GetInDataAnchor(0));
+  auto dy = loop::Load(node->GetInDataAnchor(1));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+
+  auto sqrt_y = loop::Sqrt(y);
+  auto scalar_num = loop::Scalar("-0.5", DT_FLOAT);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  scalar_num = loop::Broadcast(scalar_num, status);
+  auto z = loop::Mul(dy, loop::Mul(scalar_num, loop::Mul(y, sqrt_y)));
+  loop::Store(node->GetOutDataAnchor(0), z);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Muls) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+
+  float32_t value = 0;
+  GE_WARN_ASSERT(AttrUtils::GetFloat(node->GetOpDesc(), "value", value));
+  std::ostringstream oss;
+  oss.precision(7);            // 设置小数点后位数
+  oss << std::fixed << value;  // 固定小数格式
+  std::string slope_str = oss.str();
+  auto scalar_value = loop::Scalar(slope_str, DT_FLOAT);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  scalar_value = loop::Broadcast(scalar_value, status);
+
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, scalar_value));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

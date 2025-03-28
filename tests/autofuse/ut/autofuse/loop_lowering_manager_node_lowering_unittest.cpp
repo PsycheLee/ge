@@ -1102,6 +1102,207 @@ TEST_F(LoopNodeLoweringUT, CastLowering) {
             "tmp2 = ops.Store(\"Cast_0:0\", tmp1)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringBiasAddGrad) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto add = es::BiasAddGrad(data0, "NHWC");
+    add.SetSymbolShape({"s2"});
+    es_graph_->SetOutput(add, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto add = cg->FindNode("BiasAddGrad_0");
+  ASSERT_NE(add, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(add), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(add->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.StoreReduction(\"BiasAddGrad_0:0\", ops.Sum(tmp0, \"[d0, d1]->[d1]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringBroadcastTo) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto broadcastto = es::BroadcastTo(x, shape);
+    broadcastto.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(broadcastto, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto broadcastto = cg->FindNode("BroadcastTo_0");
+  ASSERT_NE(broadcastto, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(broadcastto->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d1, d2]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Store(\"BroadcastTo_0:0\", tmp1)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringConfusionSoftmaxGrad) {
+  [this]() {
+    auto grad = es_graph_->CreateInput(0, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto x = es_graph_->CreateInput(1, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::ConfusionSoftmaxGrad(grad, x);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ConfusionSoftmaxGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"grad:0\")\n"
+            "tmp1 = ops.Load(\"x:0\")\n"
+            "tmp2 = ops.Exp(tmp1)\n"
+            "tmp3 = ops.SumBroadcast(tmp2, dim=2)\n"
+            "tmp4 = ops.Div(tmp2, tmp3)\n"
+            "tmp5 = ops.Mul(tmp4, tmp4)\n"
+            "tmp6 = ops.Sub(tmp4, tmp5)\n"
+            "tmp7 = ops.Mul(tmp0, tmp6)\n"
+            "tmp8 = ops.Store(\"ConfusionSoftmaxGrad_0:0\", tmp7)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2) {
+  [this]() {
+    auto dy = es_graph_->CreateInput(0, "dy", nullptr);
+    dy.SetSymbolShape({"s0", "s1", "s2"});
+    auto res_for_gamma = es_graph_->CreateInput(1, "res_for_gamma", nullptr);
+    res_for_gamma.SetSymbolShape({"s0", "s1", "s2"});
+    vector<int64_t> shape_gamma = {2, 2};
+    auto tmp = es::LayerNormBetaGammaBackpropV2(dy, res_for_gamma, shape_gamma);
+    tmp.pd_gamma.SetSymbolShape({"s0", "s1"});
+    tmp.pd_beta.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(tmp.pd_gamma, 0);
+    es_graph_->SetOutput(tmp.pd_beta, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tmp = cg->FindNode("LayerNormBetaGammaBackpropV2_0");
+  ASSERT_NE(tmp, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"dy:0\")\n"
+            "tmp1 = ops.Load(\"res_for_gamma:0\")\n"
+            "tmp2 = ops.Mul(tmp0, tmp1)\n"
+            "tmp3 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:0\", ops.Sum(tmp2, \"[d0, d1, d2]->[d0, d1]\"))\n");
+
+  auto kernel1 = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(1));
+  ASSERT_FALSE(kernel1.IsExternKernel());
+  EXPECT_EQ(kernel1.Readable(),
+            "tmp0 = ops.Load(\"dy:0\")\n"
+            "tmp1 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:1\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d1]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReluGrad) {
+  [this]() {
+    auto gradients = es_graph_->CreateInput(0, "gradients", nullptr);
+    gradients.SetSymbolShape({"s0", "s1", "s2"});
+    auto features = es_graph_->CreateInput(1, "features", nullptr);
+    features.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::ReluGrad(gradients, features);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("ReluGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"gradients:0\")\n"
+            "tmp1 = ops.Load(\"features:0\")\n"
+            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+            "tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+            "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+            "tmp6 = ops.Gt(tmp1, tmp3)\n"
+            "tmp7 = ops.Where(tmp6, tmp5, tmp3)\n"
+            "tmp8 = ops.Mul(tmp0, tmp7)\n"
+            "tmp9 = ops.Store(\"ReluGrad_0:0\", tmp8)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringRsqrtGrad) {
+  [this]() {
+    auto y = es_graph_->CreateInput(0, "y", nullptr);
+    y.SetSymbolShape({"s0", "s1", "s2"});
+    auto dy = es_graph_->CreateInput(1, "dy", nullptr);
+    dy.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::RsqrtGrad(y, dy);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("RsqrtGrad_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"y:0\")\n"
+            "tmp1 = ops.Load(\"dy:0\")\n"
+            "tmp2 = ops.Sqrt(tmp0)\n"
+            "tmp3 = ops.Scalar(\"DT_FLOAT(-0.5)\")\n"
+            "tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+            "tmp5 = ops.Mul(tmp0, tmp2)\n"
+            "tmp6 = ops.Mul(tmp4, tmp5)\n"
+            "tmp7 = ops.Mul(tmp1, tmp6)\n"
+            "tmp8 = ops.Store(\"RsqrtGrad_0:0\", tmp7)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringMuls) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto tensor = es::Muls(x, 1.5);
+    tensor.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tensor, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->FindNode("Muls_0");
+  ASSERT_NE(node, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Scalar(\"DT_FLOAT(1.5000000)\")\n"
+            "tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+            "tmp3 = ops.Mul(tmp0, tmp2)\n"
+            "tmp4 = ops.Store(\"Muls_0:0\", tmp3)\n");
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \
