@@ -348,16 +348,16 @@ Status GEInitialize(const std::map<std::string, std::string> &options) {
 Status GEInitialize(const std::map<AscendString, AscendString> &options) {
   ErrorManager::GetInstance().SetStage(error_message::kInitialize, error_message::kOther);
   std::map<std::string, std::string> str_options;
-  for (const auto &option : options) {
-    if (option.first.GetLength() == 0) {
+  for (const auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "[Check][Param] GEInitialize failed, option key is empty.");
       REPORT_INNER_ERROR("E19999", "Check parameter's options invalid, option key is empty.");
       return FAILED;
     }
     const std::string &key =
-        std::string(option.first.GetString(), option.first.GetLength());
+        std::string(option_item.first.GetString(), option_item.first.GetLength());
     const std::string &val =
-        std::string(option.second.GetString(), option.second.GetLength());
+        std::string(option_item.second.GetString(), option_item.second.GetLength());
     str_options[key] = val;
   }
 
@@ -392,7 +392,7 @@ Status GEFinalize() {
   }
   ShutDownProfiling();
 
-  CustomPassHelper::Instance().Unload();
+  (void)CustomPassHelper::Instance().Unload();
   // call Finalize
   (void)GeExecutor::FinalizeEx();
   ExecutionRuntime::FinalizeExecutionRuntime();
@@ -490,14 +490,14 @@ Session::Session(const std::map<std::string, std::string> &options) {
 
 Session::Session(const std::map<AscendString, AscendString> &options) {
   std::map<std::string, std::string> str_options;
-  for (auto &option : options) {
-    if (option.first.GetLength() == 0) {
+  for (auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Construct session failed, option key is empty.");
       REPORT_INNER_ERROR("E19999", "Construct session failed, option key is empty.");
       return;
     }
-    const std::string &key = option.first.GetString();
-    const std::string &val = option.second.GetString();
+    const std::string &key = option_item.first.GetString();
+    const std::string &val = option_item.second.GetString();
     str_options[key] = val;
   }
   ConstructSession(str_options, sessionId_);
@@ -591,15 +591,15 @@ Status Session::AddGraph(uint32_t graph_id, const Graph &graph, const std::map<A
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   std::map<std::string, std::string> str_options;
-  for (auto &option : options) {
-    if (option.first.GetLength() == 0) {
+  for (auto &option_item : options) {
+    if (option_item.first.GetLength() == 0) {
       GELOGE(FAILED, "Add graph failed, option key is empty.");
       REPORT_INNER_ERROR("E19999", "Add graph failed, option key is empty.");
       return FAILED;
     }
 
-    const std::string &key = option.first.GetString();
-    const std::string &val = option.second.GetString();
+    const std::string &key = option_item.first.GetString();
+    const std::string &val = option_item.second.GetString();
     str_options[key] = val;
   }
 
@@ -752,7 +752,8 @@ Status Session::RunGraph(uint32_t graph_id, const std::vector<Tensor> &inputs, s
   // check return status
   const bool need_convert_error_code = (ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY));
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
+  const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, status,
                          "Run graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret, sessionId_, graph_id);
 
   // print output
@@ -1026,7 +1027,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const std::vector<ge::Tensor> &
   GELOGI("The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
       " graph_id: %u", graph_id);
 
-  const auto session_id = sessionId_;
+  const uint64_t session_id = sessionId_;
   auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
     RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
   };
@@ -1055,7 +1056,7 @@ Status Session::RunGraphAsync(uint32_t graph_id, const ContinuousTensorList &inp
   GELOGI("The callback function will not be checked. Please ensure that the implementation of the function is trusted,"
       " graph_id: %u", graph_id);
 
-  const auto session_id = sessionId_;
+  const uint64_t session_id = sessionId_;
   auto callback_wrapper = [session_id, graph_id, callback](Status ret, std::vector<ge::Tensor> &outputs) -> void {
     RunGraphAsyncCallback(ret, session_id, graph_id, outputs, callback);
   };
@@ -1178,9 +1179,9 @@ Status Session::FeedDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t>
 
   GELOGI("Feed flow msg, graph_id: %u, timeout: %d ms", graph_id, timeout);
   const Status ret = inner_session->FeedDataFlowGraph(graph_id, indexes, inputs, timeout);
+  const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
-                         ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
-                         "[Feed][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         status, "[Feed][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   return ret;
 }
@@ -1258,9 +1259,9 @@ Status Session::FetchDataFlowGraph(uint32_t graph_id, const std::vector<uint32_t
   Status ret = inner_session->FetchDataFlowGraph(graph_id, indexes, outputs, timeout);
   const bool need_convert_error_code = ((ret == RT_ERROR_TO_GE_STATUS(ACL_ERROR_RT_QUEUE_EMPTY)) && timeout != 0);
   ret = need_convert_error_code ? ACL_ERROR_GE_MODEL_EXECUTE_TIMEOUT : ret;
+  const auto status = ret > kExternalErrorCodeMaxValue ? FAILED : ret;
   GE_CHK_BOOL_RET_STATUS((ret == SUCCESS || ret == ACL_ERROR_GE_REDEPLOYING || ret == ACL_ERROR_GE_SUBHEALTHY),
-                         ((ret > kExternalErrorCodeMaxValue) ? FAILED : ret),
-                         "[Fetch][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
+                         status, "[Fetch][FlowMsg]Failed, error code:%u, session_id:%lu, graph_id:%u.",
                          ret, sessionId_, graph_id);
   return ret;
 }
