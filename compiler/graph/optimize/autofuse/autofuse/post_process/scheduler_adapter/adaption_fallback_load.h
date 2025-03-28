@@ -196,6 +196,8 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
     broadcast_info.clear();
     transpose_info.clear();
   }
+  // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
+  asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));
   return SUCCESS;
 }
 

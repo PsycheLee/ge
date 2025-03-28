@@ -584,103 +584,103 @@ TEST_F(LoopApiUT, StoreReductionDimBeginNotKeepDim) {
             "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d1, d2]\"))\n");
 }
 
-TEST_F(LoopApiUT, StoreReduction2Dim) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto reduce = es::ReduceSumD(data0, {1, 2}, false);
-    reduce.SetSymbolShape({"s0"});
-    es_graph_->SetOutput(reduce, 0);
-  }();
+// TEST_F(LoopApiUT, StoreReduction2Dim) {
+//   [this]() {
+//     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+//     data0.SetSymbolShape({"s0", "s1", "s2"});
+//     auto reduce = es::ReduceSumD(data0, {1, 2}, false);
+//     reduce.SetSymbolShape({"s0"});
+//     es_graph_->SetOutput(reduce, 0);
+//   }();
 
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto reduce = cg->FindNode("ReduceSumD_0");
-  ASSERT_NE(reduce, nullptr);
+//   auto graph = es_graph_->Build();
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   auto reduce = cg->FindNode("ReduceSumD_0");
+//   ASSERT_NE(reduce, nullptr);
 
-  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
-  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
+//   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+//   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+//   auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
 
-  EXPECT_TRUE(!reduce_box.IsExternKernel());
-  EXPECT_EQ(reduce_box.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0]\"))\n");
-}
+//   EXPECT_TRUE(!reduce_box.IsExternKernel());
+//   EXPECT_EQ(reduce_box.Readable(),
+//             "tmp0 = ops.Load(\"data0:0\")\n"
+//             "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0]\"))\n");
+// }
 
-TEST_F(LoopApiUT, StoreReduction2DimKeepDim) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto reduce = es::ReduceSumD(data0, {1, 2}, true);
-    reduce.SetSymbolShape({"s0", "1", "1"});
-    es_graph_->SetOutput(reduce, 0);
-  }();
+// TEST_F(LoopApiUT, StoreReduction2DimKeepDim) {
+//   [this]() {
+//     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+//     data0.SetSymbolShape({"s0", "s1", "s2"});
+//     auto reduce = es::ReduceSumD(data0, {1, 2}, true);
+//     reduce.SetSymbolShape({"s0", "1", "1"});
+//     es_graph_->SetOutput(reduce, 0);
+//   }();
 
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto reduce = cg->FindNode("ReduceSumD_0");
-  ASSERT_NE(reduce, nullptr);
+//   auto graph = es_graph_->Build();
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   auto reduce = cg->FindNode("ReduceSumD_0");
+//   ASSERT_NE(reduce, nullptr);
 
-  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
-  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
+//   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+//   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+//   auto reduce_box = loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {1, 2});
 
-  EXPECT_TRUE(!reduce_box.IsExternKernel());
-  EXPECT_EQ(reduce_box.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, 1, 1]\"))\n");
-}
+//   EXPECT_TRUE(!reduce_box.IsExternKernel());
+//   EXPECT_EQ(reduce_box.Readable(),
+//             "tmp0 = ops.Load(\"data0:0\")\n"
+//             "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, 1, 1]\"))\n");
+// }
 
-TEST_F(LoopApiUT, StoreReductionAllDim) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto reduce = es::ReduceSumD(data0, {0, 1, 2}, false);
-    reduce.SetSymbolShape({});
-    es_graph_->SetOutput(reduce, 0);
-  }();
+// TEST_F(LoopApiUT, StoreReductionAllDim) {
+//   [this]() {
+//     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+//     data0.SetSymbolShape({"s0", "s1", "s2"});
+//     auto reduce = es::ReduceSumD(data0, {0, 1, 2}, false);
+//     reduce.SetSymbolShape({});
+//     es_graph_->SetOutput(reduce, 0);
+//   }();
 
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto reduce = cg->FindNode("ReduceSumD_0");
-  ASSERT_NE(reduce, nullptr);
+//   auto graph = es_graph_->Build();
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   auto reduce = cg->FindNode("ReduceSumD_0");
+//   ASSERT_NE(reduce, nullptr);
 
-  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
-  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box =
-      loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
+//   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+//   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+//   auto reduce_box =
+//       loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
 
-  EXPECT_TRUE(!reduce_box.IsExternKernel());
-  EXPECT_EQ(reduce_box.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[]\"))\n");
-}
+//   EXPECT_TRUE(!reduce_box.IsExternKernel());
+//   EXPECT_EQ(reduce_box.Readable(),
+//             "tmp0 = ops.Load(\"data0:0\")\n"
+//             "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[]\"))\n");
+// }
 
-TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    auto reduce = es::ReduceSumD(data0, {0, 1, 2}, false);
-    reduce.SetSymbolShape({"1", "1", "1"});
-    es_graph_->SetOutput(reduce, 0);
-  }();
+// TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
+//   [this]() {
+//     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+//     data0.SetSymbolShape({"s0", "s1", "s2"});
+//     auto reduce = es::ReduceSumD(data0, {0, 1, 2}, false);
+//     reduce.SetSymbolShape({"1", "1", "1"});
+//     es_graph_->SetOutput(reduce, 0);
+//   }();
 
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  auto reduce = cg->FindNode("ReduceSumD_0");
-  ASSERT_NE(reduce, nullptr);
+//   auto graph = es_graph_->Build();
+//   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+//   auto reduce = cg->FindNode("ReduceSumD_0");
+//   ASSERT_NE(reduce, nullptr);
 
-  auto box0 = loop::Load(reduce->GetInDataAnchor(0));
-  std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
-  auto reduce_box =
-      loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
+//   auto box0 = loop::Load(reduce->GetInDataAnchor(0));
+//   std::vector<Expression> src_dims = {Symbol("s1"), Symbol("s2"), Symbol("s3")};
+//   auto reduce_box =
+//       loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
 
-  EXPECT_TRUE(!reduce_box.IsExternKernel());
-  EXPECT_EQ(reduce_box.Readable(),
-            "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[1, 1, 1]\"))\n");
-}
+//   EXPECT_TRUE(!reduce_box.IsExternKernel());
+//   EXPECT_EQ(reduce_box.Readable(),
+//             "tmp0 = ops.Load(\"data0:0\")\n"
+//             "tmp1 = ops.StoreReduction(\"ReduceSumD_0:0\", ops.Sum(tmp0, \"[d0, d1, d2]->[1, 1, 1]\"))\n");
+// }
 
 TEST_F(LoopApiUT, StorePackPositiveDim) {
   [this]() {

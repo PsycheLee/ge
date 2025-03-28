@@ -113,6 +113,21 @@ inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataT
   return SUCCESS;
 }
 
+// 获取所有前驱节点
+inline Status GetPeerOutNodes(const NodePtr &node, std::vector<NodePtr> &peer_out_nodes, const int32_t idx) {
+  auto size_t = node->GetAllInDataAnchorsSize();
+  for (auto i = 0U; i < size_t; i++) {
+    const auto in_anchor = node->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_anchor);
+    const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out_anchor);
+    auto peer_out_node = peer_out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(peer_out_node);
+    peer_out_nodes.push_back(peer_out_node);
+  }
+  return SUCCESS;
+}
+
 // 获取前驱节点
 inline Status GetPeerOutNode(const NodePtr &node, NodePtr &peer_out_node, const int32_t idx) {
   const auto in_anchor = node->GetInDataAnchor(idx);
@@ -125,26 +140,14 @@ inline Status GetPeerOutNode(const NodePtr &node, NodePtr &peer_out_node, const 
 }
 
 // 获取后驱节点
-inline Status GetPeerInNode(const NodePtr &node, NodePtr &peer_in_node, const int32_t idx) {
-  const auto out_anchor = node->GetOutDataAnchor(idx);
+inline Status GetPeerInNodes(const NodePtr &node, std::vector<NodePtr> &peer_in_nodes, const int32_t out_data_idx) {
+  const auto out_anchor = node->GetOutDataAnchor(out_data_idx);
   GE_ASSERT_NOTNULL(out_anchor);
-  const auto peer_in_anchor = out_anchor->GetPeerInDataAnchors().at(idx);
-  GE_ASSERT_NOTNULL(peer_in_anchor);
-  peer_in_node = peer_in_anchor->GetOwnerNode();
-  GE_ASSERT_NOTNULL(peer_in_node);
-  return SUCCESS;
-}
-
-// 如果有后驱节点，获取后驱节点
-inline Status TryGetPeerInNode(const NodePtr &node, NodePtr &peer_in_node, const int32_t idx) {
-  if (node->GetAllOutDataAnchorsSize() > 0) {
-    const auto out_anchor = node->GetOutDataAnchor(idx);
-    if (out_anchor != nullptr && out_anchor->GetPeerInDataNodesSize() > 0) {
-      const auto peer_in_anchor = out_anchor->GetPeerInDataAnchors().at(idx);
-      if (peer_in_anchor != nullptr) {
-        peer_in_node = peer_in_anchor->GetOwnerNode();
-      }
-    }
+  for (const auto& peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_NOTNULL(peer_in_anchor);
+    const auto peer_in_node = peer_in_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(peer_in_node);
+    peer_in_nodes.push_back(peer_in_node);
   }
   return SUCCESS;
 }

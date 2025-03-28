@@ -193,6 +193,8 @@ Status SubgraphCommonSubexpressionElimination(AscGraph &graph, [[maybe_unused]] 
   GE_ASSERT_SUCCESS(CandidateNodesElimination(graph, nodes_2_topo_idx, candidate_nodes, removed_output_nodes));
 
   GE_ASSERT_SUCCESS(asc_adapt::UpdateSubgraphOutputAttr(removed_output_nodes, asc_node));
+  // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
+  asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(graph));
   return SUCCESS;
 }
 

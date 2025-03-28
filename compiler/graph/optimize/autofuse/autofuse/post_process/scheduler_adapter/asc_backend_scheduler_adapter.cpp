@@ -10,7 +10,6 @@
 #include "asc_backend_scheduler_adapter.h"
 #include "common/checker.h"
 
-#include "adaption_topological_sorting.h"
 #include "adaption_complete_node_attrs.h"
 #include "adaption_fallback_load.h"
 #include "adaption_improve_precision.h"
@@ -31,9 +30,6 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
 }
 
 Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) const {
-  // 给ascGraph的节点按照topo id排序
-  GE_ASSERT_SUCCESS(asc_adapt::TopologicalSortingForCodegen(graph));
-
   // 给ascGraph的节点补充index属性
   GE_ASSERT_SUCCESS(asc_adapt::CompleteIndexAttrForAscGraph(graph));
 

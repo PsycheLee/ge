@@ -62,6 +62,9 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
     // 校验node轴id的size比graph轴id的size小或相等，且是graph轴id的有序子集
     GE_ASSERT_TRUE(tensor_attr->axis.size() <= axis.size());
     GE_ASSERT_TRUE(BackendUtils::CheckAxisSubsetRelation(tensor_attr->axis, axis));
+    // 1. 从graph补齐轴id,repeat和stride设置为1和0，保存indexs
+    // 2. 刷新所有stride为低维的stride*repeat
+    // 3. 刷新indexs对应维度的stride为0
     std::vector<size_t> axis_idx_to_complete;
     for (size_t i = 0U; i < axis.size(); i++) {
       if ((i == tensor_attr->axis.size()) || (tensor_attr->axis[i] != axis[i])) {
