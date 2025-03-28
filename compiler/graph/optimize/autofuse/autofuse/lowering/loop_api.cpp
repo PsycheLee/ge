@@ -100,11 +100,6 @@ KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
 
 KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,
                          const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis) {
-  if (reduced_axis.size() > 1U) {
-    GELOGI("Drop lower result of %s as reduced more too many axis %s", BufferName(dst).c_str(),
-           loop::StrJoin(reduced_axis, [](size_t axis) { return std::to_string(axis); }));
-    return StoreExtern(dst);
-  }
   std::vector<Expression> reduced_dims;
   if (GetBufferShape(dst, reduced_dims) != GRAPH_SUCCESS) {
     GELOGI("Drop lower result %s of %s as it has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());

@@ -687,4 +687,125 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
     }
   }
 }
+
+TEST_F(LoopNodeLoweringUT, LoweringUnsqueeze) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "2"});
+    auto unsqueeze = es::Unsqueeze(data0, {0, 1});
+    unsqueeze.SetSymbolShape({"1", "1", "s0", "2"});
+    es_graph_->SetOutput(unsqueeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto unsqueeze = cg->FindFirstNodeMatchType("Unsqueeze");
+  ASSERT_NE(unsqueeze, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(unsqueeze->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Unsqueeze(tmp0, 0)\n"
+            "tmp2 = ops.Unsqueeze(tmp1, 1)\n"
+            "tmp3 = ops.Store(\"Unsqueeze_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringDivNoNan) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "6", "s1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "3", "0"});
+    auto divnonan = es::DivNoNan(data0, data1);
+    divnonan.SetSymbolShape({"1", "2", "0"});
+    es_graph_->SetOutput(divnonan, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto divnonan = cg->FindFirstNodeMatchType("DivNoNan");
+  ASSERT_NE(divnonan, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(divnonan->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+            "tmp4 = ops.Eq(tmp1, tmp3)\n"
+            "tmp5 = ops.Div(tmp0, tmp1)\n"
+            "tmp6 = ops.Where(tmp4, tmp3, tmp5)\n"
+            "tmp7 = ops.Store(\"DivNoNan_0:0\", tmp6)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "6", "s1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "3", "0"});
+    auto leakyrelu = es::LeakyRelu(data0);
+    leakyrelu.SetSymbolShape({"1", "2", "0"});
+    es_graph_->SetOutput(leakyrelu, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto leakyrelu = cg->FindFirstNodeMatchType("LeakyRelu");
+  ASSERT_NE(leakyrelu, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(leakyrelu->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp3 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+            "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+            "tmp5 = ops.Gt(tmp0, tmp2)\n"
+            "tmp6 = ops.Mul(tmp0, tmp3)\n"
+            "tmp7 = ops.Where(tmp5, tmp4, tmp6)\n"
+            "tmp8 = ops.Store(\"LeakyRelu_0:0\", tmp7)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "6", "s1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "3", "0"});
+    auto leakyrelu = es::LeakyReluGrad(data0, data1,0.0);
+    leakyrelu.SetSymbolShape({"1", "2", "0"});
+    es_graph_->SetOutput(leakyrelu, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto leakyrelugrad = cg->FindFirstNodeMatchType("LeakyReluGrad");
+  ASSERT_NE(leakyrelugrad, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(leakyrelugrad->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+            "tmp3 = ops.Scalar(\"DT_FLOAT(0)\")\n"
+            "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+            "tmp5 = ops.Gt(tmp1, tmp3)\n"
+            "tmp6 = ops.Le(tmp1, tmp3)\n"
+            "tmp7 = ops.Cast(tmp5, DT_FLOAT)\n"
+            "tmp8 = ops.Cast(tmp6, DT_FLOAT)\n"
+            "tmp9 = ops.Mul(tmp0, tmp7)\n"
+            "tmp10 = ops.Mul(tmp0, tmp8)\n"
+            "tmp11 = ops.Mul(tmp10, tmp4)\n"
+            "tmp12 = ops.Add(tmp9, tmp11)\n"
+            "tmp13 = ops.Store(\"LeakyReluGrad_0:0\", tmp12)\n");
+}
 }  // namespace ge

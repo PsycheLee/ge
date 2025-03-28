@@ -1314,4 +1314,107 @@ REGISTER_LOWERING(Muls) {
   loop::Store(node->GetOutDataAnchor(0), loop::Mul(x, scalar_value));
   return GRAPH_SUCCESS;
 }
+
+REGISTER_LOWERING(Unsqueeze) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  int32_t data_type = 0;
+  std::vector<int64_t> vec_axes;
+  GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axes", vec_axes));
+  for (size_t i = 0; i < vec_axes.size(); i++) {
+    x = loop::Unsqueeze(x, vec_axes[i]);
+  }
+  loop::Store(node->GetOutDataAnchor(0), x);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(DivNoNan) {
+  auto x1 = loop::Load(node->GetInDataAnchor(0));
+  auto x2 = loop::Load(node->GetInDataAnchor(1));
+
+  auto src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  loop::LoopVar scalar_var = loop::Scalar("0", dtype);
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  auto scalar_zero = loop::Broadcast(scalar_var,status);
+  auto is_zero = loop::Eq(x2,scalar_zero);
+  auto div_result = loop::Div(x1,x2);
+  auto result = loop::Where(is_zero,scalar_zero,div_result);
+  loop::Store(node->GetOutDataAnchor(0), result);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(LeakyRelu) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  float32_t negative_slope = 0.0;
+  GE_ASSERT_TRUE(ge::AttrUtils::GetFloat(node->GetOpDesc(), "negative_slope", negative_slope));
+
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+
+  std::ostringstream oss;
+  oss.precision(7);  // 设置小数点后位数
+  oss << std::fixed << negative_slope;  // 固定小数格式
+  std::string slope_str =  oss.str();
+
+  loop::LoopVar scalar_slopevar = loop::Scalar(slope_str, dtype);
+  loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  auto scalar_broslope = loop::Broadcast(scalar_slopevar,status);
+  auto scalar_brozero = loop::Broadcast(scalar_zerovar,status);
+
+  auto is_gtzero = loop::Gt(x,scalar_zerovar);
+  auto mul_result = loop::Mul(x,scalar_broslope);
+  auto result = loop::Where(is_gtzero,scalar_brozero,mul_result);
+  loop::Store(node->GetOutDataAnchor(0), result);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(LeakyReluGrad) {
+  auto gradients = loop::Load(node->GetInDataAnchor(0));
+  auto features = loop::Load(node->GetInDataAnchor(1));
+
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+
+  float32_t negative_slope = 0.0;
+  GE_ASSERT_TRUE(ge::AttrUtils::GetFloat(node->GetOpDesc(), "negative_slope", negative_slope));
+
+  std::ostringstream oss;
+  oss.precision(7);                     // 设置小数点后位数
+  oss << std::fixed << negative_slope;  // 固定小数格式
+  std::string slope_str = oss.str();
+
+  loop::LoopVar scalar_slopevar = loop::Scalar(slope_str, dtype);
+  loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  auto scalar_broslope = loop::Broadcast(scalar_slopevar,status);
+
+  auto mask_pos = loop::Gt(features, scalar_zerovar);
+  auto mask_neg = loop::Le(features, scalar_zerovar);
+  auto mask_pos_float = loop::Cast(mask_pos, dtype);
+  auto mask_neg_float = loop::Cast(mask_neg, dtype);
+  auto grad_pos = loop::Mul(gradients, mask_pos_float);
+  auto grad_neg = loop::Mul(loop::Mul(gradients, mask_neg_float), scalar_broslope);
+  auto result = loop::Add(grad_pos, grad_neg);
+  loop::Store(node->GetOutDataAnchor(0), result);
+  return GRAPH_SUCCESS;
+}
 }  // namespace ge

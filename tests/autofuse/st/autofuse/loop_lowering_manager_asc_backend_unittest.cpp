@@ -2089,6 +2089,35 @@ TEST_F(LoopLoweringToAscBackendUT, AutoConvertInputBoolToUint8) {
   EXPECT_EQ(asc_node->outputs[0].attr.dtype, DT_FLOAT16);
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleUnsqueeze) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "2"});
+    auto unsqueeze = es::Unsqueeze(data0, {0, 1});
+    unsqueeze.SetSymbolShape({"1", "1", "s0", "2"});
+    es_graph_->SetOutput(unsqueeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Unsqueeze_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:1, 1:1, 2:s0, 3:2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, s0, 2], strides = [0, 0, 2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, s0, 2], strides = [0, 0, 2, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2, 3], repeats = [1, 1, s0, 2], strides = [0, 0, 2, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
