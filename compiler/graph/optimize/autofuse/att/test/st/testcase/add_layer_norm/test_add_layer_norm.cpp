@@ -55,6 +55,230 @@ class TestGenAddLayerNormalModelInfo : public ::testing::Test {
   }
 };
 
+void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
+  auto ONE = ge::sym::kSymbolOne;
+  auto ZERO = ge::sym::kSymbolZero;
+  // 定义轴的大小
+  auto A = ge::Symbol(128, "A");
+  auto R = ge::Symbol("R");
+  auto BL = ge::Symbol(8, "BL");
+
+  // 定义轴
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  // 定义节点
+  int exec_order = 0;
+  Data x1("x1", graph);
+  x1.attr.sched.exec_order = exec_order++;
+  x1.attr.sched.axis = {a.id, r.id, bl.id};
+  x1.y.dtype = ge::DT_FLOAT16;
+  *x1.y.axis = {a.id, r.id, bl.id};
+  *x1.y.repeats = {A, R, ONE};
+  *x1.y.strides = {R, ONE, ZERO};
+
+  Load x1Local("x1Local");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.exec_order = exec_order++;
+  x1Local.attr.sched.axis = {a.id, r.id, bl.id};
+  x1Local.y.dtype = ge::DT_FLOAT16;
+  *x1Local.y.axis = {a.id, r.id, bl.id};
+  *x1Local.y.repeats = {A, R, ONE};
+  *x1Local.y.strides = {R, ONE, ZERO};
+
+  Data x2("x2", graph);
+  x2.attr.sched.exec_order = exec_order++;
+  x2.attr.sched.axis = {a.id, r.id, bl.id};
+  x2.y.dtype = ge::DT_FLOAT16;
+  *x2.y.axis = {a.id, r.id, bl.id};
+  *x2.y.repeats = {A, R, ONE};
+  *x2.y.strides = {R, ONE, ZERO};
+
+  Load x2Local("x2Local");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.exec_order = exec_order++;
+  x2Local.attr.sched.axis = {a.id, r.id, bl.id};
+  x2Local.y.dtype = ge::DT_FLOAT16;
+  *x2Local.y.axis = {a.id, r.id, bl.id};
+  *x2Local.y.repeats = {A, R, ONE};
+  *x2Local.y.strides = {R, ONE, ZERO};
+
+  Data bias("bias", graph);
+  bias.attr.sched.exec_order = exec_order++;
+  bias.attr.sched.axis = {a.id, r.id, bl.id};
+  bias.y.dtype = ge::DT_FLOAT16;
+  *bias.y.axis = {a.id, r.id, bl.id};
+  *bias.y.repeats = {A, R, ONE};
+  *bias.y.strides = {R, ONE, ZERO};
+
+  Load biasLocal("biasLocal");
+  biasLocal.x = bias.y;
+  biasLocal.attr.sched.exec_order = exec_order++;
+  biasLocal.attr.sched.axis = {a.id, r.id, bl.id};
+  biasLocal.y.dtype = ge::DT_FLOAT16;
+  *biasLocal.y.axis = {a.id, r.id, bl.id};
+  *biasLocal.y.repeats = {A, R, ONE};
+  *biasLocal.y.strides = {R, ONE, ZERO};
+
+  CalcMean mean("mean");
+  mean.x1 = x1Local.y;
+  mean.x2 = x2Local.y;
+  mean.x3 = biasLocal.y;
+  mean.attr.sched.exec_order = exec_order++;
+  mean.attr.sched.axis = {a.id, r.id, bl.id};
+  mean.y1.dtype = ge::DT_FLOAT;        // mean
+  *mean.y1.axis = {a.id, r.id, bl.id};
+  *mean.y1.repeats = {A, ONE, ONE};
+  *mean.y1.strides = {ONE, ZERO, ZERO};
+  mean.y2.dtype = ge::DT_FLOAT16;        // x out
+  *mean.y2.axis = {a.id, r.id, bl.id};
+  *mean.y2.repeats = {A, R, ONE};
+  *mean.y2.strides = {R, ONE, ZERO};
+  mean.y3.dtype = ge::DT_FLOAT;        // x fp32
+  *mean.y3.axis = {a.id, r.id, bl.id};
+  *mean.y3.repeats = {A, R, ONE};
+  *mean.y3.strides = {R, ONE, ZERO};
+
+  Store x_out("x_out");
+  x_out.attr.sched.exec_order = exec_order++;
+  x_out.attr.sched.axis = {a.id, r.id, bl.id};
+  x_out.x = mean.y2;
+  x_out.y.dtype = ge::DT_FLOAT16;
+  *x_out.y.axis = {a.id, r.id, bl.id};
+  *x_out.y.repeats = {A, R, ONE};
+  *x_out.y.strides = {R, ONE, ZERO};
+
+  Store mean_out("mean_out");
+  mean_out.attr.sched.exec_order = exec_order++;
+  mean_out.attr.sched.axis = {a.id, r.id, bl.id};
+  mean_out.x = mean.y1;
+  mean_out.y.dtype = ge::DT_FLOAT;
+  *mean_out.y.axis = {a.id, r.id, bl.id};
+  *mean_out.y.repeats = {A, ONE, ONE};
+  *mean_out.y.strides = {ONE, ZERO, ZERO};
+
+  TbufData one("one", graph);
+  one.attr.sched.exec_order = exec_order++;
+  one.attr.sched.axis = {a.id, r.id, bl.id};
+  one.y.dtype = ge::DT_FLOAT;
+  *one.y.axis = {a.id, r.id, bl.id};
+  *one.y.repeats = {ONE, ONE, BL};
+  *one.y.strides = {ZERO, ZERO, ONE};
+
+  CalcRstd rstd("rstd");
+  rstd.attr.sched.exec_order = exec_order++;
+  rstd.attr.sched.axis = {a.id, r.id, bl.id};
+  rstd.x1 = mean.y3;
+  rstd.x2 = mean.y1;
+  rstd.x3 = one.y;
+  rstd.y1.dtype = ge::DT_FLOAT;      // x-mean
+  *rstd.y1.axis = {a.id, r.id, bl.id};
+  *rstd.y1.repeats = {A, R, ONE};
+  *rstd.y1.strides = {R, ONE, ZERO};
+  rstd.y2.dtype = ge::DT_FLOAT;     // rstd
+  *rstd.y2.axis = {a.id, r.id, bl.id};
+  *rstd.y2.repeats = {A, ONE, ONE};
+  *rstd.y2.strides = {ONE, ZERO, ZERO};
+
+  Store rstd_out("rstd_out");
+  rstd_out.attr.sched.exec_order = exec_order++;
+  rstd_out.attr.sched.axis = {a.id, r.id, bl.id};
+  rstd_out.x = rstd.y2;
+  rstd_out.y.dtype = ge::DT_FLOAT;
+  *rstd_out.y.axis = {a.id, r.id, bl.id};
+  *rstd_out.y.repeats = {A, ONE, ONE};
+  *rstd_out.y.strides = {ONE, ZERO, ZERO};
+
+  Data beta("beta", graph);
+  beta.attr.sched.exec_order = exec_order++;
+  beta.attr.sched.axis = {a.id, r.id, bl.id};
+  beta.y.dtype = ge::DT_FLOAT16;
+  *beta.y.axis = {a.id, r.id, bl.id};
+  *beta.y.repeats = {ONE, R, ONE};
+  *beta.y.strides = {ZERO, ONE, ZERO};
+
+  Load betaLocal("betaLocal");
+  betaLocal.x = beta.y;
+  betaLocal.attr.sched.exec_order = exec_order++;
+  betaLocal.attr.sched.axis = {a.id, r.id, bl.id};
+  betaLocal.y.dtype = ge::DT_FLOAT16;
+  *betaLocal.y.axis = {a.id, r.id, bl.id};
+  *betaLocal.y.repeats = {ONE, R, ONE};
+  *betaLocal.y.strides = {ZERO, ONE, ZERO};
+
+  Data gamma("gamma", graph);
+  gamma.attr.sched.exec_order = exec_order++;
+  gamma.attr.sched.axis = {a.id, r.id, bl.id};
+  gamma.y.dtype = ge::DT_FLOAT16;
+  *gamma.y.axis = {a.id, r.id, bl.id};
+  *gamma.y.repeats = {ONE, R, ONE};
+  *gamma.y.strides = {ZERO, ONE, ZERO};
+
+  Load gammaLocal("gammaLocal");
+  gammaLocal.x = gamma.y;
+  gammaLocal.attr.sched.exec_order = exec_order++;
+  gammaLocal.attr.sched.axis = {a.id, r.id, bl.id};
+  gammaLocal.y.dtype = ge::DT_FLOAT16;
+  *gammaLocal.y.axis = {a.id, r.id, bl.id};
+  *gammaLocal.y.repeats = {ONE, R, ONE};
+  *gammaLocal.y.strides = {ZERO, ONE, ZERO};
+
+  CalcY y("y");
+  y.attr.sched.exec_order = exec_order++;
+  y.attr.sched.axis = {a.id, r.id, bl.id};
+  y.x1 = rstd.y1;                 // x-mean
+  y.x2 = betaLocal.y;
+  y.x3 = gammaLocal.y;
+  y.x4 = rstd.y2;                 // rstd
+  y.y1.dtype = ge::DT_FLOAT16;
+  *y.y1.axis = {a.id, r.id, bl.id};
+  *y.y1.repeats = {A, R, ONE};
+  *y.y1.strides = {R, ONE, ZERO};
+
+  Store y_out("y_out");
+  y_out.attr.sched.exec_order = exec_order++;
+  y_out.attr.sched.axis = {a.id, r.id, bl.id};
+  y_out.x = y.y1;
+  y_out.y.dtype = ge::DT_FLOAT16;
+  *y_out.y.axis = {a.id, r.id, bl.id};
+  *y_out.y.repeats = {A, R, ONE};
+  *y_out.y.strides = {R, ONE, ZERO};
+
+  Output buf1("buf1");
+  buf1.x = x_out.y;
+  buf1.attr.sched.exec_order = exec_order++;
+  buf1.y.dtype = ge::DT_FLOAT16;
+  *buf1.y.axis = {a.id, r.id, bl.id};
+  *buf1.y.repeats = {A, R, ONE};
+  *buf1.y.strides = {R, ONE, ZERO};
+
+  Output buf2("buf2");
+  buf2.x = mean_out.y;
+  buf2.attr.sched.exec_order = exec_order++;
+  buf2.y.dtype = ge::DT_FLOAT;
+  *buf2.y.axis = {a.id, r.id, bl.id};
+  *buf2.y.repeats = {A, ONE, ONE};
+  *buf2.y.strides = {ONE, ZERO, ZERO};
+
+  Output buf3("buf3");
+  buf3.x = rstd_out.y;
+  buf3.attr.sched.exec_order = exec_order++;
+  buf3.y.dtype = ge::DT_FLOAT;
+  *buf3.y.axis = {a.id, r.id, bl.id};
+  *buf3.y.repeats = {A, ONE, ONE};
+  *buf3.y.strides = {ONE, ZERO, ZERO};
+
+  Output buf("buf");
+  buf.x = y_out.y;
+  buf.attr.sched.exec_order = exec_order++;
+  buf.y.dtype = ge::DT_FLOAT16;
+  *buf.y.axis = {a.id, r.id, bl.id};
+  *buf.y.repeats = {A, R, ONE};
+  *buf.y.strides = {R, ONE, ZERO};
+}
+
+
 void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
@@ -1722,7 +1946,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   // 1101
   ascir::AscGraph graph_normal("graph_normal");
   graph_normal.SetTilingKey(1101u);
-  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
+  Add_Layer_Norm_Normal_BeforeAutofuseConstInput(graph_normal);
   Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
   Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);

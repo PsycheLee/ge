@@ -444,6 +444,7 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   Expr fp32_size = CreateExpr(4);
   Expr uint8_size = CreateExpr(1);
   Expr bf16_size = CreateExpr(2);
+  Expr ub_align = CreateExpr(32);
   Expr blockdim = CreateExpr("block_dim");
   Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
 
@@ -470,6 +471,7 @@ std::map<PipeType, Expr> LoadApi(const std::string &op_type, const std::vector<T
   } else {
     return perf;
   }
+  data_size = ge::sym::Max(ub_align, data_size);
   auto cycles = ge::sym::Div(data_size, t);
   cycles = ge::sym::Add(cycles, h);
   perf[GetPipeType(op_type)] = cycles;
@@ -495,6 +497,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   Expr fp32_size = CreateExpr(4);
   Expr uint8_size = CreateExpr(1);
   Expr bf16_size = CreateExpr(2);
+  Expr ub_align = CreateExpr(32);
   Expr blockdim = CreateExpr("block_dim");
   Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
 
@@ -521,6 +524,7 @@ std::map<PipeType, Expr> StoreApi(const std::string &op_type, const std::vector<
   } else {
     return perf;
   }
+  data_size = ge::sym::Max(ub_align, data_size);
   auto cycles = ge::sym::Div(data_size, t);
   cycles = ge::sym::Add(cycles, h);
   perf[GetPipeType(op_type)] = cycles;

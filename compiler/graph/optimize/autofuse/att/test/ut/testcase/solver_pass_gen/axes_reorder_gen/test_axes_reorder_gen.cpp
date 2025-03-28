@@ -138,3 +138,28 @@ TEST_F(TestAxesReorderSolverGen, TEST_GEN_SOLVER_case2)
   EXPECT_NE(impl_code, "");
   EXPECT_NE(invoke_code, "");
 }
+
+TEST_F(TestAxesReorderSolverGen, GenUpperBoundFunc_ConstExpr) {
+    Expr var = CreateExpr("var");
+    AxesReorderSolverGen solver_gen("case_test", "TilingData");
+    solver_gen.from_axes_map_[var] = {CreateExpr(2), CreateExpr(3)};
+    
+    std::string result = solver_gen.GenUpperBoundFunc(var);
+    
+    std::string expected = R"(    GetUpperBoundFuncPtr var_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      upper_bound *= 2;
+      upper_bound *= 3;
+      return upper_bound;
+    };
+    var.upper_bound = var_upper_bound;
+)";
+    EXPECT_EQ(result, expected);
+}
+
+TEST_F(TestAxesReorderSolverGen, GenUpperBoundInfo_ConstExpr) {
+    Expr var = CreateExpr("var");
+    AxesReorderSolverGen solver("case_test", "TilingData");
+    solver.from_axes_map_[var] = {CreateExpr(5)}; // Constant expression
+    EXPECT_EQ(solver.GenUpperBoundInfo(var), "");
+}

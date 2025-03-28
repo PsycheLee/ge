@@ -355,6 +355,10 @@ std::string AxesReorderSolverGen::GenUpperBoundFunc(const Expr &var) {
     auto primary_args = from_axes[i].FreeSymbols();
     if (primary_args.empty()) {
       auto from_axis = from_axes[i];
+      if (from_axis.IsConstExpr()) {
+        strs += "      upper_bound *= " + Str(from_axes[i]) + ";\n";
+        continue;
+      }
       strs += "      int64_t " + Str(from_axis) + " = parent_vars[" + std::to_string(i) + "]->value;\n";
       valid_cond += ((valid_cond.size() > 0) ? " || " : "") + Str(from_axis) + " == -1";
     } else {
@@ -383,6 +387,9 @@ std::string AxesReorderSolverGen::GenUpperBoundInfo(const Expr &var) {
   for (uint32_t i = 0u; i < from_axes.size(); ++i) {
     auto primary_args = from_axes[i].FreeSymbols();
     if (primary_args.empty()) {
+      if (from_axes[i].IsConstExpr()) {
+        continue;
+      }
       set_vars += "    " + Str(var) + ".upper_bound_vars[" + std::to_string(i) + "] = &" + Str(from_axes[i]) + ";\n";
       ++from_axes_size;
     } else {

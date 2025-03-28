@@ -29,6 +29,7 @@
 namespace att {
 const std::string kInputNamePrefix = "_input_";
 const std::string kOutputNamePrefix = "_output_";
+const Expr kUBAlign = CreateExpr(32);
 
 AxisPosition ConvertAxisType(const ge::Axis::Type &type) {
   static const std::map<ge::Axis::Type, AxisPosition> kAxisTypeMap = {
@@ -253,6 +254,7 @@ Status AscendGraphParser::ConstructQueueContainer(const ge::AscTensorAttr &ascir
       queue_ptr->buf_location.emplace_back(HardwareDef::GM);
     } else {
       queue_ptr->buf_location.emplace_back(HardwareDef::UB);
+      queue_ptr->align = kUBAlign;
     }
     queue_containers_[ascir_tensor_info.que.id] = queue_ptr;
   }
@@ -270,6 +272,7 @@ Status AscendGraphParser::ConstructBufferContainer(const ge::AscTensorAttr &asci
       buf_ptr->buf_location.emplace_back(HardwareDef::GM);
     } else {
       buf_ptr->buf_location.emplace_back(HardwareDef::UB);
+      buf_ptr->align = kUBAlign;
     }
     buf_containers_[ascir_tensor_info.buf.id] = buf_ptr;
   }
