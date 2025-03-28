@@ -36,6 +36,10 @@ bool Nc1hwc02NchwAreSymmetry(const ge::NodePtr &src_node, const ge::NodePtr &dst
   const auto &src_out_desc = src_node->GetOpDesc()->MutableOutputDesc(0);
   const auto &dst_in_desc = dst_node->GetOpDesc()->MutableInputDesc(0);
   const auto &dst_out_desc = dst_node->GetOpDesc()->MutableOutputDesc(0);
+  GE_CHECK_NOTNULL(src_in_desc);
+  GE_CHECK_NOTNULL(src_out_desc);
+  GE_CHECK_NOTNULL(dst_in_desc);
+  GE_CHECK_NOTNULL(dst_out_desc);
 
   // check MCHW src_out_dims dst_in_dims shape H*W same
   const auto &src_out_dims = src_out_desc->GetShape().GetDims();
@@ -200,7 +204,6 @@ bool TransOpSymmetryEliminationPass::DescAreSymmetry(const NodePtr &src_node, co
   }
   const bool need_judge_again = !is_symmetry && (src_node->GetType() == TRANSDATA) &&
                                 (dst_node->GetType() == TRANSDATA) && (src_input_shape != dst_output_shape);
-
   if (need_judge_again) {
     is_symmetry = IsTransdataMemLayoutSymmetry(src_node, dst_node);
   }
@@ -225,6 +228,10 @@ bool TransOpSymmetryEliminationPass::IsTransdataMemLayoutSymmetry(const NodePtr 
   auto src_out_desc = src_node->GetOpDesc()->GetOutputDescPtr(0);
   auto dst_in_desc = dst_node->GetOpDesc()->GetInputDescPtr(0);
   auto dst_out_desc = dst_node->GetOpDesc()->GetOutputDescPtr(0);
+  GE_CHECK_NOTNULL(src_in_desc);
+  GE_CHECK_NOTNULL(src_out_desc);
+  GE_CHECK_NOTNULL(dst_in_desc);
+  GE_CHECK_NOTNULL(dst_out_desc);
 
   const bool is_format_dt_shapesize_continuously = ((src_in_desc->GetFormat() == dst_out_desc->GetFormat()) &&
       (src_out_desc->GetFormat() == dst_in_desc->GetFormat()) &&

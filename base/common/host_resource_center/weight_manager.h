@@ -33,7 +33,7 @@ class WeightManager : public HostResourceManager {
                           std::shared_ptr<HostResource> &host_resource) override;
   Status TakeoverResources(const std::shared_ptr<AttrHolder> &attr_holder) override;
 
-  ~WeightManager() = default;
+  ~WeightManager() override = default;
 
   WeightManager(const WeightManager &host_resource_mgr) = delete;
   WeightManager(const WeightManager &&host_resource_mgr) = delete;
