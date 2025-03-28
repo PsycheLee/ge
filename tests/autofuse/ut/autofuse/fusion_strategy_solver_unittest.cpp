@@ -22,6 +22,7 @@
 #include "src/ascir_ops.h"
 #include "graph/utils/node_utils.h"
 #include "utils/auto_fuse_config.h"
+#include "ascgen_log.h"
 
 using namespace std;
 using namespace testing;
@@ -880,9 +881,9 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_concat) {
   auto pre_nodes_size = graph->GetAllNodesSize();
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new ConcatFusionDecider()));
   FusionStrategySolver  fusion_strategy_solver;
-  dlog_setlevel(0, 0, 0);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
-  dlog_setlevel(0, 3, 0);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
 

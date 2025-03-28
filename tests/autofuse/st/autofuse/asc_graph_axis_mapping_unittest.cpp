@@ -20,15 +20,16 @@
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
+#include "ascgen_log.h"
 
 namespace ge {
 class AscGraphAxisMappingTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(0, 0, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
   void TearDown() override {
-    dlog_setlevel(0, 3, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
 };
 

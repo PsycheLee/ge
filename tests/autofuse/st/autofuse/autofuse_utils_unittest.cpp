@@ -24,15 +24,16 @@
 #include "src/ascir_ops.h"
 #include "proto/ge_ir.pb.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "ascgen_log.h"
 
 namespace ge {
 class AutofuseUtilsTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(0, 0, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
   void TearDown() override {
-    dlog_setlevel(0, 3, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
 };
 

@@ -25,16 +25,17 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
+#include "ascgen_log.h"
 namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(0, 0, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     setenv("DUMP_GE_GRAPH", "1", 1); 
     setenv("DUMP_GRAPH_LEVEL", "1", 1); 
   }
   void TearDown() override {
-    dlog_setlevel(0, 3, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
     unsetenv("DUMP_GE_GRAPH");
     unsetenv("DUMP_GRAPH_LEVEL");
   }
