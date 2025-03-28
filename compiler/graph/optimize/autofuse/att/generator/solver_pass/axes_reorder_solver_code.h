@@ -118,6 +118,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool Run();\n";
   codes += "protected:\n";
   codes += "  virtual bool CalUsedCoreNum(double &used_core_num) = 0;\n";
+  codes += "  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;\n";
   codes += "  virtual double GetPerf() = 0;\n";
   codes += "  AxesReorderSolverInput input_;\n";
   codes += "private:\n";
@@ -208,8 +209,8 @@ inline std::string GenSatisfyCons() {
   codes += "  return true;\n";
   codes += "}\n";
   codes += "bool AxesReorderSolver::SatisfyMCCons() {\n";
-  codes += "  double used_core_num = 0;\n";
-  codes += "  CalUsedCoreNum(used_core_num);\n";
+  codes += "  int32_t used_core_num = 0;\n";
+  codes += "  CalRealUsedCoreNum(used_core_num);\n";
   codes += "  return used_core_num <= static_cast<int32_t>(input_.core_num); \n";
   codes += "}\n";
   codes += "\n";

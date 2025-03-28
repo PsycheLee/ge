@@ -263,6 +263,7 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   codes += "  explicit AxesReorderSolver" + tiling_case_id_ + "(const AxesReorderSolverInput input) : AxesReorderSolver(input) {}\n";
   codes += "  ~AxesReorderSolver" + tiling_case_id_ + "() = default;\n";
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
+  codes += "  bool CalRealUsedCoreNum(int32_t &used_corenum) override;\n";
   codes += "  double GetPerf() override;\n";
   codes += "};\n";
   codes += "\n";
@@ -272,6 +273,14 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
     codes += ObtainRelatedVars(corenum_cons);
     codes += "  used_core_num = " + GetSmoothString(Str(corenum_cons)) + ";\n";
+  }
+  codes += "  return true;\n";
+  codes += "}\n";
+  codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalRealUsedCoreNum(int32_t &used_core_num) {\n";
+  if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
+    Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];
+    codes += ObtainRelatedVars(corenum_cons);
+    codes += "  used_core_num = " + Str(corenum_cons) + ";\n";
   }
   codes += "  return true;\n";
   codes += "}\n";
