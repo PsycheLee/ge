@@ -1,17 +1,28 @@
+/**
+ * Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCEND_API_BROADCAST_H__
+#define __ASCEND_API_BROADCAST_H__
 
 #include "kernel_operator.h"
 
 template <typename T>
-inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint16_t src_m,
-                                 const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m, const uint16_t dst_k,
-                                 const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
-  uint16_t inner_offset = src_z == 0 ? 1 : src_z;
-  uint16_t dst_inner_offset = dst_k * inner_offset;
+inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
+                                 const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
+                                 const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
+  uint32_t inner_offset = src_z == 0 ? 1 : src_z;
+  uint32_t dst_inner_offset = dst_k * inner_offset;
   constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
   constexpr uint32_t outer_dim_max_loop = MAX_REPEAT_NUM * one_blk_num;
-  const uint16_t src_inner_offset = src_k * inner_offset;
+  const uint32_t src_inner_offset = src_k * inner_offset;
   if (src_inner_offset >= outer_dim_max_loop) {
-    for (uint16_t i = 0; i < dst_m; i++) {
+    for (uint32_t i = 0; i < dst_m; i++) {
       AscendC::DataCopy(dst[i * dst_inner_offset], src, dst_inner_offset);
     }
     AscendC::PipeBarrier<PIPE_V>();
@@ -49,11 +60,11 @@ inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalT
 }
 
 template <typename T>
-inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint16_t src_m,
-                                 const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m, const uint16_t dst_k,
-                                 const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
-  uint16_t inner_offset = src_z == 0 ? 1 : src_z;
-  uint16_t dst_inner_offset = dst_k * inner_offset;
+inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
+                                 const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
+                                 const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
+  uint32_t inner_offset = src_z == 0 ? 1 : src_z;
+  uint32_t dst_inner_offset = dst_k * inner_offset;
   if (src_m == 1 && src_k == dst_k && src_z == dst_z) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     BroadcastFirstDim(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf);
   } else if (src_k == 1 && src_m == dst_m && src_z == dst_z) {
@@ -75,7 +86,7 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
     const uint32_t src_shape[2] { uint32_t(src_m * src_k), src_z };
     AscendC::Broadcast<T, 2, 0>(dst, src, dst_shape, src_shape, tmp_buf);
   } else if (src_m == dst_m && src_k == 1 && src_z == 1) { // (A, 1, 1) -> (A, B, C)
-    uint16_t dst_offset = dst_k * dst_z;
+    uint32_t dst_offset = dst_k * dst_z;
     for (int i = 0; i < src_m; i++) {
       const T scalarVlue = src.GetValue(i);
       AscendC::PipeBarrier<PIPE_V>();
@@ -86,9 +97,9 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
   }
 }
 
-inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTensor<uint8_t> &src, const uint16_t src_m,
-                                 const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m, const uint16_t dst_k,
-                                 const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
+inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTensor<uint8_t> &src, const uint32_t src_m,
+                                 const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
+                                 const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
@@ -100,8 +111,8 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
     uint32_t src_size = src_m * inner_size;
     const uint32_t align_src_size = KernelUtils::SizeAlign(src_size, half_one_blk_size);
     auto src_tmp_buf = half_tmp_buf;
-    const uint16_t outer_batch = (one_loop_num - align_src_size) / (2 * inner_size * sizeof(half));
-    uint16_t dst_loop_cnt = dst_m / outer_batch;
+    const uint32_t outer_batch = (one_loop_num - align_src_size) / (2 * inner_size * sizeof(half));
+    uint32_t dst_loop_cnt = dst_m / outer_batch;
     AscendC::SetMaskCount();
     AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(src_size);
     AscendC::Cast<half, uint8_t, false>(src_tmp_buf, src, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
@@ -113,7 +124,7 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
     auto dst_tmp_buffer = half_tmp_buf[align_src_size];
     auto inter_buf = dst_tmp_buffer[align_dst_size].template ReinterpretCast<uint8_t>();
     uint32_t dst_offset = 0;
-    for (uint16_t idx = 0; idx < dst_loop_cnt; idx++) {
+    for (uint32_t idx = 0; idx < dst_loop_cnt; idx++) {
       Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, outer_batch, src_k, dst_z, inter_buf);
       AscendC::PipeBarrier<PIPE_V>();
       AscendC::SetMaskCount();
@@ -124,7 +135,7 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
       AscendC::ResetMask();
       dst_offset += offset;
     }
-    const uint16_t tail_outer_cnt = dst_m - dst_loop_cnt * outer_batch;
+    const uint32_t tail_outer_cnt = dst_m - dst_loop_cnt * outer_batch;
     if (tail_outer_cnt > 0) {
       Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, tail_outer_cnt, src_k, dst_z, inter_buf);
       AscendC::PipeBarrier<PIPE_V>();
@@ -141,8 +152,8 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
       const uint32_t factor = src_m * (src_z == 0 ? 1 : src_z);
       uint32_t src_size = src_k * factor;
       const uint32_t align_src_size = KernelUtils::SizeAlign(src_size, half_one_blk_size);
-      const uint16_t inner_batch = (one_loop_num - align_src_size) / (2 * factor * sizeof(half));
-      uint16_t dst_loop_cnt = dst_k / inner_batch;
+      const uint32_t inner_batch = (one_loop_num - align_src_size) / (2 * factor * sizeof(half));
+      uint32_t dst_loop_cnt = dst_k / inner_batch;
       AscendC::SetMaskCount();
       AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(src_size);
       AscendC::Cast<half, uint8_t, false>(src_tmp_buf, src, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
@@ -154,7 +165,7 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
       auto dst_tmp_buffer = half_tmp_buf[align_src_size];
       auto inter_buf = dst_tmp_buffer[align_dst_size].template ReinterpretCast<uint8_t>();
       uint32_t dst_offset = 0;
-      for (uint16_t idx = 0; idx < dst_loop_cnt; idx++) {
+      for (uint32_t idx = 0; idx < dst_loop_cnt; idx++) {
         Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, dst_m, inner_batch, dst_z, inter_buf);
         AscendC::PipeBarrier<PIPE_V>();
         AscendC::SetMaskCount();
@@ -165,7 +176,7 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
         AscendC::ResetMask();
         dst_offset += offset;
       }
-      const uint16_t tail_inner_cnt = dst_k - dst_loop_cnt * inner_batch;
+      const uint32_t tail_inner_cnt = dst_k - dst_loop_cnt * inner_batch;
       if (tail_inner_cnt > 0) {
         Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, dst_m, tail_inner_cnt, dst_z, inter_buf);
         AscendC::PipeBarrier<PIPE_V>();
@@ -180,8 +191,8 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
       const uint8_t scalar = 0.0;
       const uint32_t dst_shape[2] { dst_k, dst_z };
       const uint32_t src_shape[2] { src_k, src_z };
-      uint16_t inner_offset = src_z == 0 ? 1 : src_z;
-      uint16_t dst_inner_offset = dst_k * inner_offset;
+      uint32_t inner_offset = src_z == 0 ? 1 : src_z;
+      uint32_t dst_inner_offset = dst_k * inner_offset;
       for (int i = 0; i < src_m; i++) {
         AscendC::Broadcast<uint8_t, 2, 0>(dst[i * dst_inner_offset], src[i * inner_offset],
           dst_shape, src_shape, tmp_buf);
@@ -197,25 +208,25 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
 }
 
 inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTensor<int64_t> &src,
-                                 const uint16_t src_m, const uint16_t src_k, const uint16_t src_z, const uint16_t dst_m,
-                                 const uint16_t dst_k, const uint16_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
+                                 const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m,
+                                 const uint32_t dst_k, const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf) {
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
   LocalTensor<int32_t> dst_int32 = dst.ReinterpretCast<int32_t>();
   LocalTensor<int32_t> src_int32 = src.ReinterpretCast<int32_t>();
-  const uint16_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int32_t);
-  uint16_t inner_offset = src_z == 0 ? 1 : src_z;
-  uint16_t dst_inner_offset = dst_k * inner_offset;
-  uint16_t kRatio = sizeof(int64_t) / sizeof(int32_t);
+  const uint32_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int32_t);
+  uint32_t inner_offset = src_z == 0 ? 1 : src_z;
+  uint32_t dst_inner_offset = dst_k * inner_offset;
+  uint32_t kRatio = sizeof(int64_t) / sizeof(int32_t);
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     if (src_z == 0) {
       const int32_t scalar = 0.0;
       const uint32_t one_max_rpt_calc_m = MAX_REPEAT_NUM * k_repeat_size / dst_inner_offset;
       const uint32_t max_cnt = one_max_rpt_calc_m * dst_inner_offset;
-      const uint16_t rpt_loop_num = dst_m / one_max_rpt_calc_m;
+      const uint32_t rpt_loop_num = dst_m / one_max_rpt_calc_m;
       uint32_t dst_offset = 0;
-      uint16_t dst_rpt_stride = (dst_inner_offset * sizeof(int64_t)) / ONE_BLK_SIZE;
+      uint32_t dst_rpt_stride = (dst_inner_offset * sizeof(int64_t)) / ONE_BLK_SIZE;
       if (dst_rpt_stride < 256) {
         AscendC::SetMaskCount();
         AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
@@ -253,7 +264,7 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
       const int32_t scalar = 0.0;
       for (int i = 0; i < src_m; i++) {
         const int32_t scalar = 0.0;
-        uint16_t dst_rpt_stride = (dst_z * sizeof(int64_t)) / ONE_BLK_SIZE;
+        uint32_t dst_rpt_stride = (dst_z * sizeof(int64_t)) / ONE_BLK_SIZE;
         if (dst_rpt_stride >= 256) {
           for (int j = 0; j < dst_k; ++j) {
             AscendC::Adds(dst_int32[(i * dst_inner_offset + inner_offset * j) * kRatio],
@@ -262,7 +273,7 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
         } else {
           const uint32_t one_max_rpt_calc_k = MAX_REPEAT_NUM * k_repeat_size / dst_z;
           const uint32_t max_cnt = dst_z * one_max_rpt_calc_k;
-          const uint16_t rpt_loop_num = dst_k / one_max_rpt_calc_k;
+          const uint32_t rpt_loop_num = dst_k / one_max_rpt_calc_k;
           uint32_t dst_offset = i * dst_inner_offset * kRatio;
           AscendC::SetMaskCount();
           AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
@@ -291,3 +302,4 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
     ASSERT(false && "Broadcast size not support.");
   }
 }
+#endif // __ASCEND_API_BROADCAST_H__
