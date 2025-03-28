@@ -61,7 +61,7 @@ class HeterogeneousModelIoHelper {
   Status FetchFlowMsg(const DeployQueueAttr &queue_attr,
                       const ExchangeService::ControlInfo &control_info,
                       const GeTensorDescPtr &output_desc,
-                      FlowMsgBasePtr &flow_msg);
+                      FlowMsgBasePtr &flow_msg) const;
 
   /// @ingroup ge
   /// @brief Feed tensor to queue
@@ -84,7 +84,7 @@ class HeterogeneousModelIoHelper {
 
   Status EnqueueFlowMsg(const FlowMsgBasePtr &flow_msg,
                         const DeployQueueAttr &queue_attr,
-                        const ExchangeService::ControlInfo &control_info);
+                        const ExchangeService::ControlInfo &control_info) const;
 
   std::vector<DeployQueueAttr> input_queue_attrs_;
   std::vector<std::vector<DeployQueueAttr>> broadcast_input_queue_attrs_;

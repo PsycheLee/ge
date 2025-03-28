@@ -15,6 +15,7 @@
 #include "ge/ge_api_types.h"
 #include "common/plugin/ge_util.h"
 #include "graph/node.h"
+#include "framework/common/debug/log.h"
 
 namespace ge {
 class AiCpuResources {
@@ -23,6 +24,15 @@ class AiCpuResources {
   ~AiCpuResources() noexcept;
   GE_DELETE_ASSIGN_AND_COPY(AiCpuResources);
 
+  static Status Resize(std::vector<uint8_t> &task_args, size_t args_size) {
+    try {
+      task_args.resize(args_size);
+    } catch (...) {
+      GELOGE(FAILED, "Failed to resize task args to %zu", args_size);
+      return FAILED;
+    }
+    return SUCCESS;
+  }
   static const std::string &ResourceTypeQueue();
   static const std::string &ResourceTypeChannel();
   static const std::string &ResourceTypeVdecChannel();
