@@ -166,17 +166,19 @@ inline void TopologicalSorting(const ComputeGraphPtr graph) {
       [](const ge::NodePtr &a, const ge::NodePtr &b) { return a->GetOpDesc()->GetId() < b->GetOpDesc()->GetId(); });
 }
 
-inline void RemoveDuplicates(vector<ge::NodePtr> &nodes) {
-  std::unordered_set<NodePtr> seen;
-  auto write = nodes.begin();
-  for (auto read = nodes.begin(); read != nodes.end(); ++read) {
+// 去重模板函数
+template <typename Container>
+inline void RemoveDuplicates(Container &container) {
+  std::unordered_set<typename Container::value_type> seen;
+  auto write = container.begin();
+  for (auto read = container.begin(); read != container.end(); ++read) {
     if (seen.find(*read) == seen.end()) {
       *write = *read;
       seen.insert(*read);
       ++write;
     }
   }
-  nodes.erase(write, nodes.end());
+  container.erase(write, container.end());
 }
 
 // 更新子图的fused_subgraph_outputs属性，保证cse融合后的节点输出和ascgraph的输出节点对应，简化对子图输出的管理

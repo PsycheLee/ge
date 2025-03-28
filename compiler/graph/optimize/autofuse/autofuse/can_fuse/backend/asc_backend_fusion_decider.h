@@ -157,6 +157,8 @@ class AscBackendFusionDecider : public FusionDecider {
                                                   const NodePtr &node1, const NodePtr &node2, const NodePtr &fused_node,
                                                   const NodeFuseInfo &node_fuse_info);
 
+  Status UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map);
+
  private:
   /**
    * 判断两个节点是否可以融合
@@ -270,6 +272,11 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 返回 SUCCESS 表示属性更新成功，否则返回 FAILED
    */
   Status AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph);
+
+  static Status GetPossibleFuseNodePairFromSubgraph(std::set<std::pair<NodePtr, NodePtr>> &fuse_possibility_map,
+                                                    const ComputeGraphPtr &subgraph);
+
+  static Status ResetFusedSubgraphOutputsAttr(const NodePtr &node1, const NodePtr &node2);
 };
 
 // fusedAscBackendNode下的子图融合策略，canfuse条件是是否能循环合并

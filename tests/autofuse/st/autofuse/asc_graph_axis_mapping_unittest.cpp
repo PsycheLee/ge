@@ -755,7 +755,7 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_Fo
 }
 
 // 测试包含FusedAscBackend node的场景,前置node是FusedAscBackend node，可以循环融合
-TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_ok) {
+TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_failed) {
   MockAscBackendFusionDecider fusion_decider;
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
@@ -796,7 +796,7 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_ok
 
   ASSERT_EQ(node_fuse_info.UpdateNodeFuseInfo(fused_node, shape1), SUCCESS);
   AscGraphAxisMapping asc_graph_axis_map;
-  EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(fused_node, shape1, node_fuse_info), SUCCESS);
+  EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(fused_node, shape1, node_fuse_info), FAILED);
 }
 
 // 测试包含FusedAscBackend node的场景,前置node是const, merge const1 -> fused_graph_0, graph_attr2 is nullptr

@@ -141,7 +141,7 @@ Status BackendUtils::ApplyViewOp(const NodePtr &data_node, std::vector<int64_t> 
     output_attr->strides[index1] = output_attr->strides[index2];
     output_attr->strides[index2] = tmp_strides;
   }
-  GELOGD("apply viewop after, node %s(%s) output repeats:%s strides:%s.", data_node->GetNamePtr(),
+  GELOGD("apply view op after, node %s(%s) output repeats:%s strides:%s.", data_node->GetNamePtr(),
          data_node->GetType().c_str(), AutofuseUtils::VectorToStr(output_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(output_attr->strides).c_str());
   return SUCCESS;
@@ -282,7 +282,7 @@ Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const
     GE_ASSERT_NOTNULL(data_node);
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node->GetInDataAnchor(input_idx)));
   }
-  GELOGD("node %s(%s) in num(%u), create subgraph input succ.", node->GetNamePtr(), node->GetType().c_str(), in_nums);
+  GELOGD("node %s(%s) in num(%u), create subgraph input success.", node->GetNamePtr(), node->GetType().c_str(), in_nums);
   return SUCCESS;
 }
 
@@ -330,7 +330,7 @@ Status BackendUtils::CreateSubGraphOutput(const ComputeGraphPtr &sub_graph, cons
     GE_ASSERT_NOTNULL(node_attr);
     *input_attr = *node_attr;
   }
-  GELOGD("node %s(%s) out num(%u), create subgraph output succ.", node->GetNamePtr(), node->GetType().c_str(),
+  GELOGD("node %s(%s) out num(%u), create subgraph output success.", node->GetNamePtr(), node->GetType().c_str(),
          out_nums);
   return SUCCESS;
 }
@@ -446,7 +446,7 @@ void BackendUtils::GetOutputMap(const std::vector<std::pair<int32_t, int32_t>> &
 // 更新子图的fused_subgraph_outputs属性，保证融合后的节点输出和ascgraph的输出节点对应，简化对子图输出的管理
 Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, const NodePtr &node) {
   if ((node->GetType() != kAscBackendType)) {
-    GELOGD("node %s(%s) no need update subgraph output att.", node->GetNamePtr(), node->GetType().c_str());
+    GELOGD("node %s(%s) no need update subgraph output attr.", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
   }
   auto autofuse_attr = GetNodeAutoFuseAttr(node);
@@ -668,7 +668,7 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
   GE_ASSERT_NOTNULL(attr);
   if (GetInterAttrs(attr).axis_group.y_group.empty()) {
     if ((node->GetType() != kAscBackendType)) {
-      GELOGD("node(%s) fusedascbackend node no axis group info", node->GetNamePtr());
+      GELOGD("node(%s) fusedascbackend node no axis group info.", node->GetNamePtr());
       return FAILED;
     }
     auto asc_graph = GetNodeFusedAscGraph(node);
@@ -678,25 +678,25 @@ Status BackendUtils::GetAscGraphAxisGroup(const NodePtr &node, optimize::autosch
   } else {
     axes_group = GetInterAttrs(attr).axis_group;
   }
-  GELOGD("node:%s(%s) origin group info:%s", node->GetNamePtr(), node->GetType().c_str(),
+  GELOGD("node:%s(%s) origin group info:%s.", node->GetNamePtr(), node->GetType().c_str(),
          axes_group.ToString().c_str());
   if (ConvertAxis(axis_map, axes_group.x_group, true) != SUCCESS) {
-    GELOGD("node(%s) convert xgroup axis faild", node->GetNamePtr());
+    GELOGD("node(%s) convert xgroup axis failed.", node->GetNamePtr());
     return FAILED;
   }
   if (ConvertAxis(axis_map, axes_group.y_group, true) != SUCCESS) {
-    GELOGD("node(%s) convert ygroup axis faild", node->GetNamePtr());
+    GELOGD("node(%s) convert ygroup axis failed.", node->GetNamePtr());
     return FAILED;
   }
   if (ConvertAxis(axis_map, axes_group.r_group, true) != SUCCESS) {
-    GELOGD("node(%s) convert rgroup axis faild", node->GetNamePtr());
+    GELOGD("node(%s) convert rgroup axis failed.", node->GetNamePtr());
     return FAILED;
   }
   if (ConvertAxis(axis_map, axes_group.n_group, true) != SUCCESS) {
-    GELOGD("node(%s) convert ngroup axis faild", node->GetNamePtr());
+    GELOGD("node(%s) convert ngroup axis failed.", node->GetNamePtr());
     return FAILED;
   }
-  GELOGD("node:%s(%s) convert group info:%s", node->GetNamePtr(), node->GetType().c_str(),
+  GELOGD("node:%s(%s) convert group info:%s.", node->GetNamePtr(), node->GetType().c_str(),
          axes_group.ToString().c_str());
   return SUCCESS;
 }
@@ -718,7 +718,7 @@ void BackendUtils::MergeAxesOrder(optimize::autoschedule::AxisGroup &group1,
     std::set_difference(group2.axes_order.begin(), group2.axes_order.end(), group1.axes_order.begin(),
                         group1.axes_order.end(), std::back_inserter(difference));
     group1.axes_order.insert(group1.axes_order.end(), difference.begin(), difference.end());
-    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order.size(),
+    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu.", group1.axes_order.size(),
            group2.axes_order.size());
   } else if (is_group2_subset) {
     // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.axes_order 中
@@ -726,7 +726,7 @@ void BackendUtils::MergeAxesOrder(optimize::autoschedule::AxisGroup &group1,
     std::set_difference(group1.axes_order.begin(), group1.axes_order.end(), group2.axes_order.begin(),
                         group2.axes_order.end(), std::back_inserter(difference));
     group2.axes_order.insert(group2.axes_order.end(), difference.begin(), difference.end());
-    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu", group1.axes_order.size(),
+    GELOGD("complete group1 axes_order size:%zu, group2 axes_order size:%zu.", group1.axes_order.size(),
            group2.axes_order.size());
   } else {
     // 如果两者都不是对方的子集，无需合并
@@ -737,7 +737,7 @@ void BackendUtils::MergeAxesOrder(optimize::autoschedule::AxisGroup &group1,
 bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1,
                                        optimize::autoschedule::AxisGroup &group2,
                                        optimize::autoschedule::AxisGroup &merged_axes_group) {
-  GELOGD("origin group1 info:%s, group2 info:%s", group1.ToString().c_str(), group2.ToString().c_str());
+  GELOGD("origin group1 info:%s, group2 info:%s.", group1.ToString().c_str(), group2.ToString().c_str());
 
   // 两个group可能轴个数不同，比如reduce+elemwise垂直融合
   auto collect_elements = [](const std::vector<int64_t> &vec1, const std::vector<int64_t> &vec2,
@@ -767,14 +767,14 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
     std::set_difference(group2_all_elements.begin(), group2_all_elements.end(), group1_all_elements.begin(),
                         group1_all_elements.end(), std::back_inserter(difference));
     group1.y_group.insert(group1.y_group.end(), difference.begin(), difference.end());
-    GELOGD("complete group1 info:%s, group2 info:%s", group1.ToString().c_str(), group2.ToString().c_str());
+    GELOGD("complete group1 info:%s, group2 info:%s.", group1.ToString().c_str(), group2.ToString().c_str());
   } else if (is_group2_subset) {
     // 如果 group2 是 group1 的子集，将 group1 的差异元素追加到 group2.y_group 中
     std::vector<int64_t> difference;
     std::set_difference(group1_all_elements.begin(), group1_all_elements.end(), group2_all_elements.begin(),
                         group2_all_elements.end(), std::back_inserter(difference));
     group2.y_group.insert(group2.y_group.end(), difference.begin(), difference.end());
-    GELOGD("complete group1 info:%s, group2 info:%s", group1.ToString().c_str(), group2.ToString().c_str());
+    GELOGD("complete group1 info:%s, group2 info:%s.", group1.ToString().c_str(), group2.ToString().c_str());
   } else {
     // 如果两者都不是对方的子集，无需合并
     GELOGD("axis group not map, can merge failed.");
@@ -785,7 +785,7 @@ bool BackendUtils::IsCanMergeAxisGroup(optimize::autoschedule::AxisGroup &group1
   MergeAxesOrder(group1, group2);
 
   auto ret = CanMergeAxisGroup(group1, group2, merged_axes_group);
-  GELOGD("merged group info:%s", merged_axes_group.ToString().c_str());
+  GELOGD("merged group info:%s.", merged_axes_group.ToString().c_str());
   return ret;
 }
 
@@ -952,7 +952,7 @@ AutoFuseAttrs *BackendUtils::GetAscGraphOutputAttr(const NodePtr &node1, const N
       for (const auto &node1_peer_anchor : node1_out_anchor->GetPeerInDataAnchorsPtr()) {
         if (node2 == node1_peer_anchor->GetOwnerNode()) {
           anchor_index = node1_out_anchor->GetIdx();
-          GELOGI("node1:%s out:%d --> node2:%s", node1->GetNamePtr(), anchor_index, node2->GetNamePtr());
+          GELOGI("node1:%s out:%d --> node2:%s.", node1->GetNamePtr(), anchor_index, node2->GetNamePtr());
           break;
         }
       }
@@ -1007,7 +1007,7 @@ bool BackendUtils::CanFuseByStrategy(const NodePtr &node1, const NodePtr &node2,
 
   // 融合后节点数超过总数限制不做融合
   if ((attr1->GetFusionNodesSize() + attr2->GetFusionNodesSize()) > max_fusion_nodes_size) {
-    GELOGI("cannot fuse %s with %s: exceeds max fusion:%lu, node1 size:%zu, node2 size:%lu",
+    GELOGI("cannot fuse %s with %s: exceeds max fusion:%lu, node1 size:%zu, node2 size:%lu.",
            node1->GetNamePtr(), node2->GetNamePtr(), max_fusion_nodes_size, attr1->GetFusionNodesSize(),
            attr2->GetFusionNodesSize());
     return false;
@@ -1035,7 +1035,7 @@ uint64_t BackendUtils::GetAllFuseType(const NodePtr &node1, const NodePtr &node2
   const auto fuse_type1 = attr1->GetAllFuseType();
   const auto fuse_type2 = attr2->GetAllFuseType();
   const auto fuse_type = fuse_type1 | fuse_type2;
-  GELOGD("node1:%s and node2:%s fuse_type:%u", node1->GetNamePtr(), node2->GetNamePtr(), fuse_type);
+  GELOGD("node1:%s and node2:%s fuse_type:%u.", node1->GetNamePtr(), node2->GetNamePtr(), fuse_type);
   return fuse_type;
 }
 

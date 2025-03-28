@@ -138,7 +138,7 @@ Status FusingNode::Fuse(const FusingNodePtr &node1, const FusingNodePtr &node2, 
 
   // 更新融合节点自己的读写内存信息
   GE_ASSERT_SUCCESS(UpdateReadsAndWrites());
-  GELOGD("%s input size:%u output size:%u", node_->GetNamePtr(), node_->GetAllInDataAnchorsSize(),
+  GELOGD("%s input size:%u output size:%u.", node_->GetNamePtr(), node_->GetAllInDataAnchorsSize(),
          node_->GetAllOutDataAnchorsSize());
 
   // 融合后，融合节点的输出节点对应读写内存信息发生变化，需要更新
@@ -166,7 +166,7 @@ Status FusingNode::Fuse(const FusingNodePtr &node1, const FusingNodePtr &node2, 
 }
 
 Status FusingNode::UpdateReadsAndWrites() {
-  GELOGD("Updating reads and writes for node: %s", GetNamePtr());
+  GELOGD("Updating reads and writes for node: %s.", GetNamePtr());
   read_writes_.clear();
   GE_ASSERT_SUCCESS(GetReadsByNode(node_, read_writes_));
   GE_ASSERT_SUCCESS(GetWritesByNode(node_, read_writes_));
@@ -283,7 +283,7 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
 
     GE_ASSERT_SUCCESS(FuseNodesOnce(i, graph, cycle_detector, nodes, can_not_fuse_nodes));
     const size_t new_nodes_size = nodes.size();
-    GELOGI("completed fusion round %u/%u, fused %zu nodes into %zu nodes", i + 1U, max_fuse_rounds, old_nodes_size,
+    GELOGI("completed fusion round %u/%u, fused %zu nodes into %zu nodes.", i + 1U, max_fuse_rounds, old_nodes_size,
            new_nodes_size);
 
     if ((new_nodes_size == old_nodes_size) || (new_nodes_size == 1U)) {
@@ -349,7 +349,7 @@ Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGr
       std::swap(fused_node1, fused_node2);
       std::swap(primal_node1, primal_node2);
     }
-    GELOGI("try to fuse node1:%s(fusing_node:%s), node2:%s(fusing_node:%s)", primal_node1->GetNamePtr(),
+    GELOGI("try to fuse node1:%s(fusing_node:%s), node2:%s(fusing_node:%s).", primal_node1->GetNamePtr(),
            fused_node1->GetNamePtr(), primal_node2->GetNamePtr(), fused_node2->GetNamePtr());
 
     // node1, node2如果未被融合不需要重复判断CanFuse，在GetPossibleFusions已经判断过了
@@ -359,7 +359,7 @@ Status FusionStrategySolver::FuseNodesOnce(const uint32_t round, const ComputeGr
     }
 
     if (WillFusionCreateCycle(cycle_detector, fused_node1, fused_node2)) {
-      GELOGI("cannot fuse %s with %s: will create cycle", fused_node1->GetNamePtr(), fused_node2->GetNamePtr());
+      GELOGI("cannot fuse %s with %s: will create cycle.", fused_node1->GetNamePtr(), fused_node2->GetNamePtr());
       continue;
     }
 
@@ -436,7 +436,7 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
   // 最后按照融合打分把这个节点对进行排序，融合打分主要参考融合后节省的内存搬运大小和节点的邻近性
   possible_fusions = GetPossibleFusionsWithHighestPriority(round, graph, possible_fusions);
   std::sort(possible_fusions.begin(), possible_fusions.end());
-  GELOGI("found %d possible fusions", possible_fusions.size());
+  GELOGI("found %d possible fusions.", possible_fusions.size());
   if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
     for (const auto &pair : possible_fusions) {
       GELOGI("[%s,%s] memory_score:%s proximity_score:%ld", pair.first->GetNamePtr(),
@@ -464,7 +464,7 @@ NodePairList FusionStrategySolver::GetPossibleFusionsWithHighestPriority(const u
 
   GE_ASSERT_TRUE(!possible_fusions_group_by_priority.empty());
   GE_ASSERT_TRUE(!possible_fusions_group_by_priority.begin()->second.empty());
-  GELOGI("HighestPriority[%d] node pairs[%zu]", possible_fusions_group_by_priority.begin()->first,
+  GELOGI("HighestPriority[%d] node pairs[%zu].", possible_fusions_group_by_priority.begin()->first,
          possible_fusions_group_by_priority.begin()->second.size());
   return possible_fusions_group_by_priority.begin()->second;
 }
@@ -483,7 +483,7 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
 
   // 融合后节省的内存读写大小为0不做融合
   if (ScoreFusion::ScoreFusionMemory(*node1, *node2) == kSymbolZero) {
-    GELOGI("cannot fuse %s with %s: no shared data", node1->GetNamePtr(), node2->GetNamePtr());
+    GELOGI("cannot fuse %s with %s: no shared data.", node1->GetNamePtr(), node2->GetNamePtr());
     can_not_fuse_nodes.insert({node1.get(), node2.get()});
     return false;
   }
@@ -491,7 +491,7 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
   // node1是node2的祖先节点，判断纵向融合，否则判断横向融合
   if (node2->IsAncestor(node1)) {
     if(!GetBackEnd(graph)->CanFuseVertical(node1->GetOrgNode(), node2->GetOrgNode())) {
-      GELOGI("cannot fuse %s with %s: cannot fuse vertical by backend", node1->GetNamePtr(), node2->GetNamePtr());
+      GELOGI("cannot fuse %s with %s: cannot fuse vertical by backend.", node1->GetNamePtr(), node2->GetNamePtr());
       can_not_fuse_nodes.insert({node1.get(), node2.get()});
       return false;
     }
@@ -502,7 +502,7 @@ bool FusionStrategySolver::CanFuse(const ComputeGraphPtr &graph, const FusingNod
       return false;
     }
     if (!GetBackEnd(graph)->CanFuseHorizontal(node1->GetOrgNode(), node2->GetOrgNode())) {
-      GELOGI("cannot fuse %s with %s: cannot fuse horizontal by backend", node1->GetNamePtr(), node2->GetNamePtr());
+      GELOGI("cannot fuse %s with %s: cannot fuse horizontal by backend.", node1->GetNamePtr(), node2->GetNamePtr());
       can_not_fuse_nodes.insert({node1.get(), node2.get()});
       return false;
     }

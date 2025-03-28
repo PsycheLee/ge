@@ -85,7 +85,7 @@ inline Status UpdateBroadcastNodeAttrs(const NodePtr &b_node, const std::vector<
 
   UpdateStrides(repeat_old, current_broadcast_strides, axis_id);
 
-  GELOGI("add node %s %s out tensor axis:%s repeats:%s stride:%s", b_node->GetName().c_str(), b_node->GetType().c_str(),
+  GELOGI("add node %s %s out tensor axis:%s repeats:%s stride:%s.", b_node->GetName().c_str(), b_node->GetType().c_str(),
          AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(), AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(),
          AutofuseUtils::VectorToStr(b_o_attr->strides).c_str());
   return SUCCESS;
@@ -163,6 +163,9 @@ inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &da
 inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   std::vector<int64_t> broadcast_info;
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
+  auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
+  GE_ASSERT_NOTNULL(autofuse_attr);
+  GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(AscGraphUtils::GetComputeGraph(asc_graph), asc_node));
   for (const auto &node : asc_graph.GetAllNodes()) {
     if (node->GetType() != kLoadType) {
       continue;

@@ -43,7 +43,7 @@ Status NodeFuseInfo::GetSubgraphSameInputIndex(const NodePtr &node1, const NodeP
       }
     }
   }
-  GELOGI("node %s(%s) and node %s(%s), same input map %s.", node1->GetNamePtr(), node1->GetType().c_str(),
+  GELOGI("node %s(%s) and node %s(%s), same input map: %s.", node1->GetNamePtr(), node1->GetType().c_str(),
          node2->GetNamePtr(), node2->GetType().c_str(), AutofuseUtils::VectorPairToStr(same_input_map).c_str());
   return SUCCESS;
 }
@@ -77,7 +77,7 @@ Status NodeFuseInfo::GetSubgraphLinkIndex(const NodePtr &node1, const NodePtr &n
       out_index++;
     }
   }
-  GELOGI("node %s(%s) link to node %s(%s), link map %s.", node1->GetNamePtr(), node1->GetType().c_str(),
+  GELOGI("node %s(%s) link to node %s(%s), link map: %s.", node1->GetNamePtr(), node1->GetType().c_str(),
          node2->GetNamePtr(), node2->GetType().c_str(), AutofuseUtils::VectorPairToStr(subgraph_link_map).c_str());
   return SUCCESS;
 }
@@ -203,10 +203,10 @@ Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, const uint32_t node
 
 void NodeFuseInfo::RollbackNode2InputMap(int32_t data_input) {
   // node2_input_map_是升序的数组，融合的时候默认是删除node2子图上的节点，回退时只需要回退node2
-  GELOGD("origin node2 input map %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
+  GELOGD("origin node2 input map: %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
   auto insert_pos = std::lower_bound(node2_input_map_.begin(), node2_input_map_.end(), data_input);
   node2_input_map_.insert(insert_pos, data_input);
-  GELOGD("rollback node2 input map %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
+  GELOGD("rollback node2 input map: %s.", AutofuseUtils::VectorToStr(node2_input_map_).c_str());
 }
 
 // 在can fuse前获取node间的连接信息，后期融合的时候直接获取
@@ -232,9 +232,9 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_SUCCESS(GetFuseNodeInput(node1, node2, node1_input_map_, node2_input_map_));
   GE_ASSERT_SUCCESS(GetFuseNodeOutput(node1, node2, node1_output_map_, node2_output_map_));
   GELOGI(
-      "get fuse info: node1 %s(%s) input size %zu, output size %zu, input map %s, output map %s, output index %s; "
+      "get fuse info: node1 %s(%s) input size %u, output size %u, input map %s, output map %s, output index %s; "
       "node2 %s(%s) input "
-      "size %zu, output size %zu, input map %s, output map %s, output index %s.",
+      "size %u, output size %u, input map %s, output map %s, output index %s.",
       node1->GetNamePtr(), node1->GetType().c_str(), node1_in_data_size_, node1_out_node_size_,
       AutofuseUtils::VectorToStr(node1_input_map_).c_str(), AutofuseUtils::VectorToStr(node1_output_map_).c_str(),
       AutofuseUtils::VectorToStr(node1_output_index_).c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
@@ -308,7 +308,7 @@ Status AscGraphAxisMapping::GetCurAscNodeAttrs(const NodePtr &parent_node, const
   GE_ASSERT_TRUE(subgraph_input_nodes.size() > static_cast<size_t>(index));
   auto data_node = subgraph_input_nodes.at(index);
   GE_ASSERT_NOTNULL(data_node);
-  GELOGD("get cur node %s(%s) index=%u.", data_node->GetNamePtr(), data_node->GetType().c_str(), index);
+  GELOGD("get cur node %s(%s) index=%d.", data_node->GetNamePtr(), data_node->GetType().c_str(), index);
   auto node_op_desc = data_node->GetOpDesc();
   GE_ASSERT_NOTNULL(node_op_desc);
   auto node_output_desc = node_op_desc->MutableOutputDesc(0);
@@ -499,7 +499,7 @@ bool AscGraphAxisMapping::CurNodeInputIsSimplestLoad(const NodePtr &node, const 
       const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
       if (!BackendUtils::IsSimplestLoad(load_node, data_node)) {
-        GELOGD("cur node %s(%s) ascgraph date node %s(%s) have view op.", node->GetNamePtr(), node->GetType().c_str(),
+        GELOGD("cur node %s(%s) ascgraph data node %s(%s) have view op.", node->GetNamePtr(), node->GetType().c_str(),
                data_node->GetNamePtr(), data_node->GetType().c_str());
         return false;
       }
@@ -540,6 +540,36 @@ Status AscGraphAxisMapping::FindAxisIndex(std::vector<ge::Expression> &node_repe
                                           std::vector<ge::Expression> &base_repeats,
                                           std::vector<uint32_t> &axis_index) {
   std::unordered_set<size_t> used_indices;
+  size_t start_index = 0;
+
+  // 1. 优先尝试找到连续匹配
+  for (size_t i = 0U; i < node_repeats.size(); ++i) {
+    bool found = false;
+    for (size_t j = start_index; j < base_repeats.size(); ++j) {
+      if ((base_repeats[j] == node_repeats[i]) && (used_indices.find(j) == used_indices.end())) {
+        axis_index.push_back(j);
+        used_indices.insert(j);
+        found = true;
+        start_index = j + 1;
+        break;
+      }
+    }
+    if (!found) {
+      break;
+    }
+  }
+
+  if (axis_index.size() == node_repeats.size()) {
+    GELOGD("find axis index info: repeats(%s), base repeats(%s), axis_index(%s).",
+           AutofuseUtils::VectorToStr(node_repeats).c_str(), AutofuseUtils::VectorToStr(base_repeats).c_str(),
+           AutofuseUtils::VectorToStr(axis_index).c_str());
+    return SUCCESS;
+  }
+
+  // 2. 如果连续匹配失败，回退到随机匹配
+  axis_index.clear();
+  used_indices.clear();
+
   for (size_t i = 0U; i < node_repeats.size(); ++i) {
     bool found = false;
     for (size_t j = 0U; j < base_repeats.size(); ++j) {
@@ -556,7 +586,6 @@ Status AscGraphAxisMapping::FindAxisIndex(std::vector<ge::Expression> &node_repe
       return FAILED;
     }
   }
-
   GELOGD("find axis index info: repeats(%s), base repeats(%s), axis_index(%s).",
          AutofuseUtils::VectorToStr(node_repeats).c_str(), AutofuseUtils::VectorToStr(base_repeats).c_str(),
          AutofuseUtils::VectorToStr(axis_index).c_str());
@@ -732,25 +761,25 @@ Status AscGraphAxisMapping::GetVerticalAxisMapInfo(const NodePtr &node, const in
   AscNodeAxisInfo pre_axis_info;
   std::vector<ge::Expression> dims;
   GE_ASSERT_SUCCESS(GetPreNodeAttrs(node, index, dims, pre_axis_info.node_axis, pre_axis_info.node_repeats));
-  GELOGD("get node %s(%s) pre info: index=%d, tensor dim:%s, repeats=%s, axis=%s.", node->GetNamePtr(),
+  GELOGD("get node %s(%s) pre info: index=%d, tensor dim=%s, repeats=%s, axis=%s.", node->GetNamePtr(),
          node->GetType().c_str(), index, AutofuseUtils::VectorToStr(dims).c_str(),
          AutofuseUtils::VectorToStr(pre_axis_info.node_repeats).c_str(),
          AutofuseUtils::VectorToStr(pre_axis_info.node_axis).c_str());
   GE_ASSERT_TRUE(pre_axis_info.node_axis.size() != 0U);
 
   GE_ASSERT_SUCCESS(GetPreNodeAscGraphAttrs(node, index, pre_axis_info.graph_axis, pre_axis_info.graph_size));
-  GELOGD("get node %s(%s) pre graph info: index=%d, size:%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(),
+  GELOGD("get node %s(%s) pre graph info: index=%d, size=%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(),
          index, AutofuseUtils::VectorToStr(pre_axis_info.graph_size).c_str(),
          AutofuseUtils::VectorToStr(pre_axis_info.graph_axis).c_str());
 
   AscNodeAxisInfo cur_axis_info;
   GE_ASSERT_SUCCESS(GetCurNodeAttrs(node, index, cur_axis_info.node_axis, cur_axis_info.node_repeats));
-  GELOGD("get node %s(%s) cur info: index=%d, repeats:%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(), index,
+  GELOGD("get node %s(%s) cur info: index=%d, repeats=%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(), index,
          AutofuseUtils::VectorToStr(cur_axis_info.node_repeats).c_str(),
          AutofuseUtils::VectorToStr(cur_axis_info.node_axis).c_str());
 
   GE_ASSERT_SUCCESS(GetCurNodeAscGraphAttrs(node, index, cur_axis_info.graph_axis, cur_axis_info.graph_size));
-  GELOGD("get node %s(%s) cur graph info: index=%d, size:%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(),
+  GELOGD("get node %s(%s) cur graph info: index=%d, size=%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(),
          index, AutofuseUtils::VectorToStr(cur_axis_info.graph_size).c_str(),
          AutofuseUtils::VectorToStr(cur_axis_info.graph_axis).c_str());
 
@@ -787,7 +816,7 @@ Status AscGraphAxisMapping::FlushAscSubGraphAxisInfo(const ComputeGraphPtr &grap
     if (BackendUtils::ConvertAxis(node_map, axis_info->id, need_flash) != SUCCESS) {
       return FAILED;
     }
-    GELOGD("  \nflash graph axis info: axis name(%s), axis id(%ld), axis size(%s), graph name=(%s).",
+    GELOGD("  \nflash graph axis info: axis name(%s), axis id(%ld), axis size(%s), graph name(%s).",
            axis_info->name.c_str(), axis_info->id, std::string(axis_info->size.Str().get()).c_str(),
            graph->GetName().c_str());
   }
@@ -924,25 +953,25 @@ Status AscGraphAxisMapping::ProcessSubGraphHorizontalMapInfo(const NodePtr &node
   for (const auto &same_input : fuse_info.GetSameInputMap()) {
     AscNodeAxisInfo node1_cur_info;
     GE_ASSERT_SUCCESS(GetCurNodeAttrs(node1, same_input.first, node1_cur_info.node_axis, node1_cur_info.node_repeats));
-    GELOGD("get node %s(%s) cur info: index=%d, repeats:%s, axis=%s.", node1->GetNamePtr(), node1->GetType().c_str(),
+    GELOGD("get node %s(%s) cur info: index=%d, repeats=%s, axis=%s.", node1->GetNamePtr(), node1->GetType().c_str(),
            same_input.first, AutofuseUtils::VectorToStr(node1_cur_info.node_repeats).c_str(),
            AutofuseUtils::VectorToStr(node1_cur_info.node_axis).c_str());
 
     GE_ASSERT_SUCCESS(
         GetCurNodeAscGraphAttrs(node1, same_input.first, node1_cur_info.graph_axis, node1_cur_info.graph_size));
-    GELOGD("get node %s(%s) cur graph info: index=%d, size:%s, axis=%s.", node1->GetNamePtr(), node1->GetType().c_str(),
+    GELOGD("get node %s(%s) cur graph info: index=%d, size=%s, axis=%s.", node1->GetNamePtr(), node1->GetType().c_str(),
            same_input.first, AutofuseUtils::VectorToStr(node1_cur_info.graph_size).c_str(),
            AutofuseUtils::VectorToStr(node1_cur_info.graph_axis).c_str());
 
     AscNodeAxisInfo node2_cur_info;
     GE_ASSERT_SUCCESS(GetCurNodeAttrs(node2, same_input.second, node2_cur_info.node_axis, node2_cur_info.node_repeats));
-    GELOGD("get node %s(%s) cur info: index=%d, repeats:%s, axis=%s.", node2->GetNamePtr(), node2->GetType().c_str(),
+    GELOGD("get node %s(%s) cur info: index=%d, repeats=%s, axis=%s.", node2->GetNamePtr(), node2->GetType().c_str(),
            same_input.second, AutofuseUtils::VectorToStr(node2_cur_info.node_repeats).c_str(),
            AutofuseUtils::VectorToStr(node2_cur_info.node_axis).c_str());
 
     GE_ASSERT_SUCCESS(
         GetCurNodeAscGraphAttrs(node2, same_input.second, node2_cur_info.graph_axis, node2_cur_info.graph_size));
-    GELOGD("get node %s(%s) cur graph info: index=%d, size:%s, axis=%s.", node2->GetNamePtr(), node2->GetType().c_str(),
+    GELOGD("get node %s(%s) cur graph info: index=%d, size=%s, axis=%s.", node2->GetNamePtr(), node2->GetType().c_str(),
            same_input.second, AutofuseUtils::VectorToStr(node2_cur_info.graph_size).c_str(),
            AutofuseUtils::VectorToStr(node2_cur_info.graph_axis).c_str());
 
@@ -997,9 +1026,10 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
       if (!CanLoopMerge(node1, node2)) {
         // 不能循环合并时，如果输入node单引用输出、前序子图没有view、后续子图有view可以融合
         if (!(!CurNodeInputIsSimplestLoad(node2, subgraph_link.second) &&
-              PreNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.IsSingleReference())) {
+              PreNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.IsSingleReference() &&
+              (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
           GELOGD(
-              "pre node not single reference or pre node is no simpelst load or cur node is simpelst load, can't "
+              "pre node not single reference or pre node is no simplest load or cur node is simplest load, can't "
               "fuse.");
           return FAILED;
         }

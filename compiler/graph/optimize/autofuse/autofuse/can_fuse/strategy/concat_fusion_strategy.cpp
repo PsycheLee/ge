@@ -40,6 +40,26 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     GELOGI("node1 %s(Concat) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
     return false;
   }
+
+  // 4.调度轴个数不同不能融合，不区分垂直融合还是水平融合
+  ComputeGraphPtr graph1;
+  ComputeGraphPtr graph2;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph2));
+  const auto graph_attr1 = graph1->GetOrCreateAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr1);
+  const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr2);
+  if (attr1->HasFuseType(loop::FuseType::kConcat) && graph_attr1->axis.size() < graph_attr2->axis.size()) {
+    GELOGI("node1 %s(Concat) sched axis size(%zu) less than node2 %s(*) sched axis size(%zu), can not fuse.",
+           node1->GetName().c_str(), graph_attr1->axis.size(), node2->GetName().c_str(), graph_attr2->axis.size());
+    return false;
+  }
+  if (attr2->HasFuseType(loop::FuseType::kConcat) && graph_attr2->axis.size() < graph_attr1->axis.size()) {
+    GELOGI("node1 %s(*) sched axis size(%zu) more than node2 %s(Concat) sched axis size(%zu), can not fuse.",
+           node1->GetName().c_str(), graph_attr1->axis.size(), node2->GetName().c_str(), graph_attr2->axis.size());
+    return false;
+  }
   return true;
 }
 
