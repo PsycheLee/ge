@@ -55,7 +55,6 @@ void GetOriginNamesAndTypes(OpDescPtr &op_desc, std::vector<std::string> &origin
       }
     }
   }
-  return;
 }
 
 graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
@@ -92,7 +91,13 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   config.max_buffer_readers = AutoFuseConfig::LoweringConfig().max_buffer_readers;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
-  GE_ASSERT_GRAPH_SUCCESS(RemoveUnusedEdges(graph));
+  auto graphs = graph->GetAllSubgraphs();
+  if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
+    graphs.insert(graphs.begin(), graph);
+  }
+  for (const auto &subgraph : graphs) {
+    GE_ASSERT_GRAPH_SUCCESS(RemoveDirectNodeUnusedEdges(graph));
+  }
   do_lowered_ = true;
   return GRAPH_SUCCESS;
 }
@@ -109,11 +114,17 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
   return GRAPH_SUCCESS;
 }
 
-graphStatus AscIrLowerer::RemoveUnusedEdges(const ComputeGraphPtr &graph) {
-  auto output = graph->FindFirstNodeMatchType(ge::NETOUTPUT);
-  GE_ASSERT_NOTNULL(output, "Failed to find output node in graph %s", graph->GetName().c_str());
+graphStatus AscIrLowerer::RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &graph) {
+  std::deque<NodePtr> used_deque;
+  for (auto &node : graph->GetDirectNode()) {
+    bool force_skip_prune = false;
+    (void)AttrUtils::GetBool(node->GetOpDesc(), ATTR_NAME_SKIP_PRUNE_OPTIMIZE, force_skip_prune);
+    if (node->GetType() == ge::NETOUTPUT || force_skip_prune) {
+      GELOGD("Add node %s to used start nodes", node->GetName().c_str());
+      used_deque.push_back(node);
+    }
+  }
   std::set<const ge::Node *> used_nodes;
-  std::deque<NodePtr> used_deque = {output};
   while (!used_deque.empty()) {
     NodePtr node = used_deque.front();
     used_deque.pop_front();
@@ -125,32 +136,28 @@ graphStatus AscIrLowerer::RemoveUnusedEdges(const ComputeGraphPtr &graph) {
       used_deque.push_back(in_node);
     }
   }
-  for (const auto &node : graph->GetAllNodes()) {
+  for (const auto &node : graph->GetDirectNode()) {
     if (node->GetType() != "AscBackend") {
       continue;
     }
-    auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+    const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
     GE_ASSERT_NOTNULL(fuse_attr);
     const auto &buffers = fuse_attr->GetOriginOutputBuffers();
     std::for_each(buffers.begin(), buffers.end(),
                   [this](const OutDataAnchor *buffer) { replaced_nodes_.insert(buffer->GetOwnerNode()); });
-    const std::map<size_t, std::set<const ge::InDataAnchor *>> &concreted_edges = fuse_attr->GetConcreteEdges();
-    for (const auto &edge : concreted_edges) {
-      for (const auto &in_anchor : edge.second) {
-        GE_ASSERT_NOTNULL(node->GetInDataAnchor(static_cast<int32_t>(edge.first)));
-        auto src = node->GetInDataAnchor(static_cast<int32_t>(edge.first))->GetPeerOutAnchor();
-        auto dst = const_cast<ge::InDataAnchor *>(in_anchor)->shared_from_this();
-        if (!dst->IsLinkedWith(src)) {
-          GELOGI("Edge %s->%s already break", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
-          continue;
-        }
-        if (used_nodes.count(dst->GetOwnerNodeBarePtr()) > 0U) {
-          GELOGI("Keep edge %s->%s as still in use", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
-          continue;
-        }
-        GELOGI("Remove edge %s->%s before backend fuse", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
-        GE_WARN_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(src, dst));
+    std::vector<std::pair<NodePtr, InDataAnchorPtr>> unused_node_and_anchors;
+    for (auto &node_and_anchor : node->GetOutDataNodesAndAnchors()) {
+      auto &dst_node = node_and_anchor.first;
+      if (dst_node->GetType() == "AscBackend" || used_nodes.count(dst_node.get()) > 0U) {
+        continue;
       }
+      unused_node_and_anchors.emplace_back(node_and_anchor);
+    }
+    for (auto &node_and_anchor : unused_node_and_anchors) {
+      auto anchor = node_and_anchor.second;
+      GELOGI("Remove unused edge %s->%s before backend fuse", loop::BufferName(anchor->GetPeerOutAnchor()),
+             loop::BufferName(anchor));
+      GE_WARN_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(anchor->GetPeerOutAnchor(), anchor));
     }
   }
   return GRAPH_SUCCESS;

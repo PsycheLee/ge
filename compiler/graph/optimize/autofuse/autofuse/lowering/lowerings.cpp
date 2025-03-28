@@ -179,8 +179,12 @@ graphStatus LiftingAscBackendOp(const NodePtr &node) {
 
   const std::map<size_t, std::set<const ge::InDataAnchor *>> &concrete_edges = fuse_attr->GetConcreteEdges();
   for (auto &edges : concrete_edges) {
-    auto src = node->GetInDataAnchor(static_cast<int32_t>(edges.first))->GetPeerOutAnchor();
+    auto in_anchor = node->GetInDataAnchor(static_cast<int32_t>(edges.first));
+    GE_ASSERT_NOTNULL(in_anchor, "Node %s has no input anchor %zu", node->GetName().c_str(), edges.first);
+    auto src = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(src, "Node %s input %zu has no peer out anchor", node->GetName().c_str(), edges.first);
     for (auto &dst : edges.second) {
+      GE_ASSERT_NOTNULL(dst);
       if (!dst->IsLinkedWith(src)) {
         GELOGI("Lifting recover edge %s->%s", loop::BufferName(src).c_str(), loop::BufferName(dst).c_str());
         GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(src, const_cast<ge::InDataAnchor *>(dst)->shared_from_this()));
@@ -911,18 +915,15 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<int64_t> reduce_axes;
   GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
   GE_WARN_ASSERT(reduce_axes.size() == 1U, "Only support reduce sum with one axis now");
-  int64_t axis = reduce_axes[0];
 
-  auto reduce_anchor = node->GetInDataAnchor(0);
+  const auto reduce_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(reduce_anchor);
 
-  auto src = reduce_anchor->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
-  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
-  auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
-  GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", node->GetName().c_str());
-  const auto &src_dims = sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  std::vector<Expression> src_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(reduce_anchor, src_dims),
+                               "Skip lowering %s as input %s has no sym shape", node->GetName().c_str(),
+                               loop::BufferName(reduce_anchor).c_str());
+  int64_t axis = reduce_axes[0];
   if (axis < 0) {
     GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
                    src_dims.size());
@@ -930,12 +931,22 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   }
   GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
                  "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
-
-  auto out_anchor = node->GetOutDataAnchor(0);
-  GE_ASSERT_NOTNULL(out_anchor);
-
+  const auto out_anchor = node->GetOutDataAnchor(0);
+  std::vector<Expression> dst_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, dst_dims), "Skip lowering %s as output %s no sym shape",
+                               node->GetName().c_str(), loop::BufferName(out_anchor).c_str());
+  const bool keep_dim = src_dims.size() == dst_dims.size();
+  if (src_dims[axis] == Symbol(1)) {
+    if (keep_dim) {
+      GELOGI("Optimize reduce %s to store as keep dim and src dim size is 1", node->GetName().c_str());
+      loop::Store(out_anchor, loop::Load(reduce_anchor));
+    } else {
+      GELOGI("Optimize reduce %s to squeeze as not keep dim and src dim size is 1", node->GetName().c_str());
+      loop::Store(out_anchor, loop::Squeeze(loop::Load(reduce_anchor), axis));
+    }
+    return GRAPH_SUCCESS;
+  }
   (void)loop::StoreReduction(reduce_type, out_anchor, loop::Load(reduce_anchor), src_dims, {static_cast<size_t>(axis)});
-
   return GRAPH_SUCCESS;
 }
 

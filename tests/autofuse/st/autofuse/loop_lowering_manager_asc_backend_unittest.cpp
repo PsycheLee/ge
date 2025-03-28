@@ -579,6 +579,86 @@ tmp5 = ascir.Output(Output_0, [tmp4])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToStoreAsKeepDimAndSrcDimIsOne) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "1", "s2"});
+    auto sum = es::ReduceSumD(abs, {1}, true);
+    sum.SetSymbolShape({"s0", "1", "s2"});
+    es_graph_->SetOutput(sum, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto sum = cg->FindNode("ReduceSumD_1");
+  ASSERT_NE(sum, nullptr);
+
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
+  auto asc_node = cg->FindNode(sum_asc_node_name);
+  ASSERT_NE(asc_node, nullptr);
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kPointwise);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(ReduceSumD_1_out0_graph, axis=[0:s0, 1:1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
+tmp2 = ascir.Abs(Abs_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, 1, s2], strides = [s2, 0, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToSqueezeAsKeepDimAndSrcDimIsOne) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "1", "s2"});
+    auto sum = es::ReduceSumD(abs, {1}, false);
+    sum.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(sum, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto sum = cg->FindNode("ReduceSumD_1");
+  ASSERT_NE(sum, nullptr);
+
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
+  auto asc_node = cg->FindNode(sum_asc_node_name);
+  ASSERT_NE(asc_node, nullptr);
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kPointwise);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(ReduceSumD_1_out0_graph, axis=[0:s0, 1:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp2 = ascir.Abs(Abs_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s0, s2], strides = [s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
 TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Concat) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

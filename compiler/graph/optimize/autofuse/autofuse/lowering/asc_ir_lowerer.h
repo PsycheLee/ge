@@ -25,7 +25,7 @@ class AscIrLowerer {
 
  private:
   bool do_lowered_ = false;
-  graphStatus RemoveUnusedEdges(const ComputeGraphPtr &graph);
+  graphStatus RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &graph);
   graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
   graphStatus DfxForAscBackendOp(const ComputeGraphPtr &graph) const;
   std::set<NodePtr> replaced_nodes_;
