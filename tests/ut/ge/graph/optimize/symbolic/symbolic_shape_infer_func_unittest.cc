@@ -374,6 +374,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMuls) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTanh) {
   TestForElementWise("tanh", "Tanh");
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLog) {
+  TestForElementWise("log", "Log");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLog1p) {
+  TestForElementWise("log1p", "Log1p");
+}
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
