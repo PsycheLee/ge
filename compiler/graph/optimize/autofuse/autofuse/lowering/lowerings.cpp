@@ -626,7 +626,7 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
     const auto net_output = graph->AddNode(desc);
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
   }
-  GE_DUMP(graph, "After reconstruct graph");
+  GE_DUMP(graph, "After_reconstruct_graph");
   return graph;
 }
 
