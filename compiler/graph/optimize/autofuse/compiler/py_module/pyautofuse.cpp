@@ -512,7 +512,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   }
   try {
     std::map<std::string, std::string> symbol_source_info;
-    if (shape_info_obj != nullptr) {
+    if (shape_info_obj != Py_None) {
       symbol_source_info = ((pyascir::ShapeInfo::Object *)shape_info_obj)->shape_info;
     }
     tiling = self->codegen->GenerateTiling(*(hint_graph->graph), schedule_results, symbol_source_info);
