@@ -26,19 +26,6 @@ namespace {
 constexpr uint64_t kAutoCastModeOff = 0;
 constexpr uint64_t kAutoCastModeOn = 1;
 constexpr uint64_t kMaxOpsParallelNum = 20;
-constexpr int32_t kHostAicpuModelType = 8;
-constexpr int32_t kDeviceAicpuModelType = 1;
-constexpr int32_t kCoreNumInfoType = 3;
-constexpr int32_t kCoreFreqInfoType = 4;
-constexpr int32_t kDeviceAicpuFreq = 2000;
-constexpr double kLossRatio = 1.2;
-enum HostAicpuRunMode {
-  kAicpuRunBalancedMode = 1,
-  kAicpuRunPreferredMode,
-  kAicpuRunDeviceMode,
-  kAicpuRunHostMode,
-  kInvalidRunMode
-};
 }
 
 namespace aicpu {
@@ -51,9 +38,7 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
    * Contructor
    */
   explicit AicpuGraphOptimizer(const std::string &engine_name)
-    : engine_name_(engine_name),
-      auto_cast_mode_(kAutoCastModeOff),
-      ops_run_mode_(kAicpuRunDeviceMode) {}
+    : engine_name_(engine_name), auto_cast_mode_(kAutoCastModeOff) {}
 
   /**
    * Destructor
@@ -91,27 +76,6 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
   ge::Status OptimizeOriginalGraph(ge::ComputeGraph &graph) override;
 
   /**
-   * Get host aicpu ops run mode
-   * @param void
-   */
-  void GetHostAicpuOpsRunMode(void);
-
-  /**
-   * calculte host and device cpu computing ratio
-   * @param void
-   */
-  void CalAicpuComputingRatio(void);
-
-  /**
-   * Select aicpu subgraph executor engine
-   * @param graph Computation graph
-   * @param run_mode Ops run mode
-   * @param all_op_info Store op information
-   * @param executor_engine Executor engine name
-   */
-  void SelectExecutorEngine(ge::ComputeGraph &graph, uint32_t run_mode,
-                            std::string &executor_engine);
-  /**
    * Optimize fused graph
    * @param graph Computation graph
    * @return status whether this operation success
@@ -124,6 +88,7 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
    * @return status whether this operation success
    */
   ge::Status OptimizeWholeGraph(ge::ComputeGraph &graph) override {
+    (void)graph;
     return ge::SUCCESS;
   }
 
@@ -201,10 +166,6 @@ class AicpuGraphOptimizer : public ge::GraphOptimizer {
   std::map<std::string, OpFullInfo> all_op_info_;
   std::string soc_version_;
   int auto_cast_mode_;
-  uint32_t ops_run_mode_;
-  double computing_power_ratio_ = 0.0;
-  uint64_t host_aicpu_nodes_nums_ = 0;
-  uint64_t device_aicpu_nodes_nums_ = 1;
   bool is_op_parallel_oo_enable_ = true;
 };
 }  // namespace aicpu

@@ -15,6 +15,7 @@
 #include "common/fe_context_utils.h"
 #include "common/platform_utils.h"
 #include "ops_store/ops_kernel_manager.h"
+#include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
 #include "graph_optimizer/graph_fusion/fusion_pass_manager/fusion_pass_registry.h"
 #include "graph/ge_context.h"
 
@@ -492,7 +493,10 @@ Status ConvConcatFusionPass::MatchForDequant(const ge::NodePtr &node_ptr,
 }
 
 ConvConcatFusionPattern ConvConcatFusionPass::GetMatchPattern(const ge::NodePtr &pre_node_ptr) const {
-  if (IsConv(pre_node_ptr) == SUCCESS) {
+  if (UnknownShapeUtils::IsUnknownShapeOp(*pre_node_ptr->GetOpDesc())) {
+    FE_LOGD("node[%s, %s] is dynamic is not be support", pre_node_ptr->GetNamePtr(), pre_node_ptr->GetTypePtr());
+    return UN_SUPPORTED;
+  } else if (IsConv(pre_node_ptr) == SUCCESS) {
     return PATTERN_CONV2D_CONCAT;
   } else if (IsConvAndExpcetOp(pre_node_ptr, RELU) == SUCCESS) {
     return PATTERN_CONV2D_RELU_CONCAT;

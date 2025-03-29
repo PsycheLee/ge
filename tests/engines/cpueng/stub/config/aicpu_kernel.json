@@ -51,8 +51,7 @@
             "userDefined":"False",
             "subTypeOfInferShape":"4",
             "noTiling":"True",
-            "topicType":"HOST_FIRST",
-            "implementType":"1"
+            "topicType":"HOST_FIRST"
         }
     },
     "Test2":{

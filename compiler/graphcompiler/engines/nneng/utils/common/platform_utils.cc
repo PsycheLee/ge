@@ -15,6 +15,7 @@
 #include "platform/platform_info.h"
 #include "common/fe_report_error.h"
 #include "ge/ge_api_types.h"
+#include "graph/ge_context.h"
 #include "transfer_shape_utils.h"
 
 namespace fe {
@@ -215,8 +216,9 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
     FE_LOGD("Param[%s] of options is [%s].", ge::AICORE_NUM.c_str(), iter->second.c_str());
     aicore_num = static_cast<int32_t>(std::atoi(iter->second.c_str()));
     if (aicore_num <= 0 || (std::to_string(aicore_num) != iter->second)) {
+      std::string aicore_num_config = ge::GetContext().GetReadableName(ge::AICORE_NUM);
       ErrorMessageDetail err_msg(EM_INPUT_OPTION_INVALID,
-          {iter->second, ge::AICORE_NUM, "The ai_core_num should be positive integer"});
+          {iter->second, aicore_num_config, "The ai_core_num should be positive integer"});
       ReportErrorMessage(err_msg);
       REPORT_FE_ERROR("[FusionMngr][ChkOptiCmpt] The ai_core_num should be positive integer.");
       return FAILED;
@@ -226,8 +228,9 @@ Status PlatformUtils::InitOptionalInfo(const std::map<std::string, std::string> 
   }
 
   if (aicore_num > ai_core_cnt) {
+    std::string aicore_num_config = ge::GetContext().GetReadableName(ge::AICORE_NUM);
     ErrorMessageDetail err_msg(EM_AICORENUM_OUT_OF_RANGE,
-                               {std::to_string(aicore_num), ge::AICORE_NUM, std::to_string(ai_core_cnt)});
+                               {std::to_string(aicore_num), aicore_num_config, std::to_string(ai_core_cnt)});
     ReportErrorMessage(err_msg);
     REPORT_FE_ERROR("[Platform][Init] ai_core_num[%d] is out range of platformInfo ai_core_num (0, %d].", aicore_num,
                     ai_core_cnt);

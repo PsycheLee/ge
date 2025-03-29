@@ -12,8 +12,6 @@
 
 #include "external/ge/ge_api_error_codes.h"
 #include "graph/compute_graph.h"
-#include "graph/ge_local_context.h"
-#include "graph/utils/graph_utils.h"
 #include "aicpu_ops_kernel_info_store/op_struct.h"
 #include "common/sgt_slice_type.h"
 
@@ -117,42 +115,6 @@ class AutoCastGraph {
    * @return status whether this operation success
    */
   static ge::Status GetFrameworkOpType(const ge::OpDescPtr &op_desc_ptr, std::string &op_type);
-};
-
-class AutoMemCopyGraph {
- public:
-  static ge::Status GenerateMemcpyAsyncNode(ge::ComputeGraph &graph);
-
- private:
-/**
-  * Create and insert Memcpy op to graph
-  * @param graph Compute graph
-  * @param pre_node previous node
-  * @param head_flag the begin of subgraph or the end
-  * @return status whether this operation success
-  */
-  static ge::Status InsertMemcpyAsyncNode(ge::ComputeGraph &graph,
-                                          const ge::NodePtr pre_node,
-                                          bool head_flag);
-  /**
-  * Create Memcpy op node
-  * @param graph Compute graph
-  * @param curr_node current node
-  * @param head_flag the begin of subgraph or the end
-  * @return NodePtr node point
-  */
-  static ge::NodePtr CreateMemcpyAsyncNode(ge::ComputeGraph &graph,
-                                           const ge::NodePtr curr_node,
-                                           bool head_flag,
-                                           uint32_t index);
-  /**
-  * Create and insert Memcpy op to graph
-  * @param graph Compute graph
-  * @param end_node End node
-  * @return status whether this operation success
-  */
-  static ge::Status InsertMemcpyAsyncNodeBeforeEnd(ge::ComputeGraph &graph,
-                                                   const ge::NodePtr end_node);
 };
 }  // namespace aicpu
 

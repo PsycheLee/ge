@@ -50,7 +50,7 @@ Status CheckQuantAndConvBeforeConcat(ge::InDataAnchorPtr &quant_in_data_anchor_p
   } else if (sub_graph_structure.is_conv_and_dequant) {
     sub_graph_structure.fusion_type = FusionType::ConvAndDequant;
   } else {
-    FE_LOGD("Sub graph structure is not matched.");
+    FE_LOGD("Sub graph structure is not matched");
     return NOT_CHANGED;
   }
   return SUCCESS;
@@ -164,10 +164,10 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
             kOffConvConcatSplit, off_conv_concat_split_str.c_str());
     return SUCCESS;
   }
-  FE_LOGD("Define SplitConvConcatFusionPass fusion begin.");
+  FE_LOGD("Define SplitConvConcatFusionPass fusion begin");
   // 1. check the Concat
   if (!concat_optimize_checker.CheckWithQuant(concat)) {
-    FE_LOGD("Concat's condition does not match in SplitConvConcatFusionPass.");
+    FE_LOGD("Concat's condition does not match in SplitConvConcatFusionPass");
     return NOT_CHANGED;
   };
   vector<ge::NodePtr> vector_quant;
@@ -175,11 +175,11 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
   ge::NodePtr split_node = nullptr;
   // 2. parse quant and dequant node after split node and before concat node
   if (PatternConcatSplit(concat, split_node, vector_quant, vector_dequant) != SUCCESS) {
-    FE_LOGD("Do not match the pattern in SplitConvConcatFusionPass.");
+    FE_LOGD("Do not match the pattern in SplitConvConcatFusionPass");
     return NOT_CHANGED;
   }
   if (!IsSameQuant(vector_quant)) {
-    FE_LOGD("The quant node of concat input link is different.");
+    FE_LOGD("The quant node of concat input link is different");
     return NOT_CHANGED;
   }
   if (CheckOutputSingleRef(concat) != SUCCESS) {
@@ -207,7 +207,7 @@ Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr 
     (void)ge::AttrUtils::SetBool(split_node->GetOpDesc(), kSupportStridedreadOptimize, true);
     return NOT_CHANGED;
   }
-  FE_LOGD("Start to do fusion for split node[%s].", split_node->GetName().c_str());
+  FE_LOGD("Start to do fusion for split node[%s]", split_node->GetName().c_str());
   if (FusionSplit(vector_quant, graph, split_node) != SUCCESS) {
     REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][DoFus] quant do split failed");
     return FAILED;
@@ -381,13 +381,18 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
                                                ge::NodePtr &concat) {
   FE_CHECK_NOTNULL(concat->GetOutDataAnchor(0));
   if (concat->GetOutDataAnchor(0)->GetPeerInDataAnchors().size()==0) {
-    FE_LOGD("Concat's output node is null.");
+    FE_LOGD("Concat's output node is null");
     return FAILED;
   }
   ge::NodePtr concat_next_node = concat->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode();
   ge::OpDescPtr new_move_quant_after_concat;
-  if (concat_next_node->GetType() == QUANT || (concat_next_node->GetType() == LEAKYRELU) ||
-      concat_next_node->GetType() == RELU) {
+  if (!vector_dequant.empty() && concat_next_node->GetType() == QUANT) {
+    if (graph.RemoveNode(concat_next_node) != SUCCESS) {
+      REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] remove %s failed",
+                      concat_next_node->GetName().c_str());
+      return FAILED;
+    }
+  } else if (vector_dequant.empty() && (concat_next_node->GetType() == LEAKYRELU || concat_next_node->GetType() == RELU)) {
     if (graph.RemoveNode(concat_next_node) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] remove %s failed",
                       concat_next_node->GetName().c_str());
