@@ -1401,6 +1401,7 @@ Status GeGenerator::BuildSingleOpGraph(const OpDescPtr &op_desc, const InOutTens
   return SUCCESS;
 }
 Status GeGenerator::CheckEngineTypeSupport(const NodePtr &node, OpEngineType engine_type) {
+  GE_ASSERT_NOTNULL(node);
   const OpDescPtr &op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   if (engine_type == ENGINE_SYS) {

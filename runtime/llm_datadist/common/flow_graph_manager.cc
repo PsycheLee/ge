@@ -641,11 +641,11 @@ ge::Status ProcessPointCompileConfig::CheckAndConstructBufCfg(
     nlohmann::json cfg_json = nlohmann::json::parse(buf_cfg_str);
     GE_ASSERT_TRUE(cfg_json.contains(kFuncPpBufCfg),
                    "Buffer pool config must contains buf_cfg list node.");
-    const auto &buf_cfg = cfg_json[kFuncPpBufCfg];
-    GE_ASSERT_TRUE(buf_cfg.is_array(), "buf_cfg should be array.");
-    GE_ASSERT_TRUE(buf_cfg.size() > 0, "buf_cfg should contain at least one element.");
+    const auto &json_buf_cfg = cfg_json[kFuncPpBufCfg];
+    GE_ASSERT_TRUE(json_buf_cfg.is_array(), "buf_cfg should be array.");
+    GE_ASSERT_TRUE(json_buf_cfg.size() > 0, "buf_cfg should contain at least one element.");
     uint32_t last_max_buf_size = 0U;
-    for (const auto &cfg_item : buf_cfg) {
+    for (const auto &cfg_item : json_buf_cfg) {
       GE_CHK_STATUS_RET(CheckBufPoolCfgJson(cfg_item), "Check buf cfg option json is invalid.");
       BufCfg buf_cfg = {cfg_item[kFuncPpBufCfgTotalSize], cfg_item[kFuncPpBufCfgBlkSize],
                         cfg_item[kFuncPpBufCfgMaxBufSize], kNormalPageType};

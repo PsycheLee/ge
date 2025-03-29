@@ -175,7 +175,7 @@ class FlowModelBuilder {
   Status CheckCacheGraphIoNodesWithGraphAdded(const ComputeGraphPtr &cached_graph,
                                               const ComputeGraphPtr &added_graph) const;
   Status FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
-                                          std::map<std::string, DataFlowGraphParam> &deploy_infos);
+                                          std::map<std::string, DataFlowGraphParam> &deploy_infos) const;
   static Status CheckInvokedDataFlowDepth(uint32_t depth);
   bool is_flow_graph_ = false;
   bool is_fuzz_stage_ = false;

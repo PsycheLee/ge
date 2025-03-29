@@ -19,7 +19,6 @@
 #include "external/ge/ge_data_flow_api.h"
 #include "external/ge/ge_continuous_tensor_list_api.h"
 #include "exec_runtime/deploy/exchange_service.h"
-#include "framework/common/ge_types.h"
 #include "framework/common/runtime_tensor_desc.h"
 #include "graph/ge_tensor.h"
 #include "exec_runtime/deploy/model_deployer.h"

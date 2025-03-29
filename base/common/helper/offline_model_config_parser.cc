@@ -288,7 +288,8 @@ Status OfflineModelRelation::SetGroupNameToRankIds(const std::vector<CfgCommGrou
 
 Status OfflineModelRelation::SetRankIdToModelIds(const std::vector<CfgRankTable> &cfg_rank_table) {
   for (const auto &rank_and_model_id : cfg_rank_table) {
-    const auto iter = model_instance_id_to_rank_id_.find(rank_and_model_id.submodel_instance_id);
+    std::map<uint32_t, uint32_t>::const_iterator iter = model_instance_id_to_rank_id_.find(
+        rank_and_model_id.submodel_instance_id);
     if ((iter != model_instance_id_to_rank_id_.cend()) && (iter->first != rank_and_model_id.rank_id)) {
       GELOGE(FAILED, "Submodel instance id %u can not both applied rank id %u and rank id %u",
              rank_and_model_id.submodel_instance_id, iter->first, rank_and_model_id.rank_id);
@@ -307,7 +308,7 @@ Status OfflineModelRelation::CheckHcomInfoValid() {
   with_hcom_info_ = true;
   for (auto &submodel_name_and_info : submodel_name_to_info_) {
     const uint32_t submodel_instance_id = submodel_name_and_info.second.submodel_instance_id;
-    const auto iter = model_instance_id_to_rank_id_.find(submodel_instance_id);
+    std::map<uint32_t, uint32_t>::const_iterator iter = model_instance_id_to_rank_id_.find(submodel_instance_id);
     if (iter == model_instance_id_to_rank_id_.cend()) {
       GELOGE(FAILED, "can not find rank ids for model instance id %u", submodel_instance_id);
       return FAILED;
