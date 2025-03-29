@@ -19,10 +19,10 @@ class TilingData {
   static std::string macros_and_includes;
   static std::string common_tiling_filed;
 
-  std::string ClassBegin(const std::string& kernel_name, const std::string& class_name);
-  std::string DataFieldDefine(ascir::SizeVar &size);
-  std::string StructDataFiledDefine(const std::string& type_name, const std::string& filed_name);
-  std::string ClassEnd();
+  std::string ClassBegin(const std::string& begin_kernel_name, const std::string& begin_class_name) const;
+  std::string DataFieldDefine(ascir::SizeVar &size) const;
+  std::string StructDataFiledDefine(const std::string& type_name, const std::string& filed_name) const;
+  std::string ClassEnd() const;
   std::string ClassRegister();
   void ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss);
   void ProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups, std::stringstream &ss1,

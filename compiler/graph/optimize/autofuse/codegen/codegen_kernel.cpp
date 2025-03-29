@@ -1231,10 +1231,7 @@ ApiTensor::ApiTensor()
       write(nullptr)
 {}
 
-ApiCall::ApiCall(const ascir::NodeView& node) {
-  this->unit = node->attr.api.unit;
-  this->type = node->GetType();
-
+ApiCall::ApiCall(const ascir::NodeView& node) : unit(node->attr.api.unit), type(node->GetType()) {
   if (!IsOps<Output>(node)) {
     for(auto o : node->outputs()) {
       auto& t = this->outputs.emplace_back();
@@ -2139,7 +2136,7 @@ Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<
   const auto& y = outputs[0].get();
   stringstream ss;
 
-  if (!x1.is_constant & !x2.is_constant) {
+  if (!x1.is_constant && !x2.is_constant) {
     ss << "Pow("
         << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
         << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
@@ -2496,12 +2493,12 @@ void ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const
   }
 }
 
-Loop::Loop(const ascir::AxisId axis) : axis(axis) {
+Loop::Loop(const ascir::AxisId axis) : axis(axis), parent(nullptr) {
 }
 
 void Loop::AddLoop(Loop *loop) {
   LoopBody tmp;
-  tmp.type = LoopBody::LOOP;
+  tmp.type = LoopType::LOOP;
   tmp.loop = loop;
   this->body.emplace_back(tmp);
   loop->parent = this;
@@ -2509,7 +2506,7 @@ void Loop::AddLoop(Loop *loop) {
 
 void Loop::AddCall(ApiCall *call) {
   LoopBody tmp;
-  tmp.type = LoopBody::CALL;
+  tmp.type = LoopType::CALL;
   tmp.call = call;
   this->body.emplace_back(tmp);
 }
@@ -2674,10 +2671,10 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
 
 void Loop::Destruct() {
   for (auto body: this->body) {
-    if (body.type == LoopBody::LOOP) {
+    if (body.type == LoopType::LOOP) {
       body.loop->Destruct();
       delete body.loop;
-    } else if (body.type == LoopBody::CALL) {
+    } else if (body.type == LoopType::CALL) {
       delete body.call;
     }
   }
@@ -2687,7 +2684,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
                      std::stringstream &ss) const {
   std::set<ascir::AxisId> vectorized_axis;
   for (const auto& body: this->body) {
-    if (body.type != LoopBody::CALL || body.call->unit == ge::ComputeUnit::kUnitNone) {
+    if (body.type != LoopType::CALL || body.call->unit == ge::ComputeUnit::kUnitNone) {
       continue;
     }
 
@@ -2703,7 +2700,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
   }
 
   for (const auto& body : this->body) {
-    if (body.type == LoopBody::LOOP) {
+    if (body.type == LoopType::LOOP) {
       body.loop->GenerateLoop(tiler, tpipe, current_axis, ss);
     } else {
       if (body.call->unit == ge::ComputeUnit::kUnitNone) {
@@ -2789,7 +2786,7 @@ void Loop::GenerateEnCacheCondition(
   }
   Axis tile_out_axis = GetTileOutAxis(tiler, axis);
   for (auto body: this->body) {
-    if (body.type != LoopBody::CALL || body.call->unit == ge::ComputeUnit::kUnitNone || !body.call->enable_cache) {
+    if (body.type != LoopType::CALL || body.call->unit == ge::ComputeUnit::kUnitNone || !body.call->enable_cache) {
       continue;
     }
     ss << "bool " << kEnCache << " = (" << axis << " < 1) || ((" << tiler.block_dim << " * " <<

@@ -59,25 +59,27 @@ std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResul
   return ss.str();
 }
 
-std::string codegen::TilingData::ClassBegin(const std::string& kernel_name, const std::string& class_name) {
+std::string codegen::TilingData::ClassBegin(
+  const std::string& begin_kernel_name, const std::string& begin_class_name) const {
   std::stringstream ss;
-  ss << "BEGIN_TILING_DATA_DEF(" << kernel_name << class_name << ")";
+  ss << "BEGIN_TILING_DATA_DEF(" << begin_kernel_name << begin_class_name << ")";
   return ss.str();
 }
 
-std::string codegen::TilingData::DataFieldDefine(ascir::SizeVar &size) {
+std::string codegen::TilingData::DataFieldDefine(ascir::SizeVar &size) const {
   std::stringstream ss;
   ss << "TILING_DATA_FIELD_DEF(uint32_t, " << std::string(size.expr.Str().get()) << ");";
   return ss.str();
 }
 
-std::string codegen::TilingData::StructDataFiledDefine(const std::string& type_name, const std::string& filed_name) {
+std::string codegen::TilingData::StructDataFiledDefine(
+  const std::string& type_name, const std::string& filed_name) const {
   std::stringstream ss;
   ss << "TILING_DATA_FIELD_DEF_STRUCT(" << type_name << ", " << filed_name << ");";
   return ss.str();
 }
 
-std::string codegen::TilingData::ClassEnd() {
+std::string codegen::TilingData::ClassEnd() const {
   std::stringstream ss;
   ss << "END_TILING_DATA_DEF;";
   return ss.str();

@@ -277,9 +277,13 @@ class TPipe : public Variable {
 
 struct ApiCall;
 struct Loop;
+enum class LoopType : int8_t {
+  CALL = 0,
+  LOOP
+};
 
 struct LoopBody {
-  enum { CALL, LOOP } type;
+  LoopType type;
   union {
     ApiCall *call;
     Loop *loop;
@@ -388,7 +392,7 @@ class Kernel {
   TPipe tpipe;
   Loop root_loop;
 
-  Kernel(const std::string& name);
+  explicit Kernel(const std::string& name);
   ~Kernel();
 
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel);
