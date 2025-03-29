@@ -507,7 +507,7 @@ std::shared_ptr<AscGraph> CreatReduceAscGraph(ge::AscGraph &graph) {
   *x1Local.y.repeats = {A, B, C, D, E};
   *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Reduction reduce("reduce_reduce");
+  ge::ascir_op::Max reduce("reduce_reduce");
   reduce.x = x1Local.y;
   reduce.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   *reduce.y.axis = {a.id, b.id, c.id, d.id, e.id};

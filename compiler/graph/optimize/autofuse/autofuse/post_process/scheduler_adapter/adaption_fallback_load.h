@@ -53,6 +53,12 @@ inline Status ConnectBroadcastNode(const NodePtr &load_node, const NodePtr &b_no
   return SUCCESS;
 }
 
+inline Status ConnectBroadcastNodeToStore(const NodePtr &store_node, const NodePtr &b_node) {
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(b_node, store_node, {0}, {}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(b_node->GetOutDataAnchor(0), store_node->GetInDataAnchor(0)));
+  return SUCCESS;
+}
+
 inline void UpdateStrides(const ge::Expression repeat_old, std::vector<ge::Expression> &current_broadcast_strides,
                           int64_t axis_id) {
   // 更新高维 stride

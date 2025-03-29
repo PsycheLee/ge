@@ -156,12 +156,13 @@ Status InsertBroadcastNode(AscGraph &graph, std::set<int64_t> &broadcast_axis) {
     auto current_topo_id = peer_node_opdesc->GetId() + broadcast_info.size();
     auto store_dtype = store_output_tensor_desc->GetDataType();
 
-    for (auto index = 0U; index < broadcast_info.size(); index++) {
-      const auto b_node = asc_adapt::CreateBroadcastNode(graph, peer_node, broadcast_info, index);
+    GE_ASSERT_TRUE(broadcast_info.size() > 0U);
+    for (auto index = broadcast_info.size(); index > 0U; index--) {
+      const auto b_node = asc_adapt::CreateBroadcastNode(graph, node, broadcast_info, index - 1U);
       GE_ASSERT_NOTNULL(b_node);
-      GE_ASSERT_SUCCESS(asc_adapt::ConnectBroadcastNode(peer_node, b_node));
+      GE_ASSERT_SUCCESS(asc_adapt::ConnectBroadcastNodeToStore(node, b_node));
       GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, current_broadcast_axis, current_broadcast_repeats,
-                                                            current_broadcast_strides, broadcast_info[index]));
+                                                            current_broadcast_strides, broadcast_info[index - 1U]));
       GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, store_node_attr->sched.axis));
       GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeTopoInfo(b_node, current_topo_id));
       GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, store_dtype));
