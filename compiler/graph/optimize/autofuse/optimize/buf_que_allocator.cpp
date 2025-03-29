@@ -31,7 +31,7 @@ constexpr int32_t kDefaultGid = 0;
 constexpr int32_t kBeforeBrcGid = 1;
 constexpr int32_t kAfterReduceGid = 2;
 constexpr int32_t kDefaultGroup = -1;
-const size_t kTqueReuseThreshold = 2UL;
+constexpr size_t kTqueReuseThreshold = 2UL;
 bool PreHasReduce(ge::AscNode &node) {
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce) {
     return true;
@@ -287,7 +287,7 @@ void BufQueAllocator::AssignReuseId(ge::AscGraph &graph,
 
   std::set<int64_t> vecin_used;
   std::set<int64_t> vecout_used;
-
+  std::set<int64_t> mem_unique_ids;
   int64_t cur_id = 0;
   auto axis_ids = ScheduleUtils::GetAxisIdByAxisType(graph.GetAllAxis(), ascir::Axis::Type::kAxisTypeTileInner);
   for (auto node : graph.GetAllNodes()) {
@@ -302,6 +302,7 @@ void BufQueAllocator::AssignReuseId(ge::AscGraph &graph,
       auto group = tensor_attr_to_sch_attr[&output->attr].group_id;
       if (ScheduleUtils::IsLoad(node)) {
         if (ScheduleUtils::IsAxisStrideAllZero(output->attr.axis, output->attr.strides, axis_ids)) {
+          mem_unique_ids.insert(cur_id);
           output->attr.opt.reuse_id = cur_id;
           cur_id++;
           vecin_used.insert(output->attr.opt.reuse_id);
@@ -316,9 +317,8 @@ void BufQueAllocator::AssignReuseId(ge::AscGraph &graph,
         vecout_used.insert(output->attr.opt.reuse_id);
       } else {
         if (ScheduleUtils::IsBroadcast(node)) {
-          bool mem_unique = ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids);
-          bool is_compute = ScheduleUtils::IsComputeNodes(node);
-          if (mem_unique && is_compute) {
+          if (ScheduleUtils::IsComputeNodes(node) && ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids)) {
+            mem_unique_ids.insert(cur_id);
             output->attr.opt.reuse_id = cur_id++;
             continue;
           }
@@ -334,6 +334,9 @@ void BufQueAllocator::AssignReuseId(ge::AscGraph &graph,
       }
       auto group = tensor_attr_to_sch_attr[&input->attr].group_id;
       auto reuse_id = input->attr.opt.reuse_id;
+      if (mem_unique_ids.count(reuse_id)) {
+        continue;
+      }
       if (vecin_used.count(reuse_id)) {
         vecin_free.push(reuse_id);
         vecin_used.erase(reuse_id);

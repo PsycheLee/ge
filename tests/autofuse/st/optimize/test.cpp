@@ -16,6 +16,6 @@ int main(int argc, char **argv) {
   testing::InitGoogleTest(&argc, argv);
   int ret = RUN_ALL_TESTS();
 
-  printf("finish ge ut\n");
+  printf("finish optimize st\n");
   return ret;
 }

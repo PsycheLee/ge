@@ -159,6 +159,23 @@ class ScheduleUtils {
     return ge::SUCCESS;
   }
 
+  template <typename T>
+  static Status GetNodeIrAttrValue(const ge::NodePtr &node, const string &attr_name, T &attr_value) {
+    auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
+    GE_ASSERT_NOTNULL(asc_node);
+    GE_ASSERT_NOTNULL(asc_node->attr.ir_attr);
+    asc_node->attr.ir_attr->GetAttrValue(attr_name, attr_value);  // 允许获取失败
+    return ge::SUCCESS;
+  }
+
+  static Status GetNodeIrAttrIndex(const ge::NodePtr &node, int64_t &index) {
+    return GetNodeIrAttrValue(node, "index", index);
+  }
+
+  static Status GetNodeIrAttrOffset(const ge::NodePtr &node, string &offset) {
+    return GetNodeIrAttrValue(node, "offset", offset);
+  }
+
   static std::vector<ascir::AxisId> GetAxisIdByAxisType(const std::vector<ge::AxisPtr> &axes,
                                                         const ascir::Axis::Type &axis_type) {
     std::vector<ascir::AxisId> targets;

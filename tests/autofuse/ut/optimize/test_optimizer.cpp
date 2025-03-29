@@ -1135,7 +1135,7 @@ TEST_F(TestOptimizer, OptimizeWithFusedGraph) {
   std::vector<::ascir::ScheduleResult> schedule_results;
   ASSERT_EQ(optimizer.Optimize(compute_graph, res_graph, schedule_results), 0);
   EXPECT_EQ(schedule_results.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 2UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];

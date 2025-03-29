@@ -39,6 +39,10 @@ class FusedGraphUnfolder {
   static Status TransferInControlEdges(const std::set<ge::NodePtr> &src_nodes, ge::Node *const &asc_backend);
   static Status MergeInputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
   static Status MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
+  static Status RemoveSameIndexData(const ge::ComputeGraphPtr &graph);
+  static Status IsSameLoadNode(const ge::NodePtr &old_load, const ge::NodePtr &cur_load, bool &is_same);
+  static Status RemoveRedundantLoads(const ge::ComputeGraphPtr &graph);
+  static Status RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node, const bool force = false);
 };
 }  // namespace optimize
 

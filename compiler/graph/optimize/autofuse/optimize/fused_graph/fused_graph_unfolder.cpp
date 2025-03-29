@@ -27,12 +27,33 @@
 #include "graph/utils/node_utils.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
+#include "graph_dump_utils.h"
+#include "schedule_utils.h"
+#include "ascir_utils.h"
 
 namespace {
 const std::set<std::string> kMergeInputSkipTypesAscNode{ge::CONSTANT, ge::CONSTANTOP};
 }
 
 namespace optimize {
+Status FusedGraphUnfolder::RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node,
+                                            const bool force) {
+  GE_CHECK_NOTNULL(graph);
+  GE_CHECK_NOTNULL(node);
+  if (force && !node->GetAllOutDataAnchors().empty()) {
+    auto out_anchor = node->GetOutDataAnchor(0);
+    GE_CHECK_NOTNULL(out_anchor);
+    out_anchor->UnlinkAll();
+  }
+  if (node->GetOutNodes().empty()) {
+    GELOGI("%s node [%s] is unused, remove it.", node->GetTypePtr(), node->GetNamePtr());
+    ge::NodeUtils::UnlinkAll(*node);
+    ge::GraphUtils::RemoveNodeWithoutRelink(graph, node);
+  }
+  GELOGD("%s node [%s] has %zu output, keep it.", node->GetTypePtr(), node->GetNamePtr(), node->GetOutNodes().size());
+  return ge::SUCCESS;
+}
+
 Status FusedGraphUnfolder::TransferInControlEdges(const std::set<ge::NodePtr> &src_nodes,
                                                   ge::Node *const &asc_backend) {
   for (auto &src_node : src_nodes) {
@@ -101,6 +122,175 @@ Status FusedGraphUnfolder::MergeInputNodes(const ge::ComputeGraphPtr &graph, ge:
   return ge::SUCCESS;
 }
 
+Status FusedGraphUnfolder::IsSameLoadNode(const ge::NodePtr &old_load, const ge::NodePtr &cur_load, bool &is_same) {
+  GE_ASSERT_NOTNULL(old_load);
+  GE_ASSERT_NOTNULL(cur_load);
+  // 如果不都是load节点，则返回
+  is_same = ge::ops::IsOps<ge::ascir_op::Load>(old_load) && ge::ops::IsOps<ge::ascir_op::Load>(cur_load);
+
+  // 如果两个load的offset不同，则返回
+  std::string cur_load_offset = "";
+  GE_LOGW_IF(ScheduleUtils::GetNodeIrAttrOffset(cur_load, cur_load_offset) != ge::SUCCESS,
+             "Get attr offset failed, node = %s[%s], use empty value.", cur_load->GetNamePtr(), cur_load->GetTypePtr());
+  std::string old_load_offset = "";
+  GE_LOGW_IF(ScheduleUtils::GetNodeIrAttrOffset(old_load, old_load_offset),
+             "Get attr offset failed, node = %s[%s], use empty value.", old_load->GetNamePtr(), old_load->GetTypePtr());
+  is_same = is_same && old_load_offset == cur_load_offset;
+  GELOGD("Old node(%s) offset is %s,", old_load->GetNamePtr(), old_load_offset.c_str());
+  GELOGD("New node(%s) offset is %s.", cur_load->GetNamePtr(), cur_load_offset.c_str());
+
+  if (!is_same) {
+    GELOGD("Node(%s) and Node(%s) have different offset.", old_load->GetNamePtr(), cur_load->GetNamePtr());
+    return ge::SUCCESS;
+  }
+
+  auto old_load_asc = std::dynamic_pointer_cast<ge::AscNode>(old_load);
+  GE_CHECK_NOTNULL(old_load_asc);
+  std::vector<ge::Expression> old_load_repeats = old_load_asc->outputs[0].attr.repeats;
+  auto cur_load_asc = std::dynamic_pointer_cast<ge::AscNode>(cur_load);
+  GE_CHECK_NOTNULL(cur_load_asc);
+  std::vector<ge::Expression> cur_load_repeats = cur_load_asc->outputs[0].attr.repeats;
+  is_same = old_load_repeats.size() == cur_load_repeats.size();
+  for (size_t i = 0UL; i < cur_load_repeats.size(); i++) {
+    is_same = is_same && old_load_repeats[i] == cur_load_repeats[i];
+  }
+  // 如果两个load的strides不同，则返回
+  std::vector<ge::Expression> old_load_strides =
+      std::dynamic_pointer_cast<ge::AscNode>(old_load)->outputs[0].attr.strides;
+  std::vector<ge::Expression> cur_load_strides =
+      std::dynamic_pointer_cast<ge::AscNode>(cur_load)->outputs[0].attr.strides;
+  is_same = is_same && old_load_strides.size() == cur_load_strides.size();
+  for (size_t i = 0UL; i < old_load_strides.size(); i++) {
+    is_same = is_same && old_load_strides[i] == cur_load_strides[i];
+  }
+  if (!is_same) {
+    GELOGD("Node(%s) and Node(%s) have different repeats or strides.", old_load->GetNamePtr(), cur_load->GetNamePtr());
+    return ge::SUCCESS;
+  }
+
+  GELOGI("Node(%s) and Node(%s) are same load node.", old_load->GetNamePtr(), cur_load->GetNamePtr());
+  return ge::SUCCESS;
+}
+
+Status FusedGraphUnfolder::RemoveSameIndexData(const ge::ComputeGraphPtr &graph) {
+  std::map<int64_t, ge::NodePtr> index_to_node;
+  for (auto &data_node : graph->GetAllNodes()) {
+    if (!ge::ops::IsOps<ge::ascir_op::Data>(data_node)) {
+      continue;
+    }
+    int64_t index = -1;
+    GE_CHK_STATUS_RET(ScheduleUtils::GetNodeIrAttrIndex(data_node, index), "Get attr index failed, node = %s[%s]",
+                      data_node->GetNamePtr(), data_node->GetTypePtr());
+    GELOGD("Find data node: %s/%s, index=%ld.", data_node->GetNamePtr(), data_node->GetTypePtr(), index);
+    auto iter = index_to_node.find(index);
+    if (iter == index_to_node.end()) {
+      index_to_node.emplace(index, data_node);
+      continue;
+    }
+    auto old_data_node = iter->second;
+    GELOGD("Data [%s] and [%s] have same index [%ld].", data_node->GetNamePtr(), old_data_node->GetNamePtr(), index);
+    auto old_data_out_anchor = old_data_node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(old_data_out_anchor);
+    GE_ASSERT_TRUE(!data_node->GetOutDataNodes().empty());
+    auto load_node = data_node->GetOutDataNodes().at(0UL);
+    GE_ASSERT_NOTNULL(load_node);
+
+    // add edge
+    for (const auto &old_load_in_anchor : old_data_out_anchor->GetPeerInDataAnchors()) {
+      GE_ASSERT_NOTNULL(old_load_in_anchor);
+      auto old_load_node = old_load_in_anchor->GetOwnerNode();
+      bool is_load_same = false;
+      GE_CHK_STATUS_RET(IsSameLoadNode(old_load_node, load_node, is_load_same));
+      if (is_load_same) {
+        // relink load
+        auto old_load_out_anchor = old_load_node->GetOutDataAnchor(0);
+        GE_ASSERT_NOTNULL(old_load_out_anchor);
+        for (const auto &old_load_next_in_anchor : old_load_out_anchor->GetPeerInDataAnchors()) {
+          auto load_next_in_anchor = load_node->GetOutDataAnchor(0);
+          GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(old_load_out_anchor, old_load_next_in_anchor));
+          GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(load_next_in_anchor, old_load_next_in_anchor));
+        }
+        GE_CHK_STATUS_RET(RemoveUnusedNode(graph, old_load_node, true), "Failed to remove load node [%s].",
+                          old_load_node->GetNamePtr());
+      } else {
+        // relink data only
+        auto data_out_anchor = data_node->GetOutDataAnchor(0);
+        GE_ASSERT_NOTNULL(data_out_anchor);
+        GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(old_data_out_anchor, old_load_in_anchor));
+        GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(data_out_anchor, old_load_in_anchor));
+      }
+    }
+
+    GE_CHK_STATUS_RET(RemoveUnusedNode(graph, old_data_node, true), "Failed to remove data node [%s].",
+                      data_node->GetNamePtr());
+  }
+  return ge::SUCCESS;
+}
+
+Status FusedGraphUnfolder::RemoveRedundantLoads(const ge::ComputeGraphPtr &graph) {
+  for (auto &load_node : graph->GetAllNodes()) {
+    // step1: find Load node
+    GE_ASSERT_NOTNULL(load_node);
+    if (!ge::ops::IsOps<ge::ascir_op::Load>(load_node)) {
+      continue;
+    }
+    GE_ASSERT_TRUE(load_node->GetInDataNodesSize() == 1UL);  // Load node has only one input.
+
+    // step2: find Output node
+    auto output_node = load_node->GetInDataNodes().at(0);
+    GE_ASSERT_NOTNULL(output_node);
+    if (!ge::ops::IsOps<ge::ascir_op::Output>(output_node)) {
+      continue;
+    }
+    GE_ASSERT_TRUE(output_node->GetInDataNodesSize() == 1UL);  // Output node has only one input.
+
+    // step3: find Store node
+    auto store_node = output_node->GetInDataNodes().at(0);
+    GE_ASSERT_NOTNULL(store_node);
+    if (!ge::ops::IsOps<ge::ascir_op::Store>(store_node)) {
+      GELOGW("The input of Output node[%s] is %s, not Store node, ", output_node->GetNamePtr(),
+             store_node->GetNamePtr());
+      continue;
+    }
+    GE_ASSERT_TRUE(store_node->GetInDataNodesSize() == 1UL);  // Store node has only one input.
+
+    // step4: Pattern like Store+Output+Load can be optimized.
+    GELOGD("Find Store+Output+Load patten: [%s]+[%s]+[%s]", store_node->GetNamePtr(), output_node->GetNamePtr(),
+           load_node->GetNamePtr());
+    // find the input node of Store
+    auto store_in_anchor = store_node->GetInDataAnchor(0);
+    GE_ASSERT_NOTNULL(store_in_anchor);
+    auto pre_node_out_anchor = store_in_anchor->GetPeerOutAnchor();  // the input of Store node
+    GE_ASSERT_NOTNULL(pre_node_out_anchor);
+    auto pre_node = pre_node_out_anchor->GetOwnerNode();
+    for (const auto &load_out_anchor : load_node->GetAllOutDataAnchors()) {
+      GE_ASSERT_NOTNULL(load_out_anchor);
+      // disconnect Load from its output nodes; And relink input of Store to the output of Load
+      for (const auto &peer_in_anchor : load_out_anchor->GetPeerInDataAnchors()) {
+        GE_ASSERT_NOTNULL(peer_in_anchor);
+        GE_ASSERT_NOTNULL(peer_in_anchor->GetOwnerNode());
+        auto load_output_node = peer_in_anchor->GetOwnerNode();
+        GELOGD("Disconnect %s[%d] and %s[%d], Relink to %s[%d]", load_node->GetNamePtr(), load_out_anchor->GetIdx(),
+               load_output_node->GetNamePtr(), peer_in_anchor->GetIdx(), pre_node->GetNamePtr(),
+               pre_node_out_anchor->GetIdx());
+        GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(load_out_anchor, peer_in_anchor, pre_node_out_anchor));
+      }
+    }
+
+    // step5: Remove redundant Load, Output and Store
+    RemoveUnusedNode(graph, load_node);
+    RemoveUnusedNode(graph, output_node);
+    RemoveUnusedNode(graph, store_node);
+  }
+  // step6: Remove NetOutput. Can not merge two for loop because this depend on the results of previous loop.
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == ge::NETOUTPUT) {
+      RemoveUnusedNode(graph, node);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 Status FusedGraphUnfolder::MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend) {
   GE_CHECK_NOTNULL(asc_backend);
   ge::OrderedNodeSet in_node_set;
@@ -116,45 +306,12 @@ Status FusedGraphUnfolder::MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge
         asc_backend->GetOutDataAnchor(static_cast<int32_t>(parent_node_idx++));
     GE_CHECK_NOTNULL(parent_out_anchor);
     auto peer_in_anchor_in_parent = parent_out_anchor->GetPeerInDataAnchors();
-    if (peer_in_anchor_in_parent.empty()) {
-      continue;
-    }
 
-    GE_ASSERT_TRUE(output_node->GetAllInDataAnchors().size() == 1UL);
-    auto all_in_nodes = output_node->GetInAllNodes();
-    in_node_set.insert(all_in_nodes.begin(), all_in_nodes.end());
-    output_node->GetInControlAnchor()->UnlinkAll();
-    asc_backend->GetOutControlAnchor()->UnlinkAll();
-
-    const auto &in_data_anchor = output_node->GetInDataAnchor(static_cast<int32_t>(0));
-    GE_CHECK_NOTNULL(in_data_anchor);
-    const auto index = in_data_anchor->GetIdx();
-
-    const auto src_out_anchor = in_data_anchor->GetPeerOutAnchor();
-    GE_CHECK_NOTNULL(src_out_anchor);
-    GE_CHECK_NOTNULL(src_out_anchor->GetOwnerNodeBarePtr());
-    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_out_anchor, in_data_anchor),
-                      "[Remove][DataEdge] %s:%d->%s:%d failed", src_out_anchor->GetOwnerNode()->GetName().c_str(),
-                      src_out_anchor->GetIdx(), output_node->GetName().c_str(), in_data_anchor->GetIdx());
+    auto output_anchor = output_node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(output_anchor);
     for (ge::InDataAnchorPtr &dst_in_anchor : peer_in_anchor_in_parent) {
-      GE_CHK_STATUS_RET(ge::GraphUtils::ReplaceEdgeSrc(parent_out_anchor, dst_in_anchor, src_out_anchor),
+      GE_CHK_STATUS_RET(ge::GraphUtils::ReplaceEdgeSrc(parent_out_anchor, dst_in_anchor, output_anchor),
                         "[Replace][DataEdge] failed");
-    }
-
-    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveNodeWithoutRelink(graph, output_node));
-  }
-  // transfer out control edges
-  auto all_out_nodes = asc_backend->GetOutAllNodes();
-  const ge::OrderedNodeSet out_node_set(all_out_nodes.begin(), all_out_nodes.end());
-  for (auto &src_node : in_node_set) {
-    GELOGI("[%s] process in node.", src_node->GetName().c_str());
-    auto out_nodes = src_node->GetOutAllNodes();
-    const std::set<ge::NodePtr> node_set(out_nodes.begin(), out_nodes.end());
-    for (auto &dst_node : out_node_set) {
-      if (node_set.count(dst_node) == 0UL) {
-        GELOGI("[%s] Restore control edge to [%s]", src_node->GetName().c_str(), dst_node->GetName().c_str());
-        (void)src_node->GetOutControlAnchor()->LinkTo(dst_node->GetInControlAnchor());
-      }
     }
   }
 
@@ -198,27 +355,42 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   // step 2 remove the composition auxiliary nodes.
   for (const auto &node : fused_graph->GetDirectNode()) {
     GE_CHECK_NOTNULL(node);
-    if (node->GetType() == ge::DATA || node->GetType() == ge::NETOUTPUT) {
+    if (node->GetType() == ge::DATA) {
       ge::NodeUtils::UnlinkAll(*node);
       ge::GraphUtils::RemoveNodeWithoutRelink(fused_graph, node);
     }
   }
-
   // step3 do graph unfold
   for (const auto &node : fused_graph->GetDirectNodePtr()) {
     GE_CHECK_NOTNULL(node);
     if (node->GetType() == kAscGraphNodeType) {
       auto iter = asc_backend_to_asc_graph.find(node);
       GE_ASSERT_TRUE(iter != asc_backend_to_asc_graph.end());
+      ascir::utils::DumpGraph(iter->second, "BeforeUnfoldAscbcNode_" + iter->second.GetName());
       GE_CHK_STATUS_RET(UnfoldAscbcNode(node, iter->second, fused_graph),
                         "Unfold ascgraph node [%s] to fused graph [%s] failed.", node->GetNamePtr(),
                         fused_graph->GetName().c_str());
+      ascir::utils::DumpGraph(iter->second, "AfterUnfoldAscbcNode" + iter->second.GetName());
     }
   }
+  DumpGraph(fused_graph, "AfterUnfolded_fused_graph");
+
+  // step4 remote same index data nodes
+  GE_CHK_STATUS_RET(RemoveSameIndexData(fused_graph),
+                    "[Invoke][RemoveSameIndexData] Remove same index node for graph %s failed",
+                    fused_graph->GetName().c_str());
+  DumpGraph(fused_graph, "AfterRemoveSameIndexData_fused_graph");
+
+  // step5 Remove redundant Load, Output and Store nodes
+  GE_CHK_STATUS_RET(RemoveRedundantLoads(fused_graph),
+                    "[Invoke][RemoveRedundantLoads] Remove redundant Loads for graph %s failed",
+                    fused_graph->GetName().c_str());
+  DumpGraph(fused_graph, "AfterRemoveRedundantLoads_fused_graph");
+
   GE_CHK_STATUS_RET(fused_graph->TopologicalSorting(), "Failed to do topological sorting for graph:[%s].",
                     fused_graph->GetName().c_str());
 
-  // step 4 set loop and convert to ascgraph
+  // step7 set loop and convert to ascgraph
   auto graph_attr = fused_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GE_CHECK_NOTNULL(graph_attr);
   graph_attr->axis = new_loop_axes;
