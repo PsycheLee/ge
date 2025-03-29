@@ -373,7 +373,7 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
 }
 
 Status ModelArgsManager::CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len,
-    uint32_t &block_dim, UpdateModelParamTilingData &tiling) {
+    uint32_t &block_dim, UpdateModelParamTilingData &tiling) const {
   GE_ASSERT_TRUE(CalculateBlockDim(index_len, block_dim) == SUCCESS, "CalculateBlockDim failed.");
   tiling.totalActiveBaseTblCnt = AlignUp(active_base_len, kAlign32B) / sizeof(uint32_t);
   uint32_t total_cnt = index_len / sizeof(uint32_t);
@@ -390,9 +390,9 @@ Status ModelArgsManager::CalculateUpdateModelParamTiling(uint32_t active_base_le
   tiling.tileCnt = AlignUp(MathCeil(tiling.blockCnt, tiling.tileNum), kAlign256B);
   tiling.lastTileNum = static_cast<uint16_t>(MathCeil(last_block_cnt, tiling.tileCnt));
 
-  tiling.tailCnt = tiling.blockCnt - tiling.tileCnt * (tiling.tileNum - 1);
-  tiling.lastTailCnt = last_block_cnt - tiling.tileCnt * (tiling.lastTileNum - 1);
-  tiling.lastTailCntOri = last_block_cnt_ori - tiling.tileCnt * (tiling.lastTileNum - 1);
+  tiling.tailCnt = tiling.blockCnt - tiling.tileCnt * (tiling.tileNum - 1U);
+  tiling.lastTailCnt = last_block_cnt - tiling.tileCnt * (tiling.lastTileNum - 1U);
+  tiling.lastTailCntOri = last_block_cnt_ori - tiling.tileCnt * (tiling.lastTileNum - 1U);
 
   return SUCCESS;
 }
