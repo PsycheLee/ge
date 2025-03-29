@@ -24,6 +24,8 @@ const std::string kDataType = "Data";
 const std::string kScalarType = "Scalar";
 const std::string kCastType = "Cast";
 const std::string kBroadcastType = "Broadcast";
+const std::string kTransposeType = "Transpose";
+const std::string kSliceType = "Slice";
 const std::string kOutputType = "Output";
 const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";
@@ -53,6 +55,19 @@ struct CompareSecond {
     return lhs.second < rhs.second;
   }
 };
+
+  // 定义 反推输出数据结构
+  struct ViewOpAttrInfo {
+    std::vector<int64_t> broadcast_info;                      // 用于 broadcast 的轴信息
+    std::vector<std::pair<int64_t, int64_t>> transpose_info;  // 用于 transpose 的轴对信息
+    std::vector<int64_t> slice_info;                      // 用于 slice 的轴信息
+  };
+  // 定义 反推输入数据结构
+  struct TensorAttrInfo {
+    std::vector<int64_t> axis;
+    std::vector<ge::Expression> repeats;
+    std::vector<ge::Expression> strides;
+  };
 
 class BackendUtils {
  public:
@@ -404,25 +419,25 @@ class BackendUtils {
    *
    * @param data_node 数据节点指针，表示一个操作节点。
    * @param load_node 加载节点指针，表示另一个操作节点。
-   * @param broadcast_info 用于存储需要广播的轴信息的向量。
-   * @param transpose_info 用于存储需要转置的轴对信息的向量。
+   * @param attr_info.broadcast_info 用于存储需要广播的轴信息的向量。
+   * @param attr_info.transpose_info 用于存储需要转置的轴对信息的向量。
+   * @param attr_info.slice_info 待扩展开发。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
   static Status BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node,
-                                   std::vector<int64_t> &broadcast_info,
-                                   std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+                                   ViewOpAttrInfo& attr_info);
 
   /**
    * 该函数用于把一个load的反推结果应用到另一个load上。
    * 它会根据 broadcast_info 和 transpose_info 修改节点的输出属性。
    *
    * @param data_node 数据节点指针，表示一个操作节点。
-   * @param broadcast_info 用于存储需要广播的轴信息的向量。
-   * @param transpose_info 用于存储需要转置的轴对信息的向量。
+   * @param attr_info.broadcast_info 用于存储需要广播的轴信息的向量。
+   * @param attr_info.transpose_info 用于存储需要转置的轴对信息的向量。
+   * @param attr_info.slice_info 待扩展。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status ApplyViewOp(const NodePtr &data_node, std::vector<int64_t> &broadcast_info,
-                            std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+  static Status ApplyViewOp(const NodePtr &data_node, ViewOpAttrInfo &attr_info);
 
   /**
    * 该函数用于将一个节点的输出 Tensor 信息转移到另一个节点。
@@ -530,7 +545,25 @@ class BackendUtils {
    * @param node2 第二个数据节点指针
    * @return 返回 是否垂直融合
    */
-   static bool IsVertical(const NodePtr &node1, const NodePtr &node2);
+  static bool IsVertical(const NodePtr &node1, const NodePtr &node2);
+
+ private:
+  static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                            ViewOpAttrInfo &attr_info);
+  static Status BackSteppingViewOpTranspose(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                            ViewOpAttrInfo &attr_info);
+  static Status BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                        ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                     const ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOpTranspose(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                     const ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                 const ViewOpAttrInfo &attr_info);
+  static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                      ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                               const ViewOpAttrInfo &attr_info);
 };
 }  // namespace ge
 

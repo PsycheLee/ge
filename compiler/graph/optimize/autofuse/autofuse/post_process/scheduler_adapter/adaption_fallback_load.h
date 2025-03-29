@@ -112,10 +112,9 @@ inline Status UpdateBroadcastNodeTopoInfo(const NodePtr &b_node, int64_t topo_id
   return SUCCESS;
 }
 
-inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
-                                          std::vector<int64_t> &broadcast_info,
-                                          std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
-  (void)transpose_info;  // 预留：后端支持transpose后适配
+inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
+                                    ViewOpAttrInfo &attr_info) {
+  auto &broadcast_info = attr_info.broadcast_info;
   if (broadcast_info.empty()) {
     GELOGI("node %s %s dont't need to add broadcast node in graph %s.", load_node->GetName().c_str(),
            load_node->GetType().c_str(), asc_graph.GetName().c_str());
@@ -160,12 +159,38 @@ inline Status InsertBroadcastAndTranspose(AscGraph &asc_graph, const NodePtr &da
   return SUCCESS;
 }
 
+inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
+                                    ViewOpAttrInfo &attr_info) {
+  (void)asc_graph;
+  (void)data_node;
+  (void)load_node;
+  (void)attr_info;  // 预留：后端支持transpose后适配
+  return SUCCESS;
+}
+
+inline Status InsertViewOpSlice(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
+                                ViewOpAttrInfo &attr_info) {
+  (void)asc_graph;
+  (void)data_node;
+  (void)load_node;
+  (void)attr_info;  // 预留：后端支持slice后适配
+  return SUCCESS;
+}
+
+// 根据反推结果进行节点插入是按照info元素反向的顺序进行的，即每一次插入节点都插入在load节点后面，预期靠后的节点先插入
+inline Status InsertViewOpNodes(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
+                                ViewOpAttrInfo &attr_info) {
+  GE_ASSERT_SUCCESS(InsertViewOpSlice(asc_graph, data_node, load_node, attr_info));
+  GE_ASSERT_SUCCESS(InsertViewOpTranspose(asc_graph, data_node, load_node, attr_info));
+  GE_ASSERT_SUCCESS(InsertViewOpBroadcast(asc_graph, data_node, load_node, attr_info));
+  return SUCCESS;
+}
+
 inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
-  std::vector<int64_t> broadcast_info;
-  std::vector<std::pair<int64_t, int64_t>> transpose_info;
   auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
   GE_ASSERT_NOTNULL(autofuse_attr);
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(AscGraphUtils::GetComputeGraph(asc_graph), asc_node));
+  ViewOpAttrInfo attr_info;
   for (const auto &node : asc_graph.GetAllNodes()) {
     if (node->GetType() != kLoadType) {
       continue;
@@ -182,13 +207,12 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
     GE_ASSERT_NOTNULL(out_anchor);
     const auto data_node = out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(data_node);
-    GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(data_node, node, broadcast_info, transpose_info));
-
-    GE_ASSERT_SUCCESS(InsertBroadcastAndTranspose(asc_graph, data_node, node, broadcast_info, transpose_info));
+    GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(data_node, node, attr_info));
+    GE_ASSERT_SUCCESS(InsertViewOpNodes(asc_graph, data_node, node, attr_info));
     // 非Data后面的load节点需要删除，Scalar场景前面已跳过
     if (data_node->GetType() != kDataType) {
       // 非Data后面的load节点如果不需要补轴，则预期在canfuse融合，不在此处删除
-      if (broadcast_info.empty()) {
+      if (attr_info.broadcast_info.empty()) {
         GELOGW("node %s %s, which doesnt't need to add broadcast and is not after data in graph %s, is abnormal.",
                node->GetName().c_str(), node->GetType().c_str(), asc_graph.GetName().c_str());
       }
@@ -196,8 +220,9 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
              node->GetType().c_str(), asc_graph.GetName().c_str());
       GE_ASSERT_SUCCESS(DelNode(asc_graph, node));
     }
-    broadcast_info.clear();
-    transpose_info.clear();
+    attr_info.broadcast_info.clear();
+    attr_info.transpose_info.clear();
+    attr_info.slice_info.clear();
   }
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));

@@ -1878,9 +1878,10 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ApplyViewOp_Ok) {
   auto asc_graph = *CreatAddAscGraph(add_graph1, false);
   auto data_node = asc_graph.FindNode("x1_add");
   ASSERT_NE(data_node, nullptr);
-  std::vector<int64_t> broadcast_info = {1};
-  std::vector<std::pair<int64_t, int64_t>> transpose_info = {{0, 2}};
-  ASSERT_EQ(BackendUtils::ApplyViewOp(data_node, broadcast_info, transpose_info), SUCCESS);
+  ViewOpAttrInfo attr_info;
+  attr_info.broadcast_info = {1};
+  attr_info.transpose_info = {{0, 2}};
+  ASSERT_EQ(BackendUtils::ApplyViewOp(data_node, attr_info), SUCCESS);
 }
 
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_TryRemoveNodesCtrEdges_Ok) {

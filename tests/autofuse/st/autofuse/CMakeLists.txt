@@ -38,8 +38,8 @@ target_compile_options(autofusion_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
         )
 
 target_include_directories(autofusion_st PUBLIC
-        ${CODE_ROOT_DIR}/tests/ut/framework/easy_graph/include
-        ${CODE_ROOT_DIR}/tests/ut/framework/ge_graph_dsl/include
+        ${CODE_ROOT_DIR}/tests/framework/easy_graph/include
+        ${CODE_ROOT_DIR}/tests/framework/ge_graph_dsl/include
         ${CODE_ROOT_DIR}/tests/eager_style_graph_builder
         )
 

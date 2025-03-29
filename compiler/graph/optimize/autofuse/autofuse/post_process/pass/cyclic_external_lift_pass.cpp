@@ -39,10 +39,9 @@ Status GetBroadcastAxis(const AscGraph &graph, std::set<int64_t> &broadcast_axis
              graph.GetName().c_str());
       return FAILED;
     }
-    std::vector<int64_t> broadcast_info;
-    std::vector<std::pair<int64_t, int64_t>> transpose_info;
-    GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(peer_node, node, broadcast_info, transpose_info));
-    broadcast_axis.insert(broadcast_info.begin(), broadcast_info.end());
+    ViewOpAttrInfo attr_info;
+    GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(peer_node, node, attr_info));
+    broadcast_axis.insert(attr_info.broadcast_info.begin(), attr_info.broadcast_info.end());
   }
   if (broadcast_axis.empty()) {
     GELOGI("Graph %s no broadcast node.", graph.GetName().c_str());
