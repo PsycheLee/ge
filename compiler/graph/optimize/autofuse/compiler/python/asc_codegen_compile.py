@@ -271,7 +271,6 @@ def asc_codegen_compile(*args, **kwargs):
 
     kernel_name = args[-1]
     compile_debug = os.getenv('AUTOFUSE_COMPILE_DEBUG', '0')
-    kernel_meta_dir = os.path.join(kernel_meta_dir, "kernel_meta")
     if compile_debug == '0':
         with tempfile.TemporaryDirectory(prefix=kernel_name, dir=kernel_meta_dir) as temp_dir:
             msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
