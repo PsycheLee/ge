@@ -63,6 +63,7 @@ class OpOverrides {
   virtual CseVar I0(const CseVar &x) = 0;
   virtual CseVar I1(const CseVar &x) = 0;
   virtual CseVar Identity(const CseVar &x) = 0;
+  virtual CseVar IsFinite(const CseVar &x) = 0;
   virtual CseVar IsInf(const CseVar &x) = 0;
   virtual CseVar IsNan(const CseVar &x) = 0;
   virtual CseVar Lgamma(const CseVar &x) = 0;

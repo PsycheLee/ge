@@ -367,6 +367,10 @@ class AscOverrides final : public OpOverrides {
     GE_WARN_ASSERT(false, "Identity %s", CseKey<UnimplementOp>(x).c_str());
   }
 
+  CseVar IsFinite(const CseVar &x) override {
+    return AscOp<ascir_op::IsFinite>(x);
+  }
+
   CseVar IsInf(const CseVar &x) override {
     GE_WARN_ASSERT(false, "IsInf %s", CseKey<UnimplementOp>(x).c_str());
   }

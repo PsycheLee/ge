@@ -1315,6 +1315,33 @@ REGISTER_LOWERING(Muls) {
   return GRAPH_SUCCESS;
 }
 
+REGISTER_LOWERING(IsFinite) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  loop::Store(node->GetOutDataAnchor(0), loop::IsFinite(x));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(SquareSumV1) {
+  auto x_anchor = loop::Load(node->GetInDataAnchor(0));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  std::vector<int64_t> axis;
+  GE_ASSERT(AttrUtils::GetListInt(node->GetOpDesc(), "axis", axis));
+
+  auto pow = loop::Mul(x_anchor, x_anchor);
+  std::vector<ge::Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  int32_t dim_num = dims.size();
+  std::vector<size_t> reduce_axis;
+
+  for (size_t i = 0; i < axis.size(); i++) {
+    int64_t dim = axis[i] < 0 ? static_cast<int64_t>(dim_num) + axis[i] : axis[i];
+    reduce_axis.emplace_back(static_cast<size_t>(dim));
+  }
+
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), pow, dims, reduce_axis);
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_LOWERING(Unsqueeze) {
   auto x = loop::Load(node->GetInDataAnchor(0));
   int32_t data_type = 0;

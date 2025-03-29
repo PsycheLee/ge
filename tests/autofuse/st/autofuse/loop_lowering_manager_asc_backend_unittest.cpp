@@ -1603,6 +1603,39 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleSquareSumV1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<int64_t> axis = {0, -2};
+    auto squaresumv1 = es::SquareSumV1(x, axis, true);
+    squaresumv1.SetSymbolShape({"1", "1", "s2"});
+    es_graph_->SetOutput(squaresumv1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squaresumv1 = cg->FindNode("SquareSumV1_0");
+  ASSERT_NE(squaresumv1, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(squaresumv1->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Mul(Mul_0, [tmp1, tmp1])
+tmp3 = ascir.Sum(Sum_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [1, 1, s2], strides = [0, 0, 1]}
+tmp4 = ascir.Store(Store_0, [tmp3])
+tmp4.attr = {axis = [0, 1, 2], repeats = [1, 1, s2], strides = [0, 0, 1]}
+tmp5 = ascir.Output(Output_0, [tmp4])
+)");
+}
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleBiasAddGrad) {
   [this]() {
@@ -2371,6 +2404,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 TEST_F_LOWER_ASCBACKEND_INST1(Abs, Abs)
 TEST_F_LOWER_ASCBACKEND_INST1(Erf, Erf)
 TEST_F_LOWER_ASCBACKEND_INST1(Exp, Exp)
+TEST_F_LOWER_ASCBACKEND_INST1_WITH_DTYPE(IsFinite, IsFinite, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST1_WITH_DTYPE(Isnan, IsNan, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST1(LogicalNot, LogicalNot)
 TEST_F_LOWER_ASCBACKEND_INST1(Neg, Neg)
