@@ -7,32 +7,17 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "common/checker.h"
-#include "graph/utils/graph_utils_ex.h"
-#include "graph/debug/ge_util.h"
-#include "attribute_group/attr_group_symbolic_desc.h"
-#include "attribute_group/attr_group_shape_env.h"
-#include "exe_graph/lowering/kernel_run_context_builder.h"
-#include "graph/utils/op_desc_utils.h"
-#include "graph/utils/type_utils.h"
-#include "graph/utils/node_utils_ex.h"
-#include "graph/utils/node_utils.h"
-#include "graph/utils/op_type_utils.h"
-#include "register/shape_inference.h"
-#include "graph/ir_definitions_recover.h"
-#include "graph/utils/graph_utils.h"
-#include "register/op_impl_space_registry.h"
-
-#include "utils/cg_utils.h"
-
-#include "graph/type/tensor_type_impl.h"
-
-#include "graph/type/sym_dtype.h"
 #include "flatten_concat_pass.h"
-
-#include <variant>
-#include <type_traits>
-#include <tuple>
+#include "common/checker.h"
+#include "graph/debug/ge_util.h"
+#include "graph/type/tensor_type_impl.h"
+#include "graph/utils/graph_utils.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "graph/utils/node_utils.h"
+#include "graph/utils/op_desc_utils.h"
+#include "register/shape_inference.h"
+#include "utils/cg_utils.h"
+#include "utils/auto_fuse_config.h"
 
 namespace ge {
 const string CONCAT = "Concat";
@@ -51,7 +36,7 @@ ge::NodePtr CreateNewConcatV2D(const ComputeGraphPtr &graph, uint32_t inputcnt_p
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   auto new_node = graph->AddNode(op_desc);
   GELOGD("Graph_multisliceConcat_step2_Concatnotall:creat concatv2d inputCnt per Concat is %d; concat name is %s end",
-         inputcnt_per_concat, new_concatnode_name);
+         inputcnt_per_concat, new_concatnode_name.c_str());
   return new_node;
 }
 
@@ -219,6 +204,10 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
 }
 
 graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
+  if (!ReadBoolEnv("EXPERIMENTAL_LOWERING_CONCAT", false)) {
+    GELOGD("EXPERIMENTAL_LOWERING_CONCAT is not enabled");
+    return ge::GRAPH_SUCCESS;
+  }
   GE_CHECK_NOTNULL(graph);
   GELOGD("ConcatProBeforeAutoFuse:main func begin");
 

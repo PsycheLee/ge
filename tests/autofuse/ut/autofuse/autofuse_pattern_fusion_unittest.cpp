@@ -34,10 +34,12 @@
     public:
     protected:
     void SetUp() override {
-      dlog_setlevel(0, 0, 0);
+      dlog_setlevel(0, 3, 0);
+      setenv("EXPERIMENTAL_LOWERING_CONCAT", "1", 1);
     }
     void TearDown() override {
       dlog_setlevel(0, 3, 0);
+      unsetenv("EXPERIMENTAL_LOWERING_CONCAT");
     }
    };
    
@@ -210,6 +212,163 @@ REG_OP(ConcatV2D)
        
      //}
    }
+ }
+
+ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_env_not_enabled) {
+   unsetenv("EXPERIMENTAL_LOWERING_CONCAT");
+   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test1");
+   OpDescPtr op_desc_switch1 = std::make_shared<OpDesc>("switch1", "switch");
+   OpDescPtr op_desc_cast1 = std::make_shared<OpDesc>("cast1", "Relu");
+   OpDescPtr op_desc_cast2 = std::make_shared<OpDesc>("cast2", "Relu");
+   OpDescPtr op_desc_cast3 = std::make_shared<OpDesc>("cast3", "Relu");
+   OpDescPtr op_desc_cast4 = std::make_shared<OpDesc>("cast4", "Relu");
+
+   OpDescPtr op_desc_switch2 = std::make_shared<OpDesc>("switch2", "switch");
+   OpDescPtr op_desc_switch3 = std::make_shared<OpDesc>("switch2", "switch");
+   OpDescPtr op_desc_switch4 = std::make_shared<OpDesc>("switch3", "switch");
+
+   OpDescPtr op_desc_concat1_0 = std::make_shared<OpDesc>("concat1_0", "ConcatV2");
+   OpDescPtr op_desc_concat1_1 = std::make_shared<OpDesc>("concat1_1", "ConcatV2D");
+   OpDescPtr op_desc_concat2_0 = std::make_shared<OpDesc>("concat2_0", "ConcatV2");
+   OpDescPtr op_desc_concat3_0 = std::make_shared<OpDesc>("concat3_0", "ConcatV2D");
+
+   vector<int64_t> dim_a = {128, 32};
+   GeShape shape_a(dim_a);
+   GeTensorDesc tensor_desc_a(shape_a);
+   tensor_desc_a.SetFormat(FORMAT_ND);
+   tensor_desc_a.SetOriginFormat(FORMAT_ND);
+   tensor_desc_a.SetDataType(DT_FLOAT16);
+   tensor_desc_a.SetOriginDataType(DT_FLOAT16);
+
+   vector<int64_t> dim_b = {128, 16};
+   GeShape shape_b(dim_b);
+   GeTensorDesc tensor_desc_b(shape_b);
+   tensor_desc_b.SetFormat(FORMAT_ND);
+   tensor_desc_b.SetOriginFormat(FORMAT_ND);
+   tensor_desc_a.SetDataType(DT_FLOAT16);
+   tensor_desc_b.SetOriginDataType(DT_FLOAT16);
+
+   vector<int64_t> dim_c = {128, 64};
+   GeShape shape_c(dim_c);
+   GeTensorDesc tensor_desc_c(shape_c);
+   tensor_desc_c.SetFormat(FORMAT_ND);
+   tensor_desc_c.SetOriginFormat(FORMAT_ND);
+   tensor_desc_c.SetDataType(DT_FLOAT16);
+   tensor_desc_c.SetOriginDataType(DT_FLOAT16);
+
+
+   vector<int64_t> dim_d = {128, 32};
+   GeShape shape_d(dim_d);
+   GeTensorDesc tensor_desc_d(shape_d);
+   tensor_desc_d.SetFormat(FORMAT_ND);
+   tensor_desc_d.SetOriginFormat(FORMAT_ND);
+   tensor_desc_d.SetDataType(DT_FLOAT16);
+   tensor_desc_a.SetOriginDataType(DT_FLOAT16);
+
+   op_desc_switch1->AddOutputDesc(tensor_desc_b);
+   op_desc_switch2->AddOutputDesc(tensor_desc_b);
+   op_desc_switch3->AddOutputDesc(tensor_desc_b);
+   op_desc_switch4->AddOutputDesc(tensor_desc_b);
+
+   op_desc_cast1->AddOutputDesc(tensor_desc_b);
+   op_desc_cast2->AddOutputDesc(tensor_desc_b);
+   op_desc_cast3->AddOutputDesc(tensor_desc_b);
+   op_desc_cast4->AddOutputDesc(tensor_desc_b);
+
+   op_desc_cast1->AddInputDesc(tensor_desc_b);
+   op_desc_cast2->AddInputDesc(tensor_desc_b);
+   op_desc_cast3->AddInputDesc(tensor_desc_b);
+   op_desc_cast4->AddInputDesc(tensor_desc_b);
+
+   NodePtr node_switch1 = graph->AddNode(op_desc_switch1);
+   NodePtr node_switch2 = graph->AddNode(op_desc_switch2);
+   NodePtr node_switch3 = graph->AddNode(op_desc_switch3);
+   NodePtr node_switch4 = graph->AddNode(op_desc_switch4);
+
+   NodePtr node_cast1 = graph->AddNode(op_desc_cast1);
+   NodePtr node_cast2 = graph->AddNode(op_desc_cast2);
+   NodePtr node_cast3 = graph->AddNode(op_desc_cast3);
+   NodePtr node_cast4 = graph->AddNode(op_desc_cast4);
+
+   std::string concatNodeName = "ConcatNode1_1";
+   op::ConcatV2D op(concatNodeName.c_str());
+   op.BreakConnect();
+   op.create_dynamic_input_x(2);
+   op.set_attr_concat_dim(1);
+   op.set_attr_N(2);
+   auto op_desc_concat = ge::OpDescUtils::GetOpDescFromOperator(op);
+   NodePtr ConcatNode1_1 = graph->AddNode(op_desc_concat);
+
+   std::string concatNodeName1 = "ConcatNode3_1";
+   op::ConcatV2D op1(concatNodeName1.c_str());
+   op1.BreakConnect();
+   op1.create_dynamic_input_x(4);
+   op1.set_attr_concat_dim(1);
+   op1.set_attr_N(4);
+   auto op_desc_concat1 = ge::OpDescUtils::GetOpDescFromOperator(op1);
+   NodePtr ConcatNode3_1 = graph->AddNode(op_desc_concat1);
+
+   std::string concatNodeName2 = "ConcatNode1_2";
+   op::ConcatV2D op2(concatNodeName2.c_str());
+   op2.BreakConnect();
+   op2.create_dynamic_input_x(2);
+   op2.set_attr_concat_dim(1);
+   op2.set_attr_N(2);
+   auto op_desc_concat2 = ge::OpDescUtils::GetOpDescFromOperator(op2);
+   NodePtr ConcatNode1_2 = graph->AddNode(op_desc_concat2);
+
+   std::string concatNodeName3 = "ConcatNode2_1";
+   ge::op::ConcatV2D op3(concatNodeName3.c_str());
+   op3.BreakConnect();
+   op3.create_dynamic_input_x(3);
+   op3.set_attr_concat_dim(1);
+   op3.set_attr_N(3);
+   auto op_desc_concat3 = ge::OpDescUtils::GetOpDescFromOperator(op3);
+   NodePtr ConcatNode2_1 = graph->AddNode(op_desc_concat3);
+
+   GraphUtils::AddEdge(node_switch1->GetOutDataAnchor(0), node_cast1->GetInDataAnchor(0));
+   GraphUtils::AddEdge(node_switch2->GetOutDataAnchor(0), node_cast2->GetInDataAnchor(0));
+   GraphUtils::AddEdge(node_switch3->GetOutDataAnchor(0), node_cast3->GetInDataAnchor(0));
+   GraphUtils::AddEdge(node_switch4->GetOutDataAnchor(0), node_cast4->GetInDataAnchor(0));
+
+   GraphUtils::AddEdge(node_switch2->GetOutDataAnchor(0), ConcatNode1_1->GetInDataAnchor(0));
+   GraphUtils::AddEdge(node_switch3->GetOutDataAnchor(0), ConcatNode1_1->GetInDataAnchor(1));
+
+   GraphUtils::AddEdge(node_switch3->GetOutDataAnchor(0), ConcatNode1_2->GetInDataAnchor(0));
+   GraphUtils::AddEdge(node_switch4->GetOutDataAnchor(0), ConcatNode1_2->GetInDataAnchor(1));
+
+   GraphUtils::AddEdge(node_cast1->GetOutDataAnchor(0), ConcatNode2_1->GetInDataAnchor(0));
+   GraphUtils::AddEdge(ConcatNode1_1->GetOutDataAnchor(0), ConcatNode2_1->GetInDataAnchor(1));
+   GraphUtils::AddEdge(node_cast2->GetOutDataAnchor(0), ConcatNode2_1->GetInDataAnchor(2));
+
+   GraphUtils::AddEdge(ConcatNode2_1->GetOutDataAnchor(0), ConcatNode3_1->GetInDataAnchor(0));
+   GraphUtils::AddEdge(node_cast3->GetOutDataAnchor(0), ConcatNode3_1->GetInDataAnchor(1));
+   GraphUtils::AddEdge(ConcatNode1_2->GetOutDataAnchor(0), ConcatNode3_1->GetInDataAnchor(2));
+   GraphUtils::AddEdge(node_cast4->GetOutDataAnchor(0), ConcatNode3_1->GetInDataAnchor(3));
+
+   ConcatNode1_1->GetOpDesc()->UpdateInputDesc(0, node_switch1->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode1_1->GetOpDesc()->UpdateInputDesc(1, node_switch2->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode1_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_a);
+
+   ConcatNode1_2->GetOpDesc()->UpdateInputDesc(0, node_switch3->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode1_2->GetOpDesc()->UpdateInputDesc(1, node_switch4->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode1_2->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_a);
+
+
+   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(0, node_cast1->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+
+
+   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(0, ConcatNode2_1->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(1, node_cast3->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(2, ConcatNode1_2->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
+   ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+   graph->TopologicalSorting();
+   FlattenConcatPass multiConcatFusionPro;
+   EXPECT_EQ(multiConcatFusionPro.Run(graph), ge::GRAPH_SUCCESS);
  }
  
  TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_2) {
