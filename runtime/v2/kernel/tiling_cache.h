@@ -39,7 +39,7 @@ class HashBuffer {
   ~HashBuffer();
   void AddParamToBuf(const Shape &shape);
   void AddParamToBuf(const Tensor &tensor);
-  void AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num);
+  void AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) const;
   TilingCacheKey GetTilingCacheKey() const;
 
  private:

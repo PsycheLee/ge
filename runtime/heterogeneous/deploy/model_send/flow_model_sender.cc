@@ -164,6 +164,7 @@ Status FlowModelSender::TransferVarManager(const std::map<int32_t, std::set<int3
       GELOGI("[VarManager] The Session is %ld to serial.", session);
       auto single_info = multi_var_manger_info->add_var_manager_info();
       GE_CHECK_NOTNULL(single_info);
+      GE_CHECK_NOTNULL(VarManager::Instance(session));
       VarManager::Instance(session)->VarManagerToSerial(session, *single_info);
     }
     deployer::DeployerResponse response;
@@ -240,6 +241,7 @@ Status FlowModelSender::TransferFileConstants(
                         std::to_string(node_id);
         ge::ConstGeTensorDescPtr tensor_desc = op_desc->GetOutputDescPtr(0U);
         GE_CHECK_NOTNULL(tensor_desc);
+        GE_CHECK_NOTNULL(VarManager::Instance(session_id));
         if (VarManager::Instance(session_id)->IsVarReady(send_key, *tensor_desc, static_cast<uint32_t>(node_id))) {
           continue;
         }
@@ -347,6 +349,7 @@ Status FlowModelSender::CopyOneWeightToTransfer(const SendInfo &send_info,
   });
 
   auto tensor_desc = op_desc->MutableOutputDesc(0);
+  GE_CHECK_NOTNULL(tensor_desc);
   uint8_t *var_logic = nullptr;
   auto var_manager = VarManager::Instance(GetContext().SessionId());
   GE_CHECK_NOTNULL(var_manager);

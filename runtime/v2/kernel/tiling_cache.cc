@@ -65,7 +65,7 @@ void HashBuffer::AddParamToBuf(const Shape &shape) {
   AddStorageShapeToBuf(shape, dim_num);
 }
 
-void HashBuffer::AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) {
+void HashBuffer::AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) const {
   for (size_t i = 0; i < dim_num; ++i) {
     *static_cast<int64_t *>(static_cast<void *>(&hash_buf_[offset_])) = shape.GetDim(i);
     offset_ += sizeof(int64_t);

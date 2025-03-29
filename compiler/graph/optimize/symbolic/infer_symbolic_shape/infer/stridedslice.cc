@@ -58,9 +58,6 @@ struct StrdedSliceIndexInputs {
 
 // 如果begin和end是负数的时候，需要调整为正数
 Status NormalizeInput(std::vector<Expression> &input_indexes, const std::vector<Expression> &input_dims) {
-  GE_ASSERT_TRUE(input_indexes.size() <= input_dims.size(),
-                 "input indexes size: %zu should not more than input shape size: %zu", input_indexes.size(),
-                 input_dims.size());
   for (size_t i = 0UL; i < input_indexes.size(); i++) {
     int64_t begin_value = 0L;
     GE_ASSERT_TRUE(input_indexes[i].GetConstValue(begin_value));

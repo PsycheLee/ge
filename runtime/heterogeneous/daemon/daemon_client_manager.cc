@@ -148,33 +148,37 @@ Status DaemonClientManager::RecordClientInfo(const int64_t client_id, const std:
 }
 
 Status DaemonClientManager::UpdateJsonFile() {
-  nlohmann::json json;
-  for (const auto &client : client_addrs_) {
-    nlohmann::json client_addr = nlohmann::json{{"ip", client.second.ip}, {"port", client.second.port}};
-    json["connections"].push_back(client_addr);
-  }
-
   const auto &dir = Configurations::GetInstance().GetDeployResDir();
   const std::string kClientFile = dir + "client.json";
-  if (client_fd_ < 0) {
-    GE_CHK_BOOL_RET_STATUS(mmAccess2(dir.c_str(), M_F_OK) == EN_OK ||
-                           ProcessUtils::CreateDir(dir) == SUCCESS,
-                           FAILED,
-                           "Failed to create directory: %s", dir.c_str());
-    const mmMode_t kAccess = static_cast<mmMode_t>(M_IRUSR | M_IWUSR);
-    client_fd_ = mmOpen2(kClientFile.c_str(), static_cast<int32_t>(M_WRONLY | M_CREAT | O_TRUNC), kAccess);
-    if (client_fd_ < 0) {
-      int32_t error_code = mmGetErrorCode();
-      GELOGE(FAILED, "Open %s failed, ret = %d, error = %d(%s).", kClientFile.c_str(), client_fd_, error_code,
-             GetErrorNumStr(error_code).c_str());
-      return FAILED;
+  try {
+    nlohmann::json json;
+    for (const auto &client : client_addrs_) {
+      nlohmann::json client_addr = nlohmann::json{{"ip", client.second.ip}, {"port", client.second.port}};
+      json["connections"].push_back(client_addr);
     }
+    if (client_fd_ < 0) {
+      GE_CHK_BOOL_RET_STATUS(mmAccess2(dir.c_str(), M_F_OK) == EN_OK ||
+                            ProcessUtils::CreateDir(dir) == SUCCESS,
+                            FAILED,
+                            "Failed to create directory: %s", dir.c_str());
+      const mmMode_t kAccess = static_cast<mmMode_t>(M_IRUSR | M_IWUSR);
+      client_fd_ = mmOpen2(kClientFile.c_str(), static_cast<int32_t>(M_WRONLY | M_CREAT | O_TRUNC), kAccess);
+      if (client_fd_ < 0) {
+        int32_t error_code = mmGetErrorCode();
+        GELOGE(FAILED, "Open %s failed, ret = %d, error = %d(%s).", kClientFile.c_str(), client_fd_, error_code,
+              GetErrorNumStr(error_code).c_str());
+        return FAILED;
+      }
+    }
+    std::ofstream file(kClientFile);
+    if (!client_addrs_.empty()) {
+      file << json << std::endl;
+    }
+    GELOGI("Update %s success.", kClientFile.c_str());
+  } catch (const std::exception &e) {
+    GELOGE(FAILED, "Update %s failed, error = %s.", kClientFile.c_str(), e.what());
+    return FAILED;
   }
-  std::ofstream file(kClientFile);
-  if (!client_addrs_.empty()) {
-    file << json << std::endl;
-  }
-  GELOGI("Update %s success.", kClientFile.c_str());
   return SUCCESS;
 }
 

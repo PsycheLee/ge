@@ -375,4 +375,38 @@ TEST_F(HostExecutorDumperUT, DoHostDump_WithNoDumpLayer) {
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_TRUE(CheckLogExpected(logs, "no need to dump"));
 }
+
+// op with 2 inputs, addr is null
+TEST_F(HostExecutorDumperUT, DoHostDump_WithInputAddrIsNull) {
+  GlobalDumper::GetInstance()->SetEnableFlags(
+      gert::BuiltInSubscriberUtil::EnableBit<gert::DumpType>(gert::DumpType::kHostDump));
+  auto graph = std::make_shared<ge::ComputeGraph>("test");
+  auto op_data = ge::OpDescBuilder("fake", "Fake").AddInput("x_0").AddInput("x_1").AddOutput("y").Build();
+  auto fake_node = graph->AddNode(op_data);
+  auto executor = BuildExecutorFromSingleNodeForDump();
+  auto dumper =
+      executor->GetSubscribers().MutableBuiltInSubscriber<HostExecutorDumper>(BuiltInSubscriberType::kHostDumper);
+  ge::DumpManager::GetInstance().RemoveDumpProperties(ge::kInferSessionId);
+  ge::DumpProperties dump_properties;
+  dump_properties.AddPropertyValue("ALL_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"test"});
+  dump_properties.SetDumpMode("all");
+  std::string dump_path = "./dump/";
+  dump_properties.SetDumpPath(dump_path);
+  ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
+  ASSERT_TRUE(ge::CreateDirectory(dump_path) == 0);
+
+  NodeDumpUnit dump_unit{};
+  dump_unit.node = fake_node;
+  dump_unit.input_addrs.resize(2, nullptr);  // 2 input
+  dump_unit.output_addrs.resize(1, nullptr);
+  dump_unit.input_shapes.resize(2, nullptr);
+  dump_unit.output_shapes.resize(1, nullptr);
+
+  GertRuntimeStub runtime_stub;
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  EXPECT_EQ(dumper->DoHostDataDump(dump_unit, dump_properties), ge::SUCCESS);
+  ASSERT_TRUE(mmRmdir(dump_path.c_str()) == 0);
+  auto logs = runtime_stub.GetSlogStub().GetLogs(DLOG_ERROR);  // no error logs
+  EXPECT_EQ(logs.size(), 0U);
+}
 }  // namespace gert

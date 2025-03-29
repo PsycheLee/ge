@@ -148,8 +148,12 @@ Status ConstantClipPass::InsertClipByValueBetweenCastAndConst(const NodePtr &nod
 }
 
 NodePtr ConstantClipPass::CreateClipMinMaxNode(const NodePtr &node, const bool &is_min) const {
-  const DataType src_dt = node->GetOpDesc()->MutableInputDesc(0)->GetDataType();
-  const DataType dst_dt = node->GetOpDesc()->MutableOutputDesc(0)->GetDataType();
+  const auto src_tensor_desc = node->GetOpDesc()->MutableInputDesc(0);
+  const auto dst_tensor_desc = node->GetOpDesc()->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(src_tensor_desc);
+  GE_ASSERT_NOTNULL(dst_tensor_desc);
+  const DataType src_dt = src_tensor_desc->GetDataType();
+  const DataType dst_dt = dst_tensor_desc->GetDataType();
   GeShape shape;
   GeTensorDesc const_desc(shape, FORMAT_ND, src_dt);
   GeTensorPtr const_tensor = nullptr;

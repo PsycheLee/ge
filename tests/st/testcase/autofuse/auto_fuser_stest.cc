@@ -31,11 +31,11 @@ namespace ge {
 class AutofuserUT : public testing::Test {
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
-    setenv("ENABLE_AUTO_FUSE", "1", 1);
+    setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
   }
   void TearDown() override {
     gert::UnLoadDefaultSpaceRegistry();
-    unsetenv("ENABLE_AUTO_FUSE");
+    unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   }
 };
 /*

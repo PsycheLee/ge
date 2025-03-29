@@ -36,7 +36,7 @@ std::map<ge::DataType, std::function<ge::Symbol(const uint8_t *, size_t)>> kComp
     {DataType::DT_INT32,
      [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const int32_t *>(ptr) + i)); }},
     {DataType::DT_UINT32,
-     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const u_int32_t *>(ptr) + i)); }},
+     [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const uint32_t *>(ptr) + i)); }},
     {DataType::DT_INT64,
      [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const int64_t *>(ptr) + i)); }},
     {DataType::DT_UINT64,
@@ -47,22 +47,24 @@ std::map<ge::DataType, std::function<ge::Symbol(const uint8_t *, size_t)>> kComp
 std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &stage) {
   std::stringstream ss;
   ss << stage << " op_desc[" << op_desc->GetName().c_str() << "] Input symbolic info: {";
-  for (size_t i = 0U; i < op_desc->GetAllInputsDescPtr().size(); ++i) {
-    auto attr = op_desc->GetInputDesc(i).GetAttrsGroup<SymbolicDescAttr>();
+  size_t i = 0;
+  for (const auto& input_desc: op_desc->GetAllInputsDescPtr()) {
+    auto attr = input_desc->GetAttrsGroup<SymbolicDescAttr>();
     if (attr == nullptr) {
       continue;
     }
-    ss << "IN[" << i << "] {";
+    ss << "IN[" << i++ << "] {";
     ss << "origin:" << SymbolicInfoUtils::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
     ss << "}. ";
   }
   ss << "} Output symbolic info: {";
-  for (size_t i = 0U; i < op_desc->GetAllOutputsDescPtr().size(); ++i) {
-    auto attr = op_desc->GetOutputDesc(i).GetAttrsGroup<SymbolicDescAttr>();
+  i = 0;
+  for (const auto& output_desc: op_desc->GetAllOutputsDescPtr()) {
+    auto attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
     if (attr == nullptr) {
       continue;
     }
-    ss << "OUT[" << i << "] {";
+    ss << "OUT[" << i++ << "] {";
     ss << "origin:" << SymbolicInfoUtils::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
     ss << "}. ";
   }
@@ -158,15 +160,15 @@ Status RecoverAbnormalReshape(const ComputeGraphPtr compute_graph, const NodePtr
 }
 
 std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolderCompute(const Operator &op, const OpDescPtr &op_desc,
+                                                                      const GeTensorDescPtr& input_desc,
                                                                       size_t idx) {
-  const auto &input_desc = op_desc->GetInputDesc(idx);
   auto input_holder = ge::ComGraphMakeUnique<gert::SymbolTensor>();
   GE_ASSERT_NOTNULL(input_holder);
-  auto attr = input_desc.GetAttrsGroup<SymbolicDescAttr>();
+  auto attr = input_desc->GetAttrsGroup<SymbolicDescAttr>();
 
   // 1. 第一步，先从op上获取const值，调用op.GetConstInputData接口获取常量值
   // 2. 第一步失败，从当前的tensor_desc获取symbolic_value
-  const auto index_name = op_desc->GetInputNameByIndex(static_cast<uint32_t>(idx));
+  const auto index_name = op_desc->GetValidInputNameByIndex(static_cast<uint32_t>(idx));
   std::vector<Expression> *symbolic_value = nullptr;
   auto symbolic_shape = gert::SymbolShape();
   Tensor tensor;
@@ -210,8 +212,9 @@ Status ConstructComputeSymbolShapeContextInputs(const NodePtr &node,
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
-  for (size_t i = 0UL; i < op_desc->GetAllInputsDescPtr().size(); i++) {
-    auto holder = GetInputSymbolTensorHolderCompute(op, op_desc, i);
+  size_t i = 0;
+  for (const auto& input_desc: op_desc->GetAllInputsDescPtr()) {
+    auto holder = GetInputSymbolTensorHolderCompute(op, op_desc, input_desc, i++);
     GE_ASSERT_NOTNULL(holder);
     GE_ASSERT_NOTNULL(holder->GetSymbolicValue());
     inputs.emplace_back(std::move(holder));
@@ -273,7 +276,7 @@ Status ConstructInferSymbolShapeContextInputs(const NodePtr &node, const gert::O
   GE_ASSERT_NOTNULL(op_desc);
   auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   size_t invalid_index_num = 0UL;
-  for (size_t i = 0UL; i < op_desc->GetAllInputsDescPtr().size(); i++) {
+  for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); i++) {
     if (!IsInputDescValid(op_desc->GetInputDesc(i), invalid_index_num)) {
       GELOGD("input desc is not valid, skip add input[%zu] into context inputs.", i);
       continue;
@@ -632,11 +635,9 @@ bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) c
   }
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  for (uint32_t i = 0U; i < op_desc->GetAllInputsDesc().size(); ++i) {
-    const auto &input_desc = op_desc->GetInputDescPtr(i);
-    GE_ASSERT_NOTNULL(input_desc);
+  for (const auto& input_desc: op_desc->GetAllInputsDescPtr()) {
     if (input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
-      GELOGD("No symbolic desc attr for input [%u] of node %s(%s).", i, op_desc->GetType().c_str(),
+      GELOGD("No symbolic desc attr for input of node %s(%s).", op_desc->GetType().c_str(),
              op_desc->GetName().c_str());
       return true;
     }
