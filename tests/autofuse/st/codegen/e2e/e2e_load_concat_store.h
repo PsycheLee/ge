@@ -11,4 +11,9 @@ void LoadConcatStore_BeforeAutofuseConcatInterAxis(ge::AscGraph &graph);
 void LoadConcatStore_AfterSchedulerConcatInterAxis(ge::AscGraph &graph);
 void LoadConcatStore_BeforeAutofuse3dLastAxis(ge::AscGraph &graph);
 void LoadConcatStore_AfterScheduler3dLastAxis(ge::AscGraph &graph);
+void LoadConcatStore_BeforeAutofuse7Inputs(ge::AscGraph &graph);
+void LoadConcatStore_AfterInferOutput7Inputs(ge::AscGraph &graph);
+void LoadConcatStore_AfterGetApiInfo7Inputs(ge::AscGraph &graph);
+void LoadConcatStore_AfterScheduler7Inputs(ge::AscGraph &graph);
+void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph);
 #endif

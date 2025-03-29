@@ -184,15 +184,239 @@ TEST(TestApiConcat, Test_concat_last_axis) {
     {{64, 14}, {64, 13}, {64, 27}},
     {{31, 7}, {31, 97}, {31, 104},},
     {{31, 1}, {31, 47}, {31, 48},},
-    {{31, 15}, {31, 150}, {31, 165}},
+    {{16, 15}, {16, 150}, {16, 165}},
     {{15, 31}, {15, 129}, {15, 160}},
+    {{15, 300}, {15, 129}, {15, 429}},
     {{23, 1}, {23, 127}, {23, 128}},
-    {{48, 10}, {48, 1}, {48, 11}}};
+    {{48, 10}, {48, 1}, {48, 11}}
+    };
   for (auto idx = 0; idx < shape.size(); idx++) {
     TestConcatExtendLastAxis<float>(shape[idx][0], shape[idx][1], shape[idx][2]);
     TestConcatExtendLastAxis<half>(shape[idx][0], shape[idx][1], shape[idx][2]);
     TestConcatExtendLastAxis<uint8_t>(shape[idx][0], shape[idx][1], shape[idx][2]);
     TestConcatExtendLastAxis<int64_t>(shape[idx][0], shape[idx][1], shape[idx][2]);
+  }
+}
+
+template<class T>
+void Test8inputConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
+  std::vector<uint32_t> &input2_shape,
+  std::vector<uint32_t> &input3_shape,
+  std::vector<uint32_t> &input4_shape,
+  std::vector<uint32_t> &input5_shape,
+  std::vector<uint32_t> &input6_shape,
+  std::vector<uint32_t> &input7_shape,
+  std::vector<uint32_t> &input8_shape) {
+  int input1_size = input1_shape[0] * input1_shape[1];
+  int input2_size = input2_shape[0] * input2_shape[1];
+  int input3_size = input3_shape[0] * input3_shape[1];
+  int input4_size = input4_shape[0] * input4_shape[1];
+  int input5_size = input5_shape[0] * input5_shape[1];
+  int input6_size = input6_shape[0] * input6_shape[1];
+  int input7_size = input7_shape[0] * input7_shape[1];
+  int input8_size = input8_shape[0] * input8_shape[1];
+  std::vector<uint32_t> output_shape;
+  output_shape.push_back(input1_shape[0]);
+  output_shape.push_back(input1_shape[1] + input2_shape[1] + input3_shape[1] +
+    input4_shape[1] + input5_shape[1] + input6_shape[1] + input7_shape[1] + input8_shape[1]);
+  int output_size = output_shape[0] * output_shape[1];
+  
+  T *x1 = (T*)AscendC::GmAlloc(sizeof(T) * input1_size);
+  T *x2 = (T*)AscendC::GmAlloc(sizeof(T) * input2_size);
+  T *x3 = (T*)AscendC::GmAlloc(sizeof(T) * input3_size);
+  T *x4 = (T*)AscendC::GmAlloc(sizeof(T) * input4_size);
+  T *x5 = (T*)AscendC::GmAlloc(sizeof(T) * input5_size);
+  T *x6 = (T*)AscendC::GmAlloc(sizeof(T) * input6_size);
+  T *x7 = (T*)AscendC::GmAlloc(sizeof(T) * input7_size);
+  T *x8 = (T*)AscendC::GmAlloc(sizeof(T) * input8_size);
+  T *y = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+  T *expect = (T*)AscendC::GmAlloc(sizeof(T) * output_size);
+
+  for (int i = 0; i < input1_shape[0]; i++) {
+    for (int j = 0; j < input1_shape[1]; j++) {
+      x1[i*input1_shape[1] + j] = j;
+    }
+  }
+
+  for (int i = 0; i < input2_shape[0]; i++) {
+    for (int j = 0; j < input2_shape[1]; j++) {
+      x2[i*input2_shape[1] + j] = j + input1_shape[1];
+    }
+  }
+
+  for (int i = 0; i < input3_shape[0]; i++) {
+    for (int j = 0; j < input3_shape[1]; j++) {
+      x3[i*input3_shape[1] + j] = j + input1_shape[1] + input2_shape[1];
+    }
+  }
+
+  for (int i = 0; i < input4_shape[0]; i++) {
+    for (int j = 0; j < input4_shape[1]; j++) {
+      x4[i*input4_shape[1] + j] = j + input1_shape[1] + input2_shape[1] + input3_shape[1];
+    }
+  }
+
+  for (int i = 0; i < input5_shape[0]; i++) {
+    for (int j = 0; j < input5_shape[1]; j++) {
+      x5[i*input5_shape[1] + j] = j + input1_shape[1] + input2_shape[1] + input3_shape[1] + input4_shape[1];
+    }
+  }
+
+  for (int i = 0; i < input6_shape[0]; i++) {
+    for (int j = 0; j < input6_shape[1]; j++) {
+      x6[i*input6_shape[1] + j] = j + input1_shape[1] + input2_shape[1] + input3_shape[1] + input4_shape[1]
+      + input5_shape[1];
+    }
+  }
+
+  for (int i = 0; i < input7_shape[0]; i++) {
+    for (int j = 0; j < input7_shape[1]; j++) {
+      x7[i*input7_shape[1] + j] = j + input1_shape[1] + input2_shape[1] + input3_shape[1] + input4_shape[1]
+      + input5_shape[1] + input6_shape[1];
+    }
+  }
+
+  for (int i = 0; i < input8_shape[0]; i++) {
+    for (int j = 0; j < input8_shape[1]; j++) {
+      x8[i*input8_shape[1] + j] = j + input1_shape[1] + input2_shape[1] + input3_shape[1] + input4_shape[1]
+      + input5_shape[1] + input6_shape[1] + input7_shape[1];
+    }
+  }
+
+  for (int i = 0; i < output_shape[0]; i++) {
+    for (int j = 0; j < output_shape[1]; j++) {
+      expect[i * output_shape[1] + j] = j;
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](uint32_t first_axis_size, uint32_t x1_last_axis_size, uint32_t x2_last_axis_size,
+    uint32_t x3_last_axis_size,
+    uint32_t x4_last_axis_size,
+    uint32_t x5_last_axis_size,
+    uint32_t x6_last_axis_size,
+    uint32_t x7_last_axis_size,
+    uint32_t x8_last_axis_size,
+    uint32_t y_last_axis_size, T *x1, T *x2, T *x3, T *x4, T *x5, T *x6, T *x7, T *x8, T *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> x1buf, x2buf, x3buf, x4buf, x5buf, x6buf, x7buf, x8buf, ybuf, tmp;
+    uint32_t align_size = 32 / sizeof(T);
+    uint32_t x1_stride = (x1_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x2_stride = (x2_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x3_stride = (x3_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x4_stride = (x4_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x5_stride = (x5_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x6_stride = (x6_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x7_stride = (x7_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t x8_stride = (x8_last_axis_size + align_size - 1) / align_size  * align_size;
+    uint32_t y_stride = ((y_last_axis_size + align_size - 1) / align_size) * align_size;
+    tpipe.InitBuffer(x1buf, sizeof(T) * first_axis_size * x1_stride);
+    tpipe.InitBuffer(x2buf, sizeof(T) * first_axis_size * x2_stride);
+    tpipe.InitBuffer(x3buf, sizeof(T) * first_axis_size * x3_stride);
+    tpipe.InitBuffer(x4buf, sizeof(T) * first_axis_size * x4_stride);
+    tpipe.InitBuffer(x5buf, sizeof(T) * first_axis_size * x5_stride);
+    tpipe.InitBuffer(x6buf, sizeof(T) * first_axis_size * x6_stride);
+    tpipe.InitBuffer(x7buf, sizeof(T) * first_axis_size * x7_stride);
+    tpipe.InitBuffer(x8buf, sizeof(T) * first_axis_size * x8_stride);
+    tpipe.InitBuffer(ybuf,  sizeof(T) * first_axis_size * y_stride);
+    tpipe.InitBuffer(tmp, 16 * 1024);
+
+    auto l_x1 = x1buf.Get<T>();
+    auto l_x2 = x2buf.Get<T>();
+    auto l_x3 = x3buf.Get<T>();
+    auto l_x4 = x4buf.Get<T>();
+    auto l_x5 = x5buf.Get<T>();
+    auto l_x6 = x6buf.Get<T>();
+    auto l_x7 = x7buf.Get<T>();
+    auto l_x8 = x8buf.Get<T>();
+    auto l_y  = ybuf.Get<T>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    const uint32_t concat_dim = 1;
+    ConcatParams<T, 2> dst = {
+      {first_axis_size, y_last_axis_size},
+      {y_stride, 1},
+      l_y,
+    };
+
+    ConcatParams<T, 2> srcs[8] = {
+      {{first_axis_size, x1_last_axis_size}, {x1_stride, 1}, l_x1,},
+      {{first_axis_size, x2_last_axis_size}, {x2_stride, 1}, l_x2,},
+      {{first_axis_size, x3_last_axis_size}, {x3_stride, 1}, l_x3,},
+      {{first_axis_size, x4_last_axis_size}, {x4_stride, 1}, l_x4,},
+      {{first_axis_size, x5_last_axis_size}, {x5_stride, 1}, l_x5,},
+      {{first_axis_size, x6_last_axis_size}, {x6_stride, 1}, l_x6,},
+      {{first_axis_size, x7_last_axis_size}, {x7_stride, 1}, l_x7,},
+      {{first_axis_size, x8_last_axis_size}, {x8_stride, 1}, l_x8,},
+    };
+
+    GmToUb(l_x1, x1, srcs[0]);
+    GmToUb(l_x2, x2, srcs[1]);
+    GmToUb(l_x3, x3, srcs[2]);
+    GmToUb(l_x4, x4, srcs[3]);
+    GmToUb(l_x5, x5, srcs[4]);
+    GmToUb(l_x6, x6, srcs[5]);
+    GmToUb(l_x7, x7, srcs[6]);
+    GmToUb(l_x8, x8, srcs[7]);
+
+    ConcatExtend<T, 2, 8>(dst, srcs, concat_dim, l_tmp);
+
+    UbToGm(y, l_y, dst);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+
+  ICPU_RUN_KF(kernel, 1, input1_shape[0], input1_shape[1], input2_shape[1], 
+    input3_shape[1],
+    input4_shape[1],
+    input5_shape[1],
+    input6_shape[1],
+    input7_shape[1],
+    input8_shape[1],
+    output_shape[1], x1, x2, x3, x4, x5, x6, x7, x8, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < output_shape[0]; i++) {
+    for (int j = 0; j < output_shape[1]; j++) {
+      auto diff = (double)(y[i*output_shape[1] + j] - expect[i*output_shape[1] + j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiConcat, Test_8input_concat_last_axis) {
+  std::vector<std::vector<std::vector<uint32_t>>> shape = {
+    {{16, 5}, {16, 1}, {16, 13}, {16, 2}, {16, 17}, {16, 9}, {16, 1}, {16, 1},},
+    {{31, 7}, {31, 104}, {31, 13}, {31, 2}, {31, 105}, {31, 9}, {31, 1}, {31, 1},},
+    {{5, 5}, {5, 1}, {5, 13}, {5, 2}, {5, 17}, {5, 9}, {5, 1}, {5, 1},},
+    {{32, 5}, {32, 1}, {32, 13}, {32, 130}, {32, 17}, {32, 9}, {32, 1}, {32, 103},},
+    {{15, 15}, {32, 224}, {32, 13}, {32, 2}, {32, 225}, {32, 9}, {32, 1}, {32, 1},},
+    {{15, 5}, {15, 1}, {15, 13}, {15, 300}, {15, 270}, {15, 9}, {15, 1}, {15, 1},},
+    {{17, 31}, {17, 256}, {17, 1}, {17, 32}, {17, 270}, {17, 9}, {17, 1}, {17, 1},},
+    {{17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1}, {17, 1},},
+    {{2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115}, {2, 115},},
+    {{16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32}, {16, 32},},
+  };
+  for (auto idx = 0; idx < shape.size(); idx++) {
+    Test8inputConcatExtendLastAxis<float>(shape[idx][0], shape[idx][1],
+      shape[idx][2], shape[idx][3], shape[idx][4], shape[idx][5], shape[idx][6],
+      shape[idx][7]);
+    Test8inputConcatExtendLastAxis<half>(shape[idx][0], shape[idx][1],
+      shape[idx][2], shape[idx][3], shape[idx][4], shape[idx][5], shape[idx][6],
+      shape[idx][7]);
+    Test8inputConcatExtendLastAxis<uint8_t>(shape[idx][0], shape[idx][1],
+      shape[idx][2], shape[idx][3], shape[idx][4], shape[idx][5], shape[idx][6],
+      shape[idx][7]);
+    Test8inputConcatExtendLastAxis<int64_t>(shape[idx][0], shape[idx][1],
+      shape[idx][2], shape[idx][3], shape[idx][4], shape[idx][5], shape[idx][6],
+      shape[idx][7]);
   }
 }
 
