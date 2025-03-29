@@ -16,7 +16,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "src/ascir_ops.h"
+#include "ascir_ops.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
 #include "attribute_group/attr_group_symbolic_desc.h"

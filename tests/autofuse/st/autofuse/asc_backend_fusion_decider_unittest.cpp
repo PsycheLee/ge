@@ -15,22 +15,23 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "src/ascir_ops.h"
+#include "ascir_ops.h"
 #include "utils/autofuse_attrs.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "can_fuse/fusion_strategy_solver.h"
 #include "utils/auto_fuse_config.h"
 #include "post_process/asc_backend_post_processor.h"
 #include "ascgen_log.h"
+#include "utils/autofuse_utils.h"
 
 namespace ge {
 class AscBackendFusionDeciderTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, 0, 0);
   }
   void TearDown() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, 3, 0);
   }
 };
 
@@ -211,7 +212,7 @@ ComputeGraphPtr BuildGraph4(const std::string node_type = "") {
   return builder.GetGraph();
 }
 
-std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph) {
+std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph, bool is_incremental = true) {
   auto ONE = Symbol(1);
   const Expression A = graph.CreateSizeVar("A");
   const Expression B = graph.CreateSizeVar("B");
@@ -224,36 +225,39 @@ std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph) {
   auto c = graph.CreateAxis("C", C);
   auto d = graph.CreateAxis("D", D);
   auto e = graph.CreateAxis("E", E);
-
-  ge::ascir_op::Data x1("x1_add", graph);
+  std::string extern_name;
+  if (is_incremental) {
+    extern_name = std::to_string(AutofuseUtils::GenUniqueNumber());
+  }
+  ge::ascir_op::Data x1(("x1_add" + extern_name).c_str(), graph);
   x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x1.attr.sched.loop_axis = c.id;
   *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *x1.y.repeats = {A, B, C, D, E};
   *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Load x1Local("x1Local_add");
+  ge::ascir_op::Load x1Local(("x1Local_add" + extern_name).c_str());
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *x1Local.y.repeats = {A, B, C, D, E};
   *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Data x2("x2_add", graph);
+  ge::ascir_op::Data x2(("x2_add" + extern_name).c_str(), graph);
   x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x2.attr.sched.loop_axis = c.id;
   *x2.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *x2.y.repeats = {A, B, C, D, E};
   *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Load x2Local("x2Local_add");
+  ge::ascir_op::Load x2Local(("x2Local_add" + extern_name).c_str());
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *x2Local.y.repeats = {A, B, C, D, E};
   *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Add add("add_add");
+  ge::ascir_op::Add add(("add_add" + extern_name).c_str());
   add.x1 = x1Local.y;
   add.x2 = x2Local.y;
   add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -261,7 +265,7 @@ std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph) {
   *add.y.repeats = {A, B, C, D, E};
   *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Store x_store("x_store_add");
+  ge::ascir_op::Store x_store(("x_store_add" + extern_name).c_str());
   x_store.x = add.y;
   x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x_store.attr.sched.loop_axis = c.id;
@@ -269,7 +273,7 @@ std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph) {
   *x_store.y.repeats = {A, B, C, D, E};
   *x_store.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Output x_out("x_out_add");
+  ge::ascir_op::Output x_out(("x_out_add" + extern_name).c_str());
   x_out.x = x_store.y;
   x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   x_out.attr.sched.loop_axis = c.id;
@@ -277,7 +281,7 @@ std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph) {
   *x_out.y.repeats = {A, B, C, D, E};
   *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  auto x_out_node = graph.FindNode("x_out_add");
+  auto x_out_node = graph.FindNode(("x_out_add" + extern_name).c_str());
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
@@ -542,7 +546,7 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraph(ge::AscGraph &graph) {
   *x3Local.y.repeats = {A, B, C, D, E};
   *x3Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::CalcRstd calcRstd("calcRstd_calc_rstd");
+  ge::ascir_op::FlashSoftmax calcRstd("calcRstd_calc_rstd");
   calcRstd.x1 = x1Local.y;
   calcRstd.x2 = x2Local.y;
   calcRstd.x3 = x3Local.y;
@@ -553,6 +557,9 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraph(ge::AscGraph &graph) {
   *calcRstd.y2.axis = {a.id, b.id, c.id, d.id, e.id};
   *calcRstd.y2.repeats = {A, B, C, D, E};
   *calcRstd.y2.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  *calcRstd.y3.axis = {a.id, b.id, c.id, d.id, e.id};
+  *calcRstd.y3.repeats = {A, B, C, D, E};
+  *calcRstd.y3.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
   ge::ascir_op::Store x_store("x_store_calc_rstd");
   x_store.x = calcRstd.y1;
@@ -695,7 +702,7 @@ std::shared_ptr<AscGraph> CreatReduceAscGraph(ge::AscGraph &graph) {
   *x1Local.y.repeats = {A, B, C, D, E};
   *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::Reduction reduce("reduce_reduce");
+  ge::ascir_op::Max reduce("reduce_reduce");
   reduce.x = x1Local.y;
   reduce.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   *reduce.y.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -999,8 +1006,8 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_CanFuse1_Ok) {
   attr2->SetAscGraph(CreatSubAscGraph(sub_graph));
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
 
-  // AscBackendPostProcessor post_processor;
-  // EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
 // elementwise和reduce可以融合
@@ -1222,9 +1229,6 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
   ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
 
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
-  auto add = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("add_add");
-  ASSERT_NE(add, nullptr);
-
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
   fused_node = nullptr;
   for (auto &node : compute_graph->GetAllNodes()) {
@@ -1244,15 +1248,15 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  int64_t index = 0;
+  int64_t index = -1;
   int64_t res_index = -1;
   auto output_nodes = GetInterAttrs(fused_attr).fused_subgraph_outputs;
-  EXPECT_EQ(output_nodes.size(), 1);
+  EXPECT_EQ(output_nodes.size(), 2);
   for (const auto &output_node : output_nodes) {
     const auto attr = output_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
     ASSERT_NE(attr, nullptr);
     attr->ir_attr->GetAttrValue("index", res_index);
-    EXPECT_EQ(res_index, index);
+    ASSERT_EQ(res_index, ++index);
   }
 }
 
@@ -1308,9 +1312,6 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_Ok) {
   ASSERT_NE(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph())), nullptr);
 
   EXPECT_EQ(AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->GetAllNodesSize(), 13);
-  auto output = AscGraphUtils::GetComputeGraph(*(fused_attr->GetAscGraph()))->FindNode("add_add");
-  ASSERT_NE(output, nullptr);
-
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
   fused_node = nullptr;
   for (auto &node : compute_graph->GetAllNodes()) {
@@ -1874,10 +1875,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
 
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ApplyViewOp_Ok) {
   ge::AscGraph add_graph1("add");
-  auto asc_graph = *CreatAddAscGraph(add_graph1);
-  // auto asc_graph = AscGraphUtils::GetComputeGraph(*CreatAddAscGraph(add_graph1));
+  auto asc_graph = *CreatAddAscGraph(add_graph1, false);
   auto data_node = asc_graph.FindNode("x1_add");
-
+  ASSERT_NE(data_node, nullptr);
   std::vector<int64_t> broadcast_info = {1};
   std::vector<std::pair<int64_t, int64_t>> transpose_info = {{0, 2}};
   ASSERT_EQ(BackendUtils::ApplyViewOp(data_node, broadcast_info, transpose_info), SUCCESS);

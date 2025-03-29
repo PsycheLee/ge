@@ -19,7 +19,7 @@
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "src/ascir_ops.h"
+#include "ascir_ops.h"
 #include "graph/utils/node_utils.h"
 #include "utils/auto_fuse_config.h"
 #include "ascgen_log.h"

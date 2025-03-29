@@ -35,7 +35,6 @@ Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) con
 
   // 给ascGraph的节点序列化
   GE_ASSERT_SUCCESS(asc_adapt::SerilizeAscBackendNode(graph));
-
   return SUCCESS;
 }
 }  // namespace ge

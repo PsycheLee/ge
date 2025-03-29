@@ -15,7 +15,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
-#include "src/ascir_ops.h"
+#include "ascir_ops.h"
 #include "graph/utils/node_utils.h"
 #include "utils/autofuse_utils.h"
 #include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
@@ -26,6 +26,7 @@
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
 #include "ascgen_log.h"
+
 namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
@@ -246,7 +247,7 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
   *x3Local.y.repeats = {A, B, C, D, E};
   *x3Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
-  ge::ascir_op::CalcRstd calcRstd("calcRstd_calc_rstd");
+  ge::ascir_op::FlashSoftmax calcRstd("calcRstd_calc_rstd");
   calcRstd.x1 = x1Local.y;
   calcRstd.x2 = x2Local.y;
   calcRstd.x3 = x3Local.y;
@@ -257,6 +258,9 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
   *calcRstd.y2.axis = {a.id, b.id, c.id, d.id, e.id};
   *calcRstd.y2.repeats = {A, B, C, D, E};
   *calcRstd.y2.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  *calcRstd.y3.axis = {a.id, b.id, c.id, d.id, e.id};
+  *calcRstd.y3.repeats = {A, B, C, D, E};
+  *calcRstd.y3.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
   ge::ascir_op::Store x_store("x_store_calc_rstd");
   x_store.x = calcRstd.y1;
@@ -2655,7 +2659,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsMutilReference_OK) {
     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
     ASSERT_NE(attr, nullptr);
     if (node->GetType() == "Broadcast") {
-      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT);
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT16);
       broadcast_cnt++;
       continue;
     }
@@ -2735,7 +2739,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsWithScalar_OK) {
     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
     ASSERT_NE(attr, nullptr);
     if (node->GetType() == "Broadcast") {
-      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT);
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT16);
       broadcast_cnt++;
       continue;
     }
@@ -2821,7 +2825,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsMutilReference2_OK) {
     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
     ASSERT_NE(attr, nullptr);
     if (node->GetType() == "Broadcast") {
-      ASSERT_EQ(attr->dtype, DT_FLOAT);
+      ASSERT_EQ(attr->dtype, DT_FLOAT16);
       broadcast_cnt++;
       continue;
     }
@@ -3589,4 +3593,177 @@ TEST_F(AscBackendPostProcessorTest, FallBackBroadcastDtype_DtypeNoFloatAscGraph)
   ASSERT_EQ(broadcast_cnt, 3);
 }
 
+TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReference_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAscGraphWithDiffRepeatsMutilReference(add_graph1));
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    // ascir_op暂不支持Cast，认为设置type为cast
+    if (node->GetName().find("Cast") != std::string::npos) {
+      const auto &op_desc = node->GetOpDesc();
+      ASSERT_NE(op_desc, nullptr);
+      op_desc->SetType("Cast");
+    }
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  size_t broadcast_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == "Broadcast") {
+      broadcast_cnt++;
+      continue;
+    }
+    if (node->GetType() == "Store") {
+      NodePtr peer_node;
+      ASSERT_EQ(asc_adapt::GetPeerOutNode(node, peer_node, 0), SUCCESS);
+      ASSERT_EQ(peer_node->GetType(), "Broadcast");
+      continue;
+    }
+  }
+  ASSERT_EQ(broadcast_cnt, 3);
+}
+
+TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassWithScalar_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAscGraphWithDiffRepeatsWithScalar(add_graph1));
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    // ascir_op暂不支持Cast，认为设置type为cast
+    if (node->GetName().find("Cast") != std::string::npos) {
+      const auto &op_desc = node->GetOpDesc();
+      ASSERT_NE(op_desc, nullptr);
+      op_desc->SetType("Cast");
+    }
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  size_t broadcast_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == "Broadcast") {
+      broadcast_cnt++;
+      continue;
+    }
+    if (node->GetType() == "Store") {
+      NodePtr peer_node;
+      ASSERT_EQ(asc_adapt::GetPeerOutNode(node, peer_node, 0), SUCCESS);
+      ASSERT_EQ(peer_node->GetType(), "Broadcast");
+      continue;
+    }
+  }
+  ASSERT_EQ(broadcast_cnt, 3);
+}
+
+TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReference2_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("load_mul_reference2");
+  attr1->SetAscGraph(CreatAscGraphWithDiffRepeatsMutilReference2(add_graph1));
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    // ascir_op暂不支持Cast，认为设置type为cast
+    if (node->GetName().find("Cast") != std::string::npos) {
+      const auto &op_desc = node->GetOpDesc();
+      ASSERT_NE(op_desc, nullptr);
+      op_desc->SetType("Cast");
+    }
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+  }
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  size_t broadcast_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    if (node->GetType() == "Broadcast") {
+      broadcast_cnt++;
+      continue;
+    }
+    if (node->GetType() == "Store") {
+      NodePtr peer_node;
+      ASSERT_EQ(asc_adapt::GetPeerOutNode(node, peer_node, 0), SUCCESS);
+      ASSERT_EQ(peer_node->GetType(), "Broadcast");
+      continue;
+    }
+  }
+  ASSERT_EQ(broadcast_cnt, 3);
+}
 }  // namespace ge

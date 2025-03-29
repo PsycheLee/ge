@@ -21,7 +21,7 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "graph/operator_reg.h"
-#include "src/ascir_ops.h"
+#include "ascir_ops.h"
 #include "proto/ge_ir.pb.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "ascgen_log.h"
