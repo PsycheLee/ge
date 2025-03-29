@@ -58,7 +58,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
     std::string tiling_func;
     std::string tiling_name = graph_name + "TilingData";
     options.emplace("tiling_data_type_name", tiling_name);
-    options.emplace("solver_type", "HighPerf");
+    options.emplace("solver_type", "AxesReorder");
     if (!this->codegen_func_(graph.GetName(), schedule_results, options, tiling_func)) {
       GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
