@@ -39,7 +39,11 @@ graphStatus InferShape4Pad(gert::InferSymbolShapeContext *context) {
   // paddings不能为空
   const auto paddings_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(paddings_tensor);
-  GE_ASSERT_NOTNULL(paddings_tensor->GetSymbolicValue());
+  if (paddings_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("get padding tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
+
   const auto paddings_size = paddings_tensor->GetSymbolicValue()->size();
   GE_ASSERT(paddings_size > 0, "Invalid paddings, must be non-empty!");
 
@@ -83,11 +87,11 @@ graphStatus InferShape4PadD(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(cvv_padding);
 
   out_shape->Clear();
-  GE_ASSERT_EQ(cvv_padding->GetSize(),in_shape->GetDimNum());
+  GE_ASSERT_EQ(cvv_padding->GetSize(), in_shape->GetDimNum());
   for (size_t i = 0U; i < cvv_padding->GetSize(); ++i) {
     const auto cv_padding = cvv_padding->Get(i);
     GE_ASSERT_NOTNULL(cv_padding);
-    GE_ASSERT_EQ(cv_padding->GetSize(), 2U); // 如果不为2是异常场景
+    GE_ASSERT_EQ(cv_padding->GetSize(), 2U);  // 如果不为2是异常场景
     const int64_t *data = reinterpret_cast<const int64_t *>(cv_padding->GetData());
     GE_ASSERT_NOTNULL(data);
     const auto dim0 = *(data + 0U);

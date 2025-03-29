@@ -389,7 +389,7 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   }
   auto input_x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
   if (input_x_symbols == nullptr || input_x_symbols->empty()) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
   StridedSliceAttr strided_slice_attr;

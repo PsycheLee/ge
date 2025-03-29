@@ -9682,28 +9682,44 @@ data      data
 */
 ge::ComputeGraphPtr ShareGraph::AutoFuseNodeGraph() {
   DEF_GRAPH(g1) {
-    CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("fused_graph", "AscBackend")->NODE("NetOutput", "NetOutput"));
+    CHAIN(NODE("data0", "Data")->EDGE(0, 0)->NODE("fused_graph", "AscBackend")->EDGE(0, 0)->NODE("NetOutput", "NetOutput"));
     CHAIN(NODE("data1", "Data")->EDGE(0, 1)->NODE("fused_graph"));
+    CHAIN(NODE("data2", "Data")->EDGE(0, 0)->NODE("fused_graph1", "AscBackend")->EDGE(0, 1)->NODE("NetOutput"));
+    CHAIN(NODE("data3", "Data")->EDGE(0, 1)->NODE("fused_graph1"));
   };
   auto graph = ToComputeGraph(g1);
   auto data0 = graph->FindNode("data0");
-  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  SetNoStorage(data0->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
   AttrUtils::SetInt(data0->GetOpDesc(), "index", 0);
 
   auto data1 = graph->FindNode("data1");
-  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  SetNoStorage(data1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
   AttrUtils::SetInt(data1->GetOpDesc(), "index", 1);
+
+  auto data2 = graph->FindNode("data2");
+  SetNoStorage(data2->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
+  AttrUtils::SetInt(data2->GetOpDesc(), "index", 2);
+
+  auto data3 = graph->FindNode("data3");
+  SetNoStorage(data3->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
+  AttrUtils::SetInt(data3->GetOpDesc(), "index", 3);
 
   auto autofuse_node = graph->FindNode("fused_graph");
   AddCompileResult(autofuse_node, false);
-  SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
   autofuse_node->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
-  autofuse_node->GetOpDesc()->SetWorkspaceBytes({2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2});
+  autofuse_node->GetOpDesc()->SetWorkspaceBytes({2});
+
+  auto autofuse_node1 = graph->FindNode("fused_graph1");
+  AddCompileResult(autofuse_node1, false);
+  SetNoStorage(autofuse_node1->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
+  autofuse_node1->GetOpDesc()->SetOpKernelLibName(kEngineNameAiCore);
+  autofuse_node1->GetOpDesc()->SetWorkspaceBytes({2});
 
   auto net_output = graph->FindNode("NetOutput");
-  net_output->GetOpDesc()->SetSrcName({"fused_graph"});
-  net_output->GetOpDesc()->SetSrcIndex({0});
-  SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {3, 2, 2, 2});
+  net_output->GetOpDesc()->SetSrcName({"fused_graph", "fused_graph1"});
+  net_output->GetOpDesc()->SetSrcIndex({0, 1});
+  SetNoStorage(autofuse_node->GetOpDesc(), FORMAT_NCHW, DT_FLOAT, {-1, -1});
   return graph;
 }
 

@@ -25,6 +25,7 @@
 #include "engine/aicore/kernel/autofuse_op_kernel.h"
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 #include "op_stub/autofuse_impl/autofuse_stub.h"
+#include "faker/kernel_run_context_facker.h"
 
 
 extern std::string g_qos_manager_stub_mock;
@@ -34,7 +35,7 @@ using namespace gert::bg;
 
 namespace gert {
 namespace kernel {
-ge::graphStatus SymbolInferShape(KernelContext *context);
+std::vector<std::string> InferShapeKernelTrace(const KernelContext *context);
 }
 namespace {
 std::string GetAutofuseSoPath() {
@@ -238,5 +239,29 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   auto dlclose_kernel_context = dlclose_kernel_context_holder.GetKernelContext();
   ASSERT_EQ(kernel::DlcloseSoHandles(dlclose_kernel_context), GRAPH_SUCCESS);
   free(node_desc_holder);
+}
+
+TEST_F(AutofuseNodeUT, infer_trace_test) {
+  auto context_holder = KernelRunContextFaker().NodeType("test1").Build();
+  auto context = context_holder.GetContext<KernelContext>();
+
+  std::vector<std::string> trace_info = gert::kernel::InferShapeKernelTrace(context);
+  ASSERT_EQ(trace_info[1], "input original shapes : , input storage shapes : ");
+}
+
+TEST_F(AutofuseNodeUT, symbol_infer_trace_test1) {
+  auto context_holder = KernelRunContextFaker().NodeType("AscBackend").Build();
+  auto context = context_holder.GetContext<KernelContext>();
+
+  std::vector<std::string> trace_info = gert::kernel::InferShapeKernelTrace(context);
+  ASSERT_EQ(trace_info[1], "Symbolic infer: symbol is from graph input");
+}
+
+TEST_F(AutofuseNodeUT, symbol_infer_trace_test2) {
+  auto context_holder = KernelRunContextFaker().NodeType("FusedAscBackend").Build();
+  auto context = context_holder.GetContext<KernelContext>();
+
+  std::vector<std::string> trace_info = gert::kernel::InferShapeKernelTrace(context);
+  ASSERT_EQ(trace_info[1], "Symbolic infer: symbol is from graph input");
 }
 }

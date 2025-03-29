@@ -135,6 +135,7 @@ Status VariableOpPass::Run(ge::ComputeGraphPtr graph) {
   GE_ASSERT_NOTNULL(VarManager::Instance(graph->GetSessionID()));
   // In the multi-batch training scenario, multiple branches use and update the same variable weight,
   // so it cannot fuse variables and conversion operators based on format.
+  GE_CHECK_NOTNULL(VarManager::Instance(graph->GetSessionID()));
   bool no_need_fusion = (graph->GetParentGraph() != nullptr) ||
                         (VarManager::Instance(graph->GetSessionID())->HasSharedVarMemBetweenBatch());
   if (no_need_fusion) {
@@ -671,13 +672,15 @@ Status VariableOpPass::RenewVarDesc(const ge::ComputeGraphPtr &graph) const {
   Status ret = SUCCESS;
   for (auto &node : graph->GetAllNodes()) {
     if (OpTypeUtils::IsVariableNode(node->GetType())) {
-      if (!ge::VarManager::Instance(graph->GetSessionID())->IsVarExist(node->GetName())) {
+      auto var_manager = ge::VarManager::Instance(graph->GetSessionID());
+      GE_CHECK_NOTNULL(var_manager);
+      if (!var_manager->IsVarExist(node->GetName())) {
         GELOGD("var manager does not exist var node[%s]", node->GetName().c_str());
         continue;
       }
       GELOGD("var manager exist var node[%s], graph name[%s]", node->GetName().c_str(), graph->GetName().c_str());
       GE_CHECK_NOTNULL(node->GetOpDesc());
-      ret = ge::VarManager::Instance(graph->GetSessionID())->RenewCurVarDesc(node->GetName(), node->GetOpDesc());
+      ret = var_manager->RenewCurVarDesc(node->GetName(), node->GetOpDesc());
       if (ret != SUCCESS) {
         REPORT_CALL_ERROR("E19999", "Renew descriptor for node:%s(%s) failed, session_id:%lu",
                           node->GetName().c_str(), node->GetType().c_str(), graph->GetSessionID());
@@ -686,7 +689,7 @@ Status VariableOpPass::RenewVarDesc(const ge::ComputeGraphPtr &graph) const {
         return FAILED;
       }
 
-      ret = ge::VarManager::Instance(graph->GetSessionID())->RecordStagedVarDesc(graph_id,
+      ret = var_manager->RecordStagedVarDesc(graph_id,
                                                                                  node->GetName(),
                                                                                  node->GetOpDesc()->GetOutputDesc(0U));
       if (ret != SUCCESS) {

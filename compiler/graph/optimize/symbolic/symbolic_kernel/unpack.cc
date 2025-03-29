@@ -60,13 +60,13 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
   // 获取输入的dims
   std::vector<int64_t> input_dims = context->GetConstInputDims(kInputIndex);
   if (input_dims.empty()) {
-    GELOGI("get const input dim failed");
+    GELOGW("get const input dim failed");
     return UNSUPPORTED;
   }
   // 获取输入的值
   auto input_symbols = context->GetInputSymbolTensor(kInputIndex)->GetSymbolicValue();
   if (input_symbols == nullptr || input_symbols->empty()) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
 

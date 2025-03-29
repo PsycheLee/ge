@@ -18,7 +18,7 @@ class RtV2PipelineExecutor : public RtV2ExecutorInterface {
  public:
   static std::unique_ptr<RtV2PipelineExecutor> Create(const ge::GeRootModelPtr &model);
   static std::unique_ptr<RtV2PipelineExecutor> Create(const ge::GeRootModelPtr &model,
-                                                      ge::DevResourceAllocator &allocator);
+                                                      const ge::DevResourceAllocator &allocator);
 
   ge::Status Load(const ModelExecuteArg &arg, const ModelLoadArg &load_arg) override;
   ge::Status Execute(const ModelExecuteArg &arg, Tensor **inputs, size_t input_num, Tensor **outputs,

@@ -247,7 +247,7 @@ ge::Status GetStageMeaning(const ge::NodePtr &node, const ge::ComputeGraphPtr &g
 }
 }  // namespace
 std::unique_ptr<RtV2PipelineExecutor> RtV2PipelineExecutor::Create(const ge::GeRootModelPtr &model,
-                                                                   ge::DevResourceAllocator &allocator) {
+                                                                   const ge::DevResourceAllocator &allocator) {
   (void)allocator;
   return Create(model);
 }

@@ -95,12 +95,16 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   GE_ASSERT_NOTNULL(context);
   // 获取multiples
   std::vector<int64_t> multiples_dims;
-  GE_ASSERT_SUCCESS(GetMultiplesDims(context, multiples_dims));
-
+  auto ret = GetMultiplesDims(context, multiples_dims);
+  GE_ASSERT_TRUE(ret == UNSUPPORTED || ret == SUCCESS);
+  if (ret == UNSUPPORTED) {
+    GELOGW("get const input failed");
+    return UNSUPPORTED;
+  }
   // 获取x的SymShape,shape必须是静态shape
   std::vector<int64_t> x_dims = context->GetConstInputDims(kXInputIndex);
   if (x_dims.empty()) {
-    GELOGI("get const input dim failed");
+    GELOGW("get const input dim failed");
     return UNSUPPORTED;
   }
   // 对齐multiples_symbols和x_dims的维度
@@ -110,7 +114,7 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   // 获取value的值
   auto x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
   if (x_symbols == nullptr || x_symbols->empty()) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
   // 扩展x_symbols

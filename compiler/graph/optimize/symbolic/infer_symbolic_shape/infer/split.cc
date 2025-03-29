@@ -125,7 +125,10 @@ graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
   // todo 是否要加guard保证size_splits之和小于等于dim
   auto in_tensor1 = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(in_tensor1);
-  GE_ASSERT_NOTNULL(in_tensor1->GetSymbolicValue());
+  if (in_tensor1->GetSymbolicValue() == nullptr) {
+    GELOGW("get tensor symbolic value failed");
+    return UNSUPPORTED;
+  }
   auto in_tensor1_exprs = *in_tensor1->GetSymbolicValue();
   GE_ASSERT_TRUE(static_cast<int64_t>(in_tensor1_exprs.size()) == num_split, "tensorSize");
   std::vector<int64_t> size_splits;

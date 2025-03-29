@@ -1165,6 +1165,8 @@ class DavinciModel {
 
   Status UpdateStaticModelArgsByFm();
 
+  Status CreateHcclGroupOrderedEvent();
+
   Status DoTaskSink();
 
   void CreateOutput(const size_t index, const OpDescPtr &op_desc, InputOutputDescInfo &output,
@@ -1343,7 +1345,8 @@ class DavinciModel {
 
   std::vector<rtNotify_t> notify_list_;
   std::vector<rtEvent_t> event_list_;
-  
+
+  std::unordered_set<std::string > hccl_group_id_set_;
   std::vector<rtEvent_t> hccl_group_ordered_event_list_;
   std::vector<rtStream_t> hccl_group_ordered_stream_list_; // 流资源为hccl管理
 

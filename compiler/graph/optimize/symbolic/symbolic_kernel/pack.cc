@@ -75,7 +75,7 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   // 获取输入shape
   std::vector<int64_t> input_dims = context->GetConstInputDims(0);
   if (input_dims.empty()) {
-    GELOGI("get const input dim failed");
+    GELOGW("get const input dim failed");
     return UNSUPPORTED;
   }
   // 获取轴属性
@@ -93,7 +93,7 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   std::vector<std::vector<Expression>> input_symbols_value;
   auto ret = GetInputSymbolsValue(context, input_symbols_value);
   if (ret != SUCCESS) {
-    GELOGI("get input symbolic value failed");
+    GELOGW("get input symbolic value failed");
     return UNSUPPORTED;
   }
 

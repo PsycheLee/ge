@@ -183,6 +183,7 @@ graphStatus TransOpWithoutReshapeFusionPass::GetSubGraphNodesInfo() {
         break;
       }
       if ((in_node->GetType() == TRANSPOSE) || (in_node->GetType() == TRANSPOSED)) {
+        GE_CHECK_NOTNULL(in_node->GetOpDesc());
         GE_ASSERT_NOTNULL(in_node->GetOpDesc()->GetInputDescPtr(0));
         auto input_format = in_node->GetOpDesc()->GetInputDescPtr(0)->GetFormat();
         GE_ASSERT_NOTNULL(in_node->GetOpDesc()->GetOutputDescPtr(0));

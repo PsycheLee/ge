@@ -31,6 +31,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "common/host_resource_center/host_resource_center.h"
 #include "common/host_resource_center/weight_manager.h"
+#include "engine/node_converter_utils.h"
 
 namespace gert {
 using namespace bg;
@@ -216,14 +217,19 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
   GELOGD("Lowering data node name %s, index %d, data size %zu", node->GetNamePtr(), index, data_size);
   global_data->SetValueHolders(kDataNodeCounter, nullptr);
 
-  auto feed_tensor = ValueHolder::CreateFeed(index);
+  auto feed_tensors = GetOrCreateInputFeeds(global_data, node->GetOwnerComputeGraph());
+  GE_ASSERT_TRUE(index < static_cast<int32_t>(feed_tensors.size()),
+      "Data index:%d should less than feed tensor size: %zu.", index, feed_tensors.size());
+  const auto feed_tensor = feed_tensors[index];
+  GE_ASSERT_NOTNULL(feed_tensor);
+
   bool frozen_input = false;
   (void)ge::AttrUtils::GetBool(op_desc, "frozen_input", frozen_input);
   if (frozen_input) {
     return LoweringConstPlaceHolderNode(node, lower_input);
   }
   const int64_t logic_stream_id = op_desc->GetStreamId();
-  GE_ASSERT_NOTNULL(feed_tensor);
+
   auto allocator = lower_input.global_data->GetOrCreateAllocator(
       {static_cast<TensorPlacement>(feed_tensor->GetPlacement()), AllocatorUsage::kAllocNodeWorkspace});
   auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitDataTensor, {feed_tensor, allocator},
@@ -233,12 +239,6 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
   auto address = split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kTensorData)];
   // unknown placement when lowering data node
   address->SetPlacement(kTensorPlacementEnd);
-  if (node->GetType() == "Data") {
-    const std::string input_data_shape_holder_name = "data_input_shape_" + std::to_string(index);
-    global_data->SetUniqueValueHolder(input_data_shape_holder_name,
-                                      split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kShape)]);
-  }
-
   return {HyperStatus::Success(),
           {},
           {split_outputs[static_cast<size_t>(kernel::SplitTensorOutputs::kShape)]},

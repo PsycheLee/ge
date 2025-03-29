@@ -673,6 +673,34 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
   return SUCCESS;
 }
 
+Status DavinciModel::CreateHcclGroupOrderedEvent() {
+  for (const auto &group_id : hccl_group_id_set_) {
+    rtStream_t stream = nullptr;
+    if (HcomTopoInfo::Instance().GetGroupOrderedStream(group_id.c_str(), stream) != GRAPH_SUCCESS) {
+      GELOGW("Cannot get hccl group order stream by group id:%s", group_id.c_str());
+    } else {
+      GE_ASSERT_NOTNULL(stream);
+      GELOGI("Get group id:%s, hccl group ordered stream:%p", group_id.c_str(), stream);
+      hccl_group_ordered_stream_list_.emplace_back(stream);
+    }
+  }
+
+  uint32_t i = 0U;
+  while (i < hccl_group_ordered_stream_list_.size()) {
+    rtEvent_t rt_event = nullptr;
+    uint32_t event_id = 0U;
+    int32_t stream_id = 0;
+    GE_CHK_RT_RET(rtEventCreateWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
+    hccl_group_ordered_event_list_.push_back(rt_event);
+    (void)rtGetEventID(rt_event, &event_id);
+    (void)rtGetStreamId(hccl_group_ordered_stream_list_[i], &stream_id);
+    GELOGI("hccl group ordered stream:%d, ordered event:%u", stream_id, event_id);
+    ++i;
+  }
+
+  return SUCCESS;
+}
+
 Status DavinciModel::DoTaskSink() {
   // task sink is supported as model_task_def is set
   const auto &model_task_def = ge_model_->GetModelTaskDefPtr();
@@ -700,6 +728,8 @@ Status DavinciModel::DoTaskSink() {
   GE_CHK_STATUS_RET(model_mgr.CheckAicpuOpList(ge_model_), "[Check][AicpuOpList] failed, model_id: %u.", model_id_);
 
   GE_CHK_STATUS_RET(DistributeTask(*model_task_def), "[Distribute][Task] failed, model_id: %u.", model_id_);
+
+  GE_CHK_STATUS_RET(CreateHcclGroupOrderedEvent());
 
   CalculateMemAllocationsHitInfo();
 
@@ -1187,18 +1217,6 @@ Status DavinciModel::InitRuntimeResource() {
     event_list_.push_back(rt_event);
     ++i;
   }
-  i = 0U;
-  while (i < hccl_group_ordered_stream_list_.size()) {
-    rtEvent_t rt_event = nullptr;
-    uint32_t event_id = 0U;
-    int32_t stream_id = 0;
-    GE_CHK_RT_RET(rtEventCreateWithFlag(&rt_event, static_cast<uint32_t>(RT_EVENT_WITH_FLAG)));
-    hccl_group_ordered_event_list_.push_back(rt_event);
-    (void)rtGetEventID(rt_event, &event_id);
-    (void)rtGetStreamId(hccl_group_ordered_stream_list_[i], &stream_id);
-    GELOGI("hccl group ordered stream:%d, ordered event:%u", stream_id, event_id);
-    ++i;
-  }
   label_list_.resize(static_cast<size_t>(runtime_param_.label_num), nullptr);
 
   GE_CHK_STATUS_RET(SetModelConfig(), "[Call][SetModelConfig] failed, model_id: %u.", model_id_);
@@ -1256,7 +1274,6 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
   std::set<uint64_t> input_outside_addrs;
   std::set<uint64_t> output_outside_addrs;
   std::vector<NodePtr> queue_data_nodes;
-  std::unordered_set<std::string > hccl_group_id_set;
   for (const auto &node : compute_graph->GetAllNodes()) {
     const auto &op_desc = node->GetOpDesc();
     GE_CHECK_NOTNULL(op_desc);
@@ -1275,26 +1292,6 @@ Status DavinciModel::InitIoNodes(const ComputeGraphPtr &compute_graph, std::vect
       CollectHcomRelatedStreams(op_desc);
     } else {
       // do nothing
-    }
-
-    std::vector<std::string> hccl_group_id_list;
-    const bool has_gropu_id_list = (AttrUtils::GetListStr(op_desc, ATTR_NAME_HCCL_GROUP_ID_LIST, hccl_group_id_list) &&
-      !hccl_group_id_list.empty());
-    if (has_gropu_id_list) {
-      for (const auto &group_id : hccl_group_id_list) {
-        hccl_group_id_set.insert(group_id);
-      }
-    }
-  }
-
-  for (const auto &group_id : hccl_group_id_set) {
-    rtStream_t stream = nullptr;
-    if (HcomTopoInfo::Instance().GetGroupOrderedStream(group_id.c_str(), stream) != GRAPH_SUCCESS) {
-      GELOGW("Cannot get hccl group order stream by group id:%s", group_id.c_str());
-    } else {
-      GE_ASSERT_NOTNULL(stream);
-      GELOGI("Get group id:%s, hccl group ordered stream:%p", group_id.c_str(), stream);
-      hccl_group_ordered_stream_list_.emplace_back(stream);
     }
   }
 
@@ -1411,6 +1408,16 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
       has_hccl_task_ = true;
       hccl_ops.emplace_back(std::make_pair(op_desc->GetName(), op_desc->GetType()));
     }
+
+    std::vector<std::string> hccl_group_id_list;
+    const bool has_gropu_id_list = (AttrUtils::GetListStr(op_desc, ATTR_NAME_HCCL_GROUP_ID_LIST, hccl_group_id_list) &&
+      !hccl_group_id_list.empty());
+    if (has_gropu_id_list) {
+      for (const auto &group_id : hccl_group_id_list) {
+        hccl_group_id_set_.insert(group_id);
+      }
+    }
+
     SaveSpecifyAttrValues(op_desc);
     GE_ASSERT_SUCCESS(DisableZeroCopyNode(op_desc));
     operator_list_[op_desc->GetId()] = MakeShared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
