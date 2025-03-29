@@ -477,6 +477,193 @@ std::shared_ptr<AscGraph> CreatAddAscGraphOnlyDataLoad(ge::AscGraph &graph) {
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
 
+// dim 2做了reduce
+std::shared_ptr<AscGraph> CreatReduceAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar("B");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+
+  ge::ascir_op::Data x1("x1_reduce", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1.y.repeats = {A, B, C, D, E};
+  *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Load x1Local("x1Local_reduce");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.repeats = {A, B, C, D, E};
+  *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Reduction reduce("reduce_reduce");
+  reduce.x = x1Local.y;
+  reduce.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *reduce.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *reduce.y.repeats = {A, ONE, C, D, E};
+  *reduce.y.strides = {B * C * D * E, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Store x_store("x_store_reduce");
+  x_store.x = reduce.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_store.y.repeats = {A, ONE, C, D, E};
+  *x_store.y.strides = {B * C * D * E, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Output x_out("x_out_reduce");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_out.y.repeats = {A, ONE, C, D, E};
+  *x_out.y.strides = {B * C * D * E, ZERO, D * E, E, ONE};
+
+  auto x_out_node = graph.FindNode("x_out_reduce");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
+std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph(ge::AscGraph &graph) {
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar(1);
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+  const Expression F = graph.CreateSizeVar("F");
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+  auto f = graph.CreateAxis("F", F);
+
+  ge::ascir_op::Data x1("x1_abs_after_reduce", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1.y.repeats = {A, ONE, C, D, E, ONE};
+  *x1.y.strides = {B * C * D * E, ZERO, D * E, E, ONE, ZERO};
+
+  ge::ascir_op::Load x1Local("x1Local_abs_after_reduce");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x1Local.y.repeats = {A, ONE, C, D, E, F};
+  *x1Local.y.strides = {B * C * D * E * F, ZERO, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Abs abs("abs_abs_after_reduce");
+  abs.x = x1Local.y;
+  abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *abs.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *abs.y.repeats = {A, ONE, C, D, E, F};
+  *abs.y.strides = {B * C * D * E * F, ZERO, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Store x_store("x_store_abs_after_reduce");
+  x_store.x = abs.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x_store.y.repeats = {A, ONE, C, D, E, F};
+  *x_store.y.strides = {B * C * D * E * F, ZERO, D * E * F, E * F, F, ONE};
+
+  ge::ascir_op::Output x_out("x_out_abs_after_reduce");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
+  *x_out.y.repeats = {A, ONE, C, D, E, F};
+  *x_out.y.strides = {B * C * D * E * F, ZERO, D * E * F, E * F, F, ONE};
+  auto x_out_node = graph.FindNode("x_out_abs_after_reduce");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
+std::shared_ptr<AscGraph> CreatAbsBroadcastAfterReduceAscGraph2(ge::AscGraph &graph) {
+  //  pre store and graph sched axis can not axis map
+  //  pre store and cur data axis can axis map
+  //  pre node is reduction, graph sched axis can't map, can't fuse.
+  auto ONE = Symbol(1);
+  auto TWO = Symbol(2);
+  auto ZERO = Symbol(0);
+  const Expression A = graph.CreateSizeVar("A");
+  const Expression B = graph.CreateSizeVar("G");
+  const Expression C = graph.CreateSizeVar("C");
+  const Expression D = graph.CreateSizeVar("D");
+  const Expression E = graph.CreateSizeVar("E");
+
+  auto a = graph.CreateAxis("A", A);
+  auto b = graph.CreateAxis("B", B);
+  auto c = graph.CreateAxis("C", C);
+  auto d = graph.CreateAxis("D", D);
+  auto e = graph.CreateAxis("E", E);
+
+  ge::ascir_op::Data x1("x1_abs_after_reduce", graph);
+  x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x1.attr.sched.loop_axis = c.id;
+  *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1.y.repeats = {A, ONE, C, D, E};
+  *x1.y.strides = {B * C * D * E, ZERO, D * E, E, ONE};
+
+  ge::ascir_op::Load x1Local("x1Local_abs_after_reduce");
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x1Local.y.axis = {
+      a.id, b.id, c.id, d.id, e.id,
+  };
+  *x1Local.y.repeats = {A, TWO, C, D, E};
+  *x1Local.y.strides = {TWO * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Abs abs("abs_abs_after_reduce");
+  abs.x = x1Local.y;
+  abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  *abs.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *abs.y.repeats = {A, TWO, C, D, E};
+  *abs.y.strides = {TWO * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Store x_store("x_store_abs_after_reduce");
+  x_store.x = abs.y;
+  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_store.attr.sched.loop_axis = c.id;
+  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_store.y.repeats = {A, TWO, C, D, E};
+  *x_store.y.strides = {TWO * C * D * E, C * D * E, D * E, E, ONE};
+
+  ge::ascir_op::Output x_out("x_out_abs_after_reduce");
+  x_out.x = x_store.y;
+  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+  x_out.attr.sched.loop_axis = c.id;
+  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+  *x_out.y.repeats = {A, TWO, C, D, E};
+  *x_out.y.strides = {TWO * C * D * E, C * D * E, D * E, E, ONE};
+  auto x_out_node = graph.FindNode("x_out_abs_after_reduce");
+  auto compute_graph = x_out_node->GetOwnerComputeGraph();
+  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+  compute_graph->SetOutputSize(1U);
+  compute_graph->SetGraphOutNodesInfo(output_nodes);
+  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
 // 这里将decider中的FuseNode函数及其相关函数移植过来，用于生成一个类型是FusedAscBackend的节点
 class MockAscBackendFusionDecider {
   public:
@@ -845,8 +1032,10 @@ MockAscBackendFusionDecider fusion_decider;
     SUCCESS);
 }
 
-TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_For_Vertical_Merge_fail1) {
+TEST_F(AscGraphAxisMappingTest, AscBackendFusionDecider_CreateSubGraphAxisMapInfo_For_Reduce_Vertical_Merge_Ok) {
+  AscBackendFusionDecider decider;
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  ASSERT_NE(compute_graph, nullptr);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
   auto addn1 = compute_graph->FindNode("addn1");
   ASSERT_NE(addn1, nullptr);
@@ -861,16 +1050,46 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_Fo
   auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
   ASSERT_NE(attr1, nullptr);
   ASSERT_NE(attr2, nullptr);
-  ge::AscGraph add_graph1("add1");
-  attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
-  ge::AscGraph add_graph2("add2");
-  attr2->SetAscGraph(CreatAddAscGraphTmp(add_graph2));
+
+  ge::AscGraph reduce_graph1("reduce");
+  ge::AscGraph abs_graph2("abs");
+  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1), loop::FuseType::kReduction);
+  attr2->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(abs_graph2));
+
+  NodeFuseInfo node_fuse_info;
+  ASSERT_EQ(node_fuse_info.UpdateNodeFuseInfo(addn1, shape1), SUCCESS);
+  AscGraphAxisMapping asc_graph_axis_map;
+  EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(addn1, shape1, node_fuse_info), SUCCESS);
+}
+
+TEST_F(AscGraphAxisMappingTest, AscBackendFusionDecider_CreateSubGraphAxisMapInfo_For_Reduce_Vertical_Merge_Fail) {
+  AscBackendFusionDecider decider;
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  ASSERT_NE(compute_graph, nullptr);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto shape1 = compute_graph->FindNode("shape1");
+  ASSERT_NE(shape1, nullptr);
+
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  auto op_desc2 = shape1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr1, nullptr);
+  ASSERT_NE(attr2, nullptr);
+
+  ge::AscGraph reduce_graph1("reduce");
+  ge::AscGraph abs_graph2("abs");
+  attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1), loop::FuseType::kReduction);
+  attr2->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph2(abs_graph2));
 
   NodeFuseInfo node_fuse_info;
   ASSERT_EQ(node_fuse_info.UpdateNodeFuseInfo(addn1, shape1), SUCCESS);
   AscGraphAxisMapping asc_graph_axis_map;
   EXPECT_EQ(asc_graph_axis_map.CreateSubGraphAxisMapInfo(addn1, shape1, node_fuse_info), FAILED);
 }
-
 }  // namespace
 }  // namespace ge

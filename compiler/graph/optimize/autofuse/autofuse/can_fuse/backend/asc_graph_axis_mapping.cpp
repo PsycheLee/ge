@@ -718,6 +718,12 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
     if (CanAxisMap(pre_axis_info.node_axis, pre_axis_info.node_repeats, cur_axis_info.node_axis,
                    cur_axis_info.node_repeats, node1_map, node2_map, temp_node1_map, temp_node2_map)) {
       GELOGD("node %s(%s) pre store and cur data axis can axis map.", node->GetNamePtr(), node->GetType().c_str());
+      if (pre_node_is_reduction_ &&
+          !CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
+                      cur_axis_info.graph_size, node1_map_, node2_map_, temp_node1_map, temp_node2_map)) {
+        GELOGI("pre node is reduction, graph sched axis can't map, can't fuse.");
+        return FAILED;
+      }
     } else {
       // 3.graph1 和 graph2调度轴是否能映射
       if (!CanAxisMap(pre_axis_info.graph_axis, pre_axis_info.graph_size, cur_axis_info.graph_axis,
@@ -738,6 +744,11 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
     }
   }
 
+  return CheckAndFillAxisMap(node1_map, node2_map, temp_node1_map, temp_node2_map);
+}
+
+Status AscGraphAxisMapping::CheckAndFillAxisMap(AxisPairSet &node1_map, AxisPairSet &node2_map,
+                                                AxisPairSet &temp_node1_map, AxisPairSet &temp_node2_map) {
   if (node1_map.empty()) {
     node1_map = temp_node1_map;
     node2_map = temp_node2_map;
@@ -923,29 +934,7 @@ Status AscGraphAxisMapping::CheckSubGraphHorizontalAxisMapping(const NodePtr &no
       return FAILED;
     }
   }
-
-  if (!IsSameMapAxis(temp_node1_map, temp_node2_map)) {
-    GELOGD("axis map(%s) and axis map(%s) mismatch.", AutofuseUtils::VectorPairToStr(temp_node1_map).c_str(),
-           AutofuseUtils::VectorPairToStr(temp_node2_map).c_str());
-    return FAILED;
-  }
-  if (node1_map_.empty()) {
-    node1_map_ = temp_node1_map;
-    node2_map_ = temp_node2_map;
-  } else {
-    // 如果已经映射了，保证所有映射一致
-    if (!IsSameMapAxis(node1_map_, temp_node1_map)) {
-      GELOGD("axis map(%s) and axis map(%s) mismatch.", AutofuseUtils::VectorPairToStr(node1_map_).c_str(),
-             AutofuseUtils::VectorPairToStr(temp_node1_map).c_str());
-      return FAILED;
-    }
-    if (!IsSameMapAxis(node2_map_, temp_node2_map)) {
-      GELOGD("axis map(%s) and axis map(%s) mismatch.", AutofuseUtils::VectorPairToStr(node2_map_).c_str(),
-             AutofuseUtils::VectorPairToStr(temp_node2_map).c_str());
-      return FAILED;
-    }
-  }
-  return SUCCESS;
+  return CheckAndFillAxisMap(node1_map_, node2_map_, temp_node1_map, temp_node2_map);
 }
 
 Status AscGraphAxisMapping::ProcessSubGraphHorizontalMapInfo(const NodePtr &node1, const NodePtr &node2,
@@ -1004,6 +993,10 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
                                                            AxisPairSet &node2_map) {
   auto is_reduction = false;
   for (const auto &subgraph_link : fuse_info.GetNode1ToNode2LinkMap()) {
+    auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+    GE_ASSERT_NOTNULL(autofuse_attr1);
+    is_reduction = GetInterAttrs(autofuse_attr1).IsReduction();
+    pre_node_is_reduction_ = is_reduction;
     if (GetVerticalAxisMapInfo(node2, subgraph_link.second, node1_map, node2_map) != SUCCESS) {
       return FAILED;
     }
@@ -1014,9 +1007,6 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
       GELOGD("axis map info empty, can fuse false.");
       return FAILED;
     }
-    auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
-    GE_ASSERT_NOTNULL(autofuse_attr1);
-    is_reduction = GetInterAttrs(autofuse_attr1).IsReduction();
     if (is_reduction) {
       if (!CanLoopMerge(node1, node2)) {
         GELOGI("pre is reduce, graph sched axis can't loop merge, can't fuse.");
@@ -1043,6 +1033,7 @@ Status AscGraphAxisMapping::CreateSubGraphAxisMapInfo(const NodePtr &node1, cons
                                                       const NodeFuseInfo &fuse_info) {
   node1_map_.clear();
   node2_map_.clear();
+  pre_node_is_reduction_ = false;
   // 水平融合轴映射
   if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
     return FAILED;

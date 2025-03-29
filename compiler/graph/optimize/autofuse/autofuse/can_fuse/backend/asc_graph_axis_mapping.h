@@ -542,9 +542,21 @@ class AscGraphAxisMapping {
                                            AscNodeAxisInfo &cur_axis_info, AxisPairSet &node1_map,
                                            AxisPairSet &node2_map);
 
+  /**
+   * 该函数用于检查或填充轴映射信息
+   * @param node1_map 第一个节点的已有轴映射集合
+   * @param node2_map 第二个节点的已有轴映射集合
+   * @param temp_node1_map 临时变量，用于检查或者填充node1_map
+   * @param temp_node2_map 临时变量，用于检查或者填充node2_map
+   * @return 表示映射检查成功，返回 FAILED 表示映射失败，无法进行后续融合操作。
+   */
+  Status CheckAndFillAxisMap(AxisPairSet &node1_map, AxisPairSet &node2_map, AxisPairSet &temp_node1_map,
+                             AxisPairSet &temp_node2_map);
+
  private:
   AxisPairSet node1_map_;
   AxisPairSet node2_map_;
+  bool pre_node_is_reduction_{false};
 };
 }  // namespace ge
 
