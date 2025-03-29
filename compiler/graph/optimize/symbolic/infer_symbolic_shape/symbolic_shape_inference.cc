@@ -28,6 +28,7 @@
 #include "register/op_impl_space_registry.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 
 namespace ge {
 namespace {
@@ -392,6 +393,10 @@ Status SymbolicShapeInference::Simplify(const ComputeGraphPtr &graph) const {
 }
 
 Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
+  auto root_graph = ge::GraphUtils::FindRootGraph(graph);
+  GE_ASSERT_NOTNULL(root_graph);
+  // 设置context
+  ShapeEnvGuarder guarder(root_graph->GetAttrsGroup<ShapeEnvAttr>());
   for (auto &node : graph->GetAllNodes()) {
     if (NoNeedSymbolicShapeInfer(node)) {
       GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
