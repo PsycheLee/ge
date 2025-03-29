@@ -449,6 +449,7 @@ Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, c
     GELOGD("node %s(%s) no need update subgraph output attr.", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
   }
+  GE_ASSERT_SUCCESS(AddInputOutputNodesForAscGraph(subgraph));
   auto autofuse_attr = GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(autofuse_attr);
   auto &outputs = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;

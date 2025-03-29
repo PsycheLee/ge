@@ -38,6 +38,7 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       GE_ASSERT_NOTNULL(attr);
       GE_ASSERT_NOTNULL(attr->GetAscGraph());
       const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
+      GE_ASSERT_SUCCESS(BackendUtils::AddInputOutputNodesForAscGraph(fused_graph));
       ge::GraphUtils::DumpGEGraphToOnnx(*fused_graph,
                                         fused_graph->GetName() + "_" + node->GetName() + "_" + proc_name + "_before");
       fused_graph->Dump();
