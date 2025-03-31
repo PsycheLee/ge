@@ -725,10 +725,10 @@ bool SubOpsStore::CheckFormatAndDtypeNormalMode(const ge::NodePtr &node, const s
   }
 
   if (!CheckFormatSupported(node, tensor_desc, tensor_kernel, iter_formats_map->second)) {
-    string format = ge::TypeUtils::FormatToSerialString(tensor_desc->GetFormat());
-    reason_oss << "format " << format << " of " << in_or_out << " [" << name << "] is not supported. ";
+    string format = FormatToStr(tensor_desc->GetOriginFormat());
+    reason_oss << "origin format " << format << " of " << in_or_out << " [" << name << "] is not supported. ";
 
-    FE_LOGD("[ChkSpt][FEChk][ChkTensor][Node %s, type %s] %s %s's format [%s] is not supported by ops kernel.",
+    FE_LOGD("[ChkSpt][FEChk][ChkTensor][Node %s, type %s] %s %s's origin format [%s] is not supported by ops kernel.",
             op_desc.GetName().c_str(), op_desc.GetType().c_str(), in_or_out.c_str(), tensor_name.c_str(),
             format.c_str());
     LogAllFormatAndDtype(info, tensor_name, reason_oss, reason);
