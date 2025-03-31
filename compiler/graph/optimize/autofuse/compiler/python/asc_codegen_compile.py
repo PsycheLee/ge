@@ -262,6 +262,9 @@ def asc_codegen_compile(*args, **kwargs):
 
 
     kernel_meta_dir = get_current_build_config("kernel_meta_parent_dir")
+    if not os.path.isabs(kernel_meta_dir):
+        kernel_meta_dir = os.path.abspath(kernel_meta_dir)
+
     if not is_valid_path(kernel_meta_dir):
         CommonUtility.print_compile_log("", f"invalid kernel meta path : `{kernel_meta_dir}' ",
                                         AscendCLogLevel.LOG_ERROR)
