@@ -172,11 +172,14 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
     os.makedirs(kernel_build_dir, exist_ok=True)
+    use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
+    enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
     generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
     generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
         input_num=input_num, output_num=output_num,
-        temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'))
+        temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
+        use_list_tensor_desc=use_list_tensor_desc, enable_parallel_compile=enable_parallel_compile)
 
     #编译host so
     if not check_keys_in_dict(params, ['output_symbol_shape']):

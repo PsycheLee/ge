@@ -5,8 +5,18 @@ void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph>& impl_graph
   std::vector<ascir::ScheduleResult>& schedule_results) {
   for (auto node : impl_graphs[0].GetAllNodes()) {
     if (node->GetType() == "Data") {
+      int64_t index = -1;
+      if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+        auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+        attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
+      }
       schedule_results[0].input_nodes.emplace_back(node);
     } else if (node->GetType() == "Output") {
+      int64_t index = -1;
+      if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+        auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+        attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
+      }
       schedule_results[0].output_nodes.emplace_back(node);
     } else if (node->GetType() == "Workspace") {
       schedule_results[0].workspace_nodes.emplace_back(node);

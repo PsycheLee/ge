@@ -21,6 +21,7 @@ void LoadBroadcastStore_BeforeAutofuse(ge::AscGraph &graph, int broad_axis, ge::
   Data x("x");
   graph.AddNode(x);
   x.y.dtype = data_type;
+  x.ir_attr.SetIndex(0);
 
   Load load("load");
   graph.AddNode(load);
@@ -50,11 +51,13 @@ void LoadBroadcastStore_BeforeAutofuse(ge::AscGraph &graph, int broad_axis, ge::
   *store.y.axis = {z0.id, z1.id};
   *store.y.repeats = {s0, s1};
   *store.y.strides = {s1, One};
+  store.y.dtype = data_type;
 
   Output y("y");
   graph.AddNode(y);
   y.x = store.y;
   y.y.dtype = data_type;
+  y.ir_attr.SetIndex(0);
 
   //graph.SetInputs({x});
   //graph.SetOutputs({y});

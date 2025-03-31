@@ -14,7 +14,8 @@
 using namespace codegen;
 
 namespace {
-  constexpr uint32_t ELEMENTS_PER_LINE = 20;
+constexpr uint32_t ELEMENTS_PER_LINE = 20;
+constexpr size_t kMaxUnfoldedIoNum = 128U;
 }  // namespace
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
@@ -75,10 +76,17 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
 
 Status Codegen::GenerateKernel(const ascir::HintGraph &graph,
                                const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const {
+  GE_ASSERT_TRUE(!schedule_results.empty(), "schedule result is empty");
+  const auto io_num = schedule_results.front().input_nodes.size() + schedule_results.front().output_nodes.size();
+  const auto use_list_tensor = io_num >= kMaxUnfoldedIoNum;
+  GELOGI("num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d",
+         schedule_results.front().input_nodes.size(),
+         schedule_results.front().output_nodes.size(),
+         static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
   std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
-  ss << Kernel::IncludeAndDefines(graph_name);
-  return Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, result);
+  ss << Kernel::IncludeAndDefines(graph_name, use_list_tensor);
+  return Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, result, use_list_tensor);
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {

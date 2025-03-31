@@ -35,13 +35,12 @@ def get_shortsoc_compile_option(compile_option_list: list, shortsoc: str):
     return compile_options
 
 
-def _build_args(*args, input_num, output_num):
+def _build_args(args_list, input_num, output_num):
     _inputs_ = []
     _outputs_ = []
     _origin_inputs_ = []
     _origin_outputs_ = []
     # 遍历args中的每个元素
-    args_list = list(*args[0])
     for i, arg in enumerate(args_list[:(input_num + output_num)]):
         if i < input_num:
             msg = "Processing input " + str(i) + ":" + str(arg)
@@ -120,12 +119,28 @@ def ascbc_kernel_compile(
     input_num, 
     output_num, 
     temp_build_dir, 
-    impl_mode
+    impl_mode,
+    use_list_tensor_desc,
+    enable_parallel_compile
 ):
     graph_name = camel_to_snake(graph_name)
+    args_list = args[0]
+    if use_list_tensor_desc:
+        inputs = args_list[:input_num]
+        outputs = args_list[:output_num]
+        args_list = [inputs, outputs]
+        input_num = 1
+        output_num = 1
+        param_type = 'dynamic'
+    else:
+        param_type = 'required'
+
     _origin_inputs_, _origin_outputs_, _inputs_, _outputs_ = \
-        _build_args(args, input_num=input_num, output_num=output_num)
+        _build_args(args_list, input_num=input_num, output_num=output_num)
     _options_ = _build_options(temp_build_dir, impl_mode)
+    if enable_parallel_compile:
+        _options_ += ['--cce-long-call=true']
+        os.environ['ASCENDC_PAR_COMPILE_JOB'] = '1'
 
     origin_func_name = graph_name
     ascendc_src_file = graph_name + "_op_kernel.cpp"
@@ -137,10 +152,11 @@ def ascbc_kernel_compile(
     msg = f"op info inputs num:{len(_inputs_)}, origin inputs num:{len(_origin_inputs_)}, "
     msg += f"output num:{len(_outputs_)}, origin outputs num:{len(_origin_outputs_)}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_INFO)
-    op_info = OpInfo(kernel_name=kernel_name, op_type="AscBc", inputs=_inputs_, outputs=_outputs_,\
-                attrs=[], impl_mode=impl_mode, origin_inputs=_origin_inputs_, origin_outputs=_origin_outputs_,\
-                param_type_dynamic=False, mc2_ctx=[], param_type_list=['required'] * (input_num + output_num),\
-                init_value_list=[], output_shape_depend_on_compute=[])
+    op_info = OpInfo(kernel_name=kernel_name, op_type="AscBc", inputs=_inputs_, outputs=_outputs_,
+                     attrs=[], impl_mode=impl_mode, origin_inputs=_origin_inputs_, origin_outputs=_origin_outputs_,
+                     param_type_dynamic=use_list_tensor_desc, mc2_ctx=[],
+                     param_type_list=[param_type] * (input_num + output_num),
+                     init_value_list=[], output_shape_depend_on_compute=[])
     extend_option = {}
     extend_option["enable_no_tiling_func_compile"] = "enable"
     compile_op(src, origin_func_name, op_info, _options_, code_channel, '{}', extend_option)

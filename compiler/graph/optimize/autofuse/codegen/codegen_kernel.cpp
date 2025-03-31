@@ -23,6 +23,10 @@ constexpr uint64_t kStrideOne = 1U;
 constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
 const std::string kEnCache = "enable_cache";
+constexpr int64_t kMaxGroupPerCompileUnit = 5;
+constexpr uint32_t kFuncIdBegin = 20000000;
+constexpr const char kInputTensorDescName[] = "input_tensor_desc";
+constexpr const char kOutputTensorDescName[] = "output_tensor_desc";
 }  // namespace
 
 
@@ -2938,20 +2942,52 @@ static bool IsWorkspaceTensor(ascir::TensorView &output) {
 
 Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel) {
   // Parse kernel input output
-  for (auto input : schedule_result.input_nodes) {
-    if (!IsOps<Data>(input)) {
-      GELOGE(ge::FAILED, "Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
-      return ge::FAILED;
+  std::map<size_t, std::string> input_index_to_name;
+  std::map<size_t, std::string> output_index_to_name;
+  for (size_t i = 0U; i < schedule_result.input_nodes.size(); ++i) {
+    const auto &input = schedule_result.input_nodes[i];
+    GE_ASSERT_TRUE(IsOps<Data>(input),
+                   "Codegen unsupported input[%s] type[%s]", input->GetName().c_str(), input->GetType().c_str());
+    const auto &normalized_name = GenValidName(input->GetName());
+    kernel.input_name_to_index_[normalized_name] = i;
+    input_index_to_name[i] = normalized_name;
+    GELOGD("input_index = %zu, input_name = %s", i, normalized_name.c_str());
+  }
+  for (size_t i = 0U; i < schedule_result.output_nodes.size(); ++i) {
+    const auto &output = schedule_result.output_nodes[i];
+    const auto &normalized_name = GenValidName(output->GetName());
+    kernel.output_name_to_index_[normalized_name] = i;
+    output_index_to_name[i] = output->GetName();
+    GELOGD("output_index = %zu, output_name = %s", i, normalized_name.c_str());
+  }
+  for (const auto &node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node)) {
+      int64_t index;
+      GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("index", index),
+                              "Failed to get Data index, node = %s", node->GetNamePtr());
+      GE_ASSERT_TRUE(index >= 0, "invalid Data index, node = %s, index = %ld",
+                     node->GetNamePtr(), index);
+      const auto &input_name = input_index_to_name[index];
+      GE_ASSERT_TRUE(!input_name.empty(), "Failed to get arg name, input_node = %s, index = %ld",
+                     node->GetNamePtr(), index);
+      kernel.inputs.emplace_back(GenValidName(input_name));
+      kernel.input_tensors.emplace_back(node->outputs[0].attr.mem.tensor_id);
+      continue;
     }
-    kernel.inputs.emplace_back(GM_ADDR(GenValidName(input->GetName())));
-    kernel.input_tensors.emplace_back(input->outputs[0].attr.mem.tensor_id);
+    if (IsOps<Output>(node)) {
+      int64_t index;
+      GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("index", index),
+                              "Failed to get Data index, node = %s", node->GetNamePtr());
+      GE_ASSERT_TRUE(index >= 0, "invalid Data index, node = %s, index = %ld",
+                     node->GetNamePtr(), index);
+      const auto &output_name = output_index_to_name[index];
+      GE_ASSERT_TRUE(!output_name.empty(), "Failed to get arg name, output_node = %s, index = %ld",
+                     node->GetNamePtr(), index);
+      kernel.outputs.emplace_back(GM_ADDR(GenValidName(output_name)));
+      kernel.output_tensors.emplace_back(node->inputs[0].attr.mem.tensor_id);
+      continue;
+    }
   }
-
-  for (auto output : schedule_result.output_nodes) {
-    kernel.outputs.emplace_back(GM_ADDR(GenValidName(output->GetName())));
-    kernel.output_tensors.emplace_back(output->inputs[0].attr.mem.tensor_id);
-  }
-
   for (auto workspace : schedule_result.workspace_nodes) {
     kernel.workspaces.emplace_back(GM_ADDR("workspace"));
     kernel.workspace_tensors.emplace_back(workspace->outputs[0].attr.mem.tensor_id);
@@ -3078,10 +3114,13 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   return ge::SUCCESS;
 }
 
-std::string Kernel::IncludeAndDefines(const std::string &graph_name) {
+std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_list_tensor) {
   std::stringstream ss;
 
   ss << "#include \"kernel_operator.h\"" << std::endl;
+  if (use_list_tensor) {
+    ss << "#include \"kernel_operator_list_tensor_intf.h\"" << std::endl;
+  }
   ss << "#include \"" << CamelToLowerSneak(graph_name) << "_tiling_data.h\"" << std::endl;
   ss << std::endl;
   ss << "using namespace AscendC;" << std::endl;
@@ -3096,7 +3135,9 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name) {
   return ss.str();
 }
 
-std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir::ScheduleResult& schedule_result) {
+std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
+                                      const ascir::ScheduleResult &schedule_result,
+                                      bool use_list_tensor) {
   const char* flags[] = {"extern \"C\"", "__global__", "__aicore__"};
   const char* return_type = "void";
 
@@ -3107,12 +3148,16 @@ std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir
   ss << return_type << " ";
   ss << CamelToLowerSneak(graph_name) << "(";
 
-  for (auto& input : schedule_result.input_nodes) {
-    ss << GM_ADDR(GenValidName(input->GetName())).AsArg() << ", ";
-  }
-
-  for (auto& output : schedule_result.output_nodes) {
-    ss << GM_ADDR(GenValidName(output->GetName())).AsArg() << ", ";
+  if (use_list_tensor) {
+    ss << GM_ADDR("inputs").AsArg() << ", ";
+    ss << GM_ADDR("outputs").AsArg() << ", ";
+  } else {
+    for (auto& input : schedule_result.input_nodes) {
+      ss << GM_ADDR(GenValidName(input->GetName())).AsArg() << ", ";
+    }
+    for (auto& output : schedule_result.output_nodes) {
+      ss << GM_ADDR(GenValidName(output->GetName())).AsArg() << ", ";
+    }
   }
   ss << GM_ADDR("workspace").AsArg() << ", ";
   ss << GM_ADDR("gm_tiling_data").AsArg();
@@ -3123,15 +3168,14 @@ std::string Kernel::KernelFuncDeclare(const std::string& graph_name, const ascir
 std::string Kernel::GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                       uint32_t index) const {
   std::stringstream ss;
-
   ss << (index == 0 ? "    if (" : " else if (") << CamelToLowerSneak(tiling_data) << ".tiling_key == " <<
     std::to_string(index) << ") {" << std::endl;
   ss << "      " << CamelToLowerSneak(impl_graph_name) << "(";
   for (auto& input : this->inputs) {
-    ss << input.Str() << ", ";
+    ss << GetInvokeArgName(input, true) << ", ";
   }
   for (auto& output : this->outputs) {
-    ss << output.Str() << ", ";
+    ss << GetInvokeArgName(output, false) << ", ";
   }
   ss << this->workspace_arg.Str() << ", ";
   ss << tiling_data;
@@ -3140,56 +3184,192 @@ std::string Kernel::GenTilingFuncCall(const std::string& impl_graph_name, const 
   return ss.str();
 }
 
-Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
-                                             const std::vector<ascir::ScheduleResult>& schedule_results,
-                                             std::stringstream& ss, std::string &result) {
+Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
+                                        const std::vector<ascir::ScheduleResult> &schedule_results,
+                                        std::stringstream &ss, std::string &result,
+                                        bool use_list_tensor) {
   std::stringstream ss1;
   std::string graph_name = GenValidName(graph.GetName());
-  ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0]) << " {" << std::endl;
+  ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor) << " {" << std::endl;
   ss1 << "  REGISTER_TILING_DEFAULT(" << graph_name << "TilingData);" << std::endl;
   ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
-
+  if (use_list_tensor) {
+    ss1 << "  ListTensorDesc " << kInputTensorDescName << "((__gm__ void *)inputs);" << std::endl;
+    ss1 << "  ListTensorDesc " << kOutputTensorDescName << "((__gm__ void *)outputs);" << std::endl;
+  }
+  std::string tiling_data_type = graph_name + "TilingData";
   if ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1)) {
     auto schedule_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
     for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
-      std::string tiling_data = graph_name + "TilingData";
       ascir::ImplGraph kernel_graph(graph_name.c_str());
       kernel_graph.CopyFrom(schedule_graphs[i]);
       Kernel kernel(kernel_graph.GetName());
+      kernel.SetUseListTensor(use_list_tensor);
       GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
         "Codegen parse graph failed");
       std::string tmp;
-      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data, tmp),
+      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp),
         "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
       ss << tmp;
       ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
     }
   } else {
+    uint32_t function_id = kFuncIdBegin;
     for (uint32_t i = 0; i < schedule_results.size(); i++) {
       auto schedule_groups = schedule_results[i].schedule_groups;
       ss1 << (i == 0 ? "  if" : " else if ") << "(t.tiling_key == " << std::to_string(i) << ") {" << std::endl;
+      std::vector<std::vector<std::string>> per_group_func_calls;
       for (uint32_t j = 0; j < schedule_groups.size(); j++) {
+        std::vector<std::string> func_calls;
         auto schedule_graphs = schedule_groups[j].impl_graphs;
         for (uint32_t k = 0; k < schedule_graphs.size(); k++) {
           std::string tiling_data = "ScheduleResult" + std::to_string(i) + "G" + std::to_string(j) + "TilingData";
           ascir::ImplGraph kernel_graph(graph_name.c_str());
           kernel_graph.CopyFrom(schedule_graphs[k]);
           Kernel kernel(kernel_graph.GetName());
+          kernel.SetUseListTensor(use_list_tensor);
           GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
             "Codegen parse graph failed");
           std::string tmp;
           GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp),
             "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
           ss << tmp;
-          ss1 << kernel.GenTilingFuncCall(schedule_graphs[k].GetName(), "t." + CamelToLowerSneak(tiling_data), k);
+          func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(),
+                                                           "t." + CamelToLowerSneak(tiling_data),
+                                                           k));
         }
-        ss1 << std::endl;
+        per_group_func_calls.emplace_back(std::move(func_calls));
+      }
+      if (per_group_func_calls.size() <= kMaxGroupPerCompileUnit) {
+        AppendFuncCall(ss1, per_group_func_calls.cbegin(), per_group_func_calls.cend());
+      } else {
+        const auto kernel_args = PackingFuncArgs(tiling_data_type, schedule_results.front(), use_list_tensor);
+        const auto packing_func_names = GenPackingFunctions(ss, kernel_args, per_group_func_calls, function_id);
+        GenPackingFunctionCalls(ss1, kernel_args, packing_func_names);
       }
       ss1 << "  }";
     }
+    FakeTilingIds(ss, function_id);
   }
   ss1 << std::endl << "}" << std::endl;
   ss << ss1.str();
   result = ss.str();
   return ge::SUCCESS;
+}
+
+void Kernel::SetUseListTensor(bool use_list_tensor) {
+  use_list_tensor_ = use_list_tensor;
+}
+
+std::string Kernel::GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const {
+  const auto &arg_name = gm_addr.Str();
+  if (!use_list_tensor_) {
+    return arg_name;
+  }
+
+  std::stringstream ss;
+  ss << (input_or_output ? kInputTensorDescName : kOutputTensorDescName);
+  const auto &name_to_index = input_or_output ? input_name_to_index_ : output_name_to_index_;
+  ss << ".GetDataPtr<__gm__ uint8_t>(" << name_to_index.at(arg_name) << ")";
+  return ss.str();
+}
+
+void Kernel::AppendFuncCall(std::stringstream &ss,
+                            std::vector<std::vector<std::string>>::const_iterator begin,
+                            std::vector<std::vector<std::string>>::const_iterator end) {
+  for (auto it = begin; it != end; ++it) {
+    for (const auto &call_statement : *it) {
+      ss << call_statement;
+    }
+    ss << std::endl;
+  }
+}
+
+std::vector<Variable> Kernel::PackingFuncArgs(const std::string &tiling_data_type,
+                                              const ascir::ScheduleResult &schedule_result,
+                                              bool use_list_tensor) {
+  std::vector<Variable> args;
+  if (use_list_tensor) {
+    args.emplace_back(Type("ListTensorDesc&"), kInputTensorDescName);
+    args.emplace_back(Type("ListTensorDesc&"), kOutputTensorDescName);
+  } else {
+    for (auto &input : schedule_result.input_nodes) {
+      args.emplace_back(GM_ADDR(GenValidName(input->GetName())));
+    }
+    for (auto &output : schedule_result.output_nodes) {
+      args.emplace_back(GM_ADDR(GenValidName(output->GetName())));
+    }
+  }
+  args.emplace_back(GM_ADDR("workspace"));
+  args.emplace_back(Type(tiling_data_type + "&"), "t");
+  return args;
+}
+
+std::vector<std::string> Kernel::GenPackingFunctions(
+    std::stringstream &ss_define,
+    const std::vector<Variable> &kernel_args,
+    const std::vector<std::vector<std::string>> &per_group_func_calls,
+    uint32_t &function_id) {
+  std::vector<std::string> func_names;
+  auto remaining_groups = static_cast<int64_t>(per_group_func_calls.size());
+  auto begin = per_group_func_calls.cbegin();
+  while (remaining_groups > 0) {
+    const auto num = std::min(remaining_groups, kMaxGroupPerCompileUnit);
+    const auto end = begin + num;
+    const auto &func_name = "packed_functions_" + std::to_string(function_id);
+    // codegen packing func definition
+    ss_define << PackingFuncDeclare(func_name, kernel_args) << ";" << std::endl;
+    ss_define << "#if TILING_KEY_VAR == " << function_id << std::endl;
+    ss_define << PackingFuncDeclare(func_name, kernel_args) << "{" << std::endl;
+    AppendFuncCall(ss_define, begin, end);
+    ss_define << "}" << std::endl;
+    ss_define << "#endif" << std::endl;
+    remaining_groups -= num;
+    begin += num;
+    function_id += 1;
+    func_names.emplace_back(func_name);
+  }
+  return func_names;
+}
+
+std::string Kernel::PackingFuncDeclare(const std::string &func_name,
+                                       const std::vector<Variable> &kernel_args) {
+  std::stringstream ss;
+  ss << "extern \"C\" __aicore__ void ";
+  ss << func_name << "(";
+  std::vector<std::string> args;
+  args.reserve(kernel_args.size());
+  for (const auto &arg : kernel_args) {
+    args.emplace_back(arg.AsArg());
+  }
+  ss << ge::StringUtils::Join(args.cbegin(), args.cend(), ", ");
+  ss << ")";
+  return ss.str();
+}
+
+void Kernel::GenPackingFunctionCalls(stringstream &ss,
+                                     const vector<Variable> &kernel_args,
+                                     const vector<std::string> &func_names) {
+  std::vector<std::string> args;
+  args.reserve(kernel_args.size());
+  for (const auto &arg : kernel_args) {
+    args.emplace_back(arg.Str());
+  }
+  const auto &func_args = ge::StringUtils::Join(args.cbegin(), args.cend(), ", ");
+  for (const auto &func_name : func_names) {
+    std::string function_id = func_name.substr(func_name.rfind("_") + 1);
+    ss << "    " << func_name << "(" << func_args << ");" << std::endl;
+  }
+}
+
+void Kernel::FakeTilingIds(stringstream &ss, uint32_t function_id_end) {
+  if (function_id_end != kFuncIdBegin) {
+    ss << "inline void fake_tiling_ids() {" << std::endl;
+    ss << "  int32_t g_tilingKey = -1;" << std::endl;
+    ss << "  if (TILING_KEY_IS(0)) {}" << std::endl;
+    for (uint32_t function_id = kFuncIdBegin; function_id < function_id_end; ++function_id) {
+      ss << "  if (TILING_KEY_IS(" << function_id << ")) {}" << std::endl;
+    }
+    ss << "}" << std::endl;
+  }
 }

@@ -35,7 +35,7 @@ class Codegen {
   std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
                              const std::map<std::string, std::string> &shape_info) const;
   Status GenerateKernel(const ascir::HintGraph &graph,
-                             const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const;
+                        const std::vector<ascir::ScheduleResult> &schedule_results, std::string &result) const;
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
   std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                  const std::map<std::string, std::string> &shape_info) const;

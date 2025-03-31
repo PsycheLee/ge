@@ -1695,6 +1695,7 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
   graph.AddNode(y_op2);
 
   x_op.y.dtype = ge::DT_FLOAT16;
+  x_op.ir_attr.SetIndex(0);
   store_op1.x = x_op.y;
   store_op1.y.dtype = ge::DT_FLOAT16;
   *store_op1.y.axis = {z0.id, z1.id};
@@ -1720,7 +1721,9 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
   *load_op2.y.axis = {z0.id, z1.id};
 
   y_op1.x = load_op1.y;
+  y_op1.ir_attr.SetIndex(0);
   y_op2.x = load_op2.y;
+  y_op2.ir_attr.SetIndex(1);
 
   //graph.SetInputs({x_op});
   //graph.SetOutputs({y_op1, y_op2});
@@ -1852,11 +1855,13 @@ TEST(CodegenKernel, Kernel_GlobalTensorInit) {
   graph.AddNode(y_op);
 
   x_op.y.dtype = ge::DT_FLOAT16;
+  x_op.ir_attr.SetIndex(0);
   load_op.x = x_op.y;
   load_op.y.dtype = ge::DT_FLOAT16;
   store_op.x = load_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
   y_op.x = store_op.y;
+  y_op.ir_attr.SetIndex(0);
 
   //graph.SetInputs({x_op});
   //graph.SetOutputs({y_op});
@@ -1943,7 +1948,13 @@ TEST(CodegenKernel, Kernel_IndexExprTensorInit) {
 TEST(CodegenKernel, Kernel_KernelFunctionDeclare) {
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x1("x1"), x2("x2"), x3("x3");
+  x1.ir_attr.SetIndex(0);
+  x2.ir_attr.SetIndex(1);
+  x3.ir_attr.SetIndex(2);
   ge::ascir_op::Output y1("y1"), y2("y2"), y3("y3");
+  y1.ir_attr.SetIndex(0);
+  y2.ir_attr.SetIndex(1);
+  y3.ir_attr.SetIndex(2);
   graph.AddNode(x1);
   graph.AddNode(x2);
   graph.AddNode(x3);
@@ -1991,9 +2002,11 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   auto z0 = graph.CreateAxis("z0", s0);
 
   ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
   ge::ascir_op::Load load_op("load");
   ge::ascir_op::Store store_op("store");
   ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
   graph.AddNode(load_op);
   graph.AddNode(store_op);
   graph.AddNode(y_op);
@@ -2054,7 +2067,9 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
 TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
   ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
   ge::ascir_op::Load load_op("load");
   ge::ascir_op::Store store_op("store");
   graph.AddNode(load_op);
@@ -2278,7 +2293,9 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
 TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
   ge::AscGraph graph("test_kernel");
   ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
   ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
   ge::ascir_op::Load load_op("load");
   ge::ascir_op::Store store_op("store");
   graph.AddNode(load_op);
@@ -2401,4 +2418,141 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "      test_kernel_general_2_nil_2_nil(x, y, workspace, t);\n"
     "    }\n"
     "}\n"});
+}
+
+TEST(CodegenKernel, DynamicInputsAndOutputs) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+
+  ::ascir::ScheduleResult schedule_result;
+  schedule_result.schedule_groups.resize(1);
+  schedule_result.schedule_groups[0].impl_graphs.emplace_back(graph);
+  schedule_result.input_nodes.push_back(x);
+  schedule_result.output_nodes.push_back(y);
+  codegen::Kernel kernel(graph.GetName());
+  kernel.SetUseListTensor(true);
+  std::string include_and_defines = codegen::Kernel::IncludeAndDefines("fused_graph", true);
+  EXPECT_TRUE(include_and_defines.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
+
+  auto declare = codegen::Kernel::KernelFuncDeclare("fused_graph", schedule_result, true);
+  std::string expected = "extern \"C\" __global__ __aicore__ void "
+                         "fused_graph(GM_ADDR inputs, GM_ADDR outputs, GM_ADDR workspace, GM_ADDR gm_tiling_data)";
+  EXPECT_EQ(declare, expected);
+  kernel.SetUseListTensor(true);
+  std::string global_tensor_init_result;
+  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  auto func_call = kernel.GenTilingFuncCall("fused_graph", "fused_graphTilingData", 0);
+  std::string expected_func_call =
+      "    if (fused_graph_tiling_data.tiling_key == 0) {\n"
+      "      fused_graph(input_tensor_desc.GetDataPtr<__gm__ uint8_t>(0), "
+      "output_tensor_desc.GetDataPtr<__gm__ uint8_t>(0), workspace, fused_graphTilingData);\n"
+      "    }";
+  EXPECT_EQ(func_call, expected_func_call);
+}
+
+TEST(CodegenKernel, PackingFunctionCalls) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+
+  ::ascir::ScheduleResult schedule_result;
+  schedule_result.input_nodes.push_back(x);
+  schedule_result.output_nodes.push_back(y);
+  schedule_result.schedule_groups.resize(6);
+  for (auto &schedule_group : schedule_result.schedule_groups) {
+    schedule_group.impl_graphs.emplace_back(graph);
+  }
+  std::stringstream ss;
+  std::string result;
+  auto ret = codegen::Kernel::GenKernelFuncByTilingKey(graph, {schedule_result, schedule_result}, ss, result, true);
+  ASSERT_EQ(ret, ge::SUCCESS);
+  EXPECT_TRUE(result.find("packed_functions_20000000") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000001") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000002") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000003") != std::string::npos);
+  EXPECT_TRUE(result.find("packed_functions_20000004") == std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000000") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000001") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000002") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000003") != std::string::npos);
+  EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000004") == std::string::npos);
 }

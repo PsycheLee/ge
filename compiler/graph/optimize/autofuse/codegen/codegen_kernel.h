@@ -129,7 +129,7 @@ class Tensor : public Variable {
         GELOGE(ge::FAILED, "Codegen vectorized axis[%ld] not found", vec_axis);
         return ge::FAILED;
       }
-  
+
       this->vectorized_axis_pos.push_back(pos - this->axis.begin());
     }
     return ge::SUCCESS;
@@ -398,16 +398,42 @@ class Kernel {
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel);
   Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result);
 
-  static std::string IncludeAndDefines(const std::string &graph_name);
+  static std::string IncludeAndDefines(const std::string &graph_name, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
   std::string GenTilingFuncCall(const std::string& impl_graph_name, const std::string& tiling_data,
                                 uint32_t index) const;
-  static std::string KernelFuncDeclare(const std::string& graph_name, const ascir::ScheduleResult& schedule_result);
+  static std::string KernelFuncDeclare(const std::string& graph_name,
+                                       const ascir::ScheduleResult &schedule_result,
+                                       bool use_list_tensor = false);
   Status GlobalTensorInit(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
-  static Status GenKernelFuncByTilingKey(const ascir::HintGraph& graph,
-                                              const std::vector<ascir::ScheduleResult>& schedule_results,
-                                              std::stringstream& ss, std::string &result);
+  static Status GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
+                                         const std::vector<ascir::ScheduleResult> &schedule_results,
+                                         std::stringstream &ss, std::string &result,
+                                         bool use_list_tensor = false);
+  void SetUseListTensor(bool use_list_tensor);
+
+ private:
+  std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
+  static std::vector<std::string> GenPackingFunctions(std::stringstream &ss,
+                                                      const std::vector<Variable> &kernel_args,
+                                                      const std::vector<std::vector<std::string>> &per_group_func_call,
+                                                      uint32_t &function_id);
+  static void GenPackingFunctionCalls(std::stringstream &ss,
+                                      const std::vector<Variable> &kernel_args,
+                                      const std::vector<std::string> &func_names);
+  static std::string PackingFuncDeclare(const std::string &func_name, const std::vector<Variable> &kernel_args);
+  static void AppendFuncCall(std::stringstream &ss,
+                             std::vector<std::vector<std::string>>::const_iterator begin,
+                             std::vector<std::vector<std::string>>::const_iterator end);
+  static std::vector<Variable> PackingFuncArgs(const std::string &tiling_data_type,
+                                               const ::ascir::ScheduleResult &schedule_result,
+                                               bool use_list_tensor);
+  static void FakeTilingIds(std::stringstream &ss, uint32_t function_id_end);
+
+  std::map<std::string, size_t> input_name_to_index_;
+  std::map<std::string, size_t> output_name_to_index_;
+  bool use_list_tensor_ = false;
 };
 }
 
