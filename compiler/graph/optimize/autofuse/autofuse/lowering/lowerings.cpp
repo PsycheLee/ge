@@ -1090,6 +1090,7 @@ REGISTER_POINTWISE_LOWER(Greater, loop::Gt);
 REGISTER_POINTWISE_LOWER(Less, loop::Lt);
 REGISTER_POINTWISE_LOWER(IsNan, loop::IsNan);
 REGISTER_POINTWISE_LOWER(LessEqual, loop::Le);
+REGISTER_POINTWISE_LOWER(Ln, loop::Ln);
 REGISTER_POINTWISE_LOWER(LogicalAnd, loop::LogicalAnd);
 REGISTER_POINTWISE_LOWER(LogicalOr, loop::LogicalOr);
 REGISTER_POINTWISE_LOWER(LogicalNot, loop::LogicalNot);
@@ -1578,6 +1579,71 @@ REGISTER_LOWERING(LeakyReluGrad) {
   auto grad_neg = loop::Mul(loop::Mul(gradients, mask_neg_float), scalar_broslope);
   auto result = loop::Add(grad_pos, grad_neg);
   loop::Store(node->GetOutDataAnchor(0), result);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Log) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  float base = -1.0f;
+  float scale = 1.0f;
+  float shift = 0.0f;
+  const double epsilon = 1e-8;
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "base", base);
+  GE_ASSERT(base > 0 || std::abs(base - (-1.0)) < epsilon, "Log base should be greater than 0");
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "scale", scale);
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "shift", shift);
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+
+  std::ostringstream oss1;
+  oss1.precision(7);
+  oss1 << std::fixed << scale;
+  std::string scale_str = oss1.str();
+  std::ostringstream oss2;
+  oss2.precision(7);
+  oss2 << std::fixed << shift;
+  std::string shift_str = oss2.str();
+  auto scalar_scale = loop::Scalar(scale_str, dtype);
+  auto scalar_shift = loop::Scalar(shift_str, dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+
+  scalar_scale = loop::Broadcast(scalar_scale, status);
+  scalar_shift = loop::Broadcast(scalar_shift, status);
+  auto log = loop::Ln(loop::Add(loop::Mul(scalar_scale, x), scalar_shift));
+  if (std::abs(base - (-1.0)) > epsilon) {
+    std::ostringstream oss3;
+    oss3.precision(7);
+    oss3 << std::fixed << base;
+    std::string base_str = oss3.str();
+    auto scalar_base = loop::Broadcast(loop::Scalar(base_str, dtype), status);
+    log = loop::Div(log, loop::Ln(scalar_base));
+  }
+  loop::Store(node->GetOutDataAnchor(0), log);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Log1p) {
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  loop::LoopVar scalar_var = loop::Scalar("1", dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  auto one = loop::Broadcast(scalar_var, status);
+  auto x1p = loop::Add(x, one);
+  loop::Store(node->GetOutDataAnchor(0), loop::Ln(x1p));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

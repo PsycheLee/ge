@@ -1449,6 +1449,67 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
             "tmp13 = ops.Store(\"LeakyReluGrad_0:0\", tmp12)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, LogLowering) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log = es::Log(x, 2, 1, 0);
+
+    log.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto log = cg->FindNode("Log_0");
+  ASSERT_NE(log, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(log), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(log->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+  "tmp0 = ops.Load(\"x:0\")\n"
+  "tmp1 = ops.Scalar(\"DT_FLOAT(1.0000000)\")\n"
+  "tmp2 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
+  "tmp3 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+  "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
+  "tmp5 = ops.Mul(tmp3, tmp0)\n"
+  "tmp6 = ops.Add(tmp5, tmp4)\n"
+  "tmp7 = ops.Ln(tmp6)\n"
+  "tmp8 = ops.Scalar(\"DT_FLOAT(2.0000000)\")\n"
+  "tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
+  "tmp10 = ops.Ln(tmp9)\n"
+  "tmp11 = ops.Div(tmp7, tmp10)\n"
+  "tmp12 = ops.Store(\"Log_0:0\", tmp11)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, Log1pLowering) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log1p = es::Log1p(x);
+
+    log1p.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log1p, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto log1p = cg->FindNode("Log1p_0");
+  ASSERT_NE(log1p, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(log1p), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(log1p->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+            "tmp1 = ops.Load(\"x:0\")\n"
+            "tmp2 = ops.Broadcast(tmp0, \"[]->[d0, d1, d2]\")\n"
+            "tmp3 = ops.Add(tmp1, tmp2)\n"
+            "tmp4 = ops.Ln(tmp3)\n"
+            "tmp5 = ops.Store(\"Log1p_0:0\", tmp4)\n");
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \

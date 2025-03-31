@@ -411,6 +411,10 @@ class AscOverrides final : public OpOverrides {
     GE_WARN_ASSERT(false, "LibdeviceSqrt %s", CseKey<UnimplementOp>(x).c_str());
   }
 
+  CseVar Ln(const CseVar &x) override {
+    return AscOp<ascir_op::Ln>(x);
+  }
+
   CseVar Log(const CseVar &x) override {
     GE_WARN_ASSERT(false, "Log %s", CseKey<UnimplementOp>(x).c_str());
   }

@@ -2581,6 +2581,77 @@ tmp3 = ascir.Output(Output_0, [tmp2])
   }
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleLog) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log = es::Log(x, 2, 1, 0);
+
+    log.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Log_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Scalar(Scalar_1, [])
+tmp4 = ascir.Mul(Mul_0, [tmp2, tmp1])
+tmp5 = ascir.Add(Add_0, [tmp4, tmp3])
+tmp6 = ascir.Ln(Ln_0, [tmp5])
+tmp7 = ascir.Scalar(Scalar_2, [])
+tmp8 = ascir.Ln(Ln_1, [tmp7])
+tmp9 = ascir.Div(Div_0, [tmp6, tmp8])
+tmp10 = ascir.Store(Store_0, [tmp9])
+tmp10.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp11 = ascir.Output(Output_0, [tmp10])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleLog1p) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto log1p = es::Log1p(x);
+
+    log1p.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(log1p, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Log1p_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Scalar(Scalar_0, [])
+tmp1 = ascir.Data(Data_0, [])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Load(Load_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp3 = ascir.Add(Add_0, [tmp2, tmp0])
+tmp4 = ascir.Ln(Ln_0, [tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
@@ -2879,7 +2950,6 @@ TEST_F_NOTIMPLEMENT_INST1(Floor, Floor)
 TEST_F_NOTIMPLEMENT_INST1(Identity, Identity)
 TEST_F_NOTIMPLEMENT_INST1(IsInf, IsInf)
 TEST_F_NOTIMPLEMENT_INST1(Lgamma, Lgamma)
-TEST_F_NOTIMPLEMENT_INST1(Log1p, Log1p)
 TEST_F_NOTIMPLEMENT_INST1(Round, Round)
 TEST_F_NOTIMPLEMENT_INST1(Sin, Sin)
 TEST_F_NOTIMPLEMENT_INST1(Sinh, Sinh)

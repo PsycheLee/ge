@@ -74,6 +74,7 @@ class OpOverrides {
   virtual CseVar LibdeviceSigmoid(const CseVar &x) = 0;
   virtual CseVar LibdeviceSin(const CseVar &x) = 0;
   virtual CseVar LibdeviceSqrt(const CseVar &x) = 0;
+  virtual CseVar Ln(const CseVar &x) = 0;
   virtual CseVar Log(const CseVar &x) = 0;
   virtual CseVar Log10(const CseVar &x) = 0;
   virtual CseVar Log1p(const CseVar &x) = 0;
