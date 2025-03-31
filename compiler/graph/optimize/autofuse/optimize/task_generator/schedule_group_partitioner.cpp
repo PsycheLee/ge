@@ -127,7 +127,7 @@ Status ScheduleGroupGraphPartitioner::DoCopyAscNodeTensorAttr(const AscNodePtr &
     auto tensor_attr_group = op_desc->MutableOutputDesc(i)->GetOrCreateAttrsGroup<ge::AscTensorAttr>();
     GE_CHECK_NOTNULL(tensor_attr_group);
     const auto &output_attr = src_node->outputs[i].attr;
-    tensor_attr_group->dtype = output_attr.dtype;
+    tensor_attr_group->dtype = static_cast<ge::DataType>(output_attr.dtype);
     tensor_attr_group->axis = output_attr.axis;
     tensor_attr_group->repeats = output_attr.repeats;
     tensor_attr_group->strides = output_attr.strides;
