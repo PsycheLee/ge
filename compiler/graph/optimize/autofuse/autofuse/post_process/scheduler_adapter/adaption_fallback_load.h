@@ -60,9 +60,9 @@ inline Status ConnectBroadcastNodeToStore(const NodePtr &store_node, const NodeP
 }
 
 inline void UpdateStrides(const ge::Expression repeat_old, std::vector<ge::Expression> &current_broadcast_strides,
-                          int64_t axis_id) {
+                          int64_t axis_index) {
   // 更新高维 stride
-  for (int64_t j = axis_id - 1; j >= 0; j--) {
+  for (int64_t j = axis_index - 1; j >= 0; j--) {
     if (current_broadcast_strides[j] != kSymbolZero) {
       current_broadcast_strides[j] = current_broadcast_strides[j] / repeat_old;
     }
@@ -82,14 +82,19 @@ inline Status UpdateBroadcastNodeAttrs(const NodePtr &b_node, const std::vector<
   b_o_attr->repeats = current_broadcast_repeats;
   b_o_attr->strides = current_broadcast_strides;
 
-  GE_ASSERT_TRUE(static_cast<size_t>(axis_id) < current_broadcast_repeats.size());
-  GE_ASSERT_TRUE(static_cast<size_t>(axis_id) < current_broadcast_strides.size());
-  const auto repeat_old = current_broadcast_repeats[axis_id];
-  GE_ASSERT_TRUE(repeat_old != kSymbolZero);
-  current_broadcast_repeats[axis_id] = kSymbolOne;
-  current_broadcast_strides[axis_id] = kSymbolZero;
+  // Find the index in current_broadcast_axis that matches axis_id
+  auto axis_it = std::find(current_broadcast_axis.begin(), current_broadcast_axis.end(), axis_id);
+  GE_ASSERT_TRUE(axis_it != current_broadcast_axis.end());
+  size_t axis_index = std::distance(current_broadcast_axis.begin(), axis_it);
 
-  UpdateStrides(repeat_old, current_broadcast_strides, axis_id);
+  GE_ASSERT_TRUE(axis_index < current_broadcast_repeats.size());
+  GE_ASSERT_TRUE(axis_index < current_broadcast_strides.size());
+  const auto repeat_old = current_broadcast_repeats[axis_index];
+  GE_ASSERT_TRUE(repeat_old != kSymbolZero);
+  current_broadcast_repeats[axis_index] = kSymbolOne;
+  current_broadcast_strides[axis_index] = kSymbolZero;
+
+  UpdateStrides(repeat_old, current_broadcast_strides, axis_index);
 
   GELOGI("add node %s %s out tensor axis:%s repeats:%s stride:%s.", b_node->GetName().c_str(), b_node->GetType().c_str(),
          AutofuseUtils::VectorToStr(b_o_attr->axis).c_str(), AutofuseUtils::VectorToStr(b_o_attr->repeats).c_str(),
