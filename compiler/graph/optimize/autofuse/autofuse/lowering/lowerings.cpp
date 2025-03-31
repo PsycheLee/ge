@@ -933,7 +933,7 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
   const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
   ge::Tensor axes_tensor;
   if (op.GetInputConstData(input.c_str(), axes_tensor) != ge::SUCCESS) {
-    GELOGI("Force skip lowering node %s %s as failed to get axes", node->GetNamePtr(), node->GetTypePtr());
+    GELOGI("Force skip lowering node %s %s as dynamic axes", node->GetNamePtr(), node->GetTypePtr());
     return GRAPH_FAILED;
   }
 

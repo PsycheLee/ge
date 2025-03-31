@@ -271,6 +271,28 @@ TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReduction) {
   EXPECT_TRUE(kernel.IsRealized());
 }
 
+TEST_F(LoopGraphLoweringStrategyUT, RealizeAsReductionFailure) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto axis = es_graph_->CreateInput(1, "axes", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto reduce = es::ReduceSum(data0, axis, false);
+    reduce.SetSymbolShape({"s0", "s2"});
+    auto abs = es::Abs(reduce);
+    abs.SetSymbolShape({"s0", "s2"});
+    es_graph_->SetOutput(abs, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto reduce = cg->FindNode("ReduceSum_0");
+  ASSERT_NE(reduce, nullptr);
+  auto kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel.IsExternKernel());
+}
+
 TEST_F(LoopGraphLoweringStrategyUT, SkipReductionAsDisabled) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
