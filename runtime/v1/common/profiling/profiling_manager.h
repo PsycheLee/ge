@@ -19,13 +19,11 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/op_desc.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "framework/common/ge_types.h"
 #include "external/register/register_types.h"
 #include "runtime/stream.h"
 #include "toolchain/prof_api.h"
 #include "toolchain/prof_common.h"
 #include "common/profiling/profiling_properties.h"
-#include "framework/common/debug/ge_log.h"
 #include "framework/runtime/subscriber/global_profiler.h"
 #include "framework/runtime/model_v2_executor.h"
 

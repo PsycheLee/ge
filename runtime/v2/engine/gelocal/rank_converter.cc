@@ -21,6 +21,7 @@ LowerResult LoweringRankNode(const ge::NodePtr &node, const LowerInput &input) {
   auto output_shapes = bg::ValueHolder::CreateConst(&ss, sizeof(ss));
   auto compute_holder =
       bg::DevMemValueHolder::CreateSingleDataOutput("RankKernel", input.input_shapes, op_desc->GetStreamId());
+  LOWER_REQUIRE_NOTNULL(compute_holder);
   compute_holder->SetPlacement(kOnHost);
   LOWER_REQUIRE_VALID_HOLDER(compute_holder, "compute Rank kernel fail.");
 

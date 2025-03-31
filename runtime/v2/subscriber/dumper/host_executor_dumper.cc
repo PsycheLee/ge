@@ -73,30 +73,32 @@ void HostExecutorDumper::SetOpDescInfo(NodeDumpUnit &dump_unit, ge::OpDescPtr &o
   op_desc_info.op_name = dump_unit.node->GetName();
   op_desc_info.op_type = dump_unit.node->GetType();
   int64_t desc_size = 0;
-  for (size_t in_index = 0UL; in_index < dump_unit.input_shapes.size(); ++in_index) {
+  for (size_t in_index = 0UL; in_index < dump_unit.input_addrs.size(); ++in_index) {
     const auto &in_tensor_desc = op_desc->MutableInputDesc(in_index);
-    if (in_tensor_desc == nullptr) {
+    if ((in_tensor_desc == nullptr) || (input_addrs[in_index] == 0U)) {
       continue;
     }
     op_desc_info.input_data_type.emplace_back(in_tensor_desc->GetDataType());
     op_desc_info.input_format.emplace_back(in_tensor_desc->GetFormat());
-    GE_CHK_STATUS(ge::TensorUtils::GetTensorSizeInBytes(*in_tensor_desc, desc_size));
+    GE_CHK_STATUS(ge::TensorUtils::GetTensorSizeInBytes(*in_tensor_desc, desc_size), "op %s input %zu",
+                  dump_unit.node->GetName().c_str(), in_index);
     op_desc_info.input_size.emplace_back(desc_size);
     op_desc_info.input_shape.emplace_back(in_tensor_desc->GetShape().GetDims());
-    op_desc_info.input_addrs.emplace_back(reinterpret_cast<void*>(input_addrs[in_index]));
+    op_desc_info.input_addrs.emplace_back(reinterpret_cast<void *>(input_addrs[in_index]));
   }
 
-  for (size_t out_index = 0UL; out_index < dump_unit.output_shapes.size(); ++out_index) {
+  for (size_t out_index = 0UL; out_index < dump_unit.output_addrs.size(); ++out_index) {
     const auto &out_tensor_desc = op_desc->MutableOutputDesc(out_index);
-    if (out_tensor_desc == nullptr) {
+    if ((out_tensor_desc == nullptr) || (output_addrs[out_index] == 0U)) {
       continue;
     }
     op_desc_info.output_data_type.emplace_back(out_tensor_desc->GetDataType());
     op_desc_info.output_format.emplace_back(out_tensor_desc->GetFormat());
-    GE_CHK_STATUS(ge::TensorUtils::GetTensorSizeInBytes(*out_tensor_desc, desc_size));
+    GE_CHK_STATUS(ge::TensorUtils::GetTensorSizeInBytes(*out_tensor_desc, desc_size), "op %s output %zu",
+                  dump_unit.node->GetName().c_str(), out_index);
     op_desc_info.output_size.emplace_back(desc_size);
     op_desc_info.output_shape.emplace_back(out_tensor_desc->GetShape().GetDims());
-    op_desc_info.output_addrs.emplace_back(reinterpret_cast<void*>(output_addrs[out_index]));
+    op_desc_info.output_addrs.emplace_back(reinterpret_cast<void *>(output_addrs[out_index]));
   }
 
   const auto workspace_size = op_desc->GetWorkspaceBytes();

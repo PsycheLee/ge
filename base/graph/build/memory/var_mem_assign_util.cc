@@ -161,6 +161,7 @@ Status VarMemAssignUtil::SetOutVariableAttr(const ge::NodePtr &node, const ge::N
   GE_CHECK_NOTNULL(var_node->GetOpDesc());
   const GeTensorDesc var_tensor_desc = var_node->GetOpDesc()->GetOutputDesc(0U);
   rtMemType_t memory_type = RT_MEMORY_HBM;
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id));
   GE_CHK_STATUS_RET(
       VarManager::Instance(session_id)->GetVarAddr(var_node->GetName(), var_tensor_desc, dev_ptr, memory_type));
 
@@ -256,6 +257,7 @@ Status VarMemAssignUtil::DealBroadCastNode(const uint32_t graph_id, const ge::No
                          "[Check][Param] Broadcast op input size[%" PRIu64 "] is not equal output size[%" PRIu64 "]",
                          broad_cast_info.input_size, broad_cast_info.output_size);
 
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id));
   GE_CHK_STATUS_RET(VarManager::Instance(session_id)->SaveBroadCastInfo(graph_id, broad_cast_info));
   return SUCCESS;
 }
@@ -429,6 +431,7 @@ Status VarMemAssignUtil::AssignData2VarRef(const ge::NodePtr &has_ref_attr_node,
     return SUCCESS;
   }
   uint8_t *dev_ptr = nullptr;
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id));
   GE_CHK_STATUS_RET(VarManager::Instance(session_id)->GetVarAddr(src_var_name, src_tensor_desc, dev_ptr));
   GE_CHECK_NOTNULL(has_ref_attr_node->GetOpDesc());
   std::vector<int64_t> ref_attr_node_output_list = has_ref_attr_node->GetOpDesc()->GetOutputOffset();

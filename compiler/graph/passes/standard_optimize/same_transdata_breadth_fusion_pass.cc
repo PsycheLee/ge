@@ -271,6 +271,7 @@ graphStatus UpdateTransdataDtype(const Node *trans, const OutDataAnchorPtr &head
   const auto head_op_desc = head_out_anchor->GetOwnerNode()->GetOpDesc();
   const auto head_tensor_desc = head_op_desc->GetOutputDesc(head_out_anchor->GetIdx());
   auto trans_op_desc = trans->GetOpDesc();
+  GE_ASSERT_NOTNULL(trans_op_desc->MutableInputDesc(0));
   GE_ASSERT_NOTNULL(trans_op_desc->MutableOutputDesc(0));
   trans_op_desc->MutableInputDesc(0)->SetDataType(head_tensor_desc.GetDataType());
   trans_op_desc->MutableInputDesc(0)->SetOriginDataType(head_tensor_desc.GetOriginDataType());

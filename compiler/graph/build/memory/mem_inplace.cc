@@ -262,6 +262,7 @@ Status MergeSymbolTable(const std::map<InDataAnchorPtr, OutDataAnchorPtr> &in_an
       const auto &in_anchor = input_anchor_to_output_anchor.first;
       const auto &out_anchor = input_anchor_to_output_anchor.second;
       const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
+      GE_CHECK_NOTNULL(peer_out_anchor);
       const NodeIndexIO input_info(peer_out_anchor->GetOwnerNode(), peer_out_anchor->GetIdx(), kOut); // inplace节点的输入节点
       const NodeIndexIO output_info(out_anchor->GetOwnerNode(), out_anchor->GetIdx(), kOut);
       const auto input_symbol = mem_assist_info.anchor_to_symbol[input_info.ToString()];

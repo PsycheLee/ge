@@ -206,7 +206,7 @@ Status FlowMsgBase::MbufAlloc(size_t size) {
   return SUCCESS;
 }
 
-Status FlowMsgBase::MbufGetBuffer(void *&buffer) {
+Status FlowMsgBase::MbufGetBuffer(void *&buffer) const {
   GE_CHK_RT_RET(rtMbufGetBuffAddr(alloced_mbuf_, &buffer));
   return SUCCESS;
 }

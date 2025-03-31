@@ -224,7 +224,8 @@ class ModelArgsManager {
     stub_func_ = stub_func;
   }
 
-  Status CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len, uint32_t &block_dim, UpdateModelParamTilingData &tiling);
+  Status CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len,
+    uint32_t &block_dim, UpdateModelParamTilingData &tiling) const;
   void InitDfx(bool enable_flag, std::string graph_name, uint32_t graph_id, uint32_t model_id, bool refreshable,
                bool known, bool get_model_args_device_table_flag) {
     dfx_info_.enable_flag = enable_flag;

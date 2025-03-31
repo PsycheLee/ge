@@ -78,6 +78,7 @@ LowerResult LoweringGatherShapesNode(const ge::NodePtr &node, const LowerInput &
 
   auto out_tensor_data =
       bg::DevMemValueHolder::CreateSingleDataOutput("GatherShapesKernel", input.input_shapes, op_desc->GetStreamId());
+  LOWER_REQUIRE_NOTNULL(out_tensor_data);
   out_tensor_data->SetPlacement(kOnHost);
 
   return {HyperStatus::Success(), {}, {output_shape}, {out_tensor_data}};
