@@ -24,6 +24,7 @@
 #include "error_code.h"
 
 namespace att {
+constexpr char kArgsNameTmpBuffer[] = "tmpBuffer";
 class ArgListManager {
 public:
   static ArgListManager& GetInstance()

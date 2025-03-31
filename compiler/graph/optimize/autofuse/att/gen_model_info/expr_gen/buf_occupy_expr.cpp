@@ -107,7 +107,7 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
       GELOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
     }
   }
-  auto init_buffer_expr = CreateExpr(kKernelInitBufferSize + kDefaultUBAlignSize);
+  auto init_buffer_expr = ArgListManager::GetInstance().GetArgExpr(kArgsNameTmpBuffer) + CreateExpr(kDefaultUBAlignSize);
   container_exprs[kKernelInitBuffer] = init_buffer_expr;
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, init_buffer_expr);
   GELOGD("Add init buffer 8KB+32B(default ub aligned size) occupy for UB");

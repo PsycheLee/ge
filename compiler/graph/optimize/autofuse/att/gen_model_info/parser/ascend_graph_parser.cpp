@@ -129,6 +129,27 @@ Status AscendGraphParser::CheckAxisIdValid(std::vector<int64_t> &axis_ids) {
   return SUCCESS;
 }
 
+void AscendGraphParser::SaveTmpBufferInfos(std::map<int64_t, Expr>& max_tmp_buffers_map, std::vector<ge::TmpBuffer>& tmp_buffers) {
+  std::map<int64_t, Expr> node_tmp_buffers_map;
+  for (const auto &buffer : tmp_buffers) {
+    const auto &iter = node_tmp_buffers_map.find(buffer.buf_desc.life_time_axis_id);
+    if (iter == node_tmp_buffers_map.cend()) {
+      node_tmp_buffers_map[buffer.buf_desc.life_time_axis_id] = buffer.buf_desc.size;
+    } else {
+      iter->second = iter->second + buffer.buf_desc.size;
+    }
+  }
+  for (const auto &pair : node_tmp_buffers_map) {
+    const Expr &buffer = pair.second;
+    const auto &iter = max_tmp_buffers_map.find(pair.first);
+    if (iter == max_tmp_buffers_map.cend()) {
+      max_tmp_buffers_map[pair.first] = buffer;
+    } else {
+      max_tmp_buffers_map[pair.first] = ge::sym::Max(max_tmp_buffers_map[pair.first], buffer);
+    }
+  }
+}
+
 Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
   for (auto &ax : graph.GetAllAxis()) {
     GE_ASSERT_NOTNULL(ax, "Get sub axes failed.");
@@ -137,6 +158,7 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
 
   uint32_t topo_idx = 0U;
   // 获取node调度信息
+  std::map<int64_t, Expr> max_tmp_buffers_map;
   for (const auto &node : graph.GetAllNodes()) {
     GE_ASSERT_NOTNULL(node, "Get graph node failed.");
     std::vector<ge::AxisPtr> axes;   // 记录调度轴
@@ -160,7 +182,13 @@ Status AscendGraphParser::ParserSchedInfo(const ge::AscGraph &graph) {
     ScheduleAttr sched_info = {axes, block_dim, topo_idx, node->attr.sched.loop_axis};
     graph_sched_info_.emplace(node, std::move(sched_info));
     topo_idx++;
+    SaveTmpBufferInfos(max_tmp_buffers_map, node->attr.tmp_buffers);
   }
+  Expr tmp_buffer_size = CreateExpr(0.0f);
+  for (const auto &pair : max_tmp_buffers_map) {
+    tmp_buffer_size = tmp_buffer_size + pair.second;
+  }
+  tuning_space_->tmp_buffer = tmp_buffer_size;
   return SUCCESS;
 }
 

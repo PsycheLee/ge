@@ -271,6 +271,7 @@ struct TuningSpace {
   std::vector<std::vector<SubAxis *>> block_dims; // block outer轴大小
   std::map<const SubAxis *, std::set<HardwareDef>> related_scopes; // 向量轴涉及多少mem 类型
   GraphInputInfo graph_input_infos; // graph输入信息
+  Expr tmp_buffer; // 临时空间
 };
 using TuningSpacePtr = std::shared_ptr<TuningSpace>;
 } // namespace att

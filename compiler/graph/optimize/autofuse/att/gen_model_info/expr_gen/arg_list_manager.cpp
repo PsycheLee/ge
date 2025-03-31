@@ -27,6 +27,8 @@ Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
     GE_ASSERT_SUCCESS(AddArgExpr(sub_axis->name, sub_axis->repeat), "Add axis[%s] expr failed.",
                       sub_axis->name.c_str());
   }
+  // 添加临时空间表达式
+  SetArgExpr(kArgsNameTmpBuffer, tuning_space->tmp_buffer);
   // 添加queue、buf buffer num表达式
   for (const auto &container : tuning_space->containers) {
     if (container->GetBufferNum() == kContainerSizeSearch) {

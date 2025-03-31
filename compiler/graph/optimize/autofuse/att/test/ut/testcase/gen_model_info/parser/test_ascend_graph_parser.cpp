@@ -125,6 +125,34 @@ TEST_F(TestAscendGraphParser, BasicSubAxisParsing)
   EXPECT_EQ(sub_axis_ptr->align, 1);
 }
 
+TEST_F(TestAscendGraphParser, TmpBuffer)
+{
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+  std::map<int64_t, Expr> max_tmp_buffers_map;
+  std::vector<ge::TmpBuffer> tmp_buffers;
+  tmp_buffers = {
+      {{CreateExpr(100), 1}},
+      {{CreateExpr(200), 2}},
+      {{CreateExpr(50), 1}},
+      {{CreateExpr(300), 2}}
+  };
+  parser.SaveTmpBufferInfos(max_tmp_buffers_map, tmp_buffers);
+  tmp_buffers = {
+      {{CreateExpr(220), 1}},
+      {{CreateExpr(200), 2}},
+      {{CreateExpr(50), 1}},
+      {{CreateExpr(300), 2}}
+  };
+  parser.SaveTmpBufferInfos(max_tmp_buffers_map, tmp_buffers);
+  Expr sum = CreateExpr(0.0f);
+  for (const auto& pair : max_tmp_buffers_map) {
+    sum = sum + pair.second;
+  }
+  EXPECT_EQ(Str(sum), "770");
+}
+
 TEST_F(TestAscendGraphParser, BasicPrioritySetting)
 {
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
