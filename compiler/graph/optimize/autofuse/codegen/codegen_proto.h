@@ -27,8 +27,8 @@ class OpProto {
   static OpProto FromGraph(const ascir::HintGraph& graph);
 };
 
-void to_json(nlohmann::json& j, const OpParamDesc& p);
-void to_json(nlohmann::json& j, const OpProto& p);
+void to_json(nlohmann::json& j, const OpParamDesc& param);
+void to_json(nlohmann::json& j, const OpProto& param);
 };
 
 #endif

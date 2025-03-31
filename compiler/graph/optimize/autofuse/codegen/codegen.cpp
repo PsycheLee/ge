@@ -93,7 +93,12 @@ std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const s
   // 当前只获取kernel，后续计划json也会打包起来
   (void)json_path;
   std::stringstream ss;
-  std::ifstream kernel_file(kernel_path, std::ios::binary | std::ios::ate);
+  std::string real_kernel_path;
+  if (!ascgen_utils::GetRealPath(kernel_path, real_kernel_path)) {
+    GELOGE(ge::FAILED, "kernel_path::%s realpath failed", kernel_path.c_str());
+    return "";
+  }
+  std::ifstream kernel_file(real_kernel_path, std::ios::binary | std::ios::ate);
   if (!kernel_file.is_open()) {
     GELOGE(ge::FAILED, "kernel_path::%s open failed", kernel_path.c_str());
     return "";

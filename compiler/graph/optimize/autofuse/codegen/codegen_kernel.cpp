@@ -1795,7 +1795,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   }
   ge::Expression src0(One), src1(Zero), src2(Zero);
   ge::Expression dst0(One), dst1(Zero), dst2(Zero);
-  if (in.vectorized_axis.size() == 2) {
+  constexpr size_t two_dims = 2UL;
+  if (in.vectorized_axis.size() == two_dims) {
     src0 = in.axis_size[in.vectorized_axis_pos[0]];
     src1 = in.axis_size[in.vectorized_axis_pos[1]];
 
@@ -2031,11 +2032,13 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
     }
 
     std::string tmp;
-    if (brd_axis.size() == 1) {
+    constexpr size_t one_dim = 1;
+    constexpr size_t two_dims = 2;
+    if (brd_axis.size() == one_dim) {
       GE_CHK_STATUS_RET(BroadcastOneAxis(tpipe, current_axis, x, y, brd_axis, tmp),
         "Codegen broadcast one axis failed");
       ss << tmp;
-    } else if (brd_axis.size() == 2) {
+    } else if (brd_axis.size() == two_dims) {
       GE_CHK_STATUS_RET(BroadcastTwoAxis(tpipe, current_axis, x, y, brd_axis, tmp),
         "Codegen broadcast two axis failed");
       ss << tmp;

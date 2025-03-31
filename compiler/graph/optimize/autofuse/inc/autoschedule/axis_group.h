@@ -18,6 +18,7 @@
 #define __INC_AUTOSCHEDULE_AXIS_GROUP_H__
 
 #include <vector>
+#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir_def.h"
 
 namespace optimize::autoschedule {

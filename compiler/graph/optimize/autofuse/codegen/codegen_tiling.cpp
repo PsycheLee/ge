@@ -1,7 +1,7 @@
 #include "codegen_tiling.h"
 
-#include "dlfcn.h"
 #include <sstream>
+#include "dlfcn.h"
 #include "common_utils.h"
 #include "ascir_ops.h"
 #include "gen_tiling_impl.h"
@@ -23,7 +23,12 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   }
 
   this->codegen_func_ = nullptr;
-  auto handle = dlopen(lib_path.c_str(), RTLD_LAZY);
+  std::string real_lib_path;
+  if (GetRealPath(lib_path, real_lib_path) != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "lib_path::%s realpath failed", lib_path.c_str());
+    return;
+  }
+  auto handle = dlopen(real_lib_path.c_str(), RTLD_LAZY);
   if (!handle) {
       GELOGE(ge::FAILED, "TilingLib lib dlopen fail lib_path:%s", lib_path.c_str());
       return;
@@ -123,7 +128,7 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std:
   // Use first input shape pass all size variable value
   ss << "  tiling->set_block_dim(48);" << std::endl; // Only consider 48 for now
   ss << tiling_set_shape_dim.str();
-  ss << "  tiling->set_ub_size(184*1024);" << std::endl; // TODO: SE确认传递硬件字段
+  ss << "  tiling->set_ub_size(184*1024);" << std::endl;
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  *workspaceSize = 32 * 1024;" << std::endl;
@@ -228,6 +233,7 @@ std::string TilingLib::ExternFunctionDeclare(const ascir::HintGraph &graph) cons
 
 
 std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
+  (void)graph;
   std::stringstream ss;
 
   ss << "namespace ge {" << std::endl;

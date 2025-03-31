@@ -18,11 +18,13 @@
 #define __COMMON_UTILS_H__
 
 #include <string>
+#include "external/ge_common/ge_api_types.h"
 
 namespace ascgen_utils {
   std::string CamelToLowerSneak(const std::string& str);
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
   std::string GenValidName(const std::string& t_name);
+  bool GetRealPath(const std::string& file_path, std::string& real_file_path);
 };
 
 #endif

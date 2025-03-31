@@ -35,6 +35,7 @@
 #include <sstream>
 #include <vector>
 #include <regex>
+#include <climits>
 
 namespace ascgen_utils {
 std::string CamelToLowerSneak(const std::string& camel_str) {
@@ -69,5 +70,15 @@ std::string GenValidName(const std::string& t_name) {
     tensor_val_name = "t_" + tensor_val_name;
   }
   return tensor_val_name;
+}
+
+bool GetRealPath(const std::string& file_path, std::string& real_file_path)
+{
+  char buf[PATH_MAX] = " ";
+  if (realpath(file_path.c_str(), buf) == nullptr) {
+    return false;
+  }
+  real_file_path = buf;
+  return true;
 }
 }
