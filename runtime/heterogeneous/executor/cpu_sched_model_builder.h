@@ -83,7 +83,7 @@ class CpuSchedModelBuilder {
 
   bool has_align_attr_ = false;
   uint32_t align_interval_ = 0;
-  bool is_host_;
+  bool is_host_ = false;
   std::vector<uint32_t> align_offsets_;
   std::vector<std::pair<QueueAttrs, uintptr_t>> input_local_queue_infos_; // executor and queue both in host or device
   std::vector<std::pair<QueueAttrs, uintptr_t>> output_local_queue_infos_; // executor and queue both in host or device

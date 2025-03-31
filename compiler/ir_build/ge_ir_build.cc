@@ -1405,6 +1405,7 @@ graphStatus CheckVarDesc(const vector<ge::GraphWithOptions> &graph_with_options,
       if (it == var_desc_map.end()) {
         var_desc_map[var_name] = out_tensor_desc;
       } else {
+        GE_CHECK_NOTNULL(VarManager::Instance(session_id));
         auto trans_road = VarManager::Instance(session_id)->GetTransRoad(node->GetName());
         bool same_format = (trans_road == nullptr) ? true :
                            (out_tensor_desc.GetFormat() == it->second.GetFormat());
