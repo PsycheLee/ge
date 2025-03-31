@@ -16,6 +16,7 @@ testcase/dtree/*.cpp
 testcase/att_st_test/att_test.cpp
 testcase/test_expr/*.cpp
 testcase/dtree/*.cpp
+testcase/solver_pass_gen/axes_reorder_solver_gen/*.cpp
 testcase/solver_pass_gen/general_solver_gen/*.cpp
 testcase/solver_pass_gen/l2_solver_gen/*.cpp
 testcase/solver_pass_gen/l0_solver_gen/*.cpp

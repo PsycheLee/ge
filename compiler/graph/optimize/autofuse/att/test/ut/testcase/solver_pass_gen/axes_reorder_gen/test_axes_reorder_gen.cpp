@@ -163,3 +163,35 @@ TEST_F(TestAxesReorderSolverGen, GenUpperBoundInfo_ConstExpr) {
     solver.from_axes_map_[var] = {CreateExpr(5)}; // Constant expression
     EXPECT_EQ(solver.GenUpperBoundInfo(var), "");
 }
+
+TEST_F(TestAxesReorderSolverGen, InitiateArgs_MixedValidInvalidArgs) {
+    // Setup test data with mixed valid and invalid args
+    AxesReorderSolverGen solver_("case_test", "TilingData");
+    Expr valid = CreateExpr("valid");
+    Expr invalid = CreateExpr("invalid");
+    solver_.input_args_ = {valid, invalid};
+    solver_.input_align_ = {{valid, 4}, {invalid, 1}}; // One needs alignment
+    solver_.mc_args_ = {};
+    solver_.local_buffer_tiling_vars_ = {};
+
+    // Expected output
+    std::string expected = 
+        "    Variable valid;\n"
+        "    valid.value = (tiling_data.get_valid() + 4 - 1) / 4 * 4;\n"
+        "    Variable invalid;\n"
+        "    invalid.value = tiling_data.get_invalid();\n";
+
+    std::string result = solver_.InitiateArgs();
+    EXPECT_EQ(result, expected);
+}
+
+TEST_F(TestAxesReorderSolverGen, NeitherInPriorityMap) {
+    // Neither expression in priority map
+    // Should use string comparison
+    Expr expr1 = CreateExpr("var1");
+    Expr expr2 = CreateExpr("var2");
+    Expr expr3 = CreateExpr("var3");
+    Expr expr4 = CreateExpr("var4");
+    AxesReorderSolverGen solver("case_test", "TilingData");
+    solver.VarCmp(expr1, expr2);
+}

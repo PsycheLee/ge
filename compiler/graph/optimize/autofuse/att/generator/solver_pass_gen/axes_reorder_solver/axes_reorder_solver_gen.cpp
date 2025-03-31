@@ -185,7 +185,7 @@ bool AxesReorderSolverGen::VarCmp(Expr &a, Expr &b) {
   if (priority_map_.find(a)!= priority_map_.end() && priority_map_.find(b)!= priority_map_.end()) {
     return priority_map_[a] < priority_map_[b];
   }
-  return GetSymbolName(a) < GetSymbolName(b);
+  return a.Str().get() < b.Str().get();
 }
 
 std::vector<uint32_t> AxesReorderSolverGen::GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) {
@@ -290,12 +290,13 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
 std::string AxesReorderSolverGen::InitiateArgs() {
   std::string strs = "";
   for (const auto &arg : input_args_) {
-    strs += "    Variable " + GetSymbolName(arg) + ";\n";
+    std::string arg_string = arg.Str().get();
+    strs += "    Variable " + arg_string + ";\n";
     if (IsValid(arg) && input_align_[arg] != 1) {
       std::string input_align = std::to_string(input_align_[arg]);
-      strs += "    " + GetSymbolName(arg) + ".value = (tiling_data.get_" + GetSymbolName(arg) + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
+      strs += "    " + arg_string + ".value = (tiling_data.get_" + arg_string + "() + " + input_align + " - 1) / " + input_align + " * " + input_align + ";\n";
     } else {
-      strs += "    " + GetSymbolName(arg) + ".value = tiling_data.get_" + GetSymbolName(arg) + "();\n";
+      strs += "    " + arg_string + ".value = tiling_data.get_" + arg_string + "();\n";
     }
   }
   for (const auto &mc_arg : mc_args_) {
