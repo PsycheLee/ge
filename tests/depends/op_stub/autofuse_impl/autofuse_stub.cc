@@ -8,12 +8,13 @@
  * ===================================================================================================================*/
 
 #include "autofuse_stub.h"
+#include "platform/platform_infos_def.h"
 #include "exe_graph/runtime/tiling_context.h"
-#include "exe_graph/runtime/kernel_context.h"
 #include "exe_graph/runtime/infer_shape_context.h"
 
 using namespace gert;
 using namespace ge;
+
 class TilingSymbolEvalContext : public TilingContext {
  public:
   int64_t GetDimValueFromGraphInputData(const int64_t index, const int64_t dim_index) {
@@ -45,7 +46,11 @@ uint32_t TilingFunc(TilingSymbolEvalContext *context) {
   (*tiling_data_ptr)->Append(data2);
   int64_t data3 = 3L;
   (*tiling_data_ptr)->Append(data3);
-  context->SetBlockDim(48);
+  auto input_num = kernel_context->GetInputNum();
+  auto *platform = kernel_context->GetInputValue<fe::PlatFormInfos *>(input_num - 1);
+  auto block_dim = platform->GetCoreNum();
+
+  context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = 32;
   return 0;
 }

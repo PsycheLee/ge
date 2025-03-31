@@ -26,6 +26,7 @@
 #include "exe_graph/lowering/kernel_run_context_builder.h"
 #include "op_stub/autofuse_impl/autofuse_stub.h"
 #include "faker/kernel_run_context_facker.h"
+#include "platform/platform_infos_def.h"
 
 
 extern std::string g_qos_manager_stub_mock;
@@ -148,7 +149,7 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
 
 
 TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
-// dlopenso
+  // dlopenso
   auto graph = BuildAutofuseGraph();
   auto op_desc = graph->FindNode("fused_graph")->GetOpDesc();
   auto autofuse_so_path = GetAutofuseSoPath();
@@ -207,11 +208,13 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   args->GetTilingData().SetDataSize(100);
   args->UpdateBaseArgsSize();
 
+  fe::PlatFormInfos platform_infos;
   std::vector<void *> autofuse_tiling_inputs;
   autofuse_tiling_inputs.push_back(&shape0);
   autofuse_tiling_inputs.push_back(&shape1);
   autofuse_tiling_inputs.push_back(func_tilingfunc);
   autofuse_tiling_inputs.push_back(args);
+  autofuse_tiling_inputs.push_back(&platform_infos);
   const auto workspace_size_t = gert::ContinuousVector::Create<size_t>(16);
   auto autofuse_tiling_context_holder = gert::KernelRunContextBuilder()
       .Inputs(autofuse_tiling_inputs)
@@ -227,7 +230,7 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   ASSERT_EQ(workspace_size, 32);
   auto block_dim =
       *(autofuse_tiling_context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputBlockDim)));
-  ASSERT_EQ(block_dim, 48);
+  ASSERT_EQ(block_dim, 8);
   auto tiling_data_av =
       autofuse_tiling_context->GetOutput(static_cast<size_t>(TilingContext::kOutputTilingData))->GetValue<void *>();
   ASSERT_NE(tiling_data_av, nullptr);
