@@ -331,6 +331,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRelu) {
   TestForElementWise("relu1", "Relu");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForHcomAllReduce) {
+  TestForElementWise("hcomAllReduce", "HcomAllReduce");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSigmoidGrad) {
+  TestForElementWise("sigmoidGrad", "SigmoidGrad");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIsNan) {
   TestForElementWise("isnan", "IsNan");
 }
@@ -424,6 +432,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMul) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAdd) {
   TestForBroadCast("add", "Add");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddV2) {
+  TestForBroadCast("addV2", "AddV2");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSub) {
