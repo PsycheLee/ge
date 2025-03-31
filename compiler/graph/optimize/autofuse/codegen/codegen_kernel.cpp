@@ -2960,6 +2960,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     output_index_to_name[i] = output->GetName();
     GELOGD("output_index = %zu, output_name = %s", i, normalized_name.c_str());
   }
+  std::set<int64_t> output_indices;
   for (const auto &node : graph.GetAllNodes()) {
     if (IsOps<Data>(node)) {
       int64_t index;
@@ -2983,8 +2984,10 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
       const auto &output_name = output_index_to_name[index];
       GE_ASSERT_TRUE(!output_name.empty(), "Failed to get arg name, output_node = %s, index = %ld",
                      node->GetNamePtr(), index);
-      kernel.outputs.emplace_back(GM_ADDR(GenValidName(output_name)));
-      kernel.output_tensors.emplace_back(node->inputs[0].attr.mem.tensor_id);
+      if (output_indices.emplace(index).second) {
+        kernel.outputs.emplace_back(GM_ADDR(GenValidName(output_name)));
+        kernel.output_tensors.emplace_back(node->inputs[0].attr.mem.tensor_id);
+      }
       continue;
     }
   }
@@ -3062,6 +3065,11 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
           "Codegen add tensor failed");
       } else if (IsWorkspaceTensor(*output)) {
         continue;  // has same id with workspace, add tensor by store node(workspace`s in node)
+      } else if (IsOps<Store>(node)) {
+        // 存在多个Store节点写同一个Output的不同offset场景
+        if (kernel.tpipe.tensors.find(output->attr.mem.tensor_id) == kernel.tpipe.tensors.cend()) {
+          GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
+        }
       } else {
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
 	  }
