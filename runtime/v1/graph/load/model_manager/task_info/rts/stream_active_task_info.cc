@@ -69,7 +69,9 @@ Status StreamActiveTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
 
 Status StreamActiveTaskInfo::Distribute() {
   GELOGI("StreamActiveTaskInfo Distribute Start.");
-  SetTaskTag(davinci_model_->GetOpByIndex(op_index_)->GetName().c_str());
+  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
+  GE_CHECK_NOTNULL(op_desc);
+  SetTaskTag(op_desc->GetName().c_str());
   const rtError_t rt_ret = rtStreamActive(active_stream_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtStreamActive failed, ret:%d", rt_ret);

@@ -16,7 +16,7 @@ using GetOpDescFunc = std::function<ge::Status(uint32_t, std::shared_ptr<ge::OpD
 class DsaTaskBuilder {
  public:
   static Status BuildDsaTask(const GetOpDescFunc &get_op_desc_func, const SingleOpModelParam &param,
-                             const domi::TaskDef &task_def, OpTask *&op_task, StreamResource &resource);
+                             const domi::TaskDef &task_def, OpTask *&op_task, const StreamResource &resource);
 };
 }  // namespace ge
 

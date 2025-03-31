@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "framework/common/ge_types.h"
 #include "graph/load/model_manager/heterogeneous_model_io_helper.h"
 #include "exec_runtime/execution_runtime.h"
 #include "common/utils/executor_utils.h"

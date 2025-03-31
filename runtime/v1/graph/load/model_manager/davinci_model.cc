@@ -572,6 +572,7 @@ Status DavinciModel::InitFeatureMapAndP2PMem(const uintptr_t mem_ptr, const size
 }
 
 Status DavinciModel::InitVariableMem() {
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
   if (VarManager::Instance(session_id_)->IsVarMemAutoMalloc()) {
     GELOGI("[Init][Var] Variable max size do not set, no need to malloc max size mem.");
     runtime_param_.var_base = 0U;
@@ -1307,7 +1308,7 @@ Status DavinciModel::PreProcessFileConstants(const ComputeGraphPtr &compute_grap
     GE_CHK_STATUS_RET(FileConstantUtils::SetExternalPath(compute_graph, file_constant_weight_dir_),
                       "Failed to set external path:%s.", file_constant_weight_dir_.c_str());
   }
-
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
   const auto &nodes = compute_graph->GetAllNodes();
   for (size_t i = 0UL; i < nodes.size(); ++i) {
     const auto &op_desc = nodes.at(i)->GetOpDesc();
@@ -6222,7 +6223,7 @@ Status DavinciModel::Mapping2BundleZeroCopy(const OpDescPtr &op_desc,
                                             const std::map<uintptr_t, std::set<size_t>> &args_offset,
                                             const std::vector<bool> &tiling_list, const size_t args_size,
                                             const void *const args_host_copy, void *&args_device_addr,
-                                            bool &own_memory, const bool is_all_kernel) {
+                                            const bool &own_memory, const bool is_all_kernel) {
   (void)op_desc;
   (void)args_size;
   (void)args_host_copy;
@@ -6270,6 +6271,7 @@ Status DavinciModel::InitConstant(const OpDescPtr &op_desc) {
          runtime_param_.graph_id, op_desc->GetName().c_str(), 0, v_output_addr[0U], v_output_size[0U],
          tensor->GetData().size());
   const auto &var_manager = VarManager::Instance(session_id_);
+  GE_CHECK_NOTNULL(var_manager);
   if (!var_manager->CheckAndSetVarLoaded(op_desc, device_id_)) {
     GELOGD("Copy weight to device, node:%s, weight size:%zu", op_desc->GetName().c_str(), tensor->GetData().size());
     GE_CHK_RT_RET(rtMemcpy(v_output_addr[0U], static_cast<uint64_t>(v_output_size[0U]), tensor->GetData().data(),
@@ -6287,6 +6289,7 @@ Status DavinciModel::InitFileConstant(const NodePtr &node) {
   const auto &op_desc = node->GetOpDesc();
   const auto &tensor_desc = op_desc->GetOutputDescPtr(0U);
   GE_CHECK_NOTNULL(tensor_desc);
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
   if (VarManager::Instance(session_id_)->IsVarReady(node->GetName(), *tensor_desc, device_id_)) {
     GELOGI("file constant op:%s is ready", node->GetName().c_str());
     return SUCCESS;
@@ -7852,7 +7855,7 @@ Status DavinciModel::LoadCustPlatformInfos(void *&cust_platform_infos_addr) {
   return SUCCESS;
 }
 
-Status DavinciModel::LaunchCustPlatformInfos() {
+Status DavinciModel::LaunchCustPlatformInfos() const {
   GELOGD("Start to load custom platform infos.");
   if (cust_platform_infos_addr_ == nullptr) {
     GELOGD("custom platform infos is not loaded.");
@@ -7876,7 +7879,7 @@ Status DavinciModel::LaunchCustPlatformInfos() {
   load_args.args_size = static_cast<uint64_t>(sizeof(PlatformInfosLaunchArgs));
 
   rtArgsEx_t args_info = {};
-  args_info.args = const_cast<void *>(static_cast<void *>(&load_args));
+  args_info.args = static_cast<void *>(&load_args);
   args_info.argsSize = static_cast<uint32_t>(sizeof(LoadCustPlatformInfosArgs));
   args_info.isNoNeedH2DCopy = 0U;
   GE_CHK_RT_RET(rtCpuKernelLaunchWithFlag(so_name.c_str(), kAicpuCustLoadPlatformInfo.c_str(), 1U, &args_info, nullptr,

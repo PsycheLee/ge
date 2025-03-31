@@ -15,7 +15,6 @@
 #include "common/thread_pool.h"
 #include "external/ge/ge_data_flow_api.h"
 #include "exec_runtime/deploy/exchange_service.h"
-#include "framework/common/ge_types.h"
 #include "graph/ge_tensor.h"
 #include "exec_runtime/deploy/model_deployer.h"
 #include "flow_msg.h"
