@@ -235,5 +235,29 @@ graphStatus StoreConcatOp::RealizeImpl() {
   GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
 }
+
+graphStatus StoreStridedSliceOp::RealizeImpl() {
+  LoopCtx loop_ctx(dims_);
+  Ops()->SetLoopAxis(loop_ctx.loop_axis);
+  const auto &loop_axis = loop_ctx.loop_axis;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_axis.axis, this, loop_ctx));
+  auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
+    const auto result = op->Compute(loop_ctx);
+    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
+    loop_ctx.Set(op, result);
+    return GRAPH_SUCCESS;
+  });
+  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
+  std::string buffer = BufferName(dst_);
+  Ops()->SetBufferSrc(buffer, dst_);
+  auto strides = ContiguousStrides(loop_axis.repeats);
+  for (size_t i = 0; i < strides.size(); i++) {
+    strides[i] = strides[i] * strides_[i];
+  }
+  const TensorLoopDesc loop_desc(loop_axis.repeats, strides);
+  auto var = Ops()->Store(buffer, loop_ctx.Get(this), loop_desc, Symbol(0));
+  GE_WARN_ASSERT(var.IsValid());
+  return GRAPH_SUCCESS;
+}
 }  // namespace loop
 }  // namespace ge

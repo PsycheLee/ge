@@ -578,6 +578,57 @@ class UnsqueezeOp : public LoopOp {
  private:
   int64_t added_dim_;
 };
+
+class StoreStridedSliceOp : public LoopOp {
+public:
+  explicit StoreStridedSliceOp(const ge::OutDataAnchorPtr &dst, LoopOpPtr src, std::vector<Expression> starts,
+                               std::vector<Expression> strides, std::vector<Expression> dims)
+      : LoopOp(std::move(src)),
+        starts_(std::move(starts)),
+        strides_(std::move(strides)),
+        dims_(std::move(dims)),
+        dst_(dst.get()) {}
+
+  [[nodiscard]] graphStatus ReIndex(const Index &index, Index &reindex) const override {
+    reindex.clear();
+    reindex.reserve(index.size());
+    for (size_t i = 0U; i < index.size(); i++) {
+      reindex.push_back(index[i] + starts_[i]);
+    }
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override {
+    return ctx.Get(inputs_[0]);
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.StridedSlice";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(" << var_names[0] << ")";
+    return ss.str();
+  }
+
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
+    return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
+  }
+
+  graphStatus RealizeImpl() override;
+
+private:
+  [[nodiscard]] std::string Buffer() const {
+    return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
+  }
+
+  std::vector<Expression> starts_;
+  std::vector<Expression> strides_;
+  std::vector<Expression> dims_;
+  const ge::OutDataAnchor *dst_;
+};
 }  // namespace loop
 }  // namespace ge
 

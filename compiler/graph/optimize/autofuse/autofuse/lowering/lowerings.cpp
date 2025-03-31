@@ -564,6 +564,54 @@ graphStatus LowerTile(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &input = "") {
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor val_tensor;
+  if (op.GetInputConstData(input.c_str(), val_tensor) != ge::SUCCESS) {
+    GELOGI("Force skip lowering node %s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+    return GRAPH_FAILED;
+  }
+  const auto dims = val_tensor.GetTensorDesc().GetShape().GetDims();
+  GE_WARN_ASSERT(dims.size() <= 1, "Input tensor must be a scalar or vector");
+  const auto num_dim = dims.empty() ? 1 : dims[0];
+  GE_WARN_ASSERT(num_dim >= 0, "Input tensor must be positive");
+  GE_WARN_ASSERT(val_tensor.GetData() != nullptr);
+  const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
+  for (int64_t idx = 0; idx < num_dim; ++idx) {
+    if (dtype == ge::DT_INT32) {
+      int32_t tensor_val = *reinterpret_cast<const int32_t *>(val_tensor.GetData() + idx * sizeof(int32_t));
+      value_vec.emplace_back(tensor_val);
+    } else if (dtype == ge::DT_INT64) {
+      int64_t tensor_val = *reinterpret_cast<const int64_t *>(val_tensor.GetData() + idx * sizeof(int64_t));
+      value_vec.emplace_back(tensor_val);
+    } else {
+      GE_WARN_ASSERT(false, "Input tensor must be int32 or int64");
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &attr_name = "") {
+  int64_t attr_val = 0;
+  if (AttrUtils::GetInt(node->GetOpDesc(), attr_name, attr_val)) {
+    value_vec.emplace_back(attr_val);
+    return GRAPH_SUCCESS;
+  }
+  if(AttrUtils::GetListInt(node->GetOpDesc(), attr_name, value_vec)) {
+    return GRAPH_SUCCESS;
+  }
+  return GRAPH_FAILED;
+}
+
+graphStatus GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &input= "",
+                            const std::string &attr= "") {
+  if (GetListIntFromAttr(node, value_vec, attr) == GRAPH_SUCCESS) {
+    return GRAPH_SUCCESS;
+  }
+  GE_WARN_ASSERT(GetListIntFromInput(node, value_vec, input) == GRAPH_SUCCESS);
+  return GRAPH_SUCCESS;
+}
+
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -950,6 +998,86 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus LowerSlice(const NodePtr &node) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_ASSERT(!x_dims.empty());
+  vector<int64_t> offsets = {};
+  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, offsets, "offsets", "offsets") == GRAPH_SUCCESS);
+  GE_ASSERT(!offsets.empty());
+  vector<Expression> start;
+  vector<Expression> stride;
+  for (const auto &offset : offsets) {
+    start.push_back(Symbol(offset));
+    stride.push_back(Symbol(1));
+  }
+
+  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerStridedSlice(const NodePtr &node) {
+  const auto x_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_ASSERT(!x_dims.empty());
+  vector<int64_t> begin_list = {};
+  vector<int64_t> end_list = {};
+  vector<int64_t> stride_list = {};
+  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS);
+  GE_ASSERT(!begin_list.empty());
+  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS);
+  GE_ASSERT(!stride_list.empty());
+  vector<std::string> mask_attrs = {"begin_mask", "end_mask", "ellipsis_mask",
+    "new_axis_mask", "shrink_axis_mask"};
+  int32_t mask = -1;
+  for (const auto &mask_attr : mask_attrs) {
+    AttrUtils::GetInt(node->GetOpDesc(), mask_attr, mask);
+    GE_WARN_ASSERT(mask == 0, "The %s must be equal to zero.", mask_attr);
+  }
+  vector<Expression> start;
+  vector<Expression> stride;
+  for (size_t i = 0; i < begin_list.size(); ++i) {
+    start.push_back(Symbol(begin_list[i]));
+    stride.push_back(Symbol(stride_list[i]));
+  }
+  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride);
+  return GRAPH_SUCCESS;
+}
+
+graphStatus LowerSplit(const NodePtr &node) {
+  const int32_t input_idx = node->GetAllInDataAnchorsSize() == 1U ? 0 : 1;
+  const auto x_anchor = node->GetInDataAnchor(input_idx);
+  GE_ASSERT_NOTNULL(x_anchor);
+  std::vector<ge::Expression> x_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
+  GE_ASSERT(!x_dims.empty());
+  vector<int64_t> split_dim_list = {};
+  vector<int64_t> num_split_list = {};
+  vector<int64_t> size_splits = {};
+  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, split_dim_list, "split_dim", "split_dim") == GRAPH_SUCCESS);
+  GE_ASSERT(!split_dim_list.empty());
+  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS);
+  GE_ASSERT(!num_split_list.empty());
+  vector<Expression> start;
+  vector<Expression> stride;
+  for (size_t i = 0; i < x_dims.size(); ++i) {
+    stride.push_back(Symbol(1));
+    start.push_back(Symbol(-1));
+  }
+  const auto split_dim = split_dim_list[0];
+  int32_t index = 0;
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    start[split_dim] = Symbol(index) * x_dims[split_dim] / Symbol(num_split_list[0]);
+    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride);
+    index++;
+  }
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
@@ -997,6 +1125,13 @@ REGISTER_LOWERING_WITH_EXISTED(ConcatV2D, LowerConcat);
 
 REGISTER_LOWERING_WITH_EXISTED(Tile, LowerTile);
 REGISTER_LOWERING_WITH_EXISTED(TileD, LowerTile);
+
+REGISTER_LOWERING_WITH_EXISTED(Slice, LowerSlice);
+REGISTER_LOWERING_WITH_EXISTED(SliceD, LowerSlice);
+REGISTER_LOWERING_WITH_EXISTED(StridedSlice, LowerStridedSlice);
+REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
+REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
