@@ -31,10 +31,15 @@ REG_OP(AscGraph)
     .OP_END_FACTORY_REG(AscGraph);
 
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
+  GE_ASSERT_NOTNULL(graph);
+  if (graph->GetParentGraph() != nullptr) {
+    // 对整个根图进行融合，子图场景直接返回Success
+    return ge::SUCCESS;
+  }
   ge::PatternFusion patter_fusion;
   GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
   GE_DUMP(graph, "Autufuser_AfterPatternFusion");
-  
+
   ge::AscIrLowerer lowerer;
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
   GE_DUMP(graph, "Autofuser_AfterLowering");
