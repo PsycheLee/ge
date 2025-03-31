@@ -1356,6 +1356,7 @@ Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
   tiling_func_.AddLine("    size_t malloc_size = 0;");
+  tiling_func_.AddLine("    SaveCaseNumInfo("+ std::to_string(tiling_model_info_.size()) +");");
   for (const auto &model_info : tiling_model_info_) {
     tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase"
        + std::to_string(model_info.tiling_case_id) + "Impl));");
@@ -1382,6 +1383,7 @@ Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("    free(memory);");
   tiling_func_.AddLine("  } else {");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
+  tiling_func_.AddLine("    SaveCaseNumInfo(1);");
   tiling_func_.AddLine("    TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");
   GE_ASSERT_SUCCESS(CheckImplPtr("    "), "Generate implptr check failed!");
   GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
