@@ -39,7 +39,7 @@ Status HybridMemAssigner::AssignMemory(BlockMemAssigner *block_assigner, size_t 
     return FAILED;
   }
 
-  block_assigner->AssignMemoryWithReuse(ranges);
+  GE_ASSERT_SUCCESS(block_assigner->AssignMemoryWithReuse(ranges));
 
   // total size
   for (auto it : block_assigner->GetMemOffsets()) {

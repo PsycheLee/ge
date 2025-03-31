@@ -582,6 +582,7 @@ class BlockMemAssigner : public MemAssigner {
   static Status SetRealStreamIdForParentNode(MemAssistInfo &mem_assist_info);
 
   void SetOpMemOffset(bool is_zero_copy) const;
+  void SetOpMemOffset(const std::vector<MemoryBlock *> &zero_copy_blocks) const;
 
   bool CanAReuseBByNodeTypeIndex(const NodeTypeIndex &a, const NodeTypeIndex &b, OpMemoryType mem_type) const;
   bool IsNodeDepsAnalyzerInit() const { return node_deps_analyzer_.IsInit(); }
