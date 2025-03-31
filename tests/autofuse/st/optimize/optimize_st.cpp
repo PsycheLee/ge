@@ -895,4 +895,102 @@ TEST_F(OptimizerSt, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 11UL);
 }
+
+TEST_F(OptimizerSt, MultiBroadcastCancellation_Part_One) {
+  ge::AscGraph graph("store_load");
+
+  auto s0 = graph.CreateSizeVar(4);
+  auto s1 = graph.CreateSizeVar(5);
+  auto s2 = graph.CreateSizeVar(6);
+  auto s3 = graph.CreateSizeVar(7);
+  auto s4 = graph.CreateSizeVar(8);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.repeats = {ge::ops::One, ge::ops::One, ge::ops::One, s3, s4};
+  *load.y.strides = {ge::ops::Zero, ge::ops::Zero, ge::ops::Zero, s4, ge::ops::One};
+
+  Broadcast brc3("brc3");
+  brc3.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc3.x = load.y;
+  *brc3.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc3.y.dtype = ge::DT_FLOAT;
+  *brc3.y.repeats = {ge::ops::One, ge::ops::One, s2, s3, s4};
+  *brc3.y.strides = {ge::ops::Zero, ge::ops::Zero, s3 * s4, s4, ge::ops::One};
+
+  Broadcast brc4("brc4");
+  brc4.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc4.x = brc3.y;
+  *brc4.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc4.y.dtype = ge::DT_FLOAT;
+  *brc4.y.repeats = {ge::ops::One, s1, s2, s3, s4};
+  *brc4.y.strides = {ge::ops::Zero, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+
+  Broadcast brc5("brc5");
+  brc5.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc5.x = brc4.y;
+  *brc5.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc5.y.dtype = ge::DT_FLOAT;
+  *brc5.y.repeats = {s0, s1, s2, s3, s4};
+  *brc5.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+
+  Exp exp("exp");
+  exp.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  exp.x = brc5.y;
+  *exp.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  exp.y.dtype = ge::DT_FLOAT;
+  *exp.y.repeats = {s0, s1, s2, s3, s4};
+  *exp.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  store_op.x = exp.y;
+  *store_op.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  store_op.y.dtype = ge::DT_FLOAT;
+  *store_op.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *store_op.y.repeats = {s0, s1, s2, s3, s4};
+  *store_op.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  Status res = optimizer.Optimize(graph, schedule_results);
+  EXPECT_EQ(res, ge::SUCCESS);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+
+  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
+  auto brc5_node = impl_graph.FindNode("brc5");
+  ASSERT_NE(brc5_node, nullptr);
+
+  std::string brc5_out_repeats = RepeatsToStr(impl_graph, "brc5");
+  std::string brc5_out_strides = StridesToStr(impl_graph, "brc5");
+  std::string brc5_axis = AxisToStr(impl_graph, "brc5");
+  EXPECT_EQ(brc5_out_repeats, "(120 / (z0z1z2Tb_size * z0z1z2t_size)), z0z1z2Tb_size, z0z1z2t_size, 56, ");
+  EXPECT_EQ(brc5_out_strides, "(56 * z0z1z2Tb_size * z0z1z2t_size), (56 * z0z1z2t_size), 56, 1, ");
+  EXPECT_EQ(brc5_axis, "z0z1z2TB, z0z1z2Tb, z0z1z2t, z3z4, ");
+
+  std::string brc5_in_repeats = ExpressToStr(brc5_node->inputs[0].attr.repeats);
+  std::string brc5_in_strides = ExpressToStr(brc5_node->inputs[0].attr.strides);
+  EXPECT_EQ(brc5_in_repeats, "1, 1, 1, 56, ");
+  EXPECT_EQ(brc5_in_strides, "0, 0, 0, 1, ");
+}
 }  // namespace optimize
