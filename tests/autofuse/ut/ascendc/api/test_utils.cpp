@@ -13,6 +13,29 @@ TEST(TestUtilsApi, TestCeilRational) {
     ASSERT_EQ((32 * Ceiling(Rational(1, 32) * 60)), 64);
 }
 
+
+TEST(TestUtilsApi, Floor_ShouldReturnInt64_WhenNumIsFloat) {
+  ASSERT_EQ(Floor(2.3f), 2);
+  ASSERT_EQ(Floor(-2.3f), -3);
+  ASSERT_EQ(Floor(2.0f), 2);
+  ASSERT_EQ(Floor(-2.0f), -2);
+}
+
+TEST(TestUtilsApi, Floor_ShouldReturnInt64_WhenNumIsInt64) {
+  ASSERT_EQ(Floor(INT64_MAX), 9223372036854775807);
+  ASSERT_EQ(Floor(INT64_MIN), -9223372036854775808);
+}
+
+TEST(TestUtilsApi, Floor_ShouldReturnInt_WhenNumIsInt) {
+  ASSERT_EQ(Floor(INT32_MAX), 2147483647);
+  ASSERT_EQ(Floor(INT32_MIN), -2147483648);
+}
+
+TEST(TestUtilsApi, Floor_ShouldReturnInt_WhenNumIsUnsignedInt) {
+  ASSERT_EQ(Floor(UINT_MAX), 4294967295);
+  ASSERT_EQ(Floor(0U), 0);
+}
+
 TEST(TestUtilsApi, TestFindNearestPower2) {
     uint64_t n1 = KernelUtils::FindNearestPower2(0);
     ASSERT_EQ(n1, 0);
