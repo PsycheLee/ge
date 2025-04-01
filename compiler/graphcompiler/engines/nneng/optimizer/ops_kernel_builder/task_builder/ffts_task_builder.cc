@@ -515,17 +515,9 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
   (void) ge::AttrUtils::GetInt(op_desc, kAttrScheduleMode, schedule_mode);
   mix_aic_aiv_ctx_def->set_schem(schedule_mode);
   bool no_ir_flag = op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty();
-  std::string dyn_mode;
-  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrDynamicParamMode, dyn_mode);
-  std::string opt_input_mode;
-  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrOptionalInputMode, opt_input_mode);
-  std::string opt_output_mode;
-  (void)ge::AttrUtils::GetStr(op_desc, fe::kAttrOptionalOutputMode, opt_output_mode);
-  bool opt_mode = (opt_input_mode == fe::kGenPlaceholder || opt_output_mode == fe::kGenPlaceholder);
-  bool need_args_format = (dyn_mode == fe::kFoldedWithDesc || opt_mode);
-  FE_LOGD("Set schedule mode[%u] on task of op[%s, %s] with no IR flag:%d, need args format[%d].", schedule_mode,
-          op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag, need_args_format);
-  if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag && need_args_format) {
+  FE_LOGD("Set schedule mode[%u] on task of op[%s, %s] with no IR flag[%d], need args format[%d].", schedule_mode,
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag);
+  if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag) {
     ArgsFormatConstructor args_construct(op_desc, true);
     if (args_construct.ConstructNodeArgsDesc() != SUCCESS) {
       FE_LOGE("[FFTSTaskBuilder] [GenMixL2CtxDef] Construct args desc failed.");
@@ -544,7 +536,7 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
     mix_aic_aiv_ctx_def->set_args_format(args_format_str);
   }
   if (fe::UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
-    FE_LOGD("Node[%s] is unknown shape.", op_desc->GetName().c_str());
+    FE_LOGD("Node[%s] is unknown shape", op_desc->GetName().c_str());
     return SUCCESS;
   }
   for (auto input_addr : manual_thread_param_.input_addrs) {

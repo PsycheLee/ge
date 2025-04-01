@@ -27,6 +27,7 @@
 #include "register/op_impl_space_registry.h"
 #include "register/op_ext_gentask_registry.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/fe_gentask_utils.h"
 
 namespace fe {
 namespace {
@@ -311,7 +312,7 @@ void TbeJsonFileParse::ProcMixCoreType() {
   }
   bool ffts_node = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
-  if (!ffts_node && !IsCustomGenTaskOp(op_desc_)) {
+  if (!ffts_node && !IsCustomGenTaskOp(op_desc_) && !CheckTilingSink(node_)) {
     if (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS) {
       (void)SetRelatedNodesBool(kFftsplusTask, true); // for mix profiling
     }

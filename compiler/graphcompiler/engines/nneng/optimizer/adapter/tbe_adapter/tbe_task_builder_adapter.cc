@@ -787,7 +787,7 @@ Status TbeTaskBuilderAdapter::InitInput() {
   bool need_sync = (core_type == kCoreTypeMixEnhance) &&
                    (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS);
   need_sync |= op_desc_->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME);
-  if (need_sync) {
+  if (need_sync && (op_desc_->GetType() != kAscendCppOpType)) {
     FE_LOGD("Node[type=%s,name=%s]:Mix add sync addr.", op_type.c_str(), op_name.c_str());
     input_addrs_.push_back(reinterpret_cast<void *>(0));
     FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFU);

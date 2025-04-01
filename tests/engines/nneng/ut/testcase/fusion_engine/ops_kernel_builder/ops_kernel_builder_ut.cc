@@ -14,7 +14,7 @@
 #include "register/op_impl_space_registry.h"
 #include "inc/ffts_type.h"
 #include "common/sgt_slice_type.h"
-
+#include "framework/common/taskdown_common.h"
 #define private public
 #define protected public
 #include "fe_llt_utils.h"
@@ -153,6 +153,19 @@ TEST_F(AICoreOpsKernelBuilderTest, calcoprunningparam_success_2){
   EXPECT_EQ(fe::SUCCESS, status);
 }
 
+TEST_F(AICoreOpsKernelBuilderTest, calc_ascendcpp_oprunningparam){
+  ge::ComputeGraphPtr graph = make_shared<ge::ComputeGraph>("test_graph");
+  OpDescPtr op_desc_ptr = GreateOpDesc();
+  op_desc_ptr->SetType(kAscendCppOpType);
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  Status status = aicore_ops_kernel_builder_ptr->CalcOpRunningParam(*node);
+  EXPECT_EQ(fe::SUCCESS, status);
+  auto ret = op_desc_ptr->HasAttr(ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST);
+  EXPECT_EQ(ret, true);
+  ret = op_desc_ptr->HasAttr(ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST);
+  EXPECT_EQ(ret, true);
+}
+
 TEST_F(AICoreOpsKernelBuilderTest, calc_op_running_param_succ)
 {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
@@ -254,6 +267,66 @@ TEST_F(AICoreOpsKernelBuilderTest, generate_task_suc3)
   ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context, tasks);
   EXPECT_NE(fe::SUCCESS, ret);
 }
+
+TEST_F(AICoreOpsKernelBuilderTest, generate_ascend_cpp_task_suc)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr src_op = std::make_shared<OpDesc>("A", kAscendCppOpType);
+  GeTensorDesc src_tensor_desc(GeShape({5, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({5, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddInputDesc(src_tensor_desc);
+
+  ge::GeAttrValue::NAMED_ATTRS attached_stream;
+  (void)ge::AttrUtils::SetBool(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true);
+  int64_t sub_stream_id = 1;
+  (void)ge::AttrUtils::SetInt(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, sub_stream_id);
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> attached_stream_info = {attached_stream};
+  (void)ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
+      attached_stream_info);
+
+  ge::GeAttrValue::NAMED_ATTRS sync_info_attr;
+  (void)ge::AttrUtils::SetBool(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true);
+  int32_t sync_res_id = 1;
+  (void)ge::AttrUtils::SetInt(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, sync_res_id);
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> sync_info_attrs = {sync_info_attr};
+  (void)ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, sync_info_attrs);
+
+  auto src_node = graph->AddNode(src_op);
+  FillNodeParaType(src_node);
+  SetOpDecSize(src_node);
+  ge::RunContext context = CreateContext();
+  std::vector<domi::TaskDef> tasks;
+  Status ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context, tasks);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  bool record = false;
+  bool init = false;
+  bool main = false;
+  for (auto &task : tasks) {
+    if (task.type() == RT_MODEL_TASK_NOTIFY_RECORD) {
+        record = true;
+    }
+    if (task.type() == RT_MODEL_TASK_KERNEL) {
+      auto kernel_def = task.mutable_kernel();
+      auto context = kernel_def->mutable_context();
+      if (context->kernel_type() != static_cast<uint32_t>(ge::ccKernelType::AI_CPU_KFC)) {
+        continue;
+      }
+      if (kernel_def->kernel_name() == "AscendCppInitTask") {
+        init = true;
+      } else if (kernel_def->kernel_name() == "AscendCppServerKernel") {
+        main = true;
+      }
+    }
+  }
+  EXPECT_EQ(record, true);
+  EXPECT_EQ(init, true);
+  EXPECT_EQ(main, true);
+}
+
 TEST_F(AICoreOpsKernelBuilderTest, GenerateTask_mix_l2_success)
 {
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");

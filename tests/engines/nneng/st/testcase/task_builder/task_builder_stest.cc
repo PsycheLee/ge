@@ -35,6 +35,7 @@
 #include "common/util/op_info_util.h"
 #include "common/comm_error_codes.h"
 #include "common/fe_inner_error_codes.h"
+#include "framework/common/taskdown_common.h"
 #include "common/fe_gentask_utils.h"
 #include "../fe_test_utils.h"
 #include "fe_llt_utils.h"
@@ -1193,6 +1194,10 @@ TEST_F(STEST_TaskBuilder, tiling_sink_fail)
 //   EXPECT_EQ(workspace_bytes[1], 44);
 // }
 
+namespace {
+  ge::graphStatus InferShapeStub(gert::InferShapeContext *context) { return fe::SUCCESS;}
+} // namespace
+
 TEST_F(STEST_TaskBuilder, tiling_sink_calc_param){
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
@@ -1223,6 +1228,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_calc_param){
   bool proc_flag = false;
   Status ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
   proc_flag = false;
+  IMPL_OP(FIA).InferShape(InferShapeStub);
   IMPL_OP(FIA).TilingInputsDataDependency({1}, {gert::TilingPlacement::TILING_ON_HOST, gert::TilingPlacement::TILING_ON_AICPU});
   ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
   proc_flag = false;
@@ -1472,4 +1478,63 @@ TEST_F(STEST_TaskBuilder, parse_vector_core_mix_impl_suc)
     EXPECT_EQ(fe::SUCCESS, ret);
     ret = tbe_json_file_parse_impl.ParseListTilingRatio(tiling_ratio);
     EXPECT_EQ(fe::SUCCESS, ret);
+}
+
+TEST_F(STEST_TaskBuilder, generate_ascend_cpp_task_suc)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr src_op = std::make_shared<OpDesc>("A", kAscendCppOpType);
+  GeTensorDesc src_tensor_desc(GeShape({1, 2, 3, 3, 2}), ge::FORMAT_NC1HWC0, ge::DT_FLOAT16);
+  src_tensor_desc.SetOriginShape(GeShape({6, 11, 3, 13}));
+  src_tensor_desc.SetOriginFormat(ge::FORMAT_NHWC);
+  ge::AttrUtils::SetInt(src_op, fe::FE_IMPLY_TYPE, 6);
+  ge::AttrUtils::SetStr(src_op, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  src_op->AddOutputDesc(src_tensor_desc);
+  src_op->AddInputDesc(src_tensor_desc);
+
+  ge::GeAttrValue::NAMED_ATTRS attached_stream;
+  (void)ge::AttrUtils::SetBool(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true);
+  int64_t sub_stream_id = 1;
+  (void)ge::AttrUtils::SetInt(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, sub_stream_id);
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> attached_stream_info = {attached_stream};
+  (void)ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
+      attached_stream_info);
+
+  ge::GeAttrValue::NAMED_ATTRS sync_info_attr;
+  (void)ge::AttrUtils::SetBool(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_IS_VALID, true);
+  int32_t sync_res_id = 1;
+  (void)ge::AttrUtils::SetInt(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_ID, sync_res_id);
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> sync_info_attrs = {sync_info_attr};
+  (void)ge::AttrUtils::SetListNamedAttrs(src_op, ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, sync_info_attrs);
+
+  auto src_node = graph->AddNode(src_op);
+  FillNodeParaType(src_node);
+  SetOpDecSize(src_node);
+  ge::RunContext context = CreateContext();
+  std::vector<domi::TaskDef> tasks;
+  Status ret = aicore_ops_kernel_builder_ptr->GenerateTask(*src_node, context, tasks);
+  EXPECT_EQ(fe::SUCCESS, ret);
+  bool record = false;
+  bool init = false;
+  bool main = false;
+  for (auto &task : tasks) {
+    if (task.type() == RT_MODEL_TASK_NOTIFY_RECORD) {
+      record = true;
+    }
+    if (task.type() == RT_MODEL_TASK_KERNEL) {
+      auto kernel_def = task.mutable_kernel();
+      auto context = kernel_def->mutable_context();
+      if (context->kernel_type() != static_cast<uint32_t>(ge::ccKernelType::AI_CPU_KFC)) {
+      continue;
+      }
+      if (kernel_def->kernel_name() == "AscendCppInitTask") {
+        init = true;
+      } else if (kernel_def->kernel_name() == "AscendCppServerKernel") {
+        main = true;
+      }
+    }
+  }
+  EXPECT_EQ(record, true);
+  EXPECT_EQ(init, true);
+  EXPECT_EQ(main, true);
 }

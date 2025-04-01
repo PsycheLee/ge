@@ -23,6 +23,7 @@
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_kernel_builder/task_builder/ffts_task_builder.h"
 #include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
+#include "ops_kernel_builder/task_builder/ascendcpp_task_builder.h"
 #include "inc/ffts_param_calculator.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/graph_utils.h"
@@ -37,11 +38,13 @@
 #include "register/op_impl_registry_base.h"
 #include "register/op_impl_registry_api.h"
 #include "framework/common/types.h"
+#include "exe_graph/runtime/exe_res_generation_context.h"
 
 namespace fe {
 namespace {
 const int64_t UINT64_BITS = 64;
 const int64_t CUSTOM_TILING_OP_DUMP_SIZE = 20480;
+const std::string kAscendCppResKey = "AscendCpp";
 
 std::string GetInputDependencyIndexs(const uint64_t dependency_num, vector<int64_t> &indexs) {
   std::string indexs_str = "";
@@ -58,14 +61,25 @@ std::string GetInputDependencyIndexs(const uint64_t dependency_num, vector<int64
 }
 
 Status SetTilingSinkCalcResources(const ge::Node &node, gert::ExeResGenerationContext* context) {
-  auto funcs = gert::OpImplRegistry::GetInstance().GetOpImpl(node.GetTypePtr());
-  if (funcs == nullptr || funcs->tiling_dependency == 0) {
+  const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry(
+    node.GetOpDesc()->GetOppImplVersion());
+  if (space_registry == nullptr) {
+    FE_LOGE("Node[%s] type[%s] get space registry failed", node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  auto funcs_ptr = space_registry->GetOpImpl(node.GetType());
+  if (funcs_ptr == nullptr) {
+    FE_LOGE("Node[%s] type[%s] Registry funcs_ptr is nullptr", node.GetNamePtr(), node.GetTypePtr());
+    return FAILED;
+  }
+  if (funcs_ptr->tiling_dependency == 0) {
+    FE_LOGE("Node[%s] type[%s] Registry tiling_dependency is 0", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
   }
   gert::StreamInfo stream_info;
   stream_info.name = "tiling";
   vector<int64_t> stream_depend_value_list(0);
-  std::string indexs_str = GetInputDependencyIndexs(funcs->tiling_dependency, stream_depend_value_list);
+  std::string indexs_str = GetInputDependencyIndexs(funcs_ptr->tiling_dependency, stream_depend_value_list);
   FE_LOGD("Node[%s] type[%s] tiling sink dependency indexs[%s]", node.GetNamePtr(), node.GetTypePtr(),
           indexs_str.c_str());
   stream_info.depend_value_input_indices = stream_depend_value_list;
@@ -113,6 +127,40 @@ Status CalculateTilingSinkWorkspace(ge::Node &node, gert::ExeResGenerationContex
   context->SetWorkspaceBytes(workspace_bytes);
   return SUCCESS;
 }
+
+void SetAttachedStreamInfos(ge::Node &node) {
+  FE_LOGD("Node[%s] set stream info", node.GetNamePtr());
+  ge::GeAttrValue::NAMED_ATTRS attached_stream;
+  (void)ge::AttrUtils::SetStr(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_NAME, kAscendCppResKey);
+  (void)ge::AttrUtils::SetStr(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, kAscendCppResKey);
+  std::vector<int64_t> depend_value_input_indices;
+  (void)ge::AttrUtils::SetListInt(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_DEPEND_VALUE_LIST_INT,
+                                  depend_value_input_indices);
+  (void)ge::AttrUtils::SetBool(attached_stream, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> attached_stream_info = {attached_stream};
+  (void)ge::AttrUtils::SetListNamedAttrs(node.GetOpDesc(), ge::ATTR_NAME_ATTACHED_STREAM_INFO_LIST,
+                                         attached_stream_info);
+  return;
+}
+
+void SetAstSyncInfos(ge::Node &node) {
+  FE_LOGD("Node[%s] set sync info", node.GetNamePtr());
+  ge::GeAttrValue::NAMED_ATTRS sync_info_attr;
+  (void)ge::AttrUtils::SetInt(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_TYPE,
+                              static_cast<int64_t>(gert::SyncResType::SYNC_RES_NOTIFY));
+  (void)ge::AttrUtils::SetStr(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_NAME, kAscendCppResKey);
+  (void)ge::AttrUtils::SetStr(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_REUSE_KEY, kAscendCppResKey);
+  (void)ge::AttrUtils::SetBool(sync_info_attr, ge::ATTR_NAME_ATTACHED_RESOURCE_REQUIRED_FLAG, true);
+  std::vector<ge::GeAttrValue::NAMED_ATTRS> sync_info_attrs = {sync_info_attr};
+  (void)ge::AttrUtils::SetListNamedAttrs(node.GetOpDesc(), ge::ATTR_NAME_ATTACHED_SYNC_RES_INFO_LIST, sync_info_attrs);
+  return;
+}
+
+Status CalcAscendCppParam(ge::Node &node) {
+  SetAttachedStreamInfos(node);
+  SetAstSyncInfos(node);
+  return SUCCESS;
+}
 } // namespace
 
 REGISTER_OPS_KERNEL_BUILDER(AI_CORE_NAME, AICoreOpsKernelBuilder);
@@ -154,12 +202,12 @@ static Status CalcAutoThreadParam(const ge::NodePtr nodePtr) {
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
   slice_info_ptr = nodePtr->GetOpDesc()->TryGetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
   if (slice_info_ptr == nullptr) {
-    FE_LOGI("[GenTask][CalcAutoThreadParam] There must have slice info in Node: %s.", nodePtr->GetName().c_str());
+    FE_LOGI("[GenTask][CalcAutoThreadParam] There must have slice info in Node: %s", nodePtr->GetName().c_str());
     return SUCCESS;
   }
 
   if (slice_info_ptr->thread_mode == 0) {
-    FE_LOGI("[GenTask][CalcAutoThreadParam] Node: %s This has to be auto thread mode.", nodePtr->GetName().c_str());
+    FE_LOGI("[GenTask][CalcAutoThreadParam] Node: %s This has to be auto thread mode", nodePtr->GetName().c_str());
     return SUCCESS;
   }
 
@@ -182,7 +230,7 @@ static Status CalcAutoThreadParam(const ge::NodePtr nodePtr) {
 
 Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   ge::OpDescPtr op_desc_ptr = node.GetOpDesc();
-  FE_LOGD("Begin to calculate running parameters of op [%s].", op_desc_ptr->GetName().c_str());
+  FE_LOGD("Begin to calculate running parameters of op [%s]", op_desc_ptr->GetName().c_str());
 
   if (TensorSizeCalculator::CalculateOpTensorSize(node.shared_from_this()) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][CalcOpRunningParam][Node %s, type %s] Fail to calculate op tensor size.",
@@ -200,17 +248,20 @@ Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
   if (op_desc_ptr->GetType() == OP_TYPE_ROIPOOLING || op_desc_ptr->GetType() == OP_TYPE_SSD_DETECTION_OUTPUT) {
     bool has_reuse_mem_attr = true;
     (void)ge::AttrUtils::SetBool(op_desc_ptr, kLxNoReuseMemFlag, has_reuse_mem_attr);
-    FE_LOGD("op:%s set no_reuse_mem_flag true.", op_desc_ptr->GetName().c_str());
+    FE_LOGD("op:%s set no_reuse_mem_flag true", op_desc_ptr->GetName().c_str());
   }
 
   ge::NodePtr nodePtr = node.shared_from_this();
-  FE_LOGD("[GenTask][CalcOpRunningParam] Node:%s start.", nodePtr->GetName().c_str());
+  FE_LOGD("[GenTask][CalcOpRunningParam] Node:%s start", nodePtr->GetName().c_str());
   ge::OpDescPtr opDescPtr = nodePtr->GetOpDesc();
   FE_CHECK_NOTNULL(opDescPtr);
   if (UnknownShapeUtils::IsUnknownShapeOp(*opDescPtr)) {
-    FE_LOGI("[GenTask][CalcOpRunningParam] Node: %s is unknown shape, This has to be static shape.",
+    FE_LOGI("[GenTask][CalcOpRunningParam] Node: %s is unknown shape, This has to be static shape",
             nodePtr->GetName().c_str());
     return SUCCESS;
+  }
+  if (opDescPtr->GetType() == kAscendCppOpType) {
+    return CalcAscendCppParam(node);
   }
   if (CalcExtOpRunningParam(node) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][CalcOpRunningParam] CalcExtOpRunningParam failed.");
@@ -222,7 +273,7 @@ Status AICoreOpsKernelBuilder::CalcOpRunningParam(ge::Node &node) {
 
 Status AICoreOpsKernelBuilder::CalcTilingSinkRunningParam(const bool is_tiling_sink, ge::Node &node, bool &proc_flag) {
   if (!is_tiling_sink) {
-    FE_LOGD("Node[%s] type[%s] do not need calc tiling sink running param", node.GetNamePtr(), node.GetTypePtr());
+    FE_LOGD("Node[%s] type[%s] do not need calc tiling sink running param.", node.GetNamePtr(), node.GetTypePtr());
     return SUCCESS;
   }
   gert::ExeResGenerationCtxBuilder exe_ctx_builder;
@@ -342,6 +393,9 @@ Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext
   if (TaskBuilder::GenerateKernelTask(node, context, tasks) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateTask] Op[%s][%s] failed gen task.", node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
+  }
+  if (op_desc_ptr->GetType() == kAscendCppOpType) {
+    return AscendCppTaskBuilder::GenerateTask(node, tasks);
   }
   return GenerateExtTask(node, context, tasks);
 }
