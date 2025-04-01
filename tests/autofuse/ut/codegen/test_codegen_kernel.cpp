@@ -2421,7 +2421,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
   codegen::Kernel kernel(graph.GetName());
   codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
   std::string result;
-  kernel.LocalTensorQueBufAlloc(result);
+  kernel.LocalTensorQueBufAlloc(result, graph);
   EXPECT_EQ(result, std::string{
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
