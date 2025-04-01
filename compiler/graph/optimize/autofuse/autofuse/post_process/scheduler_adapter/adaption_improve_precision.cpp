@@ -18,7 +18,7 @@
 namespace ge {
 namespace {
 static const std::unordered_map<std::string, std::string> kTypeToGroup = {
-    {kCastType, kCastType}, {kLoadType, kLoadType}, {kStoreType, kStoreType}};
+    {kCastType, kCastType}, {kLoadType, kLoadType}, {kScalarType, kScalarType}, {kStoreType, kStoreType}};
 
 bool IsUltraLowPrecisionDataType(DataType dtype) {
   return dtype == DT_INT4 || dtype == DT_INT8 || dtype == DT_UINT8;
@@ -383,11 +383,19 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
 }
 
 Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  // 后端不支持concat后有cast的情况，当前分析不出这是concat特例还是搬运类算子的普遍情况，暂时先跳过concat，如果是普遍情况还需要和后端Scheduler讨论处理方案
+  const auto asc_node_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
+  GE_ASSERT_NOTNULL(asc_node_attr);
+  if (asc_node_attr->HasFuseType(loop::FuseType::kConcat)) {
+    GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+
   std::unordered_map<std::string, std::vector<NodePtr>> type_to_nodes;
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     // 输入和Output不需要升精度处理
     auto node_type = node->GetType();
-    if (BackendUtils::IsOutputNode(node) || BackendUtils::IsInputNode(node) || node_type == kScalarType) {
+    if (BackendUtils::IsOutputNode(node) || BackendUtils::IsInputNode(node)) {
       continue;
     }
     // 获取当前节点的输出描述符
@@ -408,6 +416,11 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
     bool is_need_insert_cast = false;
     GE_ASSERT_SUCCESS(IsNeedInsertCastAfterLoad(node, is_need_insert_cast));
     GE_ASSERT_SUCCESS(InsertCastToIncreasePrecision(asc_graph, node, is_need_insert_cast));
+  }
+  for (const auto &node : type_to_nodes[kScalarType]) {
+    // Scalar是个常量，前面没有节点,后面也没有load节点，导致不会插入cast，就直接改dtype从fp16/bf16升精度到fp32
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(node, DT_BF16, DT_FLOAT));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(node, DT_FLOAT16, DT_FLOAT));
   }
   for (const auto &node : type_to_nodes["Other"]) {
     bool is_need_insert_cast = false;

@@ -43,7 +43,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
     const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
-    // Scalar的tensor轴信息为空，只处理axis
+    // Scalar的tensor轴信息为空，只处理axis，因为codegen不需要repeats和strides
     if (node->GetType() == kScalarType) {
       tensor_attr->axis = axis;
       continue;
@@ -96,6 +96,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
   }
   return SUCCESS;
 }
+
 inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   std::vector<int64_t> axis;
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
@@ -114,7 +115,6 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
     // 获取node属性
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
-    // TODO暂时规避，待解决attr获取问题后再放开
     auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
     GE_ASSERT_NOTNULL(node_attr);
     GELOGI("node %s %s before complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
@@ -131,9 +131,166 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
   return SUCCESS;
 }
 
+inline Status UpdateInvalidIndices(const NodePtr &node, std::vector<int64_t> &graph_invalid_axis_id) {
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
+    if (graph_invalid_axis_id.empty()) {
+      return SUCCESS;
+    }
+    const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+    auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+    GE_ASSERT_NOTNULL(tensor_attr);
+    for (auto it = graph_invalid_axis_id.begin(); it != graph_invalid_axis_id.end();) {
+      auto axis_id = *it;
+      auto axis_it = std::find(tensor_attr->axis.begin(), tensor_attr->axis.end(), axis_id);
+      GE_ASSERT_TRUE(axis_it != tensor_attr->axis.end());
+      auto idx = static_cast<int64_t>(std::distance(tensor_attr->axis.begin(), axis_it));
+      if (tensor_attr->repeats[idx] == kSymbolOne && tensor_attr->strides[idx] == kSymbolZero) {
+        ++it;
+      } else {
+        GELOGI("node %s %s output(%u), axis idx %s is valid, del idx from graph invalid axis indices.",
+               node->GetName().c_str(), node->GetType().c_str(), i);
+        // 有node的输出tensor的repeat和stride不为1和0，说明该轴是有效的，从graph_invalid_axis_id中删除
+        it = graph_invalid_axis_id.erase(it);
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_invalid_axis_id) {
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  auto size_t = graph_attr->axis.size();
+  for (auto idx = 0U; idx < size_t; idx++) {
+    const auto &axis_info = graph_attr->axis[idx];
+    if (axis_info->size == kSymbolOne) {
+      // 有transpoose节点，transpose节点可能改变该轴的index，所以不能直接用index，需要用axis id
+      graph_invalid_axis_id.push_back(axis_info->id);
+    }
+  }
+  GELOGI("graph invalid axis id %s in graph %s.", (AutofuseUtils::VectorToStr(graph_invalid_axis_id)).c_str(),
+         asc_graph.GetName().c_str());
+
+  for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
+    if (graph_invalid_axis_id.empty()) {
+      return SUCCESS;
+    }
+    if (BackendUtils::IsOutputNode(node) || node->GetType() == kScalarType) {
+      continue;
+    }
+    GE_ASSERT_SUCCESS(UpdateInvalidIndices(node, graph_invalid_axis_id));
+  }
+  GELOGI("after update with node tensor info, graph invalid axis id %s in graph %s.",
+         (AutofuseUtils::VectorToStr(graph_invalid_axis_id)).c_str(), asc_graph.GetName().c_str());
+  return SUCCESS;
+}
+
+inline Status RemoveGraphInvalidAxis(AscGraph &asc_graph, const std::vector<int64_t> &graph_invalid_axis_id) {
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  for (auto it = graph_attr->axis.begin(); it != graph_attr->axis.end();) {
+    const auto axis = *it;
+    if (std::find(graph_invalid_axis_id.begin(), graph_invalid_axis_id.end(), axis->id) !=
+        graph_invalid_axis_id.end()) {
+      GELOGD("graph %s axis id %ld is del.", asc_graph.GetName().c_str(), axis->id);
+      it = graph_attr->axis.erase(it);  // erase 返回下一个有效迭代器
+    } else {
+      ++it;  // 如果未删除，继续下一个元素
+    }
+  }
+  return SUCCESS;
+}
+
+inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64_t> &graph_invalid_axis_id) {
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(node_attr);
+
+  for (auto it = graph_invalid_axis_id.begin(); it != graph_invalid_axis_id.end(); ++it) {
+    auto axis_id = *it;
+    // 删除 node_attr->sched.axis 中的 axis_id
+    auto sched_axis_it = std::find(node_attr->sched.axis.begin(), node_attr->sched.axis.end(), axis_id);
+    GE_ASSERT_TRUE(sched_axis_it != node_attr->sched.axis.end());
+    GELOGD("node %s %s sched_axis id %ld is del.", node->GetName().c_str(), node->GetType().c_str(), axis_id);
+    node_attr->sched.axis.erase(sched_axis_it);  // 直接通过迭代器删除
+
+    for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
+      const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+      auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+      GE_ASSERT_NOTNULL(tensor_attr);
+      auto axis_it = std::find(tensor_attr->axis.begin(), tensor_attr->axis.end(), axis_id);
+      GE_ASSERT_TRUE(axis_it != tensor_attr->axis.end());
+      // 每一次删除使用的idx都是当前循环里查找出来的，所以不会删除错误
+      auto axis_idx = static_cast<int64_t>(std::distance(tensor_attr->axis.begin(), axis_it));
+      GELOGD("node %s %s output(%u), axis/repeats/strides on axis id %ld is del.", node->GetName().c_str(),
+             node->GetType().c_str(), i, axis_id);
+      tensor_attr->axis.erase(tensor_attr->axis.begin() + axis_idx);
+      // kScalarType补轴只补了axis，没补repeats和strides，因此scalar没有repeats和strides
+      if (node->GetType() == kScalarType) {
+        continue;
+      }
+      tensor_attr->repeats.erase(tensor_attr->repeats.begin() + axis_idx);
+      tensor_attr->strides.erase(tensor_attr->strides.begin() + axis_idx);
+    }
+  }
+  return SUCCESS;
+}
+
+inline Status RemoveInvalidAxis(AscGraph &asc_graph, const std::vector<int64_t> &graph_invalid_axis_id) {
+  if (graph_invalid_axis_id.empty()) {
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(RemoveGraphInvalidAxis(asc_graph, graph_invalid_axis_id));
+  for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
+    if (BackendUtils::IsOutputNode(node)) {
+      continue;
+    }
+    GE_ASSERT_SUCCESS(RemoveNodeInvalidAxis(node, graph_invalid_axis_id));
+  }
+  return SUCCESS;
+}
+
+inline Status GetAndRemoveInvalidAxis(AscGraph &asc_graph) {
+  std::vector<int64_t> graph_invalid_axis_id;
+  GE_ASSERT_SUCCESS(GetInvalidAxis(asc_graph, graph_invalid_axis_id));
+  GE_ASSERT_SUCCESS(RemoveInvalidAxis(asc_graph, graph_invalid_axis_id));
+  return SUCCESS;
+}
+
+inline Status RemoveInvalidAxisOnAscGraph(const ComputeGraphPtr &graph) {
+  for (const auto &node : graph->GetDirectNode()) {
+    if (!BackendUtils::IsBackendFuseNode(node)) {
+      continue;
+    }
+    if (node->GetType() == kAscBackendType) {
+      GELOGI("before remove invalid axis, AscBackend node(%s), type:%s.", node->GetName().c_str(),
+             node->GetType().c_str());
+      const auto &op_desc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(op_desc);
+      const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(attr);
+      GE_ASSERT_NOTNULL(attr->GetAscGraph());
+      GE_ASSERT_SUCCESS(GetAndRemoveInvalidAxis(*(attr->GetAscGraph())));
+      GELOGD("after remove invalid axis, dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(),
+             node->GetType().c_str());
+      BackendUtils::DumpAscGraph(node);
+    }
+  }
+  return SUCCESS;
+}
+
 inline Status CompleteNodeAttrsOnAscGraphForSched(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(
       ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, CompleteNodeAttrsOnAscGraph, "complete_attrs"));
+  // 1、后端处理不了 repeat为1，stride为0 的无效轴，需要去掉
+  // 2、无效轴判断条件：1）非FusedBackendNode，FusedBackendNode里面有concat，concat的轴repeat为1，stride为0是有效的
+  //                 2）graph轴id 例如 id_n 对应的 repeat为1，stride为0
+  //                 3）全图node的id_n对应的repeat均为1，stride均为0，此id_n才是无效轴
+  //                 4）满足条件的id_n对应的graph轴、调度轴、tensor轴的id_n需要删除
+  GE_ASSERT_SUCCESS(RemoveInvalidAxisOnAscGraph(ge_or_fused_asc_backend_graph));
   return SUCCESS;
 }
 }  // namespace asc_adapt
