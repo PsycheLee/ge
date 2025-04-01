@@ -1450,8 +1450,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV3) {
 
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}).data(), 5), 0);
-
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3};
   // end
@@ -1474,24 +1472,41 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
   ASSERT_NE(strided_sliced_node, nullptr);
   auto op_desc = strided_sliced_node->GetOpDesc();
   // 跳过hostcompute
-  op_desc->MutableInputDesc(0)->SetShape(GeShape({-1}));
+  auto data_node0 = cg->FindNode("data_0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {5, 6, 7, 8, 9};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 6);
   ASSERT_EQ(out_shape.GetDim(0), Symbol(1));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Max(Symbol(0), Symbol("s1")));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Max(Symbol(0), Symbol("s2")));
-  ASSERT_EQ(out_shape.GetDim(3), sym::Max(Symbol(0), Symbol("s3")));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Max(Symbol(0), Symbol("s4")));
+  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
+  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
+  ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
+  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4"));
   ASSERT_EQ(out_shape.GetDim(5), Symbol(1));
 }
 
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}).data(), 5), 0);
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3, 4};
   // end
@@ -1514,18 +1529,36 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   ASSERT_NE(strided_sliced_node, nullptr);
   auto op_desc = strided_sliced_node->GetOpDesc();
   // 跳过hostcompute
-  op_desc->MutableInputDesc(0)->SetShape(GeShape({-1}));
+  auto data_node0 = cg->FindNode("data_0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {5, 6, 7, 8, 9};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 5);
-  ASSERT_EQ(out_shape.GetDim(0), sym::Max(Symbol(0), (sym::Min(Symbol(5), Symbol("s0")) - sym::Min(Symbol(0), Symbol("s0")))));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Max(Symbol(0), (Symbol("s1") - sym::Min(Symbol(1), Symbol("s1")))));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Max(Symbol(0), (Symbol("s2") - sym::Min(Symbol(2), Symbol("s2")))));
-  ASSERT_EQ(out_shape.GetDim(3), sym::Max(Symbol(0), (sym::Min(Symbol(5), Symbol("s3")) - sym::Min(Symbol(3), (Symbol("s3"))))));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Max(Symbol(0), (Symbol("s4") - sym::Min(Symbol(4), Symbol("s4")))));
+  ASSERT_EQ(out_shape.GetDim(0), (sym::Min(Symbol(5), Symbol("s0")) - sym::Min(Symbol(0), Symbol("s0"))));
+  ASSERT_EQ(out_shape.GetDim(1), (Symbol("s1") - sym::Min(Symbol(1), Symbol("s1"))));
+  ASSERT_EQ(out_shape.GetDim(2), (Symbol("s2") - sym::Min(Symbol(2), Symbol("s2"))));
+  ASSERT_EQ(out_shape.GetDim(3), (sym::Min(Symbol(5), Symbol("s3")) - sym::Min(Symbol(3), (Symbol("s3")))));
+  ASSERT_EQ(out_shape.GetDim(4), (Symbol("s4") - sym::Min(Symbol(4), Symbol("s4"))));
 }
 
 /*

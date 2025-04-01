@@ -22,14 +22,27 @@ constexpr size_t kStartInputIndex = 1UL;
 constexpr size_t kEndInputIndex = 2UL;
 constexpr size_t kStridesInputIndex = 3UL;
 constexpr size_t kOutputIndex = 0UL;
-constexpr size_t kAttrBeginMaskIndex = 0UL;
-constexpr size_t kAttrEndMaskIndex = 1UL;
-constexpr size_t kAttrEllipsisMaskIndex = 2UL;
-constexpr size_t kAttrNewAxisMaskIndex = 3UL;
-constexpr size_t kAttrShrinkAxisMaskIndex = 4UL;
-constexpr size_t kAttrStartInputIndex = 0UL;
-constexpr size_t kAttrEndInputIndex = 1UL;
-constexpr size_t kAttrStridesInputIndex = 2UL;
+
+enum class StridedSliceAttrIndex {
+  kAttrBeginMaskIndex,
+  kAttrEndMaskIndex,
+  kAttrEllipsisMaskIndex,
+  kAttrNewAxisMaskIndex,
+  kAttrShrinkAxisMaskIndex,
+  kEnd
+};
+
+enum class StridedSliceDAttrIndex {
+  kAttrStartInputIndex,
+  kAttrEndInputIndex,
+  kAttrStridesInputIndex,
+  kAttrBeginMaskIndex,
+  kAttrEndMaskIndex,
+  kAttrEllipsisMaskIndex,
+  kAttrNewAxisMaskIndex,
+  kAttrShrinkAxisMaskIndex,
+  kEnd
+};
 
 struct StridedSliceAttr {
   int64_t begin_mask{0};
@@ -318,16 +331,22 @@ Status GetStridedSliceDIndexInput(gert::InferSymbolComputeContext *context, Strd
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
 
-  for (size_t i = 0; i < attrs->GetListInt(kAttrStartInputIndex)->GetSize(); i++) {
-    index_input.start_indexes.push_back(attrs->GetListInt(kAttrStartInputIndex)->GetData()[i]);
+  for (size_t i = 0;
+       i < attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStartInputIndex))->GetSize(); i++) {
+    index_input.start_indexes.push_back(
+        attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStartInputIndex))->GetData()[i]);
   }
 
-  for (size_t i = 0; i < attrs->GetListInt(kAttrEndInputIndex)->GetSize(); i++) {
-    index_input.end_indexes.push_back(attrs->GetListInt(kAttrEndInputIndex)->GetData()[i]);
+  for (size_t i = 0; i < attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEndInputIndex))->GetSize();
+       i++) {
+    index_input.end_indexes.push_back(
+        attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEndInputIndex))->GetData()[i]);
   }
 
-  for (size_t i = 0; i < attrs->GetListInt(kAttrStridesInputIndex)->GetSize(); i++) {
-    index_input.strides_indexes.push_back(attrs->GetListInt(kAttrStridesInputIndex)->GetData()[i]);
+  for (size_t i = 0;
+       i < attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStridesInputIndex))->GetSize(); i++) {
+    index_input.strides_indexes.push_back(
+        attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStridesInputIndex))->GetData()[i]);
   }
   return SUCCESS;
 }
@@ -336,11 +355,22 @@ Status GetStridedSliceMaskAttr(gert::InferSymbolComputeContext *context, Strided
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
 
-  auto begin_mask_ptr = attrs->GetInt(kAttrBeginMaskIndex);
-  auto end_mask_ptr = attrs->GetInt(kAttrEndMaskIndex);
-  auto ellipsis_mask_ptr = attrs->GetInt(kAttrEllipsisMaskIndex);
-  auto new_axis_mask_ptr = attrs->GetInt(kAttrNewAxisMaskIndex);
-  auto shrink_axis_mask_ptr = attrs->GetInt(kAttrShrinkAxisMaskIndex);
+  auto begin_mask_ptr = (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
+                            ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrBeginMaskIndex))
+                            : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrBeginMaskIndex));
+  auto end_mask_ptr = (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
+                          ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrEndMaskIndex))
+                          : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEndMaskIndex));
+  auto ellipsis_mask_ptr = (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
+                               ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrEllipsisMaskIndex))
+                               : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEllipsisMaskIndex));
+  auto new_axis_mask_ptr = (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
+                               ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrNewAxisMaskIndex))
+                               : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrNewAxisMaskIndex));
+  auto shrink_axis_mask_ptr =
+    (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
+          ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrShrinkAxisMaskIndex))
+          : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrShrinkAxisMaskIndex));
 
   GE_ASSERT_NOTNULL(begin_mask_ptr);
   GE_ASSERT_NOTNULL(end_mask_ptr);

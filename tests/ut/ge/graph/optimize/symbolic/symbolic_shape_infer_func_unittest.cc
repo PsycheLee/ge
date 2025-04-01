@@ -1494,7 +1494,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
                          .OutputNum(1)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 3. 正常场景：shape的长度为0
+  // 3. 异常场景：shape的长度为0
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1504,7 +1504,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
                          .AppendInputSymbolTensor(gert::SymbolShape(), true, {})
                          .OutputNum(1)
                          .Build();
-  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
   auto out_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(out_shape->GetDimNum(), 0);
   // 4. 正常场景：含有-1
@@ -2056,11 +2056,25 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   auto out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, (s0)))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c1, (s1)))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, (sym::Min(c5, s2) - sym::Min(c2, (s2)))));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, (s3)))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c4, (s4)))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
+  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, (s1))));
+  ASSERT_EQ(out_shape->GetDim(2), (sym::Min(c5, s2) - sym::Min(c2, (s2))));
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
+  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c4, (s4))));
+
+  auto cb1 = Symbol(128);
+  auto cb2 = Symbol(512);
+  // 当input长度小于begin，但是有new_axis
+  builder.Destroy();
+  BuildStridedSliceInferContext(builder, {cb1, cb2}, {c0, c0, c0}, {c0, c0, c0}, {c1, c1, c1},5,5,0,2,0);
+  infer_context = builder.Build();
+  ASSERT_EQ(func.first(infer_context), SUCCESS);
+  out_shape = infer_context->GetOutputSymbolShape(0);
+
+  ASSERT_EQ(out_shape->GetDimNum(), 3);
+  ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
+  ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
+  ASSERT_EQ(out_shape->GetDim(2), Symbol(512));
 
   // 稀疏模式：begin end strides小于input的长度
   builder.Destroy();
@@ -2070,11 +2084,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, (s0)))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c1, (s1)))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, (sym::Min(c5, s2) - sym::Min(c2, (s2)))));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, (s3)))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (s4 - sym::Min(c0, (s4)))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
+  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, (s1))));
+  ASSERT_EQ(out_shape->GetDim(2), (sym::Min(c5, s2) - sym::Min(c2, (s2))));
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
+  ASSERT_EQ(out_shape->GetDim(4), (s4 - sym::Min(c0, (s4))));
 
   // begin_mask
   builder.Destroy();
@@ -2085,11 +2099,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, (s0)))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0,sym::Min(c5,s1)));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0,sym::Min(c5,s2)));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, (s3)))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0,sym::Min(c5,s4)));
+  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, (s0))));
+  ASSERT_EQ(out_shape->GetDim(1), sym::Min(c5,s1));
+  ASSERT_EQ(out_shape->GetDim(2), sym::Min(c5,s2));
+  ASSERT_EQ(out_shape->GetDim(3),  (sym::Min(c5, s3) - sym::Min(c3, (s3))));
+  ASSERT_EQ(out_shape->GetDim(4), sym::Min(c5,s4));
   // end_mask
   builder.Destroy();
   BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2099,11 +2113,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, (s0)))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (s1 - sym::Min(c1, (s1)))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, (s2 - sym::Min(c2, (s2)))));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, (s3)))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (s4 - sym::Min(c4, (s4)))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
+  ASSERT_EQ(out_shape->GetDim(1), (s1 - sym::Min(c1, (s1))));
+  ASSERT_EQ(out_shape->GetDim(2), (s2 - sym::Min(c2, (s2))));
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
+  ASSERT_EQ(out_shape->GetDim(4), (s4 - sym::Min(c4, (s4))));
   // ellipsis_mask
   builder.Destroy();
   BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2113,11 +2127,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c1, s1))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s2));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, s3))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c4, s4))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
+  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, s1)));
+  ASSERT_EQ(out_shape->GetDim(2), s2);
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, s3)));
+  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c4, s4)));
   // new_axis_mask
   builder.Destroy();
   BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2128,21 +2142,21 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 8);
   // s0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0),(sym::Min(c5, s0) - sym::Min(c0, s0)));
   // 1
   ASSERT_EQ(out_shape->GetDim(1), c1);
   // 1
   ASSERT_EQ(out_shape->GetDim(2), c1);
   // s1
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c3, s1))));
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s1) - sym::Min(c3, s1)));
   // 1
   ASSERT_EQ(out_shape->GetDim(4), c1);
   // s2
-  ASSERT_EQ(out_shape->GetDim(5), sym::Max(c0, (s2 - sym::Min(c0, s2))));
+  ASSERT_EQ(out_shape->GetDim(5), (s2 - sym::Min(c0, s2)));
   // s3
-  ASSERT_EQ(out_shape->GetDim(6), sym::Max(c0, (s3 - sym::Min(c0, s3))));
+  ASSERT_EQ(out_shape->GetDim(6), (s3 - sym::Min(c0, s3)));
   // s4
-  ASSERT_EQ(out_shape->GetDim(7), sym::Max(c0, (s4 - sym::Min(c0, s4))));
+  ASSERT_EQ(out_shape->GetDim(7), (s4 - sym::Min(c0, s4)));
   // shrink_axis_mask
   builder.Destroy();
   BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2153,9 +2167,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 2);
   // s0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // s3
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, s3))));
+  ASSERT_EQ(out_shape->GetDim(1),  (sym::Min(c5, s3) - sym::Min(c3, s3)));
 
   // 稀疏模式下ellipsis_mask
   builder.Destroy();
@@ -2166,11 +2180,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, s1));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s2));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s3));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c2, s4))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
+  ASSERT_EQ(out_shape->GetDim(1), s1);
+  ASSERT_EQ(out_shape->GetDim(2), s2);
+  ASSERT_EQ(out_shape->GetDim(3), s3);
+  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c2, s4)));
 
   // ellipsis_mask和new_axis_mask
   builder.Destroy();
@@ -2183,19 +2197,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 7);
   // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // new beigin1
   ASSERT_EQ(out_shape->GetDim(1), c1);
   // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s1));
+  ASSERT_EQ(out_shape->GetDim(2), s1);
   // s2
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s2));
+  ASSERT_EQ(out_shape->GetDim(3), s2);
   // s3
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, s3));
+  ASSERT_EQ(out_shape->GetDim(4), s3);
   // new begin3
   ASSERT_EQ(out_shape->GetDim(5), c1);
   // s4 begin4
-  ASSERT_EQ(out_shape->GetDim(6), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c4, s4))));
+  ASSERT_EQ(out_shape->GetDim(6), (sym::Min(c5, s4) - sym::Min(c4, s4)));
 
   // ellipsis_mask和new_axis_mask
   builder.Destroy();
@@ -2207,17 +2221,17 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 7);
   // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // new beigin1
   ASSERT_EQ(out_shape->GetDim(1), c1);
   // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s1));
+  ASSERT_EQ(out_shape->GetDim(2), s1);
   // s2
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s2));
+  ASSERT_EQ(out_shape->GetDim(3), s2);
   // s3
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, s3));
+  ASSERT_EQ(out_shape->GetDim(4), s3);
   // s4
-  ASSERT_EQ(out_shape->GetDim(5), sym::Max(c0, s4));
+  ASSERT_EQ(out_shape->GetDim(5), s4);
   // new begin3
   ASSERT_EQ(out_shape->GetDim(6), c1);
 
@@ -2233,10 +2247,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 6);
   ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, s1));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s2));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s3));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, s4));
+  ASSERT_EQ(out_shape->GetDim(1), s1);
+  ASSERT_EQ(out_shape->GetDim(2), s2);
+  ASSERT_EQ(out_shape->GetDim(3), s3);
+  ASSERT_EQ(out_shape->GetDim(4), s4);
   ASSERT_EQ(out_shape->GetDim(5), c1);
 }
 
@@ -2778,11 +2792,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
 
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, (s0)))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c1, (s1)))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, (sym::Min(c5, s2) - sym::Min(c2, (s2)))));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, (s3)))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c4, (s4)))));
+  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, (s0))));
+  ASSERT_EQ(out_shape->GetDim(1),  (sym::Min(c5, s1) - sym::Min(c1, (s1))));
+  ASSERT_EQ(out_shape->GetDim(2),  (sym::Min(c5, s2) - sym::Min(c2, (s2))));
+  ASSERT_EQ(out_shape->GetDim(3),  (sym::Min(c5, s3) - sym::Min(c3, (s3))));
+  ASSERT_EQ(out_shape->GetDim(4),  (sym::Min(c5, s4) - sym::Min(c4, (s4))));
 
   // new_axis_mask
   builder.Destroy();
@@ -2879,11 +2893,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, (s0)))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (s1 - sym::Min(c1, (s1)))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, (s2 - sym::Min(c2, (s2)))));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, (s3)))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (s4 - sym::Min(c4, (s4)))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
+  ASSERT_EQ(out_shape->GetDim(1), (s1 - sym::Min(c1, (s1))));
+  ASSERT_EQ(out_shape->GetDim(2), (s2 - sym::Min(c2, (s2))));
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
+  ASSERT_EQ(out_shape->GetDim(4), (s4 - sym::Min(c4, (s4))));
   // ellipsis_mask
   builder.Destroy();
   BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
@@ -2893,11 +2907,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c1, s1))));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s2));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, s3))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c4, s4))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
+  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, s1)));
+  ASSERT_EQ(out_shape->GetDim(2), s2);
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, s3)));
+  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c4, s4)));
   // new_axis_mask
   builder.Destroy();
   BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
@@ -2908,21 +2922,21 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 8);
   // s0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // 1
   ASSERT_EQ(out_shape->GetDim(1), c1);
   // 1
   ASSERT_EQ(out_shape->GetDim(2), c1);
   // s1
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, (sym::Min(c5, s1) - sym::Min(c3, s1))));
+  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s1) - sym::Min(c3, s1)));
   // 1
   ASSERT_EQ(out_shape->GetDim(4), c1);
   // s2
-  ASSERT_EQ(out_shape->GetDim(5), sym::Max(c0, (s2 - sym::Min(c0, s2))));
+  ASSERT_EQ(out_shape->GetDim(5),  (s2 - sym::Min(c0, s2)));
   // s3
-  ASSERT_EQ(out_shape->GetDim(6), sym::Max(c0, (s3 - sym::Min(c0, s3))));
+  ASSERT_EQ(out_shape->GetDim(6),  (s3 - sym::Min(c0, s3)));
   // s4
-  ASSERT_EQ(out_shape->GetDim(7), sym::Max(c0, (s4 - sym::Min(c0, s4))));
+  ASSERT_EQ(out_shape->GetDim(7),  (s4 - sym::Min(c0, s4)));
 
   // shrink_axis_mask
   builder.Destroy();
@@ -2934,9 +2948,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 2);
   // s0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // s3
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, (sym::Min(c5, s3) - sym::Min(c3, s3))));
+  ASSERT_EQ(out_shape->GetDim(1),  (sym::Min(c5, s3) - sym::Min(c3, s3)));
 
   // 稀疏模式下ellipsis_mask
   builder.Destroy();
@@ -2947,11 +2961,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, s1));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s2));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s3));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c2, s4))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
+  ASSERT_EQ(out_shape->GetDim(1), s1);
+  ASSERT_EQ(out_shape->GetDim(2), s2);
+  ASSERT_EQ(out_shape->GetDim(3), s3);
+  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c2, s4)));
 
   //ellipsis_mask和new_axis_mask
   builder.Destroy();
@@ -2964,19 +2978,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 7);
   // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // new beigin1
   ASSERT_EQ(out_shape->GetDim(1), c1);
   // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s1));
+  ASSERT_EQ(out_shape->GetDim(2), s1);
   // s2
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s2));
+  ASSERT_EQ(out_shape->GetDim(3), s2);
   // s3
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, s3));
+  ASSERT_EQ(out_shape->GetDim(4), s3);
   // new begin3
   ASSERT_EQ(out_shape->GetDim(5), c1);
   // s4 begin4
-  ASSERT_EQ(out_shape->GetDim(6), sym::Max(c0, (sym::Min(c5, s4) - sym::Min(c4, s4))));
+  ASSERT_EQ(out_shape->GetDim(6), (sym::Min(c5, s4) - sym::Min(c4, s4)));
 
   // ellipsis_mask和new_axis_mask
   builder.Destroy();
@@ -2988,17 +3002,17 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 7);
   // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0), sym::Max(c0, (sym::Min(c5, s0) - sym::Min(c0, s0))));
+  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
   // new beigin1
   ASSERT_EQ(out_shape->GetDim(1), c1);
   // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s1));
+  ASSERT_EQ(out_shape->GetDim(2),  s1);
   // s2
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s2));
+  ASSERT_EQ(out_shape->GetDim(3),  s2);
   // s3
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, s3));
+  ASSERT_EQ(out_shape->GetDim(4),  s3);
   // s4
-  ASSERT_EQ(out_shape->GetDim(5), sym::Max(c0, s4));
+  ASSERT_EQ(out_shape->GetDim(5),  s4);
   // new begin3
   ASSERT_EQ(out_shape->GetDim(6), c1);
 
@@ -3014,10 +3028,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 
   ASSERT_EQ(out_shape->GetDimNum(), 6);
   ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1), sym::Max(c0, s1));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Max(c0, s2));
-  ASSERT_EQ(out_shape->GetDim(3), sym::Max(c0, s3));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Max(c0, s4));
+  ASSERT_EQ(out_shape->GetDim(1),  s1);
+  ASSERT_EQ(out_shape->GetDim(2),  s2);
+  ASSERT_EQ(out_shape->GetDim(3),  s3);
+  ASSERT_EQ(out_shape->GetDim(4),  s4);
   ASSERT_EQ(out_shape->GetDim(5), c1);
 
   //基础负数场景
