@@ -375,6 +375,25 @@ struct MergeInfo {
   std::vector<ascir::SizeExpr> merge_ub_strides;
 };
 
+struct ApiLoopParams {
+  std::vector<ascir::SizeExpr> outer_repeats;
+  std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
+  std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
+  ascir::SizeExpr cal_count = ge::ops::One;
+};
+
+struct VectorizedAixsLoopStatus {
+  ascir::SizeExpr prev_repeat = ge::ops::One;
+  std::vector<ascir::SizeExpr> prev_input_axis_stride;
+  std::vector<ascir::SizeExpr> prev_output_axis_stride;
+};
+
+struct VectorizedAixsLoopMergeStatus {
+  std::vector<ascir::SizeExpr> merge_repeats;
+  std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
+  std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
+};
+
 class KernelUtils {
  public:
   static std::string Max();
