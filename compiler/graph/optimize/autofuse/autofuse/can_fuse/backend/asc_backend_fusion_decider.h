@@ -276,7 +276,7 @@ class AscBackendFusionDecider : public FusionDecider {
   static Status GetPossibleFuseNodePairFromSubgraph(std::set<std::pair<NodePtr, NodePtr>> &fuse_possibility_map,
                                                     const ComputeGraphPtr &subgraph);
 
-  static Status ResetFusedSubgraphOutputsAttr(const NodePtr &node1, const NodePtr &node2);
+  static Status ResetFusedSubgraphOutputsAttr(const NodePtr &node);
 };
 
 // fusedAscBackendNode下的子图融合策略，canfuse条件是是否能循环合并

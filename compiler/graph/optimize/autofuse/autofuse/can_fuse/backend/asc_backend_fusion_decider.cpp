@@ -20,6 +20,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "utils/auto_fuse_config.h"
+#include "post_process/post_process_util.h"
 
 namespace ge {
 
@@ -561,8 +562,8 @@ Status AscBackendFusionDecider::GetFusePossibilityLinkNodes(const NodePtr &subgr
     auto data_out_anchor_peer = data_out_anchor->GetPeerInDataAnchors().at(i);
     GE_ASSERT_NOTNULL(data_out_anchor_peer);
     link_ascnode_map.insert(std::make_pair(in_anchor_peer->GetOwnerNode(), data_out_anchor_peer->GetOwnerNode()));
-    GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(in_anchor_peer->GetOwnerNode(),
-                                                    data_out_anchor_peer->GetOwnerNode()));
+    GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(in_anchor_peer->GetOwnerNode()));
+    GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(data_out_anchor_peer->GetOwnerNode()));
   }
   return SUCCESS;
 }
@@ -603,8 +604,8 @@ Status AscBackendFusionDecider::GetAllFusePossibilityNodes(const ComputeGraphPtr
         GE_ASSERT_NOTNULL(data2_out_anchor_peer);
         fuse_possibility_map.insert(
             std::make_pair(data1_out_anchor_peer->GetOwnerNode(), data2_out_anchor_peer->GetOwnerNode()));
-        GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(data1_out_anchor_peer->GetOwnerNode(),
-                                                        data2_out_anchor_peer->GetOwnerNode()));
+        GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(data1_out_anchor_peer->GetOwnerNode()));
+        GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(data2_out_anchor_peer->GetOwnerNode()));
       }
     }
   }
@@ -737,8 +738,12 @@ Status AscBackendFusionDecider::UpdateAxisGroupInfo(const NodePtr &node1, const 
                                                     const AscGraphAxisMapping &graph_axis_map) {
   optimize::autoschedule::AxisGroup axes_group1;
   GE_ASSERT_SUCCESS(BackendUtils::GetAscGraphAxisGroup(node1, axes_group1, graph_axis_map.GetNode1AxisMap()));
+  auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
+  GetInterAttrs(attr1).axis_group = axes_group1;
   optimize::autoschedule::AxisGroup axes_group2;
   GE_ASSERT_SUCCESS(BackendUtils::GetAscGraphAxisGroup(node2, axes_group2, graph_axis_map.GetNode2AxisMap()));
+  auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
+  GetInterAttrs(attr2).axis_group = axes_group2;
   optimize::autoschedule::AxisGroup merged_axes_group;
   GE_ASSERT_TRUE(BackendUtils::IsCanMergeAxisGroup(axes_group1, axes_group2, merged_axes_group));
   auto attr = BackendUtils::GetNodeAutoFuseAttr(new_node);
@@ -911,14 +916,24 @@ Status AscBackendFusionDecider::GetPossibleFuseNodePairFromSubgraph(
   return SUCCESS;
 }
 
-Status AscBackendFusionDecider::ResetFusedSubgraphOutputsAttr(const NodePtr &node1, const NodePtr &node2) {
-  // 需要重置fused_subgraph_outputs属性
-  const auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
-  GE_ASSERT_NOTNULL(autofuse_attr1);
-  GetInterAttrs(autofuse_attr1).fused_subgraph_outputs.clear();
-  const auto autofuse_attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
-  GE_ASSERT_NOTNULL(autofuse_attr2);
-  GetInterAttrs(autofuse_attr2).fused_subgraph_outputs.clear();
+Status AscBackendFusionDecider::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
+  // 如果ascbackend和fusedascbackend融合，ascbackend原来依赖输出一个引用，fusedascbackend链接的这个输入可能是多个引用，这个时候如果需要
+  // ascbackend被融合进fusedascbackend，fused_subgraph_outputs就不对了，需要重置fused_subgraph_outputs属性
+  const auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(autofuse_attr);
+  auto output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+  asc_adapt::RemoveDuplicates(output_nodes); // output_nodes去重
+  const auto node_out_data_size = node->GetAllOutDataAnchorsSize();
+  std::vector<ge::NodePtr> new_outputs;
+  for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
+    const auto node_out_anchor = node->GetOutDataAnchor(node_output);
+    GE_ASSERT_NOTNULL(node_out_anchor);
+    const auto &node_peer_anchors = node_out_anchor->GetPeerInDataAnchors();
+    for (size_t i = 0U; i < node_peer_anchors.size(); i++) {
+      new_outputs.push_back(output_nodes.at(node_output));
+    }
+  }
+  GetInterAttrs(autofuse_attr).fused_subgraph_outputs = new_outputs;
   GELOGI("reset fused subgraph outputs attr success.");
   return SUCCESS;
 }
