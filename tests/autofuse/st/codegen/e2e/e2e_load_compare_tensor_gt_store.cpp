@@ -198,6 +198,7 @@ void LoadCompareTensorGtStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load1->outputs[0].attr.buf.id = ge::kIdNone;
   load1->outputs[0].attr.que.id = 0;
+  load1->outputs[0].attr.mem.reuse_id = 0;
   load1->outputs[0].attr.que.depth = 1;
   load1->outputs[0].attr.que.buf_num = 1;
   load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -210,6 +211,7 @@ void LoadCompareTensorGtStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   load2->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load2->outputs[0].attr.buf.id = ge::kIdNone;
   load2->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.mem.reuse_id = 1;
   load2->outputs[0].attr.que.depth = 1;
   load2->outputs[0].attr.que.buf_num = 1;
   load2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -222,6 +224,7 @@ void LoadCompareTensorGtStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   gt->outputs[0].attr.mem.position = Position::kPositionVecOut;
   gt->outputs[0].attr.buf.id = ge::kIdNone;
   gt->outputs[0].attr.que.id = 2;
+  gt->outputs[0].attr.mem.reuse_id = 2;
   gt->outputs[0].attr.que.depth = 1;
   gt->outputs[0].attr.que.buf_num = 1;
   gt->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

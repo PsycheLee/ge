@@ -133,6 +133,7 @@ void LoadRprodStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   load->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load->outputs[0].attr.buf.id = ge::kIdNone;
   load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -144,6 +145,7 @@ void LoadRprodStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rprod->outputs[0].attr.mem.position = Position::kPositionVecOut;
   rprod->outputs[0].attr.buf.id = ge::kIdNone;
   rprod->outputs[0].attr.que.id = 1;
+  rprod->outputs[0].attr.mem.reuse_id = 1;
   rprod->outputs[0].attr.que.depth = 2;
   rprod->outputs[0].attr.que.buf_num = 2;
   rprod->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

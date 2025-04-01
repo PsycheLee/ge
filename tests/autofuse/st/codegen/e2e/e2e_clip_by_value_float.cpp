@@ -241,6 +241,7 @@ void ClipByValueFloat_AfterQueBufAlloc(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load1->outputs[0].attr.buf.id = ge::kIdNone;
   load1->outputs[0].attr.que.id = 0;
+  load1->outputs[0].attr.mem.reuse_id = 0;
   load1->outputs[0].attr.que.depth = 1;
   load1->outputs[0].attr.que.buf_num = 1;
   load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -253,6 +254,7 @@ void ClipByValueFloat_AfterQueBufAlloc(ge::AscGraph &graph) {
   load2->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load2->outputs[0].attr.buf.id = ge::kIdNone;
   load2->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.mem.reuse_id = 1;
   load2->outputs[0].attr.que.depth = 1;
   load2->outputs[0].attr.que.buf_num = 1;
   load2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -265,6 +267,7 @@ void ClipByValueFloat_AfterQueBufAlloc(ge::AscGraph &graph) {
   load3->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load3->outputs[0].attr.buf.id = ge::kIdNone;
   load3->outputs[0].attr.que.id = 2;
+  load3->outputs[0].attr.mem.reuse_id = 3;
   load3->outputs[0].attr.que.depth = 1;
   load3->outputs[0].attr.que.buf_num = 1;
   load3->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -277,6 +280,7 @@ void ClipByValueFloat_AfterQueBufAlloc(ge::AscGraph &graph) {
   clipbyvalue->outputs[0].attr.mem.position = Position::kPositionVecOut;
   clipbyvalue->outputs[0].attr.buf.id = ge::kIdNone;
   clipbyvalue->outputs[0].attr.que.id = 2;
+  clipbyvalue->outputs[0].attr.mem.reuse_id = 4;
   clipbyvalue->outputs[0].attr.que.depth = 1;
   clipbyvalue->outputs[0].attr.que.buf_num = 1;
   clipbyvalue->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

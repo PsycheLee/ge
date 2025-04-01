@@ -332,6 +332,7 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromQue_AndNotMerge) {
   tensor.attr.mem.tensor_id = 0;
   tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   tensor.attr.que.id = 1;
+  tensor.attr.mem.reuse_id = 1;
   tensor.attr.opt.merge_scope = ge::kIdNone;
 
   codegen::Tiler tiler;
@@ -342,7 +343,7 @@ TEST(CodegenKernel, TPipe_TensorAlloc_WhenTensorFromQue_AndNotMerge) {
   tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
   EXPECT_EQ(result, std::string{
     "LocalTensor<half> local_0;\n"
-    "local_0 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_0 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     });
 }
 
@@ -383,6 +384,7 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
     tensor.attr.mem.tensor_id = 0;
     tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
     tensor.attr.que.id = 1;
+    tensor.attr.mem.reuse_id = 1;
     tensor.attr.opt.merge_scope = ge::kIdNone;
 
     codegen::Tiler tiler;
@@ -393,7 +395,7 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
     tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
     EXPECT_EQ(result, std::string{
       "LocalTensor<half> local_0;\n"
-      "local_0 = q1_buf.template ReinterpretCast<half>();\n"
+      "local_0 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
       });
   }
 
@@ -403,6 +405,7 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
     tensor.attr.mem.tensor_id = 0;
     tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
     tensor.attr.que.id = 1;
+    tensor.attr.mem.reuse_id = 1;
     tensor.attr.opt.merge_scope = ge::kIdNone;
 
     codegen::Tiler tiler;
@@ -413,7 +416,7 @@ TEST(CodegenKernel, AddTensor_InvalidName) {
     tpipe.TensorAlloc(tpipe.GetTensor(tensor.attr.mem.tensor_id), result);
     EXPECT_EQ(result, std::string{
       "LocalTensor<half> local_0;\n"
-      "local_0 = q1_buf.template ReinterpretCast<half>();\n"
+      "local_0 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
       });
   }
 }
@@ -428,6 +431,7 @@ TEST(CodegenKernel, TPipe_InitTQueBuffers) {
   tensor.attr.mem.tensor_id = 0;
   tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   tensor.attr.que.id = 1;
+  tensor.attr.mem.reuse_id = 1;
 
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
@@ -767,9 +771,11 @@ class CodegenKernel_CallSync : public ::testing::Test {
     x->outputs[0].attr.mem.tensor_id = this->tensor_id++;
   }
 
-  ge::AscNodePtr AddNode(const char* name, const ge::AscNodePtr& input, bool has_output=true, const ge::AscNodePtr reuse = nullptr) {
+  ge::AscNodePtr AddNode(const char* name, const std::vector<ge::AscNodePtr>& inputs, bool has_output=true, const ge::AscNodePtr reuse_or_share = nullptr) {
     auto op_desc = std::make_shared<ge::OpDesc>(name, name);
-    op_desc->AddInputDesc(ge::GeTensorDesc());
+    for (int i = 0; i < inputs.size(); i++) {
+      op_desc->AddInputDesc(ge::GeTensorDesc());
+    }
     if (has_output) {
       op_desc->AddOutputDesc(ge::GeTensorDesc());
     }
@@ -777,16 +783,22 @@ class CodegenKernel_CallSync : public ::testing::Test {
     auto op = ge::OpDescUtils::CreateOperatorFromOpDesc(op_desc);
     graph.AddNode(op);
     auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
-    ge::GraphUtils::AddEdge(input->GetOutDataAnchor(0), node->GetInDataAnchor(0));
+    int32_t in_index = 0;
+    for (auto input : inputs) {
+      ge::GraphUtils::AddEdge(input->GetOutDataAnchor(0), node->GetInDataAnchor(in_index));
+      in_index++;
+    }
+    
 
     auto n = graph.FindNode(name);
     if (has_output) {
       n->outputs[0].attr.dtype = ge::DT_FLOAT16;
       n->outputs[0].attr.mem.tensor_id = this->tensor_id++;
       n->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+      n->outputs[0].attr.mem.reuse_id = n->outputs[0].attr.mem.tensor_id;
 
-      if (reuse != nullptr) {
-        auto reuse_output = reuse->outputs()[0];
+      if (reuse_or_share != nullptr) {
+        auto reuse_output = reuse_or_share->outputs()[0];
         n->outputs[0].attr.mem.alloc_type = reuse_output->attr.mem.alloc_type;
         n->outputs[0].attr.buf.id = reuse_output->attr.buf.id;
         n->outputs[0].attr.que.id = reuse_output->attr.que.id;
@@ -810,6 +822,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
       n->outputs[0].attr.dtype = ge::DT_FLOAT16;
       n->outputs[0].attr.mem.tensor_id = this->tensor_id++;
       n->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+      n->outputs[0].attr.mem.reuse_id = n->outputs[0].attr.mem.tensor_id;
 
       if (reuse != nullptr) {
         auto reuse_output = reuse->outputs()[0];
@@ -823,14 +836,26 @@ class CodegenKernel_CallSync : public ::testing::Test {
   }
 
   ge::AscNodePtr Load(const char* name, const ge::AscNodePtr& input, const ge::AscNodePtr reuse=nullptr) {
-    auto n = AddNode(name, input, true, reuse);
+    auto n = AddNode(name, {input}, true, reuse);
     n->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
 
     n->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
     if (reuse == nullptr) {
       n->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
       n->outputs[0].attr.que.id = n->outputs[0].attr.mem.tensor_id;
+      n->outputs[0].attr.mem.reuse_id = n->outputs[0].attr.mem.tensor_id;
     }
+
+    return n;
+  }
+
+  ge::AscNodePtr LoadForShare(const char* name, const ge::AscNodePtr& input, const ge::AscNodePtr share_pre) {
+    auto n = AddNode(name, {input}, true, share_pre);
+    n->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+
+    n->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    auto share_output = share_pre->outputs()[0];
+    n->outputs[0].attr.mem.reuse_id = share_output->attr.mem.reuse_id;
 
     return n;
   }
@@ -849,8 +874,8 @@ class CodegenKernel_CallSync : public ::testing::Test {
     return n;
   }
 
-  ge::AscNodePtr Vec(const char* name, const ge::AscNodePtr& input, bool has_output=true, const ge::AscNodePtr reuse = nullptr) {
-    auto n = AddNode(name, input, has_output, reuse);
+  ge::AscNodePtr Vec(const char* name, const std::vector<ge::AscNodePtr>& inputs, bool has_output=true, const ge::AscNodePtr reuse = nullptr) {
+    auto n = AddNode(name, inputs, has_output, reuse);
     n->attr.api.unit = ge::ComputeUnit::kUnitVector;
     if (has_output) {
       n->outputs[0].attr.mem.position = ge::Position::kPositionVecCalc;
@@ -864,19 +889,20 @@ class CodegenKernel_CallSync : public ::testing::Test {
   }
 
   ge::AscNodePtr VecOut(const char* name, const ge::AscNodePtr input=nullptr, const ge::AscNodePtr reuse=nullptr) {
-    auto n = (input == nullptr) ? AddNode(name, true, reuse) : AddNode(name, input, true, reuse);
+    auto n = (input == nullptr) ? AddNode(name, true, reuse) : AddNode(name, {input}, true, reuse);
     n->attr.api.unit = ge::ComputeUnit::kUnitVector;
     n->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
     if (reuse == nullptr) {
       n->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
       n->outputs[0].attr.que.id = n->outputs[0].attr.mem.tensor_id;
+      n->outputs[0].attr.mem.reuse_id = n->outputs[0].attr.mem.tensor_id;
     }
 
     return n;
   }
 
   ge::AscNodePtr Store(const char* name, const ge::AscNodePtr input) {
-    auto n = AddNode(name, input, /*has_output=*/false);
+    auto n = AddNode(name, {input}, /*has_output=*/false);
     n->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
 
     return n;
@@ -890,6 +916,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
     map<int, MockApiCall> calls;
     map<int64_t, codegen::ApiTensor*> buf_last_use;
     map<int64_t, codegen::ApiTensor*> que_last_use;
+    map<int64_t, map<int64_t, codegen::ApiTensor*>> que_last_share;
 
     std::map<ge::AscNode*, int64_t> node_to_order_;
     int64_t top_id = 0UL;
@@ -932,6 +959,16 @@ class CodegenKernel_CallSync : public ::testing::Test {
           }
           buf_last_use.insert({o->attr.buf.id, &it->second.outputs[o_index]});
         } else if (o->attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
+          map<int64_t, codegen::ApiTensor*>& last_share = que_last_share[o->attr.que.id];
+          auto share_tensor = last_share.find(o->attr.mem.reuse_id);
+          if (share_tensor != last_share.end()) {
+            auto &t = tpipe.GetTensor(o->attr.mem.tensor_id);
+            auto &t_share_prev = tpipe.GetTensor(share_tensor->second->id);
+            t.share_pre_size = t_share_prev.size.name;
+            share_tensor->second->share_next = &it->second.outputs[o_index];
+            it->second.outputs[o_index].share_prev = share_tensor->second;
+          }
+          last_share[o->attr.mem.reuse_id] = &it->second.outputs[o_index];
           auto reused_tensor = que_last_use.find(o->attr.que.id);
           if (reused_tensor != que_last_use.end()) {
             reused_tensor->second->reuse_next = &it->second.outputs[o_index];
@@ -954,13 +991,14 @@ class CodegenKernel_CallSync : public ::testing::Test {
 
 TEST_F(CodegenKernel_CallSync, Load_Vec__ShouldAllocFromQue_Enq_Deq_Free) {
   auto load = Load("load1", x);
-  auto vec = Vec("vec1", load);
+  auto vec = Vec("vec1", {load});
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -976,7 +1014,7 @@ TEST_F(CodegenKernel_CallSync, Load_Vec__ShouldAllocFromQue_Enq_Deq_Free) {
 
 TEST_F(CodegenKernel_CallSync, Vec_Vec__Should_PipeBarrier) {
   auto vec1 = Vec("vec1");
-  auto vec2 = Vec("vec2", vec1);
+  auto vec2 = Vec("vec2", {vec1});
 
   EXPECT_EQ(Generate(), std::string{
     "const uint32_t local_1_actual_size = 1;\n"
@@ -998,10 +1036,11 @@ TEST_F(CodegenKernel_CallSync, Vec_Store__Should_AllocFromQue_Enq_Deq_Free) {
   auto store = Store("store", vec1);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1014,15 +1053,16 @@ TEST_F(CodegenKernel_CallSync, Vec_Store__Should_AllocFromQue_Enq_Deq_Free) {
 
 TEST_F(CodegenKernel_CallSync, Load_MulitVec__ShouldDequeFirstVec_FreeAfterLastVec) {
   auto load = Load("load1", x);
-  auto vec1 = Vec("vec1", load, false);
-  auto vec2 = Vec("vec2", load, false);
-  auto vec3 = Vec("vec3", load, false);
+  auto vec1 = Vec("vec1", {load}, false);
+  auto vec2 = Vec("vec2", {load}, false);
+  auto vec3 = Vec("vec3", {load}, false);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1039,25 +1079,27 @@ TEST_F(CodegenKernel_CallSync, Load_MulitVec__ShouldDequeFirstVec_FreeAfterLastV
 
 TEST_F(CodegenKernel_CallSync, Load_Vec1_ReuseByVec1_WillPipeBeforeVec1_AnfFreeAfterVec2) {
   auto load = Load("load1", x);
-  auto vec1 = Vec("vec1", load, false);
+  auto vec1 = Vec("vec1", {load}, false);
   auto vec2 = Vec("vec2", true, load);
-  auto vec3 = Vec("vec3", vec2, false);
+  auto vec3 = Vec("vec3", {vec2}, false);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
     "q1_buf = q1.DeQue<uint8_t>();\n"
     "vec1();\n"
     "\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
     "pipe_barrier(PIPE_V);\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
-    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "vec2();\n"
     "\n"
     "pipe_barrier(PIPE_V);\n"
@@ -1069,15 +1111,16 @@ TEST_F(CodegenKernel_CallSync, Load_Vec1_ReuseByVec1_WillPipeBeforeVec1_AnfFreeA
 
 TEST_F(CodegenKernel_CallSync, Load1Vec1__Load2ReuseLoad1_ShouldFreeAlloc) {
   auto load1 = Load("load1", x);
-  auto vec1 = Vec("vec1", load1, false);
+  auto vec1 = Vec("vec1", {load1}, false);
   auto load2 = Load("load2", x, load1);
-  auto vec2 = Vec("vec2", load2, false);
+  auto vec2 = Vec("vec2", {load2}, false);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1085,10 +1128,11 @@ TEST_F(CodegenKernel_CallSync, Load1Vec1__Load2ReuseLoad1_ShouldFreeAlloc) {
     "vec1();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
-    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "load2();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1101,8 +1145,8 @@ TEST_F(CodegenKernel_CallSync, Load1Vec1__Load2ReuseLoad1_ShouldFreeAlloc) {
 
 TEST_F(CodegenKernel_CallSync, Vec_MulitVec__Should_PipeBarrierFirstVec) {
   auto vec1 = Vec("vec1");
-  auto vec2 = Vec("vec2", vec1);
-  auto vec3 = Vec("vec3", vec1);
+  auto vec2 = Vec("vec2", {vec1});
+  auto vec3 = Vec("vec3", {vec1});
 
   EXPECT_EQ(Generate(), std::string{
     "const uint32_t local_1_actual_size = 1;\n"
@@ -1127,13 +1171,14 @@ TEST_F(CodegenKernel_CallSync, Vec_MulitVec__Should_PipeBarrierFirstVec) {
 TEST_F(CodegenKernel_CallSync, Vec_Store_Vec__Should_AllocFromQue_Enq_Deq_PipeBarrier_Free) {
   auto vec1 = VecOut("vec1");
   auto store = Store("store", vec1);
-  auto vec2 = Vec("vec2", vec1);
+  auto vec2 = Vec("vec2", {vec1});
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1152,14 +1197,15 @@ TEST_F(CodegenKernel_CallSync, Vec_Store_Vec__Should_AllocFromQue_Enq_Deq_PipeBa
 
 TEST_F(CodegenKernel_CallSync, Vec_Vec_Store__Should_AllocFromQue_Enq_PipeBarrier_Deq_Free) {
   auto vec1 = VecOut("vec1");
-  auto vec2 = Vec("vec2", vec1);
+  auto vec2 = Vec("vec2", {vec1});
   auto store = Store("store", vec1);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1178,7 +1224,7 @@ TEST_F(CodegenKernel_CallSync, Vec_Vec_Store__Should_AllocFromQue_Enq_PipeBarrie
 
 TEST_F(CodegenKernel_CallSync, Vec1alloc_Vec2_Vec3ReuseVec1) {
   auto vec1 = Vec("vec1");
-  auto vec2 = Vec("vec2", vec1, false);
+  auto vec2 = Vec("vec2", {vec1}, false);
   auto vec3 = Vec("vec3", true, vec1);
 
   EXPECT_EQ(Generate(), std::string{
@@ -1200,7 +1246,7 @@ TEST_F(CodegenKernel_CallSync, Vec1alloc_Vec2_Vec3ReuseVec1) {
 
 TEST_F(CodegenKernel_CallSync, Vec1_Vec2_Vec3_Vec4ReuseVec1) {
   auto vec1 = Vec("vec1");
-  auto vec2 = Vec("vec2", vec1, false);
+  auto vec2 = Vec("vec2", {vec1}, false);
   auto vec3 = Vec("vec3", true, vec1);
   auto vec4 = Vec("vec4", true, vec1);
 
@@ -1230,16 +1276,17 @@ TEST_F(CodegenKernel_CallSync, Vec1_Vec2_Vec3_Vec4ReuseVec1) {
 
 TEST_F(CodegenKernel_CallSync, LoadEnq_DeqVec1_Vec23_PipeVec4ReuseLoad) {
   auto load = Load("load1", x);
-  auto vec1 = Vec("vec1", load, false);
-  auto vec2 = Vec("vec2", load, false);
-  auto vec3 = Vec("vec3", load, false);
+  auto vec1 = Vec("vec1", {load}, false);
+  auto vec2 = Vec("vec2", {load}, false);
+  auto vec3 = Vec("vec3", {load}, false);
   auto vec4 = Vec("vec4", true, load);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1250,10 +1297,11 @@ TEST_F(CodegenKernel_CallSync, LoadEnq_DeqVec1_Vec23_PipeVec4ReuseLoad) {
     "\n"
     "vec3();\n"
     "\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
     "pipe_barrier(PIPE_V);\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
-    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "vec4();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -1268,10 +1316,11 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2ReuseVec1)
   auto vec2 = Vec("vec2", true, vec1);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1283,10 +1332,11 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2ReuseVec1)
     "store3();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
-    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "vec2();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
@@ -1303,10 +1353,11 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2OutReuseVe
   auto res = Generate();
 
   EXPECT_EQ(res, std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1318,10 +1369,11 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2OutReuseVe
     "store3();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
-    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "vec2();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1334,16 +1386,17 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_DeqStore1_Stroe23Free_Vec2OutReuseVe
 
 TEST_F(CodegenKernel_CallSync, AllocVec1Enq_PipVec23_DeqStoreFree_Vec4ReuseVec1) {
   auto vec1 = VecOut("vec1");
-  auto vec2 = Vec("vec2", vec1, false);
-  auto vec3 = Vec("vec3", vec1, false);
+  auto vec2 = Vec("vec2", {vec1}, false);
+  auto vec3 = Vec("vec3", {vec1}, false);
   auto store = Store("store", vec1);
   auto vec4 = Vec("vec4", true, vec1);
 
   EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
     "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_1_actual_size = 1;\n"
     "LocalTensor<half> local_1;\n"
-    "local_1 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "vec1();\n"
     "q1.EnQue(q1_buf);\n"
     "\n"
@@ -1356,13 +1409,215 @@ TEST_F(CodegenKernel_CallSync, AllocVec1Enq_PipVec23_DeqStoreFree_Vec4ReuseVec1)
     "store();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
     "q1_buf = q1.AllocTensor<uint8_t>();\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
-    "local_2 = q1_buf.template ReinterpretCast<half>();\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "vec4();\n"
     "q1.FreeTensor(q1_buf);\n"
     "\n"
+  });
+}
+
+/*
+*    load1  load2
+*       \    /
+*         vec
+*   load1和load2共用
+*/
+TEST_F(CodegenKernel_CallSync, AllocLoad1_ShareLoad2Enq_DeqVec) {
+  auto load1 = Load("load1", x);
+  auto load2 = LoadForShare("load2", x, load1);
+  auto vec = Vec("vec", {load1, load2}, false);
+
+  EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load1();\n\n"
+    "q1_reuse1_offset = q1_reuse1_offset + KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load2();\n"
+    "q1.EnQue(q1_buf);\n\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "vec();\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+  });
+}
+
+/*
+*    load1  load2
+*       \    /
+*         vec
+*         ...
+*        load3
+*   load1和load2共用
+*   load3与load1/load2复用
+*/
+TEST_F(CodegenKernel_CallSync, AllocLoad1_ShareLoad2Enq_DeqVec_Load3ReuseLoad2) {
+  auto load1 = Load("load1", x);
+  auto load2 = LoadForShare("load2", x, load1);
+  auto vec = Vec("vec", {load1, load2}, false);
+  auto load3 = Load("load3", x, load2);
+
+  EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load1();\n\n"
+    "q1_reuse1_offset = q1_reuse1_offset + KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load2();\n"
+    "q1.EnQue(q1_buf);\n\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "vec();\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+    "uint32_t q1_reuse3_offset = 0;\n"
+    "q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = q1_buf[q1_reuse3_offset].template ReinterpretCast<half>();\n"
+    "load3();\n"
+    "q1.EnQue(q1_buf);\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+  });
+}
+
+/*
+*      load1
+*        |
+*       vec1
+*       ...
+*    load2  load3
+*       \    /
+*        vec2
+*   load1与load2和load3复用
+*   load2和load3共用
+*/
+TEST_F(CodegenKernel_CallSync, AllocLoad1Enq_DeqVec1_AllocLoad2_ShareLoad3Enq_DeqVec2) {
+  auto load1 = Load("load1", x);
+  auto vec1 = Vec("vec1", {load1}, false);
+  auto load2 = Load("load2", x, load1);
+  auto load3 = LoadForShare("load3", x, load2);
+  auto vec2 = Vec("vec2", {load2, load3}, false);
+
+  EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load1();\n"
+    "q1.EnQue(q1_buf);\n\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "vec1();\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+    "uint32_t q1_reuse2_offset = 0;\n"
+    "q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
+    "load2();\n\n"
+    "q1_reuse2_offset = q1_reuse2_offset + KernelUtils::BlkAlign<half>(local_2_size) * 2;\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
+    "load3();\n"
+    "q1.EnQue(q1_buf);\n\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "vec2();\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+  });
+}
+
+/*
+*    load1 load3  load2 
+*       \   /       |
+*        vec1     vec2
+*   load1和load3共用, load2使用其他que，拓扑序为load1 - load2 - load3 - vec1 - vec2
+*/
+TEST_F(CodegenKernel_CallSync, AllocLoad1_AllocLoad2Enq_ShareLoad3Enq_DeqVec1_DeqVec2) {
+  auto load1 = Load("load1", x);
+  auto load2 = Load("load2", x);
+  auto load3 = LoadForShare("load3", x, load1);
+  auto vec1 = Vec("vec1", {load1, load3}, false);
+  auto vec2 = Vec("vec2", {load2}, false);
+
+  EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load1();\n\n"
+    "uint32_t q2_reuse2_offset = 0;\n"
+    "LocalTensor<uint8_t> q2_buf = q2.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
+    "load2();\n"
+    "q2.EnQue(q2_buf);\n\n"
+    "q1_reuse1_offset = q1_reuse1_offset + KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load3();\n"
+    "q1.EnQue(q1_buf);\n\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "vec1();\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+    "q2_buf = q2.DeQue<uint8_t>();\n"
+    "vec2();\n"
+    "q2.FreeTensor(q2_buf);\n\n"
+  });
+}
+
+/*
+*    load1 load2 load3 
+*        \   |   /
+*           vec
+*   load1和load3共用, load2使用其他que
+*/
+TEST_F(CodegenKernel_CallSync, AllocLoad1_AllocLoad2Enq_ShareLoad3Enq_DeqDeqVec) {
+  auto load1 = Load("load1", x);
+  auto load2 = Load("load2", x);
+  auto load3 = LoadForShare("load3", x, load1);
+  auto vec = Vec("vec", {load1, load2, load3}, false);
+
+  EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load1();\n\n"
+    "uint32_t q2_reuse2_offset = 0;\n"
+    "LocalTensor<uint8_t> q2_buf = q2.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_2_actual_size = 1;\n"
+    "LocalTensor<half> local_2;\n"
+    "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
+    "load2();\n"
+    "q2.EnQue(q2_buf);\n\n"
+    "q1_reuse1_offset = q1_reuse1_offset + KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "const uint32_t local_3_actual_size = 1;\n"
+    "LocalTensor<half> local_3;\n"
+    "local_3 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "load3();\n"
+    "q1.EnQue(q1_buf);\n\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "q2_buf = q2.DeQue<uint8_t>();\n"
+    "vec();\n"
+    "q2.FreeTensor(q2_buf);\n"
+    "q1.FreeTensor(q1_buf);\n\n"
   });
 }
 
@@ -2016,9 +2271,6 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   store_op.x = load_op.y;
   y_op.x = store_op.y;
 
-  //graph.SetInputs({x_op});
-  //graph.SetOutputs({y_op});
-
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
   auto store = graph.FindNode("store");
@@ -2060,6 +2312,130 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
     "const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(half));\n"
     "const uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
     "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
+    "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"
+  });
+}
+
+TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x1_op("x1", graph);
+  x1_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Data x2_op("x2", graph);
+  x2_op.ir_attr.SetIndex(1);
+  ge::ascir_op::Data x3_op("x3", graph);
+  x3_op.ir_attr.SetIndex(2);
+  ge::ascir_op::Load load1_op("load1");
+  ge::ascir_op::Load load2_op("load2");
+  ge::ascir_op::Load load3_op("load3");
+  ge::ascir_op::Add add_op("add");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  y_op.ir_attr.SetIndex(0);
+  graph.AddNode(load1_op);
+  graph.AddNode(load2_op);
+  graph.AddNode(load3_op);
+  graph.AddNode(add_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+
+  load1_op.x = x1_op.y;
+  load2_op.x = x2_op.y;
+  load1_op.y.dtype = ge::DT_FLOAT16;
+  load2_op.y.dtype = ge::DT_FLOAT16;
+  load3_op.y.dtype = ge::DT_FLOAT16;
+  add_op.x1 = load1_op.y;
+  add_op.x2 = load2_op.y;
+  add_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = add_op.y;
+  y_op.x = store_op.y;
+
+  auto x1 = graph.FindNode("x1");
+  auto x2 = graph.FindNode("x2");
+  auto x3 = graph.FindNode("x3");
+  auto load1 = graph.FindNode("load1");
+  auto load2 = graph.FindNode("load2");
+  auto load3 = graph.FindNode("load3");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+
+  x1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x1->outputs[0].attr.mem.tensor_id = 0;
+  x2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x2->outputs[0].attr.mem.tensor_id = 1;
+  x3->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x3->outputs[0].attr.mem.tensor_id = 2;
+
+  load1->outputs[0].attr.axis = {z0.id};
+  load1->outputs[0].attr.vectorized_axis = {z0.id};
+  load1->outputs[0].attr.vectorized_strides = {One};
+  load1->outputs[0].attr.repeats = {z0.size};
+  load1->outputs[0].attr.strides = {One};
+  load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load1->outputs[0].attr.mem.tensor_id = 3;
+  load1->outputs[0].attr.que.id = 0;
+  load1->outputs[0].attr.mem.reuse_id = 0;
+  load1->outputs[0].attr.que.depth = 2;
+  load1->outputs[0].attr.que.buf_num = 2;
+  load1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load2->outputs[0].attr.axis = {z0.id};
+  load2->outputs[0].attr.vectorized_axis = {z0.id};
+  load2->outputs[0].attr.vectorized_strides = {One};
+  load2->outputs[0].attr.repeats = {z0.size};
+  load2->outputs[0].attr.strides = {One};
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.mem.tensor_id = 4;
+  load2->outputs[0].attr.que.id = 0;
+  load2->outputs[0].attr.mem.reuse_id = 0;
+  load2->outputs[0].attr.que.depth = 2;
+  load2->outputs[0].attr.que.buf_num = 2;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load3->outputs[0].attr.axis = {z0.id};
+  load3->outputs[0].attr.vectorized_axis = {z0.id};
+  load3->outputs[0].attr.vectorized_strides = {One};
+  load3->outputs[0].attr.repeats = {z0.size};
+  load3->outputs[0].attr.strides = {One};
+  load3->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load3->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load3->outputs[0].attr.mem.tensor_id = 5;
+  load3->outputs[0].attr.que.id = 0;
+  load3->outputs[0].attr.mem.reuse_id = 1;
+  load3->outputs[0].attr.que.depth = 2;
+  load3->outputs[0].attr.que.buf_num = 2;
+  load3->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 6;
+
+  ::ascir::ScheduleResult schedule_result;
+  schedule_result.input_nodes.push_back(x1);
+  schedule_result.input_nodes.push_back(x2);
+  schedule_result.input_nodes.push_back(x3);
+  schedule_result.output_nodes.push_back(y);
+  codegen::Kernel kernel(graph.GetName());
+  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  std::string result;
+  kernel.LocalTensorQueBufAlloc(result);
+  EXPECT_EQ(result, std::string{
+    "TPipe tpipe;\n\n"
+    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
+    "const uint32_t local_3_size = (t.s0 - 1) + 1;\n"
+    "const uint32_t local_3_que_buf_num = 2;\n"
+    "const uint32_t local_4_size = KernelUtils::BlkAlign<half>(local_3_size) + (t.s0 - 1) + 1;\n"
+    "const uint32_t local_4_que_buf_num = 2;\n"
+    "const uint32_t local_5_size = (t.s0 - 1) + 1;\n"
+    "const uint32_t local_5_que_buf_num = 2;\n\n\n"
+    "const uint32_t q0_size = KernelUtils::Max(local_3_size * sizeof(half), local_4_size * sizeof(half), local_5_size * sizeof(half));\n"
+    "const uint32_t q0_buf_num = KernelUtils::Max(local_3_que_buf_num, local_4_que_buf_num, local_5_que_buf_num);\n"
+    "TQue<TPosition::VECIN, 1> q0;\n"
     "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"
   });
 }
@@ -2527,6 +2903,7 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   load->outputs[0].attr.mem.tensor_id = 1;
   load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.merge_scope = ge::kIdNone;

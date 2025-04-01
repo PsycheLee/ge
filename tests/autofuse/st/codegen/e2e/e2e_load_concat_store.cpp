@@ -482,6 +482,7 @@ void LoadConcatStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     load1->outputs[0].attr.mem.position = Position::kPositionVecIn;
     load1->outputs[0].attr.buf.id = ge::kIdNone;
     load1->outputs[0].attr.que.id = 0;
+    load1->outputs[0].attr.mem.reuse_id = 0;
     load1->outputs[0].attr.que.depth = 2;
     load1->outputs[0].attr.que.buf_num = 2;
     load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -494,6 +495,7 @@ void LoadConcatStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     load2->outputs[0].attr.mem.position = Position::kPositionVecIn;
     load2->outputs[0].attr.buf.id = ge::kIdNone;
     load2->outputs[0].attr.que.id = 1;
+    load2->outputs[0].attr.mem.reuse_id = 1;
     load2->outputs[0].attr.que.depth = 2;
     load2->outputs[0].attr.que.buf_num = 2;
     load2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -506,6 +508,7 @@ void LoadConcatStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     concat->outputs[0].attr.mem.position = Position::kPositionVecOut;
     concat->outputs[0].attr.buf.id = ge::kIdNone;
     concat->outputs[0].attr.que.id = 2;
+    concat->outputs[0].attr.mem.reuse_id = 2;
     concat->outputs[0].attr.que.depth = 2;
     concat->outputs[0].attr.que.buf_num = 2;
     concat->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1025,6 +1028,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load1->outputs[0].attr.buf.id = ge::kIdNone;
   load1->outputs[0].attr.que.id = 0;
+  load1->outputs[0].attr.mem.reuse_id = 0;
   load1->outputs[0].attr.que.depth = 1;
   load1->outputs[0].attr.que.buf_num = 2;
   load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1037,6 +1041,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load2->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load2->outputs[0].attr.buf.id = ge::kIdNone;
   load2->outputs[0].attr.que.id = 1;
+  load2->outputs[0].attr.mem.reuse_id = 1;
   load2->outputs[0].attr.que.depth = 1;
   load2->outputs[0].attr.que.buf_num = 2;
   load2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1049,6 +1054,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load3->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load3->outputs[0].attr.buf.id = ge::kIdNone;
   load3->outputs[0].attr.que.id = 2;
+  load3->outputs[0].attr.mem.reuse_id = 2;
   load3->outputs[0].attr.que.depth = 1;
   load3->outputs[0].attr.que.buf_num = 2;
   load3->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1061,6 +1067,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load4->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load4->outputs[0].attr.buf.id = ge::kIdNone;
   load4->outputs[0].attr.que.id = 3;
+  load4->outputs[0].attr.mem.reuse_id = 3;
   load4->outputs[0].attr.que.depth = 1;
   load4->outputs[0].attr.que.buf_num = 2;
   load4->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1073,6 +1080,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load5->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load5->outputs[0].attr.buf.id = ge::kIdNone;
   load5->outputs[0].attr.que.id = 4;
+  load5->outputs[0].attr.mem.reuse_id = 4;
   load5->outputs[0].attr.que.depth = 1;
   load5->outputs[0].attr.que.buf_num = 2;
   load5->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1085,6 +1093,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load6->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load6->outputs[0].attr.buf.id = ge::kIdNone;
   load6->outputs[0].attr.que.id = 5;
+  load6->outputs[0].attr.mem.reuse_id = 5;
   load6->outputs[0].attr.que.depth = 1;
   load6->outputs[0].attr.que.buf_num = 2;
   load6->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1097,6 +1106,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   load7->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load7->outputs[0].attr.buf.id = ge::kIdNone;
   load7->outputs[0].attr.que.id = 6;
+  load7->outputs[0].attr.mem.reuse_id = 6;
   load7->outputs[0].attr.que.depth = 1;
   load7->outputs[0].attr.que.buf_num = 2;
   load7->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -1109,6 +1119,7 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   concat->outputs[0].attr.mem.position = Position::kPositionVecOut;
   concat->outputs[0].attr.buf.id = ge::kIdNone;
   concat->outputs[0].attr.que.id = 7;
+  concat->outputs[0].attr.mem.reuse_id = 7;
   concat->outputs[0].attr.que.depth = 1;
   concat->outputs[0].attr.que.buf_num = 2;
   concat->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

@@ -206,6 +206,7 @@ void BroadcastLoadStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   x0->outputs[0].attr.mem.position = Position::kPositionGM;
   x0->outputs[0].attr.buf.id = ge::kIdNone;
   x0->outputs[0].attr.que.id = ge::kIdNone;
+  x0->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   x0->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   x0->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
@@ -216,6 +217,7 @@ void BroadcastLoadStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   load0->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load0->outputs[0].attr.buf.id = ge::kIdNone;
   load0->outputs[0].attr.que.id = 0;
+  load0->outputs[0].attr.mem.reuse_id = 0;
   load0->outputs[0].attr.que.depth = 2;
   load0->outputs[0].attr.que.buf_num = 2;
   load0->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -237,6 +239,7 @@ void BroadcastLoadStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   x1->outputs[0].attr.mem.position = Position::kPositionGM;
   x1->outputs[0].attr.buf.id = ge::kIdNone;
   x1->outputs[0].attr.que.id = ge::kIdNone;
+  x1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   x1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   x1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
@@ -247,6 +250,7 @@ void BroadcastLoadStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load1->outputs[0].attr.buf.id = ge::kIdNone;
   load1->outputs[0].attr.que.id = 0;
+  load1->outputs[0].attr.mem.reuse_id = 1;
   load1->outputs[0].attr.que.depth = 2;
   load1->outputs[0].attr.que.buf_num = 2;
   load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -259,6 +263,7 @@ void BroadcastLoadStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   mul->outputs[0].attr.mem.position = Position::kPositionVecOut;
   mul->outputs[0].attr.buf.id = ge::kIdNone;
   mul->outputs[0].attr.que.id = 1;
+  mul->outputs[0].attr.mem.reuse_id = 2;
   mul->outputs[0].attr.que.depth = 2;
   mul->outputs[0].attr.que.buf_num = 2;
   mul->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -271,6 +276,7 @@ void BroadcastLoadStore_AfterQueBufAlloc(ge::AscGraph &graph) {
   store->outputs[0].attr.mem.position = Position::kPositionGM;
   store->outputs[0].attr.buf.id = ge::kIdNone;
   store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 }

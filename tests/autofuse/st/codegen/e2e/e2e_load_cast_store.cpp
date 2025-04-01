@@ -164,6 +164,7 @@ void LoadCastStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     load->outputs[0].attr.mem.position = Position::kPositionVecIn;
     load->outputs[0].attr.buf.id = ge::kIdNone;
     load->outputs[0].attr.que.id = 0;
+    load->outputs[0].attr.mem.reuse_id = 0;
     load->outputs[0].attr.que.depth = 2;
     load->outputs[0].attr.que.buf_num = 2;
     load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -176,6 +177,7 @@ void LoadCastStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     cast->outputs[0].attr.mem.position = Position::kPositionVecOut;
     cast->outputs[0].attr.buf.id = ge::kIdNone;
     cast->outputs[0].attr.que.id = 1;
+    cast->outputs[0].attr.mem.reuse_id = 1;
     cast->outputs[0].attr.que.depth = 2;
     cast->outputs[0].attr.que.buf_num = 2;
     cast->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

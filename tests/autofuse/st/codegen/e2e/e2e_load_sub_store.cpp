@@ -228,6 +228,7 @@ void LoadSubStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     load1->outputs[0].attr.mem.position = Position::kPositionVecIn;
     load1->outputs[0].attr.buf.id = ge::kIdNone;
     load1->outputs[0].attr.que.id = 0;
+    load1->outputs[0].attr.mem.reuse_id = 0;
     load1->outputs[0].attr.que.depth = 2;
     load1->outputs[0].attr.que.buf_num = 2;
     load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -239,7 +240,8 @@ void LoadSubStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     load2->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
     load2->outputs[0].attr.mem.position = Position::kPositionVecIn;
     load2->outputs[0].attr.buf.id = ge::kIdNone;
-    load2->outputs[0].attr.que.id = 1;
+    load2->outputs[0].attr.que.id = 0;
+    load2->outputs[0].attr.mem.reuse_id = 0;
     load2->outputs[0].attr.que.depth = 2;
     load2->outputs[0].attr.que.buf_num = 2;
     load2->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -252,6 +254,7 @@ void LoadSubStore_AfterQueBufAlloc(ge::AscGraph &graph) {
     sub->outputs[0].attr.mem.position = Position::kPositionVecOut;
     sub->outputs[0].attr.buf.id = ge::kIdNone;
     sub->outputs[0].attr.que.id = 2;
+    sub->outputs[0].attr.mem.reuse_id = 2;
     sub->outputs[0].attr.que.depth = 2;
     sub->outputs[0].attr.que.buf_num = 2;
     sub->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

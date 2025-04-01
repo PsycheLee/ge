@@ -160,6 +160,7 @@ void LoadAbsStore_AfterQueBufAlloc_DiscreteLoad(ge::AscGraph &graph) {
     load->outputs[0].attr.mem.position = Position::kPositionVecIn;
     load->outputs[0].attr.buf.id = ge::kIdNone;
     load->outputs[0].attr.que.id = 0;
+    load->outputs[0].attr.mem.reuse_id = 0;
     load->outputs[0].attr.que.depth = 2;
     load->outputs[0].attr.que.buf_num = 2;
     load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -172,6 +173,7 @@ void LoadAbsStore_AfterQueBufAlloc_DiscreteLoad(ge::AscGraph &graph) {
     abs->outputs[0].attr.mem.position = Position::kPositionVecOut;
     abs->outputs[0].attr.buf.id = ge::kIdNone;
     abs->outputs[0].attr.que.id = 1;
+    abs->outputs[0].attr.mem.reuse_id = 1;
     abs->outputs[0].attr.que.depth = 2;
     abs->outputs[0].attr.que.buf_num = 2;
     abs->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

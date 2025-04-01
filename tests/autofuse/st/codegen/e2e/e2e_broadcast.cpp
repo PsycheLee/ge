@@ -158,6 +158,7 @@ void LoadBroadcastStore_AfterAutofuse(ge::AscGraph& graph, int broad_axis, ge::D
   x->outputs[0].attr.mem.position = Position::kPositionGM;
   x->outputs[0].attr.buf.id = ge::kIdNone;
   x->outputs[0].attr.que.id = ge::kIdNone;
+  x->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   x->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   x->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 
@@ -167,6 +168,7 @@ void LoadBroadcastStore_AfterAutofuse(ge::AscGraph& graph, int broad_axis, ge::D
   load->outputs[0].attr.mem.position = Position::kPositionVecIn;
   load->outputs[0].attr.buf.id = ge::kIdNone;
   load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
   load->outputs[0].attr.que.depth = 2;
   load->outputs[0].attr.que.buf_num = 2;
   load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -178,6 +180,7 @@ void LoadBroadcastStore_AfterAutofuse(ge::AscGraph& graph, int broad_axis, ge::D
   broadcast->outputs[0].attr.mem.position = Position::kPositionVecOut;
   broadcast->outputs[0].attr.buf.id = ge::kIdNone;
   broadcast->outputs[0].attr.que.id = 1;
+  broadcast->outputs[0].attr.mem.reuse_id = 1;
   broadcast->outputs[0].attr.que.depth = 2;
   broadcast->outputs[0].attr.que.buf_num = 2;
   broadcast->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -189,6 +192,7 @@ void LoadBroadcastStore_AfterAutofuse(ge::AscGraph& graph, int broad_axis, ge::D
   store->outputs[0].attr.mem.position = Position::kPositionGM;
   store->outputs[0].attr.buf.id = ge::kIdNone;
   store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 }
@@ -289,6 +293,13 @@ void ConstructGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs)
   store->attr.api.unit = ComputeUnit::kUnitMTE2;
 
   optimizer.BufQueAlloc(graph, impl_graphs);
+
+  load = impl_graphs[0].FindNode("load");
+  broadcast = impl_graphs[0].FindNode("broadcast");
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  broadcast->outputs[0].attr.que.id = 1;
+  broadcast->outputs[0].attr.mem.reuse_id = 1;
 }
 
 void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs, std::vector<bool> is_broadcast_axis) {
@@ -403,5 +414,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   auto load = impl_graphs[0].FindNode("load");
   auto broadcast = impl_graphs[0].FindNode("broadcast");
   load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
   broadcast->outputs[0].attr.que.id = 1;
+  broadcast->outputs[0].attr.mem.reuse_id = 1;
 }

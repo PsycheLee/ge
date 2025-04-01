@@ -66,6 +66,12 @@ std::string Variable::Define(std::string &&init, bool define_const) const {
     return ss.str();
 }
 
+std::string Variable::Assign(std::string &value) const {
+  std::stringstream ss;
+  ss << name << " = " << value << ";";
+  return ss.str();
+}
+
 std::string Variable::DefineConstReciprocal() const {
   std::stringstream ss;
   ss << "const " << type << " " << name << "_recip" << " = (" << type << ")((float)1.0 / (float)" << name << ");";
@@ -158,6 +164,8 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
       actual_size(this->name + "_actual_size"),
       que_depth(this->name + "_que_depth"),
       que_buf_num(this->name + "_que_buf_num"),
+      que_share_offset("q" + std::to_string(tensor.attr.que.id) +
+                       "_reuse" + std::to_string(tensor.attr.mem.reuse_id) + "_offset"),
       const_value(0),
       const_value_expr(ge::Symbol(0)),
       que_depth_value(tensor.attr.que.depth),
@@ -482,6 +490,17 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
   }
 
   ss << " + 1";
+  return ss.str();
+}
+
+std::string Tiler::ShareTensorVectorizedSize(const Tensor &tensor) const {
+  stringstream ss;
+  if (tensor.alloc_type == ge::AllocType::kAllocTypeQueue && tensor.share_pre_size != "0") {
+    std::string blk_align;
+    (void)KernelUtils::BlkAlign(tensor.dtype, blk_align);
+    ss << blk_align << "(" << tensor.share_pre_size << ") + ";
+  }
+  ss << this->TensorVectorizedSize(tensor);
   return ss.str();
 }
 
@@ -871,6 +890,16 @@ const Tensor &TPipe::GetTensor(const ascir::TensorId id) const {
   return iter->second;
 }
 
+Tensor &TPipe::GetTensor(const ascir::TensorId id) {
+  auto iter = this->tensors.find(id);
+  if (iter == this->tensors.end()) {
+    GELOGE(ge::FAILED, "Codegen tensor[%ld] not found", id);
+    throw std::runtime_error("Tensor not found " + to_string(id));
+  }
+
+  return iter->second;
+}
+
 Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
   if (tensor.is_constant) {
     result = "";
@@ -897,7 +926,12 @@ Status TPipe::TensorAlloc(const Tensor& tensor, std::string &result) const {
       std::string dtype_name;
       GE_CHK_STATUS_RET(Tensor::DtypeName(tensor.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(tensor.dtype));
-      ss << tensor << " = " << *buf << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+      if (tensor.alloc_type == ge::AllocType::kAllocTypeQueue) {
+        ss << tensor << " = " << *buf << "[" << tensor.que_share_offset << "]"
+           << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+      } else {
+        ss << tensor << " = " << *buf << ".template ReinterpretCast<" << dtype_name << ">();" << std::endl;
+      }
   } else {
       GELOGE(ge::FAILED, "Codegen tensor[%ld, %s] merge scope[%ld] not supported", tensor.id, tensor.name.c_str(),
                   tensor.merge_scope);
@@ -933,7 +967,7 @@ std::string TPipe::TensorSizeCalc() const {
 
   for (auto& [id, t] : this->tensors) {
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      ss << t.size.DefineConst(this->tiler.TensorVectorizedSize(t)) << std::endl;
+      ss << t.size.DefineConst(this->tiler.ShareTensorVectorizedSize(t)) << std::endl;
       ss << t.que_buf_num.DefineConst(to_string(t.que_buf_num_value)) << std::endl;
     } else if (t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       ss << t.size.DefineConst(this->tiler.TensorVectorizedSize(t)) << std::endl;
@@ -1269,8 +1303,11 @@ Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
 
 ApiTensor::ApiTensor()
     : id(ge::kIdNone),
+      reuse_id(ge::kIdNone),
       reuse_from(nullptr),
       reuse_next(nullptr),
+      share_prev(nullptr),
+      share_next(nullptr),
       write(nullptr)
 {}
 
@@ -1279,6 +1316,7 @@ ApiCall::ApiCall(const ascir::NodeView& node) : unit(node->attr.api.unit), type(
     for(auto o : node->outputs()) {
       auto& t = this->outputs.emplace_back();
       t.id = o->attr.mem.tensor_id;
+      t.reuse_id = o->attr.mem.reuse_id;
       t.write = this;
     }
   }
@@ -2381,6 +2419,66 @@ static bool IsInplaceOutput(const ApiCall& call, const ApiTensor& tensor) {
   return false;
 }
 
+static bool IsInShareQue(const ApiTensor& tensor) {
+  return (tensor.share_prev != nullptr) || (tensor.share_next != nullptr);
+}
+
+static bool IsFirstShare(const ApiTensor& tensor) {
+  return (tensor.share_prev == nullptr);
+}
+
+static bool IsLastShare(const ApiTensor& tensor) {
+  return (tensor.share_next == nullptr);
+}
+
+
+/*
+* que共用只存在于 多个load的输出连接同一vec运算算子的输入场景
+*  load0 load1 load2
+*     \   |     /
+*        vec
+*
+* load0 load1 load2 的输出共用一个que
+*/
+bool ApiCall::WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const {
+  if (IsInShareQue(*in)) {
+    if (in->share_prev == nullptr && IsFirstRead(*this, *in)) {
+      ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+    }
+    return true;
+  }
+  return false;
+}
+
+bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const {
+  std::string relative_offset;
+  if (IsFirstShare(out)) {
+    // 第一个share tensor 或 仅复用的tenosr 初始化为 uint32_t q<id>_reuse<id>_offset = 0;
+    ss << t.que_share_offset.Define("0") << std::endl;
+  }
+  if (IsInShareQue(out)) {
+    if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
+      if (out.reuse_from != nullptr && out.share_prev == nullptr) {
+        ss << tpipe.GetQue(t.que_id).AllocBuf(false);
+      } else if (out.reuse_from == nullptr && out.share_prev == nullptr) {
+        ss << tpipe.GetQue(t.que_id).AllocBuf();
+      }
+    }
+    if (!IsFirstShare(out)) {
+      auto prev_tensor = tpipe.GetTensor(out.share_prev->id);
+      auto size = ge::GetSizeByDataType((ge::DataType)prev_tensor.dtype);
+      std::string blk_align;
+      (void)KernelUtils::BlkAlign(prev_tensor.dtype, blk_align);
+      relative_offset = t.que_share_offset.name + " + " +
+                        blk_align + "(" + prev_tensor.size.name + ") * " + std::to_string(size);
+      ss << t.que_share_offset.Assign(relative_offset);
+      ss << std::endl;
+    }
+    return true;
+  }
+  return false;
+}
+
 void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
   std::vector<int64_t> handled_tensors;
   for (auto in : this->inputs) {
@@ -2392,6 +2490,9 @@ void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
     handled_tensors.push_back(in->id);
     auto t = tpipe.GetTensor(in->id);
     if (this->unit == ge::ComputeUnit::kUnitVector) {
+      if (this->WaitShareInputs(tpipe, in, t, ss)) {
+        continue;
+      }
       if (t.position == ge::Position::kPositionVecIn && IsFirstRead(*this, *in)) {
         ss << tpipe.GetQue(t.que_id).DequeBuf(false);
       } else if (t.position == ge::Position::kPositionVecCalc && IsFirstRead(*this, *in)) {
@@ -2425,7 +2526,9 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss) const {
     }
 
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
+      if (this->AllocShareOutputs(tpipe, out, t, ss)) {
+        GELOGI("tensor id %ld alloc with share", out.id);
+      } else if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
         if (out.reuse_from != nullptr) {
           ss << tpipe.GetQue(t.que_id).AllocBuf(false);
         } else {
@@ -2475,8 +2578,10 @@ void ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
   for (auto out: this->outputs) {
     auto t = tpipe.GetTensor(out.id);
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      if (t.position == ge::Position::kPositionVecIn || t.position == ge::Position::kPositionVecOut) {
-        ss << tpipe.GetQue(t.que_id).EnqueBuf();
+      if (IsLastShare(out)) { // 非共用 或者 最后一个共用
+        if (t.position == ge::Position::kPositionVecIn || t.position == ge::Position::kPositionVecOut) {
+          ss << tpipe.GetQue(t.que_id).EnqueBuf();
+        }
       }
     }
   }
@@ -2493,6 +2598,9 @@ void ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
     auto reuse_next = in->reuse_next == nullptr ? nullptr : &tpipe.GetTensor(in->reuse_next->id);
     auto it = find(freed_que.begin(), freed_que.end(), t.que_id);
     if (it != freed_que.end()) {
+      continue;
+    }
+    if (!IsLastShare(*in)) {
       continue;
     }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
@@ -2528,7 +2636,7 @@ void ApiCall::FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const
       continue;
     }
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      if (out.reuse_next == nullptr) {
+      if (out.reuse_next == nullptr && IsLastShare(out)) {
         ss << tpipe.GetQue(t.que_id).FreeBuf();
         freed_que.push_back(t.que_id);
       } else if (t.position == ge::Position::kPositionVecOut) {
@@ -2617,13 +2725,14 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, bool is_link_
   return false;
 }
 
-Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler) {
+Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler, TPipe& tpipe) {
   auto current_loop = this;
   std::vector<ascir::AxisId> current_axis;
 
   std::map<ascir::TensorId, ApiCall*> tensor_calls;
   map<ascir::BufId, ApiTensor*> buf_last_use;
   map<ascir::QueId, ApiTensor*> que_last_use;
+  map<ascir::QueId, map<ascir::ReuseId, ApiTensor*>> que_last_share;
 
   for (auto node: nodes) {
     // Loop enter or create
@@ -2690,13 +2799,35 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
 
       auto out_index = ge::ascir::AscTensorUtils::Index(*out);
       if (out->attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
-        GELOGI("Que[%ld] update last use call type[%s] output[%d]", out->attr.que.id, call->type.c_str(),  out_index);
+        GELOGI("Que[%ld] update last use call type[%s] output[%d]", out->attr.que.id, call->type.c_str(), out_index);
+        GE_CHK_BOOL_RET_STATUS(out->attr.que.id != ge::kIdNone && out->attr.mem.reuse_id != ge::kIdNone, ge::FAILED,
+                               "ConstructFromNodes tensor[%ld] que id[%ld] or reuse id[%ld] invalid",
+                               call->outputs[out_index].id, out->attr.que.id, out->attr.mem.reuse_id);
+        map<ascir::ReuseId, ApiTensor*>& last_share = que_last_share[out->attr.que.id];
+        auto share_tensor = last_share.find(out->attr.mem.reuse_id);
+        if (share_tensor != last_share.end()) {
+          auto &t = tpipe.GetTensor(out->attr.mem.tensor_id);
+          auto &t_share_prev = tpipe.GetTensor(share_tensor->second->id);
+          t.share_pre_size = t_share_prev.size.name;
+          share_tensor->second->share_next = &call->outputs[out_index];
+          call->outputs[out_index].share_prev = share_tensor->second;
+          GELOGI("Que[%ld] reuse id[%ld] tensor id[%ld] share with id[%ld]", out->attr.que.id,
+            out->attr.mem.reuse_id, call->outputs[out_index].id, share_tensor->second->id);
+        }
+        last_share[out->attr.mem.reuse_id] = &call->outputs[out_index];
+
         auto reused_tensor = que_last_use.find(out->attr.que.id);
         if (reused_tensor != que_last_use.end()) {
-          reused_tensor->second->reuse_next = &call->outputs[out_index];
-          call->outputs[out_index].reuse_from = reused_tensor->second;
-          GELOGI("Que[%ld] tensor id[%ld] reuse from tensor id[%ld]", out->attr.que.id,
-                    call->outputs[out_index].id, reused_tensor->second->id);
+          if (reused_tensor->second->reuse_id != call->outputs[out_index].reuse_id) {
+            reused_tensor->second->reuse_next = &call->outputs[out_index];
+            call->outputs[out_index].reuse_from = reused_tensor->second;
+            GELOGI("Que[%ld] reuse id[%ld] tensor id[%ld] reuse from tensor id[%ld] reuse id[%ld]", out->attr.que.id,
+                   out->attr.mem.reuse_id, call->outputs[out_index].id, reused_tensor->second->id,
+                   reused_tensor->second->reuse_id);
+          } else {
+            GELOGI("Que[%ld] reuse id[%ld] tensor id[%ld] share with last same que tensor", out->attr.que.id,
+                   out->attr.mem.reuse_id, call->outputs[out_index].id, reused_tensor->second->id);
+          }
         }
         que_last_use[out->attr.que.id] = &call->outputs[out_index];
       } else if (out->attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
@@ -3127,7 +3258,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   }
 
   // Parse for loop
-  return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler);
+  return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler, kernel.tpipe);
 }
 
 Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph) {

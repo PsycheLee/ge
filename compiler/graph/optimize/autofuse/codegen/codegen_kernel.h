@@ -42,6 +42,7 @@ public:
     return Define(std::move(init), true);
   }
   std::string DefineConstReciprocal() const;
+  std::string Assign(std::string &value) const;
 };
 
 struct Int : public Variable {
@@ -99,6 +100,8 @@ class Tensor : public Variable {
   Uint32 actual_size;
   Uint32 que_depth;
   Uint32 que_buf_num;
+  Uint32 que_share_offset;
+  std::string share_pre_size{"0"}; /* 共用场景，前一个size */
 
   float const_value; /** Constant node value */
   ascir::SizeExpr const_value_expr; /** Constant node value */
@@ -218,6 +221,7 @@ class Tiler : public Code {
   Status BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr& size_a, const ascir::SizeExpr& size_b, std::string &result) const;
   std::string TensorVectorizedOffset(const std::vector<ascir::AxisId> &current_axis, const Tensor &tensor) const;
   std::string TensorVectorizedSize(const Tensor &tensor) const;
+  std::string ShareTensorVectorizedSize(const Tensor &tensor) const;
   std::string TensorActualSize(const Tensor &tensor) const;
   const Axis& GetAxis(const ascir::AxisId id) const;
   std::string AxisSize(const ascir::AxisId id) const;
@@ -259,6 +263,7 @@ class TPipe : public Variable {
   const TQue &GetQue(const ascir::QueId id) const;
   const TBuf &GetBuf(const ascir::BufId id) const;
   const Tensor &GetTensor(const ascir::TensorId id) const;
+  Tensor &GetTensor(const ascir::TensorId id);
 
   Status InitTQueBuffers(const TQue &que, std::string &result) const;
   Status InitTBufBuffer(const TBuf &buf, std::string &result) const;
@@ -291,8 +296,11 @@ struct LoopBody {
 
 struct ApiTensor {
   ascir::TensorId id;
+  ascir::ReuseId reuse_id;
   struct ApiTensor* reuse_from;
   struct ApiTensor* reuse_next;
+  struct ApiTensor* share_prev;
+  struct ApiTensor* share_next;
   const ApiCall* write;
   std::vector<const ApiCall*> reads;
 
@@ -315,6 +323,8 @@ struct ApiCall {
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
+  bool WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
+  bool AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
   Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss) const;
   void SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
   void FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
@@ -332,7 +342,7 @@ struct Loop {
   void AddCall(ApiCall *call);
 
   /* 将会通过new 申请内存，需要通过Destruct释放 */
-  Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler);
+  Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler, TPipe& tpipe);
   void Destruct();
 
   std::string Generate(const Tiler& tiler, const TPipe& tpipe) const;
