@@ -127,7 +127,7 @@ def ascbc_kernel_compile(
     args_list = args[0]
     if use_list_tensor_desc:
         inputs = args_list[:input_num]
-        outputs = args_list[:output_num]
+        outputs = args_list[input_num: input_num + output_num]
         args_list = [inputs, outputs]
         input_num = 1
         output_num = 1
