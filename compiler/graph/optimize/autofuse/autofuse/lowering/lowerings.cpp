@@ -1080,6 +1080,7 @@ graphStatus LowerSplit(const NodePtr &node) {
 
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
+REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
 REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
@@ -1177,6 +1178,34 @@ REGISTER_LOWERING(ZerosLike) {
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(scalar_var, status));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(SigmoidGrad) {
+  auto x = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(x);
+  auto y = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(y);
+  auto mul_x = loop::Mul(loop::Load(x), loop::Load(x));
+  auto sub_x = loop::Sub(loop::Load(x), mul_x);
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(sub_x, loop::Load(y)));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Fill) {
+  std::vector<loop::Index> indices;
+  std::vector<Expression> src_dims;
+  auto src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(loop::GetBufferShape(src, src_dims) == GRAPH_SUCCESS);
+  indices.emplace_back(src_dims);
+
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), dims));
+  indices.emplace_back(dims);
+  loop::Index broadcast;
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), src_dims, broadcast));
   return GRAPH_SUCCESS;
 }
 
