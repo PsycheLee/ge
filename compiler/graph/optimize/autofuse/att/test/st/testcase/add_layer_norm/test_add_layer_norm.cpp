@@ -658,7 +658,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x1Local->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x1Local->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x1Local->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x1Local->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x1Local->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x1Local->outputs[0].attr.buf.id = ascir::ID_NONE;
   x1Local->outputs[0].attr.que.id = x1Que;
   x1Local->outputs[0].attr.que.depth = 1;
@@ -670,7 +670,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x2Local->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x2Local->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x2Local->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x2Local->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x2Local->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x2Local->outputs[0].attr.buf.id = ascir::ID_NONE;
   x2Local->outputs[0].attr.que.id = x2Que;
   x2Local->outputs[0].attr.que.depth = 1;
@@ -682,7 +682,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   biasLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   biasLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   biasLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  biasLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  biasLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   biasLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   biasLocal->outputs[0].attr.que.id = biasQue;
   biasLocal->outputs[0].attr.que.depth = 1;
@@ -694,7 +694,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mean->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mean->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  mean->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   mean->outputs[0].attr.buf.id = ascir::ID_NONE;
   mean->outputs[0].attr.que.id = meanQue;
   mean->outputs[0].attr.que.depth = 1;
@@ -704,7 +704,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mean->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mean->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[1].attr.opt.reuse_id = ascir::ID_NONE;
+  mean->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
   mean->outputs[1].attr.buf.id = ascir::ID_NONE;
   mean->outputs[1].attr.que.id = xQue;
   mean->outputs[1].attr.que.depth = 1;
@@ -714,7 +714,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mean->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mean->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[2].attr.opt.reuse_id = ascir::ID_NONE;
+  mean->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
   mean->outputs[2].attr.buf.id = ascir::ID_NONE;
   mean->outputs[2].attr.que.id = x32Queue;
   mean->outputs[2].attr.que.depth = 1;
@@ -734,7 +734,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   one->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   one->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   one->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  one->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  one->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   one->outputs[0].attr.buf.id = oneTBuf;
   one->outputs[0].attr.que.id = ascir::ID_NONE;
   one->outputs[0].attr.que.depth = ascir::ID_NONE;
@@ -746,7 +746,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   rstd->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   rstd->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  rstd->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   rstd->outputs[0].attr.buf.id =ascir::ID_NONE;
   rstd->outputs[0].attr.que.id = yQue;
   rstd->outputs[0].attr.que.depth = 1;
@@ -756,7 +756,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   rstd->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   rstd->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[1].attr.opt.reuse_id = ascir::ID_NONE;
+  rstd->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
   rstd->outputs[1].attr.buf.id = ascir::ID_NONE;
   rstd->outputs[1].attr.que.id = rstdQue;
   rstd->outputs[1].attr.que.depth = 1;
@@ -776,7 +776,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   betaLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   betaLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   betaLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  betaLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  betaLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   betaLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   betaLocal->outputs[0].attr.que.id = betaQue;
   betaLocal->outputs[0].attr.que.depth = 1;
@@ -792,7 +792,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   gammaLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   gammaLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   gammaLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  gammaLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  gammaLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   gammaLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   gammaLocal->outputs[0].attr.que.id = gammaQue;
   gammaLocal->outputs[0].attr.que.depth = 1;
@@ -804,7 +804,7 @@ void Add_Layer_Norm_Normal_AfterQueBufAlloc(ascir::HintGraph &graph) {
   y->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   y->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   y->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  y->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  y->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   y->outputs[0].attr.buf.id = ascir::ID_NONE;
   y->outputs[0].attr.que.id = yQue;
   y->outputs[0].attr.que.depth = 1;
@@ -1181,7 +1181,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x1Local->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x1Local->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x1Local->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x1Local->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x1Local->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x1Local->outputs[0].attr.buf.id = ascir::ID_NONE;
   x1Local->outputs[0].attr.que.id = x1Que;
   x1Local->outputs[0].attr.que.depth = 1;
@@ -1193,7 +1193,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x2Local->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x2Local->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x2Local->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x2Local->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x2Local->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x2Local->outputs[0].attr.buf.id = ascir::ID_NONE;
   x2Local->outputs[0].attr.que.id = x2Que;
   x2Local->outputs[0].attr.que.depth = 1;
@@ -1205,7 +1205,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   biasLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   biasLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   biasLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  biasLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  biasLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   biasLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   biasLocal->outputs[0].attr.que.id = biasQue;
   biasLocal->outputs[0].attr.que.depth = 1;
@@ -1217,7 +1217,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mean->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mean->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  mean->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   mean->outputs[0].attr.buf.id = ascir::ID_NONE;
   mean->outputs[0].attr.que.id = meanQue;
   mean->outputs[0].attr.que.depth = 1;
@@ -1227,7 +1227,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mean->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mean->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[1].attr.opt.reuse_id = ascir::ID_NONE;
+  mean->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
   mean->outputs[1].attr.buf.id = ascir::ID_NONE;
   mean->outputs[1].attr.que.id = xQue;
   mean->outputs[1].attr.que.depth = 1;
@@ -1237,7 +1237,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   mean->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mean->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mean->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  mean->outputs[2].attr.opt.reuse_id = ascir::ID_NONE;
+  mean->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
   mean->outputs[2].attr.buf.id = ascir::ID_NONE;
   mean->outputs[2].attr.que.id = yQue;
   mean->outputs[2].attr.que.depth = 1;
@@ -1257,7 +1257,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   rstd->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   rstd->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  rstd->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   rstd->outputs[0].attr.buf.id =ascir::ID_NONE;
   rstd->outputs[0].attr.que.id = yQue;
   rstd->outputs[0].attr.que.depth = 1;
@@ -1267,7 +1267,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   rstd->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   rstd->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   rstd->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  rstd->outputs[1].attr.opt.reuse_id = ascir::ID_NONE;
+  rstd->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
   rstd->outputs[1].attr.buf.id = ascir::ID_NONE;
   rstd->outputs[1].attr.que.id = rstdQue;
   rstd->outputs[1].attr.que.depth = 1;
@@ -1287,7 +1287,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   betaLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   betaLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   betaLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  betaLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  betaLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   betaLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   betaLocal->outputs[0].attr.que.id = betaQue;
   betaLocal->outputs[0].attr.que.depth = 1;
@@ -1303,7 +1303,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   gammaLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   gammaLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   gammaLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  gammaLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  gammaLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   gammaLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   gammaLocal->outputs[0].attr.que.id = gammaQue;
   gammaLocal->outputs[0].attr.que.depth = 1;
@@ -1315,7 +1315,7 @@ void Add_Layer_Norm_Slice_AfterQueBufAlloc(ascir::HintGraph &graph) {
   y->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   y->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   y->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  y->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  y->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   y->outputs[0].attr.buf.id = ascir::ID_NONE;
   y->outputs[0].attr.que.id = yQue;
   y->outputs[0].attr.que.depth = 1;
@@ -1704,7 +1704,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x1Local->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x1Local->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x1Local->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x1Local->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x1Local->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x1Local->outputs[0].attr.buf.id = ascir::ID_NONE;
   x1Local->outputs[0].attr.que.id = x1Que;
   x1Local->outputs[0].attr.que.depth = 1;
@@ -1716,7 +1716,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x2Local->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x2Local->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x2Local->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x2Local->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x2Local->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x2Local->outputs[0].attr.buf.id = ascir::ID_NONE;
   x2Local->outputs[0].attr.que.id = x2Que;
   x2Local->outputs[0].attr.que.depth = 1;
@@ -1728,7 +1728,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   biasLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   biasLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   biasLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  biasLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  biasLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   biasLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   biasLocal->outputs[0].attr.que.id = biasQue;
   biasLocal->outputs[0].attr.que.depth = 1;
@@ -1740,7 +1740,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   part1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   part1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  part1->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   part1->outputs[0].attr.buf.id = ascir::ID_NONE;
   part1->outputs[0].attr.que.id = xQue;
   part1->outputs[0].attr.que.depth = 1;
@@ -1750,7 +1750,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   part1->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   part1->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[1].attr.opt.reuse_id = ascir::ID_NONE;
+  part1->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
   part1->outputs[1].attr.buf.id = ascir::ID_NONE;
   part1->outputs[1].attr.que.id = x32Que;
   part1->outputs[1].attr.que.depth = 1;
@@ -1760,7 +1760,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   part1->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   part1->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[2].attr.opt.reuse_id = ascir::ID_NONE;
+  part1->outputs[2].attr.mem.reuse_id = ascir::ID_NONE;
   part1->outputs[2].attr.buf.id = ascir::ID_NONE;
   part1->outputs[2].attr.que.id = yQue;
   part1->outputs[2].attr.que.depth = 1;
@@ -1770,7 +1770,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1->outputs[3].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   part1->outputs[3].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   part1->outputs[3].attr.mem.position = ge::Position::kPositionVecOut;
-  part1->outputs[3].attr.opt.reuse_id = ascir::ID_NONE;
+  part1->outputs[3].attr.mem.reuse_id = ascir::ID_NONE;
   part1->outputs[3].attr.buf.id = ascir::ID_NONE;
   part1->outputs[3].attr.que.id = vQue;
   part1->outputs[3].attr.que.depth = 1;
@@ -1790,7 +1790,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1Final->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   part1Final->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   part1Final->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  part1Final->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  part1Final->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   part1Final->outputs[0].attr.buf.id =ascir::ID_NONE;
   part1Final->outputs[0].attr.que.id = meanQue;
   part1Final->outputs[0].attr.que.depth = 1;
@@ -1800,7 +1800,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   part1Final->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   part1Final->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   part1Final->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  part1Final->outputs[1].attr.opt.reuse_id = ascir::ID_NONE;
+  part1Final->outputs[1].attr.mem.reuse_id = ascir::ID_NONE;
   part1Final->outputs[1].attr.buf.id = ascir::ID_NONE;
   part1Final->outputs[1].attr.que.id = rstdQue;
   part1Final->outputs[1].attr.que.depth = 1;
@@ -1820,7 +1820,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   x32->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   x32->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   x32->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  x32->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  x32->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   x32->outputs[0].attr.buf.id = ascir::ID_NONE;
   x32->outputs[0].attr.que.id = vQue;
   x32->outputs[0].attr.que.depth = 1;
@@ -1836,7 +1836,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   betaLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   betaLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   betaLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  betaLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  betaLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   betaLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   betaLocal->outputs[0].attr.que.id = x2Que;
   betaLocal->outputs[0].attr.que.depth = 1;
@@ -1852,7 +1852,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   gammaLocal->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   gammaLocal->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   gammaLocal->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  gammaLocal->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  gammaLocal->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   gammaLocal->outputs[0].attr.buf.id = ascir::ID_NONE;
   gammaLocal->outputs[0].attr.que.id = biasQue;
   gammaLocal->outputs[0].attr.que.depth = 1;
@@ -1864,7 +1864,7 @@ void Add_Layer_Norm_Welford_AfterQueBufAlloc(ascir::HintGraph &graph) {
   y->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   y->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   y->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  y->outputs[0].attr.opt.reuse_id = ascir::ID_NONE;
+  y->outputs[0].attr.mem.reuse_id = ascir::ID_NONE;
   y->outputs[0].attr.buf.id = ascir::ID_NONE;
   y->outputs[0].attr.que.id = yQue;
   y->outputs[0].attr.que.depth = 1;

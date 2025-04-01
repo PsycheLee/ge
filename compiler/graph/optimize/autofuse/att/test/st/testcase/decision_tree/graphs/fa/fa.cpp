@@ -1056,7 +1056,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   bmm1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   bmm1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   bmm1->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  bmm1->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  bmm1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   bmm1->outputs[0].attr.buf.id = ge::kIdNone;
   bmm1->outputs[0].attr.que.id = mmRes1Que;
   bmm1->outputs[0].attr.que.depth = 2;
@@ -1068,7 +1068,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   load1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  load1->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  load1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   load1->outputs[0].attr.buf.id = ge::kIdNone;
   load1->outputs[0].attr.que.id = stage1Que;
   load1->outputs[0].attr.que.depth = 2;
@@ -1080,7 +1080,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   loadPse->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   loadPse->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   loadPse->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  loadPse->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  loadPse->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   loadPse->outputs[0].attr.buf.id = pseTBuf;
   loadPse->outputs[0].attr.que.id = ge::kIdNone;
   loadPse->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1092,7 +1092,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   castPse->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   castPse->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   castPse->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  castPse->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  castPse->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   castPse->outputs[0].attr.buf.id = commonTBuf;
   castPse->outputs[0].attr.que.id = ge::kIdNone;
   castPse->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1104,7 +1104,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   add1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   add1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   add1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  add1->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  add1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   add1->outputs[0].attr.buf.id = ge::kIdNone;
   add1->outputs[0].attr.que.id = stage1Que;
   add1->outputs[0].attr.que.depth = 2;
@@ -1116,7 +1116,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   mul1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   mul1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mul1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  mul1->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  mul1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   mul1->outputs[0].attr.buf.id = ge::kIdNone;
   mul1->outputs[0].attr.que.id = stage1Que;
   mul1->outputs[0].attr.que.depth = 2;
@@ -1128,7 +1128,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   select->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   select->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   select->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  select->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  select->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   select->outputs[0].attr.buf.id = ge::kIdNone;
   select->outputs[0].attr.que.id = stage1Que;
   select->outputs[0].attr.que.depth = 2;
@@ -1140,7 +1140,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   softmaxExp->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   softmaxExp->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   softmaxExp->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  softmaxExp->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  softmaxExp->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   softmaxExp->outputs[0].attr.buf.id = ge::kIdNone;
   softmaxExp->outputs[0].attr.que.id = softmaxExpQueue;
   softmaxExp->outputs[0].attr.que.depth = 2;
@@ -1152,7 +1152,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   softmaxApiTmpBuf->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   softmaxApiTmpBuf->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   softmaxApiTmpBuf->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  softmaxApiTmpBuf->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  softmaxApiTmpBuf->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   softmaxApiTmpBuf->outputs[0].attr.buf.id = commonTBuf;
   softmaxApiTmpBuf->outputs[0].attr.que.id = ge::kIdNone;
   softmaxApiTmpBuf->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1164,7 +1164,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   flashSoftmax->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   flashSoftmax->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   flashSoftmax->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  flashSoftmax->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  flashSoftmax->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   flashSoftmax->outputs[0].attr.buf.id = ge::kIdNone;
   flashSoftmax->outputs[0].attr.que.id = stage1Que;
   flashSoftmax->outputs[0].attr.que.depth = 2;
@@ -1175,7 +1175,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   flashSoftmax->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   flashSoftmax->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   flashSoftmax->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  flashSoftmax->outputs[1].attr.opt.reuse_id = ge::kIdNone;
+  flashSoftmax->outputs[1].attr.mem.reuse_id = ge::kIdNone;
   flashSoftmax->outputs[1].attr.buf.id = softmaxMaxBuf;
   flashSoftmax->outputs[1].attr.que.id = ge::kIdNone;
   flashSoftmax->outputs[1].attr.que.depth = ge::kIdNone;
@@ -1186,7 +1186,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   flashSoftmax->outputs[2].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   flashSoftmax->outputs[2].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   flashSoftmax->outputs[2].attr.mem.position = ge::Position::kPositionVecOut;
-  flashSoftmax->outputs[2].attr.opt.reuse_id = ge::kIdNone;
+  flashSoftmax->outputs[2].attr.mem.reuse_id = ge::kIdNone;
   flashSoftmax->outputs[2].attr.buf.id = ge::kIdNone;
   flashSoftmax->outputs[2].attr.que.id = softmaxSumQueue;
   flashSoftmax->outputs[2].attr.que.depth = 2;
@@ -1198,7 +1198,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   loadAttenMask->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   loadAttenMask->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   loadAttenMask->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  loadAttenMask->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  loadAttenMask->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   loadAttenMask->outputs[0].attr.buf.id = maskTbufPing;
   loadAttenMask->outputs[0].attr.que.id = ge::kIdNone;
   loadAttenMask->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1210,7 +1210,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   loadDropMask->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   loadDropMask->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   loadDropMask->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  loadDropMask->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  loadDropMask->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   loadDropMask->outputs[0].attr.buf.id = maskTbufPong;
   loadDropMask->outputs[0].attr.que.id = ge::kIdNone;
   loadDropMask->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1222,7 +1222,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   dropout->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   dropout->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   dropout->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  dropout->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  dropout->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   dropout->outputs[0].attr.buf.id = ge::kIdNone;
   dropout->outputs[0].attr.que.id = stage1Que;
   dropout->outputs[0].attr.que.depth = 2;
@@ -1234,7 +1234,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   castVec1Res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   castVec1Res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   castVec1Res->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  castVec1Res->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  castVec1Res->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   castVec1Res->outputs[0].attr.buf.id = pseTBuf;
   castVec1Res->outputs[0].attr.que.id = ge::kIdNone;
   castVec1Res->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1246,7 +1246,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   storeVec1Res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   storeVec1Res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   storeVec1Res->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  storeVec1Res->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  storeVec1Res->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   storeVec1Res->outputs[0].attr.buf.id = ge::kIdNone;
   storeVec1Res->outputs[0].attr.que.id = stage1ResQueue;
   storeVec1Res->outputs[0].attr.que.depth = 2;
@@ -1258,7 +1258,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   bmm2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   bmm2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   bmm2->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  bmm2->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  bmm2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   bmm2->outputs[0].attr.buf.id = ge::kIdNone;
   bmm2->outputs[0].attr.que.id = mm2ResQueue;
   bmm2->outputs[0].attr.que.depth = 2;
@@ -1270,7 +1270,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   load2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  load2->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  load2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   load2->outputs[0].attr.buf.id = commonTBuf;
   load2->outputs[0].attr.que.id = ge::kIdNone;
   load2->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1282,7 +1282,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   addResOut->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   addResOut->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   addResOut->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  addResOut->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  addResOut->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   addResOut->outputs[0].attr.buf.id = ge::kIdNone;
   addResOut->outputs[0].attr.que.id = vec2ResQueue;
   addResOut->outputs[0].attr.que.depth = 2;
@@ -1294,7 +1294,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   loadAddResOut->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   loadAddResOut->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   loadAddResOut->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  loadAddResOut->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  loadAddResOut->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   loadAddResOut->outputs[0].attr.buf.id = stage2Buf;
   loadAddResOut->outputs[0].attr.que.id = ge::kIdNone;
   loadAddResOut->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1306,7 +1306,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   mulRes->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   mulRes->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mulRes->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  mulRes->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  mulRes->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   mulRes->outputs[0].attr.buf.id = stage2Buf;
   mulRes->outputs[0].attr.que.id = ge::kIdNone;
   mulRes->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1318,7 +1318,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   addRes->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   addRes->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   addRes->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  addRes->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  addRes->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   addRes->outputs[0].attr.buf.id = stage2Buf;
   addRes->outputs[0].attr.que.id = ge::kIdNone;
   addRes->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1330,7 +1330,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   div->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   div->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   div->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  div->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  div->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   div->outputs[0].attr.buf.id = stage2Buf;
   div->outputs[0].attr.que.id = ge::kIdNone;
   div->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1342,7 +1342,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   castBmm2Res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   castBmm2Res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   castBmm2Res->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  castBmm2Res->outputs[0].attr.opt.reuse_id = castBmm2Res->outputs[0].attr.mem.tensor_id;
+  castBmm2Res->outputs[0].attr.mem.reuse_id = castBmm2Res->outputs[0].attr.mem.tensor_id;
   castBmm2Res->outputs[0].attr.buf.id = stage2Buf;
   castBmm2Res->outputs[0].attr.que.id = ge::kIdNone;
   castBmm2Res->outputs[0].attr.que.depth = ge::kIdNone;
@@ -1354,7 +1354,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   store->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  store->outputs[0].attr.opt.reuse_id = 0;
+  store->outputs[0].attr.mem.reuse_id = 0;
   store->outputs[0].attr.opt.ref_tensor = 0;
 
   auto storeSoftmaxMax = graph.FindNode("storeSoftmaxMax");
@@ -1362,7 +1362,7 @@ void FaAfterQueBufAlloc(ge::AscGraph &graph) {
   storeSoftmaxMax->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   storeSoftmaxMax->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   storeSoftmaxMax->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  storeSoftmaxMax->outputs[0].attr.opt.reuse_id = 0;
+  storeSoftmaxMax->outputs[0].attr.mem.reuse_id = 0;
   storeSoftmaxMax->outputs[0].attr.opt.ref_tensor = 0;
 }
 

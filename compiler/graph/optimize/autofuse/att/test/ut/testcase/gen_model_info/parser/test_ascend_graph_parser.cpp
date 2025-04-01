@@ -315,4 +315,15 @@ TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
   //ASSERT_EQ(parser.tuning_space_->graph_input_infos.optional_atts.size(), 1);
   ASSERT_EQ(parser.tuning_space_->block_dims.size(), 0);
 }
+
+TEST_F(TestAscendGraphParser, case_global_container)
+{
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  ge::AscTensorAttr ascir_tensor_info;
+  ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM;
+  ascir_tensor_info.mem.reuse_id = 0;
+  EXPECT_EQ(ascend_graph_parser.ConstructGlobalContainer(ascir_tensor_info), att::SUCCESS);
+}
 }

@@ -227,7 +227,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   load1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  load1->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  load1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   load1->outputs[0].attr.buf.id = load1_buffer_id;
   load1->outputs[0].attr.que.id = ge::kIdNone;
   load1->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -238,7 +238,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   mul_tmp_value->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   mul_tmp_value->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   mul_tmp_value->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  mul_tmp_value->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  mul_tmp_value->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   mul_tmp_value->outputs[0].attr.buf.id = mul_tmp_buffer_id;
   mul_tmp_value->outputs[0].attr.que.id = ge::kIdNone;
   mul_tmp_value->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -249,7 +249,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   div_tmp_value->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   div_tmp_value->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   div_tmp_value->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  div_tmp_value->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  div_tmp_value->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   div_tmp_value->outputs[0].attr.buf.id = div_tmp_buffer_id;
   div_tmp_value->outputs[0].attr.que.id = ge::kIdNone;
   div_tmp_value->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -260,7 +260,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   exp_tmp_value->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   exp_tmp_value->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   exp_tmp_value->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  exp_tmp_value->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  exp_tmp_value->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   exp_tmp_value->outputs[0].attr.buf.id = exp_tmp_buffer_id;
   exp_tmp_value->outputs[0].attr.que.id = ge::kIdNone;
   exp_tmp_value->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
@@ -270,7 +270,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   vf_call1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   vf_call1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   vf_call1->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  vf_call1->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  vf_call1->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   vf_call1->outputs[0].attr.buf.id = mul_tmp_buffer_id;
   vf_call1->outputs[0].attr.que.id = ge::kIdNone;
   vf_call1->outputs[0].attr.opt.ref_tensor = mul_tmp_buffer_id;
@@ -279,7 +279,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   vf_call1->outputs[1].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   vf_call1->outputs[1].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   vf_call1->outputs[1].attr.mem.position = ge::Position::kPositionVecOut;
-  vf_call1->outputs[1].attr.opt.reuse_id = ge::kIdNone;
+  vf_call1->outputs[1].attr.mem.reuse_id = ge::kIdNone;
   vf_call1->outputs[1].attr.buf.id = div_tmp_buffer_id;
   vf_call1->outputs[1].attr.que.id = ge::kIdNone;
   vf_call1->outputs[1].attr.opt.ref_tensor = div_tmp_buffer_id;
@@ -289,7 +289,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   vf_call2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   vf_call2->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   vf_call2->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  vf_call2->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  vf_call2->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   vf_call2->outputs[0].attr.buf.id = load1_buffer_id;
   vf_call2->outputs[0].attr.que.id = ge::kIdNone;
   vf_call2->outputs[0].attr.opt.ref_tensor = load1_buffer_id;
@@ -299,7 +299,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   store_vf_call_res->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
   store_vf_call_res->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
   store_vf_call_res->outputs[0].attr.mem.position = ge::Position::kPositionGM;
-  store_vf_call_res->outputs[0].attr.opt.reuse_id = ge::kIdNone;
+  store_vf_call_res->outputs[0].attr.mem.reuse_id = ge::kIdNone;
   store_vf_call_res->outputs[0].attr.buf.id = store_buffer_id;
   store_vf_call_res->outputs[0].attr.que.id = ge::kIdNone;
   store_vf_call_res->outputs[0].attr.opt.ref_tensor = ge::kIdNone;

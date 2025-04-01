@@ -92,7 +92,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   load1->outputs[0].mem.alloc_type = ge::AllocType::ALLOC_TYPE_BUFFER;
   load1->outputs[0].mem.hardware = ge::MemHardware::MEM_HARDWARE_UB;
   load1->outputs[0].mem.position = ge::Position::POSITION_VECIN;
-  load1->outputs[0].opt.reuse_id = ge::kIdNone;
+  load1->outputs[0].mem.reuse_id = ge::kIdNone;
   load1->outputs[0].buf.id = load1_buffer_id;
   load1->outputs[0].que.id = ge::kIdNone;
   load1->outputs[0].opt.ref_tensor = ge::kIdNone;

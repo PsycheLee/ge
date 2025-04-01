@@ -347,7 +347,7 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
         output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
         output.attr.mem.position = ge::Position::kPositionVecIn;
-        output.attr.opt.reuse_id = ge::ID_NONE;
+        output.attr.mem.reuse_id = ge::ID_NONE;
         output.attr.buf.id = ge::ID_NONE;
         //        output.attr.que.id = queID++;
         output.attr.que.depth = 1;
@@ -360,7 +360,7 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output.attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
         output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
         output.attr.mem.position = ge::Position::kPositionVecIn;
-        output.attr.opt.reuse_id = ge::ID_NONE;
+        output.attr.mem.reuse_id = ge::ID_NONE;
         output.attr.buf.id = bufID++;  // tbuf使能，tqueue不使能
         output.attr.que.id = ge::ID_NONE;
         output.attr.que.depth = ge::ID_NONE;
@@ -376,7 +376,7 @@ void Add_Layer_Norm_AfterQueBufAllocV2(AscGraph &graph) {
         output.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
         output.attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
         output.attr.mem.position = ge::Position::kPositionVecOut;
-        output.attr.opt.reuse_id = ge::ID_NONE;
+        output.attr.mem.reuse_id = ge::ID_NONE;
         output.attr.buf.id = ge::ID_NONE;
         //        output.attr.que.id = queID++;
         output.attr.que.depth = 1;
