@@ -30,7 +30,9 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
 
     machine = platform.machine()
     source += f"set(CMAKE_CXX_STANDARD 17)\n"
-    source += f"link_directories({ASCEND_PATH}/{machine}-linux/lib64/)\n"
+    source += f"link_directories({ASCEND_PATH}/{machine}-linux/lib64/\n"
+    source += f")\n\n"
+
     source += f"add_library({kernel_name} SHARED\n"
     source += f"    {asc_graph_name}_tiling_func.cpp\n"
     source += f"    {asc_graph_name}_infershape.cpp\n"
@@ -41,11 +43,12 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source += "    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP\n"
     source += ")\n\n"
     source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
-    source += f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog)\n"
+    source += f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog platform tiling_api)\n"
     source += f"target_include_directories({kernel_name} PRIVATE\n"
     source += f"    {ASCEND_PATH}/include\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
-    source += "    )\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
+    source += "    )\n\n"
 
     with open(host_build_dir + "/CMakeLists.txt", "w") as cmake_file:
         cmake_file.write(source)

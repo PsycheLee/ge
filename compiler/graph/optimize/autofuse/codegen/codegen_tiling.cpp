@@ -50,6 +50,9 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   ss << "#include \"register/op_def_registry.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/kernel_context.h\"" << std::endl;
+  ss << "#include \"platform/platform/platform_infos_def.h\"" << std::endl;
+  ss << "#include \"platform_ascendc.h\"" << std::endl;
+ 
   ss << "#endif" << std::endl;
   ss << std::endl;
 
@@ -117,13 +120,14 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std:
   }
   ss << "extern \"C\" ge::graphStatus " << func << "(";
   ss << shape_dim_def.str();
-  ss << tiling <<"* tiling, uint32_t* workspaceSize, uint64_t *blockDim)" << std::endl;
+  ss << tiling <<"* tiling, uint32_t* workspaceSize, uint64_t *blockDim,";
+  ss << " uint32_t aiv_num, uint32_t ub_size)" << std::endl;
   ss << "{" << std::endl;
 
   // Use first input shape pass all size variable value
-  ss << "  tiling->set_block_dim(48);" << std::endl; // Only consider 48 for now
   ss << tiling_set_shape_dim.str();
-  ss << "  tiling->set_ub_size(184*1024);" << std::endl;
+  ss << "  tiling->set_block_dim(aiv_num);" << std::endl;
+  ss << "  tiling->set_ub_size(ub_size);" << std::endl;
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
   ss << "  *workspaceSize = 32 * 1024;" << std::endl;
@@ -170,13 +174,22 @@ namespace gert {
   ss << tiling_context << std::endl;
   ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
+
+  ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext  *>(context);" << std::endl;
+  ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
+  ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
+  ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
+  ss << "  auto aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
+  ss << "  uint64_t ub_size = (184 * 1024);" << std::endl;
+  ss << "  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
+
   ss << shape_dim_def.str();
   ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  uint32_t workspace_size;" << std::endl;
   ss << "  uint64_t block_dim;" << std::endl;
   ss << "  auto ret = " << func << "(";
   ss << shape_dim_param.str();
-  ss << "tiling_data, &workspace_size, &block_dim);" << std::endl;
+  ss << "tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);" << std::endl;
   ss << "  context->SetBlockDim(block_dim);" << std::endl;
   ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
   ss << "  return ret;" << std::endl;
