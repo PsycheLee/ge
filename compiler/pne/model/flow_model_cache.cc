@@ -97,7 +97,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
   cache_dir_ = NormalizeDirPath(cache_dir);
   cache_index_.graph_key = graph_key;
   if (cache_dir_.empty() || cache_index_.graph_key.empty()) {
-    GELOGI("Cache is disable, no need load cache.");
+    GELOGI("Cache is disabled, no need load cache.");
     return SUCCESS;
   }
   GE_CHK_BOOL_RET_STATUS(CheckFileExist(cache_dir_), PARAM_INVALID,
@@ -155,13 +155,14 @@ Status FlowModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildState
 
   var_accelerate_ctrl_ = ctrl;
   if (cache_dir_.empty() || cache_index_.graph_key.empty()) {
-    GELOGD("cache is disable, no need load cache.");
+    GELOGI("Cache is disable due to cache dir %s or graph key %s is empty. No need to load cache.",
+           cache_dir_.c_str(), cache_index_.graph_key.c_str());
     return SUCCESS;
   }
-  GELOGD("Cache is enable, cache_dir=%s, graph_key=%s.", cache_dir_.c_str(), cache_index_.graph_key.c_str());
+  GELOGI("Cache is enable, cache_dir=%s, graph_key=%s.", cache_dir_.c_str(), cache_index_.graph_key.c_str());
   if (!CheckFileExist(cache_dir_)) {
     REPORT_INPUT_ERROR("E19026", std::vector<std::string>({"pathname", "reason"}),
-                       std::vector<std::string>({cache_dir_.c_str(), "Cache dir is not exist."}));
+                       std::vector<std::string>({cache_dir_.c_str(), "Cache directory does not exist."}));
     GELOGE(PARAM_INVALID, "Init cache failed, as cache dir[%s] is not exist.", cache_dir_.c_str());
     return PARAM_INVALID;
   }
@@ -283,6 +284,7 @@ Status FlowModelCache::InitCacheFileByIdx(const std::string &cache_path) {
 Status FlowModelCache::RenewVarDesc(uint64_t session_id, const VarDescCache &update_var_desc) const {
   for (const auto &it : update_var_desc.staged_var_desc_map) {
     const auto &var_name = it.first;
+    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
     GE_CHK_STATUS_RET(ge::VarManager::Instance(session_id)->RenewCurVarDesc(var_name, it.second),
                       "[Renew][Descriptor] for node:%s failed, session_id:%lu",
                       var_name.c_str(), session_id);
@@ -322,6 +324,7 @@ Status FlowModelCache::RefreshVariableDesc(const ComputeGraphPtr &root_graph,
     GE_CHK_BOOL_RET_STATUS(desc_it != update_var_desc.var_desc_map.end(), FAILED,
                            "Failed to get var[%s] desc from cache.", var_name.c_str());
     const auto &trans_roads = trans_roads_it->second;
+    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
     GE_CHK_STATUS_RET(VarManager::Instance(session_id)->SetTransRoad(var_name, trans_roads),
                       "Failed to refresh trans_roads of var[%s]", var_name.c_str());
     GE_CHK_STATUS_RET_NOLOG(VarManager::Instance(session_id)->SetChangedGraphId(var_name, graph_id));
@@ -374,6 +377,7 @@ bool FlowModelCache::CompareVarDesc(uint64_t session_id, const VarDescCache &var
     const auto &var_name = var_desc_it.first;
     const auto &var_desc = var_desc_it.second;
     GeTensorDesc current_tensor_desc;
+    GE_CHECK_NOTNULL(VarManager::Instance(session_id));
     if (VarManager::Instance(session_id)->GetCurVarDesc(var_name, current_tensor_desc) != SUCCESS) {
       GELOGI("The var[%s] is not exist in var manager, can not load from cache.", var_name.c_str());
       return false;
@@ -671,6 +675,7 @@ Status FlowModelCache::GetSplitOmDataBaseDir(std::string &split_om_data_base_dir
 
 Status FlowModelCache::SaveVarDescToFile() {
   deployer::VarDescInfo var_desc_after_compile;
+  GE_CHECK_NOTNULL(VarManager::Instance(session_id_));
   GE_CHK_STATUS_RET(VarManager::Instance(session_id_)->VarDescInfoToSerial(session_id_, var_desc_after_compile));
   // var manager is empty, no need to save var cache
   if (var_desc_before_compile_.cur_var_tensor_desc_map().size() == 0 &&

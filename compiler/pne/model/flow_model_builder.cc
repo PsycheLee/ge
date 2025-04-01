@@ -725,7 +725,7 @@ Status FlowModelBuilder::PostOfDataFlowSubGraphsBuild(const DataFlowGraph &data_
 }
 
 Status FlowModelBuilder::FindInvokesAndGetSubDataFlowDeployInfos(const DataFlowGraph &data_flow_graph,
-           std::map<std::string, DataFlowGraphParam> &deploy_infos) {
+           std::map<std::string, DataFlowGraphParam> &deploy_infos) const {
   for (const auto &graph_pair : data_flow_graph.GetAllSubgraphs()) {
     const auto &graph = graph_pair.second;
     if (!data_flow_graph.IsInvokedGraph(graph->GetName())) {
@@ -1315,8 +1315,12 @@ Status FlowModelBuilder::AllocateRankId(const ComputeGraphPtr &compute_graph,
 std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> FlowModelBuilder::GetOrderedLogicDeviceIds(
     const ComputeGraphPtr &compute_graph, std::map<tp::DeviceIndex, std::vector<int32_t>> &device_mapping) {
   std::set<std::pair<tp::DeviceIndex, std::vector<int32_t>>, CompareIdVec> ret;
-  device_mapping = *compute_graph->GetExtAttr<std::map<tp::DeviceIndex, std::vector<int32_t>>>(
+  auto attr_ptr = compute_graph->GetExtAttr<std::map<tp::DeviceIndex, std::vector<int32_t>>>(
       ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
+  if (attr_ptr == nullptr) {
+      return ret;
+  }
+  device_mapping = *attr_ptr;
   if (device_mapping.empty()) {
     return ret;
   }

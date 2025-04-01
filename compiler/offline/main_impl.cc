@@ -2183,6 +2183,6 @@ int32_t main_impl(int32_t argc, char* argv[]) {
   // Tbe may print ... whitout Enter when some op compile slow, here atc add "...\n" to display better at last
   std::cout << "..." << std::endl;
   ErrorManager::GetInstance().SetStage(error_message::kFinalize, error_message::kFinalize);
-  return CheckRet(ret);
+  return static_cast<int32_t>(CheckRet(ret));
 } /*lint +e530*/
 } // namespace ge
