@@ -1194,6 +1194,10 @@ TEST_F(STEST_TaskBuilder, tiling_sink_fail)
 //   EXPECT_EQ(workspace_bytes[1], 44);
 // }
 
+namespace {
+  ge::graphStatus InferShapeStub(gert::InferShapeContext *context) { return fe::SUCCESS;}
+} // namespace
+
 TEST_F(STEST_TaskBuilder, tiling_sink_calc_param){
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
   OpDescPtr src_op = std::make_shared<OpDesc>("FIA", "FIA");
@@ -1224,6 +1228,7 @@ TEST_F(STEST_TaskBuilder, tiling_sink_calc_param){
   bool proc_flag = false;
   Status ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
   proc_flag = false;
+  IMPL_OP(FIA).InferShape(InferShapeStub);
   IMPL_OP(FIA).TilingInputsDataDependency({1}, {gert::TilingPlacement::TILING_ON_HOST, gert::TilingPlacement::TILING_ON_AICPU});
   ret = aicore_ops_kernel_builder_ptr->CalcTilingSinkRunningParam(true, *src_node, proc_flag);
   proc_flag = false;
