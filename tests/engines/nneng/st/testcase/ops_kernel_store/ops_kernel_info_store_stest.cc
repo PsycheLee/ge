@@ -2766,6 +2766,8 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, compile_mix_tiling){
   tiling_with_ratio.SetAttr("mix_tiling_c_ratio", ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(c_ratio_vec));
   tiling_with_ratio.SetAttr("mix_tiling_v_ratio", ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(v_ratio_vec));
   ge::AttrUtils::SetNamedAttrs(op_desc_ptr, "mix_tiling_with_ratio_attr", tiling_with_ratio);
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kMixIsAiv, true);
+  (void)ge::AttrUtils::SetStr(op_desc_ptr, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
   graph = std::make_shared<ge::ComputeGraph>("test");
   test_node = graph->AddNode(op_desc_ptr);
   ret = fe_ops_kernel_info_store_ptr->CompileOpTiling(test_node);
