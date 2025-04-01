@@ -421,8 +421,8 @@ const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
     return true;
   }
 
-  auto axis = this->GetAxis(src);
-  for (auto from : axis.from) {
+  const auto& axis = this->GetAxis(src);
+  for (const auto& from : axis.from) {
     if (from == dst || IsFrom(from, dst)) {
       return true;
     }
@@ -435,7 +435,7 @@ std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_til
   std::string constExprStr = std::string(size.Str().get());
   if (size.IsConstExpr()) {
     if (constExprStr.find("Rational") != std::string::npos) {
-      return "((int)" + constExprStr + ")";
+      return "((unsigned int)(int)" + constExprStr + ")";
     } else {
       return constExprStr;
     }
@@ -443,8 +443,8 @@ std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_til
   std::string str_ret = std::string((size.Replace(this->sizes)).Str().get());
   if (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
-    // 因此参与float计算时，需要特殊调整为int
-    str_ret = "((int)" + str_ret + ")";
+    // 因此参与float计算时，aicore函数中不能直接将float转换为unsigned int，需要转换为int，再转换为unsigned int
+    str_ret = "((unsigned int)(int)" + str_ret + ")";
   }
   return str_ret;
 }
@@ -454,8 +454,8 @@ std::string codegen::Tiler::ActualSize(const ascir::SizeExpr &size, bool using_i
   std::string str_ret = std::string((replace_actual.Replace(this->sizes)).Str().get());
   if (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
-    // 因此参与float计算时，需要特殊调整为int
-    str_ret = "((int)" + str_ret + ")";
+    // 因此参与float计算时，aicore函数中不能直接将float转换为unsigned int，需要转换为int，再转换为unsigned int
+    str_ret = "((unsigned int)(int)" + str_ret + ")";
   }
   return str_ret;
 }
@@ -566,23 +566,23 @@ Status codegen::Tiler::LoopSizeCal(std::string &result) const {
 std::string codegen::Tiler::GenAxisSizeNew(const ascir::AxisId id) const {
   stringstream ss;
 
-  auto axis = this->GetAxis(id);
+  const auto& axis = this->GetAxis(id);
   if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
       ss << "const " << axis.axis_size.AsArg() << " = " << this->AxisSize(axis) << ";" << endl;
       ss << "const " << axis.loop_size.AsArg() << " = " << axis.axis_size.Str() << ";" << endl;
       ss << "const " << axis.actual_size.AsArg() << " = " << axis.axis_size.Str() << ";" << endl;
   } else if (IsOuter(axis)) {
-      auto from = this->GetAxis(axis.from[0]);
-      auto inner = this->GetAxis(axis.split_pair_other_id);
+      const auto& from = this->GetAxis(axis.from[0]);
+      const auto& inner = this->GetAxis(axis.split_pair_other_id);
       ss << "const " << axis.axis_size.AsArg() << " = " << from.loop_size.Str() << " / " << inner.axis_size.Str() << ";" << endl;
       ss << "const " << axis.loop_size.AsArg() << " = " << axis.axis_size.Str() << " + (" << inner.tail_size << " > 0);" << endl;
   } else if (IsInner(axis)) {
-      auto from = this->GetAxis(axis.from[0]);
+      const auto& from = this->GetAxis(axis.from[0]);
       ss << "const " << axis.axis_size.AsArg() << " = " << this->AxisSize(axis) << ";" << endl;
       ss << "const " << axis.tail_size.AsArg() << " = " << from.loop_size << " % " << axis.axis_size << ";" << endl;
   } else if (axis.type == ascir::Axis::Type::kAxisTypeMerged) {
       ss << "const " << axis.axis_size.AsArg() << " = ";
-      for (auto f: axis.from) {
+      for (const auto& f: axis.from) {
         ss << this->GetAxis(f).loop_size.Str() << " * ";
       }
       ss << "1;" << endl;

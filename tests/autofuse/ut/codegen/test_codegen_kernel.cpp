@@ -1940,7 +1940,7 @@ TEST(CodegenKernel, Kernel_IndexExprTensorInit) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-          "const half scalar_0 = ((int)t.s0);\n"
+          "const half scalar_0 = ((unsigned int)(int)t.s0);\n"
           "const half scalar_0_recip = (half)((float)1.0 / (float)scalar_0);\n"
           });
 }
