@@ -58,16 +58,14 @@ protected:
     OpsKernelManager::Instance(AI_CORE_NAME).sub_ops_store_map_[EN_IMPL_HW_TBE] = subOpInfoStorePtr;
   }
   void TearDown() {}
-  void InitGraph(ComputeGraphPtr &graph, bool with_relu, bool asigned_c=false) {
-    OpDescPtr data = std::make_shared<OpDesc>("relu", RELU);
+  void InitGraph(ComputeGraphPtr &graph, bool with_relu, bool asigned_c=false, bool concat_f = false) {
+    OpDescPtr data = std::make_shared<OpDesc>("split", RELU);
     OpDescPtr split = std::make_shared<OpDesc>("split", SPLITD);
     OpDescPtr conv1 = std::make_shared<OpDesc>("conv1", CONV2D);
     OpDescPtr conv2 = std::make_shared<OpDesc>("conv2", CONV2D);
     OpDescPtr concat = std::make_shared<OpDesc>("concat", CONCATD);
     (void)ge::AttrUtils::SetInt(split, SPLIT_DIM, 1);
     (void)ge::AttrUtils::SetInt(concat, CONCAT_DIM, 1);
-
-    // add descriptor
     ge::GeShape shape1({1, 32, 14, 14});
     ge::GeShape shape2({1, 32, 14, 14});
     ge::GeShape shape3({1, 64, 14, 14});
@@ -88,6 +86,10 @@ protected:
     out_desc3.SetOriginFormat(ge::FORMAT_NCHW);
     out_desc3.SetOriginDataType(ge::DT_FLOAT16);
     out_desc3.SetOriginShape(shape2);
+    GeTensorDesc out_desc4(shape1, ge::FORMAT_NCHW, ge::DT_FLOAT);
+    out_desc4.SetOriginFormat(ge::FORMAT_NCHW);
+    out_desc4.SetOriginDataType(ge::DT_FLOAT);
+    out_desc4.SetOriginShape(shape1);
     data->AddInputDesc(out_desc3);
     data->AddOutputDesc(out_desc3);
     split->AddInputDesc(out_desc3);
@@ -97,7 +99,11 @@ protected:
     conv2->AddInputDesc(out_desc2);
     conv1->AddOutputDesc(out_desc1);
     conv2->AddOutputDesc(out_desc2);
-    concat->AddInputDesc(out_desc1);
+    if (concat_f) {
+      concat->AddInputDesc(out_desc4);
+    } else {
+      concat->AddInputDesc(out_desc1);
+    }
     concat->AddInputDesc(out_desc2);
     concat->AddOutputDesc(out_desc3);
     // create nodes
@@ -1301,6 +1307,17 @@ TEST_F(UTEST_split_conv_concat_fusion_pass, Not_same_quant) {
   vector<GraphPass *> passes = {&pass};
   Status status = PassManager::Run(*graph, passes);
   EXPECT_EQ(NOT_CHANGED, status);
+  DumpGraph(graph, GRAPH_NAME);
+}
+
+TEST_F(UTEST_split_conv_concat_fusion_pass, concat_input_data_type_float) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>(GRAPH_NAME);
+  InitGraph(graph, false, false, true);
+  DumpGraph(graph, GRAPH_NAME);
+  SplitConvConcatFusionPass pass;
+  vector<GraphPass *> passes = {&pass};
+  Status status = PassManager::Run(*graph, passes);
+  EXPECT_EQ(SUCCESS, status);
   DumpGraph(graph, GRAPH_NAME);
 }
 } // namespace fe
