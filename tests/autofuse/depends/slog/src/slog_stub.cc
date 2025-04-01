@@ -20,6 +20,7 @@
 
 namespace ge {
 int ge_log_level = DLOG_ERROR;
+auto ins = ge::SlogStub::GetInstance(); // 让log提前初始化
 class DefaultSlogStub : public SlogStub {
  public:
   DefaultSlogStub() : SlogStub() {
