@@ -156,9 +156,9 @@ string SplitConvConcatFusionPass::GetPatternName() { return "SplitConvConcatFusi
 Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &concat,
                                            vector<ge::NodePtr> &fusion_nodes) {
   (void)fusion_nodes;
-  char env_value[MMPA_MAX_PATH];
-  static const std::string off_conv_concat_split_str =
-          mmGetEnv(kOffConvConcatSplit, env_value, MMPA_MAX_PATH) == EN_OK ? std::string(env_value) : "";
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_OFF_CONV_CONCAT_SPLIT, env_value);
+  static const std::string off_conv_concat_split_str = (env_value != nullptr) ? std::string(env_value) : "";
   if (!off_conv_concat_split_str.empty()) {
     FE_LOGD("Env[%s] is [%s], skip the SplitConvConcatFusionPass.",
             kOffConvConcatSplit, off_conv_concat_split_str.c_str());

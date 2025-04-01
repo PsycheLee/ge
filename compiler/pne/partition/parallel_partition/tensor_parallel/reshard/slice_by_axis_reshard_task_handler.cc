@@ -14,6 +14,7 @@
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "pne/partition/parallel_partition/tensor_parallel/tensor_parallel_utils.h"
+#include "mmpa/mmpa_api.h"
 
 namespace ge {
 namespace tp {
@@ -76,7 +77,9 @@ Status SliceByAxisReshardTaskHandler::AddNodeForGetOffsets(NodePtr &out_node) {
 }
 
 Status SliceByAxisReshardTaskHandler::GetOrCreateDeviceIdNode(NodePtr &out_node) const {
-  if (std::getenv("REUSE_GRAPH") != nullptr) {
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_REUSE_GRAPH, env);
+  if (env != nullptr) {
     GELOGD("graph need reuse, use const data");
     out_node = GetOrCreateConstDataForDeviceId();
     GE_CHECK_NOTNULL(out_node);

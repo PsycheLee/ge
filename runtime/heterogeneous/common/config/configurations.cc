@@ -44,9 +44,9 @@ void Configurations::Finalize() {
 }
 
 Status Configurations::GetConfigDir(std::string &config_dir) {
-  char_t file_path[kMaxPathLen]{};
-  const int32_t ret = mmGetEnv(kHelperResFilePath, file_path, kMaxPathLen);
-  if (ret == EN_OK) {
+  const char_t *file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_FILE_PATH, file_path);
+  if (file_path != nullptr) {
     const std::string real_path = RealPath(file_path);
     if (real_path.empty()) {
       GELOGE(ACL_ERROR_GE_PARAM_INVALID, "The path[%s] of env[%s] is invalid", file_path, kHelperResFilePath);
@@ -102,9 +102,10 @@ std::string Configurations::GetDeployResDir() {
 }
 
 std::string Configurations::GetBaseDirByEnv() {
-  char_t install_path[MMPA_MAX_PATH]{};
   const char_t *kConfigInstallPathEnv = "ASCEND_LATEST_INSTALL_PATH";
-  if (mmGetEnv(kConfigInstallPathEnv, install_path, sizeof(install_path)) != EN_OK) {
+  const char_t *install_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_LATEST_INSTALL_PATH, install_path);
+  if (install_path == nullptr) {
     return "";
   }
   const std::string real_path = RealPath(install_path);
@@ -122,8 +123,9 @@ std::string Configurations::GetBaseDirByEnv() {
 }
 
 std::string Configurations::GetHostDirByEnv() {
-  char_t res_path[MMPA_MAX_PATH]{};
-  if (mmGetEnv(kHomeEnvName, res_path, sizeof(res_path)) != EN_OK) {
+  const char_t *res_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HOME, res_path);
+  if (res_path == nullptr) {
     return "";
   }
   const std::string real_path = RealPath(res_path);
@@ -147,13 +149,9 @@ Status Configurations::Initialize() {
 }
 
 Status Configurations::ParseHostInfo() {
-  auto res_config = new (std::nothrow) char_t[kMaxConfigSize];
-  GE_CHECK_NOTNULL(res_config);
-  GE_MAKE_GUARD(res_config, [res_config]() {
-    (void) memset_s(res_config, kMaxConfigSize, 0, kMaxConfigSize);
-    delete[] res_config;
-  });
-  if (mmGetEnv(kHelperResConfig, res_config, kMaxConfigSize) != EN_OK) {
+  const char_t *res_config = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_CONFIG, res_config);
+  if (res_config == nullptr) {
     GELOGI("Parse config from file[%s].", config_file_.c_str());
     GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseHostInfoFromConfigFile(config_file_, information_));
   } else {
@@ -192,13 +190,9 @@ Status Configurations::InitDeviceInformation() {
 }
 
 Status Configurations::GetToken(const NodeConfig &config, std::string &token) const {
-  auto res_config = new (std::nothrow) char_t[kMaxConfigSize];
-  GE_CHECK_NOTNULL(res_config);
-  GE_MAKE_GUARD(res_config, [res_config]() {
-    (void) memset_s(res_config, kMaxConfigSize, 0, kMaxConfigSize);
-    delete[] res_config;
-  });
-  if (mmGetEnv(kHelperResConfig, res_config, kMaxConfigSize) != EN_OK) {
+  const char_t *res_config = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_CONFIG, res_config);
+  if (res_config == nullptr) {
     GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseTokenFromConfigFile(config_file_, config, token));
   } else {
     GE_CHK_STATUS_RET_NOLOG(JsonParser::ParseTokenFromResConfig(res_config, config, token));
@@ -224,9 +218,9 @@ const std::vector<NodeConfig> &Configurations::GetRemoteNodeConfigs() const {
 
 Status Configurations::GetResourceConfigPath(std::string &config_dir) {
   std::string resource_path;
-  char_t file_path[kMaxPathLen]{};
-  const int32_t ret = mmGetEnv(kResourceConfigPath, file_path, kMaxPathLen);
-  if (ret != EN_OK) {
+  const char_t *file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, file_path);
+  if (file_path == nullptr) {
     (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
     GE_CHK_BOOL_RET_STATUS(!resource_path.empty(), ACL_ERROR_GE_PARAM_INVALID,
                            "Env RESOURCE_CONFIG_PATH or option[%s] doesn't exist.", RESOURCE_CONFIG_PATH);
@@ -264,7 +258,9 @@ const NodeConfig &Configurations::GetLocalNode() const {
 bool Configurations::IsServer() {
   std::string resource_path;
   (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
-  return (std::getenv(kResourceConfigPath) != nullptr) || (!resource_path.empty());
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, env);
+  return (env != nullptr) || (!resource_path.empty());
 }
 
 bool Configurations::IsExistRankTable() {

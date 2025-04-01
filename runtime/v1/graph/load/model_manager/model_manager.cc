@@ -64,7 +64,6 @@ const std::string kLoadBuiltinSo = "RunAicpuPreprocessLoadSoLaunch";
 const std::string kUnloadBuiltinSo = "RunAicpuPreprocessUnloadSoLaunch";
 const std::string kLibAicpuExtendKernelsSo = "libaicpu_extend_kernels.so";
 const std::string kTriggerFile = "exec_record_trigger";
-const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
 const std::string kRecordFilePrefix = "exec_record_";
 const std::string kPathSeparator = "/";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
@@ -2853,18 +2852,18 @@ void ModelManager::RecordTsSnapshot() {
 }
 
 void ModelManager::CreateMonitorThread() {
-  char_t record_path[MMPA_MAX_PATH]{};
-  const auto ret = mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH));
-  if ((ret == EN_OK) && (!(std::string(&record_path[0U]).empty()))) {
+  const char_t *record_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, record_path);
+  if ((record_path != nullptr) && (!std::string(record_path).empty())) {
     GELOGI("Create thread to monitor snapshot");
     stop_monitor_ = false;
-    trigger_file_name_ = std::string(&record_path[0U]) + kPathSeparator + kTriggerFile;
+    trigger_file_name_ = std::string(record_path) + kPathSeparator + kTriggerFile;
 
     (void)CreateDirectory(record_path);
-    record_file_name_ = std::string(&record_path[0U]) + kPathSeparator + kRecordFilePrefix + std::to_string(mmGetPid());
+    record_file_name_ = std::string(record_path) + kPathSeparator + kRecordFilePrefix + std::to_string(mmGetPid());
     monitor_thread_ = std::thread(&ModelManager::RecordTsSnapshot, this);
   } else {
-    GELOGI("Abandon creating thread to monitor snapshot for there's no valid env: %s", kEnvNpuCollectPath);
+    GELOGI("Abandon creating thread to monitor snapshot for there's no valid env: NPU_COLLECT_PATH");
   }
 }
 

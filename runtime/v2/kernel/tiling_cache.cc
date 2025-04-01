@@ -12,6 +12,7 @@
 #include "graph/debug/ge_log.h"
 #include "graph/utils/hash_utils.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
+#include "mmpa/mmpa_api.h"
 
 namespace {
 // should ensure buf is not null
@@ -207,7 +208,8 @@ bool TilingCacheManager::Exist(const TilingCacheKey &key) const {
 
 bool TilingCacheUtils::IsTilingCacheEnabled() {
   // 等环境默认打开后，缓存为局部静态常量，默认关闭阶段UT没法改开关
-  const char *enable_tiling_cache_env = std::getenv("ENABLE_TILING_CACHE");
+  const char *enable_tiling_cache_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ENABLE_TILING_CACHE, enable_tiling_cache_env);
   if (enable_tiling_cache_env != nullptr) {
     if (strcmp(enable_tiling_cache_env, "1") == 0) {
       GELOGD("[TilingCache]Enable CacheableTiling, ENABLE_TILING_CACHE = %s", enable_tiling_cache_env);

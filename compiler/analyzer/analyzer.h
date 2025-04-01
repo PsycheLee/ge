@@ -22,6 +22,7 @@
 #include "external/ge/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "graph/node.h"
+#include "mmpa/mmpa_api.h"
 
 namespace ge {
 namespace analyzer {
@@ -92,7 +93,11 @@ public:
    * @param [in]: None
    * @return: true: enable env   false : disable env
    */
-  bool IsEnableNetAnalyzeDebug() { return std::getenv("ENABLE_NETWORK_ANALYSIS_DEBUG") != nullptr; }
+  bool IsEnableNetAnalyzeDebug() {
+    const char_t *env = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ENABLE_NETWORK_ANALYSIS_DEBUG, env);
+    return env != nullptr;
+  }
 
   /**
    * @ingroup ge

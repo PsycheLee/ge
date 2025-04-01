@@ -29,9 +29,6 @@ constexpr const char_t *const kDumpEnable = "1";
 constexpr const char_t *const kLiteExceptionDumpEnable = "2";
 constexpr const char_t *const kDeviceDumpOn = "device_on";
 constexpr uint32_t kAllOverFlow = 3U;
-constexpr const char_t *const kEnvNpuCollectPath = "NPU_COLLECT_PATH";
-constexpr const char_t *const kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
-constexpr const char_t *const kAscendWorkPath = "ASCEND_WORK_PATH";
 constexpr const char_t *const kReloadDumpFuncName = "Load";
 constexpr const char_t *const kUnloadDumpFuncName = "Unload";
 
@@ -90,9 +87,10 @@ DumpManager &DumpManager::GetInstance() {
 }
 
 Status DumpManager::Init(const std::map<std::string, std::string> &run_options) {
-  const char_t *env = std::getenv(kEnvNpuCollectPath);
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, env);
   if (env == nullptr) {
-    env = std::getenv(kExceptionDumpPath);
+    MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH_EXE, env);
   }
 
   if (env != nullptr) {
@@ -114,7 +112,7 @@ Status DumpManager::Init(const std::map<std::string, std::string> &run_options) 
     return SUCCESS;
   }
 
-  env = std::getenv(kAscendWorkPath);
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_WORK_PATH, env);
   if (env != nullptr) {
     ascend_work_path_ = env;
     GELOGI("get ASCEND_WORK_PATH: %s", ascend_work_path_.c_str());
@@ -229,10 +227,12 @@ void DumpManager::SetDumpDebugConf(const DumpConfig &dump_config, DumpProperties
 }
 
 bool DumpManager::CheckHasNpuCollectPath() const {
-  char_t record_path[MMPA_MAX_PATH]{};
-  if (((mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
-       (mmGetEnv(kEnvNpuCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK)) &&
-      (record_path[0U] != '\0')) {
+  char_t *record_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH_EXE, record_path);
+  if (record_path == nullptr) {
+    MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, record_path);
+  }
+  if ((record_path != nullptr) && (record_path[0U] != '\0')) {
     return true;
   }
   return false;

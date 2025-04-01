@@ -806,9 +806,9 @@ Status UdfExecutorClient::ForkChildProcess(const deployer::ExecutorRequest_LoadM
                       "Failed to fork udf_executor on device[%d].", GetDeviceId());
   } else {
     config.process_type = PNE_ID_UDF;
-    char ld_library_path_env[MMPA_MAX_PATH] = {};
-    (void)mmGetEnv("LD_LIBRARY_PATH", &(ld_library_path_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-    std::string new_ld_library_path(ld_library_path_env);
+    const char_t *ld_library_path_env = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, ld_library_path_env);
+    std::string new_ld_library_path((ld_library_path_env != nullptr) ? ld_library_path_env : "");
     if (!params.is_builtin) {
       new_ld_library_path = new_ld_library_path + ":" + om_dir;
     }

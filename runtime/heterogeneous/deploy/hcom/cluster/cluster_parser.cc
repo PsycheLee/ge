@@ -98,9 +98,9 @@ Status ClusterParser::ParseMemberType(ClusterMemberInfo &member_info) const {
 const int32_t kMaxClusterEnvStrLen = 1024;
 Status ClusterParser::MemberParser(ClusterMemberInfo &member_info) const {
   //  读环境变量
-  char_t help_cluster[kMaxClusterEnvStrLen];
-  int32_t ret = mmGetEnv("HELP_CLUSTER", help_cluster, kMaxClusterEnvStrLen);
-  if (ret != EN_OK) {
+  const char_t *help_cluster = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELP_CLUSTER, help_cluster);
+  if (help_cluster == nullptr) {
     GELOGE(FAILED, "[Check][Env]Check cluster env failed.");
     REPORT_INNER_ERROR("E19999", "Check cluster env failed.");
     return FAILED;

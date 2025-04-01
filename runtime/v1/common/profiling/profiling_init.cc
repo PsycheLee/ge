@@ -95,20 +95,25 @@ ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::strin
   if (prof_mode == "1" && !prof_option.empty()) {
     // enable profiling by ge option
     GE_ASSERT_EQ(strncpy_s(prof_conf.options, MSPROF_OPTIONS_DEF_LEN_MAX, prof_option.c_str(),
-                            MSPROF_OPTIONS_DEF_LEN_MAX - 1U), EN_OK);
+                           MSPROF_OPTIONS_DEF_LEN_MAX - 1U), EN_OK);
     GELOGI("The profiling in options is %s, %s. origin option: %s", prof_mode.c_str(), prof_conf.options,
            prof_option.c_str());
   } else {
     // enable profiling by env
-    char env_profiling_mode[MSPROF_OPTIONS_DEF_LEN_MAX] = {};
-    (void)mmGetEnv("PROFILING_MODE", env_profiling_mode, MSPROF_OPTIONS_DEF_LEN_MAX);
-    (void)mmGetEnv("PROFILING_OPTIONS", prof_conf.options, MSPROF_OPTIONS_DEF_LEN_MAX);
-    GELOGI("The profiling in env, profiling_mode:[%s], prof_conf.options:[%s].",
-           env_profiling_mode, prof_conf.options);
+    const char_t *env_profiling_mode = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_PROFILING_MODE, env_profiling_mode);
     // The env is invalid
-    if (strcmp("true", env_profiling_mode) != 0) {
+    if ((env_profiling_mode == nullptr) || (strcmp("true", env_profiling_mode) != 0)) {
       return SUCCESS;
     }
+    const char_t *prof_conf_options = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_PROFILING_OPTIONS, prof_conf_options);
+    if (prof_conf_options != nullptr) {
+      GE_ASSERT_EQ(strncpy_s(prof_conf.options, MSPROF_OPTIONS_DEF_LEN_MAX, prof_conf_options,
+                             MSPROF_OPTIONS_DEF_LEN_MAX - 1U), EN_OK);
+    }
+    GELOGI("The profiling in env, profiling_mode:[%s], prof_conf.options:[%s].",
+           env_profiling_mode, prof_conf.options);
      // set default value
     if (strcmp(prof_conf.options, "\0") == 0) {
       const char* default_options = "{\"output\":\"./\",\"training_trace\":\"on\",\"task_trace\":\"on\","\

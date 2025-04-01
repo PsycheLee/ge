@@ -72,9 +72,10 @@ using GenTaskCall = std::function<Status(TaskGenerator *, Node *, const std::str
                                          std::vector<domi::TaskDef> &task_def_list_per_node,
                                          const GEThreadLocalContext &)>;
 uint32_t GetThreadNum() {
-  char_t value[MMPA_MAX_PATH] = {'\0'};
-  (void)mmGetEnv("MAX_COMPILE_CORE_NUMBER", &(value[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  int64_t thread_num = (value[0U] != '\0') ? std::strtol(&(value[0U]), nullptr, 10) : kDefaultThreadNum;
+  const char_t *value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_MAX_COMPILE_CORE_NUMBER, value);
+  int64_t thread_num = ((value != nullptr) && (value[0U] != '\0')) ?
+    std::strtol(value, nullptr, 10) : kDefaultThreadNum;
   if (thread_num <= 0) {
     GELOGW("Get invalid MAX_COMPILE_CORE_NUMBER env value %s, use default thread number %ld", value, kDefaultThreadNum);
     thread_num = kDefaultThreadNum;

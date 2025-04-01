@@ -49,8 +49,6 @@ constexpr char const *kGraphPpConfigInputsTensorDesc = "inputs_tensor_desc";
 constexpr char const *kGraphPpConfigInputsTensorDescDatatype = "data_type";
 constexpr char const *kGraphPpConfigInputsTensorDescShape = "shape";
 constexpr char const *kGraphPpConfigInputsTensorDescFormat = "format";
-// server resource config env
-constexpr const char *kResourceConfigPathEnv = "RESOURCE_CONFIG_PATH";
 }  // namespace
 namespace ge {
 Status CompileConfigJson::ReadFunctionPpConfigFromJsonFile(const std::string &file_path,
@@ -523,6 +521,8 @@ bool CompileConfigJson::IsDeviceSoc() {
   std::string resource_path;
   (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
   // depend on Configurations is_device_soc policy.
-  return std::getenv(kResourceConfigPathEnv) == nullptr && resource_path.empty();
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, env);
+  return env == nullptr && resource_path.empty();
 }
 }  // namespace ge

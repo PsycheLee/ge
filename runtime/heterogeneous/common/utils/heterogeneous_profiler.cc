@@ -60,10 +60,9 @@ HeterogeneousProfiler &HeterogeneousProfiler::Instance() {
 }
 
 void HeterogeneousProfiler::InitHeterogeneousPoriler() {
-  char_t profiling_to_std_out[128]{};
-  auto ret = mmGetEnv("GE_PROFILING_TO_STD_OUT", static_cast<char_t *>(profiling_to_std_out),
-                      sizeof(profiling_to_std_out));
-  if ((ret == EN_OK) && strcmp(profiling_to_std_out, "2") == 0) {
+  const char_t *profiling_to_std_out = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_GE_PROFILING_TO_STD_OUT, profiling_to_std_out);
+  if ((profiling_to_std_out != nullptr) && strcmp(profiling_to_std_out, "2") == 0) {
     enable_flag_ = true;
   } else {
     enable_flag_ = false;

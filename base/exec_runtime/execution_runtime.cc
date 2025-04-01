@@ -16,9 +16,6 @@
 namespace ge {
 namespace {
 constexpr const char_t *kHeterogeneousRuntimeLibName = "libmodel_deployer.so";
-constexpr const char_t *kResourceConfigPath = "RESOURCE_CONFIG_PATH";
-constexpr const char_t *kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
-constexpr const char_t *kHelperResFilePath = "HELPER_RES_FILE_PATH";
 const std::string kHelperSocVersion = "Ascend310P3";
 }
 std::mutex ExecutionRuntime::mu_;
@@ -128,17 +125,16 @@ bool ExecutionRuntime::IsHeterogeneous() {
     return true;
   }
 
-  constexpr size_t kMaxPathLen = 1024UL;
-  char_t file_path[kMaxPathLen]{};
-  int32_t ret = mmGetEnv(kResourceConfigPath, file_path, kMaxPathLen);
-  if (ret == EN_OK) {
+  const char_t *file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, file_path);
+  if (file_path != nullptr) {
     GELOGI("Get resource config path success, path = %s", file_path);
     UpdateGraphOptions(RESOURCE_CONFIG_PATH, file_path);
     return true;
   }
 
-  ret = mmGetEnv(kEsClusterConfigPath, file_path, kMaxPathLen);
-  if (ret == EN_OK) {
+  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
+  if (file_path != nullptr) {
     GELOGI("Get embedding service cluster config path success, path = %s", file_path);
     return true;
   }
@@ -154,7 +150,8 @@ bool ExecutionRuntime::IsHeterogeneous() {
 
 bool ExecutionRuntime::IsMbufAllocatorEnabled() {
   const int32_t base = 10;
-  const char *enable_mbuf_allocator = std::getenv("ENABLE_MBUF_ALLOCATOR");
+  const char_t *enable_mbuf_allocator = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ENABLE_MBUF_ALLOCATOR, enable_mbuf_allocator);
   if ((enable_mbuf_allocator != nullptr) &&
       (static_cast<int32_t>(std::strtol(enable_mbuf_allocator, nullptr, base)) == 1)) {
     GELOGD("ENABLE_MBUF_ALLOCATOR=[%s].", enable_mbuf_allocator);
@@ -186,6 +183,8 @@ const std::map<std::string, std::string> &ExecutionRuntime::GetCompileDeviceInfo
 }
 
 bool ExecutionRuntime::IsSoc() {
-  return std::getenv(kHelperResFilePath) != nullptr;
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_FILE_PATH, env);
+  return env != nullptr;
 }
 }  // namespace ge

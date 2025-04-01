@@ -20,7 +20,6 @@
 namespace ge {
 namespace {
 constexpr size_t kInteval = 2UL;
-constexpr const char_t *kEnvCollectPath = "NPU_COLLECT_PATH";
 constexpr const char_t *kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
 // param type
 constexpr char_t const *kEnvType = "env";
@@ -89,10 +88,11 @@ void DeviceMaintenanceMasterCfg::InitDumpConfig() {
   const DumpProperties &dump_properties = DumpManager::GetInstance().GetDumpProperties(GetContext().SessionId());
   nlohmann::json js;
   js[kTypeName] = kDumpConfName;
-  char_t record_path[MMPA_MAX_PATH]{};
-  const bool env_ret =
-      (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
-      (mmGetEnv(kEnvCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK);
+  const char_t *record_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH_EXE, record_path);
+  if (record_path == nullptr) {
+    MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, record_path);
+  }
   std::map<std::string, std::string> dump_param_list = {
       {OPTION_EXEC_ENABLE_DUMP, dump_properties.GetEnableDump()},
       {OPTION_EXEC_ENABLE_DUMP_DEBUG, dump_properties.GetEnableDumpDebug()},
@@ -100,7 +100,7 @@ void DeviceMaintenanceMasterCfg::InitDumpConfig() {
       {kHostMasterPidName, std::to_string(mmGetPid())},
       {OPTION_EXEC_DUMP_MODE, dump_properties.GetDumpMode()},
       {OPTION_EXEC_DUMP_PATH, dump_properties.GetDumpPath()}};
-  if (env_ret) {
+  if (record_path != nullptr) {
     dump_param_list.emplace(kExceptionDumpPath, record_path);
   }
   auto js_array = nlohmann::json::array();
