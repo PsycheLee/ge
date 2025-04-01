@@ -11,19 +11,19 @@ target_include_directories(optimize PUBLIC
 target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2)
 
 if (ENABLE_OPEN_SRC)
-        target_link_libraries(optimize PUBLIC
-                ascir
-                ascgen_common
-                graph
-                ascir
-                slog
-                graph_base
-        )
+    target_link_libraries(optimize PUBLIC
+            ascir
+            ascgen_common
+            graph
+            ascir
+            slog
+            graph_base
+    )
 else ()
-        target_link_libraries(optimize PUBLIC
-                graph
-                slog
-                graph_base
-                c_sec
-        )
+    target_link_libraries(optimize PUBLIC
+            graph
+            slog
+            graph_base
+            c_sec
+    )
 endif ()

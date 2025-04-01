@@ -1,18 +1,11 @@
-/*
- * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
 
 #ifndef ASCGEN_DEV_SRC_OPTIMIZE_BUF_QUE_ALLOCATOR_H_
 #define ASCGEN_DEV_SRC_OPTIMIZE_BUF_QUE_ALLOCATOR_H_
@@ -21,10 +14,13 @@
 #include "schedule_result.h"
 #include "ascgen_log.h"
 
+#include <queue>
+
 namespace optimize {
 struct MemReuseAttr {
   int64_t group_id{-1};
   int64_t depends{std::numeric_limits<int64_t>::max()};
+  bool reusable{true};
 };
 class BufQueAllocator {
  public:
@@ -32,12 +28,17 @@ class BufQueAllocator {
 
  private:
   Status AllocateForIoNodes(::ascir::ScheduleResult &schedule_result);
-  Status AllocateForIoNodes(::ascir::ImplGraph &impl_graph);
-  Status DoAllocate(ascir::ImplGraph &impl_graph) const;
-  static void SetGlobalMemInfo(ge::AscTensor &tensor, int64_t tensor_id);
+  Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
+  Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
+  static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
+  void DoWork(std::queue<int64_t> vecin_free, std::set<int64_t> vecin_used, int64_t &cur_que_id,
+              std::map<int64_t, int64_t> shared_id_to_que_id, ge::AscTensor *&output,
+              std::map<ge::AscTensorAttr *, MemReuseAttr>::mapped_type &sch_attr);
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
-  void NodeNumber(ge::AscGraph &graph);
-  void AssignReuseId(ge::AscGraph &graph, std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr);
+  void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums) const;
+  static size_t DoBufQueAllocate(const ge::AscGraph &graph,
+                                 std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr);
+  static Status ShortenLoadLifetime(ge::AscGraph &graph);
 
   int64_t prev_tensor_id_ = 0;
   int64_t workspace_tensor_id_ = -1L;

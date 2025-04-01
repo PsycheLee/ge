@@ -618,6 +618,10 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   ASSERT_NE(load0, nullptr);
   auto load1 = impl_graph.FindNode("b1_load");
   ASSERT_NE(load1, nullptr);
+  auto load2 = impl_graph.FindNode("b2_load");
+  ASSERT_NE(load2, nullptr);
+  auto load3 = impl_graph.FindNode("b3_load");
+  ASSERT_NE(load3, nullptr);
   auto max0 = impl_graph.FindNode("b0_max");
   ASSERT_NE(max0, nullptr);
   auto broadcast1 = impl_graph.FindNode("b1_broadcast");
@@ -647,10 +651,15 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   EXPECT_EQ(broadcast1_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, 1, ");
   EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
 
-  // todo缺少一个专门内存复用的st
-  EXPECT_NE(load0->outputs[0].attr.opt.reuse_id, load1->outputs[0].attr.opt.reuse_id);
-  EXPECT_NE(load0->outputs[0].attr.opt.reuse_id, max0->outputs[0].attr.opt.reuse_id);
-  EXPECT_NE(load0->outputs[0].attr.opt.reuse_id, broadcast1->outputs[0].attr.opt.reuse_id);
+  // used 2vecin
+  EXPECT_EQ(load0->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load0->outputs[0].attr.mem.reuse_id, 0);
+  EXPECT_EQ(load1->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 1);
+  EXPECT_EQ(load2->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(load3->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 4);
 }
 
 TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {

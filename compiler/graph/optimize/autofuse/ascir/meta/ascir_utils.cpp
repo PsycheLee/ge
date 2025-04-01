@@ -381,26 +381,17 @@ static std::stringstream &NodeOutputStr(std::stringstream &ss, const ascir::Grap
     ss << "      .alloc_type = " << AllocTypeToStr(output_attr.mem.alloc_type) << std::endl;
     ss << "      .hardware = " << MemHardwareToStr(output_attr.mem.hardware) << std::endl;
     ss << "      .position = " << PositionToStr(output_attr.mem.position) << std::endl;
-    ss << "      .buf_ids = {";
-    for (const auto buf_id : output_attr.mem.buf_ids) {
-      ss << buf_id << ", ";
-    }
-    ss << "}" << std::endl;
-
     if (output_attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       ss << "    ." << output_name << ".buf:" << std::endl;
       ss << "      .id = " << output_attr.buf.id << std::endl;
+      ss << "      .reuse_id = " << IdentifierToStr(output_attr.mem.reuse_id) << std::endl;
     } else if (output_attr.mem.alloc_type == ge::AllocType::kAllocTypeQueue) {
       ss << "    ." << output_name << ".que:" << std::endl;
       ss << "      .id = " << output_attr.que.id << std::endl;
       ss << "      .depth = " << output_attr.que.depth << std::endl;
       ss << "      .buf_num = " << output_attr.que.buf_num << std::endl;
+      ss << "      .reuse_id = " << IdentifierToStr(output_attr.mem.reuse_id) << std::endl;
     }
-
-    ss << "    ." << output_name << ".opt:" << std::endl;
-    ss << "      .reuse_id = " << IdentifierToStr(output_attr.opt.reuse_id) << std::endl;
-    ss << "      .ref_tensor = " << IdentifierToStr(output_attr.opt.ref_tensor) << std::endl;
-    ss << "      .merge_scope = " << IdentifierToStr(output_attr.opt.merge_scope) << std::endl;
   }
 
   return ss;
