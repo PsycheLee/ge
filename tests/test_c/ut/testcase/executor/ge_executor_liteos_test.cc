@@ -22,6 +22,7 @@
 #include "gmock_stub/ascend_rt_stub.h"
 #include "vector.h"
 #include "mmpa_api.h"
+#include <securec.h>
 using namespace testing;
 using ::testing::Return;
 using ::testing::Eq;
@@ -110,8 +111,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadOfflineModelFromFile_Abnormal) {
   std::string self_smap = "/proc/" + std::to_string(getpid()) + "/maps";
   std::string copy_smap = "cp -f " + self_smap + " " + test_smap;
   EXPECT_EQ(system(copy_smap.c_str()), 0);
-  uint32_t model_id = 0;
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmTellFile(_)).WillRepeatedly(Invoke(mmTellFile_Normal_Invoke));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).WillRepeatedly(Invoke(mmReadFile_Normal_Invoke));
@@ -136,6 +137,9 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_Normal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -160,7 +164,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_Normal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).WillRepeatedly(Invoke(mmReadFile_Normal_Invoke));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
@@ -178,6 +183,9 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_LoadModelFromData_WithoutUser
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -202,7 +210,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_LoadModelFromData_WithoutUser
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).Times(1).WillOnce(Invoke(mmReadFile_Abnormal_Invoke));
   // covers first read fail in LoadOfflineModelFromFile
@@ -237,6 +246,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_LoadModelFromData_WithuserDat
       .workspace_size = 100,
       .weight_size = 103,
       .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -287,7 +298,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_LoadModelFromData_WithuserDat
   uint8_t *dynTaskPtr = nullptr;
   (void)rtMalloc((void **)&dynTaskPtr, sizeof(uint8_t) * dynTaskSize, RT_MEMORY_DEFAULT, 0);
 
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   modelData.part.weightPtr = weightPtr;
   modelData.part.weightSize = weightSize;
 
@@ -375,6 +387,9 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_fileLen_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -399,7 +414,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_fileLen_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
   FreeModelData(&modelData);
   GeFinalize();
@@ -415,6 +431,9 @@ TEST_F(UtestGEExecutorLiteOSTest, MODEL_INOUT_INFO_Parse_size_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -430,7 +449,8 @@ TEST_F(UtestGEExecutorLiteOSTest, MODEL_INOUT_INFO_Parse_size_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmReadFile(_,_,_,_)).WillRepeatedly(Invoke(mmReadFile_Normal_Invoke));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
@@ -484,6 +504,9 @@ TEST_F(UtestGEExecutorLiteOSTest, GetPartitionSizeExtendInfoAbnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -509,6 +532,9 @@ TEST_F(UtestGEExecutorLiteOSTest, GetModelFifoSizeGetPartInfoFromModelAbnormal) 
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -542,6 +568,9 @@ TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -591,7 +620,8 @@ TEST_F(UtestGEExecutorLiteOSTest, QueryPartitionSize) {
   EXPECT_EQ(parSize.staticTaskSize, 301);
   EXPECT_EQ(parSize.fifoSize, 16);
 
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   ModelInOutInfo info;
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   // covers malloc fail in GetModelInOutDesc
@@ -633,6 +663,7 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseInvalidOm) {
 TEST_F(UtestGEExecutorLiteOSTest, GeExecutorPartitionSizeInvalid) {
   ExeModelBuilder modelBuilder;
   modelBuilder.AddPartition(DYNAMIC_TASK_DESC, [] (std::vector<uint8_t> &model) {
+    (void)model;
     }).AddPartition(TBE_KERNELS, [] (std::vector<uint8_t> &model) {
       GenerateEleForModel(101, 101, model);
     }).Build();
@@ -645,7 +676,8 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorPartitionSizeInvalid) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   GePartitionSize parSize;
   EXPECT_EQ(GetModelPartitionSize(&modelData, &parSize), ACL_ERROR_GE_INTERNAL_ERROR);
@@ -663,6 +695,9 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_pathLen_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -682,7 +717,8 @@ TEST_F(UtestGEExecutorLiteOSTest, LoadDataFromFile_pathLen_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
   FreeModelData(&modelData);
   GeFinalize();
@@ -702,6 +738,9 @@ TEST_F(UtestGEExecutorLiteOSTest, ReadDataFromFd_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -728,6 +767,9 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendNormal) {
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -742,7 +784,8 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendNormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_, _)).Times(AnyNumber()).WillOnce(Return(RT_ERROR_NONE));
@@ -761,6 +804,9 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendAbnormalInva
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -775,7 +821,8 @@ TEST_F(UtestGEExecutorLiteOSTest, GeExecutorCaseParseModelDescExtendAbnormalInva
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
   EXPECT_EQ(GeLoadModelFromData(&modelId, &modelData), ACL_ERROR_GE_LOAD_MODEL);
@@ -790,6 +837,9 @@ TEST_F(UtestGEExecutorLiteOSTest, GetPartInfoFromModel_mmMallocAbnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -797,7 +847,10 @@ TEST_F(UtestGEExecutorLiteOSTest, GetPartInfoFromModel_mmMallocAbnormal) {
 
   GeInitialize();
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Abnormal_Invoke));
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data , sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   model_data.flag = NEED_READ_FROM_FD;
   ModelPartition partition;
   partition.type = PRE_MODEL_DESC;
@@ -812,6 +865,9 @@ TEST_F(UtestGEExecutorLiteOSTest, GetPartInfoFromModel_mmReadAbnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));

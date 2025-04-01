@@ -10,6 +10,8 @@
 #include <securec.h>
 #include "ascend_rt_stub.h"
 rtError_t rtMalloc_Normal_Invoke(void **devPtr, uint64_t size, rtMemType_t type, const uint16_t moduleId) {
+  (void)type;
+  (void)moduleId;
   if ((size == MALLOC_SIZE_INVALID) || (size == MALLOC_SIZE_ABNORMAL) || (size == 0)) {
     return -1;
   }
@@ -18,6 +20,8 @@ rtError_t rtMalloc_Normal_Invoke(void **devPtr, uint64_t size, rtMemType_t type,
 }
 
 rtError_t rtMalloc_Abnormal_Invoke(void **devPtr, uint64_t size, rtMemType_t type, const uint16_t moduleId) {
+  (void)type;
+  (void)moduleId;
   if ((size == MALLOC_SIZE_INVALID) || (size == MALLOC_SIZE_ABNORMAL) || (size == 0)) {
     return -1;
   }
@@ -30,6 +34,9 @@ rtError_t rtMalloc(void **devPtr, uint64_t size, rtMemType_t type, const uint16_
 }
 
 rtError_t rtMemcpy_Normal_Invoke(void *dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind) {
+  (void)dst;
+  (void)src;
+  (void)kind;
   if ((destMax == MEMCPY_SIZE_INVALID) || (cnt == MEMCPY_SIZE_INVALID)) {
     return -1;
   }
@@ -37,6 +44,9 @@ rtError_t rtMemcpy_Normal_Invoke(void *dst, uint64_t destMax, const void* src, u
 }
 
 rtError_t rtMemcpy_Abnormal_Invoke(void *dst, uint64_t destMax, const void* src, uint64_t cnt, rtMemcpyKind_t kind) {
+  (void)dst;
+  (void)src;
+  (void)kind;
   if ((destMax == MEMCPY_SIZE_INVALID) || (cnt == MEMCPY_SIZE_INVALID)) {
     return -1;
   }

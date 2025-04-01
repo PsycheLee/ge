@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <unistd.h>
 #include <iostream>
+#include <securec.h>
 using namespace testing;
 using ::testing::_;
 using ::testing::Eq;
@@ -35,30 +36,48 @@ class UtestGEProfilingTest : public testing::Test {
 };
 
 uint32_t msprof_init(uint32_t dataType, void *data, uint32_t dataLen) {
+  (void)dataType;
+  (void)data;
+  (void)dataLen;
   return 0;
 }
 uint32_t msprof_init_unnormal(uint32_t dataType, void *data, uint32_t dataLen) {
+  (void)dataType;
+  (void)data;
+  (void)dataLen;
   return 1;
 }
 typedef int32_t (*ProfCommandHandle)(uint32_t type, void *data, uint32_t len);
 uint32_t msprof_register_callback(uint32_t moduleId, ProfCommandHandle handle) {
+  (void)moduleId;
+  (void)handle;
   SetMsprofEnable(true);
   return 0;
 }
 uint32_t msprof_register_callback_unnormal(uint32_t moduleId, ProfCommandHandle handle) {
+  (void)moduleId;
+  (void)handle;
   SetMsprofEnable(false);
   return 1;
 }
 uint64_t msprof_gethashid(const char *hashInfo, size_t length) {
+  (void)hashInfo;
+  (void)length;
   return 0;
 }
 uint64_t msprof_gettime() {
   return 0;
 }
 uint32_t msprof_reportdata(uint32_t agingFlag, const void *data, uint32_t length) {
+  (void)agingFlag;
+  (void)data;
+  (void)length;
   return 0;
 }
 uint32_t msprof_reportdata_unnormal(uint32_t agingFlag, const void *data, uint32_t length) {
+  (void)agingFlag;
+  (void)data;
+  (void)length;
   return 1;
 }
 int32_t msprof_deinit() {
@@ -68,14 +87,21 @@ int32_t msprof_deinit_unnormal() {
   return 1;
 }
 int32_t msprof_notify(uint32_t chipId, uint32_t deviceId, bool isOpen) {
+  (void)chipId;
+  (void)deviceId;
+  (void)isOpen;
   return 0;
 }
 int32_t msprof_notify_unnormal(uint32_t chipId, uint32_t deviceId, bool isOpen) {
+  (void)chipId;
+  (void)deviceId;
+  (void)isOpen;
   return 1;
 }
 
 TEST_F(UtestGEProfilingTest, profiling_so_callback) {
-  MsprofCommandHandle data = {0};
+  MsprofCommandHandle data;
+  (void)memset_s(&data, sizeof(MsprofCommandHandle), 0, sizeof(MsprofCommandHandle));
   MsprofCtrlHandleFunc(0, &data, sizeof(MsprofCommandHandle));
 
   int32_t ret = MsprofCtrlHandleFunc(1, &data, sizeof(MsprofCommandHandle) - 1);
@@ -96,12 +122,9 @@ TEST_F(UtestGEProfilingTest, profiling_so_callback) {
 }
 
 TEST_F(UtestGEProfilingTest, profiling_so_unnormal) {
-  int testNum = 1;
-  void *ptr = &testNum;
   EXPECT_CALL(RtStubMock::GetInstance(), dlopen(_, _)).Times(1).WillOnce(Return(nullptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlerror()).Times(1).WillOnce(Return(nullptr));
   const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
-  uint32_t len;
   Status ret = DbgInit(filePath);
   ASSERT_NE(ret, SUCCESS);
 
@@ -428,7 +451,6 @@ TEST_F(UtestGEProfilingTest, profiling_so_normal) {
       .WillOnce(Return((void *)msprof_notify));
 
   const char *filePath = "../tests/test_c/ut/testcase/executor/data/acl_profiling.json";
-  uint32_t len;
   Status ret = DbgInit(filePath);
   ASSERT_EQ(ret, SUCCESS);
 

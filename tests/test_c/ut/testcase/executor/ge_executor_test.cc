@@ -22,6 +22,7 @@
 #include "model_loader.h"
 #include "common/tlv/tlv.h"
 #include "common/tlv/nano_common_desc.h"
+#include <securec.h>
 using namespace testing;
 using ::testing::Return;
 using ::testing::Eq;
@@ -72,8 +73,6 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseUnGeInitialize) {
   uint32_t model_id = 0;
   size_t mem_size = 0;
   size_t weight_size = 0;
-  uint8_t *workspace = NULL;
-  uint8_t *weightspace = NULL;
   ExecHandleDesc execDesc;
   InputData inputData;
   OutputData outputData;
@@ -101,7 +100,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseInvalidOm) {
   GePartitionSize parSize;
   EXPECT_EQ(GetMemAndWeightSize(test_smap.c_str(), &mem_size, &weight_size), ACL_ERROR_GE_INTERNAL_ERROR);
   EXPECT_EQ(GetPartitionSize(test_smap.c_str(), &parSize), ACL_ERROR_GE_INTERNAL_ERROR);
-  ModelData model_data = {0};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
   ModelInOutInfo info;
   EXPECT_EQ(LoadDataFromFile(test_smap.c_str(), &model_data), SUCCESS);
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), ACL_ERROR_GE_INTERNAL_ERROR);
@@ -122,7 +122,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseLoadDataFromFile) {
   std::string self_smap = "/proc/" + std::to_string(getpid()) + "/maps";
   std::string copy_smap = "cp -f " + self_smap + " " + test_smap;
   EXPECT_EQ(system(copy_smap.c_str()), 0);
-  ModelData model_data = {0};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(test_smap.c_str(), &model_data), SUCCESS);
   EXPECT_NE(model_data.modelData, nullptr);
   std::string filePath = "contact.exeom";
@@ -136,18 +137,24 @@ void *CreatModelDbgHandleMock() {
 }
 
 Status LoadModelPreProcessMock(void *taskDescBaseAddr, char *modelName, void *dbgHandle) {
+  (void)taskDescBaseAddr;
+  (void)modelName;
+  (void)dbgHandle;
   return SUCCESS;
 }
 
 void StepIdConuterPlusMock(void *dbgHandle) {
+  (void)dbgHandle;
   return;
 }
 
 void DataFreeLoadDumpInfoMock(void *dbgHandle) {
+  (void)dbgHandle;
   return;
 }
 
 Status DbgInitMock(const char *configPath) {
+  (void)configPath;
   return SUCCESS;
 }
 
@@ -157,6 +164,8 @@ Status DbgDeInitMock() {
 
 Status DbgNotifySetDeviceMock(uint32_t chipId, uint32_t deviceId)
 {
+  (void)chipId;
+  (void)deviceId;
   return 0;
 }
 
@@ -165,6 +174,10 @@ bool GetProfEnableMock() {
 }
 
 Status DbgLoadModelPostProcessMock(uint32_t modelId, char *om, uint64_t *stepIdAddr, void *dbgHandle) {
+  (void)modelId;
+  (void)om;
+  (void)stepIdAddr;
+  (void)dbgHandle;
   return SUCCESS;
 }
 
@@ -185,6 +198,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseLoadModelFromData) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -216,14 +232,17 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseLoadModelFromData) {
             .WillOnce(Return((void *)LoadModelPreProcessMock))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   GeDbgInit(configPath);
   uint32_t model_id = 0;
   size_t mem_size = 0;
   size_t weight_size = 0;
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
   EXPECT_EQ(mem_size, 100);
   EXPECT_EQ(weight_size, 103);
@@ -281,6 +300,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -311,7 +333,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
             .WillOnce(Return((void *)LoadModelPreProcessMock))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   GeDbgInit(configPath);
 
   uint32_t model_id = 0;
@@ -321,7 +343,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExec) {
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&workspace, sizeof(uint8_t) * 100, RT_MEMORY_DEFAULT, 0);
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
   DestoryModelInOutInfo(&info);
@@ -421,6 +446,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -445,7 +473,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr) {
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&workspace, sizeof(uint8_t) * 100, RT_MEMORY_DEFAULT, 0);
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
   DestoryModelInOutInfo(&info);
@@ -507,6 +538,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_InvalidInputNums) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -526,12 +560,14 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_InvalidInputNums) {
 
   GeInitialize();
   uint32_t model_id = 0;
-  size_t weight_size = 0;
   uint8_t *workspace = nullptr;
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&workspace, sizeof(uint8_t) * 100, RT_MEMORY_DEFAULT, 0);
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_,_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelDestroy(_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
@@ -586,6 +622,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_ExecModelFail) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -605,12 +644,14 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseModelExecErr_ExecModelFail) {
 
   GeInitialize();
   uint32_t model_id = 0;
-  size_t weight_size = 0;
   uint8_t *workspace = nullptr;
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&workspace, sizeof(uint8_t) * 100, RT_MEMORY_DEFAULT, 0);
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_,_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelDestroy(_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
@@ -674,6 +715,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase_ModelExecuteInner) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -693,7 +737,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase_ModelExecuteInner) {
             .WillOnce(Return((void *)LoadModelPreProcessMock))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   GeDbgInit(configPath);
 
   uint32_t model_id = 0;
@@ -703,7 +747,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase_ModelExecuteInner) {
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&workspace, sizeof(uint8_t) * 100, RT_MEMORY_DEFAULT, 0);
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
   DestoryModelInOutInfo(&info);
@@ -765,7 +812,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase_ModelExecuteInner) {
 
 TEST_F(UtestGEExecutorTest, GeExecutorCase1ModelDescInfo) {
   ModelInOutInfo info;
-  uint32_t model_id;
+  uint32_t model_id = 0U;
   EXPECT_NE(GetModelDescInfo(model_id, &info), SUCCESS);
   GeInitialize();
   EXPECT_NE(GetModelDescInfo(model_id, &info), SUCCESS);
@@ -783,6 +830,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase2LoadModelFromData) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -801,16 +851,26 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase2LoadModelFromData) {
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_NE(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
   GeFinalize();
 }
 
 Status LoadModelPreProcessMock1(void *taskDescBaseAddr, char *modelName, void *dbgHandle) {
+  (void)taskDescBaseAddr;
+  (void)modelName;
+  (void)dbgHandle;
   return ACL_ERROR_GE_MEMORY_OPERATE_FAILED;
 }
 
 Status DbgLoadModelPostProcessMock1(uint32_t modelId, char *om, uint64_t *stepIdAddr, void *dbgHandle) {
+  (void)modelId;
+  (void)om;
+  (void)stepIdAddr;
+  (void)dbgHandle;
   return ACL_ERROR_GE_MEMORY_ALLOCATION;
 }
 
@@ -824,6 +884,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase1LoadModelFromDataErr) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -854,14 +917,17 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase1LoadModelFromDataErr) {
             .WillOnce(Return((void *)LoadModelPreProcessMock1))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   GeDbgInit(configPath);
   uint32_t model_id = 0;
   size_t mem_size = 0;
   size_t weight_size = 0;
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
   EXPECT_EQ(mem_size, 100);
   EXPECT_EQ(weight_size, 103);
@@ -882,6 +948,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase2LoadModelFromDataErr) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -912,14 +981,17 @@ TEST_F(UtestGEExecutorTest, GeExecutorCase2LoadModelFromDataErr) {
             .WillOnce(Return((void *)LoadModelPreProcessMock))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   GeDbgInit(configPath);
   uint32_t model_id = 0;
   size_t mem_size = 0;
   size_t weight_size = 0;
   uint8_t *weightspace = nullptr;
   (void)rtMalloc((void **)&weightspace, sizeof(uint8_t) * 103, RT_MEMORY_DEFAULT, 0);
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GetModelMemAndWeightSize(&model_data, &mem_size, &weight_size), SUCCESS);
   EXPECT_EQ(mem_size, 100);
   EXPECT_EQ(weight_size, 103);
@@ -936,7 +1008,7 @@ TEST_F(UtestGEExecutorTest, GeDbgInitErrorCase) {
   void *ptr = nullptr;
   EXPECT_CALL(RtStubMock::GetInstance(), dlopen(_,_)).Times(1).WillOnce(Return(ptr));
   EXPECT_CALL(RtStubMock::GetInstance(), dlerror()).Times(1).WillOnce(Return(nullptr));
-  const char *configPath;
+  const char *configPath = nullptr;
   EXPECT_EQ(GeDbgInit(configPath), ACL_ERROR_GE_PARAM_INVALID);
 }
 
@@ -954,14 +1026,14 @@ TEST_F(UtestGEExecutorTest, GeFreeLoadDumpInfoCase) {
             .WillOnce(Return((void *)LoadModelPreProcessMock))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   Status ret = GeDbgInit(configPath);
   EXPECT_EQ(ret, SUCCESS);
   uint32_t chipId = 0;
   uint32_t deviceId = 0;
   ret = GeNofifySetDevice(chipId, deviceId);
   EXPECT_EQ(ret, SUCCESS);
-  void *dbgHandle;
+  void *dbgHandle = nullptr;
   DataFreeLoadDumpInfo(dbgHandle);
   ret = GeDbgDeInit();
   EXPECT_EQ(ret, SUCCESS);
@@ -977,6 +1049,9 @@ TEST_F(UtestGEExecutorTest, LoadDataFromFile_fileLen_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1001,7 +1076,8 @@ TEST_F(UtestGEExecutorTest, LoadDataFromFile_fileLen_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), ACL_ERROR_GE_EXEC_MODEL_DATA_SIZE_INVALID);
   GeFinalize();
 }
@@ -1016,6 +1092,9 @@ TEST_F(UtestGEExecutorTest, LoadDataFromFile_file_path_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1040,7 +1119,8 @@ TEST_F(UtestGEExecutorTest, LoadDataFromFile_file_path_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(1));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), ACL_ERROR_GE_EXEC_MODEL_PATH_INVALID);
   GeFinalize();
@@ -1056,6 +1136,9 @@ TEST_F(UtestGEExecutorTest, PRE_MODEL_DESC_rtMalloc_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), MALLOC_SIZE_INVALID, std::back_inserter(model));
@@ -1069,7 +1152,8 @@ TEST_F(UtestGEExecutorTest, PRE_MODEL_DESC_rtMalloc_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1088,6 +1172,9 @@ TEST_F(UtestGEExecutorTest, PRE_MODEL_DESC_rtMemcpy_Abnormal) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), MEMCPY_SIZE_INVALID, std::back_inserter(model));
@@ -1101,7 +1188,8 @@ TEST_F(UtestGEExecutorTest, PRE_MODEL_DESC_rtMemcpy_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1127,7 +1215,8 @@ TEST_F(UtestGEExecutorTest, DYNAMIC_TASK_DESC_rtMalloc_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1153,7 +1242,8 @@ TEST_F(UtestGEExecutorTest, DYNAMIC_TASK_DESC_rtMemcpy_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1179,7 +1269,8 @@ TEST_F(UtestGEExecutorTest, TBE_KERNELS_rtMalloc_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1205,7 +1296,8 @@ TEST_F(UtestGEExecutorTest, TBE_KERNELS_rtMemcpy_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1231,7 +1323,8 @@ TEST_F(UtestGEExecutorTest, TASK_PARAM_rtMalloc_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1257,7 +1350,8 @@ TEST_F(UtestGEExecutorTest, TASK_PARAM_rtMemcpy_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1283,7 +1377,8 @@ TEST_F(UtestGEExecutorTest, WEIGHTS_DATA_rtMalloc_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1309,7 +1404,8 @@ TEST_F(UtestGEExecutorTest, WEIGHTS_DATA_rtMemcpy_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1335,7 +1431,8 @@ TEST_F(UtestGEExecutorTest, STATIC_TASK_DESC_rtMalloc_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1361,7 +1458,8 @@ TEST_F(UtestGEExecutorTest, STATIC_TASK_DESC_rtMemcpy_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1381,6 +1479,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseGetPartitionSize) {
       .workspace_size = 100,
       .weight_size = 103,
       .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1415,7 +1515,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseGetPartitionSize) {
   EXPECT_EQ(parSize.workSize, 100);
   EXPECT_EQ(parSize.staticTaskSize, 301);
 
-  ModelData model_data = {0};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
   ModelInOutInfo info;
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &model_data), SUCCESS);
   EXPECT_EQ(GetModelDescInfoFromMem(&model_data, &info), SUCCESS);
@@ -1438,7 +1539,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorNoPartition) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   ModelInOutInfo info;
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   size_t workSize = 0;
@@ -1452,6 +1554,7 @@ TEST_F(UtestGEExecutorTest, GeExecutorNoPartition) {
 TEST_F(UtestGEExecutorTest, GeExecutorPartitionSizeInvalid) {
   ExeModelBuilder modelBuilder;
   modelBuilder.AddPartition(DYNAMIC_TASK_DESC, [] (std::vector<uint8_t> &model) {
+    (void)model;
     }).Build();
 
   // write modelBuilder to file
@@ -1462,7 +1565,8 @@ TEST_F(UtestGEExecutorTest, GeExecutorPartitionSizeInvalid) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   ModelInOutInfo info;
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   size_t workSize = 0;
@@ -1472,13 +1576,15 @@ TEST_F(UtestGEExecutorTest, GeExecutorPartitionSizeInvalid) {
   EXPECT_EQ(GetModelPartitionSize(&modelData, &parSize), ACL_ERROR_GE_INTERNAL_ERROR);
   EXPECT_EQ(GetModelDescInfoFromMem(&modelData, &info), ACL_ERROR_GE_INTERNAL_ERROR);
   FreeModelData(&modelData);
-  ModelData modelData2 = {0};
+  ModelData modelData2;
+  (void)memset_s(&modelData2 , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(GetModelPartitionSize(&modelData2, &parSize), ACL_ERROR_GE_INTERNAL_ERROR);
   GeFinalize();
 }
 
 TEST_F(UtestGEExecutorTest, CheckLenValid_tableLen_Abnormal) {
-  ModelFileHeader head = {0};
+  ModelFileHeader head;
+  (void)memset_s(&head , sizeof(ModelFileHeader), 0, sizeof(ModelFileHeader));
   head.magic = MODEL_FILE_MAGIC_NUM;
 
   std::string fileName;
@@ -1488,7 +1594,8 @@ TEST_F(UtestGEExecutorTest, CheckLenValid_tableLen_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1498,9 +1605,11 @@ TEST_F(UtestGEExecutorTest, CheckLenValid_tableLen_Abnormal) {
 }
 
 TEST_F(UtestGEExecutorTest, ModelPartitionTable_num_Abnormal) {
-  ModelFileHeader head = {0};
+  ModelFileHeader head;
+  (void)memset_s(&head , sizeof(ModelFileHeader), 0, sizeof(ModelFileHeader));
   head.magic = MODEL_FILE_MAGIC_NUM;
-  ModelPartitionTable table = {0};
+  ModelPartitionTable table;
+  (void)memset_s(&table , sizeof(ModelPartitionTable), 0, sizeof(ModelPartitionTable));
   table.num = MAX_PARTITION_NUM + 1;
 
   std::string fileName;
@@ -1511,7 +1620,8 @@ TEST_F(UtestGEExecutorTest, ModelPartitionTable_num_Abnormal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1530,6 +1640,9 @@ TEST_F(UtestGEExecutorTest, PartitionInfo_mem_size_is_zero) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), 0, std::back_inserter(model));
@@ -1543,7 +1656,8 @@ TEST_F(UtestGEExecutorTest, PartitionInfo_mem_size_is_zero) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1562,6 +1676,9 @@ TEST_F(UtestGEExecutorTest, PartitionInfo_type_not_exist) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1577,7 +1694,8 @@ TEST_F(UtestGEExecutorTest, PartitionInfo_type_not_exist) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1614,6 +1732,9 @@ TEST_F(UtestGEExecutorTest, ParseModelIoDescInfo_WithMemoryErr) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1627,7 +1748,8 @@ TEST_F(UtestGEExecutorTest, ParseModelIoDescInfo_WithMemoryErr) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1664,6 +1786,9 @@ TEST_F(UtestGEExecutorTest, ParseModelIoDescInfo_WithInternalErr) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1677,7 +1802,8 @@ TEST_F(UtestGEExecutorTest, ParseModelIoDescInfo_WithInternalErr) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(AnyNumber()).WillOnce(Return(0));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
   uint32_t modelId = 0;
@@ -1697,6 +1823,9 @@ TEST_F(UtestGEExecutorTest, CreateModelDbgHandle_NotNULL) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -1716,10 +1845,13 @@ TEST_F(UtestGEExecutorTest, CreateModelDbgHandle_NotNULL) {
             .WillOnce(Return((void *)LoadModelPreProcessMock))
             .WillOnce(Return((void *)StepIdConuterPlusMock))
             .WillOnce(Return((void *)DataFreeLoadDumpInfoMock));
-  const char *configPath;
+  const char *configPath = nullptr;
   GeDbgInit(configPath);
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_,_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelDestroy(_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
@@ -1735,6 +1867,9 @@ TEST_F(UtestGEExecutorTest, Parse_IO_Size_WithSmallerSize) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
   }).AddPartition(MODEL_INOUT_INFO, [] (std::vector<uint8_t> &model) {
@@ -1742,7 +1877,10 @@ TEST_F(UtestGEExecutorTest, Parse_IO_Size_WithSmallerSize) {
   }).Build();
 
   GeInitialize();
-  ModelData modelData = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
+  modelData.modelData = modelBuilder.ModelData();
+  modelData.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&modelData, &info), ACL_ERROR_GE_INTERNAL_ERROR);
   GeFinalize();
@@ -1755,6 +1893,9 @@ TEST_F(UtestGEExecutorTest, Parse_IO_Size_Abnormal_WithBiggerSize) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
   }).AddPartition(MODEL_INOUT_INFO, [] (std::vector<uint8_t> &model) {
@@ -1762,7 +1903,10 @@ TEST_F(UtestGEExecutorTest, Parse_IO_Size_Abnormal_WithBiggerSize) {
   }).Build();
 
   GeInitialize();
-  ModelData modelData = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
+  modelData.modelData = modelBuilder.ModelData();
+  modelData.modelLen = modelBuilder.ModelLen();
   ModelInOutInfo info;
   EXPECT_EQ(GetModelDescInfoFromMem(&modelData, &info), ACL_ERROR_GE_INTERNAL_ERROR);
   GeFinalize();
@@ -1777,6 +1921,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendNormal) {
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -1785,7 +1932,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendNormal) {
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_, _)).Times(AnyNumber()).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelDestroy(_)).Times(AnyNumber()).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
@@ -1811,6 +1961,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendInvalidModelExtend
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -1819,7 +1972,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendInvalidModelExtend
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL);
   GeFinalize();
 }
@@ -1843,6 +1999,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidMag
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -1851,7 +2010,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidMag
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL);
   GeFinalize();
 }
@@ -1883,6 +2045,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTot
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -1891,7 +2056,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTot
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL);
   GeFinalize();
 }
@@ -1923,6 +2091,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTlv
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -1931,7 +2102,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTlv
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL);
   GeFinalize();
 }
@@ -1963,6 +2137,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTlv
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -1971,7 +2148,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTlv
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL);
   GeFinalize();
 }
@@ -2003,6 +2183,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTot
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -2011,7 +2194,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidTot
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL);
   GeFinalize();
 }
@@ -2043,6 +2229,9 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidLen
                           .task_num = 1,
                           .workspace_size = 100,
                           .weight_size = 103,
+                          .weight_type = 0,
+                          .profile_enable = 0,
+                          .model_interrupt = 0,
                       };
                       std::copy_n((uint8_t *)(&desc), sizeof(ModelDesc), std::back_inserter(model));
                     })
@@ -2051,7 +2240,10 @@ TEST_F(UtestGEExecutorTest, GeExecutorCaseParseModelDescExtendAbnormalInvalidLen
 
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(2).WillOnce(Invoke(mmMalloc_Normal_Invoke)).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), ACL_ERROR_GE_LOAD_MODEL); //covers malloc fail in ProcFifoInfo
 
@@ -2070,6 +2262,9 @@ TEST_F(UtestGEExecutorTest, GeExecutor_mmMallocFailed) {
       .task_num = 1,
       .workspace_size = 100,
       .weight_size = 103,
+      .weight_type = 0,
+      .profile_enable = 0,
+      .model_interrupt = 0,
     };
 
   std::copy_n((uint8_t*)(&desc), sizeof(ModelDesc), std::back_inserter(model));
@@ -2077,7 +2272,10 @@ TEST_F(UtestGEExecutorTest, GeExecutor_mmMallocFailed) {
      ).AddOutputDesc("op2", 8, FORMAT_CHWN, DT_FLOAT, dims1, dims2, shapeRange).Build();
   GeInitialize();
   uint32_t model_id = 0;
-  ModelData model_data = {modelBuilder.ModelData(), modelBuilder.ModelLen()};
+  ModelData model_data;
+  (void)memset_s(&model_data, sizeof(ModelData), 0, sizeof(ModelData));
+  model_data.modelData = modelBuilder.ModelData();
+  model_data.modelLen = modelBuilder.ModelLen();
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelLoad(_,_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_CALL(RtStubMock::GetInstance(), rtNanoModelDestroy(_)).Times(1).WillOnce(Return(RT_ERROR_NONE));
   EXPECT_EQ(GeLoadModelFromData(&model_id, &model_data), SUCCESS);
@@ -2107,9 +2305,11 @@ TEST_F(UtestGEExecutorTest, ForDump_StaticTaskSize_Set_Normal) {
   fclose(f);
 
   GeInitialize();
-  ModelData modelData = {0};
+  ModelData modelData;
+  (void)memset_s(&modelData , sizeof(ModelData), 0, sizeof(ModelData));
   EXPECT_EQ(LoadDataFromFile(fileName.c_str(), &modelData), SUCCESS);
-  GeModelDesc desc = {0};
+  GeModelDesc desc;
+  (void)memset_s(&desc, sizeof(GeModelDesc), 0, sizeof(GeModelDesc));
   int a = 1;
   modelData.part.taskPtr = &a;
   modelData.part.taskSize = 302;
