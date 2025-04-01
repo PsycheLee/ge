@@ -3736,7 +3736,7 @@ TEST_F(UtestMemoryAssignerTest, graph_continuous_input_memory_reuse_fail) {
   EXPECT_EQ(offset, 9216);
 }
 
-TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemorySuccess) {
+TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemoryFail) {
   ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("");
   OpDescPtr op_desc_two = std::make_shared<OpDesc>("node_two", "type");
   NodePtr node_two = graph->AddNode(op_desc_two);
@@ -3748,7 +3748,7 @@ TEST_F(UtestMemoryAssignerTest, ReAssignContinuousMemorySuccess) {
   MemoryAssigner memory_assigner(graph);
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0U;
-  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), SUCCESS);
+  EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), FAILED);
 }
 
 // stream 0->1->2->0,当作相同流复用

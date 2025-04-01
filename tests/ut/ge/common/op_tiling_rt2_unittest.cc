@@ -241,7 +241,7 @@ TEST_F(RegisterOpTilingRT2UT, AutofuseNodeAicoreParseAndTilingSuccess) {
 
   // check tiling output
   EXPECT_EQ(run_info.GetTilingKey(), 0);
-  EXPECT_EQ(run_info.GetBlockDim(), 48);
+  EXPECT_EQ(run_info.GetBlockDim(), 8);
   std::string tiling_data_str = parse_int(run_info.GetAllTilingData().str());
   EXPECT_EQ(tiling_data_str, "1 2 3 ");
   auto workspace = run_info.GetAllWorkspaces();

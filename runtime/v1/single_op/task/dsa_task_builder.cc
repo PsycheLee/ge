@@ -17,7 +17,7 @@ namespace {
 constexpr uint32_t kMask32Bits = 0xFFFFFFFFU;  // 32 bits, 1111,1111,1111,1111,1111,1111,1111,1111
 }
 Status DsaTaskBuilder::BuildDsaTask(const GetOpDescFunc &get_op_desc_func, const SingleOpModelParam &param,
-                                    const domi::TaskDef &task_def, OpTask *&op_task, StreamResource &resource) {
+                                    const domi::TaskDef &task_def, OpTask *&op_task, const StreamResource &resource) {
   GELOGI("DSATaskInfo Build Start.");
   (void)resource;
   const domi::DSATaskDef &dsa_task = task_def.dsa_task();

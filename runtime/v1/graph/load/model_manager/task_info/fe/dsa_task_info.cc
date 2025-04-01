@@ -295,9 +295,9 @@ Status DSATaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciMode
 Status DSATaskInfo::Distribute() {
   GELOGI("DSATaskInfo Distribute Start.");
   const auto op_desc = davinci_model_->GetOpByIndex(op_index_);
-  if (op_desc != nullptr) {
-    SetTaskTag(op_desc->GetName().c_str());
-  }
+  GE_CHECK_NOTNULL(op_desc);
+  SetTaskTag(op_desc->GetName().c_str());
+
   const TaskProfGuarder prof_guarder(this);
   GE_CHK_RT_RET(ge::rtStarsTaskLaunchWithFlag(&dsa_sqe_, static_cast<uint32_t>(sizeof(dsa_sqe_)), stream_, dump_flag_));
   GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
@@ -344,6 +344,7 @@ void DSATaskInfo::PostDumpProcess(const domi::TaskDef &task_def) {
   const auto &dsatask_def = task_def.dsa_task();
   const uint32_t op_index = dsatask_def.op_index();
   const auto op_desc = davinci_model_->GetOpByIndex(op_index);
+  GE_CHECK_NOTNULL_JUST_RETURN(op_desc);
   if (davinci_model_->OpNoNeedDumpOnWatcherModel(op_desc->GetName())) {
     GELOGI("No need to save common dump task in watcher mode");
     return;

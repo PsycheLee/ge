@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include <memory>
+#include "framework/common/ge_types.h"
 #include "graph/ge_context.h"
 #include "hybrid/model/hybrid_model.h"
 #include "hybrid/executor/hybrid_model_async_executor.h"

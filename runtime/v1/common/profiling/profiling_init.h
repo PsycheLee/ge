@@ -16,7 +16,6 @@
 
 #include "common/profiling/profiling_properties.h"
 #include "framework/common/ge_inner_error_codes.h"
-#include "framework/common/ge_types.h"
 #include "toolchain/prof_api.h"
 
 namespace ge {

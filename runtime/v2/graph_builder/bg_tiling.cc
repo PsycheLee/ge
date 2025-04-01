@@ -170,7 +170,8 @@ std::vector<bg::ValueHolderPtr> BuildSymbolTilingInputs(const ge::NodePtr &node,
   inputs_holders.emplace_back(tiling_func);
   // launch_arg
   inputs_holders.emplace_back(lower_inputs.launch_arg);
-
+  // platform
+  inputs_holders.emplace_back(lower_inputs.platform_info);
   return inputs_holders;
 }
 }  // namespace

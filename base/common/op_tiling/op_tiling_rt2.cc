@@ -577,7 +577,8 @@ static ge::graphStatus AutofuseNodeCreateInput(std::vector<ge::NodePtr> &data_in
   return ge::GRAPH_SUCCESS;
 }
 
-static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const OutputsConvertorFun &callback) {
+static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op,
+    const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback) {
   const auto node = ge::NodeUtilsEx::GetNodeFromOperator(op);
   GE_ASSERT_NOTNULL(node);
   const auto graph = node->GetOwnerComputeGraph();
@@ -595,6 +596,7 @@ static ge::graphStatus AutofuseNodeTiling(const ge::Operator &op, const OutputsC
   // 构造输入, 构造输出
   std::vector<void *> inputs_holder(data_input_nodes.size());
   GE_ASSERT_TRUE(AutofuseNodeCreateInput(data_input_nodes, inputs_holder) == ge::GRAPH_SUCCESS);
+  inputs_holder.emplace_back(reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos)));
   std::vector<void *> outputs_holder(static_cast<size_t>(gert::TilingContext::kOutputNum));
   const auto workspace_size = gert::ContinuousVector::Create<size_t>(kMaxWorkspaceCount);
   GE_ASSERT_NOTNULL(workspace_size);
@@ -640,7 +642,7 @@ ge::graphStatus AicoreRtParseAndTiling(const ge::Operator &op, const fe::PlatFor
   };
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   if (ge::OpTypeUtils::IsAutofuseNode(op_desc)) {
-    return AutofuseNodeTiling(op, callback);
+    return AutofuseNodeTiling(op, platform_infos, callback);
   }
   return NormalAicoreNodeTiling(op, platform_infos, callback);
 }
