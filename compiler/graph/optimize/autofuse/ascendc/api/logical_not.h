@@ -3,7 +3,7 @@
 inline __aicore__ void do_logical_not(LocalTensor<half> ones, LocalTensor<half> half_not, BinaryRepeatParams sub_repeat,
                                       int repeat, const int calc_size) {
   Abs(half_not[0], half_not[0], calc_size);
-  Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat, sub_repeat);
+  AscendC::Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat, sub_repeat);
   Sub(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat, sub_repeat);
   Abs(half_not[0], half_not[0], calc_size);
 }
@@ -116,7 +116,7 @@ inline __aicore__ void LogicalNot(const LocalTensor<T> &dst, const LocalTensor<T
   for (; calc_size + max_repeat_calc_size < size; calc_size += max_repeat_calc_size) {
     if constexpr (std::is_same_v<T, half>) {
       Abs(half_not[0], src[calc_size], max_repeat_calc_size);
-      Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), max_repeat, sub_repeat);
+      AscendC::Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), max_repeat, sub_repeat);
       Sub(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), max_repeat, sub_repeat);
       Abs(dst[calc_size], half_not[0], max_repeat_calc_size);
     } else if constexpr (!std::is_same_v<T, int64_t>) {
@@ -132,7 +132,7 @@ inline __aicore__ void LogicalNot(const LocalTensor<T> &dst, const LocalTensor<T
     int repeat = (size - calc_size) / one_repeat_calc_size;
     if constexpr (std::is_same_v<T, half>) {
       Abs(half_not[0], src[calc_size], repeat * one_repeat_calc_size);
-      Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat, sub_repeat);
+      AscendC::Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat, sub_repeat);
       Sub(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), repeat, sub_repeat);
       Abs(dst[calc_size], half_not[0], repeat * one_repeat_calc_size);
     } else if constexpr (!std::is_same_v<T, int64_t>) {
@@ -148,7 +148,7 @@ inline __aicore__ void LogicalNot(const LocalTensor<T> &dst, const LocalTensor<T
     sub_repeat.blockNumber = (size - calc_size + ONE_BLK_SIZE / sizeof(half) - 1) / (ONE_BLK_SIZE / sizeof(half));
     if constexpr (std::is_same_v<T, half>) {
       Abs(half_not[0], src[calc_size], size - calc_size);
-      Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, sub_repeat);
+      AscendC::Min(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, sub_repeat);
       Sub(half_not[0], ones[0], half_not[0], ONE_REPEAT_BYTE_SIZE / sizeof(half), 1, sub_repeat);
       Abs(dst[calc_size], half_not[0], size - calc_size);
     } else if constexpr (!std::is_same_v<T, int64_t>) {

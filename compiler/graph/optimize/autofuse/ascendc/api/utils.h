@@ -118,3 +118,28 @@ __aicore__ inline uint64_t CalLog2(uint64_t value) {
 }
 
 }  // namespace KernelUtils
+
+template <typename T>
+constexpr inline __aicore__ T Min(const T a) {
+  return a;
+}
+
+template <typename T, typename... Ts>
+constexpr inline __aicore__ T Min(const T a, const Ts... ts) {
+  return KernelUtils::Min(a, ts...);
+}
+
+
+template <typename T>
+constexpr inline __aicore__ T Max(const T a) {
+  return a;
+}
+
+template <typename T, typename... Ts>
+constexpr inline __aicore__ T Max(const T a, const Ts... ts) {
+  return KernelUtils::Max(a, ts...);
+}
+
+inline __aicore__ uint64_t Log(uint64_t value) {
+  return KernelUtils::CalLog2(value);
+}

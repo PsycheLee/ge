@@ -1991,7 +1991,7 @@ TEST(CodegenKernel, Kernel_KernelFunctionDeclare) {
   schedule_result.output_nodes.push_back(y3_node);
   codegen::Kernel kernel(graph.GetName());
   codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
-  EXPECT_EQ(kernel.TilingKeyFuncDeclare("test_kernel_general_0_nil_0_nil", "test_kernelTilingData"), std::string{
+  EXPECT_EQ(kernel.TilingKeyFuncDeclare("test_KernelGeneral_0_nil_0_nil", "test_kernelTilingData"), std::string{
     "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR y1, GM_ADDR y2, GM_ADDR y3, GM_ADDR workspace, test_kernelTilingData t)"
   });
 }
