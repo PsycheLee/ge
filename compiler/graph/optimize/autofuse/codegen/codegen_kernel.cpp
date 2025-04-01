@@ -1086,11 +1086,50 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
   return ge::SUCCESS;
 }
 
-std::string TPipe::TmpBufAlloc() const {
+std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
   std::stringstream ss;
-  ss << "TBuf<TPosition::VECCALC> tmp_tbuf;" << std::endl;
-  ss << "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);" <<std::endl;
-  ss << this->tmp_buf.AsArg() << " = tmp_tbuf.Get<uint8_t>();" << std::endl;
+  std::unordered_map<int, ge::Expression> max_size;
+  for (auto node: graph.GetAllNodes()) {
+    std::unordered_map<int, ge::Expression> sum_size;
+    for (auto tmp_buffer : node->attr.tmp_buffers) {
+      auto it = sum_size.find(tmp_buffer.buf_desc.life_time_axis_id);
+      if (it == sum_size.end()) {
+        sum_size[tmp_buffer.buf_desc.life_time_axis_id] = tmp_buffer.buf_desc.size;
+      } else {
+        sum_size[tmp_buffer.buf_desc.life_time_axis_id] = sum_size[tmp_buffer.buf_desc.life_time_axis_id] + tmp_buffer.buf_desc.size;
+      }
+    }
+    for (const auto& size : sum_size) {
+      auto it = max_size.find(size.first);
+      if (it == max_size.end()) {
+        max_size[size.first] = ge::Symbol(0);
+      }
+      max_size[size.first] = ge::sym::Max(max_size[size.first], size.second);
+    }
+  }
+  if (max_size.size() == 0) {
+    ss << "TBuf<TPosition::VECCALC> tmp_tbuf;" << std::endl;
+    ss << "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);" <<std::endl;
+    ss << this->tmp_buf.AsArg() << " = tmp_tbuf.Get<uint8_t>();" << std::endl;
+  } else{
+    for (const auto& size : max_size) {
+      ge::Expression final_size = ge::sym::Max(ge::Symbol(8192), size.second);
+      std::string tmp_tbuf_name;
+      std::string tmp_buf_name;
+      if (size.first == -1) {
+        tmp_tbuf_name = "tmp_tbuf";
+        tmp_buf_name = this->tmp_buf.AsArg();
+      } else {
+        tmp_tbuf_name = "tmp_tbuf_" + std::to_string(size.first);
+        tmp_buf_name = this->tmp_buf.AsArg() + "_" + std::to_string(size.first);
+      }
+      ss << "TBuf<TPosition::VECCALC> " << tmp_tbuf_name << ";" << std::endl;
+      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
+      ss << tiler.Size(final_size);
+      ss << ");" <<std::endl;
+      ss << tmp_buf_name << " = " << tmp_tbuf_name << ".Get<uint8_t>();" << std::endl;
+    }
+  }
   return ss.str();
 }
 
@@ -2909,14 +2948,14 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   return ge::SUCCESS;
 }
 
-Status Kernel::LocalTensorQueBufAlloc(std::string &result) const {
+Status Kernel::LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const {
   stringstream ss;
   std::string tmp;
 
   ss << this->tpipe.Define() << std::endl;
   ss << std::endl;
 
-  ss << this->tpipe.TmpBufAlloc() << std::endl;
+  ss << this->tpipe.TmpBufAlloc(graph) << std::endl;
   ss << std::endl;
 
   GE_CHK_STATUS_RET(this->tpipe.LocalTensorQueBufAlloc(tmp),
@@ -3088,7 +3127,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
   return kernel.root_loop.ConstructFromNodes(graph.GetAllNodes(), kernel.tiler);
 }
 
-Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result) {
+Status Kernel::Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph) {
   stringstream ss;
 
   ss << this->TilingKeyFuncDeclare(impl_graph_name, tiling_data) <<  " {" << std::endl;
@@ -3111,7 +3150,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   GE_CHK_STATUS_RET(this->GlobalTensorInit(tmp), "Codegen global tensor init failed");
   ss << tmp;
   ss << std::endl;
-  GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp), "Codegen alloc loacl tensor que buf failed");
+  GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp, graph), "Codegen alloc loacl tensor que buf failed");
   ss << tmp;
 
   ss << this->root_loop.Generate(this->tiler, this->tpipe);
@@ -3216,7 +3255,7 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
       GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
         "Codegen parse graph failed");
       std::string tmp;
-      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp),
+      GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, kernel_graph),
         "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
       ss << tmp;
       ss1 << kernel.GenTilingFuncCall(schedule_graphs[i].GetName(), "t", i);
@@ -3239,8 +3278,9 @@ Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
           GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
             "Codegen parse graph failed");
           std::string tmp;
-          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp),
-            "Codegen generate kernel for %s failed", schedule_graphs[k].GetName().c_str());
+          GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
+            "Codegen generate kernel for %s failed",
+            schedule_graphs[k].GetName().c_str());
           ss << tmp;
           func_calls.emplace_back(kernel.GenTilingFuncCall(schedule_graphs[k].GetName(),
                                                            "t." + CamelToLowerSneak(tiling_data),

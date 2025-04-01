@@ -1,13 +1,33 @@
 include(${METADEF_DIR}/graph/ascend_ir/generator/generator.cmake)
 
-add_library(ascir_builtin_ops SHARED ascir_builtin_ops.cpp)
+add_library(ascir_builtin_ops SHARED
+        ascir_builtin_ops.cpp
+        ../reg_func/pow.cpp
+        ../reg_func/rsqrt.cpp
+        ../reg_func/where.cpp
+        ../reg_func/broadcast.cpp
+        ../reg_func/clipbyvalue.cpp
+        ../reg_func/compare.cpp
+        ../reg_func/concat.cpp
+        ../reg_func/div.cpp
+        ../reg_func/logical_and.cpp
+        ../reg_func/logical_not.cpp
+        ../reg_func/logical_or.cpp
+        ../reg_func/sigmoid.cpp
+        ../reg_func/sign.cpp
+        ../reg_func/truediv.cpp
+        ../reg_func/isnan.cpp
+        ../reg_func/tanh.cpp
+        ../reg_func/zerosLike.cpp
+        )
+
 target_link_options(ascir_builtin_ops PRIVATE
         -rdynamic
         -Wl,-Bsymbolic
         -Wl,--exclude-libs,All
         )
 
-target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register)
+target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register ascend_protobuf)
 
 target_include_directories(ascir_builtin_ops PRIVATE
         ${METADEF_DIR}

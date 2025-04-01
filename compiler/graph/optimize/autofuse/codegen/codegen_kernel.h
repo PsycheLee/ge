@@ -269,7 +269,7 @@ class TPipe : public Variable {
   std::string TensorActualSizeCalc(const ascir::TensorId id) const;
   Status MergeScopeSizeCalc(std::string &result) const;
   Status LocalTBufAlloc(std::string &result) const;
-  std::string TmpBufAlloc() const;
+  std::string TmpBufAlloc(const ascir::ImplGraph &graph) const;
   Status LocalTQueAlloc(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
@@ -396,7 +396,7 @@ class Kernel {
   ~Kernel();
 
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel);
-  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result);
+  Status Generate(const std::string &impl_graph_name, const std::string &tiling_data, std::string &result, const ascir::ImplGraph &graph);
 
   static std::string IncludeAndDefines(const std::string &graph_name, bool use_tensor_desc = false);
   std::string TilingKeyFuncDeclare(const std::string &impl_graph_name, const std::string &tiling_data) const;
@@ -406,7 +406,7 @@ class Kernel {
                                        const ascir::ScheduleResult &schedule_result,
                                        bool use_list_tensor = false);
   Status GlobalTensorInit(std::string &result) const;
-  Status LocalTensorQueBufAlloc(std::string &result) const;
+  Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
   static Status GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
                                          const std::vector<ascir::ScheduleResult> &schedule_results,
                                          std::stringstream &ss, std::string &result,

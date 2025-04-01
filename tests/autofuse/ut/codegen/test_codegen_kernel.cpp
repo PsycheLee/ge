@@ -2049,7 +2049,7 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   codegen::Kernel kernel(graph.GetName());
   codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
   std::string result;
-  kernel.LocalTensorQueBufAlloc(result);
+  kernel.LocalTensorQueBufAlloc(result, graph);
   EXPECT_EQ(result, std::string{
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
@@ -2555,4 +2555,30 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000002") != std::string::npos);
   EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000003") != std::string::npos);
   EXPECT_TRUE(result.find("if TILING_KEY_VAR == 20000004") == std::string::npos);
+}
+
+TEST(CodegenKernel, TmpBufAllocCall) {
+  ge::AscGraph graph("test");
+  ge::ascir_op::Data x("x", graph);
+  ge::ascir_op::Data y("y", graph);
+  auto node_x = graph.FindNode("x");
+  auto node_y = graph.FindNode("y");
+  node_x->attr.tmp_buffers = {{ge::Symbol(1024), -1}, {ge::Symbol(1024), 0}};
+  node_y->attr.tmp_buffers = {{ge::Symbol(1024), -1}, {ge::Symbol(1024), 0}};
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+
+  std::string result;
+  result = tpipe.TmpBufAlloc(graph);
+
+  int count = 0;
+  size_t pos = 0;
+  std::string subStr = "tmp_buf";
+  while ((pos = result.find(subStr, pos)) != std::string::npos) {
+    ++count;
+    pos += subStr.length();
+  }
+
+  EXPECT_EQ(count, 2);
 }

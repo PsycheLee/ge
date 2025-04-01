@@ -7,6 +7,7 @@ add_subdirectory(py_module)
 add_subdirectory(autofuse)
 add_subdirectory(e2e)
 add_subdirectory(common)
+add_subdirectory(ascir)
 find_program(PYTEST_EXECUTABLE pytest)
 if(PYTEST_EXECUTABLE)
   message(STATUS "Found pytest: ${PYTEST_EXECUTABLE}")
@@ -26,6 +27,7 @@ target_link_libraries(test_main PRIVATE
     error_manager
     aihac_symbolizer
     test_common
+    test_ascir_ut
     test_ascendc
     test_codegen
     test_py_module
