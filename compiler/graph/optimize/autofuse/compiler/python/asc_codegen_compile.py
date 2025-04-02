@@ -162,7 +162,7 @@ def modify_json_file(json_file, host_so):
 def asc_graph_compile(*args, asc_graph, temp_dir, params):
     """入口为asc graph场景"""
     #获取ascgraph信息
-    graph_name = camel_to_snake(asc_graph.get_name())
+    graph_name = gen_valid_name(asc_graph.get_name())
     input_num = asc_graph.get_input_num()
     output_num = asc_graph.get_output_num()
     kernel_name = args[-1]
@@ -170,7 +170,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
-    graph_name = gen_valid_name(graph_name)
+    graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
     kernel_build_dir = os.path.join(temp_dir, "device")
