@@ -6,11 +6,9 @@ add_library(e2e SHARED
     ./e2e_softmax.cpp
     ./e2e_broadcast.cpp
     ./e2e_rmax.cpp
-    ./e2e_constant_load_gt_store.cpp
     ./e2e_multi_vectorize_axis.cpp
     ./e2e_rmin.cpp
     ./e2e_rmean.cpp
-    ./e2e_constant_load_le_store.cpp
     ./e2e_load_zeros_like_store.cpp
     )
 target_link_libraries(e2e PUBLIC
@@ -30,7 +28,6 @@ add_library(test_e2e OBJECT
     test_e2e_load_abs_store.cpp
     test_e2e_load_sub_store.cpp
     test_e2e_softmax.cpp
-    test_e2e_constant_load_gt_store.cpp
     )
 target_link_libraries(test_e2e
     e2e
@@ -45,7 +42,5 @@ if("${tikicpulib_not_found}" STREQUAL "NOTFOUND")
     message(WARNING "tikicpulib not found, skip e2e calculate testcase.")
 else()
     add_subdirectory(load_broadcast_store_expect_code)
-    add_subdirectory(constant_load_gt_store_expect_code)
     add_subdirectory(load_broadcast_multi_axis_store_expect_code)
-    add_subdirectory(constant_load_le_store_expect_code)
 endif()

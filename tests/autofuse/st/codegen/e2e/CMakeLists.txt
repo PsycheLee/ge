@@ -12,13 +12,13 @@ add_library(e2e_com SHARED
     ./e2e_broadcast.cpp
     ./e2e_rmax.cpp
     ./e2e_rmean.cpp
-    # ./e2e_constant_load_gt_store.cpp
+    ./e2e_constant_load_gt_store.cpp
     ./e2e_multi_vectorize_axis.cpp
     ./e2e_rmin.cpp
     ./e2e_load_concat_store.cpp
     ./e2e_rprod.cpp
     ./e2e_broadcast_force_merge.cpp
-    # ./e2e_constant_load_le_store.cpp
+    ./e2e_constant_load_le_store.cpp
     ./e2e_load_zeros_like_store.cpp
     ./e2e_load_compare_tensor_eq_store.cpp
     ./e2e_load_compare_tensor_ne_store.cpp
@@ -72,3 +72,5 @@ add_subdirectory(concat_3d_last_dim)
 add_subdirectory(concat_mult_inputs)
 add_subdirectory(dynamic_inputs_and_outputs)
 add_subdirectory(load_max_min_store)
+add_subdirectory(constant_load_gt_store_expect_code)
+add_subdirectory(constant_load_le_store_expect_code)

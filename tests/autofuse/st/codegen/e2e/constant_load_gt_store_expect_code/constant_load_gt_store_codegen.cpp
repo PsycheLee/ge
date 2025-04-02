@@ -17,6 +17,7 @@
 
 #include "codegen.h"
 #include "e2e_constant_load_gt_store.h"
+#include "e2e_common.h"
 
 int main() {
   ge::AscGraph test_graph("constant_load_gt_store");
@@ -34,8 +35,11 @@ int main() {
   std::fstream tiling_file("constant_load_gt_store_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file("constant_load_gt_store_tiling_data.h", std::ios::out);
 
+  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+  InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
   codegen::CodegenResult result;
-  codegen.Generate(test_graph, test_impl_graphs, result);
+  codegen.Generate(test_graph, schedule_results, result);
   kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
   tiling_data_file << result.tiling_data;
