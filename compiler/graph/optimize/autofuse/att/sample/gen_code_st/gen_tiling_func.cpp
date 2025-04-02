@@ -91,7 +91,7 @@ int main(int32_t argc, char *argv[]) {
   GE_ASSERT_SUCCESS(GenerateAscGraphs(graphs));
   GeneratorAttOptions(options);
   // default options
-  options["solver_type"] = "HighPerf";
+  options["solver_type"] = "AxesReorder";
   // gen tiling st
   InputArgs input_args;
   GE_ASSERT_SUCCESS(ParseInputArgs(argc, argv, input_args, options));

@@ -60,6 +60,6 @@ Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
 }
 
 void GeneratorAttOptions(std::map<std::string, std::string> &options) {
-  options[kOpenDT] = kIsTrue;
-  options[kDTDebug] = kIsTrue;
+  // options[kOpenDT] = kIsTrue;
+  // options[kDTDebug] = kIsTrue;
 }
