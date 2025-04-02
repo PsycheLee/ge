@@ -2397,4 +2397,119 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLog) {
 
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s1}));
 }
+
+REG_OP(MultisliceConcat)
+  .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16}))
+  .REQUIRED_ATTR(concat_size, ListInt)
+  .REQUIRED_ATTR(slice_begin, ListInt)
+  .REQUIRED_ATTR(silce_size, ListInt)
+  .REQUIRED_ATTR(concat_num, Int)
+  .REQUIRED_ATTR(max_concat_size, Int)
+  .DYNAMIC_OUTPUT(y, TensorType({DT_FLOAT, DT_FLOAT16}))
+  .OP_END_FACTORY_REG(MultisliceConcat)
+
+TEST_F(SymbolicShapeInferenceST, test_multisliceconcat) {
+  vector<int64_t> vec_concatsize = {2, 4};
+  vector<int64_t> vec_slicebegin = {4, 5, 12, 5, 20, 28};
+  vector<int64_t> vec_slicesize = {1, 1, 2, 2, 2, 4};
+  auto multisliceconcat = OP_CFG("MultisliceConcat").InCnt(1).OutCnt(2)
+                                 .Attr("concat_size", vec_concatsize)
+                                 .Attr("slice_begin", vec_slicebegin)
+                                 .Attr("silce_size", vec_slicesize)
+                                 .Attr("concat_num", 2)
+                                 .Attr("max_concat_size", 4).Build("MultisliceConcat1");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(multisliceconcat));
+    CHAIN(NODE(multisliceconcat)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(multisliceconcat)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto multisliceconcat_node = graph->FindFirstNodeMatchType("MultisliceConcat");
+  ASSERT_NE(multisliceconcat_node, nullptr);
+  multisliceconcat_node->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+  auto data_node = graph->FindFirstNodeMatchType(DATA);
+  ASSERT_NE(data_node, nullptr);
+  gert::SymbolShape symol_shape({Symbol("s0"), Symbol("s1")});
+  data_node->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.
+    SetSymbolShape(symol_shape);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
+  multisliceconcat_node = graph->FindFirstNodeMatchType("MultisliceConcat");
+  ASSERT_NE(multisliceconcat_node, nullptr);
+  auto op_desc = multisliceconcat_node->GetOpDesc();
+  auto attr0 = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), (Symbol(1)+Symbol(1))}));
+
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), (Symbol(2)+Symbol(2)+Symbol(2)+Symbol(4))}));
+
+  auto symbol_shape0 = attr0->symbolic_tensor.GetOriginSymbolShape();
+  auto outshapeout = std::string((symbol_shape0.GetDim(0).Serialize().get()));
+  auto outshapeout1 = std::string((symbol_shape0.GetDim(1).Serialize().get()));
+  printf("output shape 1 is %s\n, outputshape 2 is %s\n", outshapeout.c_str(), outshapeout1.c_str());
+
+  auto symbol_shape1 = attr1->symbolic_tensor.GetOriginSymbolShape();
+  auto outshapeout_1 = std::string((symbol_shape1.GetDim(0).Serialize().get()));
+  auto outshapeout1_1 = std::string((symbol_shape1.GetDim(1).Serialize().get()));
+  printf("output shape 1 is %s\n, outputshape 2 is %s\n", outshapeout_1.c_str(), outshapeout1_1.c_str());
+}
+
+TEST_F(SymbolicShapeInferenceST, test_sliced_infer_shape) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_NE(data0, nullptr);
+  std::vector<int64_t> offset = {0, 0, 0};
+  std::vector<int64_t> size = {3, 3, 3};
+
+  auto sliceD = EsSliceD(data0, offset.data(), offset.size(), size.data(), size.size());
+  ASSERT_EQ(EsSetGraphOutput(sliceD, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, 6}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, 6}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, 6}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, 6}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {9, 5, 6};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+
+  auto data_symbol_attr0 = data_op_desc0->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 3);
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(1).Serialize().get()), "s1");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(2).Serialize().get()), "6");
+
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto sliced_node = cg->FindFirstNodeMatchType("SliceD");
+  ASSERT_NE(sliced_node, nullptr);
+  auto sliced_op_desc = sliced_node->GetOpDesc();
+  ASSERT_NE(sliced_op_desc, nullptr);
+  auto sliced_attr = sliced_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(sliced_attr, nullptr);
+  auto sliced_symbol_shape = sliced_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(sliced_symbol_shape.GetDimNum(), 3);
+  EXPECT_EQ(std::string(sliced_symbol_shape.GetDim(0).Serialize().get()), "3");
+  EXPECT_EQ(std::string(sliced_symbol_shape.GetDim(1).Serialize().get()), "3");
+  EXPECT_EQ(std::string(sliced_symbol_shape.GetDim(2).Serialize().get()), "3");
+}
 }  // namespace ge
