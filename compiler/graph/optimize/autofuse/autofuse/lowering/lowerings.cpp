@@ -1025,7 +1025,6 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
   GE_ASSERT(!x_dims.empty());
   vector<int64_t> begin_list = {};
-  vector<int64_t> end_list = {};
   vector<int64_t> stride_list = {};
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, begin_list, "begin", "begin") == GRAPH_SUCCESS);
   GE_ASSERT(!begin_list.empty());
@@ -1057,9 +1056,11 @@ graphStatus LowerSplit(const NodePtr &node) {
   GE_ASSERT(!x_dims.empty());
   vector<int64_t> split_dim_list = {};
   vector<int64_t> num_split_list = {};
-  vector<int64_t> size_splits = {};
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, split_dim_list, "split_dim", "split_dim") == GRAPH_SUCCESS);
   GE_ASSERT(!split_dim_list.empty());
+  auto split_dim = split_dim_list[0];
+  GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
+    "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS);
   GE_ASSERT(!num_split_list.empty());
   vector<Expression> start;
@@ -1068,8 +1069,10 @@ graphStatus LowerSplit(const NodePtr &node) {
     stride.push_back(Symbol(1));
     start.push_back(Symbol(-1));
   }
-  const auto split_dim = split_dim_list[0];
   int32_t index = 0;
+  if (split_dim < 0) {
+    split_dim += static_cast<int64_t>(x_dims.size());
+  }
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = Symbol(index) * x_dims[split_dim] / Symbol(num_split_list[0]);
     auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride);

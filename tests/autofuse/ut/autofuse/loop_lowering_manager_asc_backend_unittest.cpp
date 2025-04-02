@@ -1309,7 +1309,7 @@ es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<i
   return result;
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestSliceLowering) {
+TEST_F(LoopLoweringToAscBackendUT, TestSliceLoweringStaticSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "33"});
@@ -1342,7 +1342,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestSliceLowering1) {
+TEST_F(LoopLoweringToAscBackendUT, TestSliceLoweringDynamicSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1375,7 +1375,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestSliceDLowering1) {
+TEST_F(LoopLoweringToAscBackendUT, TestSliceDLoweringDynamicSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1407,7 +1407,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestSliceDLowering2) {
+TEST_F(LoopLoweringToAscBackendUT, TestSliceDLoweringStaticSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "33"});
@@ -1439,7 +1439,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLowering) {
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringStaticSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "33"});
@@ -1473,7 +1473,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLowering1) {
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringDynamicSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1507,7 +1507,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLowering) {
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringStaticSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "33"});
@@ -1541,7 +1541,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLowering1) {
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringDynamicSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1575,7 +1575,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestSplitDLowering) {
+TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringDynamicSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
@@ -1661,7 +1661,7 @@ tmp3 = ascir.Output(Output_0, [tmp2])
    }
 }
 
-TEST_F(LoopLoweringToAscBackendUT, TestSplitDLowering1) {
+TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringStaticSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"192", "64", "30"});
@@ -1681,6 +1681,73 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitDLowering1) {
     ge::kAttrRequired,
     "VT_INT",
     ge::AnyValue::CreateFrom(static_cast<int64_t>(2))
+    },
+  {
+  "num_split",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(3))
+  },
+  })
+  .Build();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->AddNode(desc);
+  auto x = cg->FindNode("data0");
+  ASSERT_NE(x, nullptr);
+  ASSERT_EQ(ge::GraphUtils::AddEdge(x->GetOutDataAnchor(0), node->GetInDataAnchor(0)), GRAPH_SUCCESS);
+  auto esb_graph = es_graph_->GetEsbGraph();
+  auto split_out0 = esb_graph->GetEsbTensorFromNode(node, 0);
+  auto split_out1 = esb_graph->GetEsbTensorFromNode(node, 1);
+  auto split_out2 = esb_graph->GetEsbTensorFromNode(node, 2);
+  split_out0->SetSymbolShape({Symbol(192), Symbol(64), Symbol(10)});
+  split_out1->SetSymbolShape({Symbol(192), Symbol(64), Symbol(10)});
+  split_out2->SetSymbolShape({Symbol(192), Symbol(64), Symbol(10)});
+  es_graph_->SetOutput(split_out0, 0);
+  es_graph_->SetOutput(split_out1, 1);
+  es_graph_->SetOutput(split_out2, 2);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto split = cg->FindNode("SplitD");
+  ASSERT_NE(split, nullptr);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  for (const auto &node_out : split->GetAllOutDataAnchors()) {
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node_out);
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+    ASSERT_NE(asc_graph, nullptr);
+    const auto res = ReadableAscGraph(asc_graph->Graph());
+    EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:192, 1:64, 2:10])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [1920, 30, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+  }
+}
+
+TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringSplitDimIsNegativeSuccess) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"192", "64", "30"});
+  }();
+  auto desc = ge::CompliantOpDescBuilder().OpType("SplitD")
+  .Name("SplitD")
+  .IrDefInputs({
+  {"x", ge::kIrInputRequired, ""},
+  })
+  .IrDefOutputs({
+  {"y", ge::kIrOutputDynamic, ""},
+  })
+  .InstanceDynamicOutputNum("y", 3)
+  .IrDefAttrs({
+    {
+    "split_dim",
+    ge::kAttrRequired,
+    "VT_INT",
+    ge::AnyValue::CreateFrom(static_cast<int64_t>(-1))
     },
   {
   "num_split",
