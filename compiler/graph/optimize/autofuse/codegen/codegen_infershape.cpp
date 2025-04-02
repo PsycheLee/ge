@@ -8,72 +8,66 @@
  * ===================================================================================================================*/
 
 #include "codegen_infershape.h"
-#include "common/ge_common/debug/log.h"
-#include "proto/ge_ir.pb.h"
 #include "code_printer.h"
-
 namespace codegen {
-void InfershapeGen::GenInferDefine(ge::CodePrinter &printer) const {
-  printer.AddNamespaceBegin("");
-  printer.AddLine(
-      "#define Max(a, b) (std::max(a, b))\n"
-      "#define Min(a, b) (std::min(a, b))\n"
-      "#define Pow(a, b) (std::pow(a, b))\n"
-      "#define Exp(a) (std::exp(a))\n"
-      "#define Log(a) (std::log(a))\n"
-      "#define Sqrt(a) (std::sqrt(a))\n"
-      "#define Ceiling(a) (std::ceil(a))\n"
-      "#define Floor(a) (std::floor(a))\n"
-      "#define Abs(a) (std::abs(a))\n"
-      "#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))\n");
-  printer.AddLine(
-      "class GetInputFromGraphDataContext : public gert::InferShapeContext {\n"
-      " public:\n"
-      "  /**\n"
-      "   * "
-      "根据输入data_index,以及dim值获取本次执行时GE图中data_index输入中第idx维度的dim值,"
-      "该接口仅用于GE图中节点的shape符号化后,\n"
-      "   * 使用符号化shape "
-      "codegen出infershape代码中使用,目的是能codegen出来的infershape代码执行时能正确获取本次执行时图上输入的shape。\n"
-      "   * 手写算子infer_shape函数不建议使用该接口,使用该接口可能会导致未定义行为。\n"
-      "   *\n"
-      "   * @param data_index 计算图中Data输入的index,根据index获取本次执行时该Data节点的shape;\n"
-      "   * @param idx 第idx个维度;\n"
-      "   * @return "
-      "第data_index个Data节点的shape中第idx维度的dim值,data_index或idx非法时,返回std::numeric_limits<int64_t>::min()"
-      "。\n"
-      "   */\n"
-      "  int64_t GetDimValueFromGraphInputData(const size_t data_index, const size_t idx) const {\n"
-      "    auto *shape = GetInputPointer<gert::Shape>(data_index);\n"
-      "    if (shape == nullptr) {\n"
-      "      return gert::Shape::kInvalidDimValue;\n"
-      "    }\n"
-      "    return shape->GetDim(idx);\n"
-      "  }\n"
-      "};\n"
-      "static_assert(std::is_standard_layout<GetInputFromGraphDataContext>::value, \"The class "
-      "GetInputFromGraphDataContext must be a POD\");"
-      "\n");
-  printer.AddNamespaceEnd("");
+namespace {
+std::string GetFileHeaderDefine() {
+  std::string file_header_str = R"(
+#include <cmath>
+#include <unordered_map>
+#include "exe_graph/runtime/infer_shape_context.h"
+
+namespace gert {
+namespace {
+#define Max(a, b) ((a) > (b) ? (a) : (b))
+#define Min(a, b) ((a) < (b) ? (a) : (b))
+#define Pow(a, b) (std::pow(a, b))
+#define Exp(a) (std::exp(a))
+#define Log(a) (std::log(a))
+#define Sqrt(a) (std::sqrt(a))
+#define Ceiling(a) (std::ceil(a))
+#define Floor(a) (std::floor(a))
+#define Abs(a) (std::abs(a))
+#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
+
+class InferShapeSymbolEvalContext : public gert::InferShapeContext {
+ public:
+  int64_t GetDimValueFromGraphInputData(size_t data_index, size_t idx) const {
+    auto *shape = GetInputPointer<gert::Shape>(data_index);
+    if (shape == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return shape->GetDim(idx);
+  }
+  const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
+    auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+    if (tensor == nullptr) {
+      return nullptr;
+    }
+    return tensor;
+  }
+};
+static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
+              "The class InferShapeSymbolEvalContext must be a POD");
+} // namespace
+} // namespace gert
+)";
+  return file_header_str;
+}
 }
 
 std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                              const std::map<std::string, std::string> &shape_info) const {
   ge::CodePrinter printer;
   const std::string blank_space = "  ";
-  printer.AddInclude("cmath");
-  printer.AddInclude("unordered_map");
-  printer.AddInclude("exe_graph/runtime/infer_shape_context.h");
-  printer.AddNamespaceBegin("ge");
-  InfershapeGen::GenInferDefine(printer);
+  printer.AddLine(GetFileHeaderDefine());
 
   std::string common_get_input_str;
   for (const auto &it : shape_info) {
     common_get_input_str += (blank_space + "auto " + it.first + " = context->" + it.second + "\n");
   }
-  printer.AddNamespaceEnd("ge");
 
-  printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "ge::GetInputFromGraphDataContext *context");
+  printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "gert::InferShapeSymbolEvalContext *context");
   printer.AddLine(common_get_input_str);
 
   for (size_t i = 0U; i < symbol_shape_str.size(); ++i) {

@@ -76,58 +76,59 @@ TEST(CodegenInfershapeTest, TestInfershapeFunc) {
                                                    {"s1", "GetDimValueFromGraphInputData(1, 1);"},
                                                    {"s2", "GetDimValueFromGraphInputData(2, 1);"}};
   std::string code = testGen.GenInferShapeFunc(symbol_shape_str, shape_info);
-  std::string expect = ""
-      "#include \"cmath\"\n"
-      "#include \"unordered_map\"\n"
-      "#include \"exe_graph/runtime/infer_shape_context.h\"\n"
-      "namespace ge {\n"
-      "namespace  {\n"
-      "#define Max(a, b) (std::max(a, b))\n"
-      "#define Min(a, b) (std::min(a, b))\n"
-      "#define Pow(a, b) (std::pow(a, b))\n"
-      "#define Exp(a) (std::exp(a))\n"
-      "#define Log(a) (std::log(a))\n"
-      "#define Sqrt(a) (std::sqrt(a))\n"
-      "#define Ceiling(a) (std::ceil(a))\n"
-      "#define Floor(a) (std::floor(a))\n"
-      "#define Abs(a) (std::abs(a))\n"
-      "#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))\n"
-      "\n"
-      "class GetInputFromGraphDataContext : public gert::InferShapeContext {\n"
-      " public:\n"
-      "  /**\n"
-      "   * 根据输入data_index,以及dim值获取本次执行时GE图中data_index输入中第idx维度的dim值,该接口仅用于GE图中节点的shape符号化后,\n"
-      "   * 使用符号化shape codegen出infershape代码中使用,目的是能codegen出来的infershape代码执行时能正确获取本次执行时图上输入的shape。\n"
-      "   * 手写算子infer_shape函数不建议使用该接口,使用该接口可能会导致未定义行为。\n"
-      "   *\n"
-      "   * @param data_index 计算图中Data输入的index,根据index获取本次执行时该Data节点的shape;\n"
-      "   * @param idx 第idx个维度;\n"
-      "   * @return 第data_index个Data节点的shape中第idx维度的dim值,data_index或idx非法时,返回std::numeric_limits<int64_t>::min()。\n"
-      "   */\n"
-      "  int64_t GetDimValueFromGraphInputData(const size_t data_index, const size_t idx) const {\n"
-      "    auto *shape = GetInputPointer<gert::Shape>(data_index);\n"
-      "    if (shape == nullptr) {\n"
-      "      return gert::Shape::kInvalidDimValue;\n"
-      "    }\n"
-      "    return shape->GetDim(idx);\n"
-      "  }\n"
-      "};\n"
-      "static_assert(std::is_standard_layout<GetInputFromGraphDataContext>::value, \"The class GetInputFromGraphDataContext must be a POD\");\n"
-      "\n"
-      "} // namespace \n"
-      "} // namespace ge\n"
-      "extern \"C\" ge::graphStatus InferShape(ge::GetInputFromGraphDataContext *context)\n"
-      "{\n"
-      "  auto s0 = context->GetDimValueFromGraphInputData(0, 1);\n"
-      "  auto s1 = context->GetDimValueFromGraphInputData(1, 1);\n"
-      "  auto s2 = context->GetDimValueFromGraphInputData(2, 1);\n"
-      "\n"
-      "  context->GetOutputShape(0)->SetDimNum(0);\n"
-      "  context->GetOutputShape(0)->AppendDim(s0 + s1);\n"
-      "  context->GetOutputShape(0)->AppendDim(s1 * s2);\n"
-      "  context->GetOutputShape(0)->AppendDim(s2 - s1);\n"
-      "  return ge::GRAPH_SUCCESS;\n"
-      "}\n";
+  std::string expect = R"(
+#include <cmath>
+#include <unordered_map>
+#include "exe_graph/runtime/infer_shape_context.h"
+
+namespace gert {
+namespace {
+#define Max(a, b) ((a) > (b) ? (a) : (b))
+#define Min(a, b) ((a) < (b) ? (a) : (b))
+#define Pow(a, b) (std::pow(a, b))
+#define Exp(a) (std::exp(a))
+#define Log(a) (std::log(a))
+#define Sqrt(a) (std::sqrt(a))
+#define Ceiling(a) (std::ceil(a))
+#define Floor(a) (std::floor(a))
+#define Abs(a) (std::abs(a))
+#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
+
+class InferShapeSymbolEvalContext : public gert::InferShapeContext {
+ public:
+  int64_t GetDimValueFromGraphInputData(size_t data_index, size_t idx) const {
+    auto *shape = GetInputPointer<gert::Shape>(data_index);
+    if (shape == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return shape->GetDim(idx);
+  }
+  const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
+    auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+    if (tensor == nullptr) {
+      return nullptr;
+    }
+    return tensor;
+  }
+};
+static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
+              "The class InferShapeSymbolEvalContext must be a POD");
+} // namespace
+} // namespace gert
+
+extern "C" ge::graphStatus InferShape(gert::InferShapeSymbolEvalContext *context)
+{
+  auto s0 = context->GetDimValueFromGraphInputData(0, 1);
+  auto s1 = context->GetDimValueFromGraphInputData(1, 1);
+  auto s2 = context->GetDimValueFromGraphInputData(2, 1);
+
+  context->GetOutputShape(0)->SetDimNum(0);
+  context->GetOutputShape(0)->AppendDim(s0 + s1);
+  context->GetOutputShape(0)->AppendDim(s1 * s2);
+  context->GetOutputShape(0)->AppendDim(s2 - s1);
+  return ge::GRAPH_SUCCESS;
+}
+)";
   EXPECT_EQ(code, expect);
 }
 

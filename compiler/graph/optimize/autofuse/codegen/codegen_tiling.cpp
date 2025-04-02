@@ -157,6 +157,13 @@ namespace gert {
         }
         return shape->GetDim(dim_index);
       }
+      const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
+        auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+        if (tensor == nullptr) {
+          return nullptr;
+        }
+        return tensor;
+      }
   };
 })";
 

@@ -21,9 +21,6 @@ class InfershapeGen {
  public:
   [[nodiscard]] std::string GenInferShapeFunc(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                               const std::map<std::string, std::string> &shape_info) const;
-
- private:
-  void GenInferDefine(ge::CodePrinter &printer) const;
 };
 };  // namespace codegen
 
