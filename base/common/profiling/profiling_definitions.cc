@@ -176,11 +176,9 @@ void ProfilingContext::UpdateElementHashId() {
 }
 
 bool ProfilingContext::IsDumpToStdEnabled() {
-  constexpr uint32_t kProfilingStdLengh = 128U;
-  std::array<char_t, kProfilingStdLengh> profiling_to_std_out = {};
-  const bool enabled = (mmGetEnv("GE_PROFILING_TO_STD_OUT", &profiling_to_std_out[0U],
-                                 kProfilingStdLengh) == EN_OK);
-  return enabled;
+  const char_t *profiling_to_std_out = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_GE_PROFILING_TO_STD_OUT, profiling_to_std_out);
+  return profiling_to_std_out != nullptr;
 }
 }
 }

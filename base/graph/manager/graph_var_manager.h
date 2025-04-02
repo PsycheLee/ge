@@ -355,20 +355,20 @@ class VarManager {
   static bool IsGeUseExtendSizeMemory(bool dynamic_graph = false) {
     std::string static_memory_policy;
     (void)GetThreadLocalContext().GetOption(STATIC_MEMORY_POLICY, static_memory_policy);
-    constexpr uint32_t ENV_VALUE_LEN = 10U;
-    char_t static_mem_env[static_cast<size_t>(ENV_VALUE_LEN)] = {};
-    const INT32 res = mmGetEnv(kEnvGeuseStaticMemory.c_str(), &static_mem_env[0U], ENV_VALUE_LEN);
-    if (res == EN_OK) {
-      GELOGI("%s is set to %s", kEnvGeuseStaticMemory.c_str(), &static_mem_env[0U]);
+    const char_t *static_mem_env = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_GE_USE_STATIC_MEMORY, static_mem_env);
+    if (static_mem_env != nullptr) {
+      GELOGI("%s is set to %s", kEnvGeuseStaticMemory.c_str(), static_mem_env);
     }
 
-    const bool static_use_extend = (&static_mem_env[0U] == kStaticMemory) || (&static_mem_env[0U] == kExtendSizeType)
-        || (&static_mem_env[0U] == kDynamicAndStaticExpandable) || (static_memory_policy == kStaticMemory)
+    const bool static_use_extend = ((static_mem_env != nullptr) && ((static_mem_env == kStaticMemory)
+        || (static_mem_env == kExtendSizeType) || (static_mem_env == kDynamicAndStaticExpandable)))
+        || (static_memory_policy == kStaticMemory)
         || (static_memory_policy == kExtendSizeType) || (static_memory_policy == kDynamicAndStaticExpandable);
 
-    const bool dynamic_use_extend = (&static_mem_env[0U] == kDynamicAndStaticExpandable)
-        || (&static_mem_env[0U] == kDynamicExpandable) || (static_memory_policy == kDynamicAndStaticExpandable)
-        || (static_memory_policy == kDynamicExpandable);
+    const bool dynamic_use_extend = ((static_mem_env != nullptr) && ((static_mem_env == kDynamicAndStaticExpandable)
+        || (static_mem_env == kDynamicExpandable)))
+        || (static_memory_policy == kDynamicAndStaticExpandable) || (static_memory_policy == kDynamicExpandable);
 
     if (static_use_extend && dynamic_use_extend) {
       static_memory_policy = kDynamicAndStaticExpandable;

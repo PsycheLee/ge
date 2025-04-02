@@ -232,7 +232,8 @@ bool StreamUtils::EnableSingleStream() {
 }
 
 bool StreamUtils::EnableDynamicShapeMultiStream() {
-  const char* enable_multi_stream_env = getenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+  const char_t *enable_multi_stream_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ENABLE_DYNAMIC_SHAPE_MULTI_STREAM, enable_multi_stream_env);
   if (enable_multi_stream_env != nullptr) {
     const std::string env_str(enable_multi_stream_env);
     if (env_str == "1") {

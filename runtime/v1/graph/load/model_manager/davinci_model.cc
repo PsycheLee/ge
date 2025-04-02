@@ -828,7 +828,8 @@ Status DavinciModel::InitAddrRefreshKernelBin() {
   }
   short_soc_version = short_soc_version == "ascend910b" ? "ascend910B" : short_soc_version;
 
-  const char* lib_path = getenv("LD_LIBRARY_PATH");
+  const char_t *lib_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_LD_LIBRARY_PATH, lib_path);
   std::string env_path;
   string addr_refresh_kernel_name;
   if (lib_path  != nullptr) {
@@ -1018,11 +1019,11 @@ Status DavinciModel::Init(const ModelParam &param, void *outer_fm_mem) {
 
 void DavinciModel::InitModelProf() {
   mdl_prof_.init_begin = ge::GetCurrentTimestamp();
-  char_t davinci_model_profiling[128]{};
-  auto ret = mmGetEnv("GE_DAVINCI_MODEL_PROFILING", static_cast<char_t *>(davinci_model_profiling),
-                      sizeof(davinci_model_profiling));
-  mdl_prof_.enable_flag = ((ret == EN_OK) && strcmp(davinci_model_profiling, "1") == 0);
-  mdl_prof_.get_model_args_device_table_flag = ((ret == EN_OK) && strcmp(davinci_model_profiling, "2") == 0);
+  const char_t *davinci_model_profiling = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_GE_DAVINCI_MODEL_PROFILING, davinci_model_profiling);
+  mdl_prof_.enable_flag = ((davinci_model_profiling != nullptr) && (strcmp(davinci_model_profiling, "1") == 0));
+  mdl_prof_.get_model_args_device_table_flag =
+    ((davinci_model_profiling != nullptr) && (strcmp(davinci_model_profiling, "2") == 0));
   GELOGI("Init davinci_model profiler flag:%d, get device model args table flag:%d.",
     static_cast<int32_t>(mdl_prof_.enable_flag), static_cast<int32_t>(mdl_prof_.get_model_args_device_table_flag));
 }
@@ -7564,10 +7565,10 @@ bool DavinciModel::IsSuperKernelEnable() const {
     return false;
   }
   // 1. env
-  ge::char_t skt_enable_env[MMPA_MAX_PATH] = {};
-  const INT32 res = mmGetEnv("SKT_ENABLE", &skt_enable_env[0], static_cast<UINT32>(MMPA_MAX_PATH));
-  const int64_t env_flag =
-      (res == EN_OK) ? strtol(&skt_enable_env[0], nullptr, kDecimalRadix) : static_cast<int64_t>(kStrtolFail);
+  const char_t *skt_enable_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_SKT_ENABLE, skt_enable_env);
+  const int64_t env_flag = (skt_enable_env != nullptr) ?
+    strtol(skt_enable_env, nullptr, kDecimalRadix) : static_cast<int64_t>(kStrtolFail);
   // if close by env, not enable skt
   if (env_flag == kCloseSkt) {
     GELOGD("skt close when env is env close.");

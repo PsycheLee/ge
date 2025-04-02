@@ -156,9 +156,9 @@ string SplitConvConcatFusionPass::GetPatternName() { return "SplitConvConcatFusi
 Status SplitConvConcatFusionPass::DoFusion(ge::ComputeGraph &graph, ge::NodePtr &concat,
                                            vector<ge::NodePtr> &fusion_nodes) {
   (void)fusion_nodes;
-  char env_value[MMPA_MAX_PATH];
-  static const std::string off_conv_concat_split_str =
-          mmGetEnv(kOffConvConcatSplit, env_value, MMPA_MAX_PATH) == EN_OK ? std::string(env_value) : "";
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_OFF_CONV_CONCAT_SPLIT, env_value);
+  static const std::string off_conv_concat_split_str = (env_value != nullptr) ? std::string(env_value) : "";
   if (!off_conv_concat_split_str.empty()) {
     FE_LOGD("Env[%s] is [%s], skip the SplitConvConcatFusionPass.",
             kOffConvConcatSplit, off_conv_concat_split_str.c_str());
@@ -392,7 +392,8 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
                       concat_next_node->GetName().c_str());
       return FAILED;
     }
-  } else if (vector_dequant.empty() && (concat_next_node->GetType() == LEAKYRELU || concat_next_node->GetType() == RELU)) {
+  } else if (vector_dequant.empty() && (concat_next_node->GetType() == LEAKYRELU ||
+            concat_next_node->GetType() == RELU || concat_next_node->GetType() == QUANT)) {
     if (graph.RemoveNode(concat_next_node) != SUCCESS) {
       REPORT_FE_ERROR("[GraphOpt][SplitConvConcatFus][FusConcat] remove %s failed",
                       concat_next_node->GetName().c_str());
@@ -430,14 +431,15 @@ Status SplitConvConcatFusionPass::FusionConcat(vector<ge::NodePtr> &vector_dequa
       FE_CHECK_NOTNULL(concat->GetInDataAnchor(i));
       InsertNode(concat->GetInDataAnchor(i)->GetPeerOutAnchor(), concat->GetInDataAnchor(i), strided_write_node);
 
-      if ((concat_next_node->GetType() == LEAKYRELU) || concat_next_node->GetType() == RELU) {
+      if ((concat_next_node->GetType() == LEAKYRELU) || (concat_next_node->GetType() == RELU) ||
+          (concat_next_node->GetType() == QUANT)) {
         ge::OpDescPtr move_relu = ge::AttrUtils::CopyOpDesc(concat_next_node->GetOpDesc());
         move_relu->SetName(move_relu->GetName() + "_" + std::to_string(i));
         ge::NodePtr move_relu_node = graph.AddNode(move_relu);
         FE_CHECK_NOTNULL(move_relu_node);
         FE_CHECK_NOTNULL(strided_write_node->GetInDataAnchor(0));
         InsertNode(strided_write_node->GetInDataAnchor(0)->GetPeerOutAnchor(), strided_write_node->GetInDataAnchor(0),
-                   move_relu_node);
+                   move_relu_node, quant_data_type);
       }
     }
     auto input_desc_ptr = concat->GetOpDesc()->MutableInputDesc(i);

@@ -365,10 +365,10 @@ Status HybridModelPipelineExecutor::ProcessOnlineModel(const InputData &input_da
     return ret;
   }
   GELOGI("HybridModel will execute in pipeline mode");
-  char_t iter_per_run[MMPA_MAX_PATH] = {};
-  const INT32 res = mmGetEnv("ITER_NUM", &(iter_per_run[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (res == EN_OK) {
-    args.num_loops = static_cast<int32_t>(strtol(&(iter_per_run[0U]), nullptr, kDefaultLoopCount));
+  const char_t *iter_per_run = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ITER_NUM, iter_per_run);
+  if (iter_per_run != nullptr) {
+    args.num_loops = static_cast<int32_t>(strtol(iter_per_run, nullptr, kDefaultLoopCount));
   }
   return Execute(args);
 }

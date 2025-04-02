@@ -21,12 +21,8 @@ namespace ge {
 namespace {
 using Json = nlohmann::json;
 
-constexpr size_t kMaxConfigSize = 10 * 1024U;
 constexpr size_t kSocVersionLen = 50U;
 constexpr const char_t *kConfigFileName = "/resource.json";
-constexpr const char_t *kHelperResConfig = "HELPER_RES_CONFIG";
-constexpr const char_t *kHelperResFilePath = "HELPER_RES_FILE_PATH";
-constexpr const char_t *kResourceConfigPath = "RESOURCE_CONFIG_PATH";
 constexpr const char_t *kResoureConfigModeStatic = "StaticAlloc";
 constexpr const char_t *kNodeTypeAtlas300 = "ATLAS300";
 constexpr const char_t *kNodeDefaultSupportLinks = "[ROCE]";
@@ -276,12 +272,12 @@ Status NumaConfigManager::InitHostNumaConfig(NumaConfig &numa_config) {
   std::string file_path;
   GE_CHK_STATUS_RET_NOLOG(Configurations::GetConfigDir(file_path));
   std::string config_file = file_path + kConfigFileName;
-  auto res_config = MakeUnique<char_t []>(kMaxConfigSize);
-  GE_CHECK_NOTNULL(res_config);
-  if (mmGetEnv(kHelperResConfig, res_config.get(), kMaxConfigSize) != EN_OK) {
+  const char_t *res_config = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_CONFIG, res_config);
+  if (res_config == nullptr) {
     GE_CHK_STATUS_RET_NOLOG(ParseNumaConfigFromConfigFile(config_file, numa_config));
   } else {
-    GE_CHK_STATUS_RET_NOLOG(ParseNumaConfigFromResConfig(res_config.get(), numa_config));
+    GE_CHK_STATUS_RET_NOLOG(ParseNumaConfigFromResConfig(res_config, numa_config));
   }
   return SUCCESS;
 }
@@ -289,9 +285,15 @@ Status NumaConfigManager::InitHostNumaConfig(NumaConfig &numa_config) {
 bool NumaConfigManager::ExportOptionSupported() {
   std::string resource_path;
   (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
-  return (std::getenv(kHelperResConfig) != nullptr) ||
-         (std::getenv(kHelperResFilePath) != nullptr) ||
-         (std::getenv(kResourceConfigPath) != nullptr) ||
+  const char_t *env_helper_res_config = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_CONFIG, env_helper_res_config);
+  const char_t *env_helper_res_file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELPER_RES_FILE_PATH, env_helper_res_file_path);
+  const char_t *env_resource_config_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, env_resource_config_path);
+  return (env_helper_res_config != nullptr) ||
+         (env_helper_res_file_path != nullptr) ||
+         (env_resource_config_path != nullptr) ||
          (!resource_path.empty());
 }
 

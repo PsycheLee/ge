@@ -22,7 +22,6 @@ namespace {
 const std::string kConstantFoldingName = "libconstant_folding_ops.so";
 const std::string kOpsHostCpuName = "libops_host_cpu.so";
 const std::string kOpsHostCpuNameNew = "compiler/lib64/libops_host_cpu.so";
-constexpr const char *kAscendAicpuPath = "ASCEND_AICPU_PATH";
 
 Status GetDataNumber(const GeTensorDesc &out_desc, uint64_t &data_num) {
   int64_t num_size = out_desc.GetShape().IsScalar() ? 1 : out_desc.GetShape().GetShapeSize();
@@ -93,7 +92,8 @@ HostCpuEngine &HostCpuEngine::GetInstance() {
 }
 
 ge::Status HostCpuEngine::LoadOpsHostCpuNew() {
-  const char *path_env = std::getenv(kAscendAicpuPath);
+  const char_t *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_AICPU_PATH, path_env);
   if (path_env != nullptr) {
     std::string path = std::string(path_env);
     if (path[path.size() - 1] != '/') {

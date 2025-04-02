@@ -30,7 +30,6 @@ void FreeHbmMem(void *p) {
   }
 }
 
-const std::string kEnvOppPath = "ASCEND_OPP_PATH";
 const std::string kHostCpuLibRelativePathOld = "/op_impl/built-in/host_cpu/libconstant_folding_ops.so";
 const std::string kHostCpuLibRelativePath = "/built-in/op_impl/host_cpu/libconstant_folding_ops.so";
 
@@ -43,15 +42,16 @@ ge::graphStatus GetRealPath(std::string &path) {
 
 ge::graphStatus GetLibPath(std::string &lib_path) {
   GELOGI("Start to get host cpu lib path.");
-  ge::char_t path_env[MMPA_MAX_PATH] = {};
-  GE_ASSERT_TRUE(mmGetEnv(kEnvOppPath.c_str(), &path_env[0], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK);
+  const char_t *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
+  GE_ASSERT_TRUE(path_env != nullptr);
 
-  lib_path = std::string(&path_env[0]);
+  lib_path = std::string(path_env);
   GE_ASSERT_TRUE(!lib_path.empty());
 
   lib_path += kHostCpuLibRelativePath;
   if (GetRealPath(lib_path) != ge::GRAPH_SUCCESS) {
-    lib_path = std::string(&path_env[0]) + kHostCpuLibRelativePathOld;
+    lib_path = std::string(path_env) + kHostCpuLibRelativePathOld;
     if (GetRealPath(lib_path) != ge::GRAPH_SUCCESS) {
       REPORT_CALL_ERROR("E19999", "GetLibPath failed, lib_path = %s", lib_path.c_str());
       GELOGE(ge::INTERNAL_ERROR, "[Invoke][GetLibPath] failed. path = %s", lib_path.c_str());

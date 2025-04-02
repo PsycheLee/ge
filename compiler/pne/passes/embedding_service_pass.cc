@@ -59,8 +59,6 @@ namespace {
   constexpr int32_t kRemoteUpdateGlobalStepIndex = 7;
   constexpr int32_t kDefaultRankSize = 256;
   constexpr int32_t kEmbeddingTableFindAndInitInputsSize = 2;
-  constexpr const char *kEnvRankSize = "RANK_SIZE";
-  constexpr const char *kEnvRankId = "RANK_ID";
   constexpr int32_t kTableIdInputIndex = 0;
   constexpr int32_t kLookupOpKeysIndex = 1;
   // send or receive data in npu kernel
@@ -128,13 +126,15 @@ Status EmbeddingServicePass::Run(ComputeGraphPtr graph) {
 }
 
 Status EmbeddingServicePass::ParseRankIdAndSize() {
-  char_t rank_id_value[MMPA_MAX_PATH] = {};
-  if (mmGetEnv(kEnvRankId, rank_id_value, MMPA_MAX_PATH) == EN_OK) {
+  const char_t *rank_id_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RANK_ID, rank_id_value);
+  if (rank_id_value != nullptr) {
     (void)ConvertToInt32(rank_id_value, rank_id_);
     GE_CHECK_GE(rank_id_, 0);
   }
-  char_t rank_size_value[MMPA_MAX_PATH] = {};
-  if (mmGetEnv(kEnvRankSize, rank_size_value, MMPA_MAX_PATH) == EN_OK) {
+  const char_t *rank_size_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_RANK_SIZE, rank_size_value);
+  if (rank_size_value != nullptr) {
     (void)ConvertToInt32(rank_size_value, rank_size_);
     GE_CHECK_GE(rank_size_, 1);
     GE_CHECK_LE(rank_size_, kMaxRankSizeForEs);

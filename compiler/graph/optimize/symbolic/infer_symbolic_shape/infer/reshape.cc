@@ -102,7 +102,7 @@ graphStatus InferShape4Reshape(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(out_shape);
   // 输入为空列表不需要进行reshape
   if (shape_tensor->GetSymbolicValue() == nullptr || shape_tensor->GetSymbolicValue()->empty()) {
-    return ge::GRAPH_SUCCESS;
+    return UNSUPPORTED;
   }
   auto dt = context->GetInputDesc(1)->GetDataType();
   return ReshapeInferCommon(in_shape, out_shape, shape_tensor, dt);

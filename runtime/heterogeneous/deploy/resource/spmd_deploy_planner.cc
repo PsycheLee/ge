@@ -19,7 +19,6 @@ namespace ge {
 namespace {
 const std::string kDefaultRankId = "0";
 const int32_t kDefaultHostCpuId = -1;
-constexpr const char *kEnvRankId = "RANK_ID";
 }
 
 Status SpmdDeployPlanner::BuildPlan(DeployPlan &deploy_plan) const {
@@ -40,10 +39,10 @@ Status SpmdDeployPlanner::GetDeviceList(std::vector<int32_t> &device_id_list,
                                         std::vector<DeployPlan::DeviceInfo> &device_list) {
   if (!ClusterSpec::GetInstance().GetClusterSpec().empty()) {
     auto device_id = GetContext().DeviceId();
-    char_t rank_id[MMPA_MAX_PATH] = {};
-    (void)mmGetEnv(kEnvRankId, &rank_id[0U], static_cast<uint32_t>(MMPA_MAX_PATH));
+    const char_t *rank_id = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_RANK_ID, rank_id);
     GELOGI("Get rank id value is %s.", rank_id);
-    if (std::string(rank_id) == kDefaultRankId) {
+    if (std::string((rank_id != nullptr) ? rank_id : "") == kDefaultRankId) {
       device_id_list.emplace_back(kDefaultHostCpuId);
       auto num_nodes = DeployerProxy::GetInstance().NumNodes();
       GELOGI("Get deployer number success, node num = %d.", num_nodes);

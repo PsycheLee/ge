@@ -74,7 +74,7 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
   int64_t axis_dim = 0L;
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  auto axis_dim_ptr = attrs->GetInt(0);
+  auto axis_dim_ptr = attrs->GetInt(static_cast<size_t>(1));
   GE_ASSERT_NOTNULL(axis_dim_ptr);
   axis_dim = *axis_dim_ptr;
   axis_dim = axis_dim < 0 ? axis_dim + static_cast<int64_t>(input_dims.size()) : axis_dim;

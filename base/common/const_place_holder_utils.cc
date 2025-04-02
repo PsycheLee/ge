@@ -27,8 +27,8 @@ ge::Status GetConstPlaceHolderAddr(const OpDescPtr &op_desc, uint8_t* &dev_addre
   GE_ASSERT_TRUE(ge::AttrUtils::GetInt(op_desc, "size", data_length));
   int64_t element_cnt = 1L;
   for (const int64_t dim : storage_shape) {
-      FMK_INT64_MULCHECK(element_cnt, dim);
-      element_cnt *= dim;
+    FMK_INT64_MULCHECK(element_cnt, dim);
+    element_cnt *= dim;
   }
   const int64_t size = ge::GetSizeInBytes(static_cast<int64_t>(element_cnt), data_type);
   GE_ASSERT_TRUE(data_length >= size, "GetConstPlaceHolder check data_lengths failed, attr size is [%zu], "

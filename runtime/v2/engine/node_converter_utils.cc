@@ -243,10 +243,10 @@ bool IsExceptionDumpOpen() {
    *          正式方案：去掉ref的属性表达，使用数据边在图上表达。
   */
 bool EnableHostCache() {
-  ge::char_t enable_host_cache_env[MMPA_MAX_PATH] = {};
   int32_t host_cache_capacity = 0;
-  const INT32 ret = mmGetEnv("HOST_CACHE_CAPACITY", &enable_host_cache_env[0], static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (ret != EN_OK) {
+  const char_t *enable_host_cache_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HOST_CACHE_CAPACITY, enable_host_cache_env);
+  if (enable_host_cache_env == nullptr) {
     GELOGD("HOST_CACHE_CAPACITY env is not exist. Turn off HOST CACHE");
     return false;
   }

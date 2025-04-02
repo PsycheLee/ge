@@ -69,14 +69,13 @@ const std::string dbgSuffix(".dbg");
 
 const int64_t kEnableFlag = 1;
 const int32_t kBaseOfIntergerValue = 10;
-const char* const kMultiThreadCompile = "MULTI_THREAD_COMPILE";
 const std::string kOffline = "offline";
 void SetSingleCompileThread(std::map<std::string, std::string> &options) {
-  char compile_thread_env[MMPA_MAX_PATH] = {'\0'};
-  INT32 res = mmGetEnv(kMultiThreadCompile, &(compile_thread_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  int64_t compile_thread = (res == EN_OK) ? std::strtol(&(compile_thread_env[0U]), nullptr, kBaseOfIntergerValue)
+  const char_t *compile_thread_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_MULTI_THREAD_COMPILE, compile_thread_env);
+  int64_t compile_thread = (compile_thread_env != nullptr) ? std::strtol(compile_thread_env, nullptr, kBaseOfIntergerValue)
       : kEnableFlag;
-  options.emplace(kMultiThreadCompile, std::to_string(compile_thread));
+  options.emplace("MULTI_THREAD_COMPILE", std::to_string(compile_thread));
 }
 struct SrcModelAbstract {
   std::string model_file;

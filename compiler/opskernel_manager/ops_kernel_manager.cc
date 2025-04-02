@@ -105,7 +105,8 @@ Status OpsKernelManager::Initialize(const std::map<std::string, std::string> &in
 void OpsKernelManager::GetExternalEnginePath(std::string &extern_engine_path,
     const std::map<std::string, std::string>& options) const {
   GELOGI("Enter get external engine so path schedule");
-  const char *path_env = std::getenv("ASCEND_ENGINE_PATH");
+  const char_t *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_ENGINE_PATH, path_env);
   if (path_env != nullptr) {
     extern_engine_path = path_env;
     GELOGI("OpsKernelManager get external engine so path from env.");
