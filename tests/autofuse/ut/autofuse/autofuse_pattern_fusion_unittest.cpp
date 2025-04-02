@@ -1374,4 +1374,75 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_6) {
     //}
   }
 }
+
+TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_7) {
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test1");
+  OpDescPtr op_desc_switch1 = std::make_shared<OpDesc>("switch1", "switch");
+  OpDescPtr op_desc_switch2 = std::make_shared<OpDesc>("switch2", "switch"); 
+  OpDescPtr op_desc_constant = std::make_shared<OpDesc>("constant1", "Constant");
+
+  vector<int64_t> dim_a = {-2};
+  GeShape shape_a(dim_a);
+  GeTensorDesc tensor_desc_a(shape_a);
+  tensor_desc_a.SetFormat(FORMAT_ND);
+  tensor_desc_a.SetOriginFormat(FORMAT_ND);
+  tensor_desc_a.SetDataType(DT_FLOAT16);
+  tensor_desc_a.SetOriginDataType(DT_FLOAT16);
+
+  vector<int64_t> dim_b = {128, 16};
+  GeShape shape_b(dim_b);
+  GeTensorDesc tensor_desc_b(shape_b);
+  tensor_desc_b.SetFormat(FORMAT_ND);
+  tensor_desc_b.SetOriginFormat(FORMAT_ND);
+  tensor_desc_b.SetDataType(DT_FLOAT16);
+  tensor_desc_b.SetOriginDataType(DT_FLOAT16);
+
+  op_desc_switch1->AddOutputDesc(tensor_desc_b);
+  op_desc_switch2->AddOutputDesc(tensor_desc_b);
+
+  NodePtr node_switch1 = graph->AddNode(op_desc_switch1);
+  NodePtr node_switch2 = graph->AddNode(op_desc_switch2);
+
+  std::string concatNodeName = "ConcatNode1_1";
+  op::ConcatV2 op(concatNodeName.c_str());
+  op.BreakConnect();
+  op.create_dynamic_input_x(2);
+  op.set_attr_N(2);
+  auto op_desc_concat = ge::OpDescUtils::GetOpDescFromOperator(op);
+  NodePtr ConcatNode1_1 = graph->AddNode(op_desc_concat);
+
+  std::string constNodeName = "constant1";
+  op::Constant opconst(constNodeName.c_str());
+  opconst.BreakConnect();
+  auto op_desc_constantNew = ge::OpDescUtils::GetOpDescFromOperator(opconst);
+
+  int count = 1;
+  std::unique_ptr<int32_t[]> addr(ComGraphMakeUnique<int32_t[]>(count));
+  size_t i = 0U;
+  int dimvalue = 1;
+
+  addr[i] = static_cast<int32_t>(dimvalue);
+  GeTensorDesc const_tensor(GeShape({1}), FORMAT_ND, DT_FLOAT16);
+  GeTensor tensor(const_tensor);
+  (void)tensor.SetData(reinterpret_cast<uint8_t *>(addr.get()), 1 * sizeof(int32_t));
+  AttrUtils::SetTensor(op_desc_constantNew, "value", tensor);
+  NodePtr node_constant1 = graph->AddNode(op_desc_constantNew);
+
+  GraphUtils::AddEdge(node_switch1->GetOutDataAnchor(0), ConcatNode1_1->GetInDataAnchor(1));
+  GraphUtils::AddEdge(node_switch2->GetOutDataAnchor(0), ConcatNode1_1->GetInDataAnchor(2));
+  GraphUtils::AddEdge(node_constant1->GetOutDataAnchor(0), ConcatNode1_1->GetInDataAnchor(0));
+
+  ConcatNode1_1->GetOpDesc()->UpdateInputDesc(0, node_switch1->GetOpDesc()->GetOutputDesc(0));
+  ConcatNode1_1->GetOpDesc()->UpdateInputDesc(1, node_switch2->GetOpDesc()->GetOutputDesc(0));
+  ConcatNode1_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_a);
+
+  graph->TopologicalSorting();
+  FlattenConcatPass multiConcatFusionPro;
+  auto result = multiConcatFusionPro.Run(graph);
+
+  for (auto &node : graph->GetDirectNode()) {
+      printf("Graph_multisliceConcat_CountFusionOutAnchor:split_out_name is %s start;\n",
+        node->GetName().c_str());
+  }
+}
 }

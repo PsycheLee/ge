@@ -35,17 +35,17 @@ ge::NodePtr CreateNewConcatV2D(const ComputeGraphPtr &graph, uint32_t inputcnt_p
   op.SetAttr("N", inputcnt_per_concat);
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
   auto new_node = graph->AddNode(op_desc);
-  GELOGD("Graph_multisliceConcat_step2_Concatnotall:creat concatv2d inputCnt per Concat is %d; concat name is %s end",
+  GELOGD("create new concat node:input count num %u; concat node name is %s end",
          inputcnt_per_concat, new_concatnode_name.c_str());
   return new_node;
 }
 
-Status GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_dimvalue) {
+bool GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_dimvalue) {
   int64_t concat_dim = 0;
   auto op_desc = concat_node->GetOpDesc();
   auto output_desc_ptr = op_desc->GetOutputDescPtr(0);
   if (output_desc_ptr->GetShape().IsUnknownDimNum()) {
-    return FAILED;
+    return false;
   }
   auto out_dim_num = static_cast<int64_t>(output_desc_ptr->GetShape().GetDimNum());
   if ((CONCAT == concat_node->GetType()) || (CONCATV2 == concat_node->GetType())) {
@@ -65,7 +65,7 @@ Status GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_d
       concat_dim = static_cast<int64_t>(perm_data[0]);
     } else {
       REPORT_CALL_ERROR("E19999", "Remove node:%s(%s)", concat_node->GetName().c_str(), concat_node->GetType().c_str());
-      return GRAPH_FAILED;
+      return false;
     }
   } else {
     (void)ge::AttrUtils::GetInt(concat_node->GetOpDesc(), "concat_dim", concat_dim);
@@ -75,7 +75,7 @@ Status GetConcatNodeConcatDim(const NodePtr &concat_node, int64_t &node_concat_d
     concat_dim += (out_dim_num);  // 如果拼接轴是负数，表示是倒数第N个轴，将其转变为正数的轴。
   }
   node_concat_dimvalue = concat_dim;
-  return GRAPH_SUCCESS;
+  return true;
 }
 
 uint32_t PeerOutNodeFuseParaCal(const NodePtr &concat_node, const NodePtr &peer_out_node, int64_t original_concatdim,
@@ -85,8 +85,10 @@ uint32_t PeerOutNodeFuseParaCal(const NodePtr &concat_node, const NodePtr &peer_
   if ((CONCATV2 == peer_out_node->GetType()) || (CONCATV2D == peer_out_node->GetType()) ||
       (peer_out_node->GetType() == CONCAT) || (peer_out_node->GetType() == CONCATD)) {
     auto nodeout_anchorsize = peer_out_node->GetOutDataAnchor(0)->GetPeerInDataAnchors().size();
-    auto Status = GetConcatNodeConcatDim(concat_node, concat_dimvalue);
-    if ((original_concatdim != concat_dimvalue) || (nodeout_anchorsize != 1) || (Status != GRAPH_SUCCESS)) {
+    auto concat_dim_can_get_flag = GetConcatNodeConcatDim(peer_out_node, concat_dimvalue);
+    GELOGD("fuse concat node info:original concat dim is %d, fuse concat dim is %d", original_concatdim,
+           concat_dimvalue);
+    if ((original_concatdim != concat_dimvalue) || (nodeout_anchorsize != 1) || (concat_dim_can_get_flag != true)) {
       concat_node_flag = static_cast<uint32_t>(0);
       peerout_node_concatnum = static_cast<uint32_t>(1);
     } else {
@@ -99,7 +101,8 @@ uint32_t PeerOutNodeFuseParaCal(const NodePtr &concat_node, const NodePtr &peer_
 }
 
 Status ConcatNodeNeedCombineProcess(const NodePtr &in_ower_node, uint32_t &fusion_newnode_anchorIdx,
-                                    std::vector<int32_t> &inputs_map, uint32_t inanchor_index_inputs_map) {
+                                    std::vector<int32_t> &inputs_map, uint32_t inanchor_index_inputs_map,
+                                    std::vector<InDataAnchorPtr> &new_concat_in_data_anchors) {
   int32_t input_index_temp;
   uint32_t indata_anchor_size = static_cast<uint32_t>(in_ower_node->GetAllInDataAnchorsSize());
 
@@ -109,9 +112,25 @@ Status ConcatNodeNeedCombineProcess(const NodePtr &in_ower_node, uint32_t &fusio
       break;
     }
     inputs_map.push_back(static_cast<int32_t>(inanchor_index_inputs_map) + input_index_temp);
+    new_concat_in_data_anchors.push_back(in_ower_node->GetInDataAnchor(input_index_temp));
     fusion_newnode_anchorIdx++;
   }
   return GRAPH_SUCCESS;
+}
+
+void NewConcatNodeUpdateDesc(NodePtr &concat_node, NodePtr &new_concat_node,
+                             std::vector<InDataAnchorPtr> &new_concat_in_data_anchors) {
+  uint32_t new_node_input_index = 0;
+  for (const auto in_data_anchor : new_concat_in_data_anchors) {
+    auto input_anchor_idx = in_data_anchor->GetIdx();
+    auto input_desc_x = in_data_anchor->GetOwnerNode()->GetOpDesc()->GetInputDesc(input_anchor_idx);
+    new_concat_node->GetOpDesc()->UpdateInputDesc(new_node_input_index, input_desc_x);
+    new_node_input_index++;
+  }
+
+  const auto output_desc_y = concat_node->GetOpDesc()->GetOutputDesc(0);
+  new_concat_node->GetOpDesc()->UpdateOutputDesc(0, output_desc_y);
+  return;
 }
 
 Status ConcatNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node, NodePtr &new_concat_node,
@@ -124,6 +143,7 @@ Status ConcatNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &concat_no
   std::vector<int32_t> inputs_map;
   std::vector<int32_t> outputs_map;
   int32_t inanchor_index_inputs_map = concat_node->GetAllInDataAnchorsSize();
+  std::vector<InDataAnchorPtr> new_concat_in_data_anchors;
 
   old_nodes_lists.push_back(concat_node);
   new_nodes_lists.push_back(new_concat_node);
@@ -131,15 +151,16 @@ Status ConcatNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &concat_no
     auto in_ower_node = NodeUtils::GetInDataNodeByIndex(*concat_node, indata_anchor_index);
     GE_ASSERT_NOTNULL(in_ower_node);
 
-    GELOGD("Graph_autoFuse peeroutNodeName is %s end, fusion_newnode_anchorIdx is %d", in_ower_node->GetName().c_str(),
-           fusion_newnode_anchorIdx);
+    GELOGD("concat node input anchor info:peerout node name is %s, fusion new node anchorIdx is %d",
+           in_ower_node->GetName().c_str(), fusion_newnode_anchorIdx);
 
     if (concat_node_flagVec[flag_index] == 0) {
       inputs_map.push_back(indata_anchor_index);
+      new_concat_in_data_anchors.push_back(concat_node->GetInDataAnchor(indata_anchor_index));
       fusion_newnode_anchorIdx++;
     } else {
-      GE_ASSERT_SUCCESS(
-          ConcatNodeNeedCombineProcess(in_ower_node, fusion_newnode_anchorIdx, inputs_map, inanchor_index_inputs_map));
+      GE_ASSERT_SUCCESS(ConcatNodeNeedCombineProcess(in_ower_node, fusion_newnode_anchorIdx, inputs_map,
+                                                     inanchor_index_inputs_map, new_concat_in_data_anchors));
       old_nodes_lists.push_back(in_ower_node);
       inanchor_index_inputs_map += in_ower_node->GetAllInDataAnchorsSize();
     }
@@ -149,6 +170,7 @@ Status ConcatNodeRealizeCombine(const ComputeGraphPtr &graph, NodePtr &concat_no
   GE_CHK_STATUS(GraphUtils::ReplaceNodesDataAnchors(new_nodes_lists, old_nodes_lists, inputs_map, outputs_map));
   GE_CHK_STATUS(GraphUtils::InheritExecutionOrder(new_nodes_lists, old_nodes_lists, graph));
 
+  NewConcatNodeUpdateDesc(concat_node, new_concat_node, new_concat_in_data_anchors);
   for (auto node : old_nodes_lists) {
     if (graph->RemoveNode(node) != GRAPH_SUCCESS) {
       REPORT_CALL_ERROR("E19999", "Remove node:%s(%s) from graph:%s failed", new_concat_node->GetName().c_str(),
@@ -173,7 +195,9 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
   std::vector<uint32_t> concat_node_flag_vec;
   uint32_t indata_anchor_size = concat_node->GetAllInDataAnchorsSize();
 
-  GE_ASSERT_SUCCESS(GetConcatNodeConcatDim(concat_node, original_concatdim));
+  if (!GetConcatNodeConcatDim(concat_node, original_concatdim)) {
+    return GRAPH_SUCCESS;
+  }
 
   for (uint32_t index = 0; index < indata_anchor_size; index++) {
     input_index_temp = concat_node->GetOpDesc()->GetInputIndexByName("x" + std::to_string(index));
@@ -197,7 +221,7 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
     return SUCCESS;
   }
 
-  GELOGD("Graph_multisliceConcat_CountFusionOutAnchor:split_out_name is %s;", concat_node->GetName().c_str());
+  GELOGD("can fuse concat node info:concat_node_name is %s;", concat_node->GetName().c_str());
   new_concat_node = CreateNewConcatV2D(graph, fusion_incount_total, concat_node, original_concatdim);
   auto result = ConcatNodeRealizeCombine(graph, concat_node, new_concat_node, concat_node_flag_vec, input_indexs);
   return result;
@@ -214,7 +238,7 @@ graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
   for (auto &node : graph->GetDirectNode()) {
     if ((node->GetType() == CONCATV2) || (node->GetType() == CONCATV2D) || (node->GetType() == CONCAT) ||
         (node->GetType() == CONCATD)) {
-      GELOGD("Graph_multisliceConcat_step1:node name is %s outdata anchorssize is %d", node->GetName().c_str(),
+      GELOGD("concat node info:node name is %s, indata anchors size is %d", node->GetName().c_str(),
              node->GetAllInDataAnchorsSize());
 
       auto ret = ConcatNodeCombine(graph, node);
