@@ -39,6 +39,7 @@ class BufQueAllocator {
   static size_t DoBufQueAllocate(const ge::AscGraph &graph,
                                  std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr);
   static Status ShortenLoadLifetime(ge::AscGraph &graph);
+  static Status GetAndSetNodeTempBuffer(const ge::AscNodePtr &node);
 
   int64_t prev_tensor_id_ = 0;
   int64_t workspace_tensor_id_ = -1L;

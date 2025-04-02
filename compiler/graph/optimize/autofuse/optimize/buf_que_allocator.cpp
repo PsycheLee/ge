@@ -248,6 +248,7 @@ Status BufQueAllocator::SetOutputTensorAttr(const ge::AscGraph &impl_graph) cons
       node->outputs[0].attr.mem.tensor_id = tensor_id++;
       continue;
     }
+    GE_CHK_STATUS_RET(GetAndSetNodeTempBuffer(node), "Get and set node temp buffers failed.");
 
     for (auto output : node->outputs()) {
       output->attr.mem.tensor_id = tensor_id++;
@@ -276,6 +277,23 @@ Status BufQueAllocator::SetOutputTensorAttr(const ge::AscGraph &impl_graph) cons
     }
   }
   return ge::GRAPH_SUCCESS;
+}
+
+Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*node);
+  GE_LOGW_IF(buffers.empty(), "Node(%s/%s) temporary buffers are empty.", node->GetTypePtr(), node->GetNamePtr());
+  for (const auto &b : buffers) {
+    GELOGD("Node(%s/%s) temp buffer size=%s, axis=%ld", node->GetTypePtr(), node->GetNamePtr(), b->size, b->life_time_axis_id);
+  }
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      node->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
+  buffers.clear();
+  return ge::SUCCESS;
 }
 
 bool BufQueAllocator::IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output) {

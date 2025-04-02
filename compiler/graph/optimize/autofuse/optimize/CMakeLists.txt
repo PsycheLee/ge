@@ -18,6 +18,7 @@ if (ENABLE_OPEN_SRC)
             ascir
             slog
             graph_base
+            ascir_builtin_ops
     )
 else ()
     target_link_libraries(optimize PUBLIC

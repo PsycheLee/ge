@@ -285,6 +285,47 @@ TEST_F(TestOptimizer, BufQueAlloc_WhenOutputNode_WillUseInputTensorAsOutput) {
   EXPECT_EQ(y->outputs[0].attr.mem.tensor_id, store->outputs[0].attr.mem.tensor_id);
 }
 
+TEST_F(TestOptimizer, BufQueAlloc_TempBuffer) {
+  // In case: Load -> Vec -> Store -> workspace -> Load2
+  // here, load2 will use Store output directly,
+  // Output node's output need pass it's input.
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  Data x_op("x", graph);
+  x_op.y.dtype = ge::DT_FLOAT16;
+  x_op.ir_attr.SetIndex(0);
+
+  Load load_op("load");
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  *load_op.y.axis = {z0.id};
+
+  ge::ascir_op::Broadcast brc_op("brc");
+  brc_op.x = load_op.y;
+  brc_op.y.dtype = ge::DT_FLOAT16;
+  *brc_op.y.axis = {z0.id};
+
+  Store store_op("store");
+  store_op.x = brc_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+  *store_op.y.axis = {z0.id};
+
+  Workspace y_op("y");
+  y_op.x = store_op.y;
+
+  Load load_op2("load2");
+  load_op2.x = y_op.y;
+
+  Status status = optimizer.BufQueAlloc(graph, graph);
+  ASSERT_EQ(status, ge::SUCCESS);
+  auto brc = graph.FindNode("brc");
+  ASSERT_NE(brc, nullptr);
+  ASSERT_EQ(brc->attr.tmp_buffers.size(), 1);
+}
+
 TEST_F(TestOptimizer, ConstantToStoreNeedBroadCast) {
   ge::AscGraph graph("test_graph");
 
