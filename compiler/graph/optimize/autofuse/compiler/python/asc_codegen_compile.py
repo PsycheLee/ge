@@ -74,7 +74,10 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     if cmake_ret.returncode != 0:
         os.chdir(ori_directory)
         CommonUtility.print_compile_log("", f"camke fail: {cmake_ret.stderr}", AscendCLogLevel.LOG_ERROR)
-        raise Exception("execute cmake failed")
+        error_msg = f"execute cmake failed with return code {cmake_ret.returncode}\n"
+        error_msg += f"Standard Output:\n{cmake_ret.stdout}\n"
+        error_msg += f"Standard Error:\n{cmake_ret.stderr}\n"
+        raise Exception(error_msg)
 
     # 定义 CMake 编译命令
     make_command = ["make", "-C", "./", '-j']
@@ -83,7 +86,10 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     if make_ret.returncode != 0:
         os.chdir(ori_directory)
         CommonUtility.print_compile_log("", f"make fail: {make_ret.stderr}", AscendCLogLevel.LOG_ERROR)
-        raise Exception("execute make failed")
+        error_msg = f"execute cmake failed with return code {make_ret.returncode}\n"
+        error_msg += f"Standard Output:\n{make_ret.stdout}\n"
+        error_msg += f"Standard Error:\n{make_ret.stderr}\n"
+        raise Exception(error_msg)
     # 回退到原始工作目录
     os.chdir(ori_directory)
 
@@ -155,6 +161,10 @@ def modify_json_file(json_file, host_so):
     data['opParaSize'] = int(lib.GetTilingDataSize())
     CommonUtility.print_compile_log("", f"{kernenl_file_name} tiling size: {data['opParaSize']}",
                                     AscendCLogLevel.LOG_INFO)
+    # 自动融合 workspace 默认只有一个 
+    data['workspace']['num'] = int(1)
+    data['workspace']['size'] = list([-1])
+    data['workspace']['type'] = list([0])
     with open(json_file, 'w') as f:
         json.dump(data, f, indent=4)
 
@@ -279,7 +289,7 @@ def asc_codegen_compile(*args, **kwargs):
         raise Exception("An error occurred autofuse compile for check kernel_meta path")
 
     kernel_name = args[-1]
-    compile_debug = os.getenv('AUTOFUSE_COMPILE_DEBUG', '0')
+    compile_debug = os.getenv('EXPERIMENTAL_AUTOFUSE_COMPILE_DEBUG', '0')
     if compile_debug == '0':
         with tempfile.TemporaryDirectory(prefix=kernel_name, dir=kernel_meta_dir) as temp_dir:
             msg = f"kernel name:{kernel_name}, kernel_meta_dir:{kernel_meta_dir}, tmp:{temp_dir}"
