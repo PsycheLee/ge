@@ -17,13 +17,11 @@
 #include <thread>
 #include <vector>
 
-#include "framework/common/ge_types.h"
 #include "framework/common/helper/model_helper.h"
 #include "framework/common/helper/om_file_helper.h"
 #include "common/opskernel/ge_task_info.h"
 #include "common/dump/exception_dumper.h"
 #include "common/dump/opdebug_register.h"
-#include "framework/common/util.h"
 #include "graph/load/model_manager/aipp_utils.h"
 #include "common/dump/data_dumper.h"
 #include "graph/load/model_manager/data_inputer.h"
@@ -202,7 +200,7 @@ class DavinciModel {
     return ((!input_queue_attrs_.empty()) || (!output_queue_attrs_.empty()));
   }
 
-  bool GetForbiddenStreamFlag() {
+  bool GetForbiddenStreamFlag() const {
     return is_forbidden_stream_;
   }
 
@@ -549,7 +547,7 @@ class DavinciModel {
 
   Status Mapping2BundleZeroCopy(const OpDescPtr &op_desc, const std::map<uintptr_t, std::set<size_t>> &args_offset,
                                 const std::vector<bool> &tiling_list, const size_t args_size,
-                                const void *const args_host_copy, void *&args_device_addr, bool &own_memory,
+                                const void *const args_host_copy, void *&args_device_addr, const bool &own_memory,
                                 const bool is_all_kernel = false);
 
   void SetDynamicSize(const std::vector<uint64_t> &batch_num, const int32_t dynamic_type);
@@ -822,7 +820,7 @@ class DavinciModel {
   }
   Status LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
-  Status LaunchCustPlatformInfos();
+  Status LaunchCustPlatformInfos() const;
   Status LaunchPlatformInfos(void *&platform_infos_addr);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
@@ -1533,7 +1531,7 @@ class DavinciModel {
   std::vector<MemAllocation> logical_mem_allocations_;
   uint64_t fm_hit_count_{0U};
   uint64_t model_io_hit_count_{0U};
-  uint64_t* allocation_ids_to_active_base_addr_;
+  uint64_t *allocation_ids_to_active_base_addr_{nullptr};
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_input_index_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_output_index_and_allocation_ids_;
   std::vector<std::pair<uint32_t, uint32_t>> refreshable_input_index_no_frozen_and_allocation_ids_;
@@ -1587,7 +1585,7 @@ class DavinciModel {
   // dynamic sched info
   uint32_t model_uuid_ = 0U;
   uint8_t logLevel_ = DLOG_DEBUG;
-  QueueAttrs status_output_queue_;
+  QueueAttrs status_output_queue_{};
   bool need_report_status_ = false;
 
   bool is_static_model_addr_fixed_ = false;

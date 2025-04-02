@@ -32,6 +32,7 @@ graphStatus InferShape4BroadcastCommon(gert::InferSymbolShapeContext *context) {
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE(Add).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(AddV2).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(Mul).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(Less).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(Sub).InferSymbolShape(InferShape4BroadcastCommon);

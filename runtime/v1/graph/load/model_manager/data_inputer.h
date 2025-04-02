@@ -12,7 +12,6 @@
 
 #include <memory>
 #include "common/blocking_queue.h"
-#include "framework/common/ge_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "common/model/executor.h"
 
@@ -42,9 +41,9 @@ class InputDataWrapper {
   const std::shared_ptr<RunArgs> &GetRunArgs() { return args_; }
 
  private:
-  OutputData output_;
-  InputData input_;
-  std::shared_ptr<RunArgs> args_;
+  OutputData output_{};
+  InputData input_{};
+  std::shared_ptr<RunArgs> args_{nullptr};
 };
 
 /// @ingroup domi_ome

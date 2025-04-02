@@ -309,7 +309,9 @@ std::string GetMemoryOption() {
   const auto &graph_option = ge::GetThreadLocalContext().GetAllGraphOptions();
   const auto in_reuse = (graph_option.find(ge::OPTION_INPUT_REUSE_MEM_INDEXES) != graph_option.end()) ? "1" : "0";
   const auto out_reuse = (graph_option.find(ge::OPTION_OUTPUT_REUSE_MEM_INDEXES) != graph_option.end()) ? "1" : "0";
-  const auto smp = ge::VarManager::IsGeUseExtendSizeMemory() ? ge::kExtendSizeType : "0";
+  const auto smp = ge::VarManager::IsGeUseExtendSizeMemoryFull() ? ge::kDynamicAndStaticExpandable
+      : (ge::VarManager::IsGeUseExtendSizeMemory(true) ? ge::kDynamicExpandable
+          : (ge::VarManager::IsGeUseExtendSizeMemory() ? ge::kExtendSizeType : "0"));
   return "topo_mode[" + topo_sorting_mode + "], " + "mop[" + memory_optimization_policy + "], "
       + "io_reuse[" + in_reuse + ":" + out_reuse + "], alloc_mode[" + alloc_mode + "], smp[" + smp + "]";
 }
@@ -666,6 +668,8 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
 
   size_t mem_offset_tmp = mem_offset[RT_MEMORY_HBM];
   std::vector<std::pair<MemoryBlock *, size_t>> graph_input_blocks;
+  // 记录设置offset的block顺序，用于输出内存报告日志
+  std::vector<MemoryBlock *> zero_copy_blocks;
 
   // set offset for zero copy block
   for (auto &memory_block : priority_assigner->GetMemoryBlocks()) {
@@ -683,6 +687,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
     GE_ASSERT_SUCCESS(memory_block->SetHeadOffset(mem_offset[RT_MEMORY_HBM]));
     mem_offset[RT_MEMORY_HBM] += memory_block->Size();
     memory_block->SetTailOffset(mem_offset[RT_MEMORY_HBM] - 1);
+    zero_copy_blocks.emplace_back(memory_block);
   }
 
   GELOGI("%s non-input-copy block start %zu, size %zu", compute_graph_->GetName().c_str(), mem_offset_tmp,
@@ -703,6 +708,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
     GE_ASSERT_SUCCESS(memory_block->SetHeadOffset(mem_offset[RT_MEMORY_HBM]));
     mem_offset[RT_MEMORY_HBM] += memory_block->Size();
     memory_block->SetTailOffset(mem_offset[RT_MEMORY_HBM] - 1);
+    zero_copy_blocks.emplace_back(memory_block);
     GELOGI("graph-input-block size %zu, offset %zu, input size: %zu", memory_block->Size(), memory_block->HeadOffset(),
            item.second);
   }
@@ -710,7 +716,7 @@ Status GraphMemoryAssigner::AssignZeroCopyMemory(std::map<uint64_t, size_t> &mem
          graph_input_blocks.size(), mem_offset_for_input, mem_offset[RT_MEMORY_HBM] - mem_offset_for_input);
 
   // set offset for zero copy nodes
-  priority_assigner->SetOpMemOffset(true);
+  priority_assigner->SetOpMemOffset(zero_copy_blocks);
   zero_mem_copy_size = mem_offset[RT_MEMORY_HBM] - mem_offset_tmp;
   auto iter = memory_offset_.find(RT_MEMORY_HBM);
   if (iter == memory_offset_.end()) {

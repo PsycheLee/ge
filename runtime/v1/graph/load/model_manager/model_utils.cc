@@ -490,7 +490,6 @@ std::vector<uint64_t> ModelUtils::GetInputDataAddrsValue(const RuntimeParam &mod
 /// @return std::vector<void*>
 ///
 std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
-  GELOGD("Start GetInputDataAddrs: op_name[%s]", op_desc->GetName().c_str());
   std::vector<uint64_t> mem_type;
   return GetInputDataAddrs(model_param, op_desc, mem_type);
 }
@@ -500,7 +499,8 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
   std::vector<void *> v_input_data_addr;  // init as:buf_base + op_def_->input(i));
   GE_CHECK_NOTNULL_EXEC(op_desc, return v_input_data_addr);
   const uint64_t session_id = model_param.session_id;
-  GELOGD("Print Session Id:%" PRIu64 "", session_id);
+  GELOGD("Print Session Id:%" PRIu64 ", op name[%s]", session_id, op_desc->GetName().c_str());
+  GE_CHECK_NOTNULL_EXEC(VarManager::Instance(session_id), return v_input_data_addr);
   const size_t inputs_size = op_desc->GetInputsSize();
   const std::vector<int64_t> v_input_offset = op_desc->GetInputOffset();
   const vector_bit_t &v_is_input_const = op_desc->GetIsInputConst();
@@ -608,6 +608,7 @@ std::vector<void *> ModelUtils::GetInputDataAddrs(const RuntimeParam &model_para
 Status ModelUtils::GetVarAddr(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc, const int64_t offset,
                               const int64_t tensor_size, void *&var_addr) {
   Status ret = SUCCESS;
+  GE_CHECK_NOTNULL(VarManager::Instance(model_param.session_id));
   const rtMemType_t mem_type = VarManager::Instance(model_param.session_id)->GetVarMemType(offset);
   switch (mem_type) {
     case RT_MEMORY_RDMA_HBM: {
@@ -729,6 +730,7 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
   std::vector<void *> v_output_data_addr;  // init as:buf_base + op_def_->output(i)
   GE_CHECK_NOTNULL_EXEC(op_desc, return v_output_data_addr);
   const uint64_t session_id = model_param.session_id;
+  GE_CHECK_NOTNULL_EXEC(VarManager::Instance(session_id), return v_output_data_addr);
 
   const size_t outputs_size = op_desc->GetOutputsSize();
   const std::vector<int64_t> v_output_offset = op_desc->GetOutputOffset();

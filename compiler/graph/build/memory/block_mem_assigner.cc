@@ -4908,6 +4908,16 @@ void BlockMemAssigner::SetOpMemOffset(bool is_zero_copy) const {
   }
 }
 
+void BlockMemAssigner::SetOpMemOffset(const std::vector<MemoryBlock *> &zero_copy_blocks) const {
+  for (const auto memory_block : zero_copy_blocks) {
+    if ((memory_block != nullptr) && (!memory_block->child_block_)) {
+      bool is_fixed_addr_prior = false;
+      SetBlockOpMemOffset(memory_block, 0, is_fixed_addr_prior);
+      memory_block->is_fixed_addr_prior_ = (memory_block->is_fixed_addr_prior_ || is_fixed_addr_prior);
+    }
+  }
+}
+
 Status BlockMemAssigner::Assign() {
   return SUCCESS;
 }

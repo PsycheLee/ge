@@ -16,6 +16,9 @@ namespace gert {
 enum class SymbolTilingInputIndex {
   kTilingFunc,
   kLaunchArg,
+  // 由于codegen出来的tiling获取不到input_shape的个数，同时还需要使用platform
+  // 信息，platform需要放到最后一个位置，方便获取
+  kPlatform,
   kEnd
 };
 

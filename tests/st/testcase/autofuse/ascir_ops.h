@@ -1352,7 +1352,7 @@ inline auto Data(const char *name, ge::AscGraph &graph, const int64_t &index) {
   op.ir_attr.SetIndex(index);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1369,7 +1369,7 @@ inline auto Data(const char *name, ge::AscGraph &graph, ge::DataType dt, const s
   op.ir_attr.SetIndex(index);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1391,7 +1391,7 @@ inline auto ContiguousData(const char *name, ge::AscGraph &graph, ge::DataType d
   op.ir_attr.SetIndex(index);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1409,7 +1409,7 @@ inline auto Data(const char *name, ge::AscGraph &graph) {
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1424,7 +1424,7 @@ inline auto Data(const char *name, ge::AscGraph &graph, ge::DataType dt, const s
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1444,7 +1444,7 @@ inline auto ContiguousData(const char *name, ge::AscGraph &graph, ge::DataType d
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1464,7 +1464,7 @@ inline auto Scalar(const char *name, ge::AscGraph &graph, const std::string &val
   op.ir_attr.SetValue(value);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1481,7 +1481,7 @@ inline auto Scalar(const char *name, ge::AscGraph &graph, ge::DataType dt, const
   op.ir_attr.SetValue(value);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1503,7 +1503,7 @@ inline auto ContiguousScalar(const char *name, ge::AscGraph &graph, ge::DataType
   op.ir_attr.SetValue(value);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1521,7 +1521,7 @@ inline auto Scalar(const char *name, ge::AscGraph &graph) {
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1536,7 +1536,7 @@ inline auto Scalar(const char *name, ge::AscGraph &graph, ge::DataType dt, const
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1556,7 +1556,7 @@ inline auto ContiguousScalar(const char *name, ge::AscGraph &graph, ge::DataType
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1576,7 +1576,7 @@ inline auto IndexExpr(const char *name, ge::AscGraph &graph, const int64_t &expr
   op.ir_attr.SetExpr(expr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1593,7 +1593,7 @@ inline auto IndexExpr(const char *name, ge::AscGraph &graph, ge::DataType dt, co
   op.ir_attr.SetExpr(expr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1615,7 +1615,7 @@ inline auto ContiguousIndexExpr(const char *name, ge::AscGraph &graph, ge::DataT
   op.ir_attr.SetExpr(expr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1633,7 +1633,7 @@ inline auto IndexExpr(const char *name, ge::AscGraph &graph) {
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1648,7 +1648,7 @@ inline auto IndexExpr(const char *name, ge::AscGraph &graph, ge::DataType dt, co
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1668,7 +1668,7 @@ inline auto ContiguousIndexExpr(const char *name, ge::AscGraph &graph, ge::DataT
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1689,7 +1689,7 @@ inline auto Constant(const char *name, ge::AscGraph &graph, const float &value, 
   op.ir_attr.SetDtype(dtype);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1707,7 +1707,7 @@ inline auto Constant(const char *name, ge::AscGraph &graph, ge::DataType dt, con
   op.ir_attr.SetDtype(dtype);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1730,7 +1730,7 @@ inline auto ContiguousConstant(const char *name, ge::AscGraph &graph, ge::DataTy
   op.ir_attr.SetDtype(dtype);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1748,7 +1748,7 @@ inline auto Constant(const char *name, ge::AscGraph &graph) {
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1763,7 +1763,7 @@ inline auto Constant(const char *name, ge::AscGraph &graph, ge::DataType dt, con
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1783,7 +1783,7 @@ inline auto ContiguousConstant(const char *name, ge::AscGraph &graph, ge::DataTy
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1805,7 +1805,7 @@ inline auto Output(const char *name, const ge::AscOpOutput &x_in, const int64_t 
   op.ir_attr.SetIndex(index);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1822,7 +1822,7 @@ inline auto Output(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1837,7 +1837,7 @@ inline auto Workspace(const char *name, ge::AscGraph &graph) {
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -1852,7 +1852,7 @@ inline auto Workspace(const char *name, ge::AscGraph &graph, ge::DataType dt, co
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -1872,7 +1872,7 @@ inline auto ContiguousWorkspace(const char *name, ge::AscGraph &graph, ge::DataT
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -1894,7 +1894,7 @@ inline auto Load(const char *name, const ge::AscOpOutput &x_in, const std::strin
   op.ir_attr.SetOffset(offset);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -1921,7 +1921,7 @@ inline auto Load(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -1948,7 +1948,7 @@ inline auto Broadcast(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -1969,7 +1969,7 @@ inline auto Store(const char *name, const ge::AscOpOutput &x_in, const std::stri
   op.ir_attr.SetOffset(offset);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2005,7 +2005,7 @@ inline auto Store(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2041,7 +2041,7 @@ inline auto Nop(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2060,7 +2060,7 @@ inline auto Cast(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -2077,7 +2077,7 @@ inline auto Abs(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2104,7 +2104,7 @@ inline auto Exp(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2131,7 +2131,7 @@ inline auto Sqrt(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2158,7 +2158,7 @@ inline auto Rsqrt(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2185,7 +2185,7 @@ inline auto Reciprocal(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2212,7 +2212,7 @@ inline auto Erf(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2239,7 +2239,7 @@ inline auto Sign(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2266,7 +2266,7 @@ inline auto Tanh(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2293,7 +2293,7 @@ inline auto Isnan(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2320,7 +2320,7 @@ inline auto Relu(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2347,7 +2347,7 @@ inline auto Neg(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2374,7 +2374,7 @@ inline auto LogicalNot(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2401,7 +2401,7 @@ inline auto Max(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2420,7 +2420,7 @@ inline auto Sum(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2439,7 +2439,7 @@ inline auto Min(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2458,7 +2458,7 @@ inline auto Mean(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2477,7 +2477,7 @@ inline auto Prod(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2496,7 +2496,7 @@ inline auto Sigmoid(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2516,7 +2516,7 @@ inline auto Add(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpO
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2544,7 +2544,7 @@ inline auto Sub(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpO
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2572,7 +2572,7 @@ inline auto Div(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpO
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2600,7 +2600,7 @@ inline auto Mul(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpO
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2628,7 +2628,7 @@ inline auto Minimum(const char *name, const ge::AscOpOutput &x1_in, const ge::As
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2656,7 +2656,7 @@ inline auto Maximum(const char *name, const ge::AscOpOutput &x1_in, const ge::As
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2684,7 +2684,7 @@ inline auto TrueDiv(const char *name, const ge::AscOpOutput &x1_in, const ge::As
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2712,7 +2712,7 @@ inline auto LogicalOr(const char *name, const ge::AscOpOutput &x1_in, const ge::
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2740,7 +2740,7 @@ inline auto LogicalAnd(const char *name, const ge::AscOpOutput &x1_in, const ge:
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2768,7 +2768,7 @@ inline auto Ge(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpOu
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   // set tmp view to store input view and apply view transform
   View x1_tmp = {*x1_in.axis, *x1_in.repeats, *x1_in.strides};
@@ -2795,7 +2795,7 @@ inline auto Eq(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpOu
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   // set tmp view to store input view and apply view transform
   View x1_tmp = {*x1_in.axis, *x1_in.repeats, *x1_in.strides};
@@ -2822,7 +2822,7 @@ inline auto Ne(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpOu
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   // set tmp view to store input view and apply view transform
   View x1_tmp = {*x1_in.axis, *x1_in.repeats, *x1_in.strides};
@@ -2849,7 +2849,7 @@ inline auto Gt(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpOu
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   // set tmp view to store input view and apply view transform
   View x1_tmp = {*x1_in.axis, *x1_in.repeats, *x1_in.strides};
@@ -2876,7 +2876,7 @@ inline auto Le(const char *name, const ge::AscOpOutput &x1_in, const ge::AscOpOu
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   // set tmp view to store input view and apply view transform
   View x1_tmp = {*x1_in.axis, *x1_in.repeats, *x1_in.strides};
@@ -2902,7 +2902,7 @@ inline auto Muls(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -2928,7 +2928,7 @@ inline auto Concat(const char *name, const ge::AscOpOutput &x_in) {
 
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
 
@@ -2949,7 +2949,7 @@ inline auto Select(const char *name, const ge::AscOpOutput &x1_in, const ge::Asc
   op.x3 = x3_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x2_in.dtype);
 
@@ -2970,7 +2970,7 @@ inline auto Where(const char *name, const ge::AscOpOutput &x1_in, const ge::AscO
   op.x3 = x3_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x2_in.dtype);
 
@@ -2989,7 +2989,7 @@ inline auto ZerosLike(const char *name, const ge::AscOpOutput &x_in) {
   op.x = x_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x_in.dtype);
   // set tmp view to store input view and apply view transform
@@ -3017,7 +3017,7 @@ inline auto Dropout(const char *name, const ge::AscOpOutput &x1_in, const ge::As
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
 
@@ -3038,7 +3038,7 @@ inline auto FlashSoftmax(const char *name, const ge::AscOpOutput &x1_in, const g
   op.x3 = x3_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y1.dtype = static_cast<ge::DataType>(x1_in.dtype);
   op.y2.dtype = static_cast<ge::DataType>(x1_in.dtype);
@@ -3063,7 +3063,7 @@ inline auto TbufData(const char *name, ge::AscGraph &graph) {
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
   THROW(PadOutputViewToSched(op.y));
@@ -3078,7 +3078,7 @@ inline auto TbufData(const char *name, ge::AscGraph &graph, ge::DataType dt, con
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   *op.y.axis = axis_ids;
@@ -3098,7 +3098,7 @@ inline auto ContiguousTbufData(const char *name, ge::AscGraph &graph, ge::DataTy
   desc->SetExtAttr(RELATED_OP, op_ptr);
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = dt;
   op.y.SetContiguousView(axes);
@@ -3119,7 +3119,7 @@ inline auto MatMul(const char *name, const ge::AscOpOutput &x1_in, const ge::Asc
   op.x2 = x2_in;
 
   op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
-  SET_SCHED_AXIS_IF_IN_CONTEXT();
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
 
   op.y.dtype = static_cast<ge::DataType>(x1_in.dtype);
 

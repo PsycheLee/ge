@@ -89,6 +89,7 @@ long mmTellFile_Normal_Invoke(mmFileHandle *fd) {
 }
 
 long mmTellFile_Abnormal_Invoke(mmFileHandle *fd) {
+  (void)fd;
   return -1;
 }
 
@@ -105,6 +106,7 @@ void *mmMalloc_Normal_Invoke(unsigned long long size) {
 }
 
 void *mmMalloc_Abnormal_Invoke(unsigned long long size) {
+  (void)size;
   return NULL;
 }
 
@@ -121,5 +123,9 @@ size_t mmReadFile_Normal_Invoke(void *ptr, int32_t size, int32_t nitems, mmFileH
 }
 
 size_t mmReadFile_Abnormal_Invoke(void *ptr, int32_t size, int32_t nitems, mmFileHandle *fd) {
+  (void)ptr;
+  (void)size;
+  (void)nitems;
+  (void)fd;
   return 0;
 }
