@@ -38,11 +38,33 @@
 #include <climits>
 
 namespace ascgen_utils {
-std::string CamelToLowerSneak(const std::string& camel_str) {
-  std::string s1 = std::regex_replace(camel_str, std::regex("(^_)([A-Z][a-z]+)"), "$1_$2");
-  std::string s2 = std::regex_replace(s1, std::regex("([a-z0-9])([A-Z])"), "$1_$2");
-  std::transform(s2.begin(), s2.end(), s2.begin(), ::tolower);
-  return s2;
+std::string CamelToLowerSneak(const std::string &str) {
+  std::stringstream ss;
+  bool is_first = true;
+
+  for (auto c : str) {
+    if (is_first) {
+      is_first = false;
+      if (isupper(c)) {
+        // 大驼峰
+        ss << char(tolower(c));
+      } else {
+        // 小驼峰
+        ss << c;
+      }
+      continue;
+    }
+    if (isupper(c)) {
+      if (!is_first) {
+        ss << "_";
+      }
+      ss << char(tolower(c));
+    } else {
+      ss << c;
+    }
+  }
+
+  return ss.str();
 }
 
 std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to) {
