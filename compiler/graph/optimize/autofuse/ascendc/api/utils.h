@@ -1,13 +1,52 @@
+/**
+* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ */
+#ifndef __ASCEND_API_UTILS_H__
+#define __ASCEND_API_UTILS_H__
+
 #include "kernel_operator.h"
 
 namespace {
 
 constexpr inline __aicore__ unsigned int Ceiling(float num) {
-  int ceil_num = (int)num;
-  return (num == (float)ceil_num) ? ceil_num : (ceil_num + 1);
+  int ceil_num = static_cast<int>(num);
+  float epsilon = 1e-6;
+  if (num >= epsilon) {
+    return (num - static_cast<float>(ceil_num) < epsilon) ? ceil_num : (ceil_num + 1);
+  } else {
+    return (static_cast<float>(ceil_num) - num < epsilon) ? ceil_num : (ceil_num + 1);
+  }
 }
 
 constexpr inline __aicore__ unsigned int Ceiling(unsigned int num) {
+  return num;
+}
+
+constexpr inline __aicore__ int64_t Floor(float num) {
+  float epsilon = 1e-6;
+  if (num >= epsilon) {
+    return static_cast<int64_t>(num);
+  } else {
+    int64_t int_num = static_cast<int64_t>(num);
+    return (static_cast<float>(int_num) - num  < epsilon) ? int_num : int_num - 1;
+  }
+}
+
+constexpr inline __aicore__ int64_t Floor(int64_t num) {
+  return num;
+}
+
+constexpr inline __aicore__ int Floor(int num) {
+  return num;
+}
+
+constexpr inline __aicore__ unsigned int Floor(unsigned int num) {
   return num;
 }
 
@@ -143,3 +182,5 @@ constexpr inline __aicore__ T Max(const T a, const Ts... ts) {
 inline __aicore__ uint64_t Log(uint64_t value) {
   return KernelUtils::CalLog2(value);
 }
+
+#endif // __ASCEND_API_UTILS_H__
