@@ -340,11 +340,14 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   // 判断是否需要删除节点
   if (ShouldDeleteCastNode(node, peer_in_nodes, peer_out_node, peer_output_dtype, output_dtype)) {
     GE_ASSERT_SUCCESS(asc_adapt::DelNode(asc_graph, node));
-    GELOGI("Node %s %s is deleted.", node->GetName().c_str(), node->GetType().c_str());
     return SUCCESS;
   }
-  // 判断是否 int4/int8/uint8 升 fp16/bf16，因为 int4/int8/uint8 不支持直接升 fp32，需要在后面插入 fp16/bf16 升 fp32 的cast节点
-  if (IsUltraLowToLowPrecision(peer_output_dtype, output_dtype) && !(IsNodeTypeInPeerInNodes(kStoreType, peer_in_nodes))) {
+  // 1、判断是否 int4/int8/uint8 升 fp16/bf16，因为当前int4/int8/uint8不支持直接升 fp32，需要在后面插入 fp16/bf16 升 fp32 的cast节点 
+  // 2、预留判断是否已支持跨精度cast，支持了跨精度则不需要再多插一个cast
+  // 3、store前面的升精度cast，不需要插cast处理
+  if (IsUltraLowToLowPrecision(peer_output_dtype, output_dtype) &&
+      !asc_adapt::CheckCastDtype(peer_output_dtype, DT_FLOAT) &&
+      !(IsNodeTypeInPeerInNodes(kStoreType, peer_in_nodes))) {
     GE_ASSERT_SUCCESS(InsertCastToIncreasePrecision(asc_graph, node, true));
     GELOGI("Node %s %s changed dtype from %s to %s, need insert cast to changed dtype from %s to DT_FLOAT.",
            node->GetName().c_str(), node->GetType().c_str(),
@@ -353,8 +356,11 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
            TypeUtils::DataTypeToSerialString(output_dtype).c_str());
     return SUCCESS;
   }
-  // 判断是否 fp16/bf16 降 int4/int8/uint8，因为 fp32 不支持直接降 int4/int8/uint8，需要在前面插入 fp32 降 fp16/bf16 的cast节点
-  if (IsLowToUltraLowPrecision(peer_output_dtype, output_dtype) && !(peer_out_node->GetType() == kLoadType)) {
+  // 1、判断是否 fp16/bf16 降 int4/int8/uint8，因为当前fp32不支持直接降 int4/int8/uint8，需要在前面插入 fp32 降 fp16/bf16 的cast节点
+  // 2、预留判断是否已支持跨精度cast，支持了跨精度则不需要再多插一个cast
+  // 3、load后面的降精度cast，不需要插cast处理
+  if (IsLowToUltraLowPrecision(peer_output_dtype, output_dtype) && !asc_adapt::CheckCastDtype(DT_FLOAT, output_dtype) &&
+      !(peer_out_node->GetType() == kLoadType)) {
     GE_ASSERT_SUCCESS(InsertCastToDecreasePrecision(asc_graph, node, true));
     GELOGI("Node %s %s changed dtype from %s to %s, need insert cast to changed dtype from DT_FLOAT to %s.",
            node->GetName().c_str(), node->GetType().c_str(),

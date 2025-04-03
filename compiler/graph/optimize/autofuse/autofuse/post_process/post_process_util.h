@@ -17,6 +17,7 @@
 #include "utils/autofuse_attrs.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
+#include "ascir_ops.h"
 
 namespace ge {
 namespace asc_adapt {
@@ -201,6 +202,14 @@ inline Status UpdateSubgraphOutputAttr(const std::unordered_set<NodePtr> &remove
     }
   }
   return SUCCESS;
+}
+
+inline bool CheckCastDtype(DataType input_dtype, DataType output_dtype) {
+  std::vector<DataType> input_dtypes;
+  std::vector<DataType> expect_output_dtypes;
+  input_dtypes.push_back(input_dtype);
+  expect_output_dtypes.push_back(output_dtype);
+  return ascir_op::Cast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS ? true : false;
 }
 
 }  // namespace asc_adapt

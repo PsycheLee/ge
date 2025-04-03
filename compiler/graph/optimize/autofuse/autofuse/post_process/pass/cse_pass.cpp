@@ -87,6 +87,11 @@ Status CollectPeerCandidateNodesWithType(
     const auto &peer_in_node = peer_in_data_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(peer_in_node);
     const auto &node_type = peer_in_node->GetType();
+    // GE构图不会存在写相同一块内存的多个store节点，即store节点都不是相同节点，所以不考虑cse消除store节点
+    // 后端不支持store节点输出多引用，所以不考虑cse消除output节点
+    if (node_type == kOutputType || node_type == kStoreType) {
+      continue;
+    }
     const auto iter = nodes_2_topo_idx.find(peer_in_node);
     GE_ASSERT_TRUE(iter != nodes_2_topo_idx.cend());
     node_types_to_ordered_nodes[node_type].emplace(iter->second, peer_in_node);

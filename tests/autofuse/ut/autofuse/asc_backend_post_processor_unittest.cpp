@@ -32,13 +32,13 @@ class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    setenv("DUMP_GE_GRAPH", "1", 1); 
-    setenv("DUMP_GRAPH_LEVEL", "1", 1); 
+    // setenv("DUMP_GE_GRAPH", "1", 1);
+    // setenv("DUMP_GRAPH_LEVEL", "1", 1);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    unsetenv("DUMP_GE_GRAPH");
-    unsetenv("DUMP_GRAPH_LEVEL");
+    // unsetenv("DUMP_GE_GRAPH");
+    // unsetenv("DUMP_GRAPH_LEVEL");
   }
   std::string work_path;
 };
@@ -220,15 +220,23 @@ namespace {
     *x1Local.y.repeats = {A, C};
     *x1Local.y.strides = {C, ONE};
 
-    ge::ascir_op::Store x_out("x_out_5");
-    x_out.x = x1Local.y;
-    x_out.attr.sched.axis = {a.id, c.id};
+    ge::ascir_op::Store x_store("x_store");
+    x_store.x = x1Local.y;
+    x_store.attr.sched.axis = {a.id, c.id};
+    x_store.attr.sched.loop_axis = c.id;
+    x_store.y.dtype = DT_FLOAT16;
+    *x_store.y.axis = {a.id, c.id};
+    *x_store.y.repeats = {A, C};
+    *x_store.y.strides = {C, ONE};
+
+    ge::ascir_op::Output x_out("x_out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id};
     x_out.attr.sched.loop_axis = c.id;
-    x_out.y.dtype = DT_FLOAT16;
-    *x_out.y.axis = {a.id, c.id};
-    *x_out.y.repeats = {A, C};
-    *x_out.y.strides = {C, ONE};
-    auto x_out_node = graph.FindNode("x_out_5");
+    *x_out.y.axis = {};
+    *x_out.y.repeats = {};
+    *x_out.y.strides = {};
+    auto x_out_node = graph.FindNode("x_out");
     auto compute_graph = x_out_node->GetOwnerComputeGraph();
     std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
     compute_graph->SetOutputSize(1U);
@@ -2714,7 +2722,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_StoreMulReference_OK) {
       continue;
     }
   }
-  EXPECT_EQ(output_cnt, 2);
+  EXPECT_EQ(output_cnt, 3);
 }
 
 TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulReferenceAndInsertBroadcast) {
@@ -3307,12 +3315,13 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxisNodeValidAxi
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxisNodeValidAxis(add_graph1));
   const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
-  auto size_t = graph_attr->axis.size();
+  auto size = graph_attr->axis.size();
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  EXPECT_EQ(graph_attr->axis.size(), size_t);
+  EXPECT_EQ(graph_attr->axis.size(), size);
+  printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
     printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
     const auto &op_desc = node->GetOpDesc();
@@ -3320,14 +3329,15 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxisNodeValidAxi
     auto output_tensor_desc = op_desc->MutableOutputDesc(0);
     ASSERT_NE(output_tensor_desc, nullptr);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    EXPECT_EQ(node_attr->sched.axis.size(), size_t);
+    EXPECT_EQ(node_attr->sched.axis.size(), size);
     ASSERT_NE(tensor_attr, nullptr);
-    if (node->GetType() == "Output" || node->GetType() == "Scalar") {
+    if (node->GetType() != "Output" && node->GetType() != "Scalar") {
+      printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
       EXPECT_EQ(tensor_attr->axis[0], 0);
       EXPECT_EQ(tensor_attr->axis[1], 1);
       EXPECT_EQ(tensor_attr->axis[2], 2);
-      EXPECT_EQ(tensor_attr->repeats.size(), size_t);
-      EXPECT_EQ(tensor_attr->strides.size(), size_t);
+      EXPECT_EQ(tensor_attr->repeats.size(), size);
+      EXPECT_EQ(tensor_attr->strides.size(), size);
     }
   }
 }
@@ -3359,12 +3369,13 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithGraphInvalidAxis(add_graph1));
   const auto graph_attr = AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetAttrsGroup<AscGraphAttr>();
-  auto size_t = graph_attr->axis.size();
+  auto size = graph_attr->axis.size();
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  EXPECT_EQ(graph_attr->axis.size(), size_t - 1U);
+  EXPECT_EQ(graph_attr->axis.size(), size - 1U);
+  printf("FallBackWithGraphInvalidAxis node size %lu\n.", size);
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
     printf("FallBackWithGraphInvalidAxis node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
     const auto &op_desc = node->GetOpDesc();
@@ -3372,13 +3383,17 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
     auto output_tensor_desc = op_desc->MutableOutputDesc(0);
     ASSERT_NE(output_tensor_desc, nullptr);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    EXPECT_EQ(node_attr->sched.axis.size(), size_t - 1U);
+    EXPECT_EQ(node_attr->sched.axis.size(), size - 1U);
+    EXPECT_EQ(node_attr->sched.axis[0], 0);
+    EXPECT_EQ(node_attr->sched.axis[1], 1);
     ASSERT_NE(tensor_attr, nullptr);
-    if (node->GetType() == "Output" || node->GetType() == "Scalar") {
+    if (node->GetType() != "Output" && node->GetType() != "Scalar") {
+      printf("node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+      EXPECT_EQ(tensor_attr->axis.size(), size - 1U);
       EXPECT_EQ(tensor_attr->axis[0], 0);
-      EXPECT_EQ(tensor_attr->axis[1], 2);
-      EXPECT_EQ(tensor_attr->repeats.size(), size_t - 1U);
-      EXPECT_EQ(tensor_attr->strides.size(), size_t - 1U);
+      EXPECT_EQ(tensor_attr->axis[1], 1);
+      EXPECT_EQ(tensor_attr->repeats.size(), size - 1U);
+      EXPECT_EQ(tensor_attr->strides.size(), size - 1U);
     }
   }
 }
@@ -3709,6 +3724,12 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_Int8ToFloat16) {
       TypeUtils::DataTypeToSerialString(dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   ASSERT_EQ(cast_cnt, 7);
+  ASSERT_EQ(asc_adapt::CheckCastDtype(DT_FLOAT16, DT_FLOAT) , true);
+  ASSERT_EQ(asc_adapt::CheckCastDtype(DT_FLOAT, DT_BF16) , true);
+  ASSERT_EQ(asc_adapt::CheckCastDtype(DT_INT4, DT_FLOAT) , false);
+  ASSERT_EQ(asc_adapt::CheckCastDtype(DT_FLOAT, DT_INT8) , false);
+  ASSERT_EQ(asc_adapt::CheckCastDtype(DT_INT8, DT_FLOAT16) , true);
+  ASSERT_EQ(asc_adapt::CheckCastDtype(DT_FLOAT16, DT_INT4) , true);
 }
 
 /**
