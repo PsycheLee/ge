@@ -620,6 +620,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIdentity) {
   TestForElementWise("Identity", "Identity");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxV2) {
+  TestForElementWise("SoftmaxV2", "SoftmaxV2");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   auto func = GetInferFunc("Split");
   ASSERT_TRUE(func.first != nullptr);
