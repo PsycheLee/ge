@@ -2398,6 +2398,40 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForLog) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s1}));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxGradExt) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data2, nullptr, 0), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_NE(data2, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto softmaxGradExt = EsSoftmaxGradExt(data0, data1, data2, 1, true);
+  ASSERT_EQ(EsSetGraphOutput(softmaxGradExt, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("SoftmaxGradExt");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s0}));
+}
+
 REG_OP(MultisliceConcat)
   .INPUT(x, TensorType({DT_FLOAT, DT_FLOAT16}))
   .REQUIRED_ATTR(concat_size, ListInt)

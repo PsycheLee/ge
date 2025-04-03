@@ -54,5 +54,6 @@ IMPL_OP_INFER_SYMBOL_SHAPE(Identity).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(TensorMove).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Log).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Log1p).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxGradExt).InferSymbolShape(InferShape4ElementWise);
 } // namespace
 } // namespace ge

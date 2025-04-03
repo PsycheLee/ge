@@ -390,6 +390,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLog) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLog1p) {
   TestForElementWise("log1p", "Log1p");
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGradExt) {
+  TestForElementWise("softmaxGradExt", "SoftmaxGradExt");
+}
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
