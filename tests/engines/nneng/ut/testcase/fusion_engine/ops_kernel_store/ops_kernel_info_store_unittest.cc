@@ -4641,6 +4641,51 @@ TEST_F(FEOpsKernelInfoStoreTest, precompile_08)
   EXPECT_EQ(ret, fe::SUCCESS);
 }
 
+TEST_F(FEOpsKernelInfoStoreTest, precompile_09_ub)
+{
+  shared_ptr<ge::OpDesc> op_desc_ptr_t = make_shared<ge::OpDesc>("test", "DynamicCompileStatic");
+  uint32_t ub_size = 2048;
+  op_desc_ptr_t->SetExtAttr(ATTR_NAME_UB_FUSION_SPACE_SIZE, ub_size);
+  shared_ptr<ge::GeTensorDesc> input0_desc_ptr = make_shared<ge::GeTensorDesc>();
+  shared_ptr<ge::GeTensorDesc> output0_desc_ptr = make_shared<ge::GeTensorDesc>();
+
+  ge::DataType set_dtype = ge::DT_COMPLEX32;
+  ge::Format set_format = ge::FORMAT_NCHW;
+  std::vector<int64_t> shape_vec{4, 16, 100, 100};
+  ge::GeShape shape_desc = GeShape(shape_vec);
+
+  input0_desc_ptr->SetDataType(set_dtype);
+  input0_desc_ptr->SetFormat(set_format);
+  input0_desc_ptr->SetShape(shape_desc);
+  input0_desc_ptr->SetOriginDataType(set_dtype);
+  input0_desc_ptr->SetOriginFormat(set_format);
+  input0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddInputDesc("x", input0_desc_ptr->Clone());
+
+  output0_desc_ptr->SetDataType(ge::DT_COMPLEX64);
+  output0_desc_ptr->SetFormat(set_format);
+  output0_desc_ptr->SetShape(shape_desc);
+  output0_desc_ptr->SetOriginDataType(ge::DT_COMPLEX64);
+  output0_desc_ptr->SetOriginFormat(set_format);
+  output0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddOutputDesc("x", output0_desc_ptr->Clone());
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "InPlaceOp");
+  SubOpsStorePtr sub_ops_store_ptr = std::make_shared<SubOpsStore>(AI_CORE_NAME);
+
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
+  auto node = graph->AddNode(op_desc_ptr_t);
+  TbeInfoAssembler t;
+  t.Initialize();
+  te::TbeOpInfo info("test",
+                     "test1",
+                     "DynamicCompileStatic",
+                     fe::AI_CORE_NAME);
+  (void)ge::AttrUtils::SetStr(op_desc_ptr_t, kRelationReusedParam, "");
+  Status ret = t.AssembleTbeInfo(node.get(), op_kernel_info_ptr, info, fe::AI_CORE_NAME);
+
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
 TEST_F(FEOpsKernelInfoStoreTest, check_dtype_by_mix_bf16_suc)
 {
   PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend910B2");
