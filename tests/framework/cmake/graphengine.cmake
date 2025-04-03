@@ -239,7 +239,6 @@ target_link_libraries(metadef_graph PUBLIC
         ${AIR_COMMON_LINK_OPTION}
         ${STUB_LIBS}
         ge_metadef_inc
-        -lrt -ldl -lpthread -lgcov
         symengine
         Boost::boost
         )
@@ -261,7 +260,7 @@ target_compile_definitions(local_engine PRIVATE
 )
 
 target_compile_options(local_engine PRIVATE
-    -g --coverage -fprofile-arcs -ftest-coverage
+    ${AIR_COV_COMPILE_OPTION}
     -Werror=format
 )
 
@@ -271,7 +270,7 @@ target_link_libraries(local_engine PUBLIC
     runtime_headers
     ${STUB_LIBS}
     graphengine_inc
-    -lrt -ldl -lpthread -lgcov
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 set_target_properties(local_engine PROPERTIES
@@ -295,7 +294,7 @@ target_compile_definitions(nnengine PRIVATE
 )
 
 target_compile_options(nnengine PRIVATE
-    -g --coverage -fprofile-arcs -ftest-coverage
+    ${AIR_COV_COMPILE_OPTION}
     -Werror=format
 )
 
@@ -304,7 +303,7 @@ target_link_libraries(nnengine PUBLIC
     metadef_headers
     ${STUB_LIBS}
     graphengine_inc
-    -lrt -ldl -lpthread -lgcov
+    ${AIR_COMMON_LINK_OPTION}
 )
 
 set_target_properties(nnengine PROPERTIES CXX_STANDARD 11)
@@ -400,7 +399,6 @@ target_link_libraries(rt2_registry_static PUBLIC
         ${AIR_COMMON_LINK_OPTION}
         ${STUB_LIBS}
         ge_metadef_inc
-        -lrt -ldl -lpthread -lgcov
         )
 
 set_target_properties(graphengine PROPERTIES CXX_STANDARD 11)

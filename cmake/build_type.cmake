@@ -32,12 +32,8 @@ if (CMAKE_BUILD_TYPE MATCHES GCOV)
     endif ()
 elseif(CMAKE_BUILD_TYPE MATCHES DT)
     message("Dump graph test mode")
-    set(AIR_COV_COMPILE_OPTION -O0)
-    set(AIR_COMMON_COMPILE_OPTION
-            -O0
-            -g
-	    -DBIN_ROOT_DIR="${CMAKE_BINARY_DIR}"
-            )
+    set(AIR_COMMON_COMPILE_OPTION -O0 -g)
+    set(AIR_COV_COMPILE_OPTION ${AIR_COMMON_COMPILE_OPTION})
 else ()
     if (TARGET_SYSTEM_NAME STREQUAL "Windows")
         if (CMAKE_CONFIGURATION_TYPES STREQUAL "Debug")

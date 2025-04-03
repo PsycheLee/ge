@@ -516,7 +516,7 @@ class VarManager {
 
  private:
   std::shared_ptr<MemResource> GetOrCreateMemoryResourceByType(rtMemType_t memory_type);
-  int64_t var_malloc_mem_size_ = 0LL;
+  int64_t var_malloc_mem_size_ = 0L;
   bool var_mem_auto_malloc_ = true;
   SessionVersion version_ = SessionVersion::OTHER_VERSION;
   uint64_t session_id_;
