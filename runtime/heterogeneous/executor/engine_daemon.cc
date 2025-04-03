@@ -43,7 +43,6 @@ constexpr int32_t kAdxErrorNone = 0;
 constexpr uint32_t kModelExeErr = 507018U;
 constexpr char_t kDumpoff[] = "off";
 constexpr char_t kProfilingPath[] = "/var/log/npu/profiling/";
-constexpr char_t kLogLevelEnvName[] = "ASCEND_GLOBAL_LOG_LEVEL";
 const char_t * const kArgsKeyBaseDir = "--base_dir";
 const char_t * const kArgsKeyDeviceId = "--device_id";
 const char_t * const kArgsKeyMsgQueueDeviceId = "--msg_queue_device_id";
@@ -53,10 +52,9 @@ std::atomic<bool> kLoopFlag(true);
 EngineDaemon::EngineDaemon(bool is_host_cpu) : is_host_cpu_(is_host_cpu) {}
 
 void EngineDaemon::PrintLogLevel() {
-  constexpr size_t kMaxEnvLength = 1024UL;
-  char_t env_value[kMaxEnvLength] = {};
-  const int32_t res = mmGetEnv(kLogLevelEnvName, env_value, kMaxEnvLength);
-  GEEVENT("[PrintLogLevel] pid = %d, %s = %s, res = %d.", getpid(), kLogLevelEnvName, env_value, res);
+  const char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_GLOBAL_LOG_LEVEL, env_value);
+  GEEVENT("[PrintLogLevel] pid = %d, ASCEND_GLOBAL_LOG_LEVEL = [%s].", getpid(), env_value);
 }
 
 void EngineDaemon::SignalHandler(int32_t sig_num) {
@@ -223,14 +221,16 @@ Status EngineDaemon::InitLogFromOption() const {
   if (!DeployLocation::IsNpu()) {
     return SUCCESS;
   }
-  constexpr size_t KMaxEnvLenght = 32UL;
-  char env_value[KMaxEnvLenght] = {};
-  if ((mmGetEnv("ASCEND_HOSTPID", env_value, KMaxEnvLenght) != EN_OK) || std::string(env_value).empty()) {
+  char_t *env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_HOSTPID, env_value);
+  if ((env_value == nullptr) || std::string(env_value).empty()) {
     GEEVENT("ASCEND_HOSTPID is not set or incorrect.");
     return SUCCESS;
   }
   GELOGI("ASCEND_HOSTPID = [%s].", env_value);
-  if ((mmGetEnv("ASCEND_LOG_SAVE_MODE", env_value, KMaxEnvLenght) != EN_OK) || std::string(env_value).empty()) {
+  env_value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_LOG_SAVE_MODE, env_value);
+  if ((env_value == nullptr) || std::string(env_value).empty()) {
     GEEVENT("ASCEND_LOG_SAVE_MODE is not set or incorrect.");
     return SUCCESS;
   }

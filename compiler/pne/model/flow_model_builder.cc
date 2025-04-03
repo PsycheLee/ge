@@ -373,11 +373,10 @@ Status FlowModelBuilder::BuildModelEschedPriority(const FlowModelPtr &flow_model
 
 Status FlowModelBuilder::BuildEmbeddingGraph(const FlowModelPtr &flow_model, ComputeGraphPtr &compute_graph) const {
   // Check embedding service
-  constexpr const char_t *kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
-  constexpr size_t kMaxPathLen = 1024UL;
-  char_t file_path[kMaxPathLen] {};
-  if (mmGetEnv(kEsClusterConfigPath, file_path, kMaxPathLen) != EN_OK) {
-    GELOGD("Embedding env:%s is not set.", kEsClusterConfigPath);
+  const char_t *file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
+  if (file_path == nullptr) {
+    GELOGD("Embedding env:ESCLUSTER_CONFIG_PATH is not set.");
     return SUCCESS;
   }
 

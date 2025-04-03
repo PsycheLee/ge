@@ -33,7 +33,6 @@ class SymbolicShapeComputeUT : public testing::Test {
  public:
  protected:
   static void SetUpTestSuite() {
-    dlog_setlevel(45, 0, 0);
     setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
     setenv("ASCEND_OPP_PATH", "/usr/local/Ascend/latest/opp", 1);
 
@@ -1239,10 +1238,10 @@ TEST_F(SymbolicShapeComputeUT, test_stridedsliced_with_symbols_value) {
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({ge::Symbol(4)}));
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({}));
   auto s0 = ge::Symbol("s0");
   auto s1 = ge::Symbol("s1");
-  std::vector<Expression> expect_symbolic_value = {s0 * s1, s0 + s1, s0, ge::Symbol(3)};
+  std::vector<Expression> expect_symbolic_value = {s0 + s1};
   EXPECT_NE(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
   EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_symbolic_value);
 }
@@ -1576,6 +1575,9 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_with_symbols_value) {
   tile_op_desc->MutableInputDesc(1)->SetShape(GeShape({4}));
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3, 6}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
+  unpack_op_desc->AddRequiredAttr("num");
+  AttrUtils::SetInt(unpack_op_desc, "num", 3);
+  unpack_op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(unpack_op_desc, "axis", 2);
   unpack_op_desc->AddInputDesc(unpack_input_desc);
   GeTensorDesc unpack_output_desc(GeShape({2, 2, 6}), FORMAT_ND, DT_INT32);
@@ -1617,6 +1619,9 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_get_const_value_failed) {
   ASSERT_NE(cg, nullptr);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
+  unpack_op_desc->AddRequiredAttr("num");
+  AttrUtils::SetInt(unpack_op_desc, "num", 3);
+  unpack_op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(unpack_op_desc, "axis", -1);
   unpack_op_desc->AddInputDesc(unpack_input_desc);
   GeTensorDesc unpack_output_desc(GeShape({2, 2}), FORMAT_ND, DT_INT32);
@@ -1632,7 +1637,7 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_get_const_value_failed) {
 }
 
 // ┌────────┐  (0,0)   ┌──────────┐ (0,0)    ┌─────────────┐
-// │const_1 │ ───────> │ Pack     │ ───────> │ Node_Output │
+// │const_1 │ ───────> │ Unpack   │ ───────> │ Node_Output │
 // └────────┘          └──────────┘          └─────────────┘
 TEST_F(SymbolicShapeComputeUT, test_unpack_with_const) {
   std::vector<int32_t> const_data0;
@@ -1648,6 +1653,9 @@ TEST_F(SymbolicShapeComputeUT, test_unpack_with_const) {
   ASSERT_NE(cg, nullptr);
   GeTensorDesc unpack_input_desc(GeShape({2, 2, 3}), FORMAT_ND, DT_INT32);
   auto unpack_op_desc = std::make_shared<OpDesc>("unpack_0", UNPACK);
+  unpack_op_desc->AddRequiredAttr("num");
+  AttrUtils::SetInt(unpack_op_desc, "num", 3);
+  unpack_op_desc->AppendIrAttrName("axis");
   AttrUtils::SetInt(unpack_op_desc, "axis", -1);
   unpack_op_desc->AddInputDesc(unpack_input_desc);
   GeTensorDesc unpack_output_desc(GeShape({2, 2}), FORMAT_ND, DT_INT32);
@@ -2303,7 +2311,6 @@ TEST_F(SymbolicShapeComputeUT, test_abnormal_reshape) {
 //      └────────┘
 TEST_F(SymbolicShapeComputeUT, test_stridedslice_infershape) {
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2", "s3", "s4"}).data(), 5), 0);
 
   // begin
   std::vector<int64_t> data1_value = {0, 1, 2, 3};
@@ -2327,21 +2334,35 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_infershape) {
   ASSERT_NE(strided_slice_node, nullptr);
   auto op_desc = strided_slice_node->GetOpDesc();
   // 跳过hostcompute
-  op_desc->MutableInputDesc(0)->SetShape(GeShape({-1}));
-  op_desc->MutableInputDesc(1)->SetDataType(DT_INT64);
-  op_desc->MutableInputDesc(2)->SetDataType(DT_INT64);
-  op_desc->MutableInputDesc(3)->SetDataType(DT_INT64);
+  auto data_node0 = cg->FindNode("data_0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
 
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {5, 6, 7, 8, 9};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
   SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 6);
   ASSERT_EQ(out_shape.GetDim(0), Symbol(1));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Max(Symbol(0), Symbol("s1")));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Max(Symbol(0), Symbol("s2")));
-  ASSERT_EQ(out_shape.GetDim(3), sym::Max(Symbol(0), Symbol("s3")));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Max(Symbol(0), Symbol("s4")));
+  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
+  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
+  ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
+  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4"));
   ASSERT_EQ(out_shape.GetDim(5), Symbol(1));
 }
 

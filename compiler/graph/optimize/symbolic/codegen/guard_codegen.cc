@@ -28,7 +28,6 @@ namespace {
 const std::string kSymbolCheckSoName = "guard_check.so";
 const std::string kSymbolCheckFileName = "guard_check.cc";
 const std::string k2Space = "  ";
-const char_t *kOppEnvName = "ASCEND_OPP_PATH";
 constexpr uint32_t kMaxFileNameLen = 128U;
 constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
 constexpr size_t kConstLogHeaderLen = 100U;
@@ -76,9 +75,9 @@ Status GenGuardCheckFunc(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr)
 
 Status GetOppPath(std::string &opp_path) {
   GELOGI("Enter get opp path schedule");
-  char path_env[MMPA_MAX_PATH] = {'\0'};
-  int32_t ret = mmGetEnv(kOppEnvName, path_env, MMPA_MAX_PATH);
-  GE_ASSERT_TRUE(ret == EN_OK, "[Call][mmGetEnv] Failed to get env %s, ret %d.", kOppEnvName, ret);
+  const char_t *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
+  GE_ASSERT_TRUE(path_env != nullptr, "[Call][MM_SYS_GET_ENV] Failed to get env ASCEND_OPP_PATH.");
   opp_path = path_env;
   std::string file_path = RealPath(opp_path.c_str());
   GE_ASSERT_TRUE(!file_path.empty(), "[Call][RealPath] File path %s is invalid.", opp_path.c_str());

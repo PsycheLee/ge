@@ -389,10 +389,11 @@ Status HostcpuEngineUpdatePass::Run(const ComputeGraphPtr &graph,
     GELOGI("Hostcpu engine update close in current level.");
     return SUCCESS;
   }
-  char runtime2_env[MMPA_MAX_PATH] = {};
   int64_t enable_runtime2 = -1;
-  if (mmGetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) {
-    enable_runtime2 = std::strtol(&(runtime2_env[0U]), nullptr, kIntBase);
+  const char_t *runtime2_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ENABLE_RUNTIME_V2, runtime2_env);
+  if (runtime2_env != nullptr) {
+    enable_runtime2 = std::strtol(runtime2_env, nullptr, kIntBase);
     GELOGI("[HostcpuEngineUpdatePass]: enable_runtime2 is %lld.", enable_runtime2);
   }
 

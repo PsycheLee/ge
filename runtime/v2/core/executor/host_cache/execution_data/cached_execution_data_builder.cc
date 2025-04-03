@@ -24,10 +24,10 @@ const bool kIsFeedNodeWatcher = true;
 
 size_t GetHostCacheCapacity() {
   size_t default_cache_capacity = 0U;
-  ge::char_t enable_host_cache_env[MMPA_MAX_PATH] = {};
   int32_t host_cache_capacity = 0;
-  const INT32 ret = mmGetEnv("HOST_CACHE_CAPACITY", &enable_host_cache_env[0], static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (ret != EN_OK) {
+  const char_t *enable_host_cache_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HOST_CACHE_CAPACITY, enable_host_cache_env);
+  if (enable_host_cache_env == nullptr) {
     GELOGD("HOST_CACHE_CAPACITY env is not exist. Turn off HOST CACHE.");
     return default_cache_capacity;
   }

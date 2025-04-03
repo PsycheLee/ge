@@ -42,8 +42,6 @@
 
 namespace ge {
 namespace {
-constexpr const char_t *kEnvCollectPath = "NPU_COLLECT_PATH";
-constexpr const char_t *kExceptionDumpPath = "NPU_COLLECT_PATH_EXE";
 const std::string kExtraPath = "/extra-info/data-dump/";
 constexpr ge::char_t const *kDumpModeOutput = "output";
 constexpr ge::char_t const *kDumpModeInput = "input";
@@ -133,7 +131,7 @@ static void SetDumpData(const ge::OpDescInfo &op_desc_info, toolkit::dump::DumpD
       }
       toolkit::dump::OpInput input;
       input.set_data_type(
-          static_cast<toolkit::dump::OutputDataType>(ge::DataTypeUtil::GetIrDataType(op_desc_info.input_data_type[i])));
+        static_cast<toolkit::dump::OutputDataType>(ge::DataTypeUtil::GetIrDataType(op_desc_info.input_data_type[i])));
       input.set_format(static_cast<toolkit::dump::OutputFormat>(op_desc_info.input_format[i]));
       for (const int64_t dim : op_desc_info.input_shape[i]) {
         input.mutable_shape()->add_dim(static_cast<uint64_t>(dim));
@@ -355,11 +353,11 @@ void ExceptionDumper::SaveDumpOpInfoLocal(const OpDescPtr &op, const ExtraOpInfo
   op_desc_info.cust_to_relevant_offset_ = extra_op_info.cust_to_relevant_offset_;
 
   GELOGI(
-      "[Save][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
-      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d.",
-      op_desc_info.op_name.c_str(), op_desc_info.id.device_id, op_desc_info.id.stream_id, op_desc_info.id.task_id,
-      op_desc_info.id.context_id, op_desc_info.id.thread_id, static_cast<uint64_t>(op_desc_info.args),
-      op_desc_info.args_size, op_desc_info.tiling_key, static_cast<int32_t>(op_desc_info.is_host_args));
+    "[Save][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
+    "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d.",
+    op_desc_info.op_name.c_str(), op_desc_info.id.device_id, op_desc_info.id.stream_id, op_desc_info.id.task_id,
+    op_desc_info.id.context_id, op_desc_info.id.thread_id, static_cast<uint64_t>(op_desc_info.args),
+    op_desc_info.args_size, op_desc_info.tiling_key, static_cast<int32_t>(op_desc_info.is_host_args));
 
   const std::lock_guard<std::mutex> lock(mutex_);
   ++op_desc_info_idx_;
@@ -412,31 +410,31 @@ void ExceptionDumper::SaveOpInfoToAdump(const OpDescPtr &op, const ExtraOpInfo &
 
   AdumpOpInfoBuilder builder(op->GetName(), op->GetType(), is_dynamic);
   builder.Task(static_cast<uint32_t>(id.device_id), id.stream_id, id.task_id, context_id)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_BLOCK_DIM, std::to_string(block_dim))
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_TILING_KEY, tiling_key)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_TILING_DATA, extra_op_info.tiling_data)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_IMPLY_TYPE, std::to_string(imply_type))
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_ALL_ATTRS, AttrUtils::GetAllAttrsStr(op))
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_IS_HOST_ARGS, extra_op_info.is_host_args ? "true" : "false")
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_NODE_INFO, extra_op_info.node_info)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_DEV_FUNC, dev_func)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_TVM_MAGIC, tvm_magic)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_OP_FILE_PATH, op_file_path)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_KERNEL_INFO, kernal_info)
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_BYTES, ToString(workspace_sizes).c_str())
-      .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_ADDRS, ToString(workspace_addrs).c_str())
-      .TersorInfo(input_tensor_infos)
-      .TersorInfo(output_tensor_infos)
-      .TersorInfo(workspace_tensor_infos)
-      .DeviceInfo(Adx::DEVICE_INFO_NAME_ARGS, reinterpret_cast<void *>(extra_op_info.args), extra_op_info.args_size);
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_BLOCK_DIM, std::to_string(block_dim))
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_TILING_KEY, tiling_key)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_TILING_DATA, extra_op_info.tiling_data)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_IMPLY_TYPE, std::to_string(imply_type))
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_ALL_ATTRS, AttrUtils::GetAllAttrsStr(op))
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_IS_HOST_ARGS, extra_op_info.is_host_args ? "true" : "false")
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_NODE_INFO, extra_op_info.node_info)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_DEV_FUNC, dev_func)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_TVM_MAGIC, tvm_magic)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_OP_FILE_PATH, op_file_path)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_KERNEL_INFO, kernal_info)
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_BYTES, ToString(workspace_sizes).c_str())
+    .AdditionInfo(Adx::DUMP_ADDITIONAL_WORKSPACE_ADDRS, ToString(workspace_addrs).c_str())
+    .TersorInfo(input_tensor_infos)
+    .TersorInfo(output_tensor_infos)
+    .TersorInfo(workspace_tensor_infos)
+    .DeviceInfo(Adx::DEVICE_INFO_NAME_ARGS, reinterpret_cast<void *>(extra_op_info.args), extra_op_info.args_size);
 
   const Adx::OperatorInfo &info = builder.Build();
   GELOGI(
-      "[Add][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
-      "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, tensor num: %zu, dynamic %d.",
-      op->GetName().c_str(), id.device_id, id.stream_id, id.task_id, id.context_id, id.thread_id, extra_op_info.args,
-      extra_op_info.args_size, extra_op_info.tiling_key, extra_op_info.is_host_args, info.tensorInfos.size(),
-      is_dynamic);
+    "[Add][OpExceptionInfo] op[%s] dev_id: %u, stream_id: %u, task_id: %u, context_id: %u, thread_id: %u, "
+    "args: %#lx, args_size: %zu, tiling_key: %u, is_host_args:%d, tensor num: %zu, dynamic %d.",
+    op->GetName().c_str(), id.device_id, id.stream_id, id.task_id, id.context_id, id.thread_id, extra_op_info.args,
+    extra_op_info.args_size, extra_op_info.tiling_key, extra_op_info.is_host_args, info.tensorInfos.size(),
+    is_dynamic);
 
   auto adx_ret = Adx::AdumpAddExceptionOperatorInfo(info);
   if (adx_ret != Adx::ADUMP_SUCCESS) {
@@ -695,13 +693,14 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
 Status ExceptionDumper::DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
   GELOGI("[Dump][Exception] Start to dump exception info");
   std::string env_record_path = "./";
-  char_t record_path[MMPA_MAX_PATH]{};
-  const bool env_ret =
-      (mmGetEnv(kExceptionDumpPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK) ||
-      (mmGetEnv(kEnvCollectPath, &record_path[0U], static_cast<uint32_t>(MMPA_MAX_PATH)) == EN_OK);
-  if (env_ret) {
+  const char_t *record_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH_EXE, record_path);
+  if (record_path == nullptr) {
+      MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, record_path);
+  }
+  if (record_path != nullptr) {
     const auto exception_data = exception_infos.at(0U);
-    env_record_path = std::string(&record_path[0U]) + kExtraPath + std::to_string(exception_data.deviceid) + "/";
+    env_record_path = std::string(record_path) + kExtraPath + std::to_string(exception_data.deviceid) + "/";
     const int32_t directory_ret = CreateDirectory(env_record_path);
     if (directory_ret != 0) {
         GELOGW("Can not create directory[%s].", env_record_path.c_str());

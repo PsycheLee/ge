@@ -31,12 +31,14 @@ std::unique_ptr<RtV2SimpleExecutor> RtV2SimpleExecutor::Create(const ge::GeRootM
       ModelConverter().ConvertGeModelToExecuteGraph(model, {}, stream_allocator, event_allocator, notify_allocator);
   GE_ASSERT_NOTNULL(graph, "Failed convert ge model of graph %s", model->GetRootGraph()->GetName().c_str());
 
-  const uint32_t kMaxRuntimeCoreNumLen = 128U;
-  char_t max_runtime_core_num[kMaxRuntimeCoreNumLen] = {};
-  max_runtime_core_num[0] = '1';
-  mmGetEnv("MAX_RUNTIME_CORE_NUMBER", &max_runtime_core_num[0], kMaxRuntimeCoreNumLen);
+  const char_t *max_runtime_core_num = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_MAX_RUNTIME_CORE_NUMBER, max_runtime_core_num);
   int32_t max_core_num;
-  GE_ASSERT_SUCCESS(ge::ConvertToInt32(std::string(max_runtime_core_num), max_core_num));
+  if (max_runtime_core_num != nullptr) {
+    GE_ASSERT_SUCCESS(ge::ConvertToInt32(std::string(max_runtime_core_num), max_core_num));
+  } else {
+    max_core_num = 1;
+  }
   std::unique_ptr<ModelV2Executor> executor = nullptr;
   GELOGD("max runtime core number is %d", max_core_num);
   if (max_core_num < static_cast<int32_t>(kLeastThreadNumber)) {

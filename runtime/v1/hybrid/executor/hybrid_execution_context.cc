@@ -24,8 +24,6 @@ const int32_t kModelAbortNormal = 0x0704000e;
 const int32_t kModelAbortNormalNew = 507024;
 const int32_t kIntBase = 10;
 const int32_t kDefaultTimeOut = -1;
-
-const char_t *const kEnvProfilingLevel = "HYBRID_PROFILING_LEVEL";
 }  // namespace
 
 int64_t GraphExecutionContext::profiling_level = 0;
@@ -43,10 +41,10 @@ GraphExecutionContext::~GraphExecutionContext() {
 }
 
 Status GraphExecutionContext::InitProfiler() const {
-  char_t env_profiling_level[MMPA_MAX_PATH] = {};
-  const INT32 res = mmGetEnv(kEnvProfilingLevel, &(env_profiling_level[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
-  if (res == EN_OK) {
-    GraphExecutionContext::profiling_level = std::strtol(&(env_profiling_level[0U]), nullptr, kIntBase);
+  const char_t *env_profiling_level = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HYBRID_PROFILING_LEVEL, env_profiling_level);
+  if (env_profiling_level != nullptr) {
+    GraphExecutionContext::profiling_level = std::strtol(env_profiling_level, nullptr, kIntBase);
     GELOGD("Got profiling level = %ld", GraphExecutionContext::profiling_level);
     if (GraphExecutionContext::profiling_level > 0) {
       profiler = MakeUnique<HybridProfiler>();

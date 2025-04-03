@@ -162,8 +162,6 @@ const uint32_t kDoneAdded = 2;
 constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
-constexpr const char_t *kAutoFuseEnable = "EXPERIMENTAL_ENABLE_AUTOFUSE";
-constexpr size_t kMaxPathLen = 1024UL;
 
 bool IsTailingOptimization() {
   std::string is_tailing_optimization_option;
@@ -4700,8 +4698,9 @@ Status GraphManager::PaRemapped(const GraphId graph_id, const uint64_t va, const
 }
 
 Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
-  char_t enable_auto_fuse[kMaxPathLen]{};
-  if (mmGetEnv(kAutoFuseEnable, enable_auto_fuse, kMaxPathLen) != EN_OK) {
+  const char_t *enable_auto_fuse = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
+  if (enable_auto_fuse == nullptr) {
     GELOGI("Auto fuse env is not enabled, skip it.");
     return SUCCESS;
   }

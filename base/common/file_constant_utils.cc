@@ -38,7 +38,6 @@ constexpr int64_t kBlockSize = 10485760;
 constexpr int64_t kDefaultOffset = 0;
 constexpr int32_t kFirstElementIndex = 0;
 constexpr int32_t kIndentWidth = 2;
-constexpr uint32_t kMaxEnvValueLen = 10U;
 constexpr const char_t *kBinFileValues = "value_bins";
 constexpr const char_t *kBinIdValue = "value_bin_id";
 constexpr const char_t *kBinFilePathValue = "value_bin_file";
@@ -122,7 +121,7 @@ Status FileConstantUtils::GetFileIdToPathMapFromOption(std::map<std::string, std
       GELOGD("get single info, file id is %s, file path is %s.", single_info.value_bin_file_id.c_str(),
              single_info.value_bin_file_path.c_str());
       (void)file_id_to_path_map.insert(
-          std::pair<std::string, std::string>(single_info.value_bin_file_id, single_info.value_bin_file_path));
+        std::pair<std::string, std::string>(single_info.value_bin_file_id, single_info.value_bin_file_path));
     }
   }
   return SUCCESS;
@@ -163,7 +162,7 @@ Status FileConstantUtils::CopyOneWeightFromFile(const void *const curr_dev_ptr, 
     GELOGI("copy %zu bytes to memory, path = %s.", copy_len_once, real_path.c_str());
     void *const cur_dev_ptr = reinterpret_cast<void *>(PtrToValue(curr_dev_ptr) + used_memory);
     const rtError_t rts_error =
-        rtMemcpy(cur_dev_ptr, left_size - used_memory, &compress_nodes[0U], copy_len_once, RT_MEMCPY_HOST_TO_DEVICE);
+      rtMemcpy(cur_dev_ptr, left_size - used_memory, &compress_nodes[0U], copy_len_once, RT_MEMCPY_HOST_TO_DEVICE);
     if (rts_error != RT_ERROR_NONE) {
       GELOGE(GRAPH_FAILED, "copy failed, result code = %d.", rts_error);
       REPORT_CALL_ERROR("E19999", "copy failed, result code = %d.", rts_error);
@@ -246,7 +245,7 @@ Status FileConstantUtils::GetExternalWeightDirFromOmPath(const std::string &om_p
   GE_ASSERT_TRUE(!om_name.empty());
   file_constant_weight_dir = om_dir.append("/weight/");
   GELOGI("Get external weight path %s from model_data.om_path: %s",
-      file_constant_weight_dir.c_str(), om_path.c_str());
+    file_constant_weight_dir.c_str(), om_path.c_str());
   return ge::SUCCESS;
 }
 
@@ -389,11 +388,12 @@ ConstNodeWeightHashMap FileConstantUtils::GetAllConstNodesAndWeightHash(const Co
 
 Status FileConstantUtils::SaveWeightToFileWithReuse(const ConstNodeWeightHashMap &const_to_weight_hash_map,
                                                     const std::string &weight_dir, FileConstantMeta &meta) {
-  char_t value[kMaxEnvValueLen] = {};
   errno = 0;
-  (void)mmGetEnv("MAX_COMPILE_CORE_NUMBER", &(value[0U]), kMaxEnvValueLen);
-  const int64_t thread_num = (value[0U] != '\0') ? std::strtol(&(value[0U]), nullptr, 10) : kDefaultThreadNum;
-  GE_ASSERT_TRUE(errno == 0, "strtol failed, value: %s", &(value[0U]));
+  const char_t *value = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_MAX_COMPILE_CORE_NUMBER, value);
+  const int64_t thread_num = ((value != nullptr) && (value[0U] != '\0')) ?
+    std::strtol(value, nullptr, 10) : kDefaultThreadNum;
+  GE_ASSERT_TRUE(errno == 0, "strtol failed, value: %s", value);
   GELOGI("Start to save weight to file, thread num[%ld]", thread_num);
   ThreadPool thread_pool("ge_savweigh", static_cast<uint32_t>(thread_num), false);
   std::vector<std::future<Status>> fut_rets;

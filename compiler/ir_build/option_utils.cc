@@ -878,7 +878,8 @@ Status CheckKeepTypeParamValid(const std::string &keep_dtype) {
 
 int32_t CheckLogParamValidAndSetLogLevel(const std::string &log) {
   int32_t ret = -1;
-  char *npu_collect_path = std::getenv("NPU_COLLECT_PATH");
+  const char_t *npu_collect_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, npu_collect_path);
   if (npu_collect_path != nullptr && log == "null") {
     return 0;
   }

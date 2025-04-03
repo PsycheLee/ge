@@ -36,9 +36,9 @@ bool IsRtV2Supported(const GeRootModelPtr &model) {
 bool IsRtV2Enabled() {
   // 离线推理从ACL控制入口，当前ACL不设置RT2环境变量默认走RT2的执行器，不会进入本文件RT1的执行流程
   // 为了兼容TF训练场景,这里如果不设置RT2环境变量，还是走RT1流程; 如果设置只有值为0才继续走RT1的流程，否则走RT2的执行流程
-  char_t enable_rtv2[MMPA_MAX_PATH] = {};
-  if ((mmGetEnv("ENABLE_RUNTIME_V2", &enable_rtv2[0], static_cast<uint32_t>(sizeof(enable_rtv2))) == EN_OK)
-    && (enable_rtv2[0] == '0')) {
+  const char_t *enable_rtv2 = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ENABLE_RUNTIME_V2, enable_rtv2);
+  if ((enable_rtv2 != nullptr) && (enable_rtv2[0] == '0')) {
     return false;
   }
   return true;

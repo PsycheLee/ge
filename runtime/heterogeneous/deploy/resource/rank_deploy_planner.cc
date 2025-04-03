@@ -18,7 +18,6 @@
 
 namespace ge {
 namespace {
-const char_t *const kHelpCluster = "HELP_CLUSTER";
 constexpr const char_t *kDefaultClusterName = "Default";
 constexpr uint32_t kMaxClusterStrLen = 1024U;
 }
@@ -62,9 +61,13 @@ bool RankDeployPlanner::CheckWithRank(const FlowModel &flow_model) {
     return true;
   }
 
-  if ((!FlowClusterManager::HasExternalEndpoints(flow_model)) && (std::getenv(kHelpCluster) != nullptr)) {
-    GELOGI("Deploy flow model with cluster");
-    return true;
+  if (!FlowClusterManager::HasExternalEndpoints(flow_model)) {
+    const char_t *env = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_HELP_CLUSTER, env);
+    if (env != nullptr) {
+      GELOGI("Deploy flow model with cluster");
+      return true;
+    }
   }
   GELOGI("Deploy flow model without rank table");
   return false;
@@ -75,9 +78,9 @@ Status RankDeployPlanner::AddRankToDevices(const FlowModel &flow_model,
   const auto &device_to_rank_ids = flow_model.GetDeviceToRankIds();
   std::map<std::string, std::vector<uint32_t>> valid_device_to_rank_ids;
   for (const auto &device_to_rank_id : device_to_rank_ids) {
-      string valid_device_id = device_to_rank_id.first;
-      HeterogeneousDeployPlanner::GetValidLogicDeviceId(valid_device_id);
-      valid_device_to_rank_ids[valid_device_id] = device_to_rank_id.second;
+    string valid_device_id = device_to_rank_id.first;
+    HeterogeneousDeployPlanner::GetValidLogicDeviceId(valid_device_id);
+    valid_device_to_rank_ids[valid_device_id] = device_to_rank_id.second;
   }
   std::map<std::string, DeviceInfo *> device_index_mapping;
   std::set<uint32_t> model_ranks;
@@ -272,8 +275,10 @@ Status RankDeployPlanner::UpdateRankInfo(std::vector<DeviceInfo> &device_list, D
 }
 
 Status RankDeployPlanner::SetHcomRankTable(DeployPlan &deploy_plan, const std::string &rank_table) {
-  if (std::getenv(kHelpCluster) != nullptr) {
-    GELOGI("The env[%s] is configured, set rank table to hccl.", kHelpCluster);
+  const char_t *env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_HELP_CLUSTER, env);
+  if (env != nullptr) {
+    GELOGI("The env[HELP_CLUSTER] is configured, set rank table to hccl.");
     GE_CHK_STATUS_RET(CommDomainManager::SetHcomRankTable(rank_table), "Failed to set hcom rank table.");
   }
   deploy_plan.AddHcomRankTable(kDefaultClusterName, rank_table);

@@ -38,7 +38,6 @@
 
 namespace ge {
 namespace {
-const char_t *const kOppEnvName = "ASCEND_OPP_PATH";
 const char_t *const kBuiltIn = "built-in";     // opp built-in directory name
 const char_t *const kVendors = "vendors";      // opp vendors directory name
 const char_t *const kConfig = "config.ini";    // opp vendors config file name
@@ -117,7 +116,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY void TBEPluginLoader::LoadPlugi
 
 Status TBEPluginLoader::GetOppPath(std::string &opp_path) {
   GELOGI("Enter get opp path schedule");
-  const char *path_env = std::getenv(kOppEnvName);
+  const char_t *path_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ASCEND_OPP_PATH, path_env);
   if (path_env != nullptr) {
     opp_path = path_env;
     std::string file_path = parser::RealPath(opp_path.c_str());

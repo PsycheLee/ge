@@ -27,8 +27,6 @@ const std::string Configuration::config_file_relative_path_ = "ffts_config/ffts.
 const std::string Configuration::config_ops_relative_path_ = "../../opp/";
 const std::string kConfigFileSuffix = ".ini";
 const std::string kRunMode = "runmode";
-const char *const kAscendEnhanceEnable = "ASCEND_ENHANCE_ENABLE";
-const char *const kFFTSHBMLimitRatio = "HBM_RATIO";
 const uint32_t kDefaultHbmRatio = 50;
 const std::string kNoFFTS = "no_ffts";
 
@@ -187,16 +185,16 @@ Status Configuration::GetStringValue(const std::string &key, std::string &return
 uint32_t Configuration::GetFftsMergeLimitHBMRatio() {
   if (hbm_ratio_ == 0) {
     hbm_ratio_ = kDefaultHbmRatio;
-    char hbm_ratio[MMPA_MAX_PATH] = {};
-    if (mmGetEnv(kFFTSHBMLimitRatio, &hbm_ratio[0],
-                 static_cast<uint32_t>(sizeof(hbm_ratio))) == EN_OK) {
+    const char_t *hbm_ratio = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_HBM_RATIO, hbm_ratio);
+    if (hbm_ratio != nullptr) {
       if (hbm_ratio[0] != '0') {
         try {
           hbm_ratio_ = std::stoi(hbm_ratio);
         } catch (...) {
           hbm_ratio_ = kDefaultHbmRatio;
           std::string hbm_ratio_str = string(hbm_ratio);
-          FFTS_LOGW("The value[%s] of env[%s] is invaild.", hbm_ratio_str.c_str(), kFFTSHBMLimitRatio);
+          FFTS_LOGW("The value[%s] of env[HBM_RATIO] is invaild.", hbm_ratio_str.c_str());
         }
       }
       FFTS_LOGI("GetFftsMergeLimitHBMRatio hbm ratio:%u.", hbm_ratio_);
@@ -212,9 +210,9 @@ uint32_t Configuration::GetFftsMergeLimitHBMRatio() {
 std::string Configuration::GetFftsOptimizeEnable() {
   if (runmode_.empty()) {
     runmode_ = kNoFFTS; // In case of repeated access to this func to get env
-    char enable_ascend_enhance[MMPA_MAX_PATH] = {};
-    if ((mmGetEnv(kAscendEnhanceEnable, &enable_ascend_enhance[0],
-                  static_cast<uint32_t>(sizeof(enable_ascend_enhance))) == EN_OK)) {
+    const char_t *enable_ascend_enhance = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_ASCEND_ENHANCE_ENABLE, enable_ascend_enhance);
+    if (enable_ascend_enhance != nullptr) {
       FFTS_LOGI("enable_ascend_enhance is %c.", enable_ascend_enhance[0]);
       if (enable_ascend_enhance[0] == '1') {
         runmode_ = kFftsFlagAllSubgraph;

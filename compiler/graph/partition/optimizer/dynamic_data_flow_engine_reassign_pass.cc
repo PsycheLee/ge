@@ -20,11 +20,11 @@ constexpr int32_t kIntBase = 10;
 Status DynamicDataFlowEngineReassignPass::Run(const ComputeGraphPtr &graph,
                                               NodeEngineMap &node_atomic_engine_map,
                                               NodeEngineMap &node_composite_engine_map) {
-  char runtime2_env[MMPA_MAX_PATH] = {};
-  if ((mmGetEnv("ENABLE_RUNTIME_V2", &(runtime2_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH)) != EN_OK) ||
-      (runtime2_env[0] != '0')) {
-      GELOGD("ENABLE_RUNTIME_V2 is set, skip DynamicDataFlowEngineReassignPass");
-      return SUCCESS;
+  const char_t *runtime2_env = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ENABLE_RUNTIME_V2, runtime2_env);
+  if ((runtime2_env == nullptr) || (runtime2_env[0] != '0')) {
+    GELOGD("ENABLE_RUNTIME_V2 is set, skip DynamicDataFlowEngineReassignPass");
+    return SUCCESS;
   }
   GE_CHECK_NOTNULL(graph);
   (void)node_composite_engine_map;

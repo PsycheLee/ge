@@ -34,11 +34,9 @@ bool IsNeedHeterogeneousLoad(const FlowModelPtr &flow_model) {
     return true;
   }
   // check embedding service
-  constexpr const char_t *kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
-  constexpr size_t kMaxPathLen = 1024UL;
-  char_t file_path[kMaxPathLen]{};
-  const int32_t ret = mmGetEnv(kEsClusterConfigPath, file_path, kMaxPathLen);
-  if (ret == EN_OK) {
+  const char_t *file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
+  if (file_path != nullptr) {
     return true;
   }
   bool is_parallel_partitioned = false;

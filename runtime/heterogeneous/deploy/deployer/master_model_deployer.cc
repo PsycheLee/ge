@@ -338,9 +338,9 @@ bool MasterModelDeployer::DeployWithFlow(const FlowModelPtr &flow_model) {
   if (ExecutionRuntime::IsHeterogeneousHost()) {
     return true;
   }
-  constexpr const char_t *kEsClusterConfigPath = "ESCLUSTER_CONFIG_PATH";
-  char_t file_path[MMPA_MAX_PATH]{};
-  if (mmGetEnv(kEsClusterConfigPath, file_path, MMPA_MAX_PATH) == EN_OK) {
+  const char_t *file_path = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_ESCLUSTER_CONFIG_PATH, file_path);
+  if (file_path != nullptr) {
     return false;
   }
   bool is_parallel_partitioned = false;

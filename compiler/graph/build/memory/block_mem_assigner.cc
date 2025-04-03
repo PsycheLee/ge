@@ -38,7 +38,6 @@ namespace {
 const char *const kAttrNameWorkspaceReuseFlag = "workspace_reuse_flag";
 const char *const kL2FusionDynamicConvergeOp = "l2fusion_dynamic_converge_op";
 const char *const kOpNoReuseMem = "no_reuse_mem_flag";
-const char *const OP_NO_REUSE_MEM = "OP_NO_REUSE_MEM";
 const int32_t kReuseMaxOpNum = 10;
 const int32_t kReuseMaxCharNum = 2000;
 const uint32_t kAutoMode = 1U;
@@ -539,7 +538,7 @@ static bool CompareNodeId(const ge::InDataAnchor *const left, const ge::InDataAn
     return false;
   }
   return (left->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetOpDescBarePtr()->GetId()
-      < right->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetOpDescBarePtr()->GetId());
+    < right->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetOpDescBarePtr()->GetId());
 }
 
 // Ensure that the memory release order is consistent with the topo order
@@ -725,7 +724,7 @@ bool CanIntervalLifeReuse(const BlockMemAssigner *const mem_assigner,
 // Memory size is fixed and has nothing to do with different batches.
 bool SizeIndependentOfBatch(const std::string &node_type) {
   static const std::unordered_set<std::string> kSizeIndependentOps = {
-      HCOMBROADCAST, HVDCALLBACKBROADCAST, HCOMALLREDUCE, HVDCALLBACKALLREDUCE, HCOMALLGATHER, HVDCALLBACKALLGATHER
+    HCOMBROADCAST, HVDCALLBACKBROADCAST, HCOMALLREDUCE, HVDCALLBACKALLREDUCE, HCOMALLGATHER, HVDCALLBACKALLGATHER
   };
   return (kSizeIndependentOps.count(node_type) != 0UL);
 }
@@ -769,7 +768,7 @@ int64_t GetNodeMaxLifeBySymbol(const SymbolToAnchors &symbol_to_anchors, const N
   NodeIndexIO out_node_index_io(n, out_index, kOut);
   const int64_t n_stream_id = (stream_id == kInvalidStreamId) ? GetStreamId(n->GetOpDescBarePtr()) : stream_id;
   SymbolToAnchors::const_iterator iter =
-      symbol_to_anchors.find(out_node_index_io.ToString());
+    symbol_to_anchors.find(out_node_index_io.ToString());
   // 先初始化返回值的为该节点本身的起使生命周期
   int64_t max_node_life_time = n->GetOpDescBarePtr()->GetId();
   if (iter != symbol_to_anchors.cend()) {
@@ -813,10 +812,10 @@ int64_t GetNodeMaxLifeBySymbol(const SymbolToAnchors &symbol_to_anchors, const N
 }
 
 int64_t GetNodeMaxLife(const SymbolToAnchors &symbol_to_anchors,
-    const DiffStreamEdgeLife &diff_stream_edge_life, const Node *const n, uint32_t out_index,
-    int64_t &max_node_life_time_by_symbol, std::set<int64_t> &streams, int64_t stream_id = kInvalidStreamId) {
+  const DiffStreamEdgeLife &diff_stream_edge_life, const Node *const n, uint32_t out_index,
+  int64_t &max_node_life_time_by_symbol, std::set<int64_t> &streams, int64_t stream_id = kInvalidStreamId) {
   const int64_t max_node_life_time = GetNodeMaxLifeBySymbol(symbol_to_anchors, n, out_index,
-      max_node_life_time_by_symbol, streams, diff_stream_edge_life, stream_id);
+    max_node_life_time_by_symbol, streams, diff_stream_edge_life, stream_id);
   GELOGD("Node[%s] output[%u]'s max life time[%ld].", n->GetNamePtr(), out_index, max_node_life_time);
   return max_node_life_time;
 }
@@ -1140,10 +1139,10 @@ bool MemoryBlock::AddLifeReuseBlock(const BlockMemAssigner *const mem_assigner,
                                     MemoryBlock *block, std::vector<MemoryBlock *> &clone_blocks, uint32_t depth,
                                     DiffStreamEdgeLife &diff_stream_edge_life, bool child_reuse) {
   GELOGD("this[%s size:%zu, stream id:%ld life time[begin:%zu, end:%zu] childs:%zu] "
-      "block[%s size:%zu, stream id:%ld, life time[begin:%zu, end:%zu] childs:%zu]", GetName(*this).c_str(),
-      block_size_, stream_id_, GetLifeBegin(), GetLifeEnd(block->stream_id_), child_blocks_.size(),
-      GetName(*block).c_str(), block->block_size_, block->stream_id_, block->GetLifeBegin(),
-      block->GetLifeEnd(stream_id_), block->child_blocks_.size());
+    "block[%s size:%zu, stream id:%ld, life time[begin:%zu, end:%zu] childs:%zu]", GetName(*this).c_str(),
+    block_size_, stream_id_, GetLifeBegin(), GetLifeEnd(block->stream_id_), child_blocks_.size(),
+    GetName(*block).c_str(), block->block_size_, block->stream_id_, block->GetLifeBegin(),
+    block->GetLifeEnd(stream_id_), block->child_blocks_.size());
   ++depth;
   const bool can_not_life_reuse = (CanNotLifeReuse(*this, child_reuse) || CanNotLifeReuse(*block) ||
       (batch_label_ != block->batch_label_) || (memory_type_ != block->memory_type_) || (depth > kMaxDepthNum) ||
@@ -1215,9 +1214,9 @@ bool MemoryBlock::AddLifeReuseBlock(const BlockMemAssigner *const mem_assigner,
   child_offset_ += block->AlignSize();
   block->child_block_ = true;
   GELOGI("Add block[%s size:%zu, stream id:%ld life time[begin:%zu, end:%zu]] to"
-      " block[%s size:%zu, stream id:%ld, life time[begin:%zu, end:%zu]]", GetName(*block).c_str(), block->block_size_,
-      block->stream_id_, block->GetLifeBegin(), block->GetLifeEnd(stream_id_), GetName(*this).c_str(), block_size_,
-      stream_id_, GetLifeBegin(), GetLifeEnd(block->stream_id_));
+    " block[%s size:%zu, stream id:%ld, life time[begin:%zu, end:%zu]]", GetName(*block).c_str(), block->block_size_,
+    block->stream_id_, block->GetLifeBegin(), block->GetLifeEnd(stream_id_), GetName(*this).c_str(), block_size_,
+    stream_id_, GetLifeBegin(), GetLifeEnd(block->stream_id_));
   return true;
 }
 
@@ -1242,7 +1241,7 @@ size_t MemoryBlock::GetDependLifeBegin(int64_t stream_id, DiffStreamEdgeLife &di
          NodeTypeIndexList().front().node_->GetNamePtr(), stream_id_, stream_id, GetLifeBegin(),
          GetLifeEnd(stream_id));
   DiffStreamEdgeLife::const_iterator it_subgraph =
-      diff_stream_edge_life.find(NodeTypeIndexList().front().thread_scope_id_);
+    diff_stream_edge_life.find(NodeTypeIndexList().front().thread_scope_id_);
   if (it_subgraph == diff_stream_edge_life.cend()) {
     return 0UL;
   }
@@ -2314,7 +2313,7 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
                   return false;);
   std::vector<int64_t> offsets_for_fusion = {};
   bool has_lx_fusion_attr =
-      AttrUtils::GetListInt(node_desc, ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_for_fusion);
+    AttrUtils::GetListInt(node_desc, ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_for_fusion);
 
   auto out_anchor = n->GetOutDataAnchor(out_index);
   GE_IF_BOOL_EXEC(out_anchor == nullptr,
@@ -4293,7 +4292,8 @@ Status BlockMemAssigner::AssignMemoryWithReuse(std::vector<int64_t> &ranges) {
           memory_priority_mode_ ? "true" : "false");
   is_ge_reuse_mem_ = (ge_disable_reuse_mem != "1");
 
-  const char *op_no_reuse_mem = std::getenv(OP_NO_REUSE_MEM);
+  const char_t *op_no_reuse_mem = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_OP_NO_REUSE_MEM, op_no_reuse_mem);
   if (op_no_reuse_mem != nullptr) {
     std::string op_no_reuse_mem_str = op_no_reuse_mem;
     CheckAndGetOpReuseEnv(op_no_reuse_mem_str, op_no_reuse_mem_vec_, op_reuse_env_valid_);

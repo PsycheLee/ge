@@ -20,7 +20,6 @@
 namespace ge {
 
 namespace {
-constexpr uint64_t kMsProfOptionsMaxlen = 2048U;
 const std::string kFpPoint = "fp_point";
 const std::string kBpPoint = "bp_point";
 const std::string kProfilingExecuteOn = "1";
@@ -102,14 +101,14 @@ void ProfilingProperties::GetFpBpPoint(std::string &fp_point, std::string &bp_po
       (!profiling_options.empty())) {
     is_profiling_valid = true;
   } else {
-    std::array<char_t, kMsProfOptionsMaxlen> env_profiling_options = {};
-    const INT32 ret = mmGetEnv("PROFILING_OPTIONS", &env_profiling_options[0], kMsProfOptionsMaxlen);
-    if (ret != EN_OK) {
+    const char_t *env_profiling_options = nullptr;
+    MM_SYS_GET_ENV(MM_ENV_PROFILING_OPTIONS, env_profiling_options);
+    if (env_profiling_options == nullptr) {
       GELOGI("PROFILING_OPTIONS env is not exist.");
       return;
     }
-    GELOGI("Parse env PROFILING_OPTIONS:%s.", &env_profiling_options[0]);
-    profiling_options = &env_profiling_options[0];
+    GELOGI("Parse env PROFILING_OPTIONS:%s.", env_profiling_options);
+    profiling_options = env_profiling_options;
     is_profiling_valid = true;
   }
   if (is_profiling_valid) {

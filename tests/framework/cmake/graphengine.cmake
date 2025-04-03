@@ -41,7 +41,6 @@ set(PROTO_LIST
     "${METADEF_DIR}/proto/dflow.proto"
     "${METADEF_DIR}/proto/flow_model.proto"
     "${METADEF_DIR}/proto/attr_group_base.proto"
-    "${METADEF_DIR}/proto/ascendc_attr_group.proto"
     "${METADEF_DIR}/proto/ascend_ir.proto"
     "${AIR_CODE_DIR}/base/pne/data_flow/proto/udf_attr.proto"
     "${AIR_CODE_DIR}/base/pne/data_flow/proto/udf_def.proto"

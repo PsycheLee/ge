@@ -58,10 +58,12 @@ struct StrdedSliceIndexInputs {
 
 // 如果begin和end是负数的时候，需要调整为正数
 Status NormalizeInput(std::vector<Expression> &input_indexes, const std::vector<Expression> &input_dims) {
+  GE_ASSERT_TRUE(input_indexes.size() <= input_dims.size(),
+                 "input indexes size: %zu should not more than input shape size: %zu", input_indexes.size(),
+                 input_dims.size());
   for (size_t i = 0UL; i < input_indexes.size(); i++) {
-    int64_t begin_value = 0L;
-    GE_ASSERT_TRUE(input_indexes[i].GetConstValue(begin_value));
-    input_indexes[i] = begin_value < 0 ? input_indexes[i] + input_dims[i] : input_indexes[i];
+    bool ltzero = EXPECT_SYMBOL_LT(input_indexes[i] , kSymbolZero);
+    input_indexes[i] = (ltzero == true) ? input_indexes[i] + input_dims[i] : input_indexes[i];
   }
   return SUCCESS;
 }
@@ -194,7 +196,7 @@ Status HandleShrinkAxisShape(const std::set<int64_t> &shrink_axis_indexes, Strde
   return SUCCESS;
 }
 
-void FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, const std::vector<Expression> &input_dims,
+Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, const std::vector<Expression> &input_dims,
                       StrdedSliceIndexInputs &index_input) {
   std::vector<Expression> origin_start_indexes = index_input.start_indexes;
   std::vector<Expression> origin_end_indexes = index_input.end_indexes;
@@ -211,6 +213,8 @@ void FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, co
     origin_end_indexes.emplace_back(input_dims[i]);
     origin_strides_indexes.emplace_back(Symbol(1));
   }
+  GE_ASSERT_SUCCESS(NormalizeInput(origin_start_indexes, input_dims));
+  GE_ASSERT_SUCCESS(NormalizeInput(origin_end_indexes, input_dims));
   index_input.start_indexes.clear();
   index_input.end_indexes.clear();
   index_input.strides_indexes.clear();
@@ -237,6 +241,7 @@ void FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, co
          SymbolicInfoUtils::VectorExpressionToStr(index_input.end_indexes).c_str());
   GELOGD("strides index after insert handle fill missing: %s",
          SymbolicInfoUtils::VectorExpressionToStr(index_input.strides_indexes).c_str());
+  return ge::SUCCESS;
 }
 
 Status HandleBeginEndMask(const StridedSliceAttr &strided_slice_attr, const std::vector<Expression> &input_dims,
@@ -279,11 +284,10 @@ Status CalcOutputShape(const int64_t shrink_axis_mask, const std::pair<int64_t, 
     if (shrink_axis_indexes.count(i) > 0) {
       continue;
     }
-    GE_ASSERT_TRUE(index_input.strides_indexes[i] != 0L);
-    auto output_dim = (index_input.isnewaxis[i] == true)
-                          ? Symbol(1)
-                          : sym::Max(Symbol(0), (index_input.end_indexes[i] - index_input.start_indexes[i]) /
-                                                    (index_input.strides_indexes[i]));
+    GE_ASSERT_TRUE(index_input.strides_indexes[i] != kSymbolZero);
+    auto resultdim = (index_input.end_indexes[i] - index_input.start_indexes[i]) / index_input.strides_indexes[i];
+    ASSERT_SYMBOL_GE(resultdim, kSymbolZero);
+    auto output_dim = (index_input.isnewaxis[i] == true) ? Symbol(1) : resultdim;
     output_symbols_shape.emplace_back(output_dim);
   }
   return SUCCESS;
@@ -368,26 +372,28 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
   // 处理ellipsis_mask
   GE_ASSERT_SUCCESS(HandleEllipsisMask(ellipsis_mask_range.first, input_append_axis_shape, index_input));
   // 补充缺省的index维度
-  FillMissionIndex(ellipsis_mask_range, input_append_axis_shape, index_input);
+  GE_ASSERT_SUCCESS(FillMissionIndex(ellipsis_mask_range, input_append_axis_shape, index_input));
   // 处理begin_mask和end_mask
   HandleBeginEndMask(strided_slice_attr, input_append_axis_shape, ellipsis_mask_range, index_input);
   return SUCCESS;
 }
 
-static graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
+graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
   StrdedSliceIndexInputs index_input;
   StridedSliceAttr strided_slice_attr;
-  Status ret = PARAM_INVALID;
+  Status retinput = PARAM_INVALID;
+  Status retattr = PARAM_INVALID;
   if (strcmp(context->GetNodeType(), "StridedSliceD") == 0) {
-    ret = GetStridedSliceDIndexInput(context, index_input);
-    GetStridedSliceDMaskAttr(context, strided_slice_attr);
+    retinput = GetStridedSliceDIndexInput(context, index_input);
+    retattr = GetStridedSliceDMaskAttr(context, strided_slice_attr);
   } else if (strcmp(context->GetNodeType(), "StridedSlice") == 0) {
-    ret = GetStridedSliceIndexInput(context, index_input);
-    GetStridedSliceMaskAttr(context, strided_slice_attr);
+    retinput = GetStridedSliceIndexInput(context, index_input);
+    retattr = GetStridedSliceMaskAttr(context, strided_slice_attr);
   } else {
     GELOGW("Node type: %s is not StridedSliceD or StridedSlice.", context->GetNodeType());
   }
-  if (ret != SUCCESS) {
+  if (retattr != SUCCESS || retinput != SUCCESS) {
+    auto ret = (retattr != SUCCESS) ? retattr : retinput;
     return ret;
   }
   std::vector<Expression> input_x_dims;
@@ -396,8 +402,6 @@ static graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *contex
   for (const auto &s : shape->GetDims()) {
     input_x_dims.push_back(s);
   }
-  GE_ASSERT_SUCCESS(NormalizeInput(index_input.start_indexes, input_x_dims));
-  GE_ASSERT_SUCCESS(NormalizeInput(index_input.end_indexes, input_x_dims));
   HandleMaskConflict(strided_slice_attr);
   std::pair<int64_t, int64_t> ellipsis_mask_range = GetEllipsisMaskRange(strided_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
                            static_cast<int64_t>(input_x_dims.size()));
