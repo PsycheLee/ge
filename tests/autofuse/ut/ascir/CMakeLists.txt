@@ -21,6 +21,8 @@ add_library(test_ascir_ut OBJECT
     reg_func/test_reg_func_truediv.cpp
     reg_func/test_reg_func_where.cpp
     reg_func/test_reg_func_zeros_like.cpp
+    reg_func/test_reg_func_cast.cpp
+    reg_func/test_reg_func_isfinite.cpp
 )
 target_include_directories(test_ascir_ut PRIVATE
     ${ASCEND_ROOT}/x86_64-linux/include

@@ -32,6 +32,7 @@ extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcEqTmpSize(const ge::AscN
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcNeTmpSize(const ge::AscNode &node);
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcGtTmpSize(const ge::AscNode &node);
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLeTmpSize(const ge::AscNode &node);
+extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLtTmpSize(const ge::AscNode &node);
 
 using namespace testing;
 
@@ -156,6 +157,30 @@ TEST_F(CalcCompareTmpSizeTest, CalcLeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
   ge::ascir_op::Data x("x", graph);
   std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
   std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLeTmpSize(*node);
+  ASSERT_EQ(result.size(), 1);
+  ASSERT_EQ(result[0]->size, ge::Symbol(8192));
+  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+}
+
+/**
+ * @tc.name:CalcLtTmpSize_ShouldReturnCorrectSize_WhenNodelsValid
+ * @tc.number: CalcLtTmpSize_Test_001
+ * @tc.desc: Test when node is valid then CalcLtTmpSize returns correct size
+ */
+TEST_F(CalcCompareTmpSizeTest, CalcLtTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
+{
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+  ge::AscGraph graph("test");
+  ge::ascir_op::Data x("x", graph);
+  std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
   ASSERT_EQ(result.size(), 1);
   ASSERT_EQ(result[0]->size, ge::Symbol(8192));
   ASSERT_EQ(result[0]->life_time_axis_id, -1);

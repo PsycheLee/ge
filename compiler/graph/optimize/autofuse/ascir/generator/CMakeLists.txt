@@ -19,6 +19,8 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/isnan.cpp
         ../reg_func/tanh.cpp
         ../reg_func/zerosLike.cpp
+        ../reg_func/cast.cpp
+        ../reg_func/isfinite.cpp
         )
 
 target_link_options(ascir_builtin_ops PRIVATE

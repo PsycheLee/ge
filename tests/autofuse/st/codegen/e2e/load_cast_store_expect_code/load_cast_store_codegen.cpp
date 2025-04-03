@@ -28,8 +28,8 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
 #define REGISTER_TILING_DEFAULT(tiling)
 #define GET_TILING_DATA(t, tiling)  load_cast_storeTilingData t = *(load_cast_storeTilingData*)tiling;
 )";
-  LoadCastStore_BeforeAutofuse(test_graph);
-  LoadCastStore_AfterInferOutput(test_graph);
+  LoadCastStore_BeforeAutofuse(test_graph, ge::DT_FLOAT, ge::DT_INT16);
+  LoadCastStore_AfterInferOutput(test_graph, ge::DT_FLOAT, ge::DT_INT16);
 
   std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("load_cast_store_general_0_nil_0_nil")};
   test_impl_graphs[0].CopyFrom(test_graph);
@@ -58,6 +58,47 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
+  }
+  catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+
+  ge::AscGraph test_graph_uint8("load_cast_store_uint8");
+  std::string tilig_stub_uint8 = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_cast_store_uint8TilingData t = *(load_cast_store_uint8TilingData*)tiling;
+)";
+  LoadCastStore_BeforeAutofuse(test_graph_uint8, ge::DT_UINT8, ge::DT_FLOAT);
+  LoadCastStore_AfterInferOutput(test_graph_uint8, ge::DT_UINT8, ge::DT_FLOAT);
+
+  std::vector<ge::AscGraph> test_impl_graphs_uint8 = {ge::AscGraph("load_cast_store_uint8_general_0_nil_0_nil")};
+  test_impl_graphs_uint8[0].CopyFrom(test_graph_uint8);
+  LoadCastStore_AfterGetApiInfo(test_impl_graphs_uint8[0]);
+  LoadCastStore_AfterScheduler(test_impl_graphs_uint8[0]);
+  LoadCastStore_AfterQueBufAlloc(test_impl_graphs_uint8[0]);
+
+  std::string kernel_src_file_name_uint8 = "load_cast_store_uint8_kernel.cpp";      // load_cast_store_kernel.cpp
+  std::string tiling_src_file_name_uint8 = "load_cast_store_uint8_tiling.cpp";      // load_cast_store_tiling.cpp
+  std::string tiling_data_src_file_name_uint8 = "load_cast_store_uint8_tiling_data.h"; // load_cast_store_tiling_data.h
+
+  try {
+    auto codegen_uint8 = codegen::Codegen(codegen::CodegenOptions{
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling_uint8"});
+
+    std::fstream kernel_file_uint8(kernel_src_file_name_uint8, std::ios::out);
+    std::fstream tiling_file_uint8(tiling_src_file_name_uint8, std::ios::out);
+    std::fstream tiling_data_file_uint8(tiling_data_src_file_name_uint8, std::ios::out);
+
+    ascir::ScheduleResult schedule_result_uint8;
+    std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
+    InitScheduleResultsByImplGraphs(test_impl_graphs_uint8, schedule_results_uint8);
+    codegen::CodegenResult result_uint8;
+    EXPECT_EQ(codegen_uint8.Generate(test_graph_uint8, schedule_results_uint8, result_uint8),0);
+    kernel_file_uint8 << tilig_stub_uint8 << result_uint8.kernel;
+    tiling_file_uint8 << result_uint8.tiling;
+    tiling_data_file_uint8 << result_uint8.tiling_data;
   }
   catch (...) {
     gen_success = false;

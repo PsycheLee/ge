@@ -1481,26 +1481,10 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
   (void)unaryname;
   (void)api_attr;
-  // 对标单算子和torch
-  // 浮点转浮点：低转高：CAST_NONE，高转低：CAST_RINT
-  // 浮点转整形：CAST_TRUNC
-  // 整形转整形：CAST_NONE
-  // 整形转浮点：CAST_NONE
-  static std::map<std::pair<std::string, std::string>, std::string> conversion_map = {
-    {std::make_pair("float", "half"), "RoundMode::CAST_RINT"},      // 浮点高转低
-    {std::make_pair("float", "int64_t"), "RoundMode::CAST_TRUNC"},
-    {std::make_pair("float", "int32_t"), "RoundMode::CAST_TRUNC"},
-    {std::make_pair("float", "int16_t"), "RoundMode::CAST_TRUNC"},
-    {std::make_pair("half", "float"), "RoundMode::CAST_NONE"},      // 浮点低转高
-    {std::make_pair("half", "int32_t"), "RoundMode::CAST_TRUNC"},
-    {std::make_pair("half", "int16_t"), "RoundMode::CAST_TRUNC"},
-    {std::make_pair("half", "int8_t"), "RoundMode::CAST_TRUNC"},
-    {std::make_pair("half", "uint8_t"), "RoundMode::CAST_TRUNC"},
-    // default: CAST_NONE
-  };
-
+  
   auto x = inputs[0].get();
   auto y = outputs[0].get();
+  GELOGI("cast x_dtype:%d, y.dtype:%d.", static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype));
   GE_ASSERT_TRUE((x.dtype != y.dtype), "cast s_dtype:%d, y.dtype:%d",
       static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype));
   // 通过 src_dtype 和 dst_dtype 获取 mode
@@ -1508,11 +1492,6 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   std::string y_dtype;
   GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
   GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, y_dtype), "get name of dtype:%d failed", static_cast<int32_t>(y.dtype));
-  auto key = std::make_pair(x_dtype, y_dtype);
-  auto it = conversion_map.find(key);
-  std::string round_mode = (it != conversion_map.end()) ? it->second : "RoundMode::CAST_NONE";
-  GELOGI("cast s_dtype:%d, y.dtype:%d, mode:%s",
-      static_cast<int32_t>(x.dtype), static_cast<int32_t>(y.dtype), round_mode.c_str());
   ApiLoopParams param;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
@@ -1522,15 +1501,15 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
   stringstream ss;
   if (param.outer_repeats.size() == 0) {
-    ss << "Cast" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "["
-       << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-       << round_mode << ", " << x.actual_size << ");" << std::endl;
+    ss << "CastExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "[" <<
+      tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "<< x.actual_size << ", " <<
+      tpipe.tmp_buf << ");" << std::endl;
   } else {
     std::string input_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
     std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
     std::stringstream ss1;
-    ss1 << "Cast(" << y << "[" << output_inner_offset << "], " << x << "[" << input_inner_offset << "], " << round_mode << ", "
-      << tpipe.tiler.ActualSize(param.cal_count) << ");" << std::endl;
+    ss1 << "CastExtend(" << y << "[" << output_inner_offset << "], " << x << "[" << input_inner_offset << "], " <<
+      tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf << ");" << std::endl;
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
 

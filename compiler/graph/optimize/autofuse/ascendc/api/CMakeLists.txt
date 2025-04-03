@@ -18,6 +18,7 @@ set(ascendc_api_extend_src
     sign.h
     datacopy.h
     isfinite.h
+    cast.h
     )
 add_custom_command(OUTPUT ascendc_api_extend_text.h
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}

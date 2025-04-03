@@ -8,7 +8,7 @@ using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
 
-void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph) {
+void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data_type, ge::DataType out_data_type) {
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -20,14 +20,14 @@ void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph) {
   Data x("x");
   graph.AddNode(x);
   x.attr.sched.axis = {z0.id, z1.id, z2.id};
-  x.y.dtype = ge::DT_FLOAT;
+  x.y.dtype = in_data_type;
   *(x.y.axis) = {z0.id, z1.id, z2.id};
 
   Load load("load");
   graph.AddNode(load);
   load.x = x.y;
   load.attr.sched.axis = {z0.id, z1.id, z2.id};
-  load.y.dtype = ge::DT_FLOAT;
+  load.y.dtype = in_data_type;
   *load.y.axis = {z0.id, z1.id, z2.id};
   *load.y.repeats = {s0, s1, s2};
   *load.y.strides = {s1*s2, s2, One};
@@ -35,7 +35,7 @@ void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph) {
   ge::ascir_op::Cast cast("cast");
   graph.AddNode(cast);
   cast.x = load.y;
-  cast.y.dtype = ge::DT_INT16;
+  cast.y.dtype = out_data_type;
   cast.attr.sched.axis = {z0.id, z1.id, z2.id};
   *cast.y.repeats = {s0, s1, s2};
   *cast.y.strides = {s1*s2, s2, One};
@@ -44,7 +44,7 @@ void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph) {
   graph.AddNode(store);
   store.x = cast.y;
   store.attr.sched.axis = {z0.id, z1.id, z2.id};
-  store.y.dtype = ge::DT_INT16;
+  store.y.dtype = out_data_type;
   *store.y.axis = {z0.id, z1.id, z2.id};
   *store.y.repeats = {s0, s1, s2};
   *store.y.strides = {s1*s2, s2, One};
@@ -53,27 +53,27 @@ void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph) {
   graph.AddNode(y);
   y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id, z2.id};
-  y.y.dtype = ge::DT_INT16;
+  y.y.dtype = out_data_type;
   *y.y.axis = {z0.id, z1.id, z2.id};
 }
 
-void LoadCastStore_AfterInferOutput(ge::AscGraph &graph) {
+void LoadCastStore_AfterInferOutput(ge::AscGraph &graph, ge::DataType in_data_type, ge::DataType out_data_type) {
     auto x = graph.FindNode("x");
     x->attr.api.compute_type = ComputeType::kComputeInvalid; // ComputeType::COMPUTE_DATA;
 
     auto load = graph.FindNode("load");
-    load->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load->outputs[0].attr.dtype = in_data_type;
     load->attr.api.compute_type = ComputeType::kComputeLoad;
 
     auto cast = graph.FindNode("cast");
-    cast->outputs[0].attr.dtype = ge::DT_INT16;
+    cast->outputs[0].attr.dtype = out_data_type;
     cast->outputs[0].attr.axis = load->outputs[0].attr.axis;
     cast->outputs[0].attr.repeats = load->outputs[0].attr.repeats;
     cast->outputs[0].attr.strides = load->outputs[0].attr.strides;
     cast->attr.api.compute_type = ComputeType::kComputeElewise;
 
     auto store = graph.FindNode("store");
-    store->outputs[0].attr.dtype =  ge::DT_INT16;
+    store->outputs[0].attr.dtype =  out_data_type;
     store->attr.api.compute_type = ComputeType::kComputeStore;
 
     auto y = graph.FindNode("y");

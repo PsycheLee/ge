@@ -48,9 +48,27 @@ REG_ASC_IR(Broadcast).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcBroad
 REG_ASC_IR(Nop).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
-REG_ASC_IR(Cast).Input("x", "T1").Output("y", "T2")
-    .DataType("T1", OrderedTensorTypeList{DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_INT4, DT_UINT8, DT_INT8, DT_INT16, DT_INT16, DT_INT32, DT_INT32, DT_INT32, DT_INT32, DT_INT64, DT_INT64, DT_FLOAT, DT_BF16, DT_BF16})
-    .DataType("T2", OrderedTensorTypeList{DT_FLOAT, DT_FLOAT16, DT_INT64, DT_INT32, DT_INT16, DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_UINT8, DT_INT4, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT, DT_FLOAT, DT_INT64, DT_INT16, DT_FLOAT16, DT_INT32, DT_FLOAT, DT_BF16, DT_FLOAT, DT_INT32});
+REG_ASC_IR(Cast).Input("x", "T1").Output("y", "T2").CalcTmpBufSize("CalcCastTmpSize")
+    .DataType("T1", OrderedTensorTypeList{
+        DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT, DT_FLOAT,
+        DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16,
+        DT_INT4,
+        DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8,
+        DT_INT8,
+        DT_INT16, DT_INT16,
+        DT_INT32, DT_INT32, DT_INT32, DT_INT32,
+        DT_INT64, DT_INT64,
+        DT_BF16, DT_BF16})
+    .DataType("T2", OrderedTensorTypeList{
+        DT_FLOAT, DT_FLOAT16, DT_INT64, DT_INT32, DT_INT16, DT_BF16,
+        DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_UINT8, DT_INT4,
+        DT_FLOAT16,
+        DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_INT4,
+        DT_FLOAT16,
+        DT_FLOAT16, DT_FLOAT,
+        DT_FLOAT, DT_INT64, DT_INT16, DT_FLOAT16,
+        DT_INT32, DT_FLOAT,
+        DT_FLOAT, DT_INT32});
 
 REG_ASC_IR(Abs).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
@@ -73,7 +91,7 @@ REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T")
 REG_ASC_IR(Isnan).Input("x", "T1").Output("y", "T2").CalcTmpBufSize("CalcIsnanTmpSize")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
-REG_ASC_IR(IsFinite).Input("x", "T1").Output("y", "T2")
+REG_ASC_IR(IsFinite).Input("x", "T1").Output("y", "T2").CalcTmpBufSize("CalcIsFiniteTmpSize")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
 REG_ASC_IR(Relu).Input("x", "T").Output("y", "T")
@@ -137,7 +155,7 @@ REG_ASC_IR(Gt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufS
 REG_ASC_IR(Le).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcLeTmpSize")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
     .DataType("T2", TensorType{DT_UINT8});
-REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2")
+REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufSize("CalcLtTmpSize")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
 

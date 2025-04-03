@@ -3,8 +3,8 @@
 
 #include "ascend_ir.h"
 
-void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph);
-void LoadCastStore_AfterInferOutput(ge::AscGraph &graph);
+void LoadCastStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data_type, ge::DataType out_data_type);
+void LoadCastStore_AfterInferOutput(ge::AscGraph &graph, ge::DataType in_data_type, ge::DataType out_data_type);
 void LoadCastStore_AfterGetApiInfo(ge::AscGraph &graph);
 void LoadCastStore_AfterScheduler(ge::AscGraph &graph);
 void LoadCastStore_AfterQueBufAlloc(ge::AscGraph &graph);
