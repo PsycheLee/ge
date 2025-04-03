@@ -207,6 +207,8 @@ const std::string OP_JSON_FILE_PATH = "json_file_path";
 
 const std::string ATTR_KEY_ATOMIC_KERNEL_NAME = "_atomic_kernelname";
 
+const std::string ATTR_NAME_UB_FUSION_SPACE_SIZE = "_ub_fusion_space_size";
+
 constexpr char const *kPartSrcGraph = "part_src_graph";
 
 constexpr char kAttrIntercoreSync[] = "_inter_core_sync";

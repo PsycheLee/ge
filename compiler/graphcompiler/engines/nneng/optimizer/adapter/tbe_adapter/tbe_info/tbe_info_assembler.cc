@@ -582,7 +582,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
   GetOpInputL1Attr(op_desc, op_input_l1_flag, op_input_l1_addr, op_input_l1_valid_size);
 
   auto memery_type_vec_size = memery_type_vec.size();
-  auto input_size = op_desc->GetInputsSize();
+  auto input_size = op_desc->GetAllInputsSize();
   te::TbeOpParam input;
   for (size_t index_in_op_kernel = 0; index_in_op_kernel < input_size_in_op_kernel; index_in_op_kernel++) {
     auto input_info_ptr = input_info_in_opkernel.at(index_in_op_kernel);
@@ -618,6 +618,7 @@ Status TbeInfoAssembler::FeedInputsToTbeOpInfo(const ge::Node *node, IndexNameMa
         if (add_addr_type) {
           input_tensor.SetAddrType(memery_type_vec[index_in_opdesc]);
         }
+        FE_LOGD("get addr_type %zu", input_tensor.GetAddrType());
         if (l1_info != nullptr) {
           FeedL1InputTensor(l1_info, op_desc, input_idx_name_map, index_in_opdesc, input_tensor);
           SetL1Info(input_tensor, op_input_l1_flag, op_input_l1_addr, op_input_l1_valid_size, index_in_opdesc);
@@ -1941,6 +1942,14 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   SetOpJitCompile(op_kernel_info_ptr, tbe_op_info);
   SetNeedPreCompile(op, op_kernel_info_ptr, tbe_op_info);
   SetOpDebugConfig(engine_name, op, tbe_op_info);
+  DumpOpInfo(tbe_op_info);
+  uint32_t ub_fusion_space_size = 0;
+  ub_fusion_space_size = op->TryGetExtAttr(ATTR_NAME_UB_FUSION_SPACE_SIZE, ub_fusion_space_size);
+  if (ub_fusion_space_size != 0) {
+    tbe_op_info.SetUBSpaceSize(static_cast<uint64_t>(ub_fusion_space_size));
+    FE_LOGD("Set Node %s's UBSpaceSize %u", op->GetName().c_str(), ub_fusion_space_size);
+  }
+  
   ToOpStructPtr l1_info;
   FE_MAKE_SHARED(l1_info = std::make_shared<ToOpStruct_t>(), return FAILED);
   ToOpStructPtr l2_info;
