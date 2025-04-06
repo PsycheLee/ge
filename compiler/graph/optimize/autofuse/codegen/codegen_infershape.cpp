@@ -64,7 +64,7 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
 
   std::string common_get_input_str;
   for (const auto &it : shape_info) {
-    common_get_input_str += (blank_space + "auto " + it.first + " = context->" + it.second + "\n");
+    common_get_input_str += (blank_space + "auto " + it.first + " = context->" + it.second + ";\n");
   }
 
   printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "gert::InferShapeSymbolEvalContext *context");

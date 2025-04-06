@@ -72,9 +72,9 @@ class CodegenInfershapeTest : public testing::Test {
 TEST(CodegenInfershapeTest, TestInfershapeFunc) {
   vector<vector<std::string>> symbol_shape_str{{"s0 + s1", "s1 * s2", "s2 - s1"}};
   codegen::InfershapeGen testGen;
-  std::map<std::string, std::string> shape_info = {{"s0", "GetDimValueFromGraphInputData(0, 1);"},
-                                                   {"s1", "GetDimValueFromGraphInputData(1, 1);"},
-                                                   {"s2", "GetDimValueFromGraphInputData(2, 1);"}};
+  std::map<std::string, std::string> shape_info = {{"s0", "GetDimValueFromGraphInputData(0, 1)"},
+                                                   {"s1", "GetDimValueFromGraphInputData(1, 1)"},
+                                                   {"s2", "GetDimValueFromGraphInputData(2, 1)"}};
   std::string code = testGen.GenInferShapeFunc(symbol_shape_str, shape_info);
   std::string expect = R"(
 #include <cmath>

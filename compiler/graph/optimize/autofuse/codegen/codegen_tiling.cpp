@@ -173,7 +173,7 @@ namespace gert {
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim 定义赋值和传参匹配
-        shape_dim_def << "  auto " << it->first << " = context->" << it->second << std::endl;
+        shape_dim_def << "  auto " << it->first << " = context->" << it->second << ";" << std::endl;
         shape_dim_param << it->first << ", ";
       }
     }

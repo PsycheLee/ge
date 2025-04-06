@@ -170,9 +170,9 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling)
   LoadAbsStore_AfterQueBufAlloc(test_impl_graphs[0]);
 
   std::map<std::string, std::string> shape_info = {
-    {"s0", "GetDimValueFromGraphInputData(0, 0);"},
-    {"s1", "GetDimValueFromGraphInputData(0, 1);"},
-    {"s2", "GetDimValueFromGraphInputData(1, 0);"}
+    {"s0", "GetDimValueFromGraphInputData(0, 0)"},
+    {"s1", "GetDimValueFromGraphInputData(0, 1)"},
+    {"s2", "GetDimValueFromGraphInputData(1, 0)"}
   };
   std::vector<ScheduleResult> schedule_results;
   auto tiling_code = codegen.GenerateTiling(test_graph, schedule_results, shape_info);

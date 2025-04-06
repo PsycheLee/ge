@@ -400,7 +400,7 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
 
   auto attr4 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(attr4, nullptr);
-  Symbol s0 = attr4->CreateSymbol(2, InputSource(0, 0));
+  Symbol s0 = attr4->CreateSymbol(2, std::make_shared<GraphInputShapeSource>(0, 0));
   std::string output;
   EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node.get(), output), SUCCESS);
 }
