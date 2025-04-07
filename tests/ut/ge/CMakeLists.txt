@@ -2104,7 +2104,7 @@ target_link_libraries(ge_manual_test
         -Wl,--whole-archive
         ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
         -Wl,--no-whole-archive
-        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl
         )
 
 set_target_properties(ge_manual_test PROPERTIES CXX_STANDARD 17)
