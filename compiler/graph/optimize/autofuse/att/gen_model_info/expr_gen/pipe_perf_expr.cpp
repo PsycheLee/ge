@@ -21,7 +21,7 @@
 #include "common/checker.h"
 
 namespace att {
-const Expr kVecheadcost = CreateExpr(64.259f);
+const Expr kVecheadcost = CreateExpr(37.37f);
 const Expr kMte2PipeHeadcost = CreateExpr(1305.67f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
 // axis按原始轴分组
