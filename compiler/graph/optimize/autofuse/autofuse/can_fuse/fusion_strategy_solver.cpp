@@ -174,7 +174,7 @@ Status FusingNode::UpdateReadsAndWrites() {
 }
 
 void FusingNode::PrintOriginalNodes() {
-  if (GetFusionNodesSize() <= 1U) {
+  if (nodes_.empty()) {
     return;
   }
   GELOGI("%s {", GetNamePtr());
@@ -221,8 +221,7 @@ bool ScoreFusion::Compare(const NodePair &pair1, const NodePair &pair2) {
   if (memory_score1.GetConstValue<int64_t>(const_value1) && memory_score2.GetConstValue<int64_t>(const_value2)) {
     return const_value1 > const_value2;
   }
-  // todo: Expression 变量暂未实现大小比较，等实现后这里要改成memory_score1 > memory_score2
-  return memory_score1 == memory_score2;
+  return memory_score1.StaticCheckGt(memory_score2);
 }
 
 NodePair::NodePair(const FusingNodePtr &f, const FusingNodePtr &s)

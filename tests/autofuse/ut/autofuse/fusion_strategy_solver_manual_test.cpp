@@ -18,7 +18,6 @@
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
 #include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "ascir_ops.h"
 
 
 using namespace std;
