@@ -14,7 +14,7 @@
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
 const int32_t kBaseOfIntegerValue = 10;
-}
+}  // namespace
 
 namespace ascir::utils {
 static std::string DtypeToStr(ge::DataType dtype) {
@@ -149,11 +149,20 @@ static std::string PositionToStr(ge::Position position) {
   return "unknown";
 }
 
+static std::map<ge::AxisId, std::string> GetAxisIdToName(const std::vector<ge::AxisPtr> &axes) {
+  std::map<ge::AxisId, std::string> id_to_name;
+  for (const auto &iter : axes) {
+    id_to_name[iter->id] = iter->name;
+  }
+  return id_to_name;
+}
+
 static std::stringstream &AxisListStr(std::stringstream &ss, const ascir::Graph &graph,
                                       const std::vector<ascir::AxisId> &axis_list) {
   auto axis = graph.GetAllAxis();
+  std::map<ge::AxisId, std::string> axis_id_to_name = GetAxisIdToName(axis);
   for (auto axis_id : axis_list) {
-    ss << axis[axis_id]->name << ", ";
+    ss << axis_id_to_name[axis_id] << ", ";
   }
   return ss;
 }
@@ -193,6 +202,7 @@ static std::stringstream &GraphSizeStr(std::stringstream &ss, const ascir::Graph
 static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph &graph) {
   ss << "Axis:" << std::endl;
   auto all_axis = graph.GetAllAxis();
+  std::map<ge::AxisId, std::string> axis_id_to_name = GetAxisIdToName(all_axis);
   for (auto &axis : all_axis) {
     ss << "  " << axis->name << ": " << std::string(axis->size.Str().get()) << ", ";
 
@@ -202,10 +212,10 @@ static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph
         [ascir::Axis::Type::kAxisTypeTileInner] = "TILE_IN",   [ascir::Axis::Type::kAxisTypeMerged] = "MERGED"};
     ss << axis_type_str[axis->type];
 
-    if (axis->from.size() > 0) {
+    if (!axis->from.empty()) {
       ss << ", from: {";
       for (auto from_axis : axis->from) {
-        ss << all_axis[from_axis]->name << ", ";
+        ss << axis_id_to_name[from_axis] << ", ";
       }
       ss << "}";
     }
@@ -285,40 +295,20 @@ static void PrintTensor(const ge::GeTensor &t, std::stringstream &ss) {
 
 static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph &graph, ascir::NodeView &node,
                                       bool verbose = false) {
-  // Node ir attrs
-  for (auto attr_name : node->GetOpDesc()->GetIrAttrNames()) {
-    ss << "    ." << attr_name << " = ";
-    ge::AnyValue value;
-    node->GetOpDesc()->GetAttr(attr_name, value);
-
-    if (value.GetValueType() == ge::AnyValue::VT_INT) {
-      ss << *value.Get<int64_t>();
-    } else if (value.GetValueType() == ge::AnyValue::VT_FLOAT) {
-      ss << *value.Get<float>();
-    } else if (value.GetValueType() == ge::AnyValue::VT_STRING) {
-      ss << *value.Get<string>();
-    } else if (value.GetValueType() == ge::AnyValue::VT_TENSOR) {
-      auto tensor = value.Get<ge::GeTensor>();
-      PrintTensor(*tensor, ss);
-    } else {
-      ss << "Value of " << value.GetValueType();
-    }
-    ss << std::endl;
-  }
-
   // Node sched axis
   ss << "    .axis = "
      << "{";
   auto all_axis = graph.GetAllAxis();
+  std::map<ge::AxisId, std::string> axis_id_to_name = GetAxisIdToName(all_axis);
   for (auto axis_id : node->attr.sched.axis) {
-    ss << all_axis[axis_id]->name << ", ";
+    ss << axis_id_to_name[axis_id] << ", ";
   }
   ss << "}" << std::endl;
 
   if (verbose) {
     const auto loop_axis = node->attr.sched.loop_axis;
     if ((loop_axis >= 0) && (loop_axis < static_cast<int64_t>(all_axis.size()))) {
-      ss << "    .loop_axis = " << all_axis[loop_axis]->name << std::endl;
+      ss << "    .loop_axis = " << axis_id_to_name[loop_axis] << std::endl;
     }
   }
 

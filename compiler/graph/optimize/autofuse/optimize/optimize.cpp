@@ -46,8 +46,10 @@ Status RemoveWorkspace(ascir::ImplGraph &owner_graph) {
     if (store_node->GetType() != ge::ascir_op::Store::Type || load_node->GetType() != ge::ascir_op::Load::Type) {
       continue;
     }
-    auto src_anchor = store_node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    ge::GraphUtils::RemoveEdge(src_anchor, store_node->GetInDataAnchor(0));
+    auto store_in_anchor = store_node->GetInDataAnchor(0);
+    GE_ASSERT_NOTNULL(store_in_anchor);
+    auto src_anchor = store_in_anchor->GetPeerOutAnchor();
+    ge::GraphUtils::RemoveEdge(src_anchor, store_in_anchor);
     for (auto &dst_anchor : load_node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
       ge::GraphUtils::RemoveEdge(load_node->GetOutDataAnchor(0), dst_anchor);
       ge::GraphUtils::AddEdge(src_anchor, dst_anchor);
@@ -75,8 +77,10 @@ Status StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
     }
     auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
     GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
-    for (auto &dst_anchor : store_out->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
-      GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(store_out->GetOutDataAnchor(0), dst_anchor),
+    auto store_out_anchor = store_out->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(store_out_anchor);
+    for (auto &dst_anchor : store_out_anchor->GetPeerInDataAnchors()) {
+      GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(store_out_anchor, dst_anchor),
                         "Failed to remove edge between load and load's output node");
       GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(src_anchor, dst_anchor),
                         "Failed to add edge between store's input node and load's output node.");
@@ -111,7 +115,7 @@ Status BroadcastConstToStore(ascir::ImplGraph &owner_graph) {
     scalar_broadcast.attr.sched = node->attr.sched;
     scalar_broadcast.attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
     scalar_broadcast.attr.api.type = ge::ApiType::kAPITypeCompute;
-    scalar_broadcast.y.dtype = (ge::DataType)node->inputs[0].attr.dtype;
+    scalar_broadcast.y.dtype = static_cast<ge::DataType>(node->inputs[0].attr.dtype);
     *scalar_broadcast.y.axis = node->outputs[0].attr.axis;
     *scalar_broadcast.y.repeats = node->outputs[0].attr.repeats;
     *scalar_broadcast.y.strides = node->outputs[0].attr.strides;
@@ -257,6 +261,64 @@ Status BroadcastCancellation(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
+Status GetContinuousZeroStrideAxes(ge::AscGraph &impl_graph, std::set<int64_t> &all_zero_strides_ids) {
+  std::set<int64_t> real_non_continuous_ids;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    if (ScheduleUtils::IsReduce(node)) {
+      const std::vector<ge::Expression> &src_strides = node->inputs[0].attr.strides;
+      const std::vector<ge::Expression> &dst_strides = node->outputs[0].attr.strides;
+      auto &axis = node->outputs[0].attr.axis;
+      GE_ASSERT_TRUE(src_strides.size() == axis.size(),
+                     "Node [%s]'s input strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
+                     src_strides.size(), axis.size());
+      GE_ASSERT_TRUE(dst_strides.size() == axis.size(),
+                     "Node [%s]'s output strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
+                     dst_strides.size(), axis.size());
+      for (size_t i = 0UL; i < src_strides.size(); ++i) {
+        if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
+          real_non_continuous_ids.insert(axis[i]);
+        }
+      }
+      continue;
+    }
+    if (ScheduleUtils::IsBroadcast(node)) {
+      const std::vector<ge::Expression> &src_strides = node->inputs[0].attr.strides;
+      const std::vector<ge::Expression> &dst_strides = node->outputs[0].attr.strides;
+      auto &axis = node->outputs[0].attr.axis;
+      GE_ASSERT_TRUE(src_strides.size() == axis.size(),
+                     "Node [%s]'s input strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
+                     src_strides.size(), axis.size());
+      GE_ASSERT_TRUE(dst_strides.size() == axis.size(),
+                     "Node [%s]'s output strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
+                     dst_strides.size(), axis.size());
+      for (size_t i = 0UL; i < src_strides.size(); ++i) {
+        if (src_strides[i] != dst_strides[i] && src_strides[i] == 0) {
+          real_non_continuous_ids.insert(axis[i]);
+        }
+      }
+      continue;
+    }
+    for (const auto &output : node->outputs()) {
+      const auto &axis = output->attr.axis;
+      const auto &strides = output->attr.strides;
+      GE_ASSERT_TRUE(axis.size() == strides.size());
+      for (size_t i = 0UL; i < axis.size(); ++i) {
+        if (strides[i] == ge::sym::kSymbolZero) {
+          all_zero_strides_ids.emplace(axis[i]);
+        }
+      }
+    }
+  }
+
+  for (int64_t real_non_continuous_id : real_non_continuous_ids) {
+    all_zero_strides_ids.erase(real_non_continuous_id);
+  }
+  return ge::SUCCESS;
+}
+
 using PassFunc = std::function<int32_t(ascir::ImplGraph &owner_graph)>;
 
 template <typename func = PassFunc, typename... PassFuncs>
@@ -275,7 +337,9 @@ Status RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
 
 }  // namespace
 
-Optimizer::Optimizer(const OptimizerOptions &options) {}
+Optimizer::Optimizer(const OptimizerOptions &options) {
+  (void)options;
+}
 
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                            std::vector<::ascir::ScheduleResult> &schedule_results) {
@@ -311,14 +375,16 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
 }
 
 Status Optimizer::AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
-                                std::vector<ascir::ImplGraph> &impl_graphs) {
+                                std::vector<ascir::ImplGraph> &impl_graphs) const {
+  (void)graph;
   auto scheduler = autoschedule::AutoSchedule(optimizer_graph, impl_graphs);
   GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
                     optimizer_graph.GetName().c_str());
   return 0;
 }
 
-Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) {
+Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
+  (void)graph;
   for (auto &impl_graph : impl_graphs) {
     for (auto node : impl_graph.GetAllNodes()) {
       node->attr.sched.loop_axis = ge::kIdNone;
@@ -349,7 +415,7 @@ Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<asci
   return 0;
 }
 
-Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) {
+Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) const {
   (void)graph;
   ScheduleResult schedule_result;
   schedule_result.schedule_groups.resize(1UL);
@@ -358,8 +424,8 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &i
   return ge::SUCCESS;
 }
 
-Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &optimize_graphs) {
-  for (auto impl_graph : optimize_graphs) {
+Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) {
+  for (auto &impl_graph : impl_graphs) {
     GE_CHK_STATUS_RET(this->BufQueAlloc(graph, impl_graph), "AllocBufQue failed");
   }
   return ge::SUCCESS;
@@ -371,6 +437,7 @@ Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
 }
 
 Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
+  ScheduleUtils::NormalizeAxisIds(graph);
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
   auto owner_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(owner_graph);
@@ -387,6 +454,8 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
+  // 前端如果给全局非brc/reduce的轴stride设置为了0，需要改成连续
+  GE_ASSERT_SUCCESS(ChangeZeroStrideAxesContinuous(optimize_graph));
   ascir::utils::DumpGraph(optimize_graph, "AfterRunPass");
 
   std::vector<ScheduleTask> schedule_tasks;
@@ -397,6 +466,40 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
     GELOGI("AutoScheduler task[%zu] end", i);
     schedule_results.emplace_back(schedule_result);
     ascir::utils::DumpScheduleResult(schedule_result, "AfterOptimize");
+  }
+  return ge::SUCCESS;
+}
+
+Status Optimizer::ChangeZeroStrideAxesContinuous(ge::AscGraph &impl_graph) const {
+  std::set<int64_t> all_zero_strides_ids;
+  GE_ASSERT_SUCCESS(GetContinuousZeroStrideAxes(impl_graph, all_zero_strides_ids));
+  if (all_zero_strides_ids.empty()) {
+    return ge::SUCCESS;
+  }
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (const auto &output : node->outputs()) {
+      const auto &axis = output->attr.axis;
+      auto &strides = output->attr.strides;
+      const auto &repeats = output->attr.repeats;
+      GE_ASSERT_TRUE(axis.size() == strides.size());
+      GE_ASSERT_TRUE(axis.size() == repeats.size());
+
+      for (auto it = all_zero_strides_ids.rbegin(); it != all_zero_strides_ids.rend(); ++it) {
+        auto iter = std::find(axis.begin(), axis.end(), *it);
+        if (iter == axis.end()) {
+          continue;
+        }
+        size_t cur_idx = static_cast<size_t>(iter - axis.begin());
+        if (cur_idx == axis.size() - 1UL) {
+          strides[cur_idx] = ge::sym::kSymbolOne;
+        } else {
+          strides[cur_idx] = repeats[cur_idx + 1UL] * strides[cur_idx + 1UL];
+        }
+      }
+    }
   }
   return ge::SUCCESS;
 }

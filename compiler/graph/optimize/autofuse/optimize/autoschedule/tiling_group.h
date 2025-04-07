@@ -48,7 +48,7 @@ class TilingGroup {
    * @return
    */
   static bool MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_disorder_mode = false);
-  static void NormGroup(AxisGroup &axis_group);
+  static void NormGroup(AxisGroup &group);
 
  private:
   static Status GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group);
@@ -57,7 +57,7 @@ class TilingGroup {
   static Status GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static Status GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static bool IsXYREmptyGroup(const AxisGroup &axis_group);
-  static GroupType GetGroupType(const AxisGroup &axis_group);
+  static GroupType GetGroupType(const AxisGroup &axes_group);
 };
 }  // namespace optimize::autoschedule
 

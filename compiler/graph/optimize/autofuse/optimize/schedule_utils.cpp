@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "schedule_utils.h"
+#include <unordered_map>
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
@@ -61,6 +62,40 @@ Status ScheduleUtils::RemoveUnusedAxes(ge::AscGraph &graph) {
 
   GELOGD("RemoveUnusedAxes success, graph = %s", graph.GetName().c_str());
   return ge::SUCCESS;
+}
+
+static void ReplaceAxisId(const std::unordered_map<int64_t, int64_t> &old_id_to_new_id,
+                          std::vector<int64_t> &axis_ids) {
+  for (int64_t &axis_id : axis_ids) {
+    auto it = old_id_to_new_id.find(axis_id);
+    if (it != old_id_to_new_id.cend()) {
+      axis_id = it->second;
+    }
+  }
+}
+
+void ScheduleUtils::NormalizeAxisIds(const ge::AscGraph &graph) {
+  auto all_axis = graph.GetAllAxis();
+  std::unordered_map<int64_t, int64_t> origin_id_to_new_id;
+  for (int64_t i = 0; i < static_cast<int64_t>(all_axis.size()); ++i) {
+    const auto &cur_axis = all_axis[static_cast<size_t>(i)];
+    if (cur_axis->id != i) {
+      origin_id_to_new_id[cur_axis->id] = i;
+      cur_axis->id = i;
+    }
+  }
+  if (origin_id_to_new_id.empty()) {
+    return;
+  }
+  for (const auto &node : graph.GetAllNodes()) {
+    if (IsBuffer(node)) {
+      continue;
+    }
+    ReplaceAxisId(origin_id_to_new_id, node->attr.sched.axis);
+    for (auto &output : node->outputs()) {
+      ReplaceAxisId(origin_id_to_new_id, output->attr.axis);
+    }
+  }
 }
 
 std::string ScheduleUtils::AxesToString(const std::vector<ge::AxisPtr> &axes) {

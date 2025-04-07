@@ -7,8 +7,8 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef __OPTIMIZE_AUTOSCHEDULE_AUTOSCHEDULE_H__
-#define __OPTIMIZE_AUTOSCHEDULE_AUTOSCHEDULE_H__
+#ifndef OPTIMIZE_AUTOSCHEDULE_AUTOSCHEDULE_H_
+#define OPTIMIZE_AUTOSCHEDULE_AUTOSCHEDULE_H_
 
 #include "ascir.h"
 #include "tiling_group.h"
@@ -25,7 +25,7 @@ enum class SchedulePattern : char {
   SCHEDULE_INNER_ALIGN  // UB对齐模板
 };
 
-typedef struct TilingCase {
+struct TilingCase {
   ascir::AxisId ub_tiling_id_x = kDefaultAxisId;
   ascir::AxisId ub_tiling_id_y = kDefaultAxisId;
   ascir::AxisId ub_tiling_id_r = kDefaultAxisId;
@@ -36,7 +36,7 @@ typedef struct TilingCase {
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_r;
   std::pair<ge::AxisPtr, ge::AxisPtr> block_tling;
   SchedulePattern schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
-} TilingCase;
+};
 
 class Scheduler {
  public:
@@ -100,7 +100,7 @@ class AutoSchedule {
 
  private:
   Status MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,
-                                    const size_t begin_exe_order, std::vector<ge::AxisPtr> &merged_axes) const;
+                                    const size_t begin_axis_order, std::vector<ge::AxisPtr> &merged_axes) const;
   ascir::ImplGraph &graph_;
   std::vector<ascir::ImplGraph> &sch_graphs_;
   AxisGroup axes_group_;

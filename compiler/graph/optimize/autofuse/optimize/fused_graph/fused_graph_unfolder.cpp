@@ -24,10 +24,6 @@
 #include "schedule_utils.h"
 #include "ascir_utils.h"
 
-namespace {
-const std::set<std::string> kMergeInputSkipTypesAscNode{ge::CONSTANT, ge::CONSTANTOP};
-}
-
 namespace optimize {
 Status FusedGraphUnfolder::RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node,
                                             const bool force) {
@@ -54,7 +50,7 @@ Status FusedGraphUnfolder::TransferInControlEdges(const std::set<ge::NodePtr> &s
     const std::set<ge::NodePtr> in_node_set(in_nodes.begin(), in_nodes.end());
     for (auto &ctrl_node : asc_backend->GetInControlNodes()) {
       GE_CHECK_NOTNULL(ctrl_node);
-      if (in_node_set.count(ctrl_node) || kMergeInputSkipTypesAscNode.count(src_node->GetType())) {
+      if (in_node_set.count(ctrl_node) > 0UL) {
         continue;
       }
       GELOGI("[%s] Restore control edge to [%s]", ctrl_node->GetName().c_str(), src_node->GetName().c_str());
@@ -122,12 +118,10 @@ Status FusedGraphUnfolder::IsSameLoadNode(const ge::NodePtr &old_load, const ge:
   is_same = ge::ops::IsOps<ge::ascir_op::Load>(old_load) && ge::ops::IsOps<ge::ascir_op::Load>(cur_load);
 
   // 如果两个load的offset不同，则返回
-  std::string cur_load_offset = "";
-  GE_LOGW_IF(ScheduleUtils::GetNodeIrAttrOffset(cur_load, cur_load_offset) != ge::SUCCESS,
-             "Get attr offset failed, node = %s[%s], use empty value.", cur_load->GetNamePtr(), cur_load->GetTypePtr());
-  std::string old_load_offset = "";
-  GE_LOGW_IF(ScheduleUtils::GetNodeIrAttrOffset(old_load, old_load_offset),
-             "Get attr offset failed, node = %s[%s], use empty value.", old_load->GetNamePtr(), old_load->GetTypePtr());
+  std::string cur_load_offset;
+  (void)ScheduleUtils::GetNodeIrAttrOffset(cur_load, cur_load_offset);
+  std::string old_load_offset;
+  (void)ScheduleUtils::GetNodeIrAttrOffset(old_load, old_load_offset);
   is_same = is_same && old_load_offset == cur_load_offset;
   GELOGD("Old node(%s) offset is %s,", old_load->GetNamePtr(), old_load_offset.c_str());
   GELOGD("New node(%s) offset is %s.", cur_load->GetNamePtr(), cur_load_offset.c_str());
@@ -341,7 +335,7 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
                                             ge::AscGraph &unfolded_asc_graph) {
   // step1 verify and choose loop
   std::vector<ge::AxisPtr> new_loop_axes;
-  GE_CHK_STATUS_RET(CheckAndSelectLoop(asc_backend_to_asc_graph, new_loop_axes),
+  GE_CHK_STATUS_RET(SelectCommonLoopAxis(asc_backend_to_asc_graph, new_loop_axes),
                     "The loop axis verification failed. Please confirm whether the fused graph [%s] is legitimate.",
                     fused_graph->GetName().c_str());
 
@@ -388,51 +382,101 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHECK_NOTNULL(graph_attr);
   graph_attr->axis = new_loop_axes;
   unfolded_asc_graph = ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph);
+  GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(unfolded_asc_graph, new_loop_axes),
+                    "ApplyMergedLoopAxis failed for graph:[%s].", unfolded_asc_graph.GetName().c_str());
+
   return ge::SUCCESS;
 }
 
-// Currently, only concat is taken into consideration. Refactoring will be needed later.
-Status FusedGraphUnfolder::CheckAndSelectLoop(const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
-                                              std::vector<ge::AxisPtr> &new_loop_axes) {
+Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
+                                                std::vector<ge::AxisPtr> &new_loop_axes) {
   GE_ASSERT_TRUE(!asc_backend_to_asc_graph.empty(),
                  "The map is empty after deserialization, which means the fused graph is valid.");
-
+  // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并，concat_dim这根轴要跳过size校验
   new_loop_axes = asc_backend_to_asc_graph.begin()->second.GetAllAxis();
-  size_t skip_idx = std::numeric_limits<size_t>::max();
+  int64_t skip_axis_id = std::numeric_limits<int64_t>::max();
   for (const auto &iter : asc_backend_to_asc_graph) {
     for (const auto node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
         continue;
       }
+      new_loop_axes = iter.second.GetAllAxis();
+      const size_t axis_size = new_loop_axes.size();
       const std::vector<ge::Expression> &input_repeats = node->inputs[0].attr.repeats;
       const std::vector<ge::Expression> &output_repeats = node->outputs[0].attr.repeats;
-      for (uint32_t i = 0U; i < input_repeats.size(); ++i) {
+      GE_ASSERT_TRUE(input_repeats.size() == axis_size);
+      GE_ASSERT_TRUE(output_repeats.size() == axis_size);
+      for (uint32_t i = 0U; i < axis_size; ++i) {
         if (input_repeats[i] != output_repeats[i]) {
-          skip_idx = i;
+          skip_axis_id = new_loop_axes[i]->id;
           break;
         }
       }
-      new_loop_axes = iter.second.GetAllAxis();
       break;
     }
   }
 
+  // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
-    auto axes = iter.second.GetAllAxis();
-    GE_ASSERT_TRUE(
-        axes.size() == new_loop_axes.size(),
-        "The number of axes in two graphs [%zu] and [%zu] in the fused_graph does not match, so they cannot be fused.",
-        axes.size(), new_loop_axes.size());
-    // check axis size
-    for (size_t i = 0U; i < axes.size(); ++i) {
-      if (i == skip_idx) {
-        continue;
-      }
-      GE_ASSERT_TRUE((axes[i]->size == new_loop_axes[i]->size),
-                     "There are axes of unequal sizes in two subgraphs, so they cannot be fused.");
-    }
+    GE_ASSERT_SUCCESS(CheckSizeAndMergeLoop(new_loop_axes, iter.second.GetAllAxis(), skip_axis_id));
   }
 
+  return ge::SUCCESS;
+}
+
+Status FusedGraphUnfolder::CheckSizeAndMergeLoop(std::vector<ge::AxisPtr> &target_loop,
+                                                 const std::vector<ge::AxisPtr> &src_loop, int64_t skip_check_axis_id) {
+  auto iter1 = target_loop.begin();
+  auto iter2 = src_loop.begin();
+  while ((iter1 != target_loop.end()) && (iter2 != src_loop.end())) {
+    if ((*iter1)->id < (*iter2)->id) {
+      ++iter1;
+    } else if ((*iter1)->id > (*iter2)->id) {
+      iter1 = target_loop.insert(iter1, *iter2);
+      ++iter1;
+      ++iter2;
+    } else {
+      if ((*iter1)->id != skip_check_axis_id) {
+        GE_ASSERT_TRUE((*iter1)->size == (*iter2)->size,
+                       "The axes with the same id [%ld] have unequal sizes [%s, %s] and cannot be merged.",
+                       (*iter1)->id, (*iter1)->size.Str().get(), (*iter2)->size.Str().get());
+      }
+      ++iter1;
+      ++iter2;
+    }
+  }
+  while (iter2 != src_loop.end()) {
+    target_loop.insert(target_loop.end(), *iter2);
+    ++iter2;
+  }
+  return ge::SUCCESS;
+}
+
+Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes) {
+  const size_t axis_size = new_loop_axes.size();
+  std::vector<int64_t> loop_axes_ids;
+  loop_axes_ids.reserve(axis_size);
+  for (const auto &axis : new_loop_axes) {
+    loop_axes_ids.emplace_back(axis->id);
+  }
+
+  for (const auto &node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    GE_ASSERT_TRUE(node->attr.sched.axis.size() <= new_loop_axes.size());
+    node->attr.sched.axis = loop_axes_ids;
+    for (auto &output : node->outputs()) {
+      GE_ASSERT_NOTNULL(output);
+      for (size_t i = 0U; i < axis_size; i++) {
+        if ((i == output->attr.axis.size()) || (output->attr.axis[i] != loop_axes_ids[i])) {
+          output->attr.axis.insert(output->attr.axis.begin() + static_cast<int64_t>(i), loop_axes_ids[i]);
+          output->attr.repeats.insert(output->attr.repeats.begin() + static_cast<int64_t>(i), ge::sym::kSymbolOne);
+          output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(i), ge::sym::kSymbolZero);
+        }
+      }
+    }
+  }
   return ge::SUCCESS;
 }
 }  // namespace optimize

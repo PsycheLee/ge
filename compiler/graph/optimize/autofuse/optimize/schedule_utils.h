@@ -230,6 +230,8 @@ class ScheduleUtils {
 
   static Status RemoveUnusedAxes(ge::AscGraph &graph);
 
+  static void NormalizeAxisIds(const ge::AscGraph &graph);
+
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
 };
 }  // namespace optimize

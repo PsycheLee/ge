@@ -220,7 +220,7 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
     return true;
   }
 
-  static std::map<std::pair<GroupType, GroupType>, AxisGroupMergeFunc> type_to_merge_func_ = {
+  static std::map<std::pair<GroupType, GroupType>, AxisGroupMergeFunc> type_to_merge_func = {
       {{GroupType::GROUP_Y, GroupType::GROUP_Y}, MergeYAndY},
       {{GroupType::GROUP_Y, GroupType::GROUP_YR}, MergeYAndYR},
       {{GroupType::GROUP_YR, GroupType::GROUP_Y}, MergeYRAndY},
@@ -228,8 +228,8 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
   };
 
   auto merge_type = std::make_pair(GetGroupType(target), GetGroupType(src));
-  auto iter = type_to_merge_func_.find(merge_type);
-  if (iter == type_to_merge_func_.end()) {
+  auto iter = type_to_merge_func.find(merge_type);
+  if (iter == type_to_merge_func.end()) {
     return false;
   }
   return iter->second(target, src, is_disorder_mode);

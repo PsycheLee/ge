@@ -34,9 +34,9 @@ class Optimizer {
    * @param [out] impl_graphs 输出不同tiling策略切分的图
    */
   Status AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
-                       std::vector<ascir::ImplGraph> &impl_graphs);
+                       std::vector<ascir::ImplGraph> &impl_graphs) const;
 
-  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
+  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
 
   /**
    * Buf/Que 分配
@@ -44,12 +44,13 @@ class Optimizer {
    * @param [in,out] impl_graphs schduler后的图，同时也将内存分配设置到这些图上
    */
   Status BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
-  Status BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph);
+  Status BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) const;
 
  private:
   Status GraphPass(ascir::ImplGraph &impl_graph) const;
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
                        ::ascir::ScheduleResult &schedule_result);
+  Status ChangeZeroStrideAxesContinuous(ge::AscGraph &impl_graph) const;
 };
 }  // namespace optimize
 

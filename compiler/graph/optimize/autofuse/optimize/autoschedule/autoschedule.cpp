@@ -222,29 +222,35 @@ Status Scheduler::DoScheduler() {
 }
 
 Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
-  ascir::SizeExpr size_product = ge::Symbol(1);
-  std::vector<ascir::SizeExpr> vectorized_strides;
-  bool last_vec_axis_size = true;
-  for (auto axis = node->outputs[0].attr.vectorized_axis.rbegin(); axis != node->outputs[0].attr.vectorized_axis.rend();
-       ++axis) {
-    auto iter = std::find(node->outputs[0].attr.axis.begin(), node->outputs[0].attr.axis.end(), *axis);
-    GE_ASSERT_TRUE(iter != node->outputs[0].attr.axis.end(),
-                   "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.", *axis,
-                   node->GetNamePtr());
-    if (node->outputs[0].attr.strides[std::distance(node->outputs[0].attr.axis.begin(), iter)] == 0) {
-      vectorized_strides.insert(vectorized_strides.begin(), ge::Symbol(0));
-    } else {
-      vectorized_strides.insert(vectorized_strides.begin(), ascir::SizeExpr{size_product});
-      if (last_vec_axis_size) {
-        last_vec_axis_size = false;
-        auto size = ge::GetSizeByDataType((ge::DataType)node->outputs[0].attr.dtype);
-        size_product = size_product * ge::sym::Align(graph_.FindAxis(*axis)->size, 32 / size);
+  for (auto &output : node->outputs()) {
+    GE_ASSERT_NOTNULL(output);
+    const auto &output_attr = output->attr;
+    ascir::SizeExpr size_product = ge::sym::kSymbolOne;
+    std::vector<ascir::SizeExpr> vectorized_strides;
+    bool last_vec_axis_size = true;
+    for (auto axis = output_attr.vectorized_axis.rbegin(); axis != output_attr.vectorized_axis.rend(); ++axis) {
+      auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis);
+      GE_ASSERT_TRUE(iter != output_attr.axis.end(),
+                     "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.", *axis,
+                     node->GetNamePtr());
+      size_t index = std::distance(output_attr.axis.begin(), iter);
+      if (output_attr.strides[index] == 0) {
+        vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {
-        size_product = size_product * graph_.FindAxis(*axis)->size;
+        vectorized_strides.emplace_back(size_product);
+        if (last_vec_axis_size) {
+          last_vec_axis_size = false;
+          auto size = ge::GetSizeByDataType(output_attr.dtype);
+          size_product = size_product * ge::sym::Align(graph_.FindAxis(*axis)->size, 32 / size);
+        } else {
+          size_product = size_product * graph_.FindAxis(*axis)->size;
+        }
       }
     }
+    std::reverse(vectorized_strides.begin(), vectorized_strides.end());
+    output->attr.vectorized_strides = vectorized_strides;
   }
-  node->outputs[0].attr.vectorized_strides = vectorized_strides;
+
   return ge::SUCCESS;
 }
 

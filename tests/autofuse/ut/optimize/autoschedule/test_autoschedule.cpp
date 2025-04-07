@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-
 #include <ascend_ir.h>
 #include <ascir_ops.h>
 #include <ascir_utils.h>
@@ -382,8 +381,7 @@ void Construct_Softmax(ge::AscGraph &graph) {
 namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
-  virtual void SetUp() {
-  }
+  virtual void SetUp() {}
 };
 TEST(AutoSchedulerUT, TilingGroup_gen_elementwise_tilingGroup) {
   ge::AscGraph graph("LoadAbsStore");
@@ -827,7 +825,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   tiling_case.ub_tiling_id_y = 1;
   tiling_case.block_tiling_id = 0;
   Scheduler scheduler(graph, axes_group, tiling_case);
-  scheduler.AlignVectorizedStrides(abs_node);
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(abs_node), SUCCESS);
 
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()),
             "(16 * Ceiling((Rational(1 , 16) * s1)))");
