@@ -12,6 +12,7 @@
 
 #include <memory>
 #include "common/blocking_queue.h"
+#include "framework/common/ge_types.h"
 #include "framework/common/ge_inner_error_codes.h"
 #include "common/model/executor.h"
 

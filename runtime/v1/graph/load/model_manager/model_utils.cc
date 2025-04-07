@@ -710,7 +710,6 @@ std::vector<uint64_t> ModelUtils::GetOutputDataAddrsValue(const RuntimeParam &mo
 std::vector<uint64_t> ModelUtils::GetOutputDataAddrsValue(const RuntimeParam &model_param,
                                                           const ConstOpDescPtr &op_desc,
                                                           std::vector<uint64_t> &mem_type) {
-  GELOGD("Start GetOutputDataAddrs: op_name[%s].", op_desc->GetName().c_str());
   return VPtrToValue(GetOutputDataAddrs(model_param, op_desc, mem_type));
 }
 
@@ -720,7 +719,6 @@ std::vector<uint64_t> ModelUtils::GetOutputDataAddrsValue(const RuntimeParam &mo
 /// @return Status
 ///
 std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
-  GELOGD("Start GetOutputDataAddrs: op_name[%s]", op_desc->GetName().c_str());
   std::vector<uint64_t> mem_type;
   return GetOutputDataAddrs(model_param, op_desc, mem_type);
 }
@@ -729,6 +727,7 @@ std::vector<void *> ModelUtils::GetOutputDataAddrs(const RuntimeParam &model_par
                                                    std::vector<uint64_t> &mem_type) {
   std::vector<void *> v_output_data_addr;  // init as:buf_base + op_def_->output(i)
   GE_CHECK_NOTNULL_EXEC(op_desc, return v_output_data_addr);
+  GELOGD("Start GetOutputDataAddrs: op_name[%s]", op_desc->GetName().c_str());
   const uint64_t session_id = model_param.session_id;
   GE_CHECK_NOTNULL_EXEC(VarManager::Instance(session_id), return v_output_data_addr);
 

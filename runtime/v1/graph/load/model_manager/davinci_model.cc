@@ -3461,6 +3461,7 @@ void DavinciModel::CreateInputDimsInfo(const OpDescPtr &op_desc, const Format fo
 
 Status DavinciModel::InitInputDescInfo(const OpDescPtr &op_desc) {
   GE_CHECK_NOTNULL(op_desc->GetInputDescPtr(0U));
+  GE_CHECK_NOTNULL(op_desc->GetOutputDescPtr(0U));
 
   InputOutputDescInfo input;
   input.data_type = op_desc->GetInputDescPtr(0U)->GetDataType();
