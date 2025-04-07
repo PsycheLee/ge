@@ -100,14 +100,14 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
                           gert::kOnDeviceHbm,                          // placement
                           ge::DT_FLOAT16,                              // data type
                           (void *)0x0};
-  std::vector<gert::Tensor> inputs;
-  inputs.emplace_back(std::move(tensor0));
-  inputs.emplace_back(std::move(tensor1));
+  std::vector<gert::Tensor *> inputs;
+  inputs.emplace_back(&tensor0);
+  inputs.emplace_back(&tensor1);
   char_t reason[1024];
   bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, true);
   // 传入非法参数，校验返回值失败
-  inputs[0].MutableOriginShape().SetDim(1, 81);
+  inputs[0]->MutableOriginShape().SetDim(1, 81);
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);

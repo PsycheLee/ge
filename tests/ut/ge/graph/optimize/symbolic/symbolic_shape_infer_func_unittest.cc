@@ -2771,7 +2771,6 @@ static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &b
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
-  dlog_setlevel(0,3,0);
   auto func = GetInferFunc("StridedSliceD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
@@ -3086,7 +3085,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   ASSERT_EQ(out_shape->GetDim(0), c3);
   ASSERT_EQ(out_shape->GetDim(1), c0);
   ASSERT_EQ(out_shape->GetDim(2), c3);
-  dlog_setlevel(0, 0, 0);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
@@ -3139,7 +3137,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_1) {
-  dlog_setlevel(0, 0, 0);
   auto func = GetInferFunc("AddN");
   ASSERT_TRUE(func.first != nullptr);
 
@@ -3162,7 +3159,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_1) {
   ASSERT_EQ(output_shape->GetDim(1), Symbol(2));
   ASSERT_EQ(output_shape->GetDim(2), Symbol(3));
   ASSERT_EQ(output_shape->GetDim(3), Symbol(4));
-  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {

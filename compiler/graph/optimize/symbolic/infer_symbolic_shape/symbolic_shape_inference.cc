@@ -422,7 +422,7 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
   return SUCCESS;
 }
 
-Status SymbolicShapeInference::UseStaticShapeIfWeCan(NodePtr &node, OpDescPtr &op_desc) const {
+Status SymbolicShapeInference::UseStaticShapeIfWeCan(OpDescPtr &op_desc) const {
   GELOGW("We did not find infer symbol shape for op[%s].", op_desc->GetName().c_str());
   for (const auto &output_desc : op_desc->GetAllOutputsDescPtr()) {
     GE_ASSERT_NOTNULL(output_desc);
@@ -436,7 +436,7 @@ Status SymbolicShapeInference::UseStaticShapeIfWeCan(NodePtr &node, OpDescPtr &o
       attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims().push_back(ge::Symbol(dim));
     }
   }
-  GELOGD("%s", DebugInOutSymbolInfo(node->GetOpDesc(), "After_Infer_Symbol").c_str());
+  GE_ASSERT_SUCCESS(PrintSymbolShapeInfo(op_desc, "After_Infer_Symbol"));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -471,7 +471,7 @@ Status SymbolicShapeInference::DoInferAndUpdate(const NodePtr &node, const OpDes
     return UNSUPPORTED;
   }
   GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_symbol_shape_ctx));
-  GELOGD("%s", DebugInOutSymbolInfo(node->GetOpDesc(), "After_Infer_Symbol").c_str());
+  GE_ASSERT_SUCCESS(PrintSymbolShapeInfo(op_desc, "After_Infer_Symbol"));
   return ge::GRAPH_SUCCESS;
 }
 
@@ -524,14 +524,14 @@ Status SymbolicShapeInference::DoComputeAndUpdate(const NodePtr &node, const OpD
     return ge::UNSUPPORTED;
   }
   GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_symbol_shape_ctx));
-  GELOGD("%s", DebugInOutSymbolInfo(node->GetOpDesc(), "After_Infer_Symbol").c_str());
+  GE_ASSERT_SUCCESS(PrintSymbolShapeInfo(op_desc, "After_Infer_Symbol"));
   return ge::GRAPH_SUCCESS;
 }
 
 Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  GELOGD("%s", DebugInOutSymbolInfo(node->GetOpDesc(), "Before_Infer_Symbol").c_str());
+  GE_ASSERT_SUCCESS(PrintSymbolShapeInfo(op_desc, "Before_Infer_Symbol"));
   GE_ASSERT_NOTNULL(op_desc);
   if (OpTypeUtils::IsDataNode(op_desc->GetType())) {
     return SUCCESS;
@@ -557,10 +557,44 @@ Status SymbolicShapeInference::InferOneNode(NodePtr &node) const {
   GE_ASSERT_NOTNULL(space_registry);
   const auto functions = space_registry->GetOpImpl(op_desc->GetType());
   if (functions == nullptr || functions->infer_symbol_shape == nullptr) {
-    return UseStaticShapeIfWeCan(node, op_desc);
+    return UseStaticShapeIfWeCan(op_desc);
   }
 
   return DoInferAndUpdate(node, op_desc, functions);
+}
+
+graphStatus SymbolicShapeInference::PrintSymbolShapeInfo(const OpDescPtr &op_desc,
+    const std::string &stage) const {
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+    return GRAPH_SUCCESS;
+  }
+  if (stage.compare("After_Infer_Symbol") == 0) {
+    GE_ASSERT_SUCCESS(CheckOutputSymbolDimNumValid(op_desc));
+  }
+  GELOGD("%s", DebugInOutSymbolInfo(op_desc, stage).c_str());
+  return GRAPH_SUCCESS;
+}
+
+graphStatus SymbolicShapeInference::CheckOutputSymbolDimNumValid(const OpDescPtr &op_desc) const {
+  const auto &output_descs = op_desc->GetAllOutputsDescPtr();
+  for (size_t i = 0UL; i < output_descs.size(); i++) {
+    const auto &output_desc = output_descs.at(i);
+    GE_ASSERT_NOTNULL(output_desc);
+    auto symbol_attr = output_desc->GetAttrsGroup<SymbolicDescAttr>();
+    if (symbol_attr == nullptr) {
+      continue;
+    }
+    auto symbol_shapes = symbol_attr->symbolic_tensor.GetOriginSymbolShape().GetDims();
+    if (output_desc->GetShape().IsUnknownDimNum()) {
+      continue;
+    }
+    auto shapes = output_desc->GetShape().GetDims();
+    if (symbol_shapes.size() != shapes.size()) {
+      GELOGW("Symbol_DimNum_Check: [Node:%s(%s), output: %zu] Symbol shape dim num:%zu is not equal to shape dim num: %zu.",
+          op_desc->GetName().c_str(), op_desc->GetType().c_str(), i, symbol_shapes.size(), shapes.size());
+    }
+  }
+  return GRAPH_SUCCESS;
 }
 
 // todo: 暂时无需考虑某个节点更新后影响其他pass场景，后续迁移到NodePass时需要考虑

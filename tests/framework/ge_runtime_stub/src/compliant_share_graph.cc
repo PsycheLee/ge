@@ -108,23 +108,28 @@ ComputeGraphPtr BuildSoftmaxAddGraph(const vector<int64_t> &shape1, const vector
  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
 ComputeGraphPtr BuildAddReluReluGraph(const vector<int64_t> &shape1, const vector<int64_t> &shape2) {
- auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
 
- const auto data0 = EsCreateGraphInput(graph.get(), 0);
- EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
- const auto data1 = EsCreateGraphInput(graph.get(), 1);
- EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
- const auto add = EsAdd(data0, data1);
- const auto relu0 = EsRelu(add);
- const auto abs0 = EsAbs(relu0);
- const auto relu1 = EsRelu(add);
- const auto abs1 = EsAbs(relu1);
- EsSetGraphOutput(abs0, 0);
- EsSetGraphOutput(abs1, 1);
+  const auto data0 = EsCreateGraphInput(graph.get(), 0);
+  EsSetShape(data0, shape1.data(), static_cast<int64_t>(shape1.size()));
+  const auto data1 = EsCreateGraphInput(graph.get(), 1);
+  EsSetShape(data1, shape2.data(), static_cast<int64_t>(shape2.size()));
+  const auto add = EsAdd(data0, data1);
+  EsSetShape(add, shape1.data(), static_cast<int64_t>(shape1.size()));
+  const auto relu0 = EsRelu(add);
+  EsSetShape(relu0, shape1.data(), static_cast<int64_t>(shape1.size()));
+  const auto abs0 = EsAbs(relu0);
+  EsSetShape(abs0, shape1.data(), static_cast<int64_t>(shape1.size()));
+  const auto relu1 = EsRelu(add);
+  EsSetShape(relu1, shape1.data(), static_cast<int64_t>(shape1.size()));
+  const auto abs1 = EsAbs(relu1);
+  EsSetShape(abs1, shape1.data(), static_cast<int64_t>(shape1.size()));
+  EsSetGraphOutput(abs0, 0);
+  EsSetGraphOutput(abs1, 1);
 
- const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
- GE_ASSERT_NOTNULL(ge_graph);
- return GraphUtilsEx::GetComputeGraph(*ge_graph);
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  GE_ASSERT_NOTNULL(ge_graph);
+  return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
 
 ComputeGraphPtr BuildAbsAddReluReluGraph(const vector<int64_t> &shape) {
