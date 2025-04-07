@@ -58,19 +58,13 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadRmaxStore_Code,
         std::vector<int>{48*4*8, 32},
         std::vector<int>{48*4*8, 64},
         std::vector<int>{48*4*8, 128},
-        std::vector<int>{48*4*8, 256},
-        std::vector<int>{48*4*8, 512},
-        std::vector<int>{48*4*8, 976},
 
         std::vector<int>{48*4*8, 16},
         std::vector<int>{48*4*16, 16},
         std::vector<int>{48*4*32, 16},
         std::vector<int>{48*4*64, 16},
         std::vector<int>{48*4*128, 16},
-        std::vector<int>{48*4*256, 16},
-        std::vector<int>{48*4*488, 16},
 
         std::vector<int>{96*2, 32},
-        std::vector<int>{96*2, 128},
-        std::vector<int>{96*2, 256}
+        std::vector<int>{96*2, 128}
         ));

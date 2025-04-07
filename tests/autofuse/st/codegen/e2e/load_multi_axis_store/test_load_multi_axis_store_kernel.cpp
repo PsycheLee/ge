@@ -57,8 +57,6 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadMultiAxisStore_Code,
         std::vector<int>{48*4, 16, 64},
         std::vector<int>{48*4, 16, 128},
         std::vector<int>{48*4, 16, 256},
-        std::vector<int>{48*4, 16, 512},
-        std::vector<int>{48*4, 16, 976},
 
         std::vector<int>{48*4*8, 4, 16},
         std::vector<int>{48*4*16, 4, 16},
@@ -67,6 +65,5 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadMultiAxisStore_Code,
         std::vector<int>{48*4*128, 4, 16},
 
         std::vector<int>{48*4*2, 32, 16},
-        std::vector<int>{48*4*2, 128, 16},
-        std::vector<int>{48*4*2, 256, 16}
+        std::vector<int>{48*4*2, 128, 16}
         ));

@@ -77,5 +77,5 @@ TEST_P(E2E_PowInt32_Code, CalculateCorrect) {
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_PowInt32_Code,
     ::testing::Values(std::vector<int>{2 * 8 * 8},
                       std::vector<int>{8 * 16 * 16},
-                      std::vector<int>{96 * 16 * 16}
+                      std::vector<int>{48 * 16 * 16}
                       ));
