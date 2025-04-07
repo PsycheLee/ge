@@ -9,7 +9,7 @@ namespace codegen {
 
 class TilingData {
  public:
-  explicit TilingData(const std::string &kernel_name, const std::string &class_name = "TilingData");
+  explicit TilingData(const std::string &kernel, const std::string &name_class = "TilingData");
   std::string Generate(const std::vector<ascir::ScheduleResult> &schedule_results);
 
  protected:

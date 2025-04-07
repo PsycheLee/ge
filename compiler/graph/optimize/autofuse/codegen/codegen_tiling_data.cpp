@@ -5,8 +5,8 @@
 
 using namespace ascgen_utils;
 
-codegen::TilingData::TilingData(const std::string &kernel_name, const std::string &class_name)
-    : kernel_name(kernel_name), class_name(class_name) {}
+codegen::TilingData::TilingData(const std::string &kernel, const std::string &name_class)
+    : class_name(name_class), kernel_name(kernel){}
 
 std::string codegen::TilingData::macros_and_includes = {
     "#include <stdint.h>\n"

@@ -17,7 +17,7 @@ class Type : public Code {
  public:
   const std::string name;
 
-  explicit Type(const std::string& name);
+  explicit Type(const std::string& type_name);
   std::string Str() const override;
 };
 
@@ -34,7 +34,7 @@ public:
   const Type type;
   const std::string name;
 
-  Variable(const Type &type, const std::string &name);
+  Variable(const Type &var_type, const std::string &var_name);
   std::string Str() const override;
   std::string AsArg() const;
   std::string Define(std::string &&init = "", bool define_const = false) const;
@@ -46,15 +46,15 @@ public:
 };
 
 struct Int : public Variable {
-  explicit inline Int(const std::string &name) : Variable(kIntT, name) {}
+  explicit inline Int(const std::string &int_name) : Variable(kIntT, int_name) {}
 };
 
 struct GM_ADDR : public Variable {
-  explicit inline GM_ADDR(std::string name) : Variable{kGmAddrT, name} {};
+  explicit inline GM_ADDR(std::string gm_addr_name) : Variable{kGmAddrT, gm_addr_name} {};
 };
 
 struct Uint32 : public Variable {
-  explicit inline Uint32(const std::string &name) : Variable(kUint32T, name) {}
+  explicit inline Uint32(const std::string &uint32_name) : Variable(kUint32T, uint32_name) {}
 };
 
 class Axis : public ascir::Axis, public Variable {
@@ -111,19 +111,19 @@ class Tensor : public Variable {
   ascir::MergeScopeId merge_scope;
   bool is_constant{false};
 
-  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& name = "");
-  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& name = "");
-  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const float value, const std::string& name = "");
+  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name = "");
+  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& tensor_name = "");
+  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const float value, const std::string& tensor_name = "");
 
   // For GlobalTensor
   Status SetGlobalBuffer(GM_ADDR global, const std::string& offset, std::string &result) const;
 
   inline ascir::SizeExpr GetTensorSize() const {
-    ascir::SizeExpr size = ge::Symbol(1);
+    ascir::SizeExpr size_expr = ge::Symbol(1);
     for (size_t i = 0; i < axis_size.size(); i++) {
-      size = ge::sym::Mul(size, axis_size[i]);
+      size_expr = ge::sym::Mul(size_expr, axis_size[i]);
     }
-    return size;
+    return size_expr;
   }
   Status Init() {
     for (auto vec_axis : this->vectorized_axis) {
@@ -151,7 +151,7 @@ class MergeScope {
   Uint32 depth;
   Uint32 buf_num;
 
-  MergeScope(ascir::MergeScopeId id, ascir::Position position);
+  MergeScope(ascir::MergeScopeId merge_scope_id, ascir::Position pos);
 };
 
 class TQue : public Variable {
@@ -167,8 +167,8 @@ class TQue : public Variable {
 
   Variable buf;
 
-  TQue(ascir::QueId id, ascir::Position position, std::string &position_name);
-  TQue(ascir::QueId id,
+  TQue(ascir::QueId que_id, ascir::Position pos, std::string &position_name);
+  TQue(ascir::QueId que_id,
        ascir::Position src_position,
        const std::string &src_position_name,
        const std::string &dst_position_name);
@@ -189,7 +189,7 @@ class TBuf : public Variable {
 
   Variable buf;
 
-  TBuf(ascir::BufId id, const ascir::Position position, std::string &position_name);
+  TBuf(ascir::BufId buf_id, const ascir::Position pos, std::string &position_name);
   std::string AllocBuf() const;
 };
 
@@ -199,7 +199,7 @@ class Tiler : public Code {
   Variable gm_tiling;
 
   Int block_dim;
-  std::map<ascir::AxisId, codegen::Axis> axis;
+  std::map<ascir::AxisId, codegen::Axis> axis_map;
   std::vector<std::pair<ge::Expression, ge::Expression>> sizes;
   mutable std::vector<std::pair<ge::Expression, ge::Expression>> actual_sizes;
 
@@ -215,7 +215,7 @@ class Tiler : public Code {
   std::string Str() const override;
   std::string Size(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
   std::string ActualSize(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
-  std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis,
+  std::string Offset(const std::vector<ascir::AxisId> &current_axis, const std::vector<ascir::AxisId> &axis_id,
                      const std::vector<ascir::SizeExpr> &strides) const;
   Status BlkNum(ge::DataType dtype, const ascir::SizeExpr& size, std::string &result) const;
   Status BlkNumDiff(ge::DataType dtype, const ascir::SizeExpr& size_a, const ascir::SizeExpr& size_b, std::string &result) const;
@@ -254,11 +254,11 @@ class TPipe : public Variable {
   map<ascir::BufId, TBuf> bufs;
   std::set<ascir::QueId> load_store_qids;
 
-  TPipe(const std::string &name, const Tiler &tiler);
+  TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
   Status AddTensor(const Tensor &tensor);
-  Status AddTensor(const ascir::TensorAttr &tensor_attr, const std::string& name = "");
-  Status AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& name = "");
-  Status AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& name = "");
+  Status AddTensor(const ascir::TensorAttr &tensor_attr, const std::string& tensor_name = "");
+  Status AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& tensor_name = "");
+  Status AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& tensor_name = "");
 
   const TQue &GetQue(const ascir::QueId id) const;
   const TBuf &GetBuf(const ascir::BufId id) const;
@@ -332,9 +332,9 @@ struct ApiCall {
 };
 
 struct Loop {
-  ascir::AxisId axis;
+  ascir::AxisId axis_id;
   struct Loop* parent;
-  std::vector<LoopBody> body;
+  std::vector<LoopBody> bodys;
 
   explicit Loop(const ascir::AxisId axis);
 
@@ -420,7 +420,7 @@ class Kernel {
   TPipe tpipe;
   Loop root_loop;
 
-  explicit Kernel(const std::string& name);
+  explicit Kernel(const std::string& kernel_name);
   ~Kernel();
 
   static Status ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel);
@@ -443,7 +443,7 @@ class Kernel {
 
  private:
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
-  static std::vector<std::string> GenPackingFunctions(std::stringstream &ss,
+  static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,
                                                       const std::vector<Variable> &kernel_args,
                                                       const std::vector<std::vector<std::string>> &per_group_func_call,
                                                       uint32_t &function_id);

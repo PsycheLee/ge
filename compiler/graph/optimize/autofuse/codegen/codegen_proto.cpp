@@ -8,9 +8,9 @@ using namespace ascir;
 using namespace codegen;
 using namespace ge::ops;
 
-OpParamDesc::OpParamDesc(const std::string &name, const std::string &param_type, const std::vector<ge::DataType> &type,
-                         const std::vector<ge::Format> &format)
-    : name(name), param_type(param_type), type(type), format(format) {}
+OpParamDesc::OpParamDesc(const std::string &op_param_name, const std::string &op_param_type, const std::vector<ge::DataType> &data_type,
+                         const std::vector<ge::Format> &formats)
+    : name(op_param_name), param_type(op_param_type), type(data_type), format(formats) {}
 
 OpProto OpProto::FromGraph(const ascir::HintGraph &graph) {
   OpProto proto;
