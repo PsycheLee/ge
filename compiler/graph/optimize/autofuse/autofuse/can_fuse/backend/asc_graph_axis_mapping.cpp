@@ -268,8 +268,8 @@ Status AscGraphAxisMapping::GetPreAscNode(const NodePtr &parent_node, const InDa
   GE_ASSERT_SUCCESS(GetSubgraphOutputIndex(parent_node, peer_in_anchor, anchor_index, node_index));
   auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(parent_node);
   GE_ASSERT_NOTNULL(autofuse_attr);
-  GELOGI("node: %s, output num=%zu.", parent_node->GetName().c_str(),
-         GetInterAttrs(autofuse_attr).fused_subgraph_outputs.size());
+  GELOGI("node: %s, output num=%zu, node_index=%u.", parent_node->GetName().c_str(),
+         GetInterAttrs(autofuse_attr).fused_subgraph_outputs.size(), node_index);
   const auto &subgraph_output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
   GE_ASSERT_TRUE(subgraph_output_nodes.size() > node_index);
   auto output_node = subgraph_output_nodes.at(node_index);
