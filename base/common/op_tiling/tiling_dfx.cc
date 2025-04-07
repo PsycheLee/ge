@@ -121,7 +121,9 @@ ge::Status TilingDfx::GetArgsSizeWithoutArgsFormat(size_t input_size,
                                                    size_t output_size,
                                                    std::vector<int64_t> &args_size_list,
                                                    std::vector<ArgsIndexToIoIndex> &args_index_to_io_index) {
-  (void) args_size_list.insert(args_size_list.cend(), input_size + output_size, 0);
+  size_t io_size = 0U;
+  GE_ASSERT_TRUE(!ge::AddOverflow(input_size, output_size, io_size));
+  (void) args_size_list.insert(args_size_list.cend(), io_size, 0);
 
   for (size_t index = 0U; index < input_size; index++) {
     ArgsIndexToIoIndex args_idx_to_io_idx = {ArgsRole::kInput, index, index};
