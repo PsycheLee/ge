@@ -50,7 +50,7 @@ graphStatus CalOutShape(const gert::SymbolShape &input_shape, const std::vector<
 }  // namespace
 
 static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Unsqueeze Symbolic Kernel in");
+  GELOGD("Unsqueeze Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
   GE_ASSERT(context->GetComputeNodeInputNum() == kUnsqueezeInputNum);
   GE_ASSERT(context->GetComputeNodeOutputNum() == kUnsqueezeOutputNum);
@@ -63,8 +63,9 @@ static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContex
   }
 
   auto symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
-  if (symbol_tensor->GetSymbolicValue() == nullptr || symbol_tensor->GetSymbolicValue()->empty()) {
-    GELOGW("get input symbolic value failed");
+  if (symbol_tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   auto out_symbol_tensor = context->GetOutputSymbolTensor(kOutputIndex);
@@ -75,9 +76,8 @@ static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContex
     out_symbol_tensor->SetSymbolicValue(std::move(symbolic_value_unique));
   }
   out_symbol_tensor->MutableOriginSymbolShape().MutableDims() = output_shape;
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(out_symbol_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*out_symbol_tensor->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*out_symbol_tensor).c_str());
 
   return SUCCESS;
 }

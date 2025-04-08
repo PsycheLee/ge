@@ -56,17 +56,20 @@ graphStatus CalcOutputShapeSymbol(const std::vector<int64_t> &input_dims, const 
 }  // namespace
 
 static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Unpack Symbolic Kernel in");
+  GELOGD("Unpack Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   // 获取输入的dims
-  std::vector<int64_t> input_dims = context->GetConstInputDims(kInputIndex);
-  if (input_dims.empty()) {
-    GELOGW("get const input dim failed");
+  std::vector<int64_t> input_dims;
+  if (!context->GetConstInputDims(kInputIndex, input_dims)) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get const input dim failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
+
   // 获取输入的值
   auto input_symbols = context->GetInputSymbolTensor(kInputIndex)->GetSymbolicValue();
-  if (input_symbols == nullptr || input_symbols->empty()) {
-    GELOGW("get input symbolic value failed");
+  if (input_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
@@ -78,7 +81,8 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
   GE_ASSERT_NOTNULL(axis_dim_ptr);
   axis_dim = *axis_dim_ptr;
   axis_dim = axis_dim < 0 ? axis_dim + static_cast<int64_t>(input_dims.size()) : axis_dim;
-  GE_ASSERT_TRUE((axis_dim >= 0) && (axis_dim < static_cast<int64_t>(input_dims.size())));
+  GE_ASSERT_TRUE((axis_dim >= 0) && (axis_dim < static_cast<int64_t>(input_dims.size())),
+                 "axis_dim=%lld, input_dims.size=%zu", axis_dim, input_dims.size());
   // 计算输出shape
   std::vector<Expression> output_shape_symbols;
   GE_ASSERT_SUCCESS(CalcOutputShapeSymbol(input_dims, axis_dim, output_shape_symbols));
@@ -97,10 +101,8 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
     }
 
     symbolic_tensor->MutableOriginSymbolShape().MutableDims() = output_shape_symbols;
-    GELOGD("%s[%s] kernel success, output[%zu] ori shape: %s, output value %s", context->GetNodeName(),
-           context->GetNodeType(), i,
-           SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-           SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor->GetSymbolicValue()).c_str());
+    GELOGD("%s[%s] kernel success, output[%zu] %s", context->GetNodeName(), context->GetNodeType(), i,
+           SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
   }
 
   return SUCCESS;

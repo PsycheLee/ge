@@ -40,7 +40,7 @@ class SymbolicShapeInference {
   Status SimplifyTensorSymbol(const GeTensorDescPtr &ge_tensor_desc) const;
   Status Simplify(const ComputeGraphPtr &graph) const;
   Status InferOneNode(NodePtr &node) const;
-  Status UpdateSymbolShapeAndDtypeToPeerInputs(const NodePtr &node, bool need_update_dtype = false) const;
+  Status UpdateSymbolShapeAndDtypeToPeerInputs(const NodePtr &node) const;
   bool IsSameSymbolicTensor(const GeTensorDescPtr &src, const GeTensorDescPtr &dst) const;
   bool NoNeedSymbolicShapeInfer(const NodePtr &node) const;
   Status UseStaticShapeIfWeCan(OpDescPtr &op_desc) const;

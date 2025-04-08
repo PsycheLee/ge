@@ -46,21 +46,23 @@ graphStatus BuildOutTensor(std::vector<Expression> &input_symbol_value, const ge
 }  // namespace
 
 static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("ExpandDims Symbolic Kernel in");
+  GELOGD("ExpandDims Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT(context->GetComputeNodeInputNum() == kExpandDimsInputNum);
   GE_ASSERT(context->GetComputeNodeOutputNum() == kExpandDimsOutputNum);
 
   auto input_symbol_value = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-  if (input_symbol_value == nullptr || input_symbol_value->empty()) {
-    GELOGW("get input symbolic value failed");
+  if (input_symbol_value == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
   // 获取并校验axis的值
   int64_t axis_value;
   auto axis_symbols = context->GetInputSymbolTensor(kAxisInputIndex)->GetSymbolicValue();
-  if (axis_symbols == nullptr || axis_symbols->empty() || !axis_symbols->begin()->GetConstValue(axis_value)) {
-    GELOGW("get Axis input symbolic value failed");
+  if (axis_symbols == nullptr || !axis_symbols->begin()->GetConstValue(axis_value)) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get Axis input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   GE_ASSERT_EQ(axis_symbols->size(), static_cast<size_t>(1));
@@ -81,9 +83,8 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
 
   auto symbolic_tensor = context->GetOutputSymbolTensor(kOutputIndex);
   auto ret = BuildOutTensor((vector<Expression> &)*input_symbol_value, *input_shape, axis_value, *symbolic_tensor);
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
   return ret;
 }
 

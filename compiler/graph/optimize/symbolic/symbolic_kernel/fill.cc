@@ -19,21 +19,30 @@ namespace {
 constexpr size_t kDimsInputIndex = 0UL;
 constexpr size_t kValueInputIndex = 1UL;
 constexpr size_t kOutputIndex = 0UL;
-constexpr size_t kMaxSupportDim = 8UL;
+constexpr size_t kMaxSupportDim = 25UL;
 }  // namespace
 
 static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Fill Symbolic Kernel in");
+  GELOGD("Fill Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
 
   // 获取dim的值
   const auto dim_input_shape = context->GetInputSymbolShape(kDimsInputIndex);
   if (dim_input_shape->GetDimNum() != 1) {
+    GELOGW("SymbolicKernel compute unsupported, reason: dim num %zu not equal to 1, node %s[%s].",
+           dim_input_shape->GetDimNum(), context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
   auto dims_symbols = context->GetInputSymbolTensor(kDimsInputIndex)->GetSymbolicValue();
+  if (dims_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
+           context->GetNodeType());
+    return UNSUPPORTED;
+  }
   if (dims_symbols->size() > kMaxSupportDim) {
+    GELOGW("SymbolicKernel compute unsupported, reason: dim size %zu over limit %zu, node %s[%s].",
+           dims_symbols->size(), kMaxSupportDim, context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
@@ -43,14 +52,22 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   int64_t element_num = 1L;
   for (const auto &dim_sym : *dims_symbols) {
     int64_t dim_value = 0L;
-    GE_ASSERT_TRUE(dim_sym.GetConstValue(dim_value));
+    if (!dim_sym.GetConstValue(dim_value)) {
+      GELOGW("SymbolicKernel compute unsupported, reason: get dim sym const value failed, node %s[%s].",
+             context->GetNodeName(), context->GetNodeType());
+      return UNSUPPORTED;
+    }
     element_num *= dim_value;
   }
   GELOGD("Node: %s value element: %lld", context->GetNodeName(), element_num);
 
   // 获取value的值
   auto value_symbols = context->GetInputSymbolTensor(kValueInputIndex)->GetSymbolicValue();
-  GE_ASSERT_NOTNULL(value_symbols);
+  if (value_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get %zu symbolic value failed, node %s[%s].", kValueInputIndex,
+           context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
   GE_ASSERT_TRUE(value_symbols->size() == 1UL,
                  "Value of input: %zu of node: %s should only have one element, but get: %zu", kValueInputIndex,
                  context->GetNodeName(), value_symbols->size());
@@ -59,9 +76,8 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   if (symbol_value_unique != nullptr) {
     symbolic_tensor->SetSymbolicValue(std::move(symbol_value_unique));
   }
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Fill, FillSymbolicKernelCompute);
