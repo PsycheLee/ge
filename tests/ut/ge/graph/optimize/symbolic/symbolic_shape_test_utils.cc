@@ -88,5 +88,6 @@ void SetUpInputsDataDependency() {
   IMPL_OP(Sigmoid).InputsDataDependency({});
   IMPL_OP(foo1).InferShape(nullptr);
   IMPL_OP(BroadcastTo).InputsDataDependency({1});
+  IMPL_OP(Repeat).InputsDataDependency({1});
 }
 }  // namespace ge

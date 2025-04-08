@@ -64,7 +64,7 @@ Status GenGuardCheckFunc(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr)
   GE_ASSERT_NOTNULL(shape_env_attr);
   for (const auto &sym_to_source : shape_env_attr->GetAllSymbolToSourceRelation()) {
     printer.AddLine((k2Space + "int64_t " + std::string(sym_to_source.first.Serialize().get()) + " = " + "tensors[" +
-                     std::to_string(sym_to_source.second.GetInputDataIdx()) + "].GetOriginShape().GetDim(" +
+                     std::to_string(sym_to_source.second.GetInputDataIdx()) + "]->GetOriginShape().GetDim(" +
                      std::to_string(sym_to_source.second.GetDimIdx()) + ");"));
   }
   GE_ASSERT_SUCCESS(GenCheckInfos(printer, shape_env_attr->GetAllSymbolCheckInfos()));
@@ -163,7 +163,7 @@ Status GuardCodegen::GuardFuncCodegenAndCompile(const ComputeGraphPtr &graph) co
   printer.AddLine("using char_t = char;");
   printer.AddLine("extern \"C\"");
   printer.DefineFuncBegin("bool", "GuardCheckFunc",
-                          "const gert::Tensor *tensors, size_t num_tensors, char_t *reason, size_t reason_size");
+                          "gert::Tensor **tensors, size_t num_tensors, char_t *reason, size_t reason_size");
   GE_ASSERT_SUCCESS(GenGuardCheckFunc(printer, shape_env_attr));
   printer.DefineFuncEnd();
   printer.AddNamespaceEnd("");

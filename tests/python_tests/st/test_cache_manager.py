@@ -31,6 +31,8 @@ class LlmCacheManagerSt(unittest.TestCase):
         config.mem_pool_cfg = "{\"memory_size\": 102428800}"
         config.sync_kv_timeout = "3000"
         engine_options = config.generate_options()
+        engine_options["llm.RdmaTrafficClass"] = '100'
+        engine_options["llm.RdmaServiceLevel"] = '100'
         self.llm_datadist = LLMDataDist(LLMRole.PROMPT, 3)
         self.llm_datadist.init(engine_options)
         self.has_exception = False

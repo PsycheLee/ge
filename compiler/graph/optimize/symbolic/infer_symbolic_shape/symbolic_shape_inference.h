@@ -35,13 +35,15 @@ class SymbolicShapeInference {
   Status Infer(const ComputeGraphPtr &graph) const;
 
  private:
+  graphStatus CheckOutputSymbolDimNumValid(const OpDescPtr &op_desc) const;
+  graphStatus PrintSymbolShapeInfo(const OpDescPtr &op_desc, const std::string &stage) const;
   Status SimplifyTensorSymbol(const GeTensorDescPtr &ge_tensor_desc) const;
   Status Simplify(const ComputeGraphPtr &graph) const;
   Status InferOneNode(NodePtr &node) const;
   Status UpdateSymbolShapeAndDtypeToPeerInputs(const NodePtr &node, bool need_update_dtype = false) const;
   bool IsSameSymbolicTensor(const GeTensorDescPtr &src, const GeTensorDescPtr &dst) const;
   bool NoNeedSymbolicShapeInfer(const NodePtr &node) const;
-  Status UseStaticShapeIfWeCan(NodePtr &node, OpDescPtr &op_desc) const;
+  Status UseStaticShapeIfWeCan(OpDescPtr &op_desc) const;
   Status DoComputeAndUpdate(const NodePtr &node, const OpDescPtr &op_desc,
                             const InferSymbolComputeKernelFunc &kernel_func) const;
   Status DoInferAndUpdate(const NodePtr &node, const OpDescPtr &op_desc,

@@ -48,7 +48,7 @@ ge::Status LLMDataDistV2::LLMDataDistInitialize(const std::map<ge::AscendString,
                          }));
     int32_t device_id = 0;
     GE_CHK_STATUS_RET(LLMUtils::ParserDeviceId(options, device_id), "Failed to get device id");
-    GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id), "CommLinkManager initialize failed.");
+    GE_CHK_STATUS_RET(comm_link_mgr_->Initialize(device_id, options), "CommLinkManager initialize failed.");
     GE_CHK_STATUS_RET(comm_entity_manager_->Initialize(!remote_cache_accessible),
                       "CommEntityManager initialize failed.");
     GE_CHK_STATUS_RET(data_cache_engine_->Initialize(options), "DataCacheEngine initialize failed.");

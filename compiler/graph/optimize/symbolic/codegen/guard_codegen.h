@@ -17,7 +17,7 @@
 namespace ge {
 // GuardCheckFunc函数原型, 返回值true表示检查通过，false表示检查失败
 using GuardCheckFunc = bool (*)(
-    const gert::Tensor *tensors,  // 输入的tensor指针
+    gert::Tensor **tensors,  // 输入的tensor指针
     size_t num_tensors,           // 输入的tensor个数
     char_t *reason,  // 如果返回值为false，会往reason中写入失败的原因，函数内部不管理reason内存
     size_t reason_size  // reason的大小，单位为字节，不会写入超过reason_size的内容
