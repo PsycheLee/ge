@@ -19,6 +19,7 @@
 #include "graph_builder/bg_memory.h"
 #include "graph_builder/bg_checker.h"
 #include "graph/debug/ge_op_types.h"
+#include "graph/utils/graph_utils_ex.h"
 #include "external/ge/ge_error_codes.h"
 #include "mmpa/mmpa_api.h" // 临时引用，待删除
 
@@ -65,13 +66,7 @@ bg::ValueHolderPtr NodeConverterUtils::CreateOutputShape(const ge::ConstGeTensor
 std::vector<bg::ValueHolderPtr> GetOrCreateInputFeeds(
     LoweringGlobalData *global_data, const ge::ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
-  int32_t data_num = 0;
-  for (const auto &node : graph->GetInputNodes()) {
-    if ((node->GetType() != ge::ANN_DATA) &&
-        (!ge::AttrUtils::HasAttr(node->GetOpDesc(), "multi_batch_shape_data"))) {
-      data_num++; 
-    }
-  }
+  int32_t data_num = static_cast<int32_t>(ge::GraphUtilsEx::GetUserInputDataNodes(graph).size());
   GE_ASSERT_NOTNULL(global_data);
   const std::string feed_tensors_key = graph->GetName() + "_input_feed_tensors";
   return global_data->GetOrCreateUniqueValueHolder(feed_tensors_key,

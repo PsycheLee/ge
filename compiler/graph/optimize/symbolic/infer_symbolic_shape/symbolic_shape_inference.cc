@@ -685,12 +685,7 @@ bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) c
 }
 
 Status SymbolicShapeInference::Symbolize(const ComputeGraphPtr &graph, const std::vector<GeTensor> &graph_inputs) {
-  std::vector<NodePtr> data_nodes;
-  for (const auto &node : graph->GetDirectNode()) {
-    if (OpTypeUtils::IsDataNode(node->GetType())) {
-      data_nodes.push_back(node);
-    }
-  }
+  std::vector<NodePtr> data_nodes = GraphUtilsEx::GetUserInputDataNodes(graph);
   GE_ASSERT_EQ(data_nodes.size(), graph_inputs.size());
   auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
