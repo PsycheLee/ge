@@ -865,12 +865,6 @@ Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
     GE_ASSERT_SUCCESS(ConvertNodeInfos(node, sched_attrs, graph), "Parse node info failed.");
   }
 
-#ifdef OPEN_SPARSE
-  // sparse场景
-  GetAxisInfoForSparse();
-  GE_ASSERT_SUCCESS(ParserSparseInfos(graph), "Parse sparse info failed.");
-#endif
-
   GE_ASSERT_SUCCESS(ParserBlockDimInfo(), "Parse block dim info failed.");
   AssembleTensorInfos();
   SetAxisPriority(graph);
@@ -883,91 +877,6 @@ Status AscendGraphParser::ConvertToTuningSpace(const ge::AscGraph &graph) {
   }
   return SUCCESS;
 }
-
-#ifdef OPEN_SPARSE
-void AscendGraphParser::FIndOrigAxisFirstVecAxis(std::vector<int64_t> &vec) {
-  // 理论上耗时可以压缩，这边先不做优化
-  std::unordered_map<int64_t, bool> axis_status;
-  for (auto &pair : orig_to_first_vec_id_) {
-    axis_status[pair.first] = true;
-  }
-  // 一个原始轴出现在第一个vectorized轴id
-  for (auto &axis_id : vec) {
-    for (auto &orig_id : orig_axes_info_[axis_id]) {
-      if (axis_status[orig_id]) {
-        if ((orig_id == orig_to_first_vec_id_[orig_id]) ||
-            (find(vec.begin(), vec.end(), orig_to_first_vec_id_[orig_id]) != vec.end())) {
-          if (ConvertAxisType(axes_info_[axis_id]->type) == AxisPosition::OUTER) {
-            orig_to_first_vec_id_[orig_id] = axes_info_[axis_id]->from[0];
-          } else {
-            orig_to_first_vec_id_[orig_id] = axis_id;
-          }
-        }
-        axis_status[orig_id] = false;
-      }
-    }
-  }
-}
-
-void AscendGraphParser::GetAxisInfoForSparse() {
-  for (auto &node_order : topo_order_node_) {
-    auto node = node_order.second;
-    if ((node->GetType() == kNodeData) || (node->GetType() == kNodeWorkspace) || (node->GetType() == kNodeTbufData)) {
-      continue;
-    }
-    for (size_t in_id = 0U; in_id < node->inputs.Size(); in_id++) {
-      auto &input_tensor = node->inputs[in_id];
-      FIndOrigAxisFirstVecAxis(input_tensor.vectorized_axis);
-    }
-    for (size_t out_id = 0U; out_id < node->outputs().size(); out_id++) {
-      auto output_tensor = node->outputs[out_id];
-      FIndOrigAxisFirstVecAxis(output_tensor.vectorized_axis);
-    }
-    break;
-  }
-}
-
-Status AscendGraphParser::ParserSparseInfos(const ge::AscGraph &graph) {
-  auto sparse_info = graph.sparse();
-  int64_t sparse_group = sparse_info.size();
-
-  if (sparse_group > 1) {
-    GELOGE(FAILED, "Only support 1 group of sparse axis!");
-    return FAILED;
-  }
-  auto sparse_val = sparse_info[0];
-  if (sparse_val.type != ge::Sparse::SPARSE_TYPE_OBLIQUE_BAND) {
-    GELOGE(FAILED, "Only support SPARSE_TYPE_OBLIQUE_BAND!");
-    return FAILED;
-  }
-
-  auto pre_axis = sparse_val.value.ob.pre;
-  auto next_axis = sparse_val.value.ob.next;
-  GE_ASSERT_SUCCESS(CheckAxisIdValid(pre_axis.id), "Invaild axis id [%ld]", pre_axis.id);
-  GE_ASSERT_SUCCESS(CheckAxisIdValid(next_axis.id), "Invaild axis id [%ld]", next_axis.id);
-  if ((axes_info_[pre_axis.id]->type != ge::Axis::kAxisTypeOriginal) &&
-      (axes_info_[next_axis.id]->type != ge::Axis::kAxisTypeOriginal)) {
-    GELOGE(FAILED, "The sparse axis is not an original axis!");
-    return FAILED;
-  }
-  sub_axes_info_[pre_axis.id]->sparse_group.sparse_type = 1;
-  sub_axes_info_[pre_axis.id]->sparse_group.group_id = 0;
-  sub_axes_info_[pre_axis.id]->sparse_group.sparse_idx = 0;
-  Expr size = pre_axis.position;
-  sub_axes_info_[pre_axis.id]->sparse_group.token = (IsValid(size)) ? Str(size) : "";
-  sub_axes_info_[next_axis.id]->sparse_group.sparse_type = 1;
-  sub_axes_info_[next_axis.id]->sparse_group.group_id = 0;
-  sub_axes_info_[next_axis.id]->sparse_group.sparse_idx = 1;
-  size = next_axis.position;
-  sub_axes_info_[next_axis.id]->sparse_group.token = (IsValid(size)) ? Str(size) : "";
-
-  for (auto &pair : orig_to_first_vec_id_) {
-    Expr repeat = sub_axes_info_[pair.second]->repeat;
-    sub_axes_info_[pair.first]->basic = (IsValid(repeat)) ? Str(repeat) : "";
-  }
-  return SUCCESS;
-}
-#endif
 
 Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   GE_ASSERT_SUCCESS(SetAscGraphPhyType(graph));

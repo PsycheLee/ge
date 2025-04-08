@@ -21,9 +21,7 @@
 #include "code_printer.h"
 #include "generator_utils/tilingdata_gen_utils.h"
 #include "tiling_data_gen/tiling_data_generator.h"
-#ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
-#endif
 
 namespace att {
 // ------------------------------以下为tilingfunc实现------------------------------
@@ -496,12 +494,10 @@ std::string ExtraInfoGenerator::WriteCoreParamData(const ModelInfo &model_info,
   return printer.GetOutputStr();
 }
 
-#ifdef API_TILING_GEN
 std::string GenApiTilingParam(const uint32_t tiling_case_id, std::set<std::string> &tiling_data_vars) {
   auto api_tiling_data = ApiTilingMgr::Instance().GetApiTilingDataType(tiling_case_id);
   return TilingDataGenUtils::WriteTilingDataElement(tiling_data_vars, api_tiling_data);
 }
-#endif
 
 Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition) {
   std::set<std::string> tiling_data_vars;
@@ -514,9 +510,7 @@ Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::stri
     type_name_to_definition["AttrParams"] +=
         WriteCoreParamData(model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_data_vars);
     if (config_.do_api_tiling) {
-#ifdef API_TILING_GEN
       type_name_to_definition["ApiParams"] += GenApiTilingParam(model_info.tiling_case_id, tiling_data_vars);
-#endif
     }
   }
   return SUCCESS;
@@ -530,9 +524,7 @@ Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::se
   WriteCoreParamData(*model_info, TilingDataGenType::MEMORY_TILING_DATA_GEN, tiling_vars);
   WriteCoreParamData(*model_info, TilingDataGenType::ATTR_TILING_DATA_GEN, tiling_vars);
   if (config_.do_api_tiling) {
-#ifdef API_TILING_GEN
-    GenApiTilingParam(model_info.tiling_case_id, tiling_vars);
-#endif
+    GenApiTilingParam(model_info->tiling_case_id, tiling_vars);
   }
   return SUCCESS;
 }

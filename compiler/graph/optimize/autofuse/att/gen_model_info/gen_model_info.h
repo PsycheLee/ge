@@ -21,10 +21,9 @@
 #include <vector>
 #include <map>
 
-
-#include "base_types.h"
 #include "error_code.h"
-#include "model_info.h"
+#include "base/base_types.h"
+#include "base/model_info.h"
 #include "parser/tuning_space.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
 

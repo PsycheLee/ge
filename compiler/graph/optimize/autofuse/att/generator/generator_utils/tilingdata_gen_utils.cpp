@@ -26,7 +26,6 @@ void TilingDataGenUtils::AddStructElementDefinition(ge::CodePrinter &printer, co
   printer.AddLine(("    TILING_DATA_FIELD_DEF_STRUCT(" + type_name + ", ") + var_name + ")");
 }
 
-#ifdef API_TILING_GEN
 std::string TilingDataGenUtils::WriteTilingDataElement(std::set<std::string> &tiling_data_vars,
   const std::map<std::string, std::pair<std::string, std::string>> &var_names)
 {
@@ -40,7 +39,6 @@ std::string TilingDataGenUtils::WriteTilingDataElement(std::set<std::string> &ti
   }
   return printer.GetOutputStr();
 }
-#endif
 
 std::string TilingDataGenUtils::StructElementDefine(const std::string &type_name, const std::string &details) {
   std::string struct_define("BEGIN_TILING_DATA_DEF(" + type_name + ")\n");

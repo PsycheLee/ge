@@ -59,10 +59,8 @@ class TilingDataGenUtils {
     const std::string &type_name, const std::string &var_name);
   static void AddStructElementDefinition(ge::CodePrinter &printer, const std::string &type_name,
     const std::string &var_name);
-#ifdef API_TILING_GEN
   static std::string WriteTilingDataElement(std::set<std::string> &tiling_data_vars,
     const std::map<std::string, std::pair<std::string, std::string>> &var_names);
-#endif
   static std::string StructElementDefine(const std::string &type_name, const std::string &details);
 };
 }

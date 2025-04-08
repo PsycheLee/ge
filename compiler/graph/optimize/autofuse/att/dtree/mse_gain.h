@@ -16,7 +16,7 @@
 
 #ifndef DTREE_MSE_GAIN_H_
 #define DTREE_MSE_GAIN_H_
-#include "base_types.h"
+#include "base/base_types.h"
 #include "common/checker.h"
 #include "error_code.h"
 

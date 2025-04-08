@@ -17,7 +17,7 @@
 #ifndef ATT_TILING_CODE_GENERATOR_H_
 #define ATT_TILING_CODE_GENERATOR_H_
 
-#include "model_info.h"
+#include "base/model_info.h"
 #include "tiling_code_gen_impl.h"
 #include "generator_config.h"
 #include "decision_tree/decision_tree_gen.h"

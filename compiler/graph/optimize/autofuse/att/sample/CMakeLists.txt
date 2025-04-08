@@ -15,7 +15,8 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O0 -g -fsanitize=address -fsanitize=lea
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -fsanitize=address -fsanitize=leak -fsanitize-recover=address")
 include(CMakePrintHelpers)
 set(SAMPLE_PROJECT_PATH ${CMAKE_CURRENT_SOURCE_DIR})
-set(METADEF_DIR ${ATT_PROJECT_PATH}/../base/metadef)
+set(TOP_DIR ${ATT_PROJECT_PATH}/../)
+set(METADEF_DIR ${TOP_DIR}/base/metadef)
 message(STATUS "Using environment variable ATT_PROJECT_PATH: ${ATT_PROJECT_PATH}")
 message(STATUS "Using environment variable METADEF_DIR: ${METADEF_DIR}")
 
@@ -121,7 +122,7 @@ target_include_directories(ascir_custom_ops PRIVATE
         )
 
 set(custom_ops_header_dir ${CMAKE_BINARY_DIR})
-set(ops_header_dir ${ATT_PROJECT_PATH}/build/ascir_builtin_ops)
+set(ops_header_dir ${TOP_DIR}/build/att/ascir_builtin_ops)
 include(${METADEF_DIR}/graph/ascend_ir/generator/external_generator.cmake)
 ascir_generate(ascir_custom_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_custom_ops.h)
 
@@ -134,15 +135,15 @@ add_executable(code_gen
         ${USER_SOURCES}
         ${SAMPLE_PROJECT_CODE_GEN_SOURCES}
         )
-
 target_include_directories(code_gen PRIVATE
         ${SAMPLE_PROJECT_PATH}
         ${SAMPLE_PROJECT_PATH}/user_inc
         ${SAMPLE_PROJECT_PATH}/depends/fake
         ${SAMPLE_PROJECT_PATH}/depends/common
-        ${SAMPLE_PROJECT_PATH}/build/ascir_builtin_ops
-        ${ATT_PROJECT_PATH}/
-        ${ATT_PROJECT_PATH}/base/
+        ${TOP_DIR}/
+        ${TOP_DIR}/base
+        ${TOP_DIR}/build/proto/metadef_protos
+        ${TOP_DIR}/build/att/ascir_builtin_ops
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
@@ -151,13 +152,12 @@ target_include_directories(code_gen PRIVATE
         ${METADEF_DIR}/graph/
         ${METADEF_DIR}/graph/debug
         ${METADEF_DIR}/graph/ascend_ir
+        ${ATT_PROJECT_PATH}
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
-        ${ATT_PROJECT_PATH}/build/ascir_builtin_ops
-        ${ATT_PROJECT_PATH}/build/proto/metadef_protos
-        ${ATT_PROJECT_PATH}/ascir
         ${ASCEND_INSTALL_PATH}/include
         ${ASCEND_3RD_LIB_PATH}/json/include
         )
+
 target_compile_options(code_gen PRIVATE ${COMMON_COMPILE_OPTIONS})
 target_link_options(code_gen PRIVATE ${COMMON_LINK_OPTIONS})
 target_link_libraries(code_gen PRIVATE
@@ -171,14 +171,14 @@ target_link_libraries(code_gen PRIVATE
         aihac_symbolizer
         error_manager
         ascir_custom_ops_headers
-        att # depend on att source
         ascend_protobuf
         )
+target_link_libraries(code_gen PRIVATE ${TOP_DIR}/build/att/libatt.so)
 
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
         ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
         ${SAMPLE_PROJECT_PATH}/depends/fake/*.cpp
-        ${ATT_PROJECT_PATH}/test/st/testcase/check_input/stub_node.cpp
+        ${TOP_DIR}/tests/st/att/testcase/check_input/stub_node.cpp
         )
 
 add_executable(gen_struct
@@ -208,7 +208,7 @@ target_include_directories(data_gen PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
-        ${ATT_PROJECT_PATH}/test/st/testcase
+        ${TOP_DIR}/tests/st/att/testcase
         )
 # tiling context depend on platform, need to mock platform and c_sec
 target_link_libraries(data_gen PRIVATE

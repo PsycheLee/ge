@@ -98,13 +98,6 @@ private:
   // 更新tensor信息到tuning space
   void AssembleTensorInfos();
 
-  // sparse场景
-  void GetAxisInfoForSparse();
-
-  void FIndOrigAxisFirstVecAxis(std::vector<int64_t> &vec);
-
-  Status ParserSparseInfos(const ge::AscGraph &graph);
-
   // 解析ascir graph可选属性信息
   void ParserOptionalInfos(const ge::AscGraph &graph);
 

@@ -1,0 +1,96 @@
+set (CMAKE_CXX_FLAGS "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack")
+
+set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../)
+set(ATT_DIR ${TOP_DIR}/att)
+
+add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
+add_compile_definitions(UT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
+
+file(GLOB SOURCES
+    testcase/dtree/*.cpp
+    testcase/test_expr/*.cpp
+    testcase/solver_pass_gen/axes_reorder_gen/*.cpp
+    testcase/solver_pass_gen/general_solver_gen/*.cpp
+    testcase/solver_pass_gen/l2_solver_gen/*.cpp
+    testcase/solver_pass_gen/l0_solver_gen/*.cpp
+    testcase/solver_pass/l0_solver/*.cpp
+    testcase/solver_pass/l2_solver/*.cpp
+    testcase/solver_pass/general_solver/*.cpp
+    testcase/solver_pass_manager/*.cpp
+    testcase/util/*.cpp
+    testcase/att_generator_unittest.cpp
+    testcase/gen_model_info/api_perf_register/*.cpp
+    testcase/gen_model_info/expr_gen/*.cpp
+    testcase/gen_model_info/parser/*.cpp
+    testcase/gen_model_info/pass/*.cpp
+    testcase/gen_model_info/*.cpp
+    testcase/ascir/*.cpp
+    testcase/check_input/*.cpp
+    testcase/matmul/*.cpp
+    #testcase/decision_tree/*.cpp
+    )
+
+add_executable(att_ut
+        ${SOURCES}
+        )
+
+target_link_directories(att_ut PRIVATE ${ASCEND_INSTALL_LIB_PATH})
+
+target_include_directories(att_ut PRIVATE
+        testcase
+        testcase/gen_model_info
+        ${TOP_DIR}/common
+        ${TOP_DIR}/base
+        ${TOP_DIR}/base/metadef
+        ${TOP_DIR}/base/metadef/inc
+        ${TOP_DIR}/base/metadef/inc/graph
+        ${TOP_DIR}/base/metadef/inc/external
+        ${TOP_DIR}/base/metadef/inc/graph/ascend_ir
+        ${TOP_DIR}/base/metadef/inc/graph/utils
+        ${ATT_DIR}/util
+        ${ATT_DIR}/dtree
+        ${ATT_DIR}/common_utils
+        ${ATT_DIR}/generator
+        ${ATT_DIR}/generator/decision_tree
+        ${ATT_DIR}/generator/preprocess
+        ${ATT_DIR}/generator/solver_pass_gen
+        ${ATT_DIR}/generator/decision_tree
+        ${ATT_DIR}/gen_model_info
+        ${ASCEND_INSTALL_PATH}/include
+        ${CMAKE_BINARY_DIR}/proto/metadef_protos
+        )
+
+target_compile_options(att_ut PRIVATE
+        -g --coverage -fprofile-arcs -ftest-coverage
+        -fPIC
+        -fno-common
+        -Wextra
+        -Wfloat-equal
+        -fpermissive
+        )
+
+target_link_options(att_ut PRIVATE
+        -rdynamic
+        -Wl,-Bsymbolic
+        -Wl,--exclude-libs,All
+        )
+
+target_link_libraries(att_ut PRIVATE
+        GTest::gtest GTest::gmock GTest::gtest_main -lgcov
+        att
+        aihac_ir
+        aihac_symbolizer
+        aihac_ir_register
+        ascir_custom_ops_headers
+        symengine
+        Boost::boost
+        register
+        graph_base graph error_manager
+        exe_graph
+        lowering
+        rt2_registry_static
+        c_sec
+        json
+        ascend_protobuf
+        )

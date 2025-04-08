@@ -20,7 +20,7 @@
 #include <vector>
 #include <string>
 #include <map>
-#include "base_types.h"
+#include "base/base_types.h"
 #include "gen_model_info.h"
 #include "error_code.h"
 #include "parser/tuning_space.h"
@@ -62,12 +62,6 @@ private:
   
   // 获取output数量
   void GetOutputSize(uint32_t &output_size);
-
-#ifdef OPEN_SPARSE
-  // sparse场景
-  void GetSparseArgs(std::vector<SparseArg> &sparse_args,
-                     std::vector<std::string> &sparse_args_name);
-#endif
 
   TuningSpacePtr tuning_space_;
 };

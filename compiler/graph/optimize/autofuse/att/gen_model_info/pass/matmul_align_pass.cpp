@@ -29,7 +29,6 @@ struct MatmulConfigItem {
 
 using MatmulConfig = std::map<std::string, MatmulConfigItem>;
 
-#ifdef OPEN_ATT_CONFIG
 void ToJson(nlohmann::json &j, const MatmulConfigItem &p) {
   j = nlohmann::json{
     {"0", p.align_false},
@@ -42,14 +41,11 @@ bool GetMatmulAlignConfig(const TuningSpacePtr &tuning_space, std::map<std::stri
     if ((node.node_type != kLoadToL1) && node.trans_config.empty()) {
       continue;
     }
-    if (node.outputs.empty()) {
-      ATTLOGE(FAILED, "Node [%s] is LoadL1 but has no output.", node.name.c_str());
-      return false;
-    }
+    GE_ASSERT_TRUE(!node.outputs.empty(), "Node [%s] is LoadL1 but has no output.", node.name.c_str());
     MatmulConfigItem config;
     const auto &dims = node.outputs[0]->dim_info;
     if (dims.empty()) {
-      ATTLOGW("Node [%s] has no dims.", node.name.c_str());
+      GELOGW("Node [%s] has no dims.", node.name.c_str());
       nlohmann::json j;
       ToJson(j, config);
       matmul_config.emplace(node.trans_config, j.dump());
@@ -72,5 +68,4 @@ bool GetMatmulAlignConfig(const TuningSpacePtr &tuning_space, std::map<std::stri
 
 static std::string matmul_align_pass = "matmul_align_pass";
 REGISTER_GTC_PASS(matmul_align_pass, GetMatmulAlignConfig)
-#endif
 }  // namespace att

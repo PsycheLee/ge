@@ -174,22 +174,6 @@ void GenerateTilingExpr::GetOutputSize(uint32_t &output_size) {
   output_size = tmp_output_size;
 }
 
-#ifdef OPEN_SPARSE
-void GenerateTilingExpr::GetSparseArgs(std::vector<SparseArg> &sparse_args,
-                                       std::vector<std::string> &sparse_args_name) {
-  for (const auto &axis : tuning_space_->sub_axes) {
-    if (axis->axis_type == AxisPosition::ORIGIN) {
-      SparseArg sparse_arg;
-      sparse_arg.name = (IsValid(axis->repeat)) ? Str(axis->repeat) : "";
-      sparse_arg.sparse_group = axis->sparse_group;
-      sparse_arg.basic = axis->basic;
-      sparse_args_name.emplace_back(sparse_arg.name);
-      sparse_args.emplace_back(sparse_arg);
-    }
-  }
-}
-#endif
-
 Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exprs) {
   for (const auto &node : tuning_space_->node_infos) {
     for (const auto &input : node.inputs) {
@@ -225,10 +209,6 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(GetWorkSpaceSize(model_info.workspace_size, model_info.hardware_cons),
                      "Get workspace size failed.");
   GELOGD("Get workspace size success.");
-
-#ifdef OPEN_SPARSE
-  GetSparseArgs(model_info.sparse_args, model_info.sparse_args_name);
-#endif
 
   GE_ASSERT_SUCCESS(GetSubAxisArgs(model_info.arg_list), "Get args list failed.");
   GELOGD("Get args list success.");

@@ -18,7 +18,7 @@
 #define EXPR_GEN_SET_OPERATION_H_
 
 #include <vector>
-#include "base_types.h"
+#include "base/base_types.h"
 
 namespace att {
 // 表示取值范围的集合

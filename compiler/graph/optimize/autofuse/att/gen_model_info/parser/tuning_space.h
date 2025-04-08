@@ -23,8 +23,8 @@
 #include <iostream>
 #include <sstream>
 #include "graph/node.h"
-#include "base_types.h"
-#include "model_info.h"
+#include "base/base_types.h"
+#include "base/model_info.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir.h"
 #include "ascend_ir/ascend_ir_core/ascend_ir_def.h"
 
@@ -75,19 +75,6 @@ const std::unordered_map<PipeType, std::string> PipeType2Str = {
   {PipeType::PIPE_NONE, "INVALID"},
 };
 
-struct SparseInfo {
-  int64_t sparse_type = -1;
-  int64_t group_id = -1;
-  int64_t sparse_idx = 0;
-  std::string token;
-};
-
-struct SparseArg {
-  std::string name;
-  SparseInfo sparse_group;
-  std::string basic;
-};
-
 struct SubAxis;
 using SubAxisPtr = std::unique_ptr<SubAxis>;
 
@@ -134,8 +121,6 @@ struct SubAxis {
   std::vector<SubAxis *> orig_axis;
   std::vector<SubAxis *> parent_axis;
 
-  // sparse信息
-  SparseInfo sparse_group; // 记录axis是否属于属于哪几个sparsegroup
   std::string basic;
   std::map<uint32_t, std::vector<int64_t>> axis_continuous_map; // key:对应输入的索引，value：dim索引范围
 };

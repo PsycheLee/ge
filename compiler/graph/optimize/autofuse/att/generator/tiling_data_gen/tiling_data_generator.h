@@ -19,9 +19,9 @@
 
 #include <unordered_map>
 #include <vector>
-#include "model_info.h"
+#include "base/model_info.h"
 #include "error_code.h"
-#include "base_types.h"
+#include "base/base_types.h"
 #include "extra_info_gen/extra_info_config.h"
 
 namespace att {

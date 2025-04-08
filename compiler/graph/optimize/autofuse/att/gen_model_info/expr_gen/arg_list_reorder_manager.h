@@ -21,7 +21,7 @@
 #include "parser/tuning_space.h"
 
 
-#include "model_info.h"
+#include "base/model_info.h"
 #include "axes_priority_reg/axes_priority_reg.h"
 
 namespace att {

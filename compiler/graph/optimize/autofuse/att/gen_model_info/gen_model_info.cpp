@@ -51,7 +51,6 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
   // step2: get basic expr constraint
   att::GenerateTilingExpr tiling_expr(tuning_space);
   GE_ASSERT_SUCCESS(tiling_expr.Generate(model_info), "Get basic expr constraint failed.");
-#ifdef OPEN_ATT_CONFIG
   // step3: call passes to get configs
   ATTConfig att_config;
   std::vector<PassFunc> pass_funcs;
@@ -72,7 +71,6 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
     }
   }
   GELOGD("Exe passes success.");
-#endif
   return SUCCESS;
 }
 
@@ -166,27 +164,12 @@ void to_json(nlohmann::json &j, const std::shared_ptr<AttAxis> &arg) {
   };
 }
 
-#ifdef OPEN_SPARSE
-void to_json(nlohmann::json &j, const SparseArg &arg) {
-  j = nlohmann::json{
-      {"name", arg.name},
-      {"sparse_type", arg.sparse_group.sparse_type},
-      {"group_id", arg.sparse_group.group_id},
-      {"sparse_idx", arg.sparse_group.sparse_idx},
-      {"token", arg.sparse_group.token},
-      {"basic", arg.basic},
-  };
-}
-#endif
-
-#ifdef OPEN_ATT_CONFIG
 void to_json(nlohmann::json &j, const ATTConfig &info) {
   j = nlohmann::json{
       {"config_inputs", info.config_names},
       {"align_config", info.config_value},
   };
 }
-#endif
 
 void to_json(nlohmann::json &j, const HardwareDef &type) {
   j = nlohmann::json{
@@ -214,10 +197,6 @@ void to_json(nlohmann::json &j, const ModelInfo &info) {
       {"leq_exprs", info.leq_exprs},
       {"objects", info.objects},
       {"arg_list", info.arg_list},
-#ifdef OPEN_SPARSE
-      {"sparse_args", info.sparse_args},
-      {"sparse_args_name", info.sparse_args_name},
-#endif
   };
 }
 

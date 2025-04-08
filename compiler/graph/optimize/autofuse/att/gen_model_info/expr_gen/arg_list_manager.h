@@ -20,8 +20,8 @@
 #include <unordered_map>
 #include <vector>
 #include "parser/tuning_space.h"
-#include "base_types.h"
 #include "error_code.h"
+#include "base/base_types.h"
 
 namespace att {
 constexpr char kArgsNameTmpBuffer[] = "tmpBuffer";

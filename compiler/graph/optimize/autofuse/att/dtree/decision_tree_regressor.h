@@ -17,7 +17,7 @@
 #ifndef DTREE_DECISION_TREE_REGRESSOR_H_
 #define DTREE_DECISION_TREE_REGRESSOR_H_
 #include "common/checker.h"
-#include "base_types.h"
+#include "base/base_types.h"
 #include "error_code.h"
 #include "mat_data.h"
 #include "best_numeric_split.h"

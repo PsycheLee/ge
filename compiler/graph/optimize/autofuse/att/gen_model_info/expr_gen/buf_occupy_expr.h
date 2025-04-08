@@ -19,7 +19,7 @@
 
 #include <unordered_map>
 #include "parser/tuning_space.h"
-#include "base_types.h"
+#include "base/base_types.h"
 #include "error_code.h"
 
 namespace att {

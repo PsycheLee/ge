@@ -22,11 +22,12 @@
 #include <memory>
 #include "code_printer.h"
 #include "error_code.h"
-#include "model_info.h"
+#include "base/model_info.h"
 #include "generator_config.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 #include "extra_info_gen/extra_info_generator.h"
 #include "util/duration.h"
+#include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
 
 namespace att {
 class TilingCodeGenImpl {

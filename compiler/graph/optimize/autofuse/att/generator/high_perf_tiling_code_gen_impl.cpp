@@ -20,9 +20,7 @@
 #include "solver_pass_manager.h"
 #include "common/checker.h"
 #include "autofuse_config/auto_fuse_config.h"
-#ifdef API_TILING_GEN
 #include "gen_model_info/api_tiling_gen/gen_api_tiling.h"
-#endif
 
 namespace att {
 namespace {

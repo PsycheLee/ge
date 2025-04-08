@@ -1152,13 +1152,11 @@ Status TilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
 
 Status TilingCodeGenImpl::GenExtraTilingFuncInvoke(const ModelInfo &model_info) {
   tiling_func_.AddLine("    ComputeOptionParam(tiling_data);");
-#ifdef API_TILING_GEN
   if (config_.with_tiling_ctx) {
     for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
       tiling_func_.AddLine("\t" + api_func.first + ";");
     }
   }
-#endif
   tiling_func_.AddLine(tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN));
   return SUCCESS;
 }
@@ -1228,13 +1226,11 @@ Status TilingCodeGenImpl::GenEvalFunc(const ModelInfo &model_info) {
 }
 
 Status TilingCodeGenImpl::GenExtraTilingFuncImpl(const ModelInfo &model_info) {
-#ifdef API_TILING_GEN
   if (config_.with_tiling_ctx) {
     for (auto api_func : ApiTilingMgr::Instance().GetApiTilingFunc(model_info.tiling_case_id)) {
       tiling_func_.AddLine(api_func.second);
     }
   }
-#endif
   for (auto &axes_tiling_data_impl :
         tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN)) {
     tiling_func_.AddLine(axes_tiling_data_impl);
