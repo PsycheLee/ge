@@ -188,7 +188,7 @@ Status HeterogeneousModelIoHelper::EnqueueFlowMsg(const FlowMsgBasePtr &flow_msg
   auto mbuf = flow_msg->MbufCopyRef();
   GE_DISMISSABLE_GUARD(mbuf, ([mbuf]() { GE_CHK_RT(rtMbufFree(mbuf)); }));
   GE_CHK_STATUS_RET(exchange_service_->EnqueueMbuf(queue_attr.device_id, queue_attr.queue_id,
-                                                   flow_msg->MbufCopyRef(), control_info.timeout),
+                                                   mbuf, control_info.timeout),
                     "Failed to enqueue mbuf flow msg, device_id = %u, queue_id = %u",
                     queue_attr.device_id, queue_attr.queue_id);
   GELOGD("Enqueue flow msg successfully, queue attr=[%s], msg_type = %d",
