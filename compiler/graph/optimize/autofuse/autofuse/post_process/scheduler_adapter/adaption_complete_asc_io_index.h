@@ -105,7 +105,12 @@ inline Status UpdateFusedAscBackendOutputIndex(const ComputeGraphPtr &fused_comp
     GE_ASSERT_NOTNULL(asc_node);
     auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
     GE_ASSERT_NOTNULL(autofuse_attr);
-    auto &outputs = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+    auto outputs = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+
+    // Eliminate Duplicates
+    RemoveDuplicates(outputs);
+    GELOGD("out anchor owner node: %s(%s), outputs size after eliminate duplicates is %zu", asc_node->GetNamePtr(),
+           asc_node->GetType().c_str(), outputs.size());
     auto idx = out_anchor->GetIdx();
     GE_ASSERT_TRUE((idx >= 0) && (static_cast<size_t>(idx) < outputs.size()),
                    "netoutput_peer_out_anchor idx=%d is over fused_subgraph_outputs size %zu", idx, outputs.size());
