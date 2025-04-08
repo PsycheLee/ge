@@ -52,6 +52,7 @@ class NodeConverterUtils {
   static std::vector<bg::ValueHolderPtr> CreateOutputShapes(
       const std::vector<ge::ConstGeTensorDescPtr> &output_tensor_descs);
   static bg::ValueHolderPtr CreateOutputShape(const ge::ConstGeTensorDescPtr &tensor_desc);
+  static bg::ValueHolderPtr CreateOutputShape(const ge::ConstGeTensorDescPtr &tensor_desc, StorageShape &shape);
   static Shape GetShapeFromGeShape(const ge::GeShape &ge_shape);
 };
 constexpr const ge::char_t *kFftsFreeVecHolder = "_ffts_free_vec_holder";

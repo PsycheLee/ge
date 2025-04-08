@@ -185,7 +185,7 @@ LowerResult LoweringConstPlaceHolderNode(const ge::NodePtr &node, const LowerInp
                                   gert::TensorPlacement::kOnDeviceHbm, op_desc->GetStreamId());
   auto const_place_holder_outputs = FrameSelector::OnInitRoot([&tensorData, &op_desc,
                                                                &out_shape]() -> std::vector<ValueHolderPtr> {
-      const auto shape_holder = ValueHolder::CreateConst(&out_shape, sizeof(out_shape));
+      const auto shape_holder = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), out_shape);
       auto const_place_holder = DevMemValueHolder::CreateConst(&tensorData,
                                                                sizeof(tensorData), op_desc->GetStreamId());
       return {shape_holder, const_place_holder};
@@ -358,15 +358,8 @@ DevMemValueHolderPtr CreateShapeDataAddr(const ge::NodePtr &node, const LowerInp
 }
 
 ValueHolderPtr CreateShapeDataShape(const ge::NodePtr &node) {
-  auto node_shape = node->GetOpDescBarePtr()->GetOutputDesc(0UL).GetShape();
-  gert::Shape shape;
-  for (size_t i = 0UL; i < node_shape.GetDimNum(); i++) {
-    shape.AppendDim(node_shape.GetDim(i));
-  }
-  gert::StorageShape storage_shape;
-  storage_shape.MutableOriginShape() = shape;
-  storage_shape.MutableStorageShape() = shape;
-  return ValueHolder::CreateConst(&storage_shape, sizeof(storage_shape));
+    const auto &output_desc = node->GetOpDescBarePtr()->GetOutputDescPtr(0UL);
+    return NodeConverterUtils::CreateOutputShape(output_desc);
 }
 
 LowerResult LoweringMultiBatchShapeDataNode(const ge::NodePtr &node, const LowerInput &lower_input) {

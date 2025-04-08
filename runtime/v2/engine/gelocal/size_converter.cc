@@ -11,6 +11,7 @@
 #include "graph/node.h"
 #include "graph_builder/converter_checker.h"
 #include "graph/utils/type_utils.h"
+#include "engine/node_converter_utils.h"
 
 namespace gert {
 namespace {
@@ -33,7 +34,7 @@ LowerResult LoweringSizeNode(const ge::NodePtr &node, const LowerInput &input) {
   LOWER_REQUIRE_GRAPH_SUCCESS(CheckDataType(op_desc));
 
   StorageShape ss{{}, {}};
-  auto output_shape = bg::ValueHolder::CreateConst(&ss, sizeof(ss));
+  auto output_shape = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), ss);
   auto output_data = bg::DevMemValueHolder::CreateSingleDataOutput(
       "GetShapeSizeKernel", {input.input_shapes[0]}, op_desc->GetStreamId());
   LOWER_REQUIRE_VALID_HOLDER(output_data, "compute size kernel fail.");

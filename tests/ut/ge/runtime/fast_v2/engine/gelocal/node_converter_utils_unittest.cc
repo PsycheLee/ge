@@ -27,10 +27,14 @@ namespace gert {
 class NodeConverterUtilsUT : public bg::BgTest {};
 
 TEST_F(NodeConverterUtilsUT, CreateOutputShapes) {
+  bg::ValueHolder::PushGraphFrame();
   auto op_desc = std::shared_ptr<ge::OpDesc>(new OpDesc("Fake", "Fake"));
   (void)op_desc->AddOutputDesc("fake_output", ge::GeTensorDesc());
   auto output_shape_holders = NodeConverterUtils::CreateOutputShapes(op_desc);
   ASSERT_EQ(output_shape_holders.size(), 1);
+  ASSERT_EQ(output_shape_holders[0]->GetType(), ValueHolder::ValueHolderType::kConst);
+  bg::ValueHolderPtr tensor_value_holder = NodeConverterUtils::CreateOutputShape(nullptr);
+  ASSERT_EQ(tensor_value_holder->GetType(), ValueHolder::ValueHolderType::kConst);
 }
 
 TEST_F(NodeConverterUtilsUT, GetShapeFromGeShape) {

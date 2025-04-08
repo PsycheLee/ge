@@ -16,6 +16,7 @@
 #include "graph_builder/converter_checker.h"
 #include "exe_graph/runtime/continuous_vector.h"
 #include "framework/common/types.h"
+#include "engine/node_converter_utils.h"
 
 namespace gert {
 namespace {
@@ -26,8 +27,11 @@ constexpr int64_t kNpuFloatDebugStatusShape = 8;
 LowerResult LoweringNpuGetFloatStatus(const ge::NodePtr &node, const LowerInput lower_input) {
   GELOGI("Start lowering %s(%s)", node->GetName().c_str(), node->GetType().c_str());
   StorageShape shape({kNpuFloatStatusShape}, {kNpuFloatStatusShape});
-  bg::ValueHolderPtr output_shape = bg::ValueHolder::CreateConst(&shape, sizeof(shape));
-  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape);
+  const auto op_desc = node->GetOpDescBarePtr();
+  LOWER_REQUIRE_NOTNULL(op_desc);
+  bg::ValueHolderPtr output_shape_tensor = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), shape);
+
+  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape_tensor);
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {output_size}, *(lower_input.global_data));
   // host_args_holder
   std::vector<bg::ValueHolderPtr> get_float_status_args(output_addrs.cbegin(), output_addrs.cend());
@@ -41,27 +45,31 @@ LowerResult LoweringNpuGetFloatStatus(const ge::NodePtr &node, const LowerInput 
   std::vector<bg::ValueHolderPtr> inputs{arg_dev, host_args_holder, lower_input.global_data->GetStream()};
   auto launch_holder = bg::ValueHolder::CreateSingleDataOutput("NpuGetFloatStatus", inputs);
 
-  return {HyperStatus::Success(), {launch_holder}, {output_shape}, output_addrs};
+  return {HyperStatus::Success(), {launch_holder}, {output_shape_tensor}, output_addrs};
 }
 
 LowerResult LoweringNpuClearFloatStatus(const ge::NodePtr &node, const LowerInput lower_input) {
   GELOGI("Start lowering %s(%s)", node->GetName().c_str(), node->GetType().c_str());
   StorageShape shape({kNpuFloatDebugStatusShape}, {kNpuFloatDebugStatusShape});
-  bg::ValueHolderPtr output_shape = bg::ValueHolder::CreateConst(&shape, sizeof(shape));
-  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape);
+  const auto op_desc = node->GetOpDescBarePtr();
+  LOWER_REQUIRE_NOTNULL(op_desc);
+  bg::ValueHolderPtr output_shape_tensor = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), shape);
+  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape_tensor);
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {output_size}, *(lower_input.global_data));
 
   std::vector<bg::ValueHolderPtr> inputs{lower_input.global_data->GetStream()};
   auto launch_holder = bg::ValueHolder::CreateSingleDataOutput("NpuClearFloatStatus", inputs);
 
-  return {HyperStatus::Success(), {launch_holder}, {output_shape}, output_addrs};
+  return {HyperStatus::Success(), {launch_holder}, {output_shape_tensor}, output_addrs};
 }
 
 LowerResult LoweringNpuGetFloatDebugStatus(const ge::NodePtr &node, const LowerInput lower_input) {
   GELOGI("Start lowering %s(%s)", node->GetName().c_str(), node->GetType().c_str());
   StorageShape shape({kNpuFloatDebugStatusShape}, {kNpuFloatDebugStatusShape});
-  bg::ValueHolderPtr output_shape = bg::ValueHolder::CreateConst(&shape, sizeof(shape));
-  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape);
+  const auto op_desc = node->GetOpDescBarePtr();
+  LOWER_REQUIRE_NOTNULL(op_desc);
+  bg::ValueHolderPtr output_shape_tensor = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), shape);
+  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape_tensor);
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {output_size}, *(lower_input.global_data));
   // host_args_holder
   // use NpuGetFloatStatusArgs
@@ -76,20 +84,22 @@ LowerResult LoweringNpuGetFloatDebugStatus(const ge::NodePtr &node, const LowerI
   std::vector<bg::ValueHolderPtr> inputs{arg_dev, host_args_holder, lower_input.global_data->GetStream()};
   auto launch_holder = bg::ValueHolder::CreateSingleDataOutput("NpuGetFloatDebugStatus", inputs);
 
-  return {HyperStatus::Success(), {launch_holder}, {output_shape}, output_addrs};
+  return {HyperStatus::Success(), {launch_holder}, {output_shape_tensor}, output_addrs};
 }
 
 LowerResult LoweringNpuClearFloatDebugStatus(const ge::NodePtr &node, const LowerInput lower_input) {
   GELOGI("Start lowering %s(%s)", node->GetName().c_str(), node->GetType().c_str());
   StorageShape shape({kNpuFloatDebugStatusShape}, {kNpuFloatDebugStatusShape});
-  bg::ValueHolderPtr output_shape = bg::ValueHolder::CreateConst(&shape, sizeof(shape));
-  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape);
+  const auto op_desc = node->GetOpDescBarePtr();
+  LOWER_REQUIRE_NOTNULL(op_desc);
+  bg::ValueHolderPtr output_shape_tensor = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), shape);
+  auto output_size = bg::CalcOutTensorSize(node, 0UL, output_shape_tensor);
   auto output_addrs = bg::AllocOutputMemory(kOnDeviceHbm, node, {output_size}, *(lower_input.global_data));
 
   std::vector<bg::ValueHolderPtr> inputs{lower_input.global_data->GetStream()};
   auto launch_holder = bg::ValueHolder::CreateSingleDataOutput("NpuClearFloatDebugStatus", inputs);
 
-  return {HyperStatus::Success(), {launch_holder}, {output_shape}, output_addrs};
+  return {HyperStatus::Success(), {launch_holder}, {output_shape_tensor}, output_addrs};
 }
 
 LowerResult LoweringNpuClearFloatStatusV2(const ge::NodePtr &node, const LowerInput lower_input) {
