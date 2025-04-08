@@ -103,89 +103,25 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
-  constexpr uint32_t half_one_blk_size = 16;
-  LocalTensor<half> half_tmp_buf = tmp_buf.ReinterpretCast<half>();
-  const uint32_t one_loop_num = tmp_buf.GetSize();
+  LocalTensor<half> dup_tmp = tmp_buf.template ReinterpretCast<half>();
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
-    uint32_t inner_size = src_k * (src_z == 0 ? 1 : src_z);
-    uint32_t src_size = src_m * inner_size;
-    const uint32_t align_src_size = KernelUtils::SizeAlign(src_size, half_one_blk_size);
-    auto src_tmp_buf = half_tmp_buf;
-    const uint32_t outer_batch = (one_loop_num - align_src_size) / (2 * inner_size * sizeof(half));
-    uint32_t dst_loop_cnt = dst_m / outer_batch;
-    AscendC::SetMaskCount();
-    AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(src_size);
-    AscendC::Cast<half, uint8_t, false>(src_tmp_buf, src, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
-      1, {1, 1, DEFAULT_REPEAT_STRIDE, HALF_DEFAULT_REPEAT_STRIDE});
-    AscendC::SetMaskNorm();
-    AscendC::ResetMask();
-    const uint32_t offset = outer_batch * inner_size;
-    const uint32_t align_dst_size = KernelUtils::SizeAlign(offset, half_one_blk_size);
-    auto dst_tmp_buffer = half_tmp_buf[align_src_size];
-    auto inter_buf = dst_tmp_buffer[align_dst_size].template ReinterpretCast<uint8_t>();
-    uint32_t dst_offset = 0;
-    for (uint32_t idx = 0; idx < dst_loop_cnt; idx++) {
-      Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, outer_batch, src_k, dst_z, inter_buf);
-      AscendC::PipeBarrier<PIPE_V>();
-      AscendC::SetMaskCount();
-      AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(offset);
-      AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
-        1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
-      AscendC::SetMaskNorm();
-      AscendC::ResetMask();
-      dst_offset += offset;
-    }
-    const uint32_t tail_outer_cnt = dst_m - dst_loop_cnt * outer_batch;
-    if (tail_outer_cnt > 0) {
-      Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, tail_outer_cnt, src_k, dst_z, inter_buf);
-      AscendC::PipeBarrier<PIPE_V>();
-      AscendC::SetMaskCount();
-      AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(tail_outer_cnt * inner_size);
-      AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
-        1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
-      AscendC::SetMaskNorm();
-      AscendC::ResetMask();
+    uint32_t inner_offset = src_z == 0 ? 1 : src_z;
+    uint32_t dst_inner_offset = dst_k * inner_offset;
+    AscendC::Cast(dup_tmp, src, AscendC::RoundMode::CAST_NONE, dst_inner_offset);
+    AscendC::PipeBarrier<PIPE_V>();
+    for (int i = 0; i < dst_m; i++) {
+      AscendC::Cast(dst[i * dst_inner_offset], dup_tmp, AscendC::RoundMode::CAST_NONE, dst_inner_offset);
     }
   } else if (src_k == 1 && src_m == dst_m) {
-    if (src_z == 0) { 
-      auto src_tmp_buf = half_tmp_buf;
-      const uint32_t factor = src_m * (src_z == 0 ? 1 : src_z);
-      uint32_t src_size = src_k * factor;
-      const uint32_t align_src_size = KernelUtils::SizeAlign(src_size, half_one_blk_size);
-      const uint32_t inner_batch = (one_loop_num - align_src_size) / (2 * factor * sizeof(half));
-      uint32_t dst_loop_cnt = dst_k / inner_batch;
-      AscendC::SetMaskCount();
-      AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(src_size);
-      AscendC::Cast<half, uint8_t, false>(src_tmp_buf, src, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
-        1, {1, 1, DEFAULT_REPEAT_STRIDE, HALF_DEFAULT_REPEAT_STRIDE});
-      AscendC::SetMaskNorm();
-      AscendC::ResetMask();
-      const uint32_t offset = inner_batch * factor;
-      const uint32_t align_dst_size = KernelUtils::SizeAlign(offset, half_one_blk_size);
-      auto dst_tmp_buffer = half_tmp_buf[align_src_size];
-      auto inter_buf = dst_tmp_buffer[align_dst_size].template ReinterpretCast<uint8_t>();
-      uint32_t dst_offset = 0;
-      for (uint32_t idx = 0; idx < dst_loop_cnt; idx++) {
-        Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, dst_m, inner_batch, dst_z, inter_buf);
+    if (src_z == 0) {
+      AscendC::Cast(dup_tmp, src, AscendC::RoundMode::CAST_NONE, src_m);
+      AscendC::PipeBarrier<PIPE_V>();
+      auto offset = KernelUtils::BlkAlign<half>(src_m);
+      for (int i = 0; i < src_m; i++) {
+        AscendC::Duplicate(dup_tmp[offset], dup_tmp.GetValue(i), dst_k);
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::SetMaskCount();
-        AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(offset);
-        AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
-          1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
-        AscendC::SetMaskNorm();
-        AscendC::ResetMask();
-        dst_offset += offset;
-      }
-      const uint32_t tail_inner_cnt = dst_k - dst_loop_cnt * inner_batch;
-      if (tail_inner_cnt > 0) {
-        Broadcast(dst_tmp_buffer, src_tmp_buf, src_m, src_k, src_z, dst_m, tail_inner_cnt, dst_z, inter_buf);
+        AscendC::Cast(dst[i * dst_k], dup_tmp[offset], AscendC::RoundMode::CAST_NONE, dst_k);
         AscendC::PipeBarrier<PIPE_V>();
-        AscendC::SetMaskCount();
-        AscendC::SetVectorMask<uint8_t, MaskMode::COUNTER>(tail_inner_cnt * factor);
-        AscendC::Cast<uint8_t, half, false>(dst[dst_offset], dst_tmp_buffer, RoundMode::CAST_NONE, MASK_PLACEHOLDER,
-          1, {1, 1, HALF_DEFAULT_REPEAT_STRIDE, DEFAULT_REPEAT_STRIDE});
-        AscendC::SetMaskNorm();
-        AscendC::ResetMask();
       }
     } else {
       const uint8_t scalar = 0.0;
