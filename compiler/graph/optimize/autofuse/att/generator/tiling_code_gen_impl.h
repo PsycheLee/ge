@@ -77,6 +77,10 @@ class TilingCodeGenImpl {
   virtual Status GenSolverTiling(const ModelInfo &model_info) = 0;
   // 调用求解器的函数
   virtual Status GenDoTiling(const ModelInfo &model_info) = 0;
+  // 更新最优模板
+  virtual Status GenUpdateBetterTiling();
+  // 根据目标表达式和ub占用率选择更好的模板
+  virtual Status GenSelectBetterTilingBasedOnObjAndUbRatio();
   // 寻找最优模板
   virtual Status GenFindPerfBetterTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑

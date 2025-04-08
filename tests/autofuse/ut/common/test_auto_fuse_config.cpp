@@ -57,6 +57,22 @@ TEST_F(AutoFuseConfigTest, SetMaxIterNumInvalidDefault) {
   unsetenv(kExperimentalAutofusionAttMaxIterNum);
 }
 
+TEST_F(AutoFuseConfigTest, SetUbRatioValid) {
+  setenv(kExperimentalAutofusionAttUbRatio, "90", 1);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  constexpr int64_t kExpectUbRatio = 90;
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_ratio, kExpectUbRatio);
+  unsetenv(kExperimentalAutofusionAttUbRatio);
+}
+
+TEST_F(AutoFuseConfigTest, SetUbRatioInvalidDefault) {
+  setenv(kExperimentalAutofusionAttUbRatio, "120", 1);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  // default is 80
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_ratio, 80);
+  unsetenv(kExperimentalAutofusionAttUbRatio);
+}
+
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelValid) {
   setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "1", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);

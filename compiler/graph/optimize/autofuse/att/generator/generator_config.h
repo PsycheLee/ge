@@ -46,6 +46,7 @@ struct TilingCodeGenConfig {
     bool training_phase{false};
     bool debug_mode{false};
     bool high_precision{false};
+    double ub_ratio{0.8};
     TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};
     std::string Debug() const {
       std::stringstream ss;

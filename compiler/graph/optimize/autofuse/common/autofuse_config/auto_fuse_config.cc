@@ -32,7 +32,8 @@ Status AttStrategyConfig::Init(const std::string &path) {
   auto ini_configs = init_config_parser.Parse();
   AutoFuseEnvConfigParser env_config_parser({kExperimentalAutofusionAttTilingAlgorithm,
                                              kExperimentalAutofusionAttMaxIterNum,
-                                             kExperimentalAutofusionAttSolutionAccuracyLevel});
+                                             kExperimentalAutofusionAttSolutionAccuracyLevel,
+                                             kExperimentalAutofusionAttUbRatio});
   auto env_configs = env_config_parser.Parse();
   if (ini_configs.empty() && env_configs.empty()) {
     GELOGI("No configs found, use default configs");
@@ -49,8 +50,10 @@ Status AttStrategyConfig::Init(const std::string &path) {
       std::string("HighPerf"),
       std::vector<std::string>({std::string("AxesReorder"), std::string("HighPerf"), std::string("Golden")}));
   constexpr int64_t kMaxIterNum = 2000;
+  constexpr int64_t kMaxUbRatio = 100;
   AutoFuseConfigValue<int64_t> max_iter_num_config_val(100L, std::vector<int64_t>({1, kMaxIterNum}));
   AutoFuseConfigValue<int64_t> solution_accuracy_level_config_val(0L, std::vector<int64_t>({0, 1}));
+  AutoFuseConfigValue<int64_t> ub_ratio_config_val(80L, std::vector<int64_t>({0, kMaxUbRatio}));
   // 解析具体的配置
   GE_ASSERT_SUCCESS(tiling_algorithm_config_val.SetVal(merged_configs[kExperimentalAutofusionAttTilingAlgorithm]));
   GE_ASSERT_SUCCESS(solution_accuracy_level_config_val.SetVal(std::strtol(
@@ -58,12 +61,15 @@ Status AttStrategyConfig::Init(const std::string &path) {
   auto val = std::strtol(
 merged_configs[std::string(kExperimentalAutofusionAttMaxIterNum)].c_str(), nullptr, kBaseOfIntegerValue);
   GE_ASSERT_SUCCESS(max_iter_num_config_val.SetVal(val));
+  val = std::strtol(merged_configs[std::string(kExperimentalAutofusionAttUbRatio)].c_str(), nullptr, kBaseOfIntegerValue);
+  GE_ASSERT_SUCCESS(ub_ratio_config_val.SetVal(val));
   tiling_algorithm = tiling_algorithm_config_val.GetVal();
   max_iter_num = max_iter_num_config_val.GetVal();
   solution_accuracy_level = solution_accuracy_level_config_val.GetVal();
-  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
+  ub_ratio = ub_ratio_config_val.GetVal();
+  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d], [%s=%d]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
          kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level, kExperimentalAutofusionAttMaxIterNum,
-         max_iter_num);
+         max_iter_num, kExperimentalAutofusionAttUbRatio, ub_ratio);
   return SUCCESS;
 }
 }  // namespace ge

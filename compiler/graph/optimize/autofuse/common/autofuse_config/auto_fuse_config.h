@@ -23,6 +23,7 @@ constexpr char_t kExperimentalAutofusionAttTilingAlgorithm[] = "experimental_aut
 constexpr char_t kExperimentalAutofusionAttMaxIterNum[] = "experimental_autofusion_att_max_iter_num";
 constexpr char_t kExperimentalAutofusionAttSolutionAccuracyLevel[] =
     "experimental_autofusion_att_solution_accuracy_level";
+constexpr char_t kExperimentalAutofusionAttUbRatio[] = "experimental_autofusion_att_ub_ratio";
 template <typename T>
 class AutoFuseConfigValue {
  public:
@@ -95,6 +96,7 @@ class AttStrategyConfig : AutoFuseConfigBase {
   std::string tiling_algorithm{};  // ATT tiling选择算法(范围：AxesReorder|HighPerf|Golden)
   int64_t max_iter_num{100};       // tiling求解最大迭代次数(过低可能会导致求不出解，过高可能求解时间过长，范围：1-2000)
   int64_t solution_accuracy_level{0};  // 求解的精度，级别越高表示求解精度越高(Kernel性能越好)，当前范围仅有0-1
+  int64_t ub_ratio{80};  // ub占用率，百分比，当前范围0-100
 };
 
 class AutoFuseConfig {

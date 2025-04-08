@@ -27,6 +27,7 @@
 namespace att {
 namespace {
 constexpr ge::char_t kDefaultConfigFilePath[] = "./att_config.ini";
+constexpr uint32_t kPercentageDivisor = 100;
 TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
   static const std::map<std::string, TilingImplType> kAttTilingAlgorithmMap = {
       {"Golden", TilingImplType::GOLDEN},
@@ -58,6 +59,7 @@ void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
   if (res == ge::SUCCESS) {
     generator_config.type = GetTilingAlgorithm(ge::AutoFuseConfig::GetAttStrategyConfig().tiling_algorithm);
     generator_config.high_precision = (ge::AutoFuseConfig::GetAttStrategyConfig().solution_accuracy_level == 1L);
+    generator_config.ub_ratio = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().ub_ratio) / kPercentageDivisor);
   }
 }
 

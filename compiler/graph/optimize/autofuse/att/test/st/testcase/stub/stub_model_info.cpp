@@ -157,6 +157,7 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   Expr l1_occupy = (expr_k * expr_stepm * CreateExpr(4)) + (expr_k * expr_stepn * CreateExpr(4));
   Expr l2_occupy = (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
   Expr core_num = (expr_tilem / expr_stepm) * (expr_tilen / expr_stepn);
+  Expr ub_occupy =  CreateExpr(0);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
@@ -164,6 +165,7 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
   model_info.hardware_cons[HardwareDef::CORENUM] = core_num;
+  model_info.hardware_cons[HardwareDef::UB] = ub_occupy;
   
   Expr mac = (expr_basem * expr_basen * expr_k) / (CreateExpr(16) * CreateExpr(256));
   Expr mte = (((expr_stepm * expr_k) / CreateExpr(32)) + ((expr_stepn * expr_k) / CreateExpr(32)));
@@ -344,12 +346,14 @@ ModelInfo GetMatmulL2TileInfo() {
   Expr l0c_occupy = expr_basem * expr_basen * CreateExpr(4);
   Expr l1_occupy = (expr_stepka * expr_basem * CreateExpr(4)) + (expr_stepkb * expr_basen * CreateExpr(4));
   Expr l2_occupy = (expr_tilen * expr_tilem * CreateExpr(2)) + ((expr_tilen + expr_tilem) * expr_k * CreateExpr(2));
+  Expr ub_occupy =  CreateExpr(0);
   std::map<HardwareDef, Expr> hardware_cons;
   model_info.hardware_cons[HardwareDef::L0A] = l0a_occupy;
   model_info.hardware_cons[HardwareDef::L0B] = l0b_occupy;
   model_info.hardware_cons[HardwareDef::L0C] = l0c_occupy;
   model_info.hardware_cons[HardwareDef::L1] = l1_occupy;
   model_info.hardware_cons[HardwareDef::L2] = l2_occupy;
+  model_info.hardware_cons[HardwareDef::UB] = ub_occupy;
   
   Expr tile_cnt = ((expr_n / expr_tilen) * (expr_m / expr_tilem));
   Expr base_cnt = ge::sym::Max(ge::sym::kSymbolOne, (((expr_tilem * expr_tilen) / (expr_basem * expr_basen)) / CreateExpr("block_dim")));
