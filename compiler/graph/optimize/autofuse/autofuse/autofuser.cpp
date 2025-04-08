@@ -38,7 +38,7 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   }
   ge::PatternFusion patter_fusion;
   GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
-  GE_DUMP(graph, "Autufuser_AfterPatternFusion");
+  GE_DUMP(graph, "Autofuser_AfterPatternFusion");
 
   ge::AscIrLowerer lowerer;
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
