@@ -821,7 +821,7 @@ Status ExecutorContext::ModelHandle::DoLoadModelWithEvent(const std::shared_ptr<
   return SUCCESS;
 }
 
-Status ExecutorContext::ModelHandle::CheckAicpuAlignTask(InputAlignAttrs &input_align_attrs) {
+Status ExecutorContext::ModelHandle::CheckAicpuAlignTask(const InputAlignAttrs &input_align_attrs) {
   // input_align_attrs.cache_num will be set 0 until aicpusd support gather dequeue task
   if (input_align_attrs.align_max_cache_num == 0U) {
     GELOGD("No need to check gather dequeue task result cache number is 0.");

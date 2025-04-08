@@ -93,7 +93,7 @@ class ExecutorContext {
     virtual std::unique_ptr<PsModelExecutor> CreatePsModelExecutor(int32_t ps_id);
 
    private:
-    Status CheckAicpuAlignTask(InputAlignAttrs &input_align_attrs);
+    static Status CheckAicpuAlignTask(const InputAlignAttrs &input_align_attrs);
     IncrementalModelParser model_parser_;
     uint32_t inner_model_id_ = UINT32_MAX;
     std::unique_ptr<DynamicModelExecutor> dynamic_model_executor_;
