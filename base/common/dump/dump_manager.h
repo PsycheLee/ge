@@ -14,7 +14,6 @@
 
 #include "common/dump/dump_properties.h"
 #include "framework/common/ge_types.h"
-#include "runtime/rt.h"
 
 namespace ge {
 class DumpManager {
@@ -46,8 +45,6 @@ class DumpManager {
   bool IsDumpExceptionOpen() const {
     return l1_exception_dump_flag_;
   }
-
-  static void ExceptionCallback(rtExceptionInfo *const exception_data);
 
  private:
   bool CheckHasNpuCollectPath() const;

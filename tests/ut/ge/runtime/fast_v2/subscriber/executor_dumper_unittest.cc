@@ -686,15 +686,6 @@ TEST_F(ExecutorDumperUT, ExceptionDump_HOSTADDR_CUST_AICPU) {
   ge::diagnoseSwitch::DisableDumper();
 }
 
-TEST_F(ExecutorDumperUT, ExceptionDump_CreatDirectory_JustCallBackExceptionInfo) {
-  GlobalDumper::GetInstance()->MutableExceptionDumper()->op_desc_info_.clear();
-  rtExceptionInfo exception_info = {0, 0, 3, 4, 5};
-  setenv("NPU_COLLECT_PATH_EXE", "dump", true);
-  GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  unsetenv("NPU_COLLECT_PATH_EXE");
-}
-
 TEST_F(ExecutorDumperUT, InitDumper_Ok_WithControlOp) {
   auto compute_graph = ShareGraph::IfGraph2();
   ASSERT_NE(compute_graph, nullptr);
