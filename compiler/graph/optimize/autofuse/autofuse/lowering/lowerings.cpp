@@ -1677,4 +1677,24 @@ REGISTER_LOWERING(Log1p) {
   loop::Store(node->GetOutDataAnchor(0), loop::Ln(x1p));
   return GRAPH_SUCCESS;
 }
+
+REGISTER_LOWERING(Pack) {
+  const auto &op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  int64_t axis = 0;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "axis", axis), "Failed to get attr axis");
+  GE_WARN_ASSERT(axis != -1L, "pack axis = -1 is not supported yet");
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(node->GetInDataAnchor(0), dims) == GRAPH_SUCCESS);
+  const auto dim_num = static_cast<int64_t>(dims.size());
+  GE_WARN_ASSERT(axis < dim_num, "%s pack on the last dim is not supported yet, input_shape = %s, axis = %ld",
+                 node->GetNamePtr(), op_desc->GetInputDesc(0U).GetShape().ToString().c_str(), axis);
+  std::vector<InDataAnchorPtr> inputs;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    inputs.emplace_back(in_anchor);
+  }
+  loop::StorePack(node->GetOutDataAnchor(0), inputs, axis);
+  return GRAPH_SUCCESS;
+}
 }  // namespace ge
