@@ -8,32 +8,35 @@
 /** SizeExpr */
 namespace pyascir {
 PyNumberMethods SizeExpr::NumberMethods;
-PyMemberDef SizeExpr::Members[] = {
+PyMemberDef SizeExpr::members[] = {
     {"expression", T_OBJECT, offsetof(SizeExpr::Object, expression), 0, "Pointer of ge::Expression"}, {NULL}};
 
-PyTypeObject SizeExpr::Type = {
+PyTypeObject SizeExpr::type = {
     PyVarObject_HEAD_INIT(NULL, 0)
 };
 
-void SizeExpr::_dealloc(PyObject *self) {
-  auto self_ = (Object *)self;
+void SizeExpr::Dealloc(PyObject *self) {
+  auto self_ = reinterpret_cast<SizeExpr::Object *>(self);
   delete self_->expression;
-  Py_TYPE(self)->tp_free((PyObject *)self);
+  Py_TYPE(self)->tp_free(reinterpret_cast<SizeExpr::Object *>(self));
 }
 
-PyObject *SizeExpr::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)type->tp_alloc(type, 0);
+PyObject *SizeExpr::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<SizeExpr::Object *>(type->tp_alloc(type, 0));
   self->expression = nullptr;
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
-int SizeExpr::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)kwargs;
   PyObject *num = nullptr;
   if (!PyArg_ParseTuple(args, "|O", &num)) {
     return -1;
   }
 
-  auto self = (Object *)self_pyobject;
+  auto self = reinterpret_cast<SizeExpr::Object *>(self_pyobject);
   // asc.SizeExpr() = 1
   if (num == nullptr) {
     auto symbol = new ge::Symbol(1);
@@ -52,15 +55,15 @@ int SizeExpr::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
     }
     self->expression = symbol;
     return 0;
-  } else if (PyObject_IsInstance(num, (PyObject *)&SizeExpr::Type)) {
+  } else if (PyObject_IsInstance(num, reinterpret_cast<PyObject *>(&SizeExpr::type)) == kPythonSuccess) {
     auto size = (SizeExpr::Object *)num;
     self->expression = new (std::nothrow) ge::Expression(*size->expression);
   }
   return -1;
 }
 
-int SizeExpr::_init(PyObject *self_pyobject, const ge::Expression &expr) {
-  auto self = (Object *)self_pyobject;
+int SizeExpr::Init(PyObject *self_pyobject, const ge::Expression &expr) {
+  auto self = reinterpret_cast<SizeExpr::Object *>(self_pyobject);
   auto expression = new(std::nothrow) ge::Expression(expr);
   if (expression == nullptr) {
     return -1;
@@ -70,11 +73,11 @@ int SizeExpr::_init(PyObject *self_pyobject, const ge::Expression &expr) {
 }
 
 PyObject *SizeExpr::FromSizeExpr(const ge::Expression &expr) {
-  auto size = _new(&SizeExpr::Type, nullptr, nullptr);
+  auto size = New(&SizeExpr::type, nullptr, nullptr);
   if (size == nullptr) {
     return nullptr;
   }
-  _init(size, expr);
+  Init(size, expr);
   Py_IncRef(size);
   return size;
 }
@@ -82,7 +85,7 @@ PyObject *SizeExpr::FromSizeExpr(const ge::Expression &expr) {
 const ge::Expression SizeExpr::AsSizeExpr(PyObject *obj) {
   if (PyLong_Check(obj)) {
     return ge::Symbol(PyLong_AsLong(obj));
-  } else if (PyObject_IsInstance(obj, (PyObject *)&SizeExpr::Type)) {
+  } else if (PyObject_IsInstance(obj, reinterpret_cast<PyObject *>(&SizeExpr::type)) == kPythonSuccess) {
     ge::Expression size_expr;
     auto size = (SizeExpr::Object *)obj;
     return ge::Expression(*size->expression);
@@ -90,7 +93,7 @@ const ge::Expression SizeExpr::AsSizeExpr(PyObject *obj) {
   return ge::Expression();
 }
 
-PyObject *SizeExpr::_add(PyObject *self, PyObject *args) {
+PyObject *SizeExpr::Add(PyObject *self, PyObject *args) {
   ge::Expression left = SizeExpr::AsSizeExpr(self);
   ge::Expression right = SizeExpr::AsSizeExpr(args);
   if (!left.IsValid() || !right.IsValid()) {
@@ -99,7 +102,7 @@ PyObject *SizeExpr::_add(PyObject *self, PyObject *args) {
   return FromSizeExpr(left + right);
 }
 
-PyObject *SizeExpr::_div(PyObject *self, PyObject *args) {
+PyObject *SizeExpr::Div(PyObject *self, PyObject *args) {
   ge::Expression left = SizeExpr::AsSizeExpr(self);
   ge::Expression right = SizeExpr::AsSizeExpr(args);
   if (!left.IsValid() || !right.IsValid()) {
@@ -108,7 +111,7 @@ PyObject *SizeExpr::_div(PyObject *self, PyObject *args) {
   return FromSizeExpr(left / right);
 }
 
-PyObject *SizeExpr::_mul(PyObject *self, PyObject *args) {
+PyObject *SizeExpr::Mul(PyObject *self, PyObject *args) {
   ge::Expression left = SizeExpr::AsSizeExpr(self);
   ge::Expression right = SizeExpr::AsSizeExpr(args);
   if (!left.IsValid() || !right.IsValid()) {
@@ -117,7 +120,8 @@ PyObject *SizeExpr::_mul(PyObject *self, PyObject *args) {
   return FromSizeExpr(left * right);
 }
 
-PyObject *SizeExpr::_pow(PyObject *self, PyObject *args, PyObject *modulo) {
+PyObject *SizeExpr::Pow(PyObject *self, PyObject *args, PyObject *modulo) {
+  (void)modulo;
   ge::Expression left = SizeExpr::AsSizeExpr(self);
   ge::Expression right = SizeExpr::AsSizeExpr(args);
   if (!left.IsValid() || !right.IsValid()) {
@@ -126,7 +130,7 @@ PyObject *SizeExpr::_pow(PyObject *self, PyObject *args, PyObject *modulo) {
   return FromSizeExpr(ge::sym::Pow(left, right));
 }
 
-PyObject *SizeExpr::_compare(PyObject *self, PyObject *other, int op) {
+PyObject *SizeExpr::Compare(PyObject *self, PyObject *other, int op) {
   if (op == Py_EQ) {
     ge::Expression left = SizeExpr::AsSizeExpr(self);
     ge::Expression right = SizeExpr::AsSizeExpr(other);
@@ -142,43 +146,45 @@ PyObject *SizeExpr::_compare(PyObject *self, PyObject *other, int op) {
 
 /** Axis */
 namespace pyascir {
-PyMemberDef Axis::Members[] = {{"id", T_INT, offsetof(Axis::Object, id), 0, "Axis id"},
+PyMemberDef Axis::members[] = {{"id", T_INT, offsetof(Axis::Object, id), 0, "Axis id"},
                                {"size", T_OBJECT, offsetof(Axis::Object, size), 0, "Size expression"},
                                {"name", T_OBJECT, offsetof(Axis::Object, name), 0, "Name"},
                                {"type", T_OBJECT, offsetof(Axis::Object, type), 0, "Type"},
                                {NULL}};
 
-PyTypeObject Axis::Type = {PyVarObject_HEAD_INIT(NULL, 0)};
+PyTypeObject Axis::type = {PyVarObject_HEAD_INIT(NULL, 0)};
 
-void Axis::_dealloc(PyObject *self) {
-  auto self_ = (Object *)self;
+void Axis::Dealloc(PyObject *self) {
+  auto self_ = reinterpret_cast<Axis::Object *>(self);
   Py_XDECREF(self_->size);
   Py_XDECREF(self_->name);
   Py_XDECREF(self_->type);
   Py_TYPE(self)->tp_free((PyObject *)self);
 }
 
-PyObject *Axis::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)type->tp_alloc(type, 0);
+PyObject *Axis::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<Axis::Object *>(type->tp_alloc(type, 0));
   if (self != nullptr) {
     self->id = -1;
     self->size = Py_None;
     self->name = Py_None;
     self->type = Py_None;
   }
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
-int Axis::_init(PyObject *self_pyobject, int id, const ge::Expression &size, const char *name, ge::Axis::Type type) {
-  auto size_object = SizeExpr::_new(&SizeExpr::Type, nullptr, nullptr);
+int Axis::Init(PyObject *self_pyobject, int id, const ge::Expression &size, const char *name, ge::Axis::Type type) {
+  auto size_object = SizeExpr::New(&SizeExpr::type, nullptr, nullptr);
   if (size_object == nullptr) {
     return -1;
   }
 
-  SizeExpr::_init(size_object, size);
+  SizeExpr::Init(size_object, size);
   Py_IncRef(size_object);
 
-  auto self = (Object *)self_pyobject;
+  auto self = reinterpret_cast<Axis::Object *>(self_pyobject);
   self->id = id;
   self->size = size_object;
   self->name = PyUnicode_FromString(name);
@@ -189,18 +195,18 @@ int Axis::_init(PyObject *self_pyobject, int id, const ge::Expression &size, con
 
 /** Operator */
 namespace pyascir {
-PyMemberDef Operator::Members[] = {{"name", T_OBJECT_EX, offsetof(Operator::Object, name)},
+PyMemberDef Operator::members[] = {{"name", T_OBJECT_EX, offsetof(Operator::Object, name)},
                                    {"type", T_OBJECT_EX, offsetof(Operator::Object, type)},
                                    {nullptr}};
 
-PyMethodDef Operator::Methods[] = {{nullptr}};
+PyMethodDef Operator::methods[] = {{nullptr}};
 
-PyTypeObject Operator::Type = {
+PyTypeObject Operator::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
-void Operator::_dealloc(PyObject *self_pyobject) {
-  auto self = (Object *)self_pyobject;
+void Operator::Dealloc(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<Operator::Object *>(self_pyobject);
 
   Py_XDECREF(self->name);
   Py_XDECREF(self->type);
@@ -213,8 +219,10 @@ void Operator::_dealloc(PyObject *self_pyobject) {
   Py_TYPE(self)->tp_free(self_pyobject);
 }
 
-PyObject *Operator::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)type->tp_alloc(type, 0);
+PyObject *Operator::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<Operator::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }
@@ -223,11 +231,12 @@ PyObject *Operator::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
   self->type = nullptr;
   self->op = nullptr;
 
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
-int Operator::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)self_pyobject;
+int Operator::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)kwargs;
+  auto self = reinterpret_cast<Operator::Object *>(self_pyobject);
 
   char *name;
   char *type;
@@ -245,8 +254,8 @@ int Operator::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
 
 /** HintGraph */
 namespace pyascir {
-void HintGraph::_dealloc(PyObject *self_pyobject) {
-  auto self = (Object *)self_pyobject;
+void HintGraph::Dealloc(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
 
   Py_XDECREF(self->name);
   Py_XDECREF(self);
@@ -256,8 +265,10 @@ void HintGraph::_dealloc(PyObject *self_pyobject) {
   Py_TYPE(self_pyobject)->tp_free(self_pyobject);
 }
 
-PyObject *HintGraph::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)type->tp_alloc(type, 0);
+PyObject *HintGraph::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<HintGraph::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }
@@ -265,40 +276,43 @@ PyObject *HintGraph::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) 
   self->name = nullptr;
   self->graph = nullptr;
 
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
-int HintGraph::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)self_pyobject;
+int HintGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
 
   self->name = PyUnicode_FromString("fused_graph");
   self->graph = new ge::AscGraph("fused_graph");
   return 0;
 }
 
-PyObject *HintGraph::_create_size(PyObject *self_pyobject, PyObject *args) {
+PyObject *HintGraph::CreateSize(PyObject *self_pyobject, PyObject *args) {
   char *size_var_name = nullptr;
   if (!PyArg_ParseTuple(args, "s", &size_var_name)) {
     return nullptr;
   }
 
-  auto self = (Object *)self_pyobject;
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   auto expression = self->graph->CreateSizeVar(size_var_name);
   if (!expression.IsValid()) {
     return nullptr;
   }
 
-  auto new_size_pyobject = SizeExpr::_new(&SizeExpr::Type, nullptr, nullptr);
+  auto new_size_pyobject = SizeExpr::New(&SizeExpr::type, nullptr, nullptr);
   if (new_size_pyobject == nullptr) {
     return nullptr;
   }
-  SizeExpr::_init(new_size_pyobject, expression);
+  SizeExpr::Init(new_size_pyobject, expression);
 
   Py_INCREF(new_size_pyobject);
   return new_size_pyobject;
 }
 
-PyObject *HintGraph::_create_axis(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+PyObject *HintGraph::CreateAxis(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)kwargs;
   char *name;
   PyObject *size;
   if (!PyArg_ParseTuple(args, "sO", &name, &size)) {
@@ -307,13 +321,13 @@ PyObject *HintGraph::_create_axis(PyObject *self_pyobject, PyObject *args, PyObj
   }
   auto tmp = SizeExpr::AsSizeExpr(size);
 
-  auto self = (Object *)self_pyobject;
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   auto new_axis = self->graph->CreateAxis(name, SizeExpr::AsSizeExpr(size));
-  auto axis_object = Axis::_new(&Axis::Type, nullptr, nullptr);
+  auto axis_object = Axis::New(&Axis::type, nullptr, nullptr);
   if (axis_object == nullptr) {
     return nullptr;
   }
-  Axis::_init(axis_object, new_axis.id, new_axis.size, new_axis.name.c_str(), new_axis.type);
+  Axis::Init(axis_object, new_axis.id, new_axis.size, new_axis.name.c_str(), new_axis.type);
   Py_INCREF(axis_object);
   return axis_object;
 }
@@ -388,7 +402,7 @@ void UpdateEquivalentAxes(const std::map<ge::AxisId, vector<ge::AxisId>> &axis_m
   }
 }
 
-PyObject *HintGraph::_set_axis_map(PyObject *self_pyobject, PyObject *args) {
+PyObject *HintGraph::SetAxisMap(PyObject *self_pyobject, PyObject *args) {
   PyObject *axis_map_py;
   if (!PyArg_ParseTuple(args, "O", &axis_map_py)) {
     return nullptr;
@@ -396,9 +410,9 @@ PyObject *HintGraph::_set_axis_map(PyObject *self_pyobject, PyObject *args) {
   std::map<ge::AxisId, vector<ge::AxisId>> axis_map;
   PyObject *key, *value;
   Py_ssize_t pos = 0;
-  while (PyDict_Next(axis_map_py, &pos, &key, &value)) {
-    if (PyObject_IsInstance(key, (PyObject *)&Axis::Type)) {
-      auto key_axis = (Axis::Object *)key;
+  while (PyDict_Next(axis_map_py, &pos, &key, &value) == kPythonSuccess) {
+    if (PyObject_IsInstance(key, reinterpret_cast<PyObject *>(&Axis::type)) == kPythonSuccess) {
+      auto key_axis = reinterpret_cast<Axis::Object *>(key);
       for (int i = 0; i < PyList_Size(value); i++) {
         auto val = PyList_GetItem(value, i);
         auto val_axis = (Axis::Object *)val;
@@ -409,7 +423,7 @@ PyObject *HintGraph::_set_axis_map(PyObject *self_pyobject, PyObject *args) {
       return nullptr;
     }
   }
-  auto self = (Object *)self_pyobject;
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   if (self->graph == nullptr) {
     return nullptr;
   }
@@ -418,7 +432,7 @@ PyObject *HintGraph::_set_axis_map(PyObject *self_pyobject, PyObject *args) {
 }
 
 PyObject *HintGraph::FromGraph(ge::AscGraph *graph) {
-  auto graph_object = (HintGraph::Object *)HintGraph::_new(&HintGraph::Type, nullptr, nullptr);
+  auto graph_object = reinterpret_cast<HintGraph::Object *>(HintGraph::New(&HintGraph::type, nullptr, nullptr));
   if (graph_object == nullptr) {
     return nullptr;
   }
@@ -431,11 +445,11 @@ PyObject *HintGraph::FromGraph(ge::AscGraph *graph) {
 
   graph_object->graph->CopyFrom(*graph);
   Py_INCREF(graph_object);
-  return (PyObject *)graph_object;
+  return reinterpret_cast<PyObject *>(graph_object);
 }
 
-PyObject *HintGraph::get_input_num(PyObject *self_pyobject) {
-  auto self = (HintGraph::Object *)self_pyobject;
+PyObject *HintGraph::GetInputNum(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   int64_t input_num = 0;
   if (self->graph == nullptr) {
     PyErr_SetString(PyExc_TypeError, "graph is nullptr.");
@@ -451,8 +465,8 @@ PyObject *HintGraph::get_input_num(PyObject *self_pyobject) {
   return PyLong_FromLong(input_num);
 }
 
-PyObject *HintGraph::get_output_num(PyObject *self_pyobject) {
-  auto self = (HintGraph::Object *)self_pyobject;
+PyObject *HintGraph::GetOutputNum(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   int64_t output_num = 0;
   if (self->graph == nullptr) {
     PyErr_SetString(PyExc_TypeError, "graph is nullptr.");
@@ -466,8 +480,8 @@ PyObject *HintGraph::get_output_num(PyObject *self_pyobject) {
   return PyLong_FromLong(output_num);
 }
 
-PyObject *HintGraph::get_name(PyObject *self_pyobject) {
-  auto self = (HintGraph::Object *)self_pyobject;
+PyObject *HintGraph::GetName(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   if (self->graph == nullptr) {
     PyErr_SetString(PyExc_TypeError, "graph is nullptr.");
     return PyUnicode_FromString("");
@@ -475,8 +489,8 @@ PyObject *HintGraph::get_name(PyObject *self_pyobject) {
   return PyUnicode_FromString(self->graph->GetName().c_str());
 }
 
-PyObject *HintGraph::set_name(PyObject *self_pyobject, PyObject *args) {
-  auto self = (HintGraph::Object *)self_pyobject;
+PyObject *HintGraph::SetName(PyObject *self_pyobject, PyObject *args) {
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   char *graph_name = nullptr;
   if (!PyArg_ParseTuple(args, "s", &graph_name)) {
     PyErr_SetString(PyExc_TypeError, "name is invalid.");
@@ -490,50 +504,54 @@ PyObject *HintGraph::set_name(PyObject *self_pyobject, PyObject *args) {
   Py_RETURN_NONE;
 }
 
-PyMemberDef HintGraph::Members[] = {{"name", T_OBJECT_EX, offsetof(HintGraph::Object, name), 0, NULL}, {NULL}};
+PyMemberDef HintGraph::members[] = {{"name", T_OBJECT_EX, offsetof(HintGraph::Object, name), 0, NULL}, {NULL}};
 
-PyMethodDef HintGraph::Methods[] = {
-    {"create_size", (PyCFunction)HintGraph::_create_size, METH_VARARGS, "Create a size variable"},
-    {"create_axis", (PyCFunction)HintGraph::_create_axis, METH_VARARGS | METH_KEYWORDS, "Create an axis"},
-    {"set_axis_map", (PyCFunction)HintGraph::_set_axis_map, METH_VARARGS, "Set graph axismap"},
-    {"get_input_num", (PyCFunction)HintGraph::get_input_num, METH_NOARGS, "Get graph input num"},
-    {"get_output_num", (PyCFunction)HintGraph::get_output_num, METH_NOARGS, "Get graph output num"},
-    {"get_name", (PyCFunction)HintGraph::get_name, METH_NOARGS, "Get graph name"},
-    {"set_name", (PyCFunction)HintGraph::set_name, METH_VARARGS, "Set graph name"},
+PyMethodDef HintGraph::methods[] = {
+    {"create_size", reinterpret_cast<PyCFunction>(HintGraph::CreateSize), METH_VARARGS, "Create a size variable"},
+    {"create_axis", reinterpret_cast<PyCFunction>(HintGraph::CreateAxis), METH_VARARGS | METH_KEYWORDS, "Create an axis"},
+    {"set_axis_map", reinterpret_cast<PyCFunction>(HintGraph::SetAxisMap), METH_VARARGS, "Set graph axismap"},
+    {"get_input_num", reinterpret_cast<PyCFunction>(HintGraph::GetInputNum), METH_NOARGS, "Get graph input num"},
+    {"get_output_num", reinterpret_cast<PyCFunction>(HintGraph::GetOutputNum), METH_NOARGS, "Get graph output num"},
+    {"get_name", reinterpret_cast<PyCFunction>(HintGraph::GetName), METH_NOARGS, "Get graph name"},
+    {"set_name", reinterpret_cast<PyCFunction>(HintGraph::SetName), METH_VARARGS, "Set graph name"},
     {NULL}};
 
-PyTypeObject HintGraph::Type = {
+PyTypeObject HintGraph::type = {
     PyVarObject_HEAD_INIT(NULL, 0)
 };
 }  // namespace pyascir
 
 /** HintComputeGraph */
 namespace pyascir {
-void HintComputeGraph::_dealloc(PyObject *self_pyobject) {
-  auto self = (Object *)self_pyobject;
+void HintComputeGraph::Dealloc(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintComputeGraph::Object *>(self_pyobject);
   Py_XDECREF(self);
   Py_TYPE(self_pyobject)->tp_free(self_pyobject);
 }
 
-PyObject *HintComputeGraph::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)type->tp_alloc(type, 0);
+PyObject *HintComputeGraph::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<HintComputeGraph::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     GELOGE(ge::FAILED, "HintComputeGraph alloc fail");
     return nullptr;
   }
 
   self->compute_graph = nullptr;
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
-int HintComputeGraph::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)self_pyobject;
+int HintComputeGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<HintComputeGraph::Object *>(self_pyobject);
   self->compute_graph = std::make_shared<ge::ComputeGraph>("fused_graph");
   return 0;
 }
 
-PyObject *HintComputeGraph::get_info(PyObject *self_pyobject) {
-  auto self = (HintComputeGraph::Object *)self_pyobject;
+PyObject *HintComputeGraph::GetInfo(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintComputeGraph::Object *>(self_pyobject);
   if (self->compute_graph == nullptr) {
     GELOGW("HintComputeGraph is null");
     return PyUnicode_FromString("");
@@ -547,114 +565,104 @@ PyObject *HintComputeGraph::get_info(PyObject *self_pyobject) {
   return PyUnicode_FromString(ss.str().c_str());
 }
 
-PyMemberDef HintComputeGraph::Members[] = {{nullptr}};
-PyMethodDef HintComputeGraph::Methods[] = {
-  {"get_info", (PyCFunction)HintComputeGraph::get_info, METH_NOARGS, "Get compute graph info"},
+PyMemberDef HintComputeGraph::members[] = {{nullptr}};
+PyMethodDef HintComputeGraph::methods[] = {
+  {"get_info", reinterpret_cast<PyCFunction>(HintComputeGraph::GetInfo), METH_NOARGS, "Get compute graph info"},
   {nullptr}};
 
-PyTypeObject HintComputeGraph::Type = {
+PyTypeObject HintComputeGraph::type = {
     PyVarObject_HEAD_INIT(NULL, 0)
 };
 }  // namespace pyascir
 
 /** ShapeInfo */
 namespace pyascir {
-void ShapeInfo::_dealloc(PyObject *self_pyobject) {
-  auto self = (ShapeInfo::Object*)self_pyobject;
+void ShapeInfo::Dealloc(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<ShapeInfo::Object *>(self_pyobject);
 
   self->shape_info.clear();
 
   Py_TYPE(self_pyobject)->tp_free(self_pyobject);
 }
 
-PyObject *ShapeInfo::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  ShapeInfo::Object* self = (ShapeInfo::Object*)type->tp_alloc(type, 0);
+PyObject *ShapeInfo::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  ShapeInfo::Object* self = reinterpret_cast<ShapeInfo::Object *>(type->tp_alloc(type, 0));
   if (self != nullptr) {
     self->shape_info = std::map<std::string, std::string>();
   }
   return (PyObject*)self;
 }
 
-int ShapeInfo::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  auto self = (ShapeInfo::Object *)self_pyobject;
-  PyObject* dict = nullptr;
-  if (!PyArg_ParseTuple(args, "|O!", &PyDict_Type, &dict)) {
-    return -1;
-  }
-
-  if (dict) {
-    PyObject* key, *value;
-    Py_ssize_t pos = 0;
-
-    while (PyDict_Next(dict, &pos, &key, &value)) {
-      if (!PyUnicode_Check(key) || !PyUnicode_Check(value)) {
-        PyErr_SetString(PyExc_TypeError, "Dictionary keys and values must be strings");
-        return -1;
-      }
-
-      std::string key_str = PyUnicode_AsUTF8(key);
-      std::string value_str = PyUnicode_AsUTF8(value);
-      self->shape_info[key_str] = value_str;
-    }
-  }
+int ShapeInfo::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)self_pyobject;
+  (void)args;
+  (void)kwargs;
   return 0;
 }
 
-PyMemberDef ShapeInfo::Members[] = {{nullptr}};
-PyMethodDef ShapeInfo::Methods[] = {{nullptr}};
+PyMemberDef ShapeInfo::members[] = {{nullptr}};
+PyMethodDef ShapeInfo::methods[] = {{nullptr}};
 
-PyTypeObject ShapeInfo::Type = {
+PyTypeObject ShapeInfo::type = {
     PyVarObject_HEAD_INIT(NULL, 0)
 };
 }  // namespace pyascir
 
 /** ScheduleResult */
 namespace pyascir {
-void ScheduleResult::_dealloc(PyObject *self_pyobject) {
+void ScheduleResult::Dealloc(PyObject *self_pyobject) {
   Py_TYPE(self_pyobject)->tp_free(self_pyobject);
 }
 
-PyObject *ScheduleResult::_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-  auto self = (Object *)type->tp_alloc(type, 0);
+PyObject *ScheduleResult::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<ScheduleResult::Object *>(type->tp_alloc(type, 0));
   if (self == nullptr) {
     return nullptr;
   }
 
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
-int32_t ScheduleResult::_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+int32_t ScheduleResult::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)self_pyobject;
+  (void)args;
+  (void)kwargs;
   return 0;
 }
 
-PyMemberDef ScheduleResult::Members[] = {{nullptr}};
+PyMemberDef ScheduleResult::members[] = {{nullptr}};
 
 PyGetSetDef ScheduleResult::GetSetters[] = {
     {"schedule_groups", (getter)ScheduleResult::_get_schedule_groups, nullptr, "schedule groups"},
     {nullptr} /* Sentinel */
 };
 
-PyMethodDef ScheduleResult::Methods[] = {
-    {"add_schedule_group", (PyCFunction)ScheduleResult::_add_schedule_group, METH_VARARGS | METH_KEYWORDS, nullptr},
+PyMethodDef ScheduleResult::methods[] = {
+    {"add_schedule_group", reinterpret_cast<PyCFunction>(ScheduleResult::_add_schedule_group), METH_VARARGS | METH_KEYWORDS, nullptr},
     {nullptr, nullptr, 0, nullptr}
 };
 
-PyTypeObject ScheduleResult::Type = {
+PyTypeObject ScheduleResult::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
 PyObject *ScheduleResult::FromScheduleResult(ascir::ScheduleResult &schedule_result) {
-  auto object = (ScheduleResult::Object *)ScheduleResult::_new(&ScheduleResult::Type, nullptr, nullptr);
+  auto object = reinterpret_cast<ScheduleResult::Object *>(ScheduleResult::New(&ScheduleResult::type, nullptr, nullptr));
   if (object == nullptr) {
     return nullptr;
   }
 
   object->schedule_result = std::move(schedule_result);
   Py_INCREF(object);
-  return (PyObject *)object;
+  return reinterpret_cast<PyObject *>(object);
 }
 
 PyObject *ScheduleResult::_add_schedule_group(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)kwargs;
   PyObject *list_impl_graphs = nullptr;
   if (!PyArg_ParseTuple(args, "O", &list_impl_graphs)) {
     return PyErr_Format(PyExc_TypeError, "Expect one arg: a list of impl graphs.");
@@ -662,7 +670,7 @@ PyObject *ScheduleResult::_add_schedule_group(PyObject *self_pyobject, PyObject 
   std::vector<ge::AscGraph> impl_graphs;
   for (Py_ssize_t i = 0; i < PyList_Size(list_impl_graphs); i++) {
     auto graph = (pyascir::HintGraph::Object *) PyList_GetItem(list_impl_graphs, i);
-    if (!PyObject_IsInstance((PyObject *) graph, (PyObject *) &pyascir::HintGraph::Type)) {
+    if (!PyObject_IsInstance(reinterpret_cast<PyObject *>(graph), reinterpret_cast<PyObject *>(&pyascir::HintGraph::type))) {
       return PyErr_Format(PyExc_TypeError, "requires a list of impl graphs.");
     }
     auto &impl_graph = impl_graphs.emplace_back(graph->graph->GetName().c_str());
@@ -691,88 +699,88 @@ PyObject *ScheduleResult::_get_schedule_groups(PyObject *self_pyobject) {
 void pyascir_types_type_init() {
   using namespace pyascir;
   // SizeExpr::NumberMethods
-  SizeExpr::NumberMethods.nb_add = SizeExpr::_add;
-  SizeExpr::NumberMethods.nb_multiply = SizeExpr::_mul;
-  SizeExpr::NumberMethods.nb_power = SizeExpr::_pow;
-  SizeExpr::NumberMethods.nb_true_divide = SizeExpr::_div;
-  // SizeExpr::Type
-  SizeExpr::Type.tp_name = "SizeExpr";
-  SizeExpr::Type.tp_basicsize = sizeof(SizeExpr::Object);
-  SizeExpr::Type.tp_itemsize = 0;
-  SizeExpr::Type.tp_dealloc = SizeExpr::_dealloc;
-  SizeExpr::Type.tp_as_number = &SizeExpr::NumberMethods;
-  SizeExpr::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  SizeExpr::Type.tp_doc = "SizeExpr object";
-  SizeExpr::Type.tp_richcompare = SizeExpr::_compare;
-  SizeExpr::Type.tp_methods = nullptr;
-  SizeExpr::Type.tp_members = SizeExpr::Members;
-  SizeExpr::Type.tp_init = SizeExpr::_init;
-  SizeExpr::Type.tp_new = SizeExpr::_new;
-  // Axis::Type
-  Axis::Type.tp_name = "Axis";
-  Axis::Type.tp_basicsize = sizeof(Axis::Object);
-  Axis::Type.tp_itemsize = 0;
-  Axis::Type.tp_dealloc = Axis::_dealloc;
-  Axis::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  Axis::Type.tp_doc = "Axis object";
-  Axis::Type.tp_methods = nullptr;
-  Axis::Type.tp_members = Axis::Members;
-  Axis::Type.tp_init = nullptr;
-  Axis::Type.tp_new = Axis::_new;
-  // Operator::Type
-  Operator::Type.tp_name = "Operator";
-  Operator::Type.tp_basicsize = sizeof(Operator::Object);
-  Operator::Type.tp_itemsize = 0;
-  Operator::Type.tp_dealloc = Operator::_dealloc;
-  Operator::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  Operator::Type.tp_doc = "Operator.";
-  Operator::Type.tp_methods = Operator::Methods;
-  Operator::Type.tp_members = Operator::Members;
-  Operator::Type.tp_init = Operator::_init;
-  Operator::Type.tp_new = Operator::_new;
-  // HintGraph::Type
-  HintGraph::Type.tp_name = "HintGraph";
-  HintGraph::Type.tp_basicsize = sizeof(HintGraph::Object);
-  HintGraph::Type.tp_itemsize = 0;
-  HintGraph::Type.tp_dealloc = HintGraph::_dealloc;
-  HintGraph::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  HintGraph::Type.tp_doc = "HintGraph object";
-  HintGraph::Type.tp_methods = HintGraph::Methods;
-  HintGraph::Type.tp_members = HintGraph::Members;
-  HintGraph::Type.tp_init = HintGraph::_init;
-  HintGraph::Type.tp_new = HintGraph::_new;
-  // HintComputeGraph::Type
-  HintComputeGraph::Type.tp_name = "HintComputeGraph";
-  HintComputeGraph::Type.tp_basicsize = sizeof(HintComputeGraph::Object);
-  HintComputeGraph::Type.tp_itemsize = 0;
-  HintComputeGraph::Type.tp_dealloc = HintComputeGraph::_dealloc;
-  HintComputeGraph::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  HintComputeGraph::Type.tp_doc = "HintComputeGraph object";
-  HintComputeGraph::Type.tp_methods = HintComputeGraph::Methods;
-  HintComputeGraph::Type.tp_members = HintComputeGraph::Members;
-  HintComputeGraph::Type.tp_init = HintComputeGraph::_init;
-  HintComputeGraph::Type.tp_new = HintComputeGraph::_new;
-  // ShapeInfo::Type
-  ShapeInfo::Type.tp_name = "ShapeInfo";
-  ShapeInfo::Type.tp_basicsize = sizeof(ShapeInfo::Object);
-  ShapeInfo::Type.tp_itemsize = 0;
-  ShapeInfo::Type.tp_dealloc = ShapeInfo::_dealloc;
-  ShapeInfo::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  ShapeInfo::Type.tp_doc = "ShapeInfo object";
-  ShapeInfo::Type.tp_methods = ShapeInfo::Methods;
-  ShapeInfo::Type.tp_members = ShapeInfo::Members;
-  ShapeInfo::Type.tp_init = ShapeInfo::_init;
-  ShapeInfo::Type.tp_new = ShapeInfo::_new;
-  // ScheduleResult::Type
-  ScheduleResult::Type.tp_name = "ScheduleResult";
-  ScheduleResult::Type.tp_basicsize = sizeof(ScheduleResult::Object);
-  ScheduleResult::Type.tp_itemsize = 0;
-  ScheduleResult::Type.tp_dealloc = ScheduleResult::_dealloc;
-  ScheduleResult::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  ScheduleResult::Type.tp_doc = "ScheduleResult object";
-  ScheduleResult::Type.tp_methods = ScheduleResult::Methods;
-  ScheduleResult::Type.tp_members = ScheduleResult::Members;
-  ScheduleResult::Type.tp_getset = ScheduleResult::GetSetters;
-  ScheduleResult::Type.tp_init = ScheduleResult::_init;
-  ScheduleResult::Type.tp_new = ScheduleResult::_new;
+  SizeExpr::NumberMethods.nb_add = SizeExpr::Add;
+  SizeExpr::NumberMethods.nb_multiply = SizeExpr::Mul;
+  SizeExpr::NumberMethods.nb_power = SizeExpr::Pow;
+  SizeExpr::NumberMethods.nb_true_divide = SizeExpr::Div;
+  // SizeExpr::type
+  SizeExpr::type.tp_name = "SizeExpr";
+  SizeExpr::type.tp_basicsize = sizeof(SizeExpr::Object);
+  SizeExpr::type.tp_itemsize = 0;
+  SizeExpr::type.tp_dealloc = SizeExpr::Dealloc;
+  SizeExpr::type.tp_as_number = &SizeExpr::NumberMethods;
+  SizeExpr::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  SizeExpr::type.tp_doc = "SizeExpr object";
+  SizeExpr::type.tp_richcompare = SizeExpr::Compare;
+  SizeExpr::type.tp_methods = nullptr;
+  SizeExpr::type.tp_members = SizeExpr::members;
+  SizeExpr::type.tp_init = SizeExpr::Init;
+  SizeExpr::type.tp_new = SizeExpr::New;
+  // Axis::type
+  Axis::type.tp_name = "Axis";
+  Axis::type.tp_basicsize = sizeof(Axis::Object);
+  Axis::type.tp_itemsize = 0;
+  Axis::type.tp_dealloc = Axis::Dealloc;
+  Axis::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  Axis::type.tp_doc = "Axis object";
+  Axis::type.tp_methods = nullptr;
+  Axis::type.tp_members = Axis::members;
+  Axis::type.tp_init = nullptr;
+  Axis::type.tp_new = Axis::New;
+  // Operator::type
+  Operator::type.tp_name = "Operator";
+  Operator::type.tp_basicsize = sizeof(Operator::Object);
+  Operator::type.tp_itemsize = 0;
+  Operator::type.tp_dealloc = Operator::Dealloc;
+  Operator::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  Operator::type.tp_doc = "Operator.";
+  Operator::type.tp_methods = Operator::methods;
+  Operator::type.tp_members = Operator::members;
+  Operator::type.tp_init = Operator::Init;
+  Operator::type.tp_new = Operator::New;
+  // HintGraph::type
+  HintGraph::type.tp_name = "HintGraph";
+  HintGraph::type.tp_basicsize = sizeof(HintGraph::Object);
+  HintGraph::type.tp_itemsize = 0;
+  HintGraph::type.tp_dealloc = HintGraph::Dealloc;
+  HintGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  HintGraph::type.tp_doc = "HintGraph object";
+  HintGraph::type.tp_methods = HintGraph::methods;
+  HintGraph::type.tp_members = HintGraph::members;
+  HintGraph::type.tp_init = HintGraph::Init;
+  HintGraph::type.tp_new = HintGraph::New;
+  // HintComputeGraph::type
+  HintComputeGraph::type.tp_name = "HintComputeGraph";
+  HintComputeGraph::type.tp_basicsize = sizeof(HintComputeGraph::Object);
+  HintComputeGraph::type.tp_itemsize = 0;
+  HintComputeGraph::type.tp_dealloc = HintComputeGraph::Dealloc;
+  HintComputeGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  HintComputeGraph::type.tp_doc = "HintComputeGraph object";
+  HintComputeGraph::type.tp_methods = HintComputeGraph::methods;
+  HintComputeGraph::type.tp_members = HintComputeGraph::members;
+  HintComputeGraph::type.tp_init = HintComputeGraph::Init;
+  HintComputeGraph::type.tp_new = HintComputeGraph::New;
+  // ShapeInfo::type
+  ShapeInfo::type.tp_name = "ShapeInfo";
+  ShapeInfo::type.tp_basicsize = sizeof(ShapeInfo::Object);
+  ShapeInfo::type.tp_itemsize = 0;
+  ShapeInfo::type.tp_dealloc = ShapeInfo::Dealloc;
+  ShapeInfo::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  ShapeInfo::type.tp_doc = "ShapeInfo object";
+  ShapeInfo::type.tp_methods = ShapeInfo::methods;
+  ShapeInfo::type.tp_members = ShapeInfo::members;
+  ShapeInfo::type.tp_init = ShapeInfo::Init;
+  ShapeInfo::type.tp_new = ShapeInfo::New;
+  // ScheduleResult::type
+  ScheduleResult::type.tp_name = "ScheduleResult";
+  ScheduleResult::type.tp_basicsize = sizeof(ScheduleResult::Object);
+  ScheduleResult::type.tp_itemsize = 0;
+  ScheduleResult::type.tp_dealloc = ScheduleResult::Dealloc;
+  ScheduleResult::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  ScheduleResult::type.tp_doc = "ScheduleResult object";
+  ScheduleResult::type.tp_methods = ScheduleResult::methods;
+  ScheduleResult::type.tp_members = ScheduleResult::members;
+  ScheduleResult::type.tp_getset = ScheduleResult::GetSetters;
+  ScheduleResult::type.tp_init = ScheduleResult::Init;
+  ScheduleResult::type.tp_new = ScheduleResult::New;
 }

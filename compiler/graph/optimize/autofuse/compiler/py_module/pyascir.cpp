@@ -79,15 +79,15 @@ class ApiInfo {
   struct Object {
     PyObject_HEAD ge::ApiInfo *api_info;
   };
-  static PyTypeObject Type;
+  static PyTypeObject type;
   static PyGetSetDef GetSetters[];
-  static void _dealloc(PyObject *self);
+  static void Dealloc(PyObject *self);
   static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
   static PyObject *get(PyObject *self, void *closure);
   static int set(PyObject *self, PyObject *value, void *closure);
 };
 
-void ApiInfo::_dealloc(PyObject *self) {
+void ApiInfo::Dealloc(PyObject *self) {
   Py_TYPE(self)->tp_free(self);
 }
 
@@ -132,7 +132,7 @@ PyObject *ApiInfo::get(PyObject *self, void *closure) {
 }
 
 PyObject *ApiInfo::FromAscNode(ge::AscNodeAttr &node_attr) {
-  auto hint_type = (ApiInfo::Object *)ApiInfo::Type.tp_alloc(&ApiInfo::Type, 0);
+  auto hint_type = (ApiInfo::Object *)ApiInfo::type.tp_alloc(&ApiInfo::type, 0);
   if (hint_type == nullptr) {
     return nullptr;
   }
@@ -145,7 +145,7 @@ PyGetSetDef ApiInfo::GetSetters[] = {
     {"compute_type", ApiInfo::get, ApiInfo::set, "Compute type.", nullptr}, {NULL} /* Sentinel */
 };
 
-PyTypeObject ApiInfo::Type = {
+PyTypeObject ApiInfo::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
@@ -154,16 +154,16 @@ class SchedInfo {
   struct Object {
     PyObject_HEAD ge::SchedInfo *sched_info;
   };
-  static PyTypeObject Type;
+  static PyTypeObject type;
   static PyGetSetDef GetSetters[];
-  static void _dealloc(PyObject *self);
+  static void Dealloc(PyObject *self);
   static PyObject *get_axis(PyObject *self, void *closure);
   static int set_axis(PyObject *self, PyObject *value, void *closure);
 
   static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
 };
 
-void SchedInfo::_dealloc(PyObject *self) {
+void SchedInfo::Dealloc(PyObject *self) {
   Py_TYPE(self)->tp_free(self);
 }
 
@@ -195,7 +195,7 @@ int SchedInfo::set_axis(PyObject *self, PyObject *value, void *closure) {
   sched_info->sched_info->axis.resize(PyList_Size(value));
   for (int i = 0; i < PyList_Size(value); ++i) {
     auto axis = (Axis::Object *)PyList_GetItem(value, i);
-    if (!PyObject_IsInstance((PyObject *)axis, (PyObject *)&Axis::Type)) {
+    if (!PyObject_IsInstance((PyObject *)axis, (PyObject *)&Axis::type)) {
       PyErr_Format(PyExc_ValueError, "axis on %d is not Axis type", i);
       return -1;
     }
@@ -205,7 +205,7 @@ int SchedInfo::set_axis(PyObject *self, PyObject *value, void *closure) {
 }
 
 PyObject *SchedInfo::FromAscNode(ge::AscNodeAttr &node_attr) {
-  auto sched_info = (SchedInfo::Object *)SchedInfo::Type.tp_alloc(&SchedInfo::Type, 0);
+  auto sched_info = (SchedInfo::Object *)SchedInfo::type.tp_alloc(&SchedInfo::type, 0);
   if (sched_info == nullptr) {
     return nullptr;
   }
@@ -219,7 +219,7 @@ PyGetSetDef SchedInfo::GetSetters[] = {
     {NULL} /* Sentinel */
 };
 
-PyTypeObject SchedInfo::Type = {
+PyTypeObject SchedInfo::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
@@ -228,17 +228,17 @@ class IrAttr {
   struct Object {
     PyObject_HEAD ge::AscIrAttrDefBase *ir_attr;
   };
-  static PyTypeObject Type;
-  static void _dealloc(PyObject *self);
+  static PyTypeObject type;
+  static void Dealloc(PyObject *self);
   static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
 };
 
-PyTypeObject IrAttr::Type = {
+PyTypeObject IrAttr::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
 PyObject *IrAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
-  auto ir_attr = (IrAttr::Object *)IrAttr::Type.tp_alloc(&IrAttr::Type, 0);
+  auto ir_attr = (IrAttr::Object *)IrAttr::type.tp_alloc(&IrAttr::type, 0);
   if (ir_attr == nullptr) {
     return nullptr;
   }
@@ -250,7 +250,7 @@ PyObject *IrAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
   Py_IncRef((PyObject *)ir_attr);
   return (PyObject *)ir_attr;
 }
-void IrAttr::_dealloc(PyObject *self) {
+void IrAttr::Dealloc(PyObject *self) {
   Py_TYPE(self)->tp_free(self);
 }
 class AscNodeAttr {
@@ -261,21 +261,21 @@ class AscNodeAttr {
     PyObject *ir_attr;
   };
 
-  static PyMemberDef Members[];
-  static PyTypeObject Type;
+  static PyMemberDef members[];
+  static PyTypeObject type;
 
-  static void _dealloc(PyObject *self);
+  static void Dealloc(PyObject *self);
   static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
 };
 
-PyMemberDef AscNodeAttr::Members[] = {{"api", T_OBJECT_EX, offsetof(Object, api), 0, nullptr},
+PyMemberDef AscNodeAttr::members[] = {{"api", T_OBJECT_EX, offsetof(Object, api), 0, nullptr},
                                       {"sched", T_OBJECT_EX, offsetof(Object, sched), 0, nullptr},
                                       {"ir_attr", T_OBJECT_EX, offsetof(Object, ir_attr), 0, nullptr},
                                       {nullptr}};
 
-PyTypeObject AscNodeAttr::Type = {PyVarObject_HEAD_INIT(nullptr, 0)};
+PyTypeObject AscNodeAttr::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
-void AscNodeAttr::_dealloc(PyObject *self) {
+void AscNodeAttr::Dealloc(PyObject *self) {
   auto self_ = (Object *)self;
   Py_XDECREF(self_->sched);
   Py_XDECREF(self_->api);
@@ -284,7 +284,7 @@ void AscNodeAttr::_dealloc(PyObject *self) {
 }
 
 PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
-  auto attr = (AscNodeAttr::Object *)AscNodeAttr::Type.tp_alloc(&AscNodeAttr::Type, 0);
+  auto attr = (AscNodeAttr::Object *)AscNodeAttr::type.tp_alloc(&AscNodeAttr::type, 0);
   if (attr == nullptr) {
     return nullptr;
   }
@@ -328,35 +328,35 @@ class OpsOperatorOutput {
   };
 
   static PyGetSetDef GetSetters[];
-  static PyTypeObject Type;
-  static void _dealloc(PyObject *self);
+  static PyTypeObject type;
+  static void Dealloc(PyObject *self);
   static PyObject *FromOp(int index, ge::Operator *op, ge::AscTensorAttr &tensor_attr);
   static PyMemberDef CreateMember(const char *name, Py_ssize_t offset);
 
-  static PyObject *_get_dtype(PyObject *self, void *closure);
+  static PyObject *GetDtype(PyObject *self, void *closure);
   static int SetDtype(PyObject *self, PyObject *value, void *closure);
-  static PyObject *_get_axis(PyObject *self, void *closure);
-  static int _set_axis(PyObject *self, PyObject *value, void *closure);
-  static PyObject *_get_strides(PyObject *self, void *closure);
-  static int _set_strides(PyObject *self, PyObject *value, void *closure);
-  static PyObject *_get_repeats(PyObject *self, void *closure);
-  static int _set_repeats(PyObject *self, PyObject *value, void *closure);
+  static PyObject *GetAxis(PyObject *self, void *closure);
+  static int SetAxis(PyObject *self, PyObject *value, void *closure);
+  static PyObject *GetStrides(PyObject *self, void *closure);
+  static int SetStrides(PyObject *self, PyObject *value, void *closure);
+  static PyObject *GetRepeats(PyObject *self, void *closure);
+  static int SetRepeats(PyObject *self, PyObject *value, void *closure);
 };
 
 PyGetSetDef OpsOperatorOutput::GetSetters[] = {
-    {"axis", (getter)OpsOperatorOutput::_get_axis, (setter)OpsOperatorOutput::_set_axis, "Axis"},
-    {"size", (getter)OpsOperatorOutput::_get_repeats, (setter)OpsOperatorOutput::_set_repeats, "Size along each axis."},
-    {"strides", (getter)OpsOperatorOutput::_get_strides, (setter)OpsOperatorOutput::_set_strides,
+    {"axis", (getter)OpsOperatorOutput::GetAxis, (setter)OpsOperatorOutput::SetAxis, "Axis"},
+    {"size", (getter)OpsOperatorOutput::GetRepeats, (setter)OpsOperatorOutput::SetRepeats, "Size along each axis."},
+    {"strides", (getter)OpsOperatorOutput::GetStrides, (setter)OpsOperatorOutput::SetStrides,
      "Stride along each axis."},
-    {"dtype", (getter)OpsOperatorOutput::_get_dtype, (setter)OpsOperatorOutput::SetDtype, "Data type"},
+    {"dtype", (getter)OpsOperatorOutput::GetDtype, (setter)OpsOperatorOutput::SetDtype, "Data type"},
     {nullptr} /* Sentinel */
 };
 
-PyTypeObject OpsOperatorOutput::Type = {
+PyTypeObject OpsOperatorOutput::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
-void OpsOperatorOutput::_dealloc(PyObject *self) {
+void OpsOperatorOutput::Dealloc(PyObject *self) {
   Py_TYPE(self)->tp_free(self);
 }
 
@@ -371,7 +371,7 @@ int OpsOperatorOutput::SetDtype(PyObject *self, PyObject *value, void *closure) 
   return 0;
 }
 
-PyObject *OpsOperatorOutput::_get_dtype(PyObject *self, void *closure) {
+PyObject *OpsOperatorOutput::GetDtype(PyObject *self, void *closure) {
   auto self_ = (OpsOperatorOutput::Object *)self;
   if (self_->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -382,7 +382,7 @@ PyObject *OpsOperatorOutput::_get_dtype(PyObject *self, void *closure) {
   return PyLong_FromLong((ge::DataType)dtype);
 }
 
-PyObject *OpsOperatorOutput::_get_axis(PyObject *self, void *closure) {
+PyObject *OpsOperatorOutput::GetAxis(PyObject *self, void *closure) {
   auto operator_output = (OpsOperatorOutput::Object *)self;
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -397,7 +397,7 @@ PyObject *OpsOperatorOutput::_get_axis(PyObject *self, void *closure) {
   return list;
 }
 
-int OpsOperatorOutput::_set_axis(PyObject *self, PyObject *value, void *closure) {
+int OpsOperatorOutput::SetAxis(PyObject *self, PyObject *value, void *closure) {
   auto operator_output = (OpsOperatorOutput::Object *)self;
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -410,7 +410,7 @@ int OpsOperatorOutput::_set_axis(PyObject *self, PyObject *value, void *closure)
   operator_output->attr_holder->axis.resize(PyList_Size(value));
   for (int i = 0; i < PyList_Size(value); ++i) {
     auto axis = (Axis::Object *)PyList_GetItem(value, i);
-    if (!PyObject_IsInstance((PyObject *)axis, (PyObject *)&Axis::Type)) {
+    if (!PyObject_IsInstance((PyObject *)axis, (PyObject *)&Axis::type)) {
       PyErr_Format(PyExc_ValueError, "axis on %d is not Axis type", i);
       return -1;
     }
@@ -419,7 +419,7 @@ int OpsOperatorOutput::_set_axis(PyObject *self, PyObject *value, void *closure)
   return 0;
 }
 
-PyObject *OpsOperatorOutput::_get_strides(PyObject *self, void *closure) {
+PyObject *OpsOperatorOutput::GetStrides(PyObject *self, void *closure) {
   auto operator_output = (OpsOperatorOutput::Object *)self;
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -433,7 +433,7 @@ PyObject *OpsOperatorOutput::_get_strides(PyObject *self, void *closure) {
   return list;
 }
 
-int OpsOperatorOutput::_set_strides(PyObject *self, PyObject *value, void *closure) {
+int OpsOperatorOutput::SetStrides(PyObject *self, PyObject *value, void *closure) {
   auto operator_output = (OpsOperatorOutput::Object *)self;
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -446,7 +446,7 @@ int OpsOperatorOutput::_set_strides(PyObject *self, PyObject *value, void *closu
   operator_output->attr_holder->strides.clear();
   for (int i = 0; i < PyList_Size(value); ++i) {
     auto strides = PyList_GetItem(value, i);
-    if (!PyObject_IsInstance((PyObject *)strides, (PyObject *)&SizeExpr::Type) && !PyLong_Check(strides)) {
+    if (!PyObject_IsInstance((PyObject *)strides, (PyObject *)&SizeExpr::type) && !PyLong_Check(strides)) {
       PyErr_Format(PyExc_ValueError, "strides on %d is not SizeExpr or long type.", i);
       return -1;
     }
@@ -455,7 +455,7 @@ int OpsOperatorOutput::_set_strides(PyObject *self, PyObject *value, void *closu
   return 0;
 }
 
-PyObject *OpsOperatorOutput::_get_repeats(PyObject *self, void *closure) {
+PyObject *OpsOperatorOutput::GetRepeats(PyObject *self, void *closure) {
   auto operator_output = (OpsOperatorOutput::Object *)self;
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -469,7 +469,7 @@ PyObject *OpsOperatorOutput::_get_repeats(PyObject *self, void *closure) {
   return list;
 }
 
-int OpsOperatorOutput::_set_repeats(PyObject *self, PyObject *value, void *closure) {
+int OpsOperatorOutput::SetRepeats(PyObject *self, PyObject *value, void *closure) {
   auto operator_output = (OpsOperatorOutput::Object *)self;
   if (operator_output->attr_holder == nullptr) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
@@ -482,7 +482,7 @@ int OpsOperatorOutput::_set_repeats(PyObject *self, PyObject *value, void *closu
   operator_output->attr_holder->repeats.clear();
   for (int i = 0; i < PyList_Size(value); ++i) {
     auto repeats = PyList_GetItem(value, i);
-    if (!PyObject_IsInstance((PyObject *)repeats, (PyObject *)&SizeExpr::Type) && !PyLong_Check(repeats)) {
+    if (!PyObject_IsInstance((PyObject *)repeats, (PyObject *)&SizeExpr::type) && !PyLong_Check(repeats)) {
       PyErr_Format(PyExc_ValueError, "strides on %d is not SizeExpr or long type.", i);
       return -1;
     }
@@ -492,7 +492,7 @@ int OpsOperatorOutput::_set_repeats(PyObject *self, PyObject *value, void *closu
 }
 
 PyObject *OpsOperatorOutput::FromOp(int index, ge::Operator *op, ge::AscTensorAttr &tensor_attr) {
-  auto self = (OpsOperatorOutput::Object *)OpsOperatorOutput::Type.tp_alloc(&OpsOperatorOutput::Type, 0);
+  auto self = (OpsOperatorOutput::Object *)OpsOperatorOutput::type.tp_alloc(&OpsOperatorOutput::type, 0);
   if (self == nullptr) {
     return nullptr;
   }
@@ -559,11 +559,11 @@ class OpsOperator {
     auto self = (Object *)self_pyobject;
     delete self->op;
     self->op_base.op = nullptr;
-    Operator::_dealloc((PyObject *)self);
+    Operator::Dealloc((PyObject *)self);
   }
 
   static PyObject *OpsOperator_new(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
-    auto self = (Object *)Operator::_new(type, args, kwargs);
+    auto self = (Object *)Operator::New(type, args, kwargs);
     if (self == nullptr) {
       return nullptr;
     }
@@ -590,7 +590,7 @@ class OpsOperator {
     auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self_pyobject));
     // Ascir only need start node to pass graph as in_param
     if (ops_type.input_defs.empty()) {
-      if ((graph_object == nullptr) || !PyObject_IsInstance(graph_object, (PyObject *)&pyascir::HintGraph::Type)) {
+      if ((graph_object == nullptr) || !PyObject_IsInstance(graph_object, (PyObject *)&pyascir::HintGraph::type)) {
         PyErr_SetString(PyExc_TypeError, "The start node requires the graph to be passed in as an input parameter.");
         return -1;
       }
@@ -657,11 +657,11 @@ int OpsOperatorInput::_setter(PyObject *self, PyObject *value, void *closure) {
   auto self_ = (OpsOperator<ge::Operator>::Object *)self;
   int index = PyLong_AsLong((PyObject *)closure);
 
-  if (PyObject_IsInstance(value, (PyObject *)&Operator::Type)) {
+  if (PyObject_IsInstance(value, (PyObject *)&Operator::type)) {
     auto op = (Operator::Object *)value;
     ge::LinkByIrIndex( *op->op, 0, *self_->op, index);
     return 0;
-  } else if (PyObject_IsInstance(value, (PyObject *)&OpsOperatorOutput::Type)) {
+  } else if (PyObject_IsInstance(value, (PyObject *)&OpsOperatorOutput::type)) {
     auto output = (OpsOperatorOutput::Object *)value;
     ge::LinkByIrIndex(*output->op, output->index, *self_->op, index);
     return 0;
@@ -678,10 +678,10 @@ int OpsOperatorInput::_setter_list(PyObject *self, PyObject *value, void *closur
   ge::SetDynamicInputNumByIrIndex(*self_->op, ir_index, dynamic_num);
   for (uint32_t i = 0U; i < dynamic_num; ++i) {
     auto item = PyList_GetItem(value, i);
-    if (PyObject_IsInstance(item, (PyObject *)&Operator::Type)) {
+    if (PyObject_IsInstance(item, (PyObject *)&Operator::type)) {
       auto op = (Operator::Object *)item;
       ge::LinkByIrIndex(*op->op, 0, *self_->op, ir_index, i);
-    } else if (PyObject_IsInstance(item, (PyObject *)&OpsOperatorOutput::Type)) {
+    } else if (PyObject_IsInstance(item, (PyObject *)&OpsOperatorOutput::type)) {
       auto output = (OpsOperatorOutput::Object *)item;
       ge::LinkByIrIndex(*output->op, output->index, *self_->op, ir_index, i);
     } else {
@@ -811,7 +811,7 @@ void OpsOperatorTypeObject::InitPyType() {
   this->pytype = {PyVarObject_HEAD_INIT(nullptr, 0)};
   pytype.tp_name = op_type.c_str();
   pytype.tp_doc = op_type.c_str();
-  pytype.tp_base = &Operator::Type;
+  pytype.tp_base = &Operator::type;
   pytype.tp_basicsize = object_size + output_defs.size() * sizeof(PyObject *);
   pytype.tp_itemsize = 0;
   pytype.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
@@ -848,7 +848,7 @@ PyMODINIT_FUNC PyInit_graph(void) {
 
 static PyObject *UtilsDebugStr(PyObject *self_pyobject, PyObject *args) {
   PyObject *graph_object;
-  if (!PyArg_ParseTuple(args, "O!", &pyascir::HintGraph::Type, &graph_object)) {
+  if (!PyArg_ParseTuple(args, "O!", &pyascir::HintGraph::type, &graph_object)) {
     return PyErr_Format(PyExc_TypeError, "Argument must be a HintGraph object");
   }
 
@@ -893,18 +893,18 @@ static PyModuleDef DtypesModule = {
 
 static int OpsModule_init(PyObject *ascir_module) {
   auto module_types = std::vector{
-      std::pair{"SizeExpr", &pyascir::SizeExpr::Type},
-      std::pair{"Axis", &pyascir::Axis::Type},
-      std::pair{"OperatorOutput", &pyascir::OpsOperatorOutput::Type},
-      std::pair{"AscNodeAttr", &pyascir::AscNodeAttr::Type},
-      std::pair{"ApiInfo", &pyascir::ApiInfo::Type},
-      std::pair{"SchedInfo", &pyascir::SchedInfo::Type},
-      std::pair{"IrAttr", &pyascir::IrAttr::Type},
-      std::pair{"Operator", &pyascir::Operator::Type},
-      std::pair{"HintGraph", &pyascir::HintGraph::Type},
-      std::pair{"HintComputeGraph", &pyascir::HintComputeGraph::Type},
-      std::pair{"ShapeInfo", &pyascir::ShapeInfo::Type},
-      std::pair{"ScheduleResult", &pyascir::ScheduleResult::Type},
+      std::pair{"SizeExpr", &pyascir::SizeExpr::type},
+      std::pair{"Axis", &pyascir::Axis::type},
+      std::pair{"OperatorOutput", &pyascir::OpsOperatorOutput::type},
+      std::pair{"AscNodeAttr", &pyascir::AscNodeAttr::type},
+      std::pair{"ApiInfo", &pyascir::ApiInfo::type},
+      std::pair{"SchedInfo", &pyascir::SchedInfo::type},
+      std::pair{"IrAttr", &pyascir::IrAttr::type},
+      std::pair{"Operator", &pyascir::Operator::type},
+      std::pair{"HintGraph", &pyascir::HintGraph::type},
+      std::pair{"HintComputeGraph", &pyascir::HintComputeGraph::type},
+      std::pair{"ShapeInfo", &pyascir::ShapeInfo::type},
+      std::pair{"ScheduleResult", &pyascir::ScheduleResult::type},
   };
   for (auto [name, type] : module_types) {
     if (PyType_Ready(type) < 0) {
@@ -969,60 +969,60 @@ static pyascir::OpsOperatorTypeObject OpsOperators[] = {
 
 void pyascir_type_init() {
   using namespace pyascir;
-  // ApiInfo::Type
-  ApiInfo::Type.tp_name = "ApiInfo";
-  ApiInfo::Type.tp_basicsize = sizeof(ApiInfo::Object);
-  ApiInfo::Type.tp_itemsize = 0;
-  ApiInfo::Type.tp_dealloc = ApiInfo::_dealloc;
-  ApiInfo::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  ApiInfo::Type.tp_doc = "Api compute type attrs.";
-  ApiInfo::Type.tp_methods = nullptr;
-  ApiInfo::Type.tp_members = nullptr;
-  ApiInfo::Type.tp_getset = ApiInfo::GetSetters;
-  ApiInfo::Type.tp_init = nullptr;
-  ApiInfo::Type.tp_new = nullptr;
-  // SchedInfo::Type
-  SchedInfo::Type.tp_name = "SchedInfo";
-  SchedInfo::Type.tp_basicsize = sizeof(SchedInfo::Object);
-  SchedInfo::Type.tp_itemsize = 0;
-  SchedInfo::Type.tp_dealloc = SchedInfo::_dealloc;
-  SchedInfo::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  SchedInfo::Type.tp_doc = "Scheduled info attrs.";
-  SchedInfo::Type.tp_methods = nullptr;
-  SchedInfo::Type.tp_members = nullptr;
-  SchedInfo::Type.tp_getset = SchedInfo::GetSetters;
-  SchedInfo::Type.tp_init = nullptr;
-  SchedInfo::Type.tp_new = nullptr;
-  // IrAttr::Type
-  IrAttr::Type.tp_name = "IrAttr";
-  IrAttr::Type.tp_basicsize = sizeof(IrAttr::Object);
-  IrAttr::Type.tp_itemsize = 0;
-  IrAttr::Type.tp_dealloc = IrAttr::_dealloc;
-  IrAttr::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  IrAttr::Type.tp_doc = "ir attrs.";
-  IrAttr::Type.tp_methods = nullptr;
-  IrAttr::Type.tp_members = nullptr;
-  IrAttr::Type.tp_getset = nullptr;
-  IrAttr::Type.tp_init = nullptr;
-  IrAttr::Type.tp_new = nullptr;
-  // AscNodeAttr::Type
-  AscNodeAttr::Type.tp_name = "AscNodeAttr";
-  AscNodeAttr::Type.tp_basicsize = sizeof(AscNodeAttr::Object);
-  AscNodeAttr::Type.tp_itemsize = 0;
-  AscNodeAttr::Type.tp_dealloc = AscNodeAttr::_dealloc;
-  AscNodeAttr::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  AscNodeAttr::Type.tp_doc = "Node attributes.";
-  AscNodeAttr::Type.tp_methods = nullptr;
-  AscNodeAttr::Type.tp_members = AscNodeAttr::Members;
-  AscNodeAttr::Type.tp_init = nullptr;
-  AscNodeAttr::Type.tp_new = nullptr;
-  // OpsOperatorOutput::Type
-  OpsOperatorOutput::Type.tp_name = "OpsOperatorOutput";
-  OpsOperatorOutput::Type.tp_basicsize = sizeof(OpsOperatorOutput::Object);
-  OpsOperatorOutput::Type.tp_itemsize = 0;
-  OpsOperatorOutput::Type.tp_dealloc = OpsOperatorOutput::_dealloc;
-  OpsOperatorOutput::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  OpsOperatorOutput::Type.tp_getset = OpsOperatorOutput::GetSetters;
+  // ApiInfo::type
+  ApiInfo::type.tp_name = "ApiInfo";
+  ApiInfo::type.tp_basicsize = sizeof(ApiInfo::Object);
+  ApiInfo::type.tp_itemsize = 0;
+  ApiInfo::type.tp_dealloc = ApiInfo::Dealloc;
+  ApiInfo::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  ApiInfo::type.tp_doc = "Api compute type attrs.";
+  ApiInfo::type.tp_methods = nullptr;
+  ApiInfo::type.tp_members = nullptr;
+  ApiInfo::type.tp_getset = ApiInfo::GetSetters;
+  ApiInfo::type.tp_init = nullptr;
+  ApiInfo::type.tp_new = nullptr;
+  // SchedInfo::type
+  SchedInfo::type.tp_name = "SchedInfo";
+  SchedInfo::type.tp_basicsize = sizeof(SchedInfo::Object);
+  SchedInfo::type.tp_itemsize = 0;
+  SchedInfo::type.tp_dealloc = SchedInfo::Dealloc;
+  SchedInfo::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  SchedInfo::type.tp_doc = "Scheduled info attrs.";
+  SchedInfo::type.tp_methods = nullptr;
+  SchedInfo::type.tp_members = nullptr;
+  SchedInfo::type.tp_getset = SchedInfo::GetSetters;
+  SchedInfo::type.tp_init = nullptr;
+  SchedInfo::type.tp_new = nullptr;
+  // IrAttr::type
+  IrAttr::type.tp_name = "IrAttr";
+  IrAttr::type.tp_basicsize = sizeof(IrAttr::Object);
+  IrAttr::type.tp_itemsize = 0;
+  IrAttr::type.tp_dealloc = IrAttr::Dealloc;
+  IrAttr::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  IrAttr::type.tp_doc = "ir attrs.";
+  IrAttr::type.tp_methods = nullptr;
+  IrAttr::type.tp_members = nullptr;
+  IrAttr::type.tp_getset = nullptr;
+  IrAttr::type.tp_init = nullptr;
+  IrAttr::type.tp_new = nullptr;
+  // AscNodeAttr::type
+  AscNodeAttr::type.tp_name = "AscNodeAttr";
+  AscNodeAttr::type.tp_basicsize = sizeof(AscNodeAttr::Object);
+  AscNodeAttr::type.tp_itemsize = 0;
+  AscNodeAttr::type.tp_dealloc = AscNodeAttr::Dealloc;
+  AscNodeAttr::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  AscNodeAttr::type.tp_doc = "Node attributes.";
+  AscNodeAttr::type.tp_methods = nullptr;
+  AscNodeAttr::type.tp_members = AscNodeAttr::members;
+  AscNodeAttr::type.tp_init = nullptr;
+  AscNodeAttr::type.tp_new = nullptr;
+  // OpsOperatorOutput::type
+  OpsOperatorOutput::type.tp_name = "OpsOperatorOutput";
+  OpsOperatorOutput::type.tp_basicsize = sizeof(OpsOperatorOutput::Object);
+  OpsOperatorOutput::type.tp_itemsize = 0;
+  OpsOperatorOutput::type.tp_dealloc = OpsOperatorOutput::Dealloc;
+  OpsOperatorOutput::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  OpsOperatorOutput::type.tp_getset = OpsOperatorOutput::GetSetters;
 }
 
 PyMODINIT_FUNC PyInit_ascir(void) {

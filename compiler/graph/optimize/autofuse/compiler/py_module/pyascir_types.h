@@ -9,27 +9,31 @@
 #include "schedule_result.h"
 
 namespace pyascir {
+constexpr int kPythonSuccess = 1;
+constexpr int kPythonFail = 0;
+constexpr int kPythonError = -1;
+
 class SizeExpr {
  public:
   struct Object {
     PyObject_HEAD ge::Expression *expression;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
   static PyNumberMethods NumberMethods;
 
-  static void _dealloc(PyObject *self);
-  static PyObject *_new(PyTypeObject *type, PyObject *args, PyObject *kwargs);
-  static int _init(PyObject *self, PyObject *args, PyObject *kwargs);
-  static int _init(PyObject *self, const ge::Expression &expr);
+  static void Dealloc(PyObject *self);
+  static PyObject *New(PyTypeObject *type, PyObject *args, PyObject *kwargs);
+  static int Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs);
+  static int Init(PyObject *self_pyobject, const ge::Expression &expr);
   static PyObject *FromSizeExpr(const ge::Expression &expr);
   static const ge::Expression AsSizeExpr(PyObject *obj);
-  static PyObject *_add(PyObject *self, PyObject *args);
-  static PyObject *_mul(PyObject *self, PyObject *args);
-  static PyObject *_div(PyObject *self, PyObject *args);
-  static PyObject *_pow(PyObject *self, PyObject *args, PyObject *modulo);
-  static PyObject *_compare(PyObject *self, PyObject *other, int op);
+  static PyObject *Add(PyObject *self, PyObject *args);
+  static PyObject *Mul(PyObject *self, PyObject *args);
+  static PyObject *Div(PyObject *self, PyObject *args);
+  static PyObject *Pow(PyObject *self, PyObject *args, PyObject *modulo);
+  static PyObject *Compare(PyObject *self, PyObject *other, int op);
 };
 
 class Axis {
@@ -43,12 +47,12 @@ class Axis {
     PyObject *type;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
 
-  static void _dealloc(PyObject *self);
-  static PyObject *_new(PyTypeObject *type, PyObject *args, PyObject *kwargs);
-  static int _init(PyObject *self, int id, const ge::Expression& size, const char *name, ge::Axis::Type type);
+  static void Dealloc(PyObject *self);
+  static PyObject *New(PyTypeObject *type, PyObject *args, PyObject *kwargs);
+  static int Init(PyObject *self_pyobject, int id, const ge::Expression& size, const char *name, ge::Axis::Type type);
 };
 
 class Operator {
@@ -61,13 +65,13 @@ class Operator {
     ge::Operator* op;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
-  static PyMethodDef Methods[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
 
-  static void _dealloc(PyObject *self);
-  static PyObject *_new(PyTypeObject *type, PyObject *args, PyObject *kwargs);
-  static int _init(PyObject *self, PyObject* args, PyObject* kwargs);
+  static void Dealloc(PyObject *self_pyobject);
+  static PyObject *New(PyTypeObject *type, PyObject *args, PyObject *kwargs);
+  static int Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs);
 };
 
 class HintGraph {
@@ -79,21 +83,21 @@ class HintGraph {
     ge::AscGraph* graph;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
-  static PyMethodDef Methods[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
 
-  static void _dealloc(PyObject* self_pyobject);
-  static PyObject* _new(PyTypeObject* type, PyObject* args, PyObject* kwargs);
-  static int _init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
-  static PyObject* _create_size(PyObject* self_pyobject, PyObject* args);
-  static PyObject* _create_axis(PyObject* self_pyobject, PyObject* args, PyObject *kwargs);
-  static PyObject* _set_axis_map(PyObject* self_pyobject, PyObject* args);
+  static void Dealloc(PyObject* self_pyobject);
+  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
+  static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
+  static PyObject* CreateSize(PyObject* self_pyobject, PyObject* args);
+  static PyObject* CreateAxis(PyObject* self_pyobject, PyObject* args, PyObject *kwargs);
+  static PyObject* SetAxisMap(PyObject* self_pyobject, PyObject* args);
   static PyObject* FromGraph(ge::AscGraph* graph);
-  static PyObject* get_input_num(PyObject *self_pyobject);
-  static PyObject* get_output_num(PyObject *self_pyobject);
-  static PyObject* get_name(PyObject *self_pyobject);
-  static PyObject* set_name(PyObject* self_pyobject, PyObject* args);
+  static PyObject* GetInputNum(PyObject *self_pyobject);
+  static PyObject* GetOutputNum(PyObject *self_pyobject);
+  static PyObject* GetName(PyObject *self_pyobject);
+  static PyObject* SetName(PyObject* self_pyobject, PyObject* args);
 };
 
 class HintComputeGraph {
@@ -104,14 +108,14 @@ class HintComputeGraph {
     ge::ComputeGraphPtr compute_graph;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
-  static PyMethodDef Methods[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
 
-  static void _dealloc(PyObject* self_pyobject);
-  static PyObject* _new(PyTypeObject* type, PyObject* args, PyObject* kwargs);
-  static int _init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
-  static PyObject* get_info(PyObject *self_pyobject);
+  static void Dealloc(PyObject* self_pyobject);
+  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
+  static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
+  static PyObject* GetInfo(PyObject *self_pyobject);
 };
 
 class ShapeInfo {
@@ -121,13 +125,13 @@ class ShapeInfo {
     std::map<std::string, std::string> shape_info;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
-  static PyMethodDef Methods[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
 
-  static void _dealloc(PyObject* self_pyobject);
-  static PyObject* _new(PyTypeObject* type, PyObject* args, PyObject* kwargs);
-  static int _init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
+  static void Dealloc(PyObject* self_pyobject);
+  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
+  static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
 };
 
 class ScheduleResult {
@@ -137,15 +141,15 @@ class ScheduleResult {
     ascir::ScheduleResult schedule_result;
   };
 
-  static PyTypeObject Type;
-  static PyMemberDef Members[];
-  static PyMethodDef Methods[];
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
   static PyGetSetDef GetSetters[];
 
   static PyObject* FromScheduleResult(ascir::ScheduleResult &schedule_result);
-  static void _dealloc(PyObject* self_pyobject);
-  static PyObject* _new(PyTypeObject* type, PyObject* args, PyObject* kwargs);
-  static int32_t _init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
+  static void Dealloc(PyObject* self_pyobject);
+  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
+  static int32_t Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
   static PyObject* _add_schedule_group(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
   static PyObject* _get_schedule_groups(PyObject* self_pyobject);
 };

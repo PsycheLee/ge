@@ -1,5 +1,6 @@
 /*
- * Copyright (c) 2025 Huawei Technologies Co. All rights reserved.
+ * Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+ * Create Data : 2025
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,7 +28,7 @@
 namespace pyascir {
 bool ShapeInfoDeserialize(const std::string to_be_deserialized, PyObject *py_obj) {
   try {
-    auto shape_info = (pyascir::ShapeInfo::Object *)py_obj;
+    auto shape_info = reinterpret_cast<pyascir::ShapeInfo::Object *>(py_obj);
     nlohmann::json j = nlohmann::json::parse(to_be_deserialized);
     if (j.is_object()) {
       for (const auto &[dim_name, dim_value] : j.items()) {
@@ -73,8 +74,8 @@ bool OutputSymbolShapeDeserialize(PyObject *output_shape_obj, std::vector<std::v
 
 bool ComputeGraphDeserialize(const std::string to_be_deserialized, PyObject* py_obj) {
   // construct HintComputeGraph instance
-  pyascir::HintComputeGraph::_init(py_obj, nullptr, nullptr);
-  auto compute_graph = (pyascir::HintComputeGraph::Object *)py_obj;
+  pyascir::HintComputeGraph::Init(py_obj, nullptr, nullptr);
+  auto compute_graph = reinterpret_cast<pyascir::HintComputeGraph::Object *>(py_obj);
   GE_CHK_BOOL_RET_SPECIAL_STATUS(compute_graph->compute_graph == nullptr, false, "compute_graph is nullptr");
   ge::ModelSerializeImp serialize_imp;
   ge::proto::GraphDef graph_def;
@@ -88,6 +89,8 @@ bool ComputeGraphDeserialize(const std::string to_be_deserialized, PyObject* py_
 
 PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kwds)
 {
+  (void)self_pyobject;
+  (void)kwds;
   std::string type_graph = "asc_graph";
   std::string type_shape_info = "symbol_source_info";
   std::string type_compute_graph = "compute_graph";
@@ -104,26 +107,26 @@ PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kw
   obj_str = std::string(obj);
   LOG_PRINT("UtilsDeserialize type: %s, obj: %s", type_str.c_str(), obj_str.c_str());
   if (type_str == type_graph) {
-    PyObject* hint_graph_obj = pyascir::HintGraph::_new(&pyascir::HintGraph::Type, nullptr, nullptr);
+    PyObject* hint_graph_obj = pyascir::HintGraph::New(&pyascir::HintGraph::type, nullptr, nullptr);
     GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_graph_obj == nullptr, PyErr_Format(PyExc_TypeError, "HintGraph new fail"),
                                    "HintGraph new fail");
     // construct HinGraph instance
     PyObject* name_obj = PyUnicode_FromString("");
     PyObject* args = PyTuple_Pack(1, name_obj);
-    auto ret_init = pyascir::HintGraph::_init(hint_graph_obj, args, nullptr);
+    auto ret_init = pyascir::HintGraph::Init(hint_graph_obj, args, nullptr);
     GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
                                    "HintGraph init fail");
     Py_DECREF(args);
-    auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
+    auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(hint_graph_obj);
     ge::AscGraph tmp_graph("fused_graph");
     auto ret = ge::AscGraphUtils::DeserializeFromReadable(obj_str, tmp_graph);
     if (ret != 0) {
       return PyErr_Format(PyExc_TypeError, "HintGraph DeserializeFromReadable fail");
     }
     hint_graph->graph->CopyFrom(tmp_graph);
-    return (PyObject *)hint_graph;
+    return reinterpret_cast<PyObject *>(hint_graph);
   } else if (type_str == type_shape_info) {
-    PyObject* shape_info = pyascir::ShapeInfo::_new(&pyascir::ShapeInfo::Type, nullptr, nullptr);
+    PyObject* shape_info = pyascir::ShapeInfo::New(&pyascir::ShapeInfo::type, nullptr, nullptr);
     GE_CHK_BOOL_RET_SPECIAL_STATUS(shape_info == nullptr, PyErr_Format(PyExc_TypeError, "ShapeInfo new fail"),
                                    "ShapeInfo new fail");
     if (!pyascir::ShapeInfoDeserialize(obj_str, shape_info)) {
@@ -131,9 +134,9 @@ PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kw
       PyErr_Format(PyExc_TypeError, "ShapeInfo Deserialize fail");
       return nullptr;
     }
-    return (PyObject *)shape_info;
+    return shape_info;
   } else if (type_str == type_compute_graph) {
-    PyObject* hint_compute_graph_obj = pyascir::HintComputeGraph::_new(&pyascir::HintComputeGraph::Type, nullptr, nullptr);
+    PyObject* hint_compute_graph_obj = pyascir::HintComputeGraph::New(&pyascir::HintComputeGraph::type, nullptr, nullptr);
     GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_compute_graph_obj == nullptr,
           PyErr_Format(PyExc_TypeError, "HintComputeGraph new fail"), "HintComputeGraph new fail");
     if (!pyascir::ComputeGraphDeserialize(obj_str, hint_compute_graph_obj)) {
