@@ -445,7 +445,7 @@ std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_til
   std::string const_expr_str = std::string(size.Str().get());
   if (size.IsConstExpr()) {
     if (const_expr_str.find("Rational") != std::string::npos) {
-      return "((unsigned int)(int)" + const_expr_str + ")";
+      return "((uint32_t)(int32_t)" + const_expr_str + ")";
     } else {
       return const_expr_str;
     }
@@ -454,7 +454,7 @@ std::string codegen::Tiler::Size(const ascir::SizeExpr &size, bool using_int_til
   if (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
     // 因此参与float计算时，aicore函数中不能直接将float转换为unsigned int，需要转换为int，再转换为unsigned int
-    str_ret = "((unsigned int)(int)" + str_ret + ")";
+    str_ret = "((uint32_t)(int32_t)" + str_ret + ")";
   }
   return str_ret;
 }
@@ -465,7 +465,7 @@ std::string codegen::Tiler::ActualSize(const ascir::SizeExpr &size, bool using_i
   if (using_int_tiling_data || str_ret.find("Rational") != std::string::npos) {
     // 默认tiling_data是uint32_t的，而ascendc不支持将uint32_t转为float
     // 因此参与float计算时，aicore函数中不能直接将float转换为unsigned int，需要转换为int，再转换为unsigned int
-    str_ret = "((unsigned int)(int)" + str_ret + ")";
+    str_ret = "((uint32_t)(int32_t)" + str_ret + ")";
   }
   return str_ret;
 }
@@ -2545,14 +2545,14 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
      << " dst_params = {" << std::endl << ".shape  = {";
   for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
     auto pos = y.vectorized_axis_pos[i];
-    ss  << tiler.Size(y.axis_size[pos]);
+    ss  << tiler.Size(y.axis_size[pos], true);
     if (i != y.vectorized_axis.size() - 1) {
       ss << ", ";
     }
   }
   ss << "}," << std::endl << ".stride = {";
   for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
-    ss  << tiler.Size(y.vectorized_strides[i]);
+    ss  << tiler.Size(y.vectorized_strides[i], true);
     if (i != y.vectorized_axis.size() - 1) {
       ss << ", ";
     }
@@ -2572,14 +2572,14 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
     ss << "{" << std::endl << ".shape  = {";
     for (size_t i = 0; i < x.vectorized_axis.size(); i++) {
       auto pos = x.vectorized_axis_pos[i];
-      ss << tiler.Size(x.axis_size[pos]);
+      ss << tiler.Size(x.axis_size[pos], true);
       if (i != x.vectorized_axis.size()) {
         ss << ", ";
       }
     }
     ss << "}," << std::endl << ".stride = {";
     for (size_t i = 0; i < x.vectorized_axis.size(); i++) {
-      ss << tiler.Size(x.vectorized_strides[i]);
+      ss << tiler.Size(x.vectorized_strides[i], true);
       if (i != x.vectorized_axis.size() - 1) {
         ss << ", ";
       }
