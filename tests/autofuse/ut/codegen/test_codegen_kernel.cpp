@@ -1862,7 +1862,7 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * ((unsigned int)(int)(16 * Ceiling((Rational(1 , 16) * t.s2))))], local_0[outer_for_0 * ((unsigned int)(int)(16 * Ceiling((Rational(1 , 16) * t.s2))))], t.s2, tmp_buf);\n\n}\n"
+    "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], local_0[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], t.s2, tmp_buf);\n\n}\n"
   });
 }
 
@@ -2286,7 +2286,7 @@ TEST(CodegenKernel, Kernel_IndexExprTensorInit) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-          "const half scalar_0 = ((unsigned int)(int)t.s0);\n"
+          "const half scalar_0 = ((uint32_t)(int32_t)t.s0);\n"
           "const half scalar_0_recip = (half)((float)1.0 / (float)scalar_0);\n"
           });
 }
