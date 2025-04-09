@@ -21,6 +21,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/zerosLike.cpp
         ../reg_func/cast.cpp
         ../reg_func/isfinite.cpp
+        ../reg_func/default_reg_func.cpp
         )
 
 target_link_options(ascir_builtin_ops PRIVATE
@@ -32,6 +33,7 @@ target_link_options(ascir_builtin_ops PRIVATE
 target_link_libraries(ascir_builtin_ops PRIVATE aihac_ir_register ascend_protobuf)
 
 target_include_directories(ascir_builtin_ops PRIVATE
+        ../reg_func/default_reg_func.h
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph

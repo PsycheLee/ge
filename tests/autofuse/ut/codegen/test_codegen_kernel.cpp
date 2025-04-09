@@ -3040,13 +3040,10 @@ TEST(CodegenKernel, TmpBufAllocCall) {
   std::string result;
   result = tpipe.TmpBufAlloc(graph);
 
-  int count = 0;
-  size_t pos = 0;
-  std::string subStr = "tmp_buf";
-  while ((pos = result.find(subStr, pos)) != std::string::npos) {
-    ++count;
-    pos += subStr.length();
-  }
-
-  EXPECT_EQ(count, 2);
+  EXPECT_EQ(result, "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
+"tpipe.InitBuffer(tmp_tbuf, 8192);\n"
+"LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n"
+"TBuf<TPosition::VECCALC> tmp_tbuf_0;\n"
+"tpipe.InitBuffer(tmp_tbuf_0, 8192);\n"
+"LocalTensor<uint8_t> tmp_buf_0 = tmp_tbuf_0.Get<uint8_t>();\n");
 }

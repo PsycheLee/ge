@@ -1,0 +1,45 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025 All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include "defalut_reg_func.h"
+
+#include <cstdint>
+#include <algorithm>
+
+namespace ge {
+namespace ascir {
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNode &node)
+{
+    Expression tmp_size = ge::Symbol(8192);
+    ge::TmpBufDesc desc = {tmp_size, -1};
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
+    tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+    return tmp_buf_descs;
+}
+
+Expression GetInputSize(ge::AscNodeInputs &node_inputs)
+{
+    uint32_t axis_id = UINT32_MAX;
+    for (auto vec_axis : node_inputs[0].attr.vectorized_axis) {
+        auto pos = std::find(node_inputs[0].attr.axis.begin(), node_inputs[0].attr.axis.end(), vec_axis);
+        GE_ASSERT_TRUE(pos != node_inputs[0].attr.axis.end(), "Incorrect axis ID in vectorized_axis");
+        axis_id = std::min(axis_id, static_cast<uint32_t>(pos - node_inputs[0].attr.axis.begin()));
+    }
+    Expression input_size = node_inputs[0].attr.repeats[axis_id] * node_inputs[0].attr.strides[axis_id];
+    return input_size;
+}
+
+}
+}

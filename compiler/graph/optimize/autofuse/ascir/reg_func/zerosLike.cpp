@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "ascend_ir.h"
+#include "defalut_reg_func.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace ascir {
@@ -23,17 +25,16 @@ constexpr int32_t BASIC_TMP_SIZE = 8192;
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcZerosLikeTmpSize(const ge::AscNode &node)
 {
     AscNodeInputs node_inputs = node.inputs;
-    auto typeSize = Expression(Symbol(GetSizeByDataType(node_inputs[0].attr.dtype)));
+    auto type_size = Expression(Symbol(GetSizeByDataType(node_inputs[0].attr.dtype)));
 
-    uint64_t axisId = node_inputs[0].attr.vectorized_axis[0];
-    Expression inputSize = node_inputs[0].attr.repeats[axisId] * node_inputs[0].attr.strides[axisId];
+    Expression input_size = GetInputSize(node_inputs);
 
-    Expression minTempSize = sym::Max(typeSize * inputSize, ge::Symbol(BASIC_TMP_SIZE));
+    Expression min_temp_size = sym::Max(type_size * input_size, ge::Symbol(BASIC_TMP_SIZE));
 
-    ge::TmpBufDesc desc = {minTempSize, -1};
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
-    return tmpBufDescs;
+    ge::TmpBufDesc desc = {min_temp_size, -1};
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
+    tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+    return tmp_buf_descs;
 }
 }
 }

@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 #include "ascend_ir.h"
+#include "defalut_reg_func.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace ascir {
@@ -26,26 +28,23 @@ constexpr int32_t BASIC_TMP_SIZE = 8192;
 //isfinite tmp buf has two part
 //1.sign_mask = ONE_BLK_SIZE
 //2.half_isfinite
-//if inputSize > MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE
+//if input_size > MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE
 //  half_isfinite = MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE
 //else
-//  half_isfinite = inputSize
+//  half_isfinite = input_size
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcIsFiniteTmpSize(const ge::AscNode &node)
 {
     AscNodeInputs node_inputs = node.inputs;
-    auto typeSize = Expression(Symbol(GetSizeByDataType(node_inputs[0].attr.dtype)));
+    Expression input_size = GetInputSize(node_inputs);
 
-    uint64_t axisId = node_inputs[0].attr.vectorized_axis[0];
-    Expression inputSize = node_inputs[0].attr.repeats[axisId] * node_inputs[0].attr.strides[axisId];
-    Expression minTempSize;
-    
-    minTempSize = sym::Max(typeSize * inputSize + ge::Symbol(ONE_BLK_SIZE), ge::Symbol(BASIC_TMP_SIZE));
-    minTempSize = sym::Min(minTempSize, ge::Symbol(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE));
+    auto type_size = Expression(Symbol(GetSizeByDataType(node_inputs[0].attr.dtype)));
+    Expression min_temp_size = sym::Max(ge::Symbol(BASIC_TMP_SIZE), type_size * input_size + ge::Symbol(ONE_BLK_SIZE));
+    min_temp_size = sym::Min(ge::Symbol(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE), min_temp_size);
 
-    ge::TmpBufDesc desc = {minTempSize, -1};
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
-    return tmpBufDescs;
+    ge::TmpBufDesc desc = {min_temp_size, -1};
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
+    tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+    return tmp_buf_descs;
 }
 }
 }
