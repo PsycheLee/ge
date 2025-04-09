@@ -378,6 +378,88 @@ void Construct_Softmax(ge::AscGraph &graph) {
   buf3.y.dtype = ge::DT_FLOAT16;
 }
 
+void Construct_Normal_Struct(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0 * s1 * s2);
+  auto z1 = graph.CreateAxis("z1", s3);
+
+  auto axis = {z0.id, z1.id};
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  arg4_1.y.dtype = ge::DT_FLOAT16;
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.sched.axis = axis;
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT16;
+  *b0_load.y.axis = axis;
+  *b0_load.y.repeats = {s0 * s1 * s2, s3};
+  *b0_load.y.strides = {s3, One};
+
+  Exp b1_exp("b1_exp");
+  b1_exp.x = b0_load.y;
+  b1_exp.attr.sched.axis = axis;
+  b1_exp.attr.api.compute_type = ComputeType::kComputeElewise;
+  b1_exp.attr.api.type = ge::ApiType::kAPITypeCompute;
+  b1_exp.y.dtype = ge::DT_FLOAT16;
+  *b1_exp.y.axis = axis;
+  *b1_exp.y.repeats = {s0 * s1 * s2, s3};
+  *b1_exp.y.strides = {s3, One};
+
+  Abs b0_abs("b0_abs");
+  b0_abs.x = b1_exp.y;
+  b0_abs.attr.sched.axis = axis;
+  b0_abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_abs.y.dtype = ge::DT_FLOAT16;
+  *b0_abs.y.axis = axis;
+  *b0_abs.y.repeats = {s0 * s1 * s2, s3};
+  *b0_abs.y.strides = {s3, One};
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = b0_abs.y;
+  b0_max.attr.sched.axis = axis;
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT16;
+  *b0_max.y.axis = axis;
+  *b0_max.y.repeats = {s0 * s1 * s2, s3};
+  *b0_max.y.strides = {One, Zero};
+
+  Broadcast b1_broadcast("b1_broadcast");
+  b1_broadcast.x = b0_max.y;
+  b1_broadcast.attr.sched.axis = axis;
+  b1_broadcast.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  b1_broadcast.y.dtype = ge::DT_FLOAT16;
+  *b1_broadcast.y.axis = axis;
+  *b1_broadcast.y.repeats = {s0 * s1 * s2, s3};
+  *b1_broadcast.y.strides = {s3, One};
+
+  ge::ascir_op::Sub b1_sub("b1_sub");
+  b1_sub.x1 = b1_exp.y;
+  b1_sub.x2 = b1_broadcast.y;
+  b1_sub.attr.sched.axis = axis;
+  b1_sub.attr.api.compute_type = ComputeType::kComputeElewise;
+  b1_sub.y.dtype = ge::DT_FLOAT16;
+  *b1_sub.y.axis = axis;
+  *b1_sub.y.repeats = {s0 * s1 * s2, s3};
+  *b1_sub.y.strides = {s3, One};
+
+  Store b1_store("b1_store");
+  b1_store.x = b1_sub.y;
+  b1_store.attr.sched.axis = axis;
+  b1_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b1_store.y.dtype = ge::DT_FLOAT16;
+  *b1_store.y.axis = axis;
+  *b1_store.y.repeats = {s0 * s1 * s2, s3};
+  *b1_store.y.strides = {s3, One};
+}
+
 namespace optimize {
 class AutoSchedulerUT : public ::testing::Test {
  protected:
@@ -827,8 +909,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   Scheduler scheduler(graph, axes_group, tiling_case);
   EXPECT_EQ(scheduler.AlignVectorizedStrides(abs_node), SUCCESS);
 
-  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()),
-            "(16 * Ceiling((Rational(1 , 16) * s1)))");
+  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "s1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[2].Str().get()), "0");
 }
@@ -861,7 +942,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   AxisGroup axis_group;
   axis_group.y_group = {0};
   TilingCase tiling_case;
-  Scheduler scheduler(graph, axis_group, tiling_case);
+  Scheduler scheduler(graph, axis_group, tiling_case, 1);
 
   auto load_node = graph.FindNode("load_i");
   EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node), 0);
@@ -1223,5 +1304,21 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion) {
   EXPECT_EQ(impl_graphs.size(), 1);
   auto dump_graph = utils::DebugStr(impl_graphs[0]);
   std::cout << dump_graph << std::endl;
+
+  EXPECT_TRUE(ScheduleUtils::IsReduceArFullLoad(impl_graphs[0]));
+  EXPECT_FALSE(ScheduleUtils::IsNormStruct(impl_graphs[0]));
+}
+
+TEST(AutoSchedulerUT, Autoschedule_autoschedule_normal_struct) {
+  ge::AscGraph graph("NormalStructFussion");
+  Construct_Normal_Struct(graph);
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule autoschedule(graph, impl_graphs);
+  autoschedule.DoAutoSchedule();
+  EXPECT_EQ(impl_graphs.size(), 1);
+  auto dump_graph = utils::DebugStr(impl_graphs[0]);
+  std::cout << dump_graph << std::endl;
+  EXPECT_TRUE(ScheduleUtils::IsNormStruct(impl_graphs[0]));
 }
 }  // namespace optimize

@@ -51,10 +51,11 @@ class TilingGroup {
   static void NormGroup(AxisGroup &group);
 
  private:
-  static Status GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes_group, bool is_reduce_ar_fullLoad = false);
 
   static Status GenElewiseTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static Status GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
+  static Status GenReduceTilingGroupArFullLoad(ge::AscNode &node, AxisGroup &axes_group);
   static Status GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group);
   static bool IsXYREmptyGroup(const AxisGroup &axis_group);
   static GroupType GetGroupType(const AxisGroup &axes_group);

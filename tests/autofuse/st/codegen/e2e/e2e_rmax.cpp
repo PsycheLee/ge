@@ -1,4 +1,4 @@
-#include "e2e_broadcast.h"
+#include "e2e_rmax.h"
 
 #include "ascend_ir.h"
 #include "ascir_ops.h"
@@ -8,7 +8,7 @@ using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
 
-void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, bool is_f16) {
+void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) {
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
 
@@ -18,11 +18,7 @@ void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, bool is_f16) {
 
   Data x("x");
   graph.AddNode(x);
-  if (is_f16) {
-    x.y.dtype = ge::DT_FLOAT16;
-  } else {
-    x.y.dtype = ge::DT_FLOAT;
-  }
+  x.y.dtype = data_type;
 
   Load load("load");
   graph.AddNode(load);
@@ -51,28 +47,17 @@ void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, bool is_f16) {
   Output y("y");
   graph.AddNode(y);
   y.x = store.y;
-  if (is_f16) {
-    y.y.dtype = ge::DT_FLOAT16;
-  } else {
-    y.y.dtype = ge::DT_FLOAT;
-  }
-
-  //graph.SetInputs({x});
-  //graph.SetOutputs({y});
+  y.y.dtype = data_type;
 }
 
-void LoadRmaxStore_AfterAutofuse(ge::AscGraph& graph, bool is_f16 = true) {
+void LoadRmaxStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   auto x = graph.FindNode("x");
   x->attr.api.compute_type = ComputeType::kComputeInvalid;
   x->attr.api.type = ApiType::kAPITypeBuffer;
   x->attr.api.unit = ComputeUnit::kUnitNone;
 
   auto load = graph.FindNode("load");
-  if (is_f16) {
-    load->outputs[0].attr.dtype = ge::DT_FLOAT16;
-  } else {
-    load->outputs[0].attr.dtype = ge::DT_FLOAT;
-  }
+  load->outputs[0].attr.dtype = data_type;
 
   load->attr.api.compute_type = ComputeType::kComputeLoad;
   load->attr.api.type = ApiType::kAPITypeCompute;
@@ -80,22 +65,14 @@ void LoadRmaxStore_AfterAutofuse(ge::AscGraph& graph, bool is_f16 = true) {
 
   auto rmax = graph.FindNode("rmax");
   rmax->attr.api.compute_type = ComputeType::kComputeReduce;
-  if (is_f16) {
-    rmax->outputs[0].attr.dtype = ge::DT_FLOAT16;
-  } else {
-    rmax->outputs[0].attr.dtype = ge::DT_FLOAT;
-  }
+  rmax->outputs[0].attr.dtype = data_type;
 
   rmax->attr.api.type = ApiType::kAPITypeCompute;
   rmax->attr.api.unit = ComputeUnit::kUnitVector;
 
   auto store = graph.FindNode("store");
   store->attr.api.compute_type = ComputeType::kComputeStore;
-  if (is_f16) {
-    store->outputs[0].attr.dtype = ge::DT_FLOAT16;
-  } else {
-    store->outputs[0].attr.dtype = ge::DT_FLOAT;
-  }
+  store->outputs[0].attr.dtype = data_type;
 
   store->attr.api.type = ApiType::kAPITypeCompute;
   store->attr.api.unit = ComputeUnit::kUnitMTE2;
@@ -128,14 +105,15 @@ void LoadRmaxStore_AfterAutofuse(ge::AscGraph& graph, bool is_f16 = true) {
   // Vectorized/Loop axis
   load->attr.sched.loop_axis = z1T->id;
   load->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
-  vectorized_strides[0] = graph.FindAxis(z1t->id)->size;
+  auto size = ge::GetSizeByDataType(data_type);
+  vectorized_strides[0] = ge::sym::Align(graph.FindAxis(z1t->id)->size, 32 / size);
   load->outputs[0].attr.vectorized_strides = vectorized_strides;
 
   rmax->attr.sched.loop_axis = z1T->id;
   rmax->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
   rmax->outputs[0].attr.vectorized_strides = {One, Zero};
 
-  store->attr.sched.loop_axis = z1T->id;
+  store->attr.sched.loop_axis = z0Tb->id;
   store->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
   store->outputs[0].attr.vectorized_strides = {One, Zero};
 
@@ -172,6 +150,15 @@ void LoadRmaxStore_AfterAutofuse(ge::AscGraph& graph, bool is_f16 = true) {
   rmax->outputs[0].attr.que.buf_num = 2;
   rmax->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rmax->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rmax);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rmax->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
 
   store->outputs[0].attr.mem.tensor_id = 3;
   store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;

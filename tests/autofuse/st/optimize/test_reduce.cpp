@@ -1,0 +1,231 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "gtest/gtest.h"
+
+#include "ascend_ir.h"
+#include "ascend_ir_def.h"
+#include "ascir_ops.h"
+#define private public
+#include "optimize.h"
+#include "autoschedule/autoschedule.h"
+#undef private
+#include "ascir_ops_utils.h"
+#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/compute_graph.h"
+#include "graph/node.h"
+#include "graph/utils/graph_utils.h"
+#include "attr_utils.h"
+#include "graph/debug/ge_op_types.h"
+#include "autoschedule/axis_group.h"
+#include "schedule_utils.h"
+#include "fused_graph/fused_graph_unfolder.h"
+
+using namespace std;
+using namespace ge;
+using namespace ge::ops;
+using namespace ge::ascir_op;
+using optimize::autoschedule::AxisGroup;
+
+void Construct_Reduce_RARA(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  arg4_1.y.dtype = ge::DT_FLOAT;
+  arg4_1.ir_attr.SetIndex(0);
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT;
+  *b0_load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *b0_load.y.repeats = {s0, s1, s2, s3};
+  *b0_load.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Abs abs("abs");
+  abs.x = b0_load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = abs.y;
+  b0_max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT;
+  *b0_max.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *b0_max.y.repeats = {One, s1, One, s3};
+  *b0_max.y.strides = {Zero, s3, Zero, One};
+
+  Store b3_store("b3_store");
+  b3_store.x = b0_max.y;
+  b3_store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  b3_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b3_store.y.dtype = ge::DT_FLOAT;
+  *b3_store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *b3_store.y.repeats = {One, s1, One, s3};
+  *b3_store.y.strides = {Zero, s3, Zero, One};
+
+  Output buf3("buf3");
+  buf3.x = b3_store.y;
+  buf3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf3.y.dtype = ge::DT_FLOAT;
+  buf3.ir_attr.SetIndex(0);
+}
+
+void Construct_Reduce_ARAR(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  arg4_1.y.dtype = ge::DT_FLOAT;
+  arg4_1.ir_attr.SetIndex(0);
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT;
+  *b0_load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *b0_load.y.repeats = {s0, s1, s2, s3};
+  *b0_load.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  Abs abs("abs");
+  abs.x = b0_load.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = abs.y;
+  b0_max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT;
+  *b0_max.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *b0_max.y.repeats = {s0, One, s2, One};
+  *b0_max.y.strides = {s2, Zero, One, Zero};
+
+  Store b3_store("b3_store");
+  b3_store.x = b0_max.y;
+  b3_store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  b3_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b3_store.y.dtype = ge::DT_FLOAT;
+  *b3_store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *b3_store.y.repeats = {s0, One, s2, One};
+  *b3_store.y.strides = {s2, Zero, One, Zero};
+
+  Output buf3("buf3");
+  buf3.x = b3_store.y;
+  buf3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf3.y.dtype = ge::DT_FLOAT;
+  buf3.ir_attr.SetIndex(0);
+}
+
+namespace optimize {
+class OptimizerReduceSt : public ::testing::Test {
+ protected:
+  void SetUp() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  }
+  void TearDown() override {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+  }
+
+  optimize::Optimizer optimizer;
+
+  OptimizerReduceSt() : optimizer(optimize::OptimizerOptions{}) {}
+
+  static std::string ExpressToStr(std::vector<ge::Expression> exprs) {
+    std::stringstream ss;
+    for (auto &size_expr : exprs) {
+      ss << std::string(size_expr.Str().get()) << ", ";
+    }
+    return ss.str();
+  }
+
+  static std::string RepeatsToStr(const ge::AscGraph &graph, const char *node_name) {
+    auto node = graph.FindNode(node_name);
+    if (node == nullptr) {
+      return "";
+    }
+    return ExpressToStr(node->outputs[0].attr.repeats);
+  }
+
+  static std::string StridesToStr(const ge::AscGraph &graph, const char *node_name) {
+    auto node = graph.FindNode(node_name);
+    if (node == nullptr) {
+      return "";
+    }
+    return ExpressToStr(node->outputs[0].attr.strides);
+  }
+
+  static std::string AxisToStr(ge::AscGraph &graph, const char *node_name) {
+    auto node = graph.FindNode(node_name);
+    if (node == nullptr) {
+      return "";
+    }
+    std::stringstream ss;
+    for (auto axis_id : node->outputs[0].attr.axis) {
+      ss << graph.FindAxis(axis_id)->name << ", ";
+    }
+    return ss.str();
+  }
+};
+
+TEST_F(OptimizerReduceSt, TestReduce_RARA) {
+  ge::AscGraph graph("REDUCE_RARA");
+  Construct_Reduce_RARA(graph);
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+}
+
+TEST_F(OptimizerReduceSt, TestReduce_ARAR) {
+  ge::AscGraph graph("REDUCE_ARAR");
+  Construct_Reduce_ARAR(graph);
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
+}
+
+}  // namespace optimize

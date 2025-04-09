@@ -30,6 +30,7 @@ struct TilingCase {
   ascir::AxisId ub_tiling_id_y = kDefaultAxisId;
   ascir::AxisId ub_tiling_id_r = kDefaultAxisId;
   ascir::AxisId block_tiling_id = kDefaultAxisId;
+  ascir::AxisId reduce_outer_id = kDefaultAxisId;
   bool reduce_is_block = false;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_x;
   std::pair<ge::AxisPtr, ge::AxisPtr> ub_tiling_y;
@@ -41,8 +42,10 @@ struct TilingCase {
 class Scheduler {
  public:
   Scheduler() = delete;
-  explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase tiling_case)
-      : graph_(graph), axes_group_(axes_group), tiling_case_(std::move(tiling_case)) {};
+  explicit Scheduler(ascir::ImplGraph &graph, const AxisGroup &axes_group, TilingCase tiling_case,
+                     int32_t zero_stride_num = 0, bool is_last_axis_reduce = false)
+      : graph_(graph), axes_group_(axes_group), tiling_case_(std::move(tiling_case)), zero_stride_num_(zero_stride_num),
+        is_last_axis_reduce_(is_last_axis_reduce) {};
 
   Status DoScheduler();
   Status Tiling(std::vector<ascir::AxisId> &tile_out_axes);
@@ -86,6 +89,8 @@ class Scheduler {
   const AxisGroup &axes_group_;
   TilingCase tiling_case_;
   bool is_reuse_input_ = false;
+  int32_t zero_stride_num_ = 0;
+  bool is_last_axis_reduce_ = false;
 };
 
 class AutoSchedule {

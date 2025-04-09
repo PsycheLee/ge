@@ -73,6 +73,8 @@ __aicore__ inline void CacheUpdate(const LocalTensor<T> &dst, const LocalTensor<
   int64_t cache_offset = cache_id * dim_a_align;
   for (uint64_t i = 0; i < cache_id; i++) {
     operatorFunc(src, dst[i * dim_a_align], src, dim_a);
+    pipe_barrier(PIPE_V);
   }
+  pipe_barrier(PIPE_V);
   DataCopy(dst[cache_offset], src, dim_a_align);
 }

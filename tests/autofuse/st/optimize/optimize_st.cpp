@@ -613,6 +613,8 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  EXPECT_TRUE(ScheduleUtils::IsReduceArFullLoad(impl_graph));
+  EXPECT_FALSE(ScheduleUtils::IsNormStruct(impl_graph));
 
   auto load0 = impl_graph.FindNode("b0_load");
   ASSERT_NE(load0, nullptr);

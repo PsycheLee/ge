@@ -383,25 +383,77 @@ Status Optimizer::AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph 
   return 0;
 }
 
-Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
+void FindNotLoopAxis(const ascir::NodeView& node, ascir::ImplGraph& impl_graph,
+                     std::vector<int64_t> &not_loop_axis, bool hasReduce) {
+  for (auto output : node->outputs()) {
+    not_loop_axis.insert(not_loop_axis.end(), output->attr.vectorized_axis.begin(),
+                         output->attr.vectorized_axis.end());
+  }
+  if (!hasReduce) {
+    return;
+  }
+  // find reduce axis of input
+  for (auto input : node->inputs()) {
+    for (size_t i = 0; i < input->attr.repeats.size(); i++) {
+      if (input->attr.repeats[i] != 1 || input->attr.strides[i] != 0) {
+        continue;
+      }
+      auto r = impl_graph.FindAxis(input->attr.axis[i]);
+      if (r != nullptr && (r->type == ascir::Axis::Type::kAxisTypeBlockOuter ||
+                           r->type == ascir::Axis::Type::kAxisTypeBlockInner)) {
+        continue;
+      }
+      // if current node is broadcast, ignore
+      bool isbrc = false;
+      for (auto output : node->outputs()) {
+        for (size_t j = 0; j < output->attr.repeats.size(); j++) {
+          if (output->attr.axis[j] == input->attr.axis[i] &&
+              (output->attr.repeats[j] != 1 || output->attr.strides[j] != 0)) {
+            isbrc = true;
+            break;
+          }
+        }
+        if (isbrc) {
+          break;
+        }
+      }
+      if (!isbrc) {
+        not_loop_axis.push_back(input->attr.axis[i]);
+      }
+    }
+  }
+}
+
+Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) {
   (void)graph;
   for (auto &impl_graph : impl_graphs) {
+    bool hasReduce = false;
     for (auto node : impl_graph.GetAllNodes()) {
       node->attr.sched.loop_axis = ge::kIdNone;
       if (node->attr.api.type != ge::ApiType::kAPITypeCompute) {
         continue;
       }
-      auto axis = node->attr.sched.axis;
-      std::vector<int64_t> all_vectorized;
-      for (auto output : node->outputs()) {
-        all_vectorized.insert(all_vectorized.end(), output->attr.vectorized_axis.begin(),
-                              output->attr.vectorized_axis.end());
+      if (ScheduleUtils::IsReduce(node)) {
+        hasReduce = true;
       }
-      std::for_each(all_vectorized.begin(), all_vectorized.end(), [&axis](auto vectorize_axis) {
-        if (auto it = std::find(axis.begin(), axis.end(), vectorize_axis); it != axis.end()) {
-          *it = ge::kIdNone;
+      auto axis = node->attr.sched.axis;
+      std::vector<int64_t> not_loop_axis;
+      FindNotLoopAxis(node, impl_graph, not_loop_axis, hasReduce);
+      for (auto& s : axis) {
+        if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), s); it != not_loop_axis.end()) {
+          s = ge::kIdNone;
+          continue;
         }
-      });
+        auto r = impl_graph.FindAxis(s);
+        if (r != nullptr && r->type == ascir::Axis::Type::kAxisTypeMerged) {
+          for (auto c : r->from) {
+            if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), c); it != not_loop_axis.end()) {
+              s = ge::kIdNone;
+              break;
+            }
+          }
+        }
+      }
 
       auto it = std::find_if(axis.rbegin(), axis.rend(), [](const auto &val) { return val != ge::kIdNone; });
       if (it != axis.rend()) {

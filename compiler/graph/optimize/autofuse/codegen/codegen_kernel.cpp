@@ -476,19 +476,23 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
   }
 
   stringstream ss;
-
+  int64_t count = 0;
   for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
-    if (i != 0) {
-      ss << " + ";
-    }
-
     auto &axis = this->GetAxis(tensor.vectorized_axis[i]);
     auto &stride = tensor.vectorized_strides[i];
+    if (stride == 0) {
+      continue;
+    }
+
+    if (count >= 1) {
+      ss << " + ";
+    }
 
     ss << "(" + axis.actual_size.Str() + " - 1)";
     if (stride != 1) {
       ss << " * " << this->Size(stride);
     }
+    count++;
   }
 
   ss << " + 1";
@@ -511,19 +515,21 @@ std::string Tiler::TensorVectorizedSize(const Tensor &tensor) const {
     return "1";
   }
   stringstream ss;
-
+  int64_t count = 0;
   for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
-    if (i != 0) {
-      ss << " + ";
-    }
-
     auto &axis = this->GetAxis(tensor.vectorized_axis[i]);
     auto &stride = tensor.vectorized_strides[i];
-
+    if (stride == 0) {
+      continue;
+    }
+    if (count >= 1) {
+      ss << " + ";
+    }
     ss << "(" + this->Size(axis.size) + " - 1)";
     if (stride != 1) {
       ss << " * " << this->Size(stride);
     }
+    count++;
   }
 
   ss << " + 1";
@@ -615,7 +621,7 @@ std::string codegen::Tiler::GenAxisSizeNew(const ascir::AxisId id) const {
   return ss.str();
 }
 
-std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id) const {
+std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis) const {
   stringstream ss;
 
   auto axis = this->GetAxis(id);
@@ -623,14 +629,17 @@ std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id
     return "";
   }
 
-  auto outter = this->GetAxis(axis.split_pair_other_id);
-  ss << "const " << axis.actual_size.AsArg() << " = " <<
-      outter.Str() << " < " << outter.axis_size <<
-      " ? " << axis.axis_size.Str() <<
-      " : " << axis.tail_size.Str() << ";" << endl;
-  ss << "const " << axis.loop_size.AsArg() << " = " << axis.actual_size.Str() << ";" << endl;
-  ge::Expression actual_size = ge::Symbol(axis.actual_size.name.c_str());
-  this->actual_sizes.emplace_back(std::make_pair(axis.size_expr, actual_size));
+  if (IsFrom(loop_axis, axis.split_pair_other_id)) {
+    auto outter = this->GetAxis(axis.split_pair_other_id);
+    ss << axis.actual_size.AsArg() << " = " <<
+        outter.Str() << " < " << outter.axis_size <<
+        " ? " << axis.axis_size.Str() <<
+        " : " << axis.tail_size.Str() << ";" << endl;
+    ss << "const " << axis.loop_size.AsArg() << " = " << axis.actual_size.Str() << ";" << endl;
+    ge::Expression actual_size = ge::Symbol(axis.actual_size.name.c_str());
+    this->actual_sizes.emplace_back(std::make_pair(axis.size_expr, actual_size));
+  }
+
   return ss.str();
 }
 
@@ -647,7 +656,7 @@ std::string codegen::Tiler::CalcFromAxis(const ascir::AxisId id) const {
   } else if (axis.type == Axis::Type::kAxisTypeMerged) {
     for (size_t i = 0; i < axis.from.size(); i++) {
       auto& from = this->GetAxis(axis.from[i]);
-      ss << "const " << from.AsArg() << " = " << axis.Str();
+      ss << from.AsArg() << " = " << axis.Str();
       ss << " / ";
       ss << "(";
         for (size_t j = i + 1; j < axis.from.size(); j++) {
@@ -712,29 +721,8 @@ std::string KernelUtils::SizeAlign() {
   return "KernelUtils::SizeAlign";
 }
 
-bool IsNonContinuousMerge(const std::vector<ascir::AxisId> &merged_axis, const Tensor& tensor) {
-  ascir::SizeExpr stride;
-  ascir::SizeExpr repeat;
-  int64_t inner_idx = tensor.axis.size() - tensor.vectorized_axis.size() - 1;
-  for (int64_t idx = static_cast<int64_t>(merged_axis.size() - 1); idx >= 0; idx--) {
-    for (; inner_idx >= 0; inner_idx--) {
-      if (tensor.axis[inner_idx] != merged_axis[idx]) {
-        continue;
-      }
-      if (idx == static_cast<int64_t>(merged_axis.size() - 1)) {
-        stride = tensor.axis_strides[inner_idx];
-        repeat = tensor.axis_size[inner_idx];
-        break;
-      }
-      stride = stride * repeat;
-      if (stride == tensor.axis_strides[inner_idx]) {
-        repeat = tensor.axis_size[inner_idx];
-        break;
-      }
-      return true;
-    }
-  }
-  return false;
+std::string KernelUtils::FindNearestPower2() {
+  return "KernelUtils::FindNearestPower2";
 }
 
 TPipe::TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler)
@@ -1919,6 +1907,194 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
     return ge::SUCCESS;
 }
 
+void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst) {
+  std::stringstream first, first_actual, last, last_actual;
+  first << "uint32_t first = ";
+  first_actual << "uint32_t first_actual = ";
+  last << "uint32_t last = ";
+  last_actual << "uint32_t last_actual = ";
+  std::string dtype_name;
+  Tensor::DtypeName(dst.dtype, dtype_name);
+  bool is_last = false;
+  bool is_first = true;
+  const size_t num_axes = src.vectorized_axis.size();
+  for (size_t i = 0; i < num_axes; ++i) {
+    const auto axis = tpipe.tiler.GetAxis(src.vectorized_axis[i]);
+    const auto axis_size = tpipe.tiler.AxisSize(src.vectorized_axis[i]);
+    if (!is_last && i > 0) {
+      is_last = (dst.vectorized_strides[i] == 0 && dst.vectorized_strides[i-1] != 0) ||
+        (dst.vectorized_strides[i] != 0 && dst.vectorized_strides[i-1] == 0);
+    }
+    if (i == num_axes - 1) {
+      if (is_first) {
+        first << ";\n";
+        first_actual << ";\n";
+        last << KernelUtils::SizeAlign() << "(" << axis_size
+          << ", 32/sizeof(" << dtype_name << "))";
+        last_actual << KernelUtils::SizeAlign() << "(" << axis.actual_size
+          << ", 32/sizeof(" << dtype_name << "))";
+      } else {
+        last << " * " << src.vectorized_strides[i-1];
+        last_actual << " * " << src.vectorized_strides[i-1];
+      }
+      continue;
+    }
+    if (is_last) {
+      if (is_first) {
+        first << ";\n";
+        first_actual << ";\n";
+        last << axis_size;
+        last_actual << axis.actual_size;
+        is_first = false;
+      } else {
+        last << " * " << axis_size;
+        last_actual << " * " << axis.actual_size;
+      }
+      continue;
+    }
+    if (i == 0) {
+      first << axis_size;
+      first_actual << axis.actual_size;
+    } else {
+      first << " * " << axis_size;
+      first_actual << " * " << axis.actual_size;
+    }
+  }
+  ss << first.str() << first_actual.str()
+     << last.str() << ";\n"
+     << last_actual.str() << ";\n";
+  return;
+}
+
+bool isTilerLastReduceAxis(const Tensor &tensor) {
+  int count = 0;
+  for (auto stride : tensor.vectorized_strides) {
+    if (stride == 0) {
+      count++;
+    }
+  }
+  return count == 1;
+}
+
+Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+  std::map<std::string, std::pair<int, std::string>> reduce_not_sum_mapping = {
+    {"Min", {ReduceOpType::kMin, "Min"}},
+    {"Max", {ReduceOpType::kMax, "Max"}},
+    {"Any", {ReduceOpType::kAny, "Max"}},
+    {"All", {ReduceOpType::kAll, "Min"}}
+  };
+  auto iter = reduce_not_sum_mapping.find(api_name);
+  if (iter == reduce_not_sum_mapping.end()) {
+      GELOGE(ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
+      return ge::FAILED;
+  }
+  auto& [type_value, instr_type] = iter->second;
+  auto x = inputs[0].get();
+  auto y = outputs[0].get();
+  x.isAr = (y.vectorized_strides.back() == 0);
+  std::unordered_map<bool, std::string> reduce_pattern_map = {
+    {true, "AscendC::Pattern::Reduce::AR"},
+    {false, "AscendC::Pattern::Reduce::RA"}
+  };
+  std::string reduce_pattern = reduce_pattern_map[x.isAr];
+  stringstream ss;
+  GetReduceMergedSize(tpipe, ss, x, y);
+  bool is_last_axis = isTilerLastReduceAxis(y);
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+    static_cast<int32_t>(y.dtype));
+  GELOGI("Tensor::DtypeName(y.dtype) ==  == %s", dtype_name.c_str());
+  if (x.isAr) {
+    std::string is_last_axis_str = is_last_axis ? "true" : "false";
+    ss << "ReduceInit<" << dtype_name << ", " << type_value << ", "
+        << is_last_axis_str << ">(" << x << ", " << "first_actual"
+        << ", last" << ", last_actual, " << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size
+        << ");" << std::endl;
+    ss << "pipe_barrier(PIPE_V);" << std::endl;
+  }
+  ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
+  if (tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeTileOuter &&
+      tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeMerged) {
+    ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_pattern << ", false>"
+        << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "],"
+        << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x)
+        << "], " << tpipe.tmp_buf <<",tmp_reduce_shape, true);" << std::endl;
+  } else {
+    ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
+    ss << "tmp_reduce = " << tpipe.tmp_buf << "_0" << ".template ReinterpretCast<"
+       << dtype_name << ">();" << std::endl;
+    ss << "Reduce" << api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
+        << "(tmp_reduce[0], " << x << "["
+        << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+        << tpipe.tmp_buf << ",tmp_reduce_shape, true);" << std::endl;
+    ss << "pipe_barrier(PIPE_V);" << std::endl;
+    ss << "uint32_t temp_size = " << KernelUtils::SizeAlign() << "(" << y.actual_size
+        << ", 32/sizeof(" << dtype_name << "));" << std::endl;
+    ss << "if (" << tpipe.tiler.GetAxis(current_axis.back()) << " == 0) {" << std::endl;
+    ss << "DataCopyExtend(" << y << "[0], " << "tmp_reduce[0], " << "temp_size);" << std::endl;
+    ss << "} else {" << std::endl;
+    ss << "AscendC::" << instr_type << "(" << y << "[0], " << "tmp_reduce[0], " << y << "[0], temp_size);\n"
+        << "}" << std::endl;
+  }
+
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
+                        std::string &result) {
+  auto x = inputs[0].get();
+  auto y = outputs[0].get();
+
+  x.isAr = (y.vectorized_strides.back() == 0);
+  stringstream ss;
+
+  std::map<std::string, uint32_t> reduce_sum_mapping = {{"Sum", ReduceOpType::kSum}, {"Prod", ReduceOpType::kProd},
+                                                        {"Mean", ReduceOpType::kMean}};
+  auto iter = reduce_sum_mapping.find(api_name);
+  if (iter == reduce_sum_mapping.end()) {
+      GELOGE(ge::FAILED, "Codegen unsupported reduce api::%s", api_name.c_str());
+      return ge::FAILED;
+  }
+  auto &type_value = iter->second;
+
+  std::unordered_map<bool, std::string> reduce_patten_map = {
+    {true, "AscendC::Pattern::Reduce::AR"},
+    {false, "AscendC::Pattern::Reduce::RA"}
+  };
+  std::string reduce_patten = reduce_patten_map[x.isAr];
+  std::string dtype_name;
+  ASCCOMMON_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
+                           static_cast<int32_t>(y.dtype));
+
+  if (!api_attr.isNumericReduce) {
+    bool is_tail_last = isTilerLastReduceAxis(y);
+    GetReduceMergedSize(tpipe, ss, x, y);
+    if (x.isAr) {
+      std::string is_tail_last_str = is_tail_last ? "true" : "false";
+      ss << "ReduceInit<" << dtype_name << ", " << type_value << ", " << is_tail_last_str << ">(" << x << "," << "first"
+         << "," << "last" << "," << "last_actual" << "," << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size
+         << ");" << std::endl;
+    }
+  }
+
+  ss << "uint32_t reduce_shape[] = {" << "first" << ", " << "last" << "};" << std::endl;
+  api_name = api_name == "Mean" ? "Sum" : api_name;
+  ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_patten << ", " << "false" << ">"
+    << "(" << y << "[0], " << x << "["
+    << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+    << "tmp_buf[first * last * sizeof(" << dtype_name << ")], "
+    << "reduce_shape, "
+    << "true"
+    << ");" << std::endl;
+  ss << "pipe_barrier(PIPE_V);" << std::endl;
+  result = ss.str();
+  return ASCCOMMON_SUC;
+}
 void SetDmaParams(const std::vector<ascir::SizeExpr>& merge_repeats, const std::vector<ascir::SizeExpr>& merge_gm_strides,
   const std::vector<ascir::SizeExpr>& merge_ub_strides, DataCopyParams &param, bool copy_in = true) {
   if (merge_repeats.size() == 1) {
@@ -2575,11 +2751,13 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
       {Pow::Type, {"Pow", PowApiCall}},
 
-      {Max::Type, {"Max", ReduceApicall}},
-      {Sum::Type, {"Sum", ReduceApicall}},
-      {Min::Type, {"Min", ReduceApicall}},
-      {Mean::Type, {"Mean", ReduceApicall}},
-      {Prod::Type, {"Prod", ReduceProdApicall}},
+      {Max::Type, {"Max", NonDichotomyReduceApicall}},
+      {Sum::Type, {"Sum", DichotomyReduceApicall}},
+      {Min::Type, {"Min", NonDichotomyReduceApicall}},
+      {Mean::Type, {"Mean", DichotomyReduceApicall}},
+      {Prod::Type, {"Prod", DichotomyReduceApicall}},
+      {Any::Type, {"Any", NonDichotomyReduceApicall}},
+      {All::Type, {"All", NonDichotomyReduceApicall}},
 
       {Where::Type, {"Where", WhereApicall}},
       {Select::Type, {"Where", WhereApicall}},
@@ -2748,18 +2926,16 @@ void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
   }
 }
 
-Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss) const {
+Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool create_sync) const {
+  if (!create_sync) {
+    return ge::SUCCESS;
+  }
   for (auto &out : this->outputs) {
     auto t = tpipe.GetTensor(out.id);
     if (t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       if (out.reuse_from != nullptr) {
         ss << "pipe_barrier(PIPE_V);" << std::endl;
       }
-
-      ss << tpipe.TensorActualSizeCalc(t.id);
-      std::string tmp;
-      GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
-      ss << tmp;
     }
 
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
@@ -2801,7 +2977,9 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss) const {
       } else {
         std::runtime_error("Unsupported case.");
       }
+    }
 
+    if (t.alloc_type == ge::AllocType::kAllocTypeQueue || t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       ss << tpipe.TensorActualSizeCalc(t.id);
       std::string tmp;
       GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
@@ -2822,6 +3000,23 @@ void ApiCall::SyncOutputs(const TPipe &tpipe, std::stringstream &ss) const {
       }
     }
   }
+}
+
+bool ApiCall::IsReadOutersideWrite(ascir::AxisId &target_id) {
+  uint64_t count = 0;
+  uint64_t total_count = 0;
+  int64_t prev_depth = INT64_MAX;
+  for (auto output : outputs) {
+    for (auto read : output.reads) {
+      total_count++;
+      if (read->depth < depth) {
+        count++;
+        target_id = read->depth < prev_depth ? read->axis : target_id;
+        prev_depth = read->depth < prev_depth ? read->depth : prev_depth;
+      }
+    }
+  }
+  return count == total_count;
 }
 
 void ApiCall::FreeInputs(const TPipe &tpipe, std::stringstream &ss) const {
@@ -2902,6 +3097,33 @@ void Loop::AddCall(ApiCall *call) {
   this->bodys.emplace_back(tmp);
 }
 
+bool IsReduceOp(const ascir::NodeView &node) {
+  return IsOps<Max>(node) || IsOps<Min>(node) || IsOps<Sum>(node) || IsOps<Mean>(node) || IsOps<Prod>(node) || 
+         IsOps<All>(node) || IsOps<Any>(node);
+}
+
+bool IsLinkToReduce(const ascir::NodeView &node)
+{
+  if (IsReduceOp(node)) {
+    return true;
+  }
+  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
+    return false;
+  }
+  for (auto &out : node->outputs()) {
+    if (out == nullptr) {
+      continue;
+    }
+    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+      if (IsReduceOp(next_node) || IsLinkToReduce(next_node)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool IsLinkToBrdcst(const ascir::NodeView &node)
 {
   if (IsOps<Broadcast>(node)) {
@@ -2929,6 +3151,11 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, bool is_link_
   if (IsOps<Data>(node) || node->GetInDataNodesSize() == 0U) {
     return false;
   }
+
+  if (IsLinkToReduce(node)) {
+    return false;
+  }
+
   if (IsOps<Load>(node)) {
     auto out = node->outputs[0];
     bool split_b = false;
@@ -3001,6 +3228,8 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     current_loop->AddCall(call);
     call->api_attr.offset = Zero;
     call->enable_cache = IsNodeSplitB(node, tiler);
+    call->axis = current_loop->axis_id;
+    call->depth = current_axis.size();
     if (node->GetType() == Store::Type) {
       std::string offset { "0" };
       if (node->attr.ir_attr->GetAttrValue("offset", offset) == ge::GRAPH_SUCCESS) {
@@ -3094,34 +3323,70 @@ void Loop::Destruct() {
   }
 }
 
-Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                     std::stringstream &ss) const {
-  std::set<ascir::AxisId> vectorized_axis;
-  for (const auto& body: this->bodys) {
-    if (body.type != LoopType::CALL || body.call->unit == ge::ComputeUnit::kUnitNone) {
-      continue;
-    }
-
-    for (const auto& o: body.call->outputs) {
-      auto tensor = tpipe.GetTensor(o.id);
-      for (const auto& axis: tensor.vectorized_axis) {
-        if (vectorized_axis.find(axis) == vectorized_axis.end()) {
-          ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis);
+void Loop::CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls) {
+  if (this->bodys.size() <= 1) {
+    return;
+  }
+  for (auto body : this->bodys) {
+    if (body.type == LoopType::LOOP) {
+      for (auto inner_body : body.loop->bodys) {
+        if (inner_body.type != LoopType::CALL){
+          inner_body.loop->CollectTensorCrossLoop(api_calls);
+          continue;
         }
-        vectorized_axis.insert(axis);
+        ascir::AxisId target_axis;
+        bool flag = inner_body.call->IsReadOutersideWrite(target_axis);
+        if (flag) {
+          api_calls[target_axis].emplace_back(inner_body.call);
+        }
       }
     }
   }
+  return;
+}
+
+bool Loop::IsFindInUsedCalls(const ApiCall *call) {
+  if (parent == nullptr) {
+    return false;
+  }
+  if (parent->used_calls.count(call)) {
+    return true;
+  }
+  return parent->IsFindInUsedCalls(call);
+}
+
+bool Loop::IsNumericReduction(std::string reduce_type) const {
+  return ((reduce_type == Sum::Type) || (reduce_type == Mean::Type) || (reduce_type == Prod::Type));
+}
+
+Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
+                     std::stringstream &ss, bool api_call_mask = false) {
+  bool need_collect = this->bodys.size() > 1;
+  std::map<ascir::AxisId, std::vector<ApiCall *>> api_calls_cross_loop;
+  if (need_collect) {
+    CollectTensorCrossLoop(api_calls_cross_loop);
+  }
+  auto target_calls = api_calls_cross_loop[this->axis_id];
 
   for (const auto& body : this->bodys) {
     if (body.type == LoopType::LOOP) {
+      for (auto call : target_calls) {
+        GE_CHK_STATUS_RET(call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
+        used_calls.insert(call);
+      }
       body.loop->GenerateLoop(tiler, tpipe, current_axis, ss);
+      for (auto call : target_calls) {
+        call->SyncOutputs(tpipe, ss);
+      }
+      used_calls.clear();
     } else {
       if (body.call->unit == ge::ComputeUnit::kUnitNone) {
         continue;
       }
       body.call->WaitInputs(tpipe, ss);
-      GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
+      if (!IsFindInUsedCalls(body.call)){
+        GE_CHK_STATUS_RET(body.call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
+      }
 
       std::string call;
       if (this->axis_id != ge::kIdNone) {
@@ -3130,8 +3395,10 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
           ss << "if (" << kEnCache << ") {" << std::endl;
         }
       }
-      GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
-      ss << call;
+      if (!(IsNumericReduction(body.call->type) && api_call_mask)) {
+        GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
+        ss << call;
+      }
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
         if (axis.is_split_b && body.call->enable_cache) {
@@ -3139,7 +3406,9 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         }
       }
 
-      body.call->SyncOutputs(tpipe, ss);
+      if (!IsFindInUsedCalls(body.call)) {
+        body.call->SyncOutputs(tpipe, ss);
+      }
       body.call->FreeInputs(tpipe, ss);
       body.call->FreeUnusedOutputs(tpipe, ss);
       ss << std::endl;
@@ -3149,8 +3418,160 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
   return ge::SUCCESS;
 }
 
+std::string Loop::GetReduceType() const {
+  std::vector<std::string> reduce_map = {Max::Type, Sum::Type, Min::Type, Mean::Type, Prod::Type};
+  for (auto body : this->bodys) {
+    if (body.type == LoopType::CALL) {
+      for (size_t i = 0; i < reduce_map.size(); ++i) {
+        if (reduce_map[i] == body.call->type) {
+          return reduce_map[i];
+        }
+      }
+    }
+  }
+  GELOGI("No Reduce type found");
+  return "";
+}
+
+std::string Loop::GetReduceOpFunc(const TPipe &tpipe) const {
+  std::map<std::string, std::string> reduce_map = {{Max::Type, "Max"}, {Sum::Type, "Add"}, {Min::Type, "Min"},
+                                                   {Mean::Type, "Add"}, {Prod::Type, "Mul"}};
+  for (auto body : this->bodys) {
+    if (body.type == LoopType::CALL) {
+      auto it = reduce_map.find(body.call->type);
+      if (it != reduce_map.end()) {
+        return it->second;
+      }
+    }
+  }
+  GELOGI("No Reduce op func found");
+  return "";
+}
+
+bool Loop::IsReduceAxisNeedDivideSum(const TPipe &tpipe) const {
+  auto reduce_type = GetReduceType();
+  return ((reduce_type == Sum::Type) || (reduce_type == Mean::Type) || (reduce_type == Prod::Type)) &&
+    (tpipe.tiler.GetAxis(this->axis_id).type != ascir::Axis::Type::kAxisTypeBlockInner);
+}
+
+/* 获取reduce api的输入/输出tensor */
+const Tensor& Loop::GetReduceApiTensor(const TPipe &tpipe, bool is_input) const {
+  for (auto it = this->bodys.rbegin(); it != this->bodys.rend(); ++it) {
+    if (it->type == LoopType::CALL) {
+      if (is_input) {
+        return tpipe.GetTensor(it->call->inputs[0]->id);
+      }
+      return tpipe.GetTensor(it->call->outputs[0].id);
+    }
+  }
+  throw std::runtime_error("No valid tensor found.");
+}
+
+Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
+                          std::stringstream &ss) {
+  for (auto body : this->bodys) {
+    if (body.type == LoopType::CALL) {
+      if (body.call->unit == ge::ComputeUnit::kUnitNone) {
+        continue;
+      }
+      std::string call;
+      if (IsNumericReduction(body.call->type)) {
+        body.call->api_attr.isNumericReduce = true;
+        GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
+        ss << call;
+      }
+      ss << std::endl;
+    }
+  }
+
+  return ge::SUCCESS;
+}
+
+void Loop::GenSizeOfVectorizedAxis(const TPipe &tpipe, std::string &first_str, std::string &first_actual_str,
+                                   std::string &last_str, std::string &last_actual_str, std::stringstream &ss) const {
+  auto x = GetReduceApiTensor(tpipe, true);
+  auto y = GetReduceApiTensor(tpipe, false);
+
+  stringstream first;
+  first << "uint32_t " << first_str << " = ";
+  stringstream first_actual;
+  first_actual << "uint32_t " << first_actual_str << " = ";
+  stringstream last;
+  last << "uint32_t " << last_str << " = ";
+  stringstream last_actual;
+  last_actual << "uint32_t " << last_actual_str << " = ";
+
+  std::string dtype_name;
+  Tensor::DtypeName(y.dtype, dtype_name);
+
+  bool is_last = false;
+  bool is_first= true;
+  for (size_t i = 0; i < x.vectorized_axis.size(); ++i) {
+    auto axis = tpipe.tiler.GetAxis(x.vectorized_axis[i]);
+    auto axis_size = tpipe.tiler.AxisSize(x.vectorized_axis[i]);
+    is_last = is_last ? is_last : (i > 0 && ((y.vectorized_strides[i] == 0 && y.vectorized_strides[i-1] != 0) ||
+      (y.vectorized_strides[i] != 0 && y.vectorized_strides[i-1] == 0)));
+    if (i == (x.vectorized_axis.size() - 1) && is_first) {
+      first << ";" << std::endl;
+      first_actual << ";" << std::endl;
+      last << KernelUtils::SizeAlign() << "(" << axis_size
+          << ", 32 / sizeof(" << dtype_name << "))";
+      last_actual << KernelUtils::SizeAlign() << "(" << axis_size
+          << ", 32 / sizeof(" << dtype_name << "))";
+      continue;
+    }
+    if (i == (x.vectorized_axis.size() - 1) && !is_first) {
+      last << "*" << x.vectorized_strides[i-1];
+      last_actual << "*" << x.vectorized_strides[i-1];
+      continue;
+    }
+    if (is_last) {
+      if (is_first) {
+        first << ";" << std::endl;
+        first_actual << ";" << std::endl;
+        last << axis_size;
+        last_actual << axis.actual_size;
+        is_first = false;
+      } else {
+        last << " * " << axis_size;
+        last_actual << " * " << axis.actual_size;
+      }
+      continue;
+    }
+    if (i == 0) {
+      first << axis_size;
+      first_actual << axis.actual_size;
+      continue;
+    }
+    first << " * " << axis_size;
+    first_actual << " * " << axis.actual_size;
+  }
+  last << ";" << std::endl;
+  last_actual << ";" << std::endl;
+  ss << first.str();
+  ss << first_actual.str();
+  ss << last.str();
+  ss << last_actual.str();
+  return;
+}
+
+uint32_t Loop::GetReducePattern() {
+  std::map<std::string, int> reduce_pattern_map = {{"Sum", ReduceOpType::kSum}, {"Prod", ReduceOpType::kProd},
+                                                   {"Mean", ReduceOpType::kMean}};
+  for (auto body : this->bodys) {
+    if (body.type == LoopType::CALL) {
+      auto it = reduce_pattern_map.find(body.call->type);
+      if (it != reduce_pattern_map.end()) {
+        return it->second;
+      }
+    }
+  }
+  GELOGI("No Reduce Pattern found");
+  return 0;
+}
+
 void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                     std::stringstream &ss) const {
+                     std::stringstream &ss) {
   if (this->axis_id == ge::kIdNone) {
    this->GenerateBody(tiler, tpipe, current_axis, ss);
    return;
@@ -3160,15 +3581,236 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
   current_axis.push_back(this->axis_id);
 
   if (axis.type == Axis::Type::kAxisTypeBlockOuter) {
-    ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id);
+    ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id, this->axis_id);
     this->GenerateBody(tiler, tpipe, current_axis, ss);
   } else {
-    ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
-       << "{" << std::endl;
-    ss << tiler.CalcFromAxis(axis.id);
-    GenerateEnCacheCondition(tiler, tpipe, axis, ss);
-    this->GenerateBody(tiler, tpipe, current_axis, ss);
-    ss << "}" << std::endl;
+    if (IsReduceAxisNeedDivideSum(tpipe)) {
+      /* 整尾块for循环处理 */
+      auto reduce_op = GetReduceOpFunc(tpipe);
+      auto reduce_dst_tensor = GetReduceApiTensor(tpipe, false);
+      auto reduce_src_tensor = GetReduceApiTensor(tpipe, true);
+      std::string dtype_name;
+      Tensor::DtypeName(reduce_dst_tensor.dtype, dtype_name);
+      bool is_ar = (reduce_dst_tensor.vectorized_strides.back() == 0);
+      auto type_value = GetReducePattern();
+      bool is_tail_last = isTilerLastReduceAxis(reduce_dst_tensor);
+
+      std::string reduce_dim_a = "reduce_dim_a";
+      ss << "uint32_t " << reduce_dim_a << ";" << std::endl;
+
+      ss << "AscendC::LocalTensor<" << dtype_name << "> cacheTensor = tmp_buf_0.ReinterpretCast<" << dtype_name
+         << ">();" << std::endl;
+      ss << "AscendC::LocalTensor<" << dtype_name << "> tempTensor = tmp_buf.ReinterpretCast<" << dtype_name << ">();"
+         << std::endl;
+
+      ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << " - " <<
+         KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << "); " << axis << "++) " << "{" << std::endl;
+      ss << tiler.CalcFromAxis(axis.id);
+
+      std::string is_tail_last_str = is_tail_last ? "true" : "false";
+      std::string first_str = "first";
+      std::string first_actual_str = "first_actual";
+      std::string last_str = "last";
+      std::string last_actual_str = "last_actual";
+
+      std::string first_tail_str = "first_tail";
+      std::string first_tail_atcual_str = "first_tail_actual";
+      std::string last_tail_str = "last_tail";
+      std::string last_tail_actual_str = "last_tail_actual";
+
+      std::set<ascir::AxisId> vectorized_axis;
+      for (const auto& tensor : tpipe.tensors) {
+        for (auto axis_id: tensor.second.vectorized_axis) {
+          if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id);
+            vectorized_axis.insert(axis_id);
+          }
+        }
+      }
+
+      GenSizeOfVectorizedAxis(tpipe, first_str, first_actual_str, last_str, last_actual_str, ss);
+      for (size_t i = 0; i < reduce_src_tensor.vectorized_axis.size(); i++) {
+        auto vec_axis = tpipe.tiler.GetAxis(reduce_src_tensor.vectorized_axis[i]);
+        if (tpipe.tiler.IsFrom(this->axis_id, vec_axis.split_pair_other_id)) {
+          ss << vec_axis.actual_size.Str() << " = " << axis.Str() << " < (" << axis.axis_size.Str() << " - "
+             << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ")) ? "
+             << vec_axis.axis_size.Str() << " : " << vec_axis.tail_size.Str() << ";" << endl;
+        }
+      }
+      GenSizeOfVectorizedAxis(tpipe, first_tail_str, first_tail_atcual_str, last_tail_str, last_tail_actual_str, ss);
+
+      /* 尾块处理 */
+      ss << "{" << std::endl;
+      /* 计算axis在尾块的索引 */
+      ss << axis << " += " << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ");" << std::endl;
+      if (axis.type == Axis::Type::kAxisTypeMerged) {
+        for (size_t i = 0; i < axis.from.size(); i++) {
+          auto& from = tiler.GetAxis(axis.from[i]);
+          ss << from.Str() << " = " << axis.Str();
+          ss << " / ";
+          ss << "(";
+          for (size_t j = i + 1; j < axis.from.size(); j++) {
+            ss << tiler.GetAxis(axis.from[j]).loop_size << " * ";
+          }
+          ss << "1)";
+          ss << " % " << tiler.GetAxis(axis.from[i]).loop_size << ";" << std::endl;
+        }
+      }
+
+      this->GenerateBody(tiler, tpipe, current_axis, ss, true);
+      ss << "DataCopy(" << "tempTensor, " << reduce_src_tensor << ", " << KernelUtils::SizeAlign() << "("
+         << reduce_src_tensor.actual_size << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
+
+      if (is_ar) {
+        ss << "ReduceInit<" << dtype_name << ", " << std::to_string(type_value) << ", " << is_tail_last_str << ">("
+           << "tempTensor, " << first_str << ", " << last_str << ", " << last_tail_actual_str << ", "
+           << tpipe.tiler.GetAxis(reduce_dst_tensor.vectorized_axis.back()).actual_size << ");" << std::endl;
+      }
+      /* 恢复axis在整块的索引 */
+      ss << axis << " -= " << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ");" << std::endl;
+      if (axis.type == Axis::Type::kAxisTypeMerged) {
+        for (size_t i = 0; i < axis.from.size(); i++) {
+          auto& from = tiler.GetAxis(axis.from[i]);
+          ss << from.Str() << " = " << axis.Str();
+          ss << " / ";
+          ss << "(";
+          for (size_t j = i + 1; j < axis.from.size(); j++) {
+            ss << tiler.GetAxis(axis.from[j]).loop_size << " * ";
+          }
+          ss << "1)";
+          ss << " % " << tiler.GetAxis(axis.from[i]).loop_size << ";" << std::endl;
+        }
+      }
+      ss << "}" << std::endl;
+
+      /* 整块处理 */
+      ss << "{" << std::endl;
+      for (size_t i = 0; i < reduce_src_tensor.vectorized_axis.size(); i++) {
+        auto vec_axis = tpipe.tiler.GetAxis(reduce_src_tensor.vectorized_axis[i]);
+        if (tpipe.tiler.IsFrom(this->axis_id, vec_axis.split_pair_other_id)) {
+          ss << vec_axis.actual_size.Str() << " = " << vec_axis.axis_size.Str() << ";" << endl;
+        }
+      }
+      this->GenerateBody(tiler, tpipe, current_axis, ss, true);
+
+      if (is_ar) {
+        ss << "ReduceInit<" << dtype_name << ", " << std::to_string(type_value) << ", " << is_tail_last_str << ">("
+           << reduce_src_tensor << ", " << first_str << ", " << last_str << ", " << last_actual_str << ", "
+           << tpipe.tiler.GetAxis(reduce_dst_tensor.vectorized_axis.back()).actual_size << ");" << std::endl;
+      }
+
+      /* 整尾块累加 */
+      if (is_ar) {
+        ss << "EntireTailFold<" << dtype_name << ", true, true, " << std::to_string(type_value) << ">("
+           << reduce_src_tensor << ", " << reduce_src_tensor << ", tempTensor, " << first_actual_str << ", "
+           << last_str << ", " << last_str << ");" << std::endl;
+        ss << reduce_dim_a << " = " << first_actual_str << ";" << std::endl;
+      } else {
+        ss << "EntireTailFold<" << dtype_name << ", true, false, " << std::to_string(type_value) << ">("
+           << reduce_src_tensor << ", " << reduce_src_tensor << ", tempTensor, " << last_str << ", "
+           << first_actual_str << ", " << first_tail_atcual_str << ");" << std::endl;
+        ss << reduce_dim_a << " = " << last_actual_str << ";" << std::endl;
+      }
+      ss << "pipe_barrier(PIPE_V);" << std::endl;
+
+      this->GenNumericReduceCall(tiler, tpipe, current_axis, ss);
+      ss << "}" << std::endl;
+
+      /* 整尾块reduce的结果更新cache */
+      ss << "CacheUpdate<" << dtype_name << ", " << reduce_op << ">(" << "cacheTensor, " << reduce_dst_tensor << ", "
+         << axis << ", " << reduce_dim_a << ");" << std::endl;
+      ss << "}" << std::endl;
+
+      /* 剩余整块for循环处理 */
+      ss << "for (" << axis.AsArg() << " = " << axis.loop_size.Str() << " - " <<
+         KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << "); " << axis << " < " <<
+         KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << "); " << axis << "++) " << "{" << std::endl;
+      ss << tiler.CalcFromAxis(axis.id);
+
+      vectorized_axis.clear();
+      for (const auto& tensor : tpipe.tensors) {
+        for (auto axis_id: tensor.second.vectorized_axis) {
+          if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id);
+            vectorized_axis.insert(axis_id);
+          }
+        }
+      }
+
+      GenSizeOfVectorizedAxis(tpipe, first_str, first_actual_str, last_str, last_actual_str, ss);
+
+      this->GenerateBody(tiler, tpipe, current_axis, ss, true);
+
+      if (is_ar) {
+        ss << "ReduceInit<" << dtype_name << ", " << std::to_string(type_value) << ", " << is_tail_last_str << ">("
+           << reduce_src_tensor << ", " << first_str << ", " << last_str << ", " << last_actual_str << ", "
+           << tpipe.tiler.GetAxis(reduce_dst_tensor.vectorized_axis.back()).actual_size << ");" << std::endl;
+        ss << reduce_dim_a << " = " << first_actual_str << ";" << std::endl;
+      } else {
+        ss << reduce_dim_a << " = " << last_actual_str << ";" << std::endl;
+      }
+
+      this->GenNumericReduceCall(tiler, tpipe, current_axis, ss);
+      ss << std::endl;
+
+      ss << "CacheUpdate<" << dtype_name << ", " << reduce_op << ">(" << "cacheTensor, " << reduce_dst_tensor
+         << ", " << axis << ", " << reduce_dim_a << ");" << std::endl;
+      ss << "}" << std::endl;
+      ss << "pipe_barrier(PIPE_V);" << std::endl;
+      ss << "DataCopy(" << reduce_dst_tensor << ", cacheTensor[" << "KernelUtils::CalLog2("
+         << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() 
+         << ")) * " << KernelUtils::SizeAlign() << "(" << reduce_dim_a << ", 32 / sizeof(" << dtype_name << "))], "
+         << KernelUtils::SizeAlign() << "(" << reduce_dim_a << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
+      if (GetReduceType() == "Mean") {
+        std::set<ascir::AxisId> r_from_axis;
+        for (size_t i = 0; i < reduce_dst_tensor.axis_strides.size(); i++) {
+          if (reduce_dst_tensor.axis_strides[i] == 0) {
+            auto axis_id = reduce_dst_tensor.axis[i];
+            auto axis = tiler.GetAxis(reduce_dst_tensor.axis[i]);
+            if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
+              r_from_axis.insert(axis_id);
+            } else {
+              for (auto from_axis_id : axis.from) {
+                if (tiler.GetAxis(from_axis_id).type == ascir::Axis::Type::kAxisTypeOriginal) {
+                   r_from_axis.insert(from_axis_id);
+                }
+              }
+            }
+          }
+        }
+        ss << "const float dimr_recip = 1.0f / (";
+        uint32_t count = 0;
+        for (auto axis_id : r_from_axis) {
+          if (count == 0) {
+            ss << tiler.AxisSize(axis_id);
+            count++;
+          } else {
+             ss << " * " <<tiler.AxisSize(axis_id);
+          }
+        }
+        ss << ");" << std::endl;
+        ss << "Muls(" << reduce_dst_tensor << ", " << reduce_dst_tensor << ", " << "dimr_recip, "
+          << KernelUtils::SizeAlign() << "(" << reduce_dim_a << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
+      }
+    } else {
+      ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
+         << "{" << std::endl;
+      ss << tiler.CalcFromAxis(axis.id);
+      GenerateEnCacheCondition(tiler, tpipe, axis, ss);
+
+      std::set<ascir::AxisId> vectorized_axis; 
+      for (const auto& tensor : tpipe.tensors) {
+        for (auto axis_id: tensor.second.vectorized_axis) {
+          if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id);
+            vectorized_axis.insert(axis_id);
+          }
+        }
+      }
+
+      this->GenerateBody(tiler, tpipe, current_axis, ss);
+      ss << "}" << std::endl;
+    }
   }
 
   current_axis.pop_back();
@@ -3210,7 +3852,7 @@ void Loop::GenerateEnCacheCondition(
   }
 }
 
-std::string Loop::Generate(const Tiler& tiler, const TPipe& tpipe) const {
+std::string Loop::Generate(const Tiler& tiler, const TPipe& tpipe) {
   std::vector<ascir::AxisId> current_axis;
   stringstream ss;
   this->GenerateLoop(tiler, tpipe, current_axis, ss);

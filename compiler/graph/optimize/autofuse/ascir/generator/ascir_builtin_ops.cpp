@@ -101,18 +101,22 @@ REG_ASC_IR(Neg).Input("x", "T").Output("y", "T")
 REG_ASC_IR(LogicalNot).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcLogicalNotTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 
-REG_ASC_IR(Max).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Max).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Sum).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Sum).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Min).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Min).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Mean).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Mean).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Prod).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Prod).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT});
 REG_ASC_IR(Sigmoid).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcSigmoidTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+REG_ASC_IR(Any).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
+    .DataType("T", TensorType{DT_FLOAT});
+REG_ASC_IR(All).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
+    .DataType("T", TensorType{DT_FLOAT});
 
 REG_ASC_IR(Add).Input("x1", "T").Input("x2", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});

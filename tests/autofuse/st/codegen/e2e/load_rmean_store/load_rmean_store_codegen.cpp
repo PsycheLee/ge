@@ -1,66 +1,67 @@
 #include <fstream>
 #include <gtest/gtest.h>
-
-#include "ascir_utils.h"
+#include <exception>
+#include <filesystem>
 #include "codegen.h"
-#include "e2e_common.h"
 #include "e2e_rmean.h"
+#include "e2e_common.h"
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <sstream>
 
 using namespace ascir;
 
 std::vector<std::string> splitString(const std::string& input, char delimiter) {
-  std::vector<std::string> result;
-  std::stringstream ss(input);
-  std::string token;
+    std::vector<std::string> result;
+    std::stringstream ss(input);
+    std::string token;
 
-  while (std::getline(ss, token, delimiter)) {
-      result.push_back(token);
-  }
+    while (std::getline(ss, token, delimiter)) {
+        result.push_back(token);
+    }
 
-  return result;
+    return result;
 }
 
-
-class LoadRMeanStoreTest : public testing::Test {
+class LoadRmeanStoreSt : public testing::Test {
 };
 
-TEST_F(LoadRMeanStoreTest, LoadRMeanStoreCodegen) {
-
+TEST_F(LoadRmeanStoreSt, reduceMeanTest) {
   bool gen_success = true;
-  ge::AscGraph graph("load_rmean_store");
+
+  ge::AscGraph test_graph("load_rmean_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
 #define GET_TILING_DATA(t, tiling)  load_rmean_storeTilingData t = *(load_rmean_storeTilingData*)tiling;
 )";
-  LoadRmeanStore_BeforeAutofuse(graph, ge::DT_FLOAT);
+  LoadRmeanStore_BeforeAutofuse(test_graph, ge::DT_FLOAT);
+  LoadRmeanStore_AfterAutofuse(test_graph, ge::DT_FLOAT);
 
-  std::vector<ge::AscGraph> impl_graph = {ge::AscGraph("load_rmean_store_general_0_nil_0_nil")};
-  impl_graph[0].CopyFrom(graph);
+  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("load_rmean_store_general_0_nil_0_nil")};
+  test_impl_graphs[0].CopyFrom(test_graph);
 
-  LoadRmeanStore_AfterAutofuse(impl_graph[0], ge::DT_FLOAT);
-
-  std::cout << utils::DebugImplGraphStr(impl_graph[0]) << std::endl;
-
+  std::cout<<"ATT_SO_NAME="<<ATT_SO_NAME<<std::endl;
+  std::cout<<"KERNEL_SRC_LIST="<<KERNEL_SRC_LIST<<std::endl;
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
-  std::string kernel_src_file_name = parts[0];      // load_rmean_store_kernel.cpp
-  std::string tiling_src_file_name = parts[1];      // load_rmean_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_rmean_store_tiling_data.h
+  std::string kernel_src_file_name = parts[0];      // load_abs_store_kernel.cpp
+  std::string tiling_src_file_name = parts[1];      // load_abs_store_tiling.cpp
+  std::string tiling_data_src_file_name = parts[2]; // load_abs_store_tiling_data.h
 
   try {
-    codegen::Codegen c(codegen::CodegenOptions{
-        .tiling_lib_path = ATT_SO_NAME,
-        .tiling_lib_codegen_symbol = "CodegenTiling",
-    });
-    ascir::ScheduleResult schedule_result;
-    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
-    InitScheduleResultsByImplGraphs(impl_graph, schedule_results);
-    codegen::CodegenResult result;
-    EXPECT_EQ(c.Generate(graph, schedule_results, result), 0);
-
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{
+         // lib + 用例文件夹名 + _gen_tiling.so
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
     std::fstream kernel_file(kernel_src_file_name, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
+    ascir::ScheduleResult schedule_result;
+    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+    InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
+    codegen::CodegenResult result;
+    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
@@ -69,5 +70,5 @@ TEST_F(LoadRMeanStoreTest, LoadRMeanStoreCodegen) {
     gen_success = false;
   }
 
-  EXPECT_EQ(gen_success, true);
+    EXPECT_EQ(gen_success, true);
 }

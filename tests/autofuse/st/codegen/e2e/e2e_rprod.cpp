@@ -113,7 +113,7 @@ void LoadRprodStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rprod->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
   rprod->outputs[0].attr.vectorized_strides = {One, Zero};
 
-  store->attr.sched.loop_axis = z1T->id;
+  store->attr.sched.loop_axis = z0Tb->id;
   store->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
   store->outputs[0].attr.vectorized_strides = {One, Zero};
 
@@ -150,6 +150,15 @@ void LoadRprodStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rprod->outputs[0].attr.que.buf_num = 2;
   rprod->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rprod->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rprod);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rprod->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
 
   store->outputs[0].attr.mem.tensor_id = 3;
   store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;

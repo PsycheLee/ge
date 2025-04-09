@@ -1,5 +1,4 @@
-#include "e2e_broadcast.h"
-
+#include "e2e_rmin.h"
 #include "ascend_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
@@ -112,7 +111,7 @@ void LoadRminStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rmin->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
   rmin->outputs[0].attr.vectorized_strides = {One, Zero};
 
-  store->attr.sched.loop_axis = z1T->id;
+  store->attr.sched.loop_axis = z0Tb->id;
   store->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
   store->outputs[0].attr.vectorized_strides = {One, Zero};
 
@@ -149,6 +148,15 @@ void LoadRminStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
   rmin->outputs[0].attr.que.buf_num = 2;
   rmin->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   rmin->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rmin);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rmin->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
 
   store->outputs[0].attr.mem.tensor_id = 3;
   store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;

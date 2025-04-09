@@ -36,7 +36,7 @@ class Optimizer {
   Status AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
                        std::vector<ascir::ImplGraph> &impl_graphs) const;
 
-  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
+  Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs);
 
   /**
    * Buf/Que 分配

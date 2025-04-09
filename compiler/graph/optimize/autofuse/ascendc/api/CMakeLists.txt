@@ -18,6 +18,7 @@ set(ascendc_api_extend_src
     sign.h
     datacopy.h
     isfinite.h
+    reduce_init.h
     cast.h
     )
 add_custom_command(OUTPUT ascendc_api_extend_text.h

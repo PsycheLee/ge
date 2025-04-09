@@ -939,6 +939,8 @@ static pyascir::OpsOperatorTypeObject OpsOperators[] = {
     pyascir::OpsOperator<ge::ascir_op::Tanh>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Isnan>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Max>::CreateTypeObject(),
+    pyascir::OpsOperator<ge::ascir_op::Any>::CreateTypeObject(),
+    pyascir::OpsOperator<ge::ascir_op::All>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Sum>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Min>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Mean>::CreateTypeObject(),

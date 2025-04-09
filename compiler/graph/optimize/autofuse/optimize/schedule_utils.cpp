@@ -13,6 +13,10 @@
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
 
+#include <stack>
+
+#include "graph/ascend_ir/utils/asc_graph_utils.h"
+
 namespace optimize {
 Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
@@ -107,4 +111,186 @@ std::string ScheduleUtils::AxesToString(const std::vector<ge::AxisPtr> &axes) {
   return ge::ToString(axes_strs);
 }
 
+std::vector<ge::AscNodePtr> GetParentNodes(const ge::AscNodePtr &node) {
+  std::vector<ge::AscNodePtr> parentNodes;
+  const auto& inNodes = node->GetInNodes();
+  for (const auto &parentNode : inNodes) {
+    ge::AscNodePtr ascParentNode = std::dynamic_pointer_cast<ge::AscNode>(parentNode);
+    if (ascParentNode != nullptr) {
+      parentNodes.push_back(ascParentNode);
+    }
+  }
+  return parentNodes;
+}
+
+std::vector<ge::AscNodePtr> GetChildNodes(const ge::AscNodePtr &node) {
+  std::vector<ge::AscNodePtr> childNodes;
+  const auto& outNodes = node->GetOutNodes();
+  for (const auto &childNode : outNodes) {
+    ge::AscNodePtr ascChildNode = std::dynamic_pointer_cast<ge::AscNode>(childNode);
+    if (ascChildNode != nullptr) {
+      childNodes.push_back(ascChildNode);
+    }
+  }
+  return childNodes;
+}
+
+static bool DfsReduceNodeBetweenBA(const ge::AscNodePtr& current, const ge::AscNodePtr& target, bool hasReduce) {
+  if (ScheduleUtils::IsReduce(current)) {
+    hasReduce = true;
+  }
+
+  if (current == target) {
+    return hasReduce;
+  }
+
+  const auto parents = GetParentNodes(current);
+  for (const auto& parent : parents) {
+    if (DfsReduceNodeBetweenBA(parent, target, hasReduce)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+bool HasReduceNodeOnPath(const ge::AscNodePtr& b, const ge::AscNodePtr& a) {
+  return DfsReduceNodeBetweenBA(b, a, false);
+}
+
+bool ScheduleUtils::IsNormStruct(const ascir::ImplGraph& implGraph) {
+  for (const auto& node : implGraph.GetAllNodes()) {
+    auto parents = GetParentNodes(node);
+    if (parents.size() <= 1) {
+      continue;
+    }
+    std::unordered_set<ge::AscNodePtr> allAncestors;
+    std::vector<std::unordered_set<ge::AscNodePtr>> parentAncestors(parents.size());
+    std::unordered_map<ge::AscNodePtr, int> ancestorDistances;
+    for (size_t i = 0; i < parents.size(); ++i) {
+      auto& ancestors = parentAncestors[i];
+      std::stack<std::pair<ge::AscNodePtr, int>> stack;
+      stack.push({parents[i], 1});
+
+      while (!stack.empty()) {
+        auto [current, distance] = stack.top();
+        stack.pop();
+
+        if (ancestors.count(current)) {
+          continue;
+        }
+        ancestors.insert(current);
+
+        if (!ancestorDistances.count(current) || distance < ancestorDistances[current]) {
+          ancestorDistances[current] = distance;
+        }
+
+        const auto currentParents = GetParentNodes(current);
+        for (const auto& currentParent : currentParents) {
+          stack.push({currentParent, distance + 1});
+        }
+      }
+      allAncestors.insert(ancestors.begin(), ancestors.end());
+    }
+
+    ge::AscNodePtr nearestCommonAncestor = nullptr;
+    int32_t minDistance = std::numeric_limits<int>::max();
+    for (const auto& potentialAncestor : allAncestors) {
+      bool isCommon = true;
+      for (const auto& ancestors : parentAncestors) {
+        if (!ancestors.count(potentialAncestor)) {
+          isCommon = false;
+          break;
+        }
+      }
+
+      if (isCommon) {
+        int distance = ancestorDistances[potentialAncestor];
+        if (distance < minDistance) {
+          minDistance = distance;
+          nearestCommonAncestor = potentialAncestor;
+        }
+      }
+    }
+
+    if (nearestCommonAncestor != nullptr) {
+      if (IsCompute(nearestCommonAncestor) && !IsStore(nearestCommonAncestor)) {
+        if (HasReduceNodeOnPath(node, nearestCommonAncestor)) {
+          GELOGD("The node %s is norm struct.", node->GetName().c_str());
+          return true;
+        }
+      }
+    }
+  }
+
+  return false;
+}
+
+bool HasBroadcastDescendantNode(const ge::AscNodePtr& node) {
+  const auto& outNodes = node->GetOutNodes();
+  for (const auto& childNode : outNodes) {
+    ge::AscNodePtr ascChildNode = std::dynamic_pointer_cast<ge::AscNode>(childNode);
+    std::stack<ge::AscNodePtr> stack;
+    stack.push(ascChildNode);
+    while (!stack.empty()) {
+      auto current = stack.top();
+      stack.pop();
+      if (ScheduleUtils::IsBroadcast(current)) {
+        return true;
+      }
+
+      const auto currentChilds = GetChildNodes(current);
+      for (const auto& currentChild : currentChilds) {
+        stack.push(currentChild);
+      }
+    }
+  }
+  return false;
+}
+
+bool ScheduleUtils::IsReduceArFullLoad(const ascir::ImplGraph& implGraph) {
+  for (const auto& node : implGraph.GetAllNodes()) {
+    if (!ScheduleUtils::IsReduce(node)) {
+      continue;
+    }
+
+    if (HasBroadcastDescendantNode(node)) {
+      GELOGD("There is a broadcast node behind the reduced node %s.", node->GetName().c_str());
+      return true;
+    }
+
+    auto parents = GetParentNodes(node);
+    std::unordered_set<ge::AscNodePtr> allAncestors;
+    std::vector<std::unordered_set<ge::AscNodePtr>> parentAncestors(parents.size());
+    for (size_t i = 0; i < parents.size(); ++i) {
+      auto& ancestors = parentAncestors[i];
+      std::stack<std::pair<ge::AscNodePtr, int>> stack;
+      stack.push({parents[i], 1});
+
+      while (!stack.empty()) {
+        auto [current, distance] = stack.top();
+        stack.pop();
+
+        if (ancestors.count(current)) {
+          continue;
+        }
+        ancestors.insert(current);
+
+        const auto currentParents = GetParentNodes(current);
+        for (const auto& currentParent : currentParents) {
+          stack.push({currentParent, distance + 1});
+        }
+      }
+      allAncestors.insert(ancestors.begin(), ancestors.end());
+    }
+
+    for (const auto& potentialAncestor : allAncestors) {
+      if (GetChildNodes(potentialAncestor).size() > 1) {
+        GELOGD("The reduce node %s is multiref struct.", node->GetName().c_str());
+        return true;
+      }
+    }
+  }
+  return false;
+}
 }  // namespace optimize

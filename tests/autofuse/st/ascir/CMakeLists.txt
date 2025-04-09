@@ -17,6 +17,7 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_truediv.cpp
     reg_func/test_reg_func_where.cpp
     reg_func/test_reg_func_zeros_like.cpp
+    reg_func/test_reg_func_reduce.cpp
     reg_func/test_reg_func_cast.cpp
     reg_func/test_reg_func_isfinite.cpp
 )

@@ -29,3 +29,10 @@ inline __aicore__ void DataCopyPadExtend(const AscendC::GlobalTensor<T> &dst,
 
   AscendC::DataCopyPad(dst, src, param);
 }
+
+template <typename T>
+inline __aicore__ void DataCopyExtend(const AscendC::LocalTensor<T> &dst,
+                                      const AscendC::LocalTensor<T> &src,
+                                      const uint32_t size) {
+  AscendC::DataCopy(dst, src, size);
+}

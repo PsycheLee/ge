@@ -110,6 +110,7 @@ class Tensor : public Variable {
 
   ascir::MergeScopeId merge_scope;
   bool is_constant{false};
+  bool isAr{false};
 
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name = "");
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& tensor_name = "");
@@ -240,7 +241,7 @@ class Tiler : public Code {
 
   /* 尾块生成处理 */
   std::string GenAxisSizeNew(const ascir::AxisId id) const;
-  std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id) const;
+  std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis) const;
   std::string CalcFromAxis(const ascir::AxisId id) const;
 };
 
@@ -309,9 +310,12 @@ struct ApiTensor {
 
 struct ApiAttr {
   ge::Expression offset;
+  bool isNumericReduce = false;
 };
 
 struct ApiCall {
+  ascir::AxisId axis;
+  int64_t depth;
   ascir::ComputeUnit unit;
   std::string type;
   std::vector<const ApiTensor*> inputs;
@@ -325,17 +329,18 @@ struct ApiCall {
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
   bool WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
   bool AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
-  Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss) const;
+  Status AllocOutputs(const TPipe& tpipe, std::stringstream& ss, bool create_sync = true) const;
   void SyncOutputs(const TPipe& tpipe, std::stringstream& ss) const;
   void FreeInputs(const TPipe& tpipe, std::stringstream& ss) const;
   void FreeUnusedOutputs(const TPipe &tpipe, std::stringstream &ss) const;
+  bool IsReadOutersideWrite(ascir::AxisId &target_id);
 };
 
 struct Loop {
   ascir::AxisId axis_id;
   struct Loop* parent;
   std::vector<LoopBody> bodys;
-
+  std::set<const ApiCall *> used_calls = {};
   explicit Loop(const ascir::AxisId axis);
 
   void AddLoop(Loop *loop);
@@ -345,12 +350,25 @@ struct Loop {
   Status ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &tiler, TPipe& tpipe);
   void Destruct();
 
-  std::string Generate(const Tiler& tiler, const TPipe& tpipe) const;
+  std::string Generate(const Tiler& tiler, const TPipe& tpipe);
+  bool IsReduceAxisNeedDivideSum(const TPipe &tpipe) const;
+  const Tensor& GetReduceApiTensor(const TPipe &tpipe, bool is_input = false) const;
+  Status GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
+                            std::stringstream &ss);
+  void GenSizeOfVectorizedAxis(const TPipe &tpipe, std::string &first_str, std::string &first_atcual_str,
+                               std::string &last_str, std::string &last_actual_str, std::stringstream &ss) const;
+  void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
+  uint32_t GetReducePattern();
 
  private:
-  void GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
-  Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss) const;
+  void GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss);
+  Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis,
+                      std::stringstream& ss, bool api_call_mask);
   void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss) const;
+  bool IsFindInUsedCalls(const ApiCall *call);
+  std::string GetReduceType() const;
+  std::string GetReduceOpFunc(const TPipe &tpipe) const;
+  bool IsNumericReduction(std::string reduce_type) const;
 };
 
 struct DataCopyParams {
@@ -394,6 +412,16 @@ struct VectorizedAixsLoopMergeStatus {
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
 };
 
+struct ReduceOpType {
+  static constexpr int32_t kMin = 0;
+  static constexpr int32_t kMax = 1;
+  static constexpr int32_t kSum = 2;
+  static constexpr int32_t kProd = 3;
+  static constexpr int32_t kAny = 4;
+  static constexpr int32_t kAll = 5;
+  static constexpr int32_t kMean = 6;
+};
+
 class KernelUtils {
  public:
   static std::string Max();
@@ -401,6 +429,10 @@ class KernelUtils {
   static Status BlkNum(ge::DataType dtype, std::string &result);
   static Status BlkAlign(ge::DataType dtype, std::string &result);
   static std::string SizeAlign();
+  static std::string FindNearestPower2();
+  static std::string GetAxesIndices();
+  static std::string UpdateAxesIndices();
+  static std::string GetGmOffset();
 };
 
 class Kernel {

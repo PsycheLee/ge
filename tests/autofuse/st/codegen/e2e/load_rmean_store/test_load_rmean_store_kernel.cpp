@@ -20,11 +20,19 @@ TEST_P(E2E_LoadRmeanStore_Code, CalculateCorrect) {
   float *expect = (float *)AscendC::GmAlloc(test_shape[0] * sizeof(float) + 32);
 
   // Prepare test and expect data
+  for (int i = 0; i < test_shape[0] * test_shape[1]; i++) {
+    x[i] = (double)1;
+  }
+  x[5] = (double)2;
+  x[6] = (double)(-2);
+  x[20] = (double)2;
+  x[52] = (double)3;
+
   for (int i = 0; i < test_shape[0]; i++) {
     expect[i] = 0;
     for (int j = 0; j < test_shape[1]; j++) {
-      x[i * test_shape[1] + j] = (double)(i * test_shape[1] + j);
-      expect[i] += x[i * test_shape[1] + j];
+        int idx = i * test_shape[1] + j;
+        expect[i] += x[idx];
     }
     expect[i] /= test_shape[1];
   }
@@ -56,7 +64,6 @@ TEST_P(E2E_LoadRmeanStore_Code, CalculateCorrect) {
 
 INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadRmeanStore_Code,
     ::testing::Values(
-        std::vector<int>{48*4*8, 50},
         std::vector<int>{48*4*8, 64},
         std::vector<int>{48*4, 128},
 

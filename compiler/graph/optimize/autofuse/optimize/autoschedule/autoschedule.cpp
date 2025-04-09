@@ -98,6 +98,14 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
       GE_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
       tiling_case_.block_tiling_id = non_reduce_outer_axes[0UL];
     }
+  } else {
+    // fuse reduce axis
+    if (reduce_outer_axes.size() > 1) {
+      tiling_case_.reduce_outer_id = graph_.MergeAxis(reduce_outer_axes)->id;
+      reduce_outer_axes = { tiling_case_.reduce_outer_id };
+    } else if (reduce_outer_axes.size() == 1) {
+      tiling_case_.reduce_outer_id = reduce_outer_axes.front();
+    }
   }
 
   // split block
@@ -156,6 +164,10 @@ void Scheduler::ApplyTilingOneNode(ascir::NodeView &node) {
   if (graph_axis[tiling_case_.block_tiling_id]->type == ascir::Axis::Type::kAxisTypeMerged) {
     graph_.ApplySchedAxisMerge(node, tiling_case_.block_tiling_id);
   }
+  if (tiling_case_.reduce_outer_id > 0 &&
+      graph_axis[tiling_case_.reduce_outer_id]->type == ascir::Axis::Type::kAxisTypeMerged) {
+    graph_.ApplySchedAxisMerge(node, tiling_case_.reduce_outer_id);
+  }
   ApplyTiling(node, tiling_case_.block_tiling_id, tiling_case_.block_tling);
 }
 
@@ -207,6 +219,15 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
     vectorized_axes_order.insert(vectorized_axes_order.end(),
                                  this->axes_group_.axes_order.begin() + inner_axis_begin_idx,
                                  this->axes_group_.axes_order.begin() + inner_axis_end_idx);
+    if (is_last_axis_reduce_) {
+      for (size_t i = last_ub_size; i < vectorized_axes.size(); i++) {
+        vectorized_axes_order[i] += vectorized_axes.size();
+      }
+    } else {
+      for (size_t i = 0; i < last_ub_size; i++) {
+        vectorized_axes_order[i] += vectorized_axes.size();
+      }
+    }
   }
 }
 
@@ -228,6 +249,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
     ascir::SizeExpr size_product = ge::sym::kSymbolOne;
     std::vector<ascir::SizeExpr> vectorized_strides;
     bool last_vec_axis_size = true;
+    int32_t zeroStrideNum = zero_stride_num_;
     for (auto axis = output_attr.vectorized_axis.rbegin(); axis != output_attr.vectorized_axis.rend(); ++axis) {
       auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis);
       GE_ASSERT_TRUE(iter != output_attr.axis.end(),
@@ -235,6 +257,11 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
                      node->GetNamePtr());
       size_t index = std::distance(output_attr.axis.begin(), iter);
       if (output_attr.strides[index] == 0) {
+        if (last_vec_axis_size && zeroStrideNum-- <= 0) {
+          last_vec_axis_size = false;
+          // att 保证切分对齐
+          // reduce场景依赖此处不会把reduce输出的轴对齐
+        }
         vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {
         vectorized_strides.emplace_back(size_product);
@@ -436,20 +463,57 @@ std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &ti
   return ss.str();
 }
 
+int32_t GetZeroStrideAxesNum(const ascir::ImplGraph &impl_graph) {
+  int32_t zero_stride_num = INT_MAX;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (auto output : node->outputs()) {
+      int32_t one_node_size = 0;
+      for (auto it = output->attr.strides.rbegin(); it != output->attr.strides.rend(); ++it) {
+        if (*it != 0) {
+          break;
+        }
+        one_node_size++;
+      }
+      zero_stride_num = std::min(zero_stride_num, one_node_size);
+    }
+  }
+  return zero_stride_num;
+}
+
+bool LastAxisIsReduce(AxisGroup &axes_group) {
+  size_t last_axis_index = 0;
+  size_t last_axis_pos = 0;
+  for (size_t i = 0; i < axes_group.axes_order.size(); i++) {
+    if (axes_group.axes_order[i] >= last_axis_pos) {
+      last_axis_index = i;
+      last_axis_pos = axes_group.axes_order[i];
+    }
+  }
+  if (last_axis_index >= axes_group.x_group.size() + axes_group.y_group.size()) {
+    return true;
+  }
+  return false;
+}
+
 Status AutoSchedule::DoAutoSchedule() {
   ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
+  bool is_last_axis_reduce = LastAxisIsReduce(axes_group_);
   GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
   ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);
+  int32_t zero_stride_num = GetZeroStrideAxesNum(this->graph_);
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);
-    Scheduler scheduler(optimize_graph, axes_group_, tiling_case);
+    Scheduler scheduler(optimize_graph, axes_group_, tiling_case, zero_stride_num, is_last_axis_reduce);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].", optimize_graph.GetName().c_str());
     this->sch_graphs_.emplace_back(optimize_graph);
   }

@@ -19,6 +19,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/isnan.cpp
         ../reg_func/tanh.cpp
         ../reg_func/zerosLike.cpp
+        ../reg_func/reduce.cpp
         ../reg_func/cast.cpp
         ../reg_func/isfinite.cpp
         ../reg_func/default_reg_func.cpp

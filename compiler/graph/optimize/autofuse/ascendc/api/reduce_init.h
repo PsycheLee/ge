@@ -1,5 +1,9 @@
 #include "kernel_operator.h"
 
+#ifndef INFINITY
+#define INFINITY (1.0f / 0.0f)
+#endif
+
 constexpr int32_t kReduceOpMin = 0;
 constexpr int32_t kReduceOpMax = 1;
 constexpr int32_t kReduceOpSum = 2;
@@ -7,6 +11,79 @@ constexpr int32_t kReduceOpProd = 3;
 constexpr int32_t kReduceOpAny = 4;
 constexpr int32_t kReduceOpAll = 5;
 constexpr int32_t kReduceOpMean = 6;
+constexpr uint8_t kMaxRepeatTimes = 255;
+constexpr uint64_t kOneBlockSize = 32;
+constexpr uint64_t kOneRepeatMaxSize = 256;
+
+template <typename T, int reduce_type>
+inline __aicore__ T GetPaddingValue() {
+    T paddingValue = 1;
+    if constexpr (reduce_type == kReduceOpMin) {
+        paddingValue = INFINITY;
+    } else if constexpr (reduce_type == kReduceOpMax) {
+        paddingValue = -INFINITY;
+    } else if constexpr (reduce_type == kReduceOpSum) {
+        paddingValue = T(0);
+    } else if constexpr (reduce_type == kReduceOpProd) {
+        paddingValue = T(1);
+    } else if constexpr (reduce_type == kReduceOpAny) {
+        paddingValue = T(0);
+    } else if constexpr (reduce_type == kReduceOpAll) {
+        paddingValue = T(1);
+    } else if constexpr (reduce_type == kReduceOpMean) {
+        paddingValue = T(0);
+    }
+    return paddingValue;
+}
+
+template <typename T, int ReduceType, bool isTailLast>
+__aicore__ inline void ReduceInit(const LocalTensor<T>& dst, const uint64_t dim_a, const uint64_t dim_r,
+                                    const uint64_t dim_r_current, const uint64_t inner_r){
+  const uint64_t align_num = kOneBlockSize / sizeof(T);
+  const uint64_t inner_r_align = (inner_r + align_num - 1) / align_num * align_num;
+  const uint64_t inner_r_tail = inner_r % align_num;
+  const uint64_t elem_num_one_repeat = kOneRepeatMaxSize / sizeof(T);
+  T pad_value = GetPaddingValue<T, ReduceType>();
+  if (inner_r_tail != 0) {
+      uint64_t mask[2] = {(((uint64_t)1 << (align_num - inner_r_tail)) - 1) << inner_r_tail, 0};
+      uint64_t repeat_time = 0;
+      uint64_t repeat_stride = 0;
+      if constexpr (isTailLast) {
+          repeat_time = dim_a;
+          repeat_stride = dim_r / align_num;
+      } else {
+          repeat_time = dim_r / inner_r_align * dim_a;
+          repeat_stride = inner_r_align / align_num;
+      }
+      uint64_t block_stride = 1;
+      uint64_t loop_times = repeat_time / kMaxRepeatTimes;
+      uint64_t reminder = repeat_time - loop_times * kMaxRepeatTimes;
+      for (uint64_t i = 0; i < loop_times; i++) {
+          Duplicate(dst[i * kMaxRepeatTimes * repeat_stride * align_num + inner_r_align - align_num],
+          pad_value, mask, kMaxRepeatTimes, block_stride, repeat_stride);
+      }
+      if (reminder != 0) {
+          Duplicate(dst[loop_times * kMaxRepeatTimes * repeat_stride * align_num + inner_r_align - align_num],
+          pad_value, mask, reminder, block_stride, repeat_stride);
+      }
+  }
+  if (dim_r_current != dim_r) {
+      uint64_t repeat_count = (dim_r - dim_r_current + elem_num_one_repeat - 1) / elem_num_one_repeat;
+      if (repeat_count >= dim_a) {
+          for (uint64_t i = 0; i < dim_a; i++) {
+              Duplicate(dst[i * dim_r + dim_r_current], pad_value, dim_r - dim_r_current);
+          }
+          return;
+      }
+      uint64_t reminder = (dim_r - dim_r_current) - (repeat_count - 1) * elem_num_one_repeat;
+      for (uint64_t i = 0; i < repeat_count - 1; i++) {
+          Duplicate(dst[dim_r + i * elem_num_one_repeat],
+          pad_value, elem_num_one_repeat, dim_a, 1, dim_r / align_num);
+      }
+      Duplicate(dst[dim_r + (repeat_count - 1) * elem_num_one_repeat],
+          pad_value, reminder, dim_a, 1, dim_r / align_num);
+  }
+}
 
 template <typename T, bool isReuseSource = false, int32_t operatorType = 0>
 inline __aicore__ void AREntireTailFold(const LocalTensor<T> &dst, const LocalTensor<T> &src0,

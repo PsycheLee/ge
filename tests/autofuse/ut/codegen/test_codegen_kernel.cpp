@@ -3047,3 +3047,588 @@ TEST(CodegenKernel, TmpBufAllocCall) {
 "tpipe.InitBuffer(tmp_tbuf_0, 8192);\n"
 "LocalTensor<uint8_t> tmp_buf_0 = tmp_tbuf_0.Get<uint8_t>();\n");
 }
+
+TEST(CodegenKernel, DichotomyReduceApicall) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_("x");
+  graph.AddNode(x_);
+  x_.y.dtype = ge::DT_FLOAT;
+
+  Load load_("load");
+  graph.AddNode(load_);
+  load_.x = x_.y;
+  load_.attr.sched.axis = {z0.id, z1.id};
+  *load_.y.axis = {z0.id, z1.id};
+  *load_.y.repeats = {s0, s1};
+  *load_.y.strides = {s1, One};
+
+  ge::ascir_op::Sum rsum_("rsum");
+  graph.AddNode(rsum_);
+  rsum_.x = load_.y;
+  rsum_.attr.sched.axis = {z0.id, z1.id};
+  *rsum_.y.axis = {z0.id, z1.id};
+  *rsum_.y.repeats = {s0, One};
+  *rsum_.y.strides = {One, Zero};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = rsum_.y;
+  store_.attr.sched.axis = {z0.id, z1.id};
+  *store_.y.axis = {z0.id, z1.id};
+  *store_.y.repeats = {s0, One};
+  *store_.y.strides = {One, Zero};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x = graph.FindNode("x");
+  x->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x->attr.api.type = ApiType::kAPITypeBuffer;
+  x->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
+  load->attr.api.type = ApiType::kAPITypeCompute;
+  load->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto rsum = graph.FindNode("rsum");
+  rsum->attr.api.compute_type = ComputeType::kComputeReduce;
+  rsum->outputs[0].attr.dtype = ge::DT_FLOAT;
+  rsum->attr.api.type = ApiType::kAPITypeCompute;
+  rsum->attr.api.unit = ComputeUnit::kUnitVector;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto z0_id = load->attr.sched.axis[0];
+  auto z1_id = load->attr.sched.axis[1];
+  vector<ge::Expression> vectorized_strides{One, One};
+
+  auto [z0T, z0t] = graph.TileSplit(z0_id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+  auto [z1T, z1t] = graph.TileSplit(z1_id);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplySplit(node, z0T->id, z0t->id);
+    graph.ApplySplit(node, z0TB->id, z0Tb->id);
+    graph.ApplySplit(node, z1T->id, z1t->id);
+    graph.ApplyReorder(node, {z0TB->id, z0Tb->id, z1T->id, z0t->id, z1t->id});
+  }
+
+  // Vectorized/Loop axis
+  load->attr.sched.loop_axis = z1T->id;
+  load->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vectorized_strides[0] = ge::sym::Align(graph.FindAxis(z1t->id)->size, 32 / size);
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  rsum->attr.sched.loop_axis = z1T->id;
+  rsum->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
+  rsum->outputs[0].attr.vectorized_strides = {One, Zero};
+
+  store->attr.sched.loop_axis = z0Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z0t->id, z1t->id};
+  store->outputs[0].attr.vectorized_strides = {One, Zero};
+
+  // Que/Buf alloc
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x->outputs[0].attr.mem.position = Position::kPositionGM;
+  x->outputs[0].attr.buf.id = ge::kIdNone;
+  x->outputs[0].attr.que.id = ge::kIdNone;
+  x->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = ge::kIdNone;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  rsum->outputs[0].attr.mem.tensor_id = 2;
+  rsum->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  rsum->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  rsum->outputs[0].attr.mem.position = Position::kPositionVecOut;
+  rsum->outputs[0].attr.buf.id = ge::kIdNone;
+  rsum->outputs[0].attr.que.id = 1;
+  rsum->outputs[0].attr.mem.reuse_id = 1;
+  rsum->outputs[0].attr.que.depth = 2;
+  rsum->outputs[0].attr.que.buf_num = 2;
+  rsum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  rsum->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rsum);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rsum->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
+
+  store->outputs[0].attr.mem.tensor_id = 3;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
+
+  ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.schedule_groups.push_back(schedule_result0_group0);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  schedule_results.push_back(schedule_result0);
+  for (uint32_t i = 0; i < schedule_results.size(); i++) {
+    for (auto schedule_group : schedule_results[i].schedule_groups) {
+      for (auto impl_graph : schedule_group.impl_graphs) {
+        impl_graph.CopyFrom(graph);
+        for (auto node : impl_graph.GetAllNodes()) {
+          if (node->GetType() == "Data") {
+            int64_t index = -1;
+            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+              attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
+            }
+            schedule_results[i].input_nodes.emplace_back(node);
+          } else if (node->GetType() == "Output") {
+            int64_t index = -1;
+            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+              attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
+            }
+            schedule_results[i].output_nodes.emplace_back(node);
+          }
+        }
+      }
+    }
+  }
+
+  std::stringstream ss;
+  std::string string;
+  codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+
+  EXPECT_EQ(string, std::string{
+    "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, testTilingData t) {\n"
+    "const int z0_axis_size = t.s0;\n"
+    "const int z0_loop_size = z0_axis_size;\n"
+    "const int z0_actual_size = z0_axis_size;\n"
+    "const int z1_axis_size = t.s1;\n"
+    "const int z1_loop_size = z1_axis_size;\n"
+    "const int z1_actual_size = z1_axis_size;\n"
+    "const int z0t_axis_size = t.z0t_size;\n"
+    "const int z0t_tail_size = z0_loop_size % z0t_axis_size;\n"
+    "const int z0T_axis_size = z0_loop_size / z0t_axis_size;\n"
+    "const int z0T_loop_size = z0T_axis_size + (z0t_tail_size > 0);\n"
+    "const int z0Tb_axis_size = t.z0Tb_size;\n"
+    "const int z0Tb_tail_size = z0T_loop_size % z0Tb_axis_size;\n"
+    "const int z0TB_axis_size = z0T_loop_size / z0Tb_axis_size;\n"
+    "const int z0TB_loop_size = z0TB_axis_size + (z0Tb_tail_size > 0);\n"
+    "const int z1t_axis_size = t.z1t_size;\n"
+    "const int z1t_tail_size = z1_loop_size % z1t_axis_size;\n"
+    "const int z1T_axis_size = z1_loop_size / z1t_axis_size;\n"
+    "const int z1T_loop_size = z1T_axis_size + (z1t_tail_size > 0);\n"
+    "int block_dim = GetBlockIdx();\n"
+    "const int z0TB = block_dim % z0TB_loop_size; \n\n"
+    "GlobalTensor<float> global_0;\n"
+    "global_0.SetGlobalBuffer((__gm__ float*)x);\n"
+    "GlobalTensor<float> global_3;\n"
+    "global_3.SetGlobalBuffer((__gm__ float*)y);\n\n"
+    "TPipe tpipe;\n\n"
+    "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
+    "tpipe.InitBuffer(tmp_tbuf, ((unsigned int)(int)Max(8192, (64 * Ceiling((Rational(1 , 8) * t.z1t_size)) * t.z0t_size))));\n"
+    "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n"
+    "TBuf<TPosition::VECCALC> tmp_tbuf_0;\n"
+    "tpipe.InitBuffer(tmp_tbuf_0, ((unsigned int)(int)Max(8192, (((Log(Ceiling((t.s1 / (t.z1t_size)))) / (Log(2))) + 1) * 32 * Ceiling((Rational(1 , 8) * t.z0t_size))))));\n"
+    "LocalTensor<uint8_t> tmp_buf_0 = tmp_tbuf_0.Get<uint8_t>();\n\n\n"
+    "const uint32_t local_1_size = (t.z0t_size - 1) * ((unsigned int)(int)(8 * Ceiling((Rational(1 , 8) * t.z1t_size)))) + (t.z1t_size - 1) + 1;\n"
+    "const uint32_t local_1_que_buf_num = 2;\n"
+    "const uint32_t local_2_size = (t.z0t_size - 1) + 1;\n"
+    "const uint32_t local_2_que_buf_num = 2;\n\n\n"
+    "const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(float));\nconst uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
+    "TQue<TPosition::VECIN, 1> q0;\n"
+    "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n"
+    "const uint32_t q1_size = KernelUtils::Max(local_2_size * sizeof(float));\n"
+    "const uint32_t q1_buf_num = KernelUtils::Max(local_2_que_buf_num);\n"
+    "TQue<TPosition::VECOUT, 1> q1;\n"
+    "tpipe.InitBuffer(q1, q1_buf_num, KernelUtils::BlkAlign<uint8_t>(q1_size));\n\n\n"
+    "int z0Tb_actual_size = z0TB < z0TB_axis_size ? z0Tb_axis_size : z0Tb_tail_size;\n"
+    "const int z0Tb_loop_size = z0Tb_actual_size;\n"
+    "for (int z0Tb = 0; z0Tb < z0Tb_loop_size; z0Tb++) {\n"
+    "const int z0T = z0TB * t.z0Tb_size + z0Tb;\n"
+    "int z0t_actual_size = z0T < z0T_axis_size ? z0t_axis_size : z0t_tail_size;\n"
+    "const int z0t_loop_size = z0t_actual_size;\n"
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_2_actual_size = (z0t_actual_size - 1) + 1;\n"
+    "LocalTensor<float> local_2;\n"
+    "local_2 = q1_buf[q1_reuse1_offset].template ReinterpretCast<float>();\n"
+    "uint32_t reduce_dim_a;\n"
+    "AscendC::LocalTensor<float> cacheTensor = tmp_buf_0.ReinterpretCast<float>();\n"
+    "AscendC::LocalTensor<float> tempTensor = tmp_buf.ReinterpretCast<float>();\n"
+    "for (int z1T = 0; z1T < z1T_loop_size - KernelUtils::FindNearestPower2(z1T_loop_size); z1T++) {\n"
+    "int z1t_actual_size = z1T < z1T_axis_size ? z1t_axis_size : z1t_tail_size;\n"
+    "const int z1t_loop_size = z1t_actual_size;\n"
+    "uint32_t first = t.z0t_size;\n"
+    "uint32_t first_actual = z0t_actual_size;\n"
+    "uint32_t last = KernelUtils::SizeAlign(t.z1t_size, 32 / sizeof(float));\n"
+    "uint32_t last_actual = KernelUtils::SizeAlign(t.z1t_size, 32 / sizeof(float));\n"
+    "z1t_actual_size = z1T < (z1T_axis_size - KernelUtils::FindNearestPower2(z1T_loop_size)) ? z1t_axis_size : z1t_tail_size;\n"
+    "uint32_t first_tail = t.z0t_size;\n"
+    "uint32_t first_tail_actual = z0t_actual_size;\n"
+    "uint32_t last_tail = KernelUtils::SizeAlign(t.z1t_size, 32 / sizeof(float));\n"
+    "uint32_t last_tail_actual = KernelUtils::SizeAlign(t.z1t_size, 32 / sizeof(float));\n"
+    "{\n"
+    "z1T += KernelUtils::FindNearestPower2(z1T_loop_size);\n"
+    "uint32_t q0_reuse0_offset = 0;\n"
+    "LocalTensor<uint8_t> q0_buf = q0.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = (z0t_actual_size - 1) * ((unsigned int)(int)(8 * Ceiling((Rational(1 , 8) * t.z1t_size)))) + (z1t_actual_size - 1) + 1;\n"
+    "LocalTensor<float> local_1;\n"
+    "local_1 = q0_buf[q0_reuse0_offset].template ReinterpretCast<float>();\n"
+    "DataCopyPadExtend(local_1, global_0[z0TB * (t.s1 * t.z0Tb_size * t.z0t_size) + z0Tb * (t.s1 * t.z0t_size) + z1T * t.z1t_size], z0t_actual_size, z1t_actual_size, (t.s1 - z1t_actual_size), 0);\n"
+    "q0.EnQue(q0_buf);\n\n"
+    "q0_buf = q0.DeQue<uint8_t>();\n"
+    "q0.FreeTensor(q0_buf);\n\n"
+    "DataCopy(tempTensor, local_1, KernelUtils::SizeAlign(local_1_actual_size, 32 / sizeof(float)));\nReduceInit<float, 2, true>(tempTensor, first, last, last_tail_actual, z1t_actual_size);\n"
+    "z1T -= KernelUtils::FindNearestPower2(z1T_loop_size);\n"
+    "}\n"
+    "{\n"
+    "z1t_actual_size = z1t_axis_size;\n"
+    "uint32_t q0_reuse0_offset = 0;\n"
+    "LocalTensor<uint8_t> q0_buf = q0.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = (z0t_actual_size - 1) * ((unsigned int)(int)(8 * Ceiling((Rational(1 , 8) * t.z1t_size)))) + (z1t_actual_size - 1) + 1;\n"
+    "LocalTensor<float> local_1;\n"
+    "local_1 = q0_buf[q0_reuse0_offset].template ReinterpretCast<float>();\n"
+    "DataCopyPadExtend(local_1, global_0[z0TB * (t.s1 * t.z0Tb_size * t.z0t_size) + z0Tb * (t.s1 * t.z0t_size) + z1T * t.z1t_size], z0t_actual_size, z1t_actual_size, (t.s1 - z1t_actual_size), 0);\n"
+    "q0.EnQue(q0_buf);\n\n"
+    "q0_buf = q0.DeQue<uint8_t>();\n"
+    "q0.FreeTensor(q0_buf);\n\n"
+    "ReduceInit<float, 2, true>(local_1, first, last, last_actual, z1t_actual_size);\n"
+    "EntireTailFold<float, true, true, 2>(local_1, local_1, tempTensor, first_actual, last, last);\n"
+    "reduce_dim_a = first_actual;\n"
+    "pipe_barrier(PIPE_V);\n\n"
+    "uint32_t reduce_shape[] = {first, last};\n"
+    "ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(local_2[0], local_1[0], tmp_buf[first * last * sizeof(float)], reduce_shape, true);\n"
+    "pipe_barrier(PIPE_V);\n\n"
+    "}\n"
+    "CacheUpdate<float, Add>(cacheTensor, local_2, z1T, reduce_dim_a);\n"
+    "}\n"
+    "for (int z1T = z1T_loop_size - KernelUtils::FindNearestPower2(z1T_loop_size); z1T < KernelUtils::FindNearestPower2(z1T_loop_size); z1T++) {\n"
+    "int z1t_actual_size = z1T < z1T_axis_size ? z1t_axis_size : z1t_tail_size;\n"
+    "const int z1t_loop_size = z1t_actual_size;\n"
+    "uint32_t first = t.z0t_size;\n"
+    "uint32_t first_actual = z0t_actual_size;\n"
+    "uint32_t last = KernelUtils::SizeAlign(t.z1t_size, 32 / sizeof(float));\n"
+    "uint32_t last_actual = KernelUtils::SizeAlign(t.z1t_size, 32 / sizeof(float));\n"
+    "uint32_t q0_reuse0_offset = 0;\n"
+    "LocalTensor<uint8_t> q0_buf = q0.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = (z0t_actual_size - 1) * ((unsigned int)(int)(8 * Ceiling((Rational(1 , 8) * t.z1t_size)))) + (z1t_actual_size - 1) + 1;\n"
+    "LocalTensor<float> local_1;\nlocal_1 = q0_buf[q0_reuse0_offset].template ReinterpretCast<float>();\n"
+    "DataCopyPadExtend(local_1, global_0[z0TB * (t.s1 * t.z0Tb_size * t.z0t_size) + z0Tb * (t.s1 * t.z0t_size) + z1T * t.z1t_size], z0t_actual_size, z1t_actual_size, (t.s1 - z1t_actual_size), 0);\n"
+    "q0.EnQue(q0_buf);\n\n"
+    "q0_buf = q0.DeQue<uint8_t>();\n"
+    "q0.FreeTensor(q0_buf);\n\n"
+    "ReduceInit<float, 2, true>(local_1, first, last, last_actual, z1t_actual_size);\n"
+    "reduce_dim_a = first_actual;\n\n"
+    "uint32_t reduce_shape[] = {first, last};\n"
+    "ReduceSum<float, AscendC::Pattern::Reduce::AR, false>(local_2[0], local_1[0], tmp_buf[first * last * sizeof(float)], reduce_shape, true);\n"
+    "pipe_barrier(PIPE_V);\n\n\n"
+    "CacheUpdate<float, Add>(cacheTensor, local_2, z1T, reduce_dim_a);\n"
+    "}\n"
+    "pipe_barrier(PIPE_V);\n"
+    "DataCopy(local_2, cacheTensor[KernelUtils::CalLog2(KernelUtils::FindNearestPower2(z1T_loop_size)) * KernelUtils::SizeAlign(reduce_dim_a, 32 / sizeof(float))], KernelUtils::SizeAlign(reduce_dim_a, 32 / sizeof(float)));\n"
+    "q1.EnQue(q1_buf);\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "DataCopyPadExtend(global_3[z0TB * (t.z0Tb_size * t.z0t_size) + z0Tb * t.z0t_size + 0], local_2[0], 1, z0t_actual_size, 0, 0);\n"
+    "q1.FreeTensor(q1_buf);\n\n"
+    "}\n"
+    "}\n"
+    "extern \"C\" __global__ __aicore__ void test(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
+    "  REGISTER_TILING_DEFAULT(testTilingData);\n"
+    "  GET_TILING_DATA(t, gm_tiling_data);\n"
+    "    if (t.tiling_key == 0) {\n"
+    "      test_kernel_general_0_nil_0_nil(x, y, workspace, t);\n"
+    "    }\n"
+    "}\n"});
+}
+
+TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x_("x");
+  graph.AddNode(x_);
+  x_.y.dtype = ge::DT_FLOAT;
+
+  Load load_("load");
+  graph.AddNode(load_);
+  load_.x = x_.y;
+  load_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_.y.axis = {z0.id, z1.id, z2.id};
+  *load_.y.repeats = {s0, s1, s2};
+  *load_.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Mean rmean_("rmean");
+  graph.AddNode(rmean_);
+  rmean_.x = load_.y;
+  rmean_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *rmean_.y.axis = {z0.id, z1.id, z2.id};
+  *rmean_.y.repeats = {One, One, s2};
+  *rmean_.y.strides = {Zero, Zero, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = rmean_.y;
+  store_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *store_.y.axis = {z0.id, z1.id, z2.id};
+  *store_.y.repeats = {One, One, s2};
+  *store_.y.strides = {Zero, Zero, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x = graph.FindNode("x");
+  x->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x->attr.api.type = ApiType::kAPITypeBuffer;
+  x->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
+  load->attr.api.type = ApiType::kAPITypeCompute;
+  load->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto rmean = graph.FindNode("rmean");
+  rmean->attr.api.compute_type = ComputeType::kComputeReduce;
+  rmean->outputs[0].attr.dtype = ge::DT_FLOAT;
+  rmean->attr.api.type = ApiType::kAPITypeCompute;
+  rmean->attr.api.unit = ComputeUnit::kUnitVector;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto z0_id = load->attr.sched.axis[0];
+  auto z1_id = load->attr.sched.axis[1];
+  auto z2_id = load->attr.sched.axis[2];
+
+  auto [z2T, z2t] = graph.TileSplit(z2_id);
+  auto [z2TB, z2Tb] = graph.BlockSplit(z2T->id);
+  auto [z1T, z1t] = graph.TileSplit(z1_id);
+  auto z0z1T = graph.MergeAxis({z0_id, z1T->id});
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplySplit(node, z2T->id, z2t->id);
+    graph.ApplySplit(node, z2TB->id, z2Tb->id);
+    graph.ApplySplit(node, z1T->id, z1t->id);
+    graph.ApplyMerge(node, z0z1T->id);
+    graph.ApplyReorder(node, {z2TB->id, z2Tb->id, z0z1T->id, z1t->id, z2t->id});
+  }
+
+  // Vectorized/Loop axis
+  vector<ge::Expression> vectorized_strides{One, One};
+  load->attr.sched.loop_axis = z0z1T->id;
+  load->outputs[0].attr.vectorized_axis = {z1t->id, z2t->id};
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vectorized_strides[0] = ge::sym::Align(graph.FindAxis(z2t->id)->size, 32 / size);
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  rmean->attr.sched.loop_axis = z0z1T->id;
+  rmean->outputs[0].attr.vectorized_axis = {z1t->id, z2t->id};
+  rmean->outputs[0].attr.vectorized_strides = {Zero, One};
+
+  store->attr.sched.loop_axis = z2Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z1t->id, z2t->id};
+  store->outputs[0].attr.vectorized_strides = {Zero, One};
+
+  // Que/Buf alloc
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x->outputs[0].attr.mem.position = Position::kPositionGM;
+  x->outputs[0].attr.buf.id = ge::kIdNone;
+  x->outputs[0].attr.que.id = ge::kIdNone;
+  x->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = ge::kIdNone;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  rmean->outputs[0].attr.mem.tensor_id = 2;
+  rmean->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  rmean->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  rmean->outputs[0].attr.mem.position = Position::kPositionVecOut;
+  rmean->outputs[0].attr.buf.id = ge::kIdNone;
+  rmean->outputs[0].attr.que.id = 1;
+  rmean->outputs[0].attr.mem.reuse_id = 1;
+  rmean->outputs[0].attr.que.depth = 2;
+  rmean->outputs[0].attr.que.buf_num = 2;
+  rmean->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  rmean->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rmean);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rmean->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
+
+  store->outputs[0].attr.mem.tensor_id = 3;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
+
+  ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.schedule_groups.push_back(schedule_result0_group0);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  schedule_results.push_back(schedule_result0);
+  for (uint32_t i = 0; i < schedule_results.size(); i++) {
+    for (auto schedule_group : schedule_results[i].schedule_groups) {
+      for (auto impl_graph : schedule_group.impl_graphs) {
+        impl_graph.CopyFrom(graph);
+        for (auto node : impl_graph.GetAllNodes()) {
+          if (node->GetType() == "Data") {
+            int64_t index = -1;
+            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+              attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
+            }
+            schedule_results[i].input_nodes.emplace_back(node);
+          } else if (node->GetType() == "Output") {
+            int64_t index = -1;
+            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+              attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
+            }
+            schedule_results[i].output_nodes.emplace_back(node);
+          }
+        }
+      }
+    }
+  }
+
+  std::stringstream ss;
+  std::string string;
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
+TEST(CodegenKernel, GetReducePattern_Test) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_("x");
+  graph.AddNode(x_);
+  x_.y.dtype = ge::DT_FLOAT;
+
+  Load load_("load");
+  graph.AddNode(load_);
+  load_.x = x_.y;
+  load_.attr.sched.axis = {z0.id, z1.id};
+  *load_.y.axis = {z0.id, z1.id};
+  *load_.y.repeats = {s0, s1};
+  *load_.y.strides = {s1, One};
+
+  ge::ascir_op::Max rmax("rmax");
+  graph.AddNode(rmax);
+  rmax.x = load_.y;
+  rmax.attr.sched.axis = {z0.id, z1.id};
+  *rmax.y.axis = {z0.id, z1.id};
+  *rmax.y.repeats = {s0, One};
+  *rmax.y.strides = {One, Zero};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = rmax.y;
+  store_.attr.sched.axis = {z0.id, z1.id};
+  *store_.y.axis = {z0.id, z1.id};
+  *store_.y.repeats = {s0, One};
+  *store_.y.strides = {One, Zero};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto rmax_node = graph.FindNode("rmax");
+
+  codegen::ApiCall call(rmax_node);
+  codegen::Loop loop(z0.id);
+  loop.AddCall(&call);
+
+  std::stringstream ss;
+  std::string string;
+  uint32_t reduce_pattern = loop.GetReducePattern();
+
+  EXPECT_EQ(reduce_pattern, 0);
+}

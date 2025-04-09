@@ -59,6 +59,10 @@ class ScheduleUtils {
     return node->attr.api.type == ge::ApiType::kAPITypeBuffer;
   }
 
+  static bool IsCompute(const ge::AscNodePtr &node) {
+    return node->attr.api.type == ge::ApiType::kAPITypeCompute;
+  }
+
   static const char *GetAscGraphTypeStr(const ge::AscGraphType type) {
     return type == ge::AscGraphType::kHintGraph ? "Hint" : "Impl";
   }
@@ -233,6 +237,8 @@ class ScheduleUtils {
   static void NormalizeAxisIds(const ge::AscGraph &graph);
 
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
+  static bool IsNormStruct(const ascir::ImplGraph &implGraph);
+  static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
 };
 }  // namespace optimize
 

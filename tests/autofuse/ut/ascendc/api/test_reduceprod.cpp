@@ -11,12 +11,12 @@ using namespace AscendC;
 
 TEST(TestApiReduceProd, test_ab_to_a) {
   // 构造测试输入和预期结果
-  int a = 16, b = 32;
+  uint32_t a = 16, b = 32;
   auto *x = (float*)AscendC::GmAlloc(sizeof(float) * a * b);
   auto *y = (float*)AscendC::GmAlloc(sizeof(float) * a);
   float expect[a];
 
-  for (int i = 0; i < a * b; i++) {
+  for (uint32_t i = 0; i < a * b; i++) {
     x[i] = (double)1;
   }
   x[5] = (double)2;
@@ -24,16 +24,16 @@ TEST(TestApiReduceProd, test_ab_to_a) {
   x[20] = (double)2;
   x[52] = (double)3;
 
-  for (int i = 0; i < a; i++) {
+  for (uint32_t i = 0; i < a; i++) {
     expect[i] = 1;
-    for (int j = 0; j < b; j++) {
-      int idx = i * b + j;
+    for (uint32_t j = 0; j < b; j++) {
+      uint32_t idx = i * b + j;
       expect[i] *= x[idx];
     }
   }
 
   // 构造Api调用函数
-  auto kernel = [](int a, int b, float *x, float *y) {
+  auto kernel = [](uint32_t a, uint32_t b, float *x, float *y) {
     // 1. 分配内存
     TPipe tpipe;
     TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
@@ -59,8 +59,8 @@ TEST(TestApiReduceProd, test_ab_to_a) {
   ICPU_RUN_KF(kernel, 1, a, b, x, y);
 
   // 验证结果
-  int diff_count = 0;
-  for (int i = 0; i < a; i++) {
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < a; i++) {
     auto diff = (double)(y[i] - expect[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;
@@ -73,12 +73,12 @@ TEST(TestApiReduceProd, test_ab_to_a) {
 
 TEST(TestApiReduceProd, test_ab_to_b) {
   // 构造测试输入和预期结果
-  int a = 16, b = 64;
+  uint32_t a = 16, b = 64;
   auto *x = (float*)AscendC::GmAlloc(sizeof(float) * a * b);
   auto *y = (float*)AscendC::GmAlloc(sizeof(float) * b);
   float expect[b];
 
-  for (int i = 0; i < a * b; i++) {
+  for (uint32_t i = 0; i < a * b; i++) {
     x[i] = (double)1;
   }
   x[5] = (double)2;
@@ -86,16 +86,16 @@ TEST(TestApiReduceProd, test_ab_to_b) {
   x[20] = (double)2;
   x[52] = (double)3;
 
-  for (int i = 0; i < b; i++) {
+  for (uint32_t i = 0; i < b; i++) {
     expect[i] = 1;
-    for (int j = 0; j < a; j++) {
-      int idx = j * b + i;
+    for (uint32_t j = 0; j < a; j++) {
+      uint32_t idx = j * b + i;
       expect[i] *= x[idx];
     }
   }
 
   // 构造Api调用函数
-  auto kernel = [](int a, int b, float *x, float *y) {
+  auto kernel = [](uint32_t a, uint32_t b, float *x, float *y) {
     // 1. 分配内存
     TPipe tpipe;
     TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
@@ -121,8 +121,8 @@ TEST(TestApiReduceProd, test_ab_to_b) {
   ICPU_RUN_KF(kernel, 1, a, b, x, y);
 
   // 验证结果
-  int diff_count = 0;
-  for (int i = 0; i < b; i++) {
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < b; i++) {
     auto diff = (double)(y[i] - expect[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;
@@ -134,12 +134,12 @@ TEST(TestApiReduceProd, test_ab_to_b) {
 
 TEST(TestApiReduceProd, test_ab_to_2) {
   // 构造测试输入和预期结果
-  int a = 1, b = 32;
+  uint32_t a = 1, b = 32;
   auto *x = (float*)AscendC::GmAlloc(sizeof(float) * a * b);
   auto *y = (float*)AscendC::GmAlloc(sizeof(float) * b);
   float expect[a];
 
-  for (int i = 0; i < a * b; i++) {
+  for (uint32_t i = 0; i < a * b; i++) {
     x[i] = (double)0;
   }
   x[0] = (double)5;
@@ -148,7 +148,7 @@ TEST(TestApiReduceProd, test_ab_to_2) {
   expect[0] = -10;
 
   // 构造Api调用函数
-  auto kernel = [](int a, int b, float *x, float *y) {
+  auto kernel = [](uint32_t a, uint32_t b, float *x, float *y) {
     // 1. 分配内存
     TPipe tpipe;
     TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
@@ -174,8 +174,8 @@ TEST(TestApiReduceProd, test_ab_to_2) {
   ICPU_RUN_KF(kernel, 1, a, b, x, y);
 
   // 验证结果
-  int diff_count = 0;
-  for (int i = 0; i < a; i++) {
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < a; i++) {
     auto diff = (double)(y[i] - expect[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;
@@ -187,21 +187,21 @@ TEST(TestApiReduceProd, test_ab_to_2) {
 
 TEST(TestApiReduceProd, test_ab_to_a_unalign) {
   // 构造测试输入和预期结果
-  int a = 8, b = 8;
+  uint32_t a = 8, b = 8;
   auto *x = (float*)AscendC::GmAlloc(sizeof(float) * a * b);
   auto *y = (float*)AscendC::GmAlloc(sizeof(float) * b);
   float expect[a];
 
-  for (int i = 0; i < a * b; i++) {
+  for (uint32_t i = 0; i < a * b; i++) {
     x[i] = i % b == 7 ? 0 : 2;
   }
 
-  for (int i = 0; i < a; i++) {
+  for (uint32_t i = 0; i < a; i++) {
     expect[i] = 128;
   }
 
   // 构造Api调用函数
-  auto kernel = [](int a, int b, float *x, float *y) {
+  auto kernel = [](uint32_t a, uint32_t b, float *x, float *y) {
     // 1. 分配内存
     TPipe tpipe;
     TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
@@ -227,8 +227,8 @@ TEST(TestApiReduceProd, test_ab_to_a_unalign) {
   ICPU_RUN_KF(kernel, 1, a, b, x, y);
 
   // 验证结果
-  int diff_count = 0;
-  for (int i = 0; i < a; i++) {
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < a; i++) {
     auto diff = (double)(y[i] - expect[i]);
     if (diff < -1e-5 || diff > 1e-5) {
       diff_count++;

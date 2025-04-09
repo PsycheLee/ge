@@ -3,8 +3,8 @@
 
 #include "ascend_ir.h"
 
-void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, bool is_f16 = true);
-void LoadRmaxStore_AfterAutofuse(ge::AscGraph &graph, bool is_f16 = true);
+void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadRmaxStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 
 #endif
 

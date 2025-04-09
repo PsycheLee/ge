@@ -1,0 +1,10 @@
+#ifndef E2E_RSUM_H
+#define E2E_RSUM_H
+
+#include "ascend_ir.h"
+
+void LoadRsumStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadRsumStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+
+#endif
+

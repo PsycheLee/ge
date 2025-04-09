@@ -75,7 +75,8 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
 
     {Sum::Type, {&CompleteReduceApiInfo}},          {Max::Type, {&CompleteReduceApiInfo}},
     {Mean::Type, {&CompleteReduceApiInfo}},         {Min::Type, {&CompleteReduceApiInfo}},
-    {Prod::Type, {&CompleteReduceApiInfo}},
+    {Prod::Type, {&CompleteReduceApiInfo}},         {All::Type, {&CompleteReduceApiInfo}},
+    {Any::Type, {&CompleteReduceApiInfo}},
 
     {Broadcast::Type, {&CompleteBroadcastApiInfo}},
 
