@@ -131,7 +131,7 @@ void FlowMsgBase::SetTransactionId(uint64_t transaction_id) {
   }
 }
 
-void FlowMsgBase::SetNullData() {
+void FlowMsgBase::SetNullData() const {
   if (msg_info_ != nullptr) {
     msg_info_->data_flag |= kNullDataFlagBit;
   }
@@ -364,8 +364,8 @@ RawDataFlowMsg::RawDataFlowMsg() : FlowMsgBase() {}
 RawDataFlowMsg::~RawDataFlowMsg() {}
 
 Status RawDataFlowMsg::GetRawData(void *&data_ptr, uint64_t &data_size) const {
-  data_ptr = const_cast<void *>(raw_data_.addr);
-  data_size = raw_data_.len;
+  data_ptr = addr_;
+  data_size = len_;
   if (data_ptr == nullptr) {
     return FAILED;
   }
@@ -377,8 +377,8 @@ Status RawDataFlowMsg::AllocRawData(size_t size) {
   GE_CHK_STATUS_RET(MbufAlloc(size), "Failed to alloc mbuf, size = %zu", size);
   GE_CHK_STATUS_RET(MbufGetBuffer(msg_buffer), "Failed to get mbuf buffer");
   SetMsgType(MsgType::MSG_TYPE_RAW_MSG);
-  raw_data_.addr = msg_buffer;
-  raw_data_.len = size;
+  addr_ = msg_buffer;
+  len_ = size;
   GELOGD("Success to alloc raw data, size[%zu].", size);
   return SUCCESS;
 }
@@ -389,8 +389,8 @@ Status RawDataFlowMsg::BuildRawData(rtMbufPtr_t mbuf) {
   GE_CHK_RT_RET(rtMbufGetBuffAddr(mbuf, &buffer));
   uint64_t buffer_size = 0;
   GE_CHK_RT_RET(rtMbufGetBuffSize(mbuf, &buffer_size));
-  raw_data_.addr = buffer;
-  raw_data_.len = buffer_size;
+  addr_ = buffer;
+  len_ = buffer_size;
   GELOGD("Success to build raw data, size[%lu].", buffer_size);
   return SUCCESS;
 }

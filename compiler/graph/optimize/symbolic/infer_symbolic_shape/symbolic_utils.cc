@@ -58,4 +58,16 @@ Status SymbolicInfoUtils::Broadcast(const std::vector<std::vector<Expression>> &
   }
   return SUCCESS;
 }
+
+std::string SymbolicInfoUtils::DumpSymbolTensor(const gert::SymbolTensor &symbolic_tensor) {
+  std::string debug_msg = "origin symbol shape: ";
+  debug_msg += SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor.GetOriginSymbolShape().GetDims());
+  debug_msg += ", symbolic value: ";
+  if (symbolic_tensor.GetSymbolicValue() != nullptr) {
+    debug_msg +=  SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor.GetSymbolicValue());
+  } else {
+    debug_msg += "None";
+  }
+  return debug_msg;
+}
 }  // namespace ge

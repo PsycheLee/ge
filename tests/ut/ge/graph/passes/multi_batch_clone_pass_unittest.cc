@@ -23,7 +23,8 @@
 #include "graph/preprocess/multi_batch_copy_graph.h"
 #include "graph/passes/multi_batch/multi_batch_clone_pass.h"
 #include "macro_utils/dt_public_unscope.h"
-
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "graph/utils/tensor_adapter.h"
 
 namespace ge{
 class UtestMultiBatchClonePass : public testing::Test {
@@ -140,39 +141,45 @@ public:
     {
       auto data1 = MakeNode(graph, 1, 1, "cat", "Data");
       GeTensorDesc tensor_desc1(GeShape({1,3,224,224}), FORMAT_NCHW, DT_FLOAT);
+      tensor_desc1.SetOriginShape(GeShape({1,3,224,224}));
       data1->GetOpDesc()->UpdateInputDesc(0, tensor_desc1);
       data1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc1);
       AttrUtils::SetInt(data1->GetOpDesc(), ATTR_NAME_INDEX, 1);
 
       auto data0 = MakeNode(graph, 1, 1, "bed", "Data");
       GeTensorDesc tensor_desc0(GeShape({1,1,224,224}), FORMAT_NCHW, DT_FLOAT);
+      tensor_desc0.SetOriginShape(GeShape({1,1,224,224}));
       data0->GetOpDesc()->UpdateInputDesc(0, tensor_desc0);
       data0->GetOpDesc()->UpdateOutputDesc(0, tensor_desc0);
       AttrUtils::SetInt(data0->GetOpDesc(), ATTR_NAME_INDEX, 0);
 
       auto data2 = MakeNode(graph, 1, 1, "IteratorGetNext_data", "Data");
       GeTensorDesc tensor_desc2(GeShape({1,3,224,224}), FORMAT_NCHW, DT_FLOAT);
+      tensor_desc2.SetOriginShape(GeShape({1,3,224,224}));
       data2->GetOpDesc()->UpdateInputDesc(0, tensor_desc2);
       data2->GetOpDesc()->UpdateOutputDesc(0, tensor_desc2);
       AttrUtils::SetInt(data2->GetOpDesc(), ATTR_NAME_INDEX, 2);
 
       auto data3 = MakeNode(graph, 1, 1, "IteratorGetNext_data1", "Data");
       GeTensorDesc tensor_desc3(GeShape({1,1,224,224}), FORMAT_NCHW, DT_FLOAT);
+      tensor_desc3.SetOriginShape(GeShape({1,1,224,224}));
       data3->GetOpDesc()->UpdateInputDesc(0, tensor_desc3);
       data3->GetOpDesc()->UpdateOutputDesc(0, tensor_desc3);
       AttrUtils::SetInt(data3->GetOpDesc(), ATTR_NAME_INDEX, 3);
 
       auto data4 = MakeNode(graph, 1, 1, "apple", "Data");
       GeTensorDesc tensor_desc4(GeShape({3}), FORMAT_NCHW, DT_FLOAT);
+      tensor_desc4.SetOriginShape(GeShape({3}));
       data4->GetOpDesc()->UpdateInputDesc(0, tensor_desc4);
       data4->GetOpDesc()->UpdateOutputDesc(0, tensor_desc4);
       AttrUtils::SetInt(data4->GetOpDesc(), ATTR_NAME_INDEX, 4);
 
       auto data5 = MakeNode(graph, 1, 1, "ear", "RefData");
       GeTensorDesc tensor_desc5(GeShape({3}), FORMAT_NCHW, DT_FLOAT);
+      tensor_desc5.SetOriginShape(GeShape({3}));
       data5->GetOpDesc()->UpdateInputDesc(0, tensor_desc5);
       data5->GetOpDesc()->UpdateOutputDesc(0, tensor_desc5);
-      AttrUtils::SetInt(data4->GetOpDesc(), ATTR_NAME_INDEX, 5);
+      AttrUtils::SetInt(data5->GetOpDesc(), ATTR_NAME_INDEX, 5);
 
       GetLocalOmgContext().user_input_dims = {std::make_pair(data4->GetOpDesc()->GetName(), vector<int64_t>{-1}),
                                               std::make_pair(data0->GetOpDesc()->GetName(), vector<int64_t>{-1,-1,224,224}),
@@ -400,6 +407,73 @@ TEST_F(UtestMultiBatchClonePass, compute_graph_with_data) {
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[1], batch_shape_expect[1]);
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[2], batch_shape_expect[2]);
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[3], batch_shape_expect[3]);
+}
+
+// compute_graph with data from DATA with symbolic
+TEST_F(UtestMultiBatchClonePass, compute_graph_with_data_symbolic) {
+  MultiBatchClonePass multi_batch_clone(0);
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph");
+  GraphWithDataAndGetNext(graph);
+  GetLocalOmgContext().need_multi_batch = true;
+  EXPECT_EQ(multi_batch_clone.Run(graph), SUCCESS);
+  GetLocalOmgContext().dynamic_node_type = DATA;
+  GetLocalOmgContext().dynamic_dims = "1,3,3,1;2,1,3,3;4,2,6,6;8,1,1,2";
+  EXPECT_EQ(multi_batch_clone.Run(graph), SUCCESS);
+  EXPECT_EQ(GetLocalOmgContext().data_nodes.size(), 4);
+
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[0].first, "bed");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[1].first, "cat");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[2].first, "apple");
+  EXPECT_EQ(GetLocalOmgContext().user_input_dims[3].first, "ear");
+  std::vector<std::vector<int64_t>> batch_shape_expect = {{3,3,1,1},{1,3,3,2},{2,6,6,4},{1,1,2,8}};
+  EXPECT_EQ(GetLocalOmgContext().batch_shapes[0], batch_shape_expect[0]);
+  EXPECT_EQ(GetLocalOmgContext().batch_shapes[1], batch_shape_expect[1]);
+  EXPECT_EQ(GetLocalOmgContext().batch_shapes[2], batch_shape_expect[2]);
+  EXPECT_EQ(GetLocalOmgContext().batch_shapes[3], batch_shape_expect[3]);
+  SymbolicShapeInference ssi;
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {1, 1, 224, 224};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {1, 3, 224, 224};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT32};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  std::vector<int64_t> dims_vec2 = {1, 3, 224, 224};
+  ge::Shape shape2({dims_vec2});
+  ge::TensorDesc td2{shape2, ge::FORMAT_ND, DT_INT32};
+  td2.SetOriginShape(shape2);
+  ge::Tensor tensor2{td2};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
+
+  std::vector<int64_t> dims_vec3 = {1, 1, 224, 224};
+  ge::Shape shape3({dims_vec3});
+  ge::TensorDesc td3{shape3, ge::FORMAT_ND, DT_INT32};
+  td3.SetOriginShape(shape3);
+  ge::Tensor tensor3{td3};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor3));
+
+  std::vector<int64_t> dims_vec4 = {3};
+  ge::Shape shape4({dims_vec4});
+  ge::TensorDesc td4{shape4, ge::FORMAT_ND, DT_INT32};
+  td4.SetOriginShape(shape4);
+  ge::Tensor tensor4{td4};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor4));
+
+  std::vector<int64_t> dims_vec5 = {3};
+  ge::Shape shape5({dims_vec5});
+  ge::TensorDesc td5{shape5, ge::FORMAT_ND, DT_INT32};
+  td5.SetOriginShape(shape5);
+  ge::Tensor tensor5{td5};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor5));
+  ASSERT_EQ(ssi.Symbolize(graph, input_vec), ge::SUCCESS);
 }
 
 //compute_graph with data from DATA

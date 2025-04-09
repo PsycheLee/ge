@@ -15,7 +15,6 @@
 
 #include "graph/op_desc.h"
 #include "framework/common/ge_types.h"
-#include "runtime/base.h"
 #include "common/dump/dump_properties.h"
 #include "exe_graph/runtime/dfx_info_filler.h"
 #include "common/dump/kernel_tracing_utils.h"
@@ -100,7 +99,6 @@ class ExceptionDumper {
   // if true, OpInfo will be saved in aging mode: the later ones may overwrite the earlier ones.
   void SaveDumpOpInfo(const OpDescPtr &op, const ExtraOpInfo &extra_op_info, const OpDescInfoId &id, bool is_dynamic);
   void SaveInputOutputInfo(const bool is_input, const OpDescPtr &op, OpDescInfo &op_desc_info) const;
-  Status DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos);
   void LogExceptionTvmOpInfo(const OpDescInfo &op_desc_info) const;
   void LogExceptionArgs(const OpDescInfo &op_desc_info) const;
   bool GetOpDescInfo(const OpDescInfoId &op_id, OpDescInfo &op_desc_info);

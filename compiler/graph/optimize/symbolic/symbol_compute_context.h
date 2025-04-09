@@ -28,21 +28,26 @@ class InferSymbolComputeContext : public InferSymbolShapeContext {
     return GetOutputPointer<SymbolTensor>(index);
   }
 
-  std::vector<int64_t> GetConstInputDims(const size_t index) const {
-    std::vector<int64_t> dims;
+  bool GetConstInputDims(const size_t index, std::vector<int64_t> &dims) const {
+    GE_ASSERT_NOTNULL(GetNodeName());
+    GE_ASSERT_NOTNULL(GetNodeType());
+    dims.clear();
     auto shape = this->GetInputSymbolShape(index);
     if (shape == nullptr) {
-      return dims;
+      GELOGW("shape is null, index %u, node %s[%s].", index, GetNodeName(), GetNodeType());
+      return false;
     }
     for (const auto &s : shape->GetDims()) {
       int64_t dim = 0;
       if (!s.GetConstValue(dim)) {
         dims.clear();
-        return dims;
+        GELOGW("GetConstValue failed, expr type(%u) not ConstExpr or impl is null, index %zu, node %s[%s].",
+               s.GetExprType(), index, GetNodeName(), GetNodeType());
+        return false;
       }
       dims.push_back(dim);
     }
-    return dims;
+    return true;
   }
 };
 

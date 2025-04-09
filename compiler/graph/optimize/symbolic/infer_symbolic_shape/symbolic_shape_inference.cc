@@ -32,7 +32,7 @@
 
 namespace ge {
 namespace {
-constexpr char_t kParentNodeAttr[] = "parentNode";
+constexpr int64_t kMaxSymbolicValueSize = 200;
 std::map<ge::DataType, std::function<ge::Symbol(const uint8_t *, size_t)>> kComputeSupportTypes = {
     {DataType::DT_INT32,
      [](const uint8_t *ptr, size_t i) { return ge::Symbol(*(reinterpret_cast<const int32_t *>(ptr) + i)); }},
@@ -55,7 +55,7 @@ std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &st
       continue;
     }
     ss << "IN[" << i++ << "] {";
-    ss << "origin:" << SymbolicInfoUtils::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
+    ss << "origin:" << SymbolicInfoUtils::DumpSymbolTensor(attr->symbolic_tensor).c_str();
     ss << "}. ";
   }
   ss << "} Output symbolic info: {";
@@ -66,7 +66,7 @@ std::string DebugInOutSymbolInfo(const OpDescPtr &op_desc, const std::string &st
       continue;
     }
     ss << "OUT[" << i++ << "] {";
-    ss << "origin:" << SymbolicInfoUtils::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
+    ss << "origin:" << SymbolicInfoUtils::DumpSymbolTensor(attr->symbolic_tensor).c_str();
     ss << "}. ";
   }
   ss << "}";
@@ -101,10 +101,14 @@ bool IsSupportInfer(const ge::OpDescPtr &op_desc) {
 
 graphStatus CreateExpression(const ge::DataType dtype, const uint8_t *ptr, size_t size,
                              std::vector<Expression> &const_symbol) {
+  if (kComputeSupportTypes.find(dtype) == kComputeSupportTypes.end()) {
+    GELOGW("symbolic value generalize and compute not support data type %s",
+           TypeUtils::DataTypeToSerialString(dtype).c_str());
+    return UNSUPPORTED;
+  }
   const_symbol.reserve(size);
   for (size_t i = 0; i < size; i++) {
     GELOGD("CreateExpression for dtype %s", TypeUtils::DataTypeToSerialString(dtype).c_str());
-    GE_ASSERT_TRUE(kComputeSupportTypes.find(dtype) != kComputeSupportTypes.end());
     const_symbol.emplace_back(kComputeSupportTypes[dtype](ptr, i));
   }
   return ge::GRAPH_SUCCESS;
@@ -160,9 +164,25 @@ Status RecoverAbnormalReshape(const ComputeGraphPtr compute_graph, const NodePtr
   return ge::SUCCESS;
 }
 
+bool SupportSymbolizeValue(const char *op_type, const GeTensorDescPtr tensor_desc) {
+  GE_ASSERT_NOTNULL(op_type);
+  GE_ASSERT_NOTNULL(tensor_desc);
+  GELOGI("Max symbolic value size %lld is supported", kMaxSymbolicValueSize);
+  auto attr = tensor_desc->GetAttrsGroup<SymbolicDescAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  auto symbol_shape_size = attr->symbolic_tensor.GetOriginSymbolShape().GetSymbolShapeSize();
+  int64_t const_shape_size = -1;
+  if (symbol_shape_size.GetExprType() == ExprType::kExprConstantInteger &&
+      symbol_shape_size.GetConstValue(const_shape_size) && const_shape_size > kMaxSymbolicValueSize) {
+    GELOGW("symbolic value generalize and compute only support shape size <= %lld, but current shape size is %lld",
+        kMaxSymbolicValueSize, const_shape_size);
+    return false;
+  }
+  return true;
+}
+
 std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolderCompute(const Operator &op, const OpDescPtr &op_desc,
-                                                                      const GeTensorDescPtr& input_desc,
-                                                                      size_t idx) {
+                                                                      const GeTensorDescPtr &input_desc, size_t idx) {
   auto input_holder = ge::ComGraphMakeUnique<gert::SymbolTensor>();
   GE_ASSERT_NOTNULL(input_holder);
   auto attr = input_desc->GetAttrsGroup<SymbolicDescAttr>();
@@ -170,7 +190,6 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolderCompute(const Oper
   // 1. 第一步，先从op上获取const值，调用op.GetConstInputData接口获取常量值
   // 2. 第一步失败，从当前的tensor_desc获取symbolic_value
   const auto index_name = op_desc->GetValidInputNameByIndex(static_cast<uint32_t>(idx));
-  std::vector<Expression> *symbolic_value = nullptr;
   auto symbolic_shape = gert::SymbolShape();
   Tensor tensor;
   if (op.GetInputConstData(index_name.c_str(), tensor) == ge::GRAPH_SUCCESS) {
@@ -182,28 +201,30 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolderCompute(const Oper
         symbolic_shape.AppendDim(Symbol(dim));
       }
     }
-    symbolic_value = new (std::nothrow) std::vector<ge::Expression>();
-    GE_ASSERT_SUCCESS(CreateExpression(tensor.GetDataType(), tensor.GetData(), size, *symbolic_value));
-    std::unique_ptr<std::vector<ge::Expression>> symbolic_value_unique(symbolic_value);
-    GE_ASSERT_NOTNULL(symbolic_value_unique);
-    input_holder->SetSymbolicValue(std::move(symbolic_value_unique));
+
+    if (SupportSymbolizeValue(op_desc->GetTypePtr(), input_desc)) {
+      auto symbolic_value = ge::ComGraphMakeUnique<std::vector<ge::Expression>>();
+      GE_ASSERT_NOTNULL(symbolic_value);
+      if (CreateExpression(tensor.GetDataType(), tensor.GetData(), size, *symbolic_value.get()) == GRAPH_SUCCESS) {
+        input_holder->SetSymbolicValue(std::move(symbolic_value));
+      }
+    }
+
     input_holder->MutableOriginSymbolShape() = symbolic_shape;
-    GELOGD("%s[%s] build input tensor from const, shape: %s, value %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-           SymbolicInfoUtils::VectorExpressionToStr(input_holder->GetOriginSymbolShape().GetDims()).c_str(),
-           SymbolicInfoUtils::VectorExpressionToStr(*input_holder->GetSymbolicValue()).c_str());
+    GELOGD("%s[%s] build input tensor from const, %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+           SymbolicInfoUtils::DumpSymbolTensor(*input_holder.get()).c_str());
     return input_holder;
   } else {
     GE_ASSERT_NOTNULL(attr);
     input_holder->MutableOriginSymbolShape() = attr->symbolic_tensor.GetOriginSymbolShape();
-    input_holder->MutableSymbolicValue()->clear();
-    if (attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
-      auto symbolic_value1 = ge::MakeUnique<std::vector<Expression>>(*attr->symbolic_tensor.GetSymbolicValue());
-      GE_ASSERT_NOTNULL(symbolic_value1);
-      input_holder->SetSymbolicValue(std::move(symbolic_value1));
+    if (SupportSymbolizeValue(op_desc->GetTypePtr(), input_desc) &&
+        attr->symbolic_tensor.GetSymbolicValue() != nullptr) {
+      auto symbolic_value = ge::MakeUnique<std::vector<Expression>>(*attr->symbolic_tensor.GetSymbolicValue());
+      GE_ASSERT_NOTNULL(symbolic_value);
+      input_holder->SetSymbolicValue(std::move(symbolic_value));
     }
-    GELOGD("%s[%s] build input tensor from attr, shape: %s, value %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-           SymbolicInfoUtils::VectorExpressionToStr(input_holder->GetOriginSymbolShape().GetDims()).c_str(),
-           SymbolicInfoUtils::VectorExpressionToStr(*input_holder->GetSymbolicValue()).c_str());
+    GELOGD("%s[%s] build input tensor from attr, %s", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+           SymbolicInfoUtils::DumpSymbolTensor(*input_holder.get()).c_str());
     return input_holder;
   }
 }
@@ -217,7 +238,6 @@ Status ConstructComputeSymbolShapeContextInputs(const NodePtr &node,
   for (const auto& input_desc: op_desc->GetAllInputsDescPtr()) {
     auto holder = GetInputSymbolTensorHolderCompute(op, op_desc, input_desc, i++);
     GE_ASSERT_NOTNULL(holder);
-    GE_ASSERT_NOTNULL(holder->GetSymbolicValue());
     inputs.emplace_back(std::move(holder));
   }
   return ge::GRAPH_SUCCESS;
@@ -233,9 +253,9 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
   // 2. 第一步失败，从当前的tensor_desc获取symbolic_value
   if (is_data_dependency) {
     const auto index_name = op_desc->GetInputNameByIndex(static_cast<uint32_t>(idx));
-    std::vector<Expression> *symbolic_value = nullptr;
     auto symbolic_shape = gert::SymbolShape();
     Tensor tensor;
+    std::unique_ptr<std::vector<Expression> > symbolic_value = nullptr;
     if (op.GetInputConstData(index_name.c_str(), tensor) == ge::GRAPH_SUCCESS) {
       auto size = tensor.GetTensorDesc().GetShape().GetShapeSize();
       if (tensor.GetTensorDesc().GetShape().GetDims().empty() && tensor.GetSize() != 0U) {
@@ -246,15 +266,18 @@ std::unique_ptr<gert::SymbolTensor> GetInputSymbolTensorHolder(const Operator &o
           symbolic_shape.AppendDim(Symbol(dim));
         }
       }
-      symbolic_value = new (std::nothrow) std::vector<ge::Expression>();
-      GE_ASSERT_SUCCESS(CreateExpression(tensor.GetDataType(), tensor.GetData(), size, *symbolic_value));
+      symbolic_value = ge::ComGraphMakeUnique<std::vector<ge::Expression>>();
+      GE_ASSERT_NOTNULL(symbolic_value);
+      if (CreateExpression(tensor.GetDataType(), tensor.GetData(), size, *symbolic_value) != ge::GRAPH_SUCCESS) {
+        symbolic_value.reset();
+      }
     } else if ((attr != nullptr) && (attr->symbolic_tensor.GetSymbolicValue() != nullptr)) {
       symbolic_shape = attr->symbolic_tensor.GetOriginSymbolShape();
-      symbolic_value = new (std::nothrow) std::vector<ge::Expression>(*attr->symbolic_tensor.GetSymbolicValue());
+      symbolic_value = ge::ComGraphMakeUnique<std::vector<ge::Expression>>(*attr->symbolic_tensor.GetSymbolicValue());
+      GE_ASSERT_NOTNULL(symbolic_value);
     }
 
-    std::unique_ptr<std::vector<ge::Expression> > symbolic_value_unique(symbolic_value);
-    input_holder->SetSymbolicValue(std::move(symbolic_value_unique));
+    input_holder->SetSymbolicValue(std::move(symbolic_value));
     input_holder->MutableOriginSymbolShape() = symbolic_shape;
     return input_holder;
   }
@@ -475,41 +498,15 @@ Status SymbolicShapeInference::DoInferAndUpdate(const NodePtr &node, const OpDes
   return ge::GRAPH_SUCCESS;
 }
 
-static bool PreComputeCheck(const NodePtr &node, const OpDescPtr &op_desc) {
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
-  for (size_t i = 0UL; i < op_desc->GetAllInputsDescPtr().size(); i++) {
-    auto data_type = op_desc->GetInputDesc(i).GetDataType();
-    const auto index_name = op_desc->GetInputNameByIndex(static_cast<uint32_t>(i));
-    Tensor tensor;
-    if (kComputeSupportTypes.find(data_type) == kComputeSupportTypes.end()) {
-      GELOGW("skip symbol compute: [%s] node type %s not supported", op_desc->GetName().c_str(),
-             TypeUtils::DataTypeToSerialString(data_type).c_str());
-      return false;
-    }
-    if (op.GetInputConstData(index_name.c_str(), tensor) == ge::GRAPH_SUCCESS) {
-      size_t size = tensor.GetTensorDesc().GetShape().GetShapeSize();
-      if (size >= gert::Shape::kMaxDimNum) {
-        GELOGW("skip symbol compute: [%s] node dim number %u over limit %u", op_desc->GetName().c_str(), size,
-               gert::Shape::kMaxDimNum);
-        return false;
-      }
-    }
-  }
-  return true;
-}
 
 Status SymbolicShapeInference::DoComputeAndUpdate(const NodePtr &node, const OpDescPtr &op_desc,
                                                   const InferSymbolComputeKernelFunc &kernel_func) const {
   GELOGD("start Compute for node %s", op_desc->GetNamePtr());
-  if (!PreComputeCheck(node, op_desc)) {
-    GELOGW("Compute pre check node %s failed", op_desc->GetNamePtr());
-    return UNSUPPORTED;
-  }
   std::vector<std::unique_ptr<gert::SymbolTensor>> inputs_holder;
   std::vector<std::unique_ptr<gert::SymbolTensor>> outputs_holder;
   inputs_holder.reserve(op_desc->GetAllInputsDescPtr().size());
-  ConstructComputeSymbolShapeContextInputs(node, inputs_holder);
-  ConstructComputeSymbolShapeContextOutputs(op_desc, outputs_holder);
+  GE_ASSERT_GRAPH_SUCCESS(ConstructComputeSymbolShapeContextInputs(node, inputs_holder));
+  GE_ASSERT_GRAPH_SUCCESS(ConstructComputeSymbolShapeContextOutputs(op_desc, outputs_holder));
 
   const auto kernel_context_holder = gert::KernelRunContextBuilder()
                                          .Inputs(GetVoidPtr<gert::SymbolTensor>(inputs_holder))
@@ -598,7 +595,7 @@ graphStatus SymbolicShapeInference::CheckOutputSymbolDimNumValid(const OpDescPtr
 }
 
 // todo: 暂时无需考虑某个节点更新后影响其他pass场景，后续迁移到NodePass时需要考虑
-graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const NodePtr &node, bool need_update_dtype) const {
+graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const NodePtr &node) const {
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
@@ -611,16 +608,6 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
       auto peer_input_desc = peer_anchor_opdesc->MutableInputDesc(peer_anchor->GetIdx());
       if (peer_input_desc == nullptr) {
         continue;
-      }
-      if (need_update_dtype) {
-        peer_input_desc->SetDataType(output_tensor_desc->GetDataType());
-        peer_input_desc->SetOriginDataType(output_tensor_desc->GetOriginDataType());
-        peer_input_desc->SetShape(output_tensor_desc->GetShape());
-        peer_input_desc->SetOriginShape(output_tensor_desc->GetOriginShape());
-        GELOGI("Node %s, Update peer input desc type from %s to %s.",
-               node->GetName().c_str(),
-               TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(),
-               TypeUtils::DataTypeToSerialString(peer_input_desc->GetDataType()).c_str());
       }
       if (IsSameSymbolicTensor(output_tensor_desc, peer_input_desc)) {
         GELOGD("Peer dst symbolic tensor is same as src symbolic tensor. No need update.");
@@ -685,12 +672,7 @@ bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) c
 }
 
 Status SymbolicShapeInference::Symbolize(const ComputeGraphPtr &graph, const std::vector<GeTensor> &graph_inputs) {
-  std::vector<NodePtr> data_nodes;
-  for (const auto &node : graph->GetDirectNode()) {
-    if (OpTypeUtils::IsDataNode(node->GetType())) {
-      data_nodes.push_back(node);
-    }
-  }
+  std::vector<NodePtr> data_nodes = GraphUtilsEx::GetUserInputDataNodes(graph);
   GE_ASSERT_EQ(data_nodes.size(), graph_inputs.size());
   auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);

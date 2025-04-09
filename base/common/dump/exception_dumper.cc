@@ -690,52 +690,6 @@ Status ExceptionDumper::DumpNodeInfo(const OpDescInfo &op_desc_info, const std::
   return SUCCESS;
 }
 
-Status ExceptionDumper::DumpExceptionInfo(const std::vector<rtExceptionInfo> &exception_infos) {
-  GELOGI("[Dump][Exception] Start to dump exception info");
-  std::string env_record_path = "./";
-  const char_t *record_path = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH_EXE, record_path);
-  if (record_path == nullptr) {
-      MM_SYS_GET_ENV(MM_ENV_NPU_COLLECT_PATH, record_path);
-  }
-  if (record_path != nullptr) {
-    const auto exception_data = exception_infos.at(0U);
-    env_record_path = std::string(record_path) + kExtraPath + std::to_string(exception_data.deviceid) + "/";
-    const int32_t directory_ret = CreateDirectory(env_record_path);
-    if (directory_ret != 0) {
-        GELOGW("Can not create directory[%s].", env_record_path.c_str());
-        return PARAM_INVALID;
-    }
-  }
-  for (const rtExceptionInfo &iter : exception_infos) {
-    OpDescInfo op_desc_info;
-    bool is_find = false;
-    bool is_ffts_plus = false;
-    uint32_t context_id = UINT32_MAX;
-    uint32_t thread_id = UINT32_MAX;
-    if (iter.expandInfo.type == RT_EXCEPTION_FFTS_PLUS) {
-      context_id = static_cast<uint32_t>(iter.expandInfo.u.fftsPlusInfo.contextId);
-      thread_id = static_cast<uint32_t>(iter.expandInfo.u.fftsPlusInfo.threadId);
-      GELOGI("ffts+ op context id: %u, thread id: %u.", context_id, thread_id);
-      is_find = GetOpDescInfo(OpDescInfoId(iter.taskid, iter.streamid, context_id, thread_id,
-                              static_cast<int32_t>(iter.deviceid)), op_desc_info);
-      is_ffts_plus = true;
-    } else {
-      is_find =
-          GetOpDescInfo(OpDescInfoId(iter.taskid, iter.streamid, static_cast<int32_t>(iter.deviceid)), op_desc_info);
-    }
-
-    if (is_find) {
-      const ge::DumpProperties dump_properties;
-      GE_CHK_STATUS_RET(DumpNodeInfo(op_desc_info, env_record_path, true, is_ffts_plus, dump_properties));
-    } else {
-      GELOGW("[Dump][Exception] Get op desc info failed, task id: %u, stream id: %u, context_id: %u, thread_id: %u, "
-          "dev_id: %u.", iter.taskid, iter.streamid, context_id, thread_id, static_cast<int32_t>(iter.deviceid));
-    }
-  }
-  return SUCCESS;
-}
-
 void ExceptionDumper::RefreshAddrs(OpDescInfo &op_desc_info) const {
   if (op_desc_info.args == 0U) {
     GELOGI("op:%s(%s) store args is empty, skip refresh addr",

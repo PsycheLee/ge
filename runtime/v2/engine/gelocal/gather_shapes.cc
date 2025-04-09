@@ -14,6 +14,7 @@
 #include "graph_builder/bg_memory.h"
 
 #include "graph/utils/type_utils.h"
+#include "engine/node_converter_utils.h"
 
 namespace gert {
 namespace {
@@ -74,14 +75,14 @@ LowerResult LoweringGatherShapesNode(const ge::NodePtr &node, const LowerInput &
   LOWER_REQUIRE_GRAPH_SUCCESS(CheckDataType(op_desc));
 
   StorageShape ss{{static_cast<int64_t>(axes.size())}, {static_cast<int64_t>(axes.size())}};
-  auto output_shape = bg::ValueHolder::CreateConst(&ss, sizeof(ss));
+  auto output_shape_tensor = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), ss);
 
   auto out_tensor_data =
       bg::DevMemValueHolder::CreateSingleDataOutput("GatherShapesKernel", input.input_shapes, op_desc->GetStreamId());
   LOWER_REQUIRE_NOTNULL(out_tensor_data);
   out_tensor_data->SetPlacement(kOnHost);
 
-  return {HyperStatus::Success(), {}, {output_shape}, {out_tensor_data}};
+  return {HyperStatus::Success(), {}, {output_shape_tensor}, {out_tensor_data}};
 }
 REGISTER_NODE_CONVERTER("GatherShapes", LoweringGatherShapesNode);
 }  // namespace gert

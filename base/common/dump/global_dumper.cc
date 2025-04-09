@@ -31,22 +31,6 @@ void GlobalDumper::OnGlobalDumperSwitch(void *ins, uint64_t enable_flags) {
   ess->SetEnableFlags(enable_flags);
 }
 
-void GlobalDumper::AddExceptionInfo(const rtExceptionInfo &exception_data) {
-  const std::lock_guard<std::mutex> lk{mutex_};
-  for (const auto &exception_dump : exception_dumpers_) {
-    if (exception_dump != nullptr) {
-      if (exception_dump->DumpExceptionInfo({exception_data}) != ge::SUCCESS) {
-        GELOGW("Exception dump failed.");
-        return;
-      }
-    }
-  }
-  if (g_exception_dumper.DumpExceptionInfo({exception_data}) != ge::SUCCESS) {
-    GELOGW("Exception dump failed.");
-    return;
-  }
-}
-
 ge::ExceptionDumper *GlobalDumper::MutableExceptionDumper() {
   const std::lock_guard<std::mutex> lk{mutex_};
   return &g_exception_dumper;

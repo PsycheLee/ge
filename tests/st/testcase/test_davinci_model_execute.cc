@@ -1642,16 +1642,10 @@ TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    rtExceptionInfo exception_info = {0, 0, 3, 4, 5};
-    gert::GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
 
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  // file exist
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  // remove dump dir
-  EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
   unsetenv("NPU_COLLECT_PATH_EXE");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }

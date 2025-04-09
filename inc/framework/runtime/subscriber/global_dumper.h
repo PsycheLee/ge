@@ -14,7 +14,6 @@
 #include "built_in_subscriber_definitions.h"
 #include "framework/common/ge_visibility.h"
 #include "graph/compute_graph.h"
-#include "runtime/base.h"
 #include "common/debug/ge_log.h"
 
 namespace ge {
@@ -35,8 +34,6 @@ class VISIBILITY_EXPORT GlobalDumper {
   static GlobalDumper *GetInstance();
 
   static void OnGlobalDumperSwitch(void *ins, uint64_t enable_flags);
-
-  void AddExceptionInfo(const rtExceptionInfo &exception_data);
 
   ge::ExceptionDumper *MutableExceptionDumper();
 

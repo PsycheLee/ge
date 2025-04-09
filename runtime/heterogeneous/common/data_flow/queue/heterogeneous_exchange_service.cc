@@ -903,6 +903,9 @@ Status HeterogeneousExchangeService::EnqueueMbuf(int32_t device_id, uint32_t que
     rtMemQueueBuffInfo queue_buf_info = {data_buffer, data_buffer_size};
     rtMemQueueBuff_t queue_buf = {control_data, head_size, &queue_buf_info, 1U};
     ret = rtMemQueueEnQueueBuff(device_id, queue_id, &queue_buf, timeout);
+    if (ret == RT_ERROR_NONE) {
+      GE_CHK_RT(rtMbufFree(m_buf));
+    }
     return (ret == RT_ERROR_NONE) ? SUCCESS : RT_ERROR_TO_GE_STATUS(ret);
   }
   GE_CHK_STATUS_RET(InitializeEvents(device_id), "[Enqueue] [Init] failed, device id = %d", device_id);

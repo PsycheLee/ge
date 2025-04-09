@@ -10,6 +10,7 @@
 #include "register/node_converter_registry.h"
 #include "graph/node.h"
 #include "graph_builder/converter_checker.h"
+#include "engine/node_converter_utils.h"
 
 namespace gert {
 LowerResult LoweringRankNode(const ge::NodePtr &node, const LowerInput &input) {
@@ -18,7 +19,7 @@ LowerResult LoweringRankNode(const ge::NodePtr &node, const LowerInput &input) {
   LOWER_REQUIRE_NOTNULL(op_desc);
 
   StorageShape ss{{}, {}};
-  auto output_shapes = bg::ValueHolder::CreateConst(&ss, sizeof(ss));
+  auto output_shapes = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), ss);
   auto compute_holder =
       bg::DevMemValueHolder::CreateSingleDataOutput("RankKernel", input.input_shapes, op_desc->GetStreamId());
   LOWER_REQUIRE_NOTNULL(compute_holder);
