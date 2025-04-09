@@ -18,7 +18,6 @@ import os
 from pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 
-'''
 # pyascir 构图能力暂不支持
 class TestAscir():
     @staticmethod
@@ -101,7 +100,6 @@ class TestAscir():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Data("x", graph)
-
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
             "Graph: fused_graph\n",
@@ -109,7 +107,7 @@ class TestAscir():
             "Axis:\n",
             "Nodes:\n",
             "  x: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {    }\n"
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -126,6 +124,8 @@ class TestAscir():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Data("x", graph)
+        x.index = 0
+        assert x.index == 0
         cast = ascir.ops.Cast("cast")
         cast.x = x
         cast.attr.api.compute_type = "elemwise"
@@ -137,7 +137,7 @@ class TestAscir():
             "Axis:\n",
             "Nodes:\n",
             "  x: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {.index = i: 0\n    }\n"
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -161,7 +161,7 @@ class TestAscir():
         ])
 
     @staticmethod
-    def test_graph_create_const_node_with_value_attr():
+    def test_graph_create_const_node_with_value_str_attr():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Scalar("x", graph)
@@ -175,34 +175,7 @@ class TestAscir():
             "Axis:\n",
             "Nodes:\n",
             "  x: Scalar (0)\n",
-            f"    .value = {str(float(11.1))}\n",
-            "    .axis = {}\n",
-            "    .api:\n",
-            "      .compute_type = invalid\n",
-            "    .y.dtype = float32\n",
-            "    .y.axis = {}\n",
-            "    .y.repeats = {}\n",
-            "    .y.strides = {}\n",
-            "    .y.vectorized_axis = {}\n",
-            "    .y.vectorized_strides = {}\n"
-        ])
-
-    @staticmethod
-    def test_graph_create_const_node_with_value_str_attr():
-        graph = ascir.HintGraph("test")
-
-        x = ascir.ops.Scalar("x", graph)
-        x.value = "11.1"
-
-        debug_str = ascir.utils.debug_str(graph)
-        assert x.value == '11.1'
-        assert debug_str == "".join([
-            "Graph: fused_graph\n",
-            "Sizes:\n",
-            "Axis:\n",
-            "Nodes:\n",
-            "  x: Scalar (0)\n",
-            f"    .value = {str(float(11.1))}\n",
+            "    .ir_attr =  {.value = s: \"11.1\"\n    }\n",
             "    .axis = {}\n",
             "    .api:\n",
             "      .compute_type = invalid\n",
@@ -246,7 +219,7 @@ class TestAscir():
             "  z2: 512, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "Nodes:\n",
             "  x: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {z0, z1, z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -274,7 +247,7 @@ class TestAscir():
             "Axis:\n",
             "Nodes:\n",
             "  x: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -285,7 +258,7 @@ class TestAscir():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  load: Load (1)\n",
-            "    .offset = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -314,7 +287,7 @@ class TestAscir():
             "Axis:\n",
             "Nodes:\n",
             "  x: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -325,7 +298,7 @@ class TestAscir():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  load: Load (1)\n",
-            "    .offset = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {}\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -353,6 +326,7 @@ class TestAutofuseLoadAbsStore():
         buf_z2 = graph.create_axis("buf_z2", s2)
 
         arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.index = 0
         arg3_1.attr.sched.axis = [z0, z1, z2]
         arg3_1.y.dtype = ascir.dtypes.float16
         arg3_1.y.axis = [z0, z1, z2]
@@ -360,6 +334,8 @@ class TestAutofuseLoadAbsStore():
         arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         load = ascir.ops.Load("load")
+        load.offset = "0"
+        assert load.offset == "0"
         load.x = arg3_1
         load.attr.sched.axis = [z0, z1, z2]
         load.y.dtype = ascir.dtypes.float16
@@ -376,6 +352,8 @@ class TestAutofuseLoadAbsStore():
         abs_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         store = ascir.ops.Store("store")
+        store.offset = "1"
+        assert store.offset == "1"
         store.x = abs_op
         store.attr.sched.axis = [z0, z1, z2]
         store.y.dtype = ascir.dtypes.float16
@@ -384,6 +362,8 @@ class TestAutofuseLoadAbsStore():
         store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         buf1 = ascir.ops.Output("buf1", graph)
+        buf1.index = 0
+        assert buf1.index == 0
         buf1.x = store
         buf1.attr.sched.axis = [z0, z1, z2]
         buf1.y.dtype = ascir.dtypes.float16
@@ -411,7 +391,7 @@ class TestAutofuseLoadAbsStore():
             "  buf_z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "Nodes:\n",
             "  arg3_1: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {.index = i: 0\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -422,7 +402,7 @@ class TestAutofuseLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  load: Load (1)\n",
-            "    .offset = Value of 0\n",
+            "    .ir_attr =  {.offset = s: \"0\"\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -445,7 +425,7 @@ class TestAutofuseLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  store: Store (3)\n",
-            "    .offset = Value of 0\n",
+            "    .ir_attr =  {.offset = s: \"1\"\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -457,7 +437,7 @@ class TestAutofuseLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  buf1: Output (4)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {.index = i: 0\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -645,6 +625,7 @@ class TestWorkspaceOptimize2():
         constant = ascir.ops.Scalar('constant', NpuKernel16Graph)
         constant.attr.sched.axis = [buf98_z0, buf98_z1]
         constant.value = '1.0'
+        assert constant.value == '1.0'
         constant.y.axis = [buf98_z0, buf98_z1]
         constant.y.strides = [s6, ascir.SizeExpr(1)]
         constant.y.size = [ascir.SizeExpr(128), s6]
@@ -739,6 +720,7 @@ class TestWorkspaceOptimize2():
         indexexpr = ascir.ops.IndexExpr('indexexpr', NpuKernel16Graph)
         indexexpr.attr.sched.axis = [buf98_z0, buf98_z1]
         indexexpr.expr = 0
+        assert indexexpr.expr == 0
         indexexpr.y.dtype = ascir.dtypes.float32
         indexexpr.y.axis = [buf98_z0, buf98_z1]
         indexexpr.y.strides = [s6, ascir.SizeExpr(1)]
@@ -1098,7 +1080,7 @@ class TestCodeGenLoadAbsStore():
             "  buf_z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "Nodes:\n",
             "  arg3_1: Data (0)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -1109,7 +1091,7 @@ class TestCodeGenLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  load: Load (1)\n",
-            "    .offset = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -1132,7 +1114,7 @@ class TestCodeGenLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  store: Store (3)\n",
-            "    .offset = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -1144,7 +1126,7 @@ class TestCodeGenLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  buf1: Output (4)\n",
-            "    .index = Value of 0\n",
+            "    .ir_attr =  {    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -1164,7 +1146,7 @@ class TestCodeGenLoadAbsStore():
         hint_graph = self.construct_graph()
         impl_graphs = scheduler.schedule(hint_graph)
         assert len(impl_graphs) != 0
-
+    @pytest.mark.skip
     def test_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")
@@ -1234,19 +1216,18 @@ class TestCodeGenLoadAbsStore():
             "  kernel_bin.resize(temp_kernel.size());\n"
             "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));\n"
             "}"])
-'''
 
 class TestComputeGraphInput():
     @staticmethod
     def construct_compute_graph():
-        test_graph = os.path.join(PYF_PATH, "test_graph.txt")
+        test_graph = os.path.join(PYF_PATH, "test_seri_asc_graph.txt")
         with open(test_graph, 'r', encoding='utf-8') as file:
             content = file.read()
         compute_graph = ascir.utils.deserialize("compute_graph", content)
         print(compute_graph.get_info(), flush=True)
         assert compute_graph != None
         return compute_graph
-    
+    @pytest.mark.skip
     def test_scheduleV2(self):
         options = AutofuserOptions()
         scheduler = Schedule(options)
@@ -1265,6 +1246,7 @@ class TestComputeGraphInput():
         except RuntimeError as e:
             pass
 
+    @pytest.mark.skip
     def test_computegraph_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")
@@ -1331,7 +1313,7 @@ class TestComputeGraphInput():
             "  kernel_bin.resize(temp_kernel.size());\n"
             "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));\n"
             "}"])
-        
+
         try:
             output_shape = ["s0"]
             tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,

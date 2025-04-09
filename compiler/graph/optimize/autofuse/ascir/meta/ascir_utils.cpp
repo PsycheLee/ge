@@ -295,6 +295,19 @@ static void PrintTensor(const ge::GeTensor &t, std::stringstream &ss) {
 
 static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph &graph, ascir::NodeView &node,
                                       bool verbose = false) {
+  // Node ir attrs
+  auto &ir_attr = node->GetOpDesc()->GetAttrsGroup<ge::AscNodeAttr>()->ir_attr;
+  if (ir_attr != nullptr) {
+    ascend_ir::proto::AscIrAttrDef asc_ir_attr_def;
+    (void)ir_attr->Serialize(asc_ir_attr_def);
+    const auto &attr_map = asc_ir_attr_def.attr();
+    ss << "    .ir_attr =  {";
+    for (const auto &pair : attr_map) {
+      ss << "." << pair.first << " = " << pair.second.DebugString();
+    }
+    ss << "    }" << std::endl;
+  }
+
   // Node sched axis
   ss << "    .axis = "
      << "{";

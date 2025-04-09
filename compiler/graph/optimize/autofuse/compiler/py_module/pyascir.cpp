@@ -19,7 +19,59 @@
 #include "pyascir_common_utils.h"
 #include "pyascir_types.h"
 #include "ascgen_log.h"
-
+namespace {
+inline constexpr char index_attr[] = "index";
+inline constexpr char value_attr[] = "value";
+inline constexpr char expr_attr[] = "expr";
+inline constexpr char offset_attr[] = "offset";
+struct DTypeEntry {
+  const char *py_name{nullptr};
+  int64_t dtype_value{-1};
+};
+static const DTypeEntry dtype_entries[] = {
+    {"float32", ge::DT_FLOAT},
+    {"float16", ge::DT_FLOAT16},
+    {"int8", ge::DT_INT8},
+    {"int32", ge::DT_INT32},
+    {"uint8", ge::DT_UINT8},
+    {"int16", ge::DT_INT16},
+    {"uint16", ge::DT_UINT16},
+    {"uint32", ge::DT_UINT32},
+    {"int64", ge::DT_INT64},
+    {"uint64", ge::DT_UINT64},
+    {"double", ge::DT_DOUBLE},
+    {"bool", ge::DT_BOOL},
+    {"string", ge::DT_STRING},
+    {"dual_sub_int8", ge::DT_DUAL_SUB_INT8},
+    {"dual_sub_uint8", ge::DT_DUAL_SUB_UINT8},
+    {"complex64", ge::DT_COMPLEX64},
+    {"complex128", ge::DT_COMPLEX128},
+    {"qint8", ge::DT_QINT8},
+    {"qint16", ge::DT_QINT16},
+    {"qint32", ge::DT_QINT32},
+    {"quint8", ge::DT_QUINT8},
+    {"quint16", ge::DT_QUINT16},
+    {"resource", ge::DT_RESOURCE},
+    {"string_ref", ge::DT_STRING_REF},
+    {"dual", ge::DT_DUAL},
+    {"variant", ge::DT_VARIANT},
+    {"bf16", ge::DT_BF16},
+    {"undefined", ge::DT_UNDEFINED},
+    {"int4", ge::DT_INT4},
+    {"uint1", ge::DT_UINT1},
+    {"int2", ge::DT_INT2},
+    {"uint2", ge::DT_UINT2},
+    {"complex32", ge::DT_COMPLEX32},
+    {"hifloat8", ge::DT_HIFLOAT8},
+    {"float8_e5m2", ge::DT_FLOAT8_E5M2},
+    {"float8_e4m3fn", ge::DT_FLOAT8_E4M3FN},
+    {"float8_e8m0", ge::DT_FLOAT8_E8M0},
+    {"float6_e3m2", ge::DT_FLOAT6_E3M2},
+    {"float6_e2m3", ge::DT_FLOAT6_E2M3},
+    {"float4_e2m1", ge::DT_FLOAT4_E2M1},
+    {"float4_e1m2", ge::DT_FLOAT4_E1M2},
+};
+}
 /** OpsOperatorAttr include sched api */
 namespace pyascir {
 class ApiInfo {
@@ -171,11 +223,42 @@ PyTypeObject SchedInfo::Type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
+class IrAttr {
+ public:
+  struct Object {
+    PyObject_HEAD ge::AscIrAttrDefBase *ir_attr;
+  };
+  static PyTypeObject Type;
+  static void _dealloc(PyObject *self);
+  static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
+};
+
+PyTypeObject IrAttr::Type = {
+    PyVarObject_HEAD_INIT(nullptr, 0)
+};
+
+PyObject *IrAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
+  auto ir_attr = (IrAttr::Object *)IrAttr::Type.tp_alloc(&IrAttr::Type, 0);
+  if (ir_attr == nullptr) {
+    return nullptr;
+  }
+  if (node_attr.ir_attr == nullptr) {
+    Py_DECREF(ir_attr);  // 释放对象
+    return nullptr;
+  }
+  ir_attr->ir_attr = node_attr.ir_attr.get();
+  Py_IncRef((PyObject *)ir_attr);
+  return (PyObject *)ir_attr;
+}
+void IrAttr::_dealloc(PyObject *self) {
+  Py_TYPE(self)->tp_free(self);
+}
 class AscNodeAttr {
  public:
   struct Object {
     PyObject_HEAD PyObject *api;  // ApiInfo
-    PyObject *sched;               // OpsOperatorAttrSched
+    PyObject *sched;              // OpsOperatorAttrSched
+    PyObject *ir_attr;
   };
 
   static PyMemberDef Members[];
@@ -187,6 +270,7 @@ class AscNodeAttr {
 
 PyMemberDef AscNodeAttr::Members[] = {{"api", T_OBJECT_EX, offsetof(Object, api), 0, nullptr},
                                       {"sched", T_OBJECT_EX, offsetof(Object, sched), 0, nullptr},
+                                      {"ir_attr", T_OBJECT_EX, offsetof(Object, ir_attr), 0, nullptr},
                                       {nullptr}};
 
 PyTypeObject AscNodeAttr::Type = {PyVarObject_HEAD_INIT(nullptr, 0)};
@@ -195,6 +279,7 @@ void AscNodeAttr::_dealloc(PyObject *self) {
   auto self_ = (Object *)self;
   Py_XDECREF(self_->sched);
   Py_XDECREF(self_->api);
+  Py_XDECREF(self_->ir_attr);
   Py_TYPE(self)->tp_free(self);
 }
 
@@ -206,6 +291,7 @@ PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
 
   attr->api = ApiInfo::FromAscNode(node_attr);
   attr->sched = SchedInfo::FromAscNode(node_attr);
+  attr->ir_attr = IrAttr::FromAscNode(node_attr);
 
   Py_IncRef((PyObject *)attr);
   return (PyObject *)attr;
@@ -214,11 +300,17 @@ PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
 
 /** OpsOperator and input/output */
 namespace pyascir {
-template <typename AttrType>
+template <typename OpType, const char *attr_name = nullptr>
 class OpsOperatorIrAttr {
  public:
   static int _setter(PyObject *self, PyObject *value, void *closure);
   static PyObject *_getter(PyObject *self, void *closure);
+};
+
+template <typename Optype>
+class OpsOperatorIrAttrHandle {
+ public:
+  static void RegHandle(std::vector<PyGetSetDef> &getsetters);
 };
 
 class OpsOperatorInput {
@@ -422,8 +514,6 @@ PyMemberDef OpsOperatorOutput::CreateMember(const char *name, Py_ssize_t offset)
 struct OpsOperatorTypeObject {
  public:
   std::string op_type;
-  std::vector<string> ir_attr_names;
-  std::vector<string> ir_attr_types;
   std::vector<std::pair<std::string, ge::IrInputType>> input_defs;
   std::vector<std::pair<std::string, ge::IrOutputType>> output_defs;
 
@@ -444,10 +534,9 @@ struct OpsOperatorTypeObject {
    */
   PyTypeObject &GetPyType();
   static OpsOperatorTypeObject &GetOpsType(PyTypeObject *type);
-
  private:
-  static const map<std::string, setter> attr_setters;
-  static const map<std::string, getter> attr_getters;
+  using handler = std::function<void(std::vector<PyGetSetDef> &getsetters)>;
+  static const map<std::string, handler> attr_handlers;
   PyTypeObject pytype;
   std::vector<PyMemberDef> members;
   std::vector<PyMethodDef> methods;
@@ -550,13 +639,6 @@ class OpsOperator {
     ops_type.member_input_output_offset = offsetof(OpsOperator<OpType>::Object, input_outputs);
 
     OpType sample_op("sample");
-    std::map<ge::AscendString, ge::AscendString> attr_name_types;
-    sample_op.GetAllIrAttrNamesAndTypes(attr_name_types);
-    for (auto [attr_name, attr_type] : attr_name_types) {
-      ops_type.ir_attr_names.push_back(attr_name.GetString());
-      ops_type.ir_attr_types.push_back(attr_type.GetString());
-    }
-
     auto sample_op_desc = ge::OpDescUtils::GetOpDescFromOperator(sample_op);
     ops_type.input_defs = sample_op_desc->GetIrInputs();
     ops_type.output_defs = sample_op_desc->GetIrOutputs();
@@ -610,108 +692,87 @@ int OpsOperatorInput::_setter_list(PyObject *self, PyObject *value, void *closur
   return 0;
 }
 
-template <>
-int OpsOperatorIrAttr<int>::_setter(PyObject *self, PyObject *value, void *closure) {
-  auto self_ = (OpsOperator<ge::Operator>::Object *)self;
-  int index = PyLong_AsLong((PyObject *)closure);
+template <typename OpType, typename AttrDefType>
+auto GetValidatedIrAttr(PyObject *self, const char *attr_type_name) -> AttrDefType* {
+  auto self_ = reinterpret_cast<typename OpsOperator<OpType>::Object *>(self);
+  ge::AscendString op_type{};
+  ge::AscendString op_name{};
+  (void)self_->op->GetOpType(op_type);
+  (void)self_->op->GetName(op_name);
+  auto ir_attr_obj = reinterpret_cast<IrAttr::Object *>(reinterpret_cast<AscNodeAttr::Object *>(self_->attr)->ir_attr);
+  PY_ASSERT(ir_attr_obj != nullptr, "Inner error, %s %s has no ir attr", op_name.GetString(), op_type.GetString());
+  auto target_attr = dynamic_cast<AttrDefType *>(ir_attr_obj->ir_attr);
+  PY_ASSERT(target_attr != nullptr, "Inner error, %s %s ir attr type is not %s", op_name.GetString(),
+            op_type.GetString(), attr_type_name);
+  return target_attr;
+}
 
-  if (!PyLong_Check(value)) {
-    PyErr_SetString(PyExc_TypeError, "Expected int");
-    return -1;
+#define DEFINE_IR_ATTR_ACCESSORS(OpType, AttrType, AttrName, ValueType, CheckFunc, ConvFunc, ReverseConvFunc,       \
+                                 SetMethod, GetMethod)                                                              \
+  template <>                                                                                                       \
+  PyObject *OpsOperatorIrAttr<ge::ascir_op::OpType, AttrName##_attr>::_getter(PyObject *self, void *closure) {      \
+    (void)closure;                                                                                                  \
+    auto *attr = GetValidatedIrAttr<ge::ascir_op::OpType, ge::ascir_op::OpType::AttrType>(self, #AttrType);         \
+    ValueType v;                                                                                                    \
+    return attr ? (attr->GetMethod(v), ConvFunc(v)) : nullptr;                                                      \
+  }                                                                                                                 \
+  template <>                                                                                                       \
+  int OpsOperatorIrAttr<ge::ascir_op::OpType, AttrName##_attr>::_setter(PyObject *self, PyObject *value, void *c) { \
+    if (!CheckFunc(value)) {                                                                                        \
+      PyErr_Format(PyExc_TypeError, "%s attr %s expected %s", #OpType, AttrName##_attr, #ValueType);                \
+      return -1;                                                                                                    \
+    }                                                                                                               \
+    auto *attr = GetValidatedIrAttr<ge::ascir_op::OpType, ge::ascir_op::OpType::AttrType>(self, #AttrType);         \
+    return attr ? (attr->SetMethod(ReverseConvFunc(value)), 0) : -1;                                                \
   }
 
-  int32_t int_value = PyLong_AsLong(value);
+DEFINE_IR_ATTR_ACCESSORS(Data, AscDataIrAttrDef, index, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong, SetIndex,
+                         GetIndex)
+DEFINE_IR_ATTR_ACCESSORS(Output, AscOutputIrAttrDef, index, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetIndex, GetIndex)
+DEFINE_IR_ATTR_ACCESSORS(IndexExpr, AscIndexExprIrAttrDef, expr, int64_t, PyLong_Check, PyLong_FromLong, PyLong_AsLong,
+                         SetExpr, GetExpr)
 
-  auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self));
-  self_->op->SetAttr(ops_type.ir_attr_names[index].c_str(), int_value);
-  return 0;
-}
+DEFINE_IR_ATTR_ACCESSORS(
+    Scalar, AscScalarIrAttrDef, value, std::string, PyUnicode_Check,
+    [](const std::string &str) { return PyUnicode_FromString(str.c_str()); }, PyUnicode_AsUTF8, SetValue, GetValue)
 
-template <>
-PyObject *OpsOperatorIrAttr<int>::_getter(PyObject *self, void *closure) {
-  auto self_ = (OpsOperator<ge::Operator>::Object *)self;
-  int index = PyLong_AsLong((PyObject *)closure);
-  int32_t int_value;
+DEFINE_IR_ATTR_ACCESSORS(
+    Load, AscLoadIrAttrDef, offset, std::string, PyUnicode_Check,
+    [](const std::string &str) { return PyUnicode_FromString(str.c_str()); }, PyUnicode_AsUTF8, SetOffset, GetOffset)
 
-  auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self));
-  self_->op->GetAttr(ops_type.ir_attr_names[index].c_str(), int_value);
-  return PyLong_FromLong(int_value);
-}
+DEFINE_IR_ATTR_ACCESSORS(
+    Store, AscStoreIrAttrDef, offset, std::string, PyUnicode_Check,
+    [](const std::string &str) { return PyUnicode_FromString(str.c_str()); }, PyUnicode_AsUTF8, SetOffset, GetOffset)
 
-template <>
-int OpsOperatorIrAttr<float>::_setter(PyObject *self, PyObject *value, void *closure) {
-  auto self_ = (OpsOperator<ge::Operator>::Object *)self;
-  int index = PyLong_AsLong((PyObject *)closure);
-
-  float float_value;
-  if (PyFloat_Check(value)) {
-    float_value = PyFloat_AsDouble(value);
-  } else if (PyUnicode_Check(value)) {
-    auto float_obj = PyFloat_FromString(value);
-    if (float_obj == nullptr) {
-      PyErr_SetString(PyExc_TypeError, (string("Expected float, got ") + PyUnicode_AsUTF8(value)).c_str());
-      return -1;
-    }
-
-    float_value = PyFloat_AsDouble(float_obj);
-    Py_DECREF(float_obj);
-  } else {
-    PyErr_SetString(PyExc_TypeError, "Expected float or string");
-    return -1;
-  }
-
-  auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self));
-  self_->op->SetAttr(ops_type.ir_attr_names[index].c_str(), float_value);
-  return 0;
-}
-
-template <>
-PyObject *OpsOperatorIrAttr<float>::_getter(PyObject *self, void *closure) {
-  auto self_ = (OpsOperator<ge::Operator>::Object *)self;
-  int index = PyLong_AsLong((PyObject *)closure);
-  float float_value;
-
-  auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self));
-  self_->op->GetAttr(ops_type.ir_attr_names[index].c_str(), float_value);
-  return PyFloat_FromDouble(float_value);
-}
-
-template <>
-int OpsOperatorIrAttr<std::string>::_setter(PyObject *self, PyObject *value, void *closure) {
-  auto self_ = (OpsOperator<ge::Operator>::Object *)self;
-  int index = PyLong_AsLong((PyObject *)closure);
-  if (!PyUnicode_Check(value)) {
-    PyErr_SetString(PyExc_TypeError, "Expected string");
-    return -1;
-  }
-
-  const char *str_value = PyUnicode_AsUTF8(value);
-  auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self));
-  self_->op->SetAttr(ops_type.ir_attr_names[index], string(str_value));
-  return 0;
-}
-
-template <>
-PyObject *OpsOperatorIrAttr<std::string>::_getter(PyObject *self, void *closure) {
-  auto self_ = (OpsOperator<ge::Operator>::Object *)self;
-  int index = PyLong_AsLong((PyObject *)closure);
-  string str_value;
-
-  auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self));
-  self_->op->GetAttr(ops_type.ir_attr_names[index], str_value);
-  return PyUnicode_FromString(str_value.c_str());
-}
-
-const map<string, setter> OpsOperatorTypeObject::attr_setters = {
-    {"VT_INT", (setter)OpsOperatorIrAttr<int>::_setter},
-    {"VT_FLOAT", (setter)OpsOperatorIrAttr<float>::_setter},
-    {"VT_STRING", (setter)OpsOperatorIrAttr<std::string>::_setter},
+template <typename OpType, auto... Attrs>
+struct AutoRegAttrHandle {
+  static_assert(sizeof...(Attrs) > 0, "at least one attr is needed");
 };
 
-const map<string, getter> OpsOperatorTypeObject::attr_getters = {
-    {"VT_INT", (getter)OpsOperatorIrAttr<int>::_getter},
-    {"VT_FLOAT", (getter)OpsOperatorIrAttr<float>::_getter},
-    {"VT_STRING", (getter)OpsOperatorIrAttr<std::string>::_getter},
+template <typename OpType, auto Attr>
+struct AutoRegAttrHandle<OpType, Attr> {
+  static void RegHandle(std::vector<PyGetSetDef> &getsetters) {
+    getsetters.push_back({Attr, (getter)OpsOperatorIrAttr<OpType, Attr>::_getter,
+                          (setter)OpsOperatorIrAttr<OpType, Attr>::_setter, "", nullptr});
+  }
+};
+// 支持后续可能出现的一个op有多个属性的情况
+template <typename OpType, auto Attr, auto... Attrs>
+struct AutoRegAttrHandle<OpType, Attr, Attrs...> {
+  static void RegHandle(std::vector<PyGetSetDef> &getsetters) {
+    AutoRegAttrHandle<OpType, Attr>::RegHandle(getsetters);
+    AutoRegAttrHandle<OpType, Attrs...>::RegHandle(getsetters);
+  }
+};
+
+const map<string, OpsOperatorTypeObject::handler> OpsOperatorTypeObject::attr_handlers = {
+    {"Data", AutoRegAttrHandle<ge::ascir_op::Data, index_attr>::RegHandle},
+    {"Scalar", AutoRegAttrHandle<ge::ascir_op::Scalar, value_attr>::RegHandle},
+    {"IndexExpr", AutoRegAttrHandle<ge::ascir_op::IndexExpr, expr_attr>::RegHandle},
+    {"Output", AutoRegAttrHandle<ge::ascir_op::Output, index_attr>::RegHandle},
+    {"Load", AutoRegAttrHandle<ge::ascir_op::Load, offset_attr>::RegHandle},
+    {"Store", AutoRegAttrHandle<ge::ascir_op::Store, offset_attr>::RegHandle},
 };
 
 PyTypeObject &OpsOperatorTypeObject::GetPyType() {
@@ -738,18 +799,9 @@ void OpsOperatorTypeObject::InitPyType() {
           {input_defs[i].first.c_str(), nullptr, (setter)OpsOperatorInput::_setter, "", PyLong_FromLong(i)});
     }
   }
-  for (uint32_t i = 0U; i < ir_attr_names.size(); i++) {
-    auto setter = attr_setters.find(ir_attr_types[i]);
-    if (setter == attr_setters.end()) {
-      throw std::runtime_error(ir_attr_names[i] + " type \"" + ir_attr_types[i] + "\" is not supported.");
-    }
-
-    auto getter = attr_getters.find(ir_attr_types[i]);
-    if (getter == attr_getters.end()) {
-      throw std::runtime_error(ir_attr_names[i] + " type \"" + ir_attr_types[i] + "\" is not supported.");
-    }
-
-    getsetters.push_back({ir_attr_names[i].c_str(), getter->second, setter->second, "", PyLong_FromLong(i)});
+  auto handle_ir_attr_iter = attr_handlers.find(op_type);
+  if (handle_ir_attr_iter != attr_handlers.end()) {
+    handle_ir_attr_iter->second(getsetters);
   }
 
   methods.push_back({nullptr});
@@ -847,6 +899,7 @@ static int OpsModule_init(PyObject *ascir_module) {
       std::pair{"AscNodeAttr", &pyascir::AscNodeAttr::Type},
       std::pair{"ApiInfo", &pyascir::ApiInfo::Type},
       std::pair{"SchedInfo", &pyascir::SchedInfo::Type},
+      std::pair{"IrAttr", &pyascir::IrAttr::Type},
       std::pair{"Operator", &pyascir::Operator::Type},
       std::pair{"HintGraph", &pyascir::HintGraph::Type},
       std::pair{"HintComputeGraph", &pyascir::HintComputeGraph::Type},
@@ -940,6 +993,18 @@ void pyascir_type_init() {
   SchedInfo::Type.tp_getset = SchedInfo::GetSetters;
   SchedInfo::Type.tp_init = nullptr;
   SchedInfo::Type.tp_new = nullptr;
+  // IrAttr::Type
+  IrAttr::Type.tp_name = "IrAttr";
+  IrAttr::Type.tp_basicsize = sizeof(IrAttr::Object);
+  IrAttr::Type.tp_itemsize = 0;
+  IrAttr::Type.tp_dealloc = IrAttr::_dealloc;
+  IrAttr::Type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  IrAttr::Type.tp_doc = "ir attrs.";
+  IrAttr::Type.tp_methods = nullptr;
+  IrAttr::Type.tp_members = nullptr;
+  IrAttr::Type.tp_getset = nullptr;
+  IrAttr::Type.tp_init = nullptr;
+  IrAttr::Type.tp_new = nullptr;
   // AscNodeAttr::Type
   AscNodeAttr::Type.tp_name = "AscNodeAttr";
   AscNodeAttr::Type.tp_basicsize = sizeof(AscNodeAttr::Object);
@@ -975,10 +1040,9 @@ PyMODINIT_FUNC PyInit_ascir(void) {
     return nullptr;
   }
 
-  PyModule_AddObject(dtypes_module, "float32", PyLong_FromLong(ge::DT_FLOAT));
-  PyModule_AddObject(dtypes_module, "float16", PyLong_FromLong(ge::DT_FLOAT16));
-  PyModule_AddObject(dtypes_module, "int64", PyLong_FromLong(ge::DT_INT64));
-  PyModule_AddObject(dtypes_module, "int8", PyLong_FromLong(ge::DT_INT8));
+  for (auto entry : dtype_entries) {
+    PyModule_AddObject(dtypes_module, entry.py_name, PyLong_FromLong(entry.dtype_value));
+  }
   PyModule_AddObject(ascir_module, "dtypes", dtypes_module);
 
   if (OpsModule_init(ascir_module) < 0) {

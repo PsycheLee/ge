@@ -69,6 +69,7 @@ TEST_F(E2E_LoadAbsStore, BufQueAlloc) {
   ge::AscGraph expect_graph("expect_graph");
   LoadAbsStore_BeforeAutofuse(expect_graph);
   LoadAbsStore_AfterInferOutput(expect_graph);
+  AssignDefaultIoIndex(expect_graph);
 
   ge::AscGraph expect_optimize_graph("expect_optimize_graph");
   expect_optimize_graph.CopyFrom(expect_graph);

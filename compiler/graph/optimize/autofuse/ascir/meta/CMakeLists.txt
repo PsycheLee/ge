@@ -3,6 +3,9 @@ add_library(ascir SHARED
 )
 
 target_include_directories(ascir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(ascir PRIVATE
+        google=ascend_private
+)
 
 target_link_libraries(ascir PUBLIC
         graph graph_base

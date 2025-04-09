@@ -7,6 +7,7 @@
 #include <memory>
 #include <unistd.h>
 #include "toolchain/slog.h"
+#include "common/checker.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,6 +55,18 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
     }                                   \
   } while (false)
 
+#define PY_ASSERT(exp, ...)                                      \
+  do {                                                           \
+    if (!(exp)) {                                                \
+      auto msg = CreateErrorMsg(__VA_ARGS__);                    \
+      if (msg.empty()) {                                         \
+        PyErr_Format(PyExc_TypeError, "Assert %s failed", #exp); \
+      } else {                                                   \
+        PyErr_Format(PyExc_TypeError, "%s", msg.data());         \
+      }                                                          \
+      return ::ErrorResult();                                    \
+    }                                                            \
+  } while (false)
 #ifdef __cplusplus
 }
 #endif
