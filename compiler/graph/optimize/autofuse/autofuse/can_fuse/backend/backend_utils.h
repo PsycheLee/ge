@@ -547,6 +547,16 @@ class BackendUtils {
    */
   static bool IsVertical(const NodePtr &node1, const NodePtr &node2);
 
+  /**
+   * 该函数用于重置节点的fused_subgraph_outputs
+   * 主要逻辑包括：
+   * 1. 对节点的原始fused_subgraph_outputs进行去重
+   * 2. 去重之后重新获取output并设置fused_subgraph_outputs属性
+   * @param node 数据节点指针
+   * @return 返回 是否成功重置节点的fused_subgraph_outputs属性
+   */
+  static Status ResetFusedSubgraphOutputsAttr(const NodePtr &node);
+
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);

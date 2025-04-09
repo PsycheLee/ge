@@ -23,6 +23,7 @@
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/autofuse_attrs.h"
+#include "post_process/post_process_util.h"
 
 namespace ge {
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
@@ -622,26 +623,7 @@ Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, c
       }
     }
   } else {
-    // 子图的输出(多引用的边)可能会被融合掉，需要更新output nodes，否则导致在fuseAscBackend子图再次融合的时候失败
-    auto node_out_data_size = node->GetAllOutDataAnchorsSize();
-    auto index = 0U;
-    std::set<size_t, std::greater<size_t>> positions_to_remove;
-    for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
-      const auto node_out_anchor = node->GetOutDataAnchor(node_output);
-      GE_ASSERT_NOTNULL(node_out_anchor);
-      auto start = index;
-      GE_ASSERT_TRUE(static_cast<size_t>(start) < outputs.size(), "size %zu VS size %zu", start, outputs.size());
-      index += node_out_anchor->GetPeerInDataAnchors().size();
-      while ((static_cast<size_t>(index) < outputs.size()) && (outputs[start] == outputs[index])) {
-        positions_to_remove.emplace(index);
-        GELOGD("node %s(%s) need delete subgraph output node index=%u.", node->GetNamePtr(), node->GetType().c_str(),
-               index);
-        index++;
-      }
-    }
-    for (size_t pos : positions_to_remove) {
-      outputs.erase(outputs.begin() + pos);
-    }
+    GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(node));
   }
   return SUCCESS;
 }
@@ -1205,5 +1187,34 @@ bool BackendUtils::IsVertical(const NodePtr &node1, const NodePtr &node2) {
     }
   }
   return false;
+}
+
+Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
+  // 如果ascbackend和fusedascbackend融合，ascbackend原来依赖输出一个引用，fusedascbackend链接的这个输入可能是多个引用，这个时候如果需要
+  // ascbackend被融合进fusedascbackend，fused_subgraph_outputs就不对了，需要重置fused_subgraph_outputs属性
+  const auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(autofuse_attr);
+  auto output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+  asc_adapt::RemoveDuplicates(output_nodes); // output_nodes去重
+  const auto node_out_data_size = node->GetAllOutDataAnchorsSize();
+  std::vector<ge::NodePtr> new_outputs;
+  uint32_t index = 0U;
+  for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
+    const auto node_out_anchor = node->GetOutDataAnchor(node_output);
+    GE_ASSERT_NOTNULL(node_out_anchor);
+    const auto &node_peer_anchors = node_out_anchor->GetPeerInDataAnchors();
+    for (size_t i = 0U; i < node_peer_anchors.size(); i++) {
+      GE_ASSERT_TRUE(static_cast<size_t>(index) < output_nodes.size(), "size %zu VS size %zu", index,
+                     output_nodes.size());
+      new_outputs.push_back(output_nodes.at(index));
+    }
+    if (!node_peer_anchors.empty()) {
+      ++index;
+    }
+  }
+  GetInterAttrs(autofuse_attr).fused_subgraph_outputs = new_outputs;
+  GELOGI("reset node %s(%s) fused subgraph outputs attr success, new fused subgraph outputs size: %zu.",
+         node->GetName().c_str(), node->GetType().c_str(), new_outputs.size());
+  return SUCCESS;
 }
 }  // namespace ge
