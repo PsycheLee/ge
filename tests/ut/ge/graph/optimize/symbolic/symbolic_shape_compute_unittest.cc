@@ -21,7 +21,6 @@
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
 #include "graph/utils/tensor_adapter.h"
-#include "symbolic_shape_test_utils.h"
 #include "common/env_path.h"
 #include "framework/eager_style_graph_builder/compliant_op_desc_builder.h"
 #include "common/topo_checker.h"
@@ -39,7 +38,6 @@ class SymbolicShapeComputeUT : public testing::Test {
     dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
     auto work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
-    SetUpInputsDataDependency();
   }
 
   void SetUp() override {

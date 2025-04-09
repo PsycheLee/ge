@@ -20,7 +20,6 @@
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
-#include "symbolic_shape_test_utils.h"
 #include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "ge_running_env/op_reg.h"
@@ -28,9 +27,6 @@ namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
 public:
 protected:
-  static void SetUpTestSuite() {
-    SetUpInputsDataDependency();
-  }
 
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
