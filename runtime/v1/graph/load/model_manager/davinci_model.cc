@@ -3432,6 +3432,7 @@ void DavinciModel::SetInputDimsInfo(const std::vector<int64_t> &input_dims, cons
 
 void DavinciModel::CreateInputDimsInfo(const OpDescPtr &op_desc, const Format format,
                                        ShapeDescription &shape_info, ShapeDescription &dims_info) const {
+  GE_CHECK_NOTNULL_JUST_RETURN(op_desc->GetInputDescPtr(0U));
   // judge if this data is linked dynamic aipp first, multiply batch has been considered
   if (op_desc->HasAttr(ATTR_DYNAMIC_AIPP_INPUT_DIMS)) {
     std::vector<int64_t> dynamic_aipp_input_dims;
