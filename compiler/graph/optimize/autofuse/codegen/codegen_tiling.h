@@ -1,8 +1,9 @@
 #ifndef __CODEGEN_TILING_H__
 #define __CODEGEN_TILING_H__
-
+#include <sstream>
 #include "ascir.h"
 #include "schedule_result.h"
+
 
 namespace codegen {
   using TilingLibCodegenFunc = bool (*)(const std::string &op_name,
@@ -17,7 +18,7 @@ namespace codegen {
                          const std::map<std::string, std::string> &shape_info) const;
 
    protected:
-    std::string TilingFuncDef(const ascir::HintGraph &graph,
+    std::string TilingFuncDef(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results, 
                               const std::map<std::string, std::string> &shape_info) const;
     std::string InferShapeDef(const ascir::HintGraph &graph) const;
     std::string OpDef(const ascir::HintGraph &graph) const;
@@ -30,9 +31,12 @@ namespace codegen {
    private:
     std::string GenGetTilingSizeFunc(const ascir::HintGraph &graph,const std::string tiling) const;
     std::string GenTilingFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info,
-                              const std::string func, const std::string tiling) const;
+                              const std::vector<ascir::ScheduleResult>& schedule_results, const std::string func,
+                              const std::string tiling) const;
 	  std::string GenExternTilingFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info,
                                     const std::string func, const std::string tiling) const;
+    void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
+                           const std::vector<ascir::ScheduleResult>& schedule_results) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
 }

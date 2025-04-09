@@ -50,8 +50,9 @@ TEST_F(LoadAbsStoreTest, LoadAbsStoreCodegen) {
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
-    ascir::ScheduleResult schedule_result;
-    std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
+    ascir::ScheduleResult schedule_result1;
+    ascir::ScheduleResult schedule_result2;
+    std::vector<ascir::ScheduleResult> schedule_results{schedule_result1, schedule_result2};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result),0);

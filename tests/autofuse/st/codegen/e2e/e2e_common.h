@@ -10,19 +10,27 @@ void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph> &impl_graph
         auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
         attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
       }
-      schedule_results[0].input_nodes.emplace_back(node);
+      for (auto& schedule_result: schedule_results) {
+        schedule_result.input_nodes.emplace_back(node);
+      }
     } else if (node->GetType() == "Output") {
       int64_t index = -1;
       if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
         auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
         attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
       }
-      schedule_results[0].output_nodes.emplace_back(node);
+      for (auto& schedule_result: schedule_results) {
+        schedule_result.output_nodes.emplace_back(node);
+      }
     } else if (node->GetType() == "Workspace") {
-      schedule_results[0].workspace_nodes.emplace_back(node);
+      for (auto& schedule_result: schedule_results) {
+        schedule_result.workspace_nodes.emplace_back(node);
+      }
     }
   }
-  schedule_results[0].schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
+  for (auto& schedule_result: schedule_results) {
+    schedule_result.schedule_groups.emplace_back(ascir::ScheduleGroup{impl_graphs});
+  }
 }
 
 void AssignDefaultIoIndex(ge::AscGraph &graph) {

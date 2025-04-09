@@ -1,6 +1,4 @@
 #include "codegen_tiling.h"
-
-#include <sstream>
 #include "dlfcn.h"
 #include "common_utils.h"
 #include "ascir_ops.h"
@@ -80,14 +78,14 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
 
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
 
-  ss << TilingFuncDef(graph, shape_info);
+  ss << TilingFuncDef(graph, schedule_results, shape_info);
   ss << std::endl;
   ss << "#endif" << std::endl;
 
   return ss.str();
 }
 
-std::string TilingLib::TilingFuncDef(const HintGraph &graph,
+std::string TilingLib::TilingFuncDef(const HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results, 
                                      const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
   std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
@@ -95,14 +93,29 @@ std::string TilingLib::TilingFuncDef(const HintGraph &graph,
   std::string tiling_data_name = graph_name + "TilingData";
 
   ss << this->GenGetTilingSizeFunc(graph, tiling_data_name) << std::endl;
-  ss << this->GenTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->GenTilingFunc(graph, shape_info, schedule_results, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenExternTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
 
   return ss.str();
 }
 
+void TilingLib::TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
+                                  const std::vector<ascir::ScheduleResult>& schedule_results) const {
+  if ((schedule_results.size() == 0) || ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1))) {
+    tiling_set_shape_dim << "  tiling->set_" << var_define << "(" << var_define << ");" << std::endl;
+  } else {
+    for (size_t i = 0; i < schedule_results.size(); i++) {
+      for (size_t j = 0; j < schedule_results[i].schedule_groups.size(); j++) {
+        tiling_set_shape_dim << "  tiling->schedule_result" << i << "_g" << j << "_tiling_data" << ".set_" 
+                             << var_define << "(" << var_define << ");" << std::endl;
+      }
+    }
+  }
+}
+
 std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std::string, std::string> &shape_info,
-                                     const std::string func, const std::string tiling) const {
+                                     const std::vector<ascir::ScheduleResult>& schedule_results, const std::string func,
+                                     const std::string tiling) const {
   std::stringstream ss;
   std::stringstream shape_dim_def;
   std::stringstream tiling_set_shape_dim;
@@ -114,7 +127,7 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std:
       if (it != shape_info.end()) {
         // shape dim参数和tiling set shape dim匹配
         shape_dim_def << "uint32_t " << var_define << ", ";
-        tiling_set_shape_dim << "  tiling->set_" << var_define << "(" << var_define << ");" << std::endl;
+        TilingSetShapeDim(tiling_set_shape_dim, var_define, schedule_results);
       }
     }
   }
