@@ -120,6 +120,13 @@ Status IsNeedInsertCastBeforeStore(const AscGraph &asc_graph, const NodePtr &sto
     need_insert = false;
     return SUCCESS;
   }
+  // store前面直连load，不做处理
+  if (peer_out_node->GetType() == kLoadType) {
+    GELOGI("node %s %s in graph %s, has load infront of it, does not need to insert cast", store_node->GetNamePtr(),
+           store_node->GetTypePtr(), asc_graph.GetName().c_str());
+    need_insert = false;
+    return SUCCESS;
+  }
 
   GeTensorDescPtr peer_output_tensor_desc;
   GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(peer_out_node, peer_output_tensor_desc));
@@ -305,9 +312,10 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   const auto attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(attr);
   // 获取后驱节点，考虑多引用的情况，但是只在load后面加一个cast的场景反回true，在load后面加多个cast的场景在各自的引用分支处理
+  // load直连store场景不插入cast
   std::vector<NodePtr> peer_in_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
-  if (IsNodeTypeInPeerInNodes(kCastType, peer_in_nodes) ||
+  if (IsNodeTypeInPeerInNodes(kCastType, peer_in_nodes) || IsNodeTypeInPeerInNodes(kStoreType, peer_in_nodes) ||
       !(output_tensor_desc->GetDataType() == DT_FLOAT16 || output_tensor_desc->GetDataType() == DT_BF16)) {
     GELOGI("node %s %s output dtype %s, does't need change from DT_FLOAT16 or DT_BF16 to DT_FLOAT.",
            node->GetName().c_str(), node->GetType().c_str(),
@@ -388,16 +396,8 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   return SUCCESS;
 }
 
-Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
-  // 后端不支持concat后有cast的情况，当前分析不出这是concat特例还是搬运类算子的普遍情况，暂时先跳过concat，如果是普遍情况还需要和后端Scheduler讨论处理方案
-  const auto asc_node_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
-  GE_ASSERT_NOTNULL(asc_node_attr);
-  if (asc_node_attr->HasFuseType(loop::FuseType::kConcat)) {
-    GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
-    return SUCCESS;
-  }
-
-  std::unordered_map<std::string, std::vector<NodePtr>> type_to_nodes;
+Status GetTypeToNodesFromGraph(AscGraph &asc_graph,
+                               std::unordered_map<std::string, std::vector<NodePtr>> &type_to_nodes) {
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     // 输入和Output不需要升精度处理
     auto node_type = node->GetType();
@@ -415,6 +415,20 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
     const std::string &group_name = (it != kTypeToGroup.end()) ? it->second : "Other";
     type_to_nodes[group_name].push_back(node);
   }
+  return SUCCESS;
+}
+
+Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  // 后端不支持concat后有cast的情况，当前分析不出这是concat特例还是搬运类算子的普遍情况，暂时先跳过concat，如果是普遍情况还需要和后端Scheduler讨论处理方案
+  const auto asc_node_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
+  GE_ASSERT_NOTNULL(asc_node_attr);
+  if (asc_node_attr->HasFuseType(loop::FuseType::kConcat)) {
+    GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+
+  std::unordered_map<std::string, std::vector<NodePtr>> type_to_nodes;
+  GE_ASSERT_SUCCESS(GetTypeToNodesFromGraph(asc_graph, type_to_nodes));
   for (const auto &node : type_to_nodes[kCastType]) {
     GE_ASSERT_SUCCESS(CastNodeProc(asc_graph, node));
   }
@@ -425,6 +439,12 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   }
   for (const auto &node : type_to_nodes[kScalarType]) {
     // Scalar是个常量，前面没有节点,后面也没有load节点，导致不会插入cast，就直接改dtype从fp16/bf16升精度到fp32
+    auto out_nodes = node->GetOutNodes();
+    // scalar直接链接store不需要修改类型
+    if ((out_nodes.size() == 1U) && (out_nodes.at(0)->GetType() == kStoreType)) {
+      GELOGI("scalar(%s) link to store, don't improve precision.", node->GetName().c_str());
+      continue;
+    }
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(node, DT_BF16, DT_FLOAT));
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(node, DT_FLOAT16, DT_FLOAT));
   }
