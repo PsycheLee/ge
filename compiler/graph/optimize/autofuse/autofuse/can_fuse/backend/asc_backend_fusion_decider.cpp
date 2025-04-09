@@ -429,10 +429,10 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(std::vector<ge::NodePtr> &ou
     GE_ASSERT_NOTNULL(in_anchor_peer);
     auto store_peer_node = in_anchor_peer->GetOwnerNode();
     GE_ASSERT_NOTNULL(store_peer_node);
-    GE_ASSERT_SUCCESS(LinkDataNode(store_in_anchor, data_node, node_fuse_info.IsSingleReference()));
+    GE_ASSERT_SUCCESS(LinkDataNode(store_in_anchor, data_node, node_fuse_info.IsSingleReference(subgraph_link.first)));
     del_data_nodes.push_back(data_node);
     // 单输出才需要删除store
-    if (node_fuse_info.IsSingleReference()) {
+    if (node_fuse_info.IsSingleReference(subgraph_link.first)) {
       del_output_and_store_nodes.push_back(store_node);
       del_output_and_store_nodes.push_back(output_node);
     }

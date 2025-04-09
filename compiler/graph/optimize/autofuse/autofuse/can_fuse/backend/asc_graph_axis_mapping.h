@@ -22,8 +22,7 @@ struct NodeFuseInfo {
         node1_out_data_size_(0U),
         node2_out_data_size_(0U),
         node1_out_node_size_(0U),
-        node2_out_node_size_(0U),
-        is_single_reference_(true) {}
+        node2_out_node_size_(0U) {}
 
   Status UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &node2);
   const std::vector<int32_t> &GetNode1InputMap() const {
@@ -62,8 +61,19 @@ struct NodeFuseInfo {
   uint32_t GetNode2OutNodeSize() const {
     return node2_out_node_size_;
   }
-  bool IsSingleReference() const {
-    return is_single_reference_;
+  bool IsSingleReference(int32_t index) const {
+    auto it = std::find_if(is_single_reference_.begin(), is_single_reference_.end(),
+                           [&index](const std::pair<int32_t, bool> &p) { return p.first == index; });
+    if (it != is_single_reference_.end()) {
+      return it->second;
+    }
+    return true;
+  }
+
+  bool HasMulReference() const {
+    auto it = std::find_if(is_single_reference_.begin(), is_single_reference_.end(),
+                           [](const std::pair<int32_t, bool> &p) { return !p.second; });
+    return it != is_single_reference_.end();
   }
 
   /**
@@ -91,7 +101,7 @@ struct NodeFuseInfo {
     node2_out_data_size_ = 0U;
     node1_out_node_size_ = 0U;
     node2_out_node_size_ = 0U;
-    is_single_reference_ = true;
+    is_single_reference_.clear();
     node1_output_index_.clear();
     node2_output_index_.clear();
   }
@@ -190,7 +200,7 @@ struct NodeFuseInfo {
   uint32_t node2_out_data_size_;
   uint32_t node1_out_node_size_;
   uint32_t node2_out_node_size_;
-  bool is_single_reference_;
+  std::vector<std::pair<int32_t, bool>> is_single_reference_;
 };
 
 class AscGraphAxisMapping {

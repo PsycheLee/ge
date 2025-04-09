@@ -68,7 +68,7 @@ Status NodeFuseInfo::GetSubgraphLinkIndex(const NodePtr &node1, const NodePtr &n
             if (node1_peer_anchors.size() > 1U) {
               GELOGI("node %s(%s) mul reference link to node %s(%s) store will not delete.", node1->GetNamePtr(),
                      node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
-              is_single_reference_ = false;
+              is_single_reference_.push_back({out_index, false});
             }
           }
           in_index++;
@@ -1016,7 +1016,7 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
       if (!CanLoopMerge(node1, node2)) {
         // 不能循环合并时，如果输入node单引用输出、前序子图没有view、后续子图有view可以融合
         if (!(!CurNodeInputIsSimplestLoad(node2, subgraph_link.second) &&
-              PreNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.IsSingleReference() &&
+              PreNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.HasMulReference() &&
               (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
           GELOGD(
               "pre node not single reference or pre node is no simplest load or cur node is simplest load, can't "
