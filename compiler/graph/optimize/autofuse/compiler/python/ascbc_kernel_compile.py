@@ -74,6 +74,10 @@ def _build_args(args_list, input_num, output_num):
             else:
                 _outputs_.append(arg)
             _outputs_[-1]["param_name"] = "output" + str(i - input_num)
+            shape = _outputs_[-1]["shape"]
+            ori_shape = _outputs_[-1]["ori_shape"]
+            _outputs_[-1]["shape"] = shape + (-1,)
+            _outputs_[-1]["ori_shape"] = ori_shape + (-1,)
     return _origin_inputs_, _origin_outputs_, _inputs_, _outputs_
 
 
