@@ -15,6 +15,7 @@
 #include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 namespace ge {
 namespace {
 /**
@@ -25,23 +26,22 @@ namespace {
  * e：一个张量，当condition为False时，从这个张量中选择元素。
  */
 graphStatus InferShape4Select(gert::InferSymbolShapeContext *context) {
+  const auto condition_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(condition_shape);
   const auto in_shape1 = context->GetInputSymbolShape(1);
   GE_ASSERT_NOTNULL(in_shape1);
   const auto in_shape2 = context->GetInputSymbolShape(2);
   GE_ASSERT_NOTNULL(in_shape2);
-  // 添加guard校验in_shape1和in_shape2相等
-  GE_ASSERT_TRUE(in_shape1->GetDimNum() == in_shape2->GetDimNum(),
-      "Input1 dim num %zu shpuld equal to Input2 dim num: %zu of Select node",
-      in_shape1->GetDimNum(), in_shape2->GetDimNum());
-  for (size_t i = 0UL; i < in_shape1->GetDimNum(); i++) {
-    ASSERT_SYMBOL_EQ(in_shape1->GetDim(i), in_shape2->GetDim(i));
-  }
+  // brocast过程中会guard校验能否广播
+  vector<Expression> bro_shape1;
+  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({condition_shape->GetDims(), in_shape1->GetDims()}, bro_shape1));
+  vector<Expression> bro_shape2;
+  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({bro_shape1, in_shape2->GetDims()}, bro_shape2));
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   *out_shape = *in_shape1;
   return ge::GRAPH_SUCCESS;
 }
-
 IMPL_OP_INFER_SYMBOL_SHAPE(Select).InferSymbolShape(InferShape4Select);
 }  // namespace
 }  // namespace ge

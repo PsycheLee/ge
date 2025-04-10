@@ -20,7 +20,6 @@
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
-#include "symbolic_shape_test_utils.h"
 #include "ge_running_env/include/ge_running_env/ge_running_env_faker.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "ge_running_env/op_reg.h"
@@ -28,9 +27,6 @@ namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
 public:
 protected:
-  static void SetUpTestSuite() {
-    SetUpInputsDataDependency();
-  }
 
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
@@ -2029,7 +2025,7 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(1).Serialize().get()), "(s1 + s2)");
 
   const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_guard_infos.size(), 5);
+  ASSERT_EQ(assert_guard_infos.size(), 3);
   const std::set<std::string> expect_guard =
       {"(8 == (s1 + s2))", "(0 <= s0)", "(2 == s4)", "(s3 == (s1 + s2))", "(s0 <= 8)"};
   for (auto &iter : assert_guard_infos) {

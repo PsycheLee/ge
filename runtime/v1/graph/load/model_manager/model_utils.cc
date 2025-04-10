@@ -913,7 +913,6 @@ std::vector<uint64_t> ModelUtils::GetWorkspaceDataAddrsValue(const RuntimeParam 
 std::vector<uint64_t> ModelUtils::GetWorkspaceDataAddrsValue(const RuntimeParam &model_param,
                                                              const ConstOpDescPtr &op_desc,
                                                              std::vector<uint64_t> &mem_type) {
-  GELOGD("Start GetWorkspaceDataAddrsValue: op_name[%s].", op_desc->GetName().c_str());
   return VPtrToValue(GetWorkspaceDataAddrs(model_param, op_desc, mem_type));
 }
 ///
@@ -922,7 +921,6 @@ std::vector<uint64_t> ModelUtils::GetWorkspaceDataAddrsValue(const RuntimeParam 
 /// @return std::vector<void*>
 ///
 std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_param, const ConstOpDescPtr &op_desc) {
-  GELOGD("Start GetWorkspaceDataAddrs: op_name[%s].", op_desc->GetName().c_str());
   std::vector<uint64_t> mem_type;
   return GetWorkspaceDataAddrs(model_param, op_desc, mem_type);
 }
@@ -931,7 +929,7 @@ std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_
                                                       std::vector<uint64_t> &mem_type) {
   std::vector<void *> v_workspace_data_addr;
   GE_CHECK_NOTNULL_EXEC(op_desc, return v_workspace_data_addr);
-
+  GELOGD("Start GetWorkspaceDataAddrs: op_name[%s].", op_desc->GetName().c_str());
   const std::vector<int64_t> v_workspace_offset = op_desc->GetWorkspace();
   const std::vector<int64_t> v_workspace_bytes = op_desc->GetWorkspaceBytes();
   if (v_workspace_offset.size() != v_workspace_bytes.size()) {

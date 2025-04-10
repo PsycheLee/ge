@@ -23,7 +23,6 @@
 #include "faker/space_registry_faker.h"
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/utils/tensor_adapter.h"
-#include "symbolic_shape_test_utils.h"
 #include "graph/operator_reg.h"
 #include "register/op_impl_register_v2_impl.h"
 #include <common_error_codes.h>
@@ -48,9 +47,6 @@ REG_OP(Neg)
 class SymbolicShapeInferenceUT : public testing::Test {
  public:
  protected:
-  static void SetUpTestSuite() {
-    SetUpInputsDataDependency();
-  }
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
     graph_ = EsCreateGraph("Hello");
@@ -265,8 +261,6 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForVariable) {
   auto graph = es_graph->Build();
   ASSERT_NE(variable.GetEsbTensor()->GetProducer()->GetOpDesc(), nullptr);
   ASSERT_NE(variable.GetEsbTensor()->GetProducer()->GetOpDesc()->MutableInputDesc(0), nullptr);
-  // variable类节点存在输入的tensor_desc，但是输入上没有symbol_desc_attr
-  //  variable.GetEsbTensor()->GetProducer()->GetOpDesc()->MutableInputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
 
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
@@ -277,8 +271,6 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForVariable) {
 
   auto attr = var_node->GetOpDescBarePtr()->GetOutputDescPtr(0)->GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
-  std::cout << SymbolicInfoUtils::VectorExpressionToStr(attr->symbolic_tensor.GetOriginSymbolShape().GetDims())
-            << std::endl;
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(4), Symbol(5), Symbol(6)}));
 }
 
@@ -1401,12 +1393,14 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSelectWithGuard) {
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s4");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(2).Serialize().get()), "2");
-  EXPECT_EQ(std::string(select_symbol_shape.GetDim(3).Serialize().get()), "s7");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(guard_infos.size(), 4);
+  EXPECT_EQ(std::string(select_symbol_shape.GetDim(3).Serialize().get()), "2");
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+  ASSERT_EQ(guard_infos.size(), 7);
   const std::set<std::string> expect_guard =
-      {"(2 == s6)", "(s3 == s7)", "(s2 == s4)", "(3 == s5)"};
+      {"(2 == s7)", "(s1 == s5)", "(s0 == s4)", "(2 == s3)", "(2 == s6)", "(3 == s1)", "(s0 == s2)"};
   for (auto &iter : guard_infos) {
+    auto str = std::string(iter.expr.Serialize().get());
+    std::cout << str;
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
 }
