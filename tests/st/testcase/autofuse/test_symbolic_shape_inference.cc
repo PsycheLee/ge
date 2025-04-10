@@ -2738,4 +2738,38 @@ TEST_F(SymbolicShapeInferenceST, test_repeat_infer) {
   EXPECT_EQ(std::string(symbol_expr1.GetDim(2).Serialize().get()), "3");
   EXPECT_EQ(std::string(symbol_expr1.GetDim(3).Serialize().get()), "4");
 }
+
+TEST_F(SymbolicShapeInferenceST, test_select_host_compute) {
+  std::vector<int32_t> cond_value = {1, 1, 0};
+  std::vector<int32_t> const0 = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+  std::vector<int32_t> const1 = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+
+  std::vector<int64_t> cond_dims = {1, 3, 1};
+  std::vector<int64_t> data_dims = {2, 3, 4};
+
+  auto cond = EsCreateConstInt32(graph_, cond_value.data(), cond_dims.data(), cond_dims.size());
+  auto data0 = EsCreateConstInt32(graph_, const0.data(), data_dims.data(), data_dims.size());
+  auto data1 = EsCreateConstInt32(graph_, const1.data(), data_dims.data(), data_dims.size());
+
+  auto select = EsSelect(cond, data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(select, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto select_node = cg->FindFirstNodeMatchType(SELECT);
+  ASSERT_NE(select_node, nullptr);
+  auto op_desc = select_node->GetOpDesc();
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), SUCCESS);
+
+  auto c0 = Symbol(0);
+  auto c1 = Symbol(1);
+  std::vector<Expression> expect_values = {c1, c1, c1, c1, c1, c1, c1, c1, c0, c0, c0, c0,
+                                           c1, c1, c1, c1, c1, c1, c1, c1, c0, c0, c0, c0};
+  std::vector<Expression> expect_shape = {Symbol(2), Symbol(3), Symbol(4)};
+
+  auto symbolic_tensor = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>()->symbolic_tensor;
+  EXPECT_EQ(symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_shape);
+  EXPECT_EQ(*(symbolic_tensor.GetSymbolicValue()), expect_values);
+}
 }  // namespace ge
