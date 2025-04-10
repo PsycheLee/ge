@@ -20,6 +20,7 @@ set(ascendc_api_extend_src
     isfinite.h
     reduce_init.h
     cast.h
+    reciprocal.h
     )
 add_custom_command(OUTPUT ascendc_api_extend_text.h
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
