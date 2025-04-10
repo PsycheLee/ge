@@ -20,7 +20,6 @@ constexpr const char *kHcclDeregisterMemName = "HcclDeregisterMem";
 constexpr const char *kHcclExchangeMemDescName = "HcclExchangeMemDesc";
 constexpr const char *kHcclEnableMemAccessName = "HcclEnableMemAccess";
 constexpr const char *kHcclDisableMemAccessName = "HcclDisableMemAccess";
-constexpr const char *kHcclCommConfigInitName = "HcclCommConfigInit";
 constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfoMemConfig";
 constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
@@ -169,9 +168,13 @@ HcclResult HcclAdapter::HcclCommInitClusterInfoMemConfig(const char *cluster, ui
 
 void HcclAdapter::HcclCommConfigInit(HcclCommConfig *config) {
   const uint32_t HCCL_COMM_CONFIG_MAGIC_WORD = 0xf0f0f0f0;
-  const uint32_t HCCL_COMM_CONFIG_VERSION = 2U;
+  const uint32_t HCCL_COMM_CONFIG_VERSION = 5U;
   const uint32_t HCCL_COMM_DEFAULT_BUFFSIZE = 200U;
   const uint32_t HCCL_COMM_DEFAULT_DETERMINISTIC = 0U;
+  const uint32_t HCCL_COMM_DEFAULT_OP_EXPANSION_MODE = 0U;
+  // 0xffffffff表示用户未配置TC或SL
+  const uint32_t HCCL_COMM_TRAFFIC_CLASS_CONFIG_NOT_SET = 0xffffffff;
+  const uint32_t HCCL_COMM_SERVICE_LEVEL_CONFIG_NOT_SET = 0xffffffff;
   typedef struct {
     size_t configSize;
     uint32_t hcclMagicWord;
@@ -183,9 +186,14 @@ void HcclAdapter::HcclCommConfigInit(HcclCommConfig *config) {
   info->hcclMagicWord = HCCL_COMM_CONFIG_MAGIC_WORD;
   info->hcclVersion = HCCL_COMM_CONFIG_VERSION;
   info->reserved = 0U;
+
   config->hcclBufferSize = HCCL_COMM_DEFAULT_BUFFSIZE;
   config->hcclDeterministic = HCCL_COMM_DEFAULT_DETERMINISTIC;
   config->hcclCommName[0] = '\0';
+  config->hcclUdi[0] = '\0';
+  config->hcclOpExpansionMode = HCCL_COMM_DEFAULT_OP_EXPANSION_MODE;
+  config->hcclRdmaTrafficClass = HCCL_COMM_TRAFFIC_CLASS_CONFIG_NOT_SET;
+  config->hcclRdmaServiceLevel = HCCL_COMM_SERVICE_LEVEL_CONFIG_NOT_SET;
 }
 
 HcclResult HcclAdapter::HcclCommDestroy(HcclComm comm) {
