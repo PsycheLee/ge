@@ -965,9 +965,29 @@ TEST_F(OptimizerSt, MultiBroadcastCancellation_Part_One) {
   *exp.y.repeats = {s0, s1, s2, s3, s4};
   *exp.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
 
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.y.dtype = ge::DT_FLOAT16;
+
+  Broadcast brc7("brc7");
+  brc7.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc7.x = scalar.y;
+  *brc7.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc7.y.dtype = ge::DT_FLOAT;
+  *brc7.y.repeats = {s0, s1, s2, s3, s4};
+  *brc7.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+
+  Add add("add");
+  add.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  add.x1 = exp.y;
+  add.x2 = brc7.y;
+  *add.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  add.y.dtype = ge::DT_FLOAT;
+  *add.y.repeats = {s0, s1, s2, s3, s4};
+  *add.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, ge::ops::One};
+
   Store store_op("store");
   store_op.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  store_op.x = exp.y;
+  store_op.x = add.y;
   *store_op.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
   store_op.y.dtype = ge::DT_FLOAT;
   *store_op.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
@@ -988,7 +1008,7 @@ TEST_F(OptimizerSt, MultiBroadcastCancellation_Part_One) {
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 6);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
   auto brc5_node = impl_graph.FindNode("brc5");
   ASSERT_NE(brc5_node, nullptr);
 
@@ -1003,6 +1023,12 @@ TEST_F(OptimizerSt, MultiBroadcastCancellation_Part_One) {
   std::string brc5_in_strides = ExpressToStr(brc5_node->inputs[0].attr.strides);
   EXPECT_EQ(brc5_in_repeats, "1, 1, 1, 56, ");
   EXPECT_EQ(brc5_in_strides, "0, 0, 0, 1, ");
+
+  std::string scalar_out_repeats = RepeatsToStr(impl_graph, "scalar");
+  std::string scalar_out_strides = StridesToStr(impl_graph, "scalar");
+  std::string scalar_axis = AxisToStr(impl_graph, "scalar");
+  EXPECT_EQ(scalar_out_repeats, "1, 1, 1, 1, 1, ");
+  EXPECT_EQ(scalar_out_strides, "1, 1, 1, 1, 1, ");
 }
 
 TEST_F(OptimizerSt, concat_last1dim) {
@@ -1056,14 +1082,15 @@ TEST_F(OptimizerSt, concat_last1dim) {
   *store.y.repeats = {s0, s1};
   *store.y.strides = {s1, One};
 
-  ge::ascir_op::Workspace ws("ws");
-  ws.x = store.y;
-  ws.attr.sched.axis = {z0.id, z1.id};
-  ws.attr.api.type = ge::ApiType::kAPITypeBuffer;
-  ws.y.dtype = ge::DT_FLOAT16;
+  ge::ascir_op::Output output0("output0");
+  output0.x = store.y;
+  output0.attr.sched.axis = {z0.id, z1.id};
+  output0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  output0.y.dtype = ge::DT_FLOAT16;
+  output0.ir_attr.SetIndex(0);
 
   ge::ascir_op::Load load3("load3");
-  load3.x = ws.y;
+  load3.x = output0.y;
   load3.attr.sched.axis = {z0.id, z1.id};
   load3.y.dtype = ge::DT_FLOAT16;
   *load3.y.axis = {z0.id, z1.id};

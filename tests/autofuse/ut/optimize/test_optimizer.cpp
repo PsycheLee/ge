@@ -1476,99 +1476,49 @@ static void CreatOneNodeAscGraph1(ge::AscGraph &graph) {
   y.ir_attr.SetIndex(0);
 }
 
-TEST_F(TestOptimizer, rm_workspace) {
+TEST_F(TestOptimizer, scalar_to_brc) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = ge::Symbol(2);
+  auto s1 = graph.CreateSizeVar("s1");
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z2", s1);
 
-  ge::ascir_op::Data x("x", graph);
-  x.attr.sched.axis = {z0.id, z1.id};
-  x.y.dtype = ge::DT_FLOAT16;
-  x.ir_attr.SetIndex(0);
+  ge::ascir_op::Scalar scalar("scalar", graph);
+  scalar.attr.sched.axis = {z0.id, z1.id};
+  scalar.y.dtype = ge::DT_FLOAT16;
 
-  ge::ascir_op::Load load("load");
-  load.x = x.y;
-  load.attr.sched.axis = {z0.id, z1.id};
-  load.y.dtype = ge::DT_FLOAT16;
-  *load.y.axis = {z0.id, z1.id};
-  *load.y.repeats = {s0, One};
-  *load.y.strides = {One, Zero};
-
-  ge::ascir_op::Data x1("x1", graph);
-  x1.attr.sched.axis = {z0.id, z1.id};
-  x1.y.dtype = ge::DT_FLOAT16;
-  x1.ir_attr.SetIndex(1);
-
-  ge::ascir_op::Load load1("load1");
-  load1.x = x1.y;
-  load1.attr.sched.axis = {z0.id, z1.id};
-  load1.y.dtype = ge::DT_FLOAT16;
-  *load1.y.axis = {z0.id, z1.id};
-  *load1.y.repeats = {s0, One};
-  *load1.y.strides = {One, Zero};
-
-  ge::ascir_op::Concat concat("concat");
-  concat.x = {load.y, load1.y};
-  concat.attr.sched.axis = {z0.id, z1.id};
-  concat.y.dtype = ge::DT_FLOAT16;
-  *concat.y.axis = {z0.id, z1.id};
-  *concat.y.repeats = {s0, s1};
-  *concat.y.strides = {s1, One};
+  ge::ascir_op::Broadcast brc("brc");
+  brc.x = scalar.y;
+  brc.attr.sched.axis = {z0.id, z1.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.axis = {z0.id, z1.id};
+  *brc.y.repeats = {s0, One};
+  *brc.y.strides = {One, Zero};
 
   ge::ascir_op::Store store("store");
-  store.x = concat.y;
+  store.x = brc.y;
   store.attr.sched.axis = {z0.id, z1.id};
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = {z0.id, z1.id};
   *store.y.repeats = {s0, s1};
   *store.y.strides = {s1, One};
 
-  ge::ascir_op::Workspace ws("ws");
-  ws.x = store.y;
-  ws.attr.sched.axis = {z0.id, z1.id};
-  ws.attr.api.type = ge::ApiType::kAPITypeBuffer;
-  ws.y.dtype = ge::DT_FLOAT16;
-
-  ge::ascir_op::Load load3("load3");
-  load3.x = ws.y;
-  load3.attr.sched.axis = {z0.id, z1.id};
-  load3.y.dtype = ge::DT_FLOAT16;
-  *load3.y.axis = {z0.id, z1.id};
-  *load3.y.repeats = {s0, s1};
-  *load3.y.strides = {s1, One};
-
-  ge::ascir_op::Store store1("store1");
-  store1.x = load3.y;
-  store1.attr.sched.axis = {z0.id, z1.id};
-  store1.y.dtype = ge::DT_FLOAT16;
-  *store1.y.axis = {z0.id, z1.id};
-  *store1.y.repeats = {s0, s1};
-  *store1.y.strides = {s1, One};
-
   ge::ascir_op::Output y("y");
-  y.x = store1.y;
+  y.x = store.y;
   y.attr.sched.axis = {z0.id, z1.id};
   y.attr.api.type = ge::ApiType::kAPITypeBuffer;
   y.y.dtype = ge::DT_FLOAT16;
   y.ir_attr.SetIndex(0);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  Status res = optimizer.Optimize(graph, schedule_results);
+  Status res = optimizer.GraphPass(graph);
   EXPECT_EQ(res, ge::SUCCESS);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
-  auto store_node = impl_graph.FindNode("store");
-  EXPECT_EQ(nullptr, store_node);
-  auto ws_node = impl_graph.FindNode("ws");
-  EXPECT_EQ(nullptr, ws_node);
-  auto load_node = impl_graph.FindNode("load3");
-  EXPECT_EQ(nullptr, load_node);
+  auto scalar_node = graph.FindNode("scalar");
+  ASSERT_NE(nullptr, scalar_node);
+  std::vector<ge::Expression> golden_repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne};
+  EXPECT_EQ(scalar_node->outputs[0].attr.repeats, golden_repeats);
+  EXPECT_EQ(scalar_node->outputs[0].attr.strides, golden_repeats);
 }
 
 TEST_F(TestOptimizer, OptimizeWithFusedGraph) {

@@ -394,38 +394,28 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::A
                  "The map is empty after deserialization, which means the fused graph is valid.");
   // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并，concat_dim这根轴要跳过size校验
   new_loop_axes = asc_backend_to_asc_graph.begin()->second.GetAllAxis();
-  int64_t skip_axis_id = std::numeric_limits<int64_t>::max();
+  bool skip_check_size = false;
   for (const auto &iter : asc_backend_to_asc_graph) {
     for (const auto node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
         continue;
       }
+      skip_check_size = true;
       new_loop_axes = iter.second.GetAllAxis();
-      const size_t axis_size = new_loop_axes.size();
-      const std::vector<ge::Expression> &input_repeats = node->inputs[0].attr.repeats;
-      const std::vector<ge::Expression> &output_repeats = node->outputs[0].attr.repeats;
-      GE_ASSERT_TRUE(input_repeats.size() == axis_size);
-      GE_ASSERT_TRUE(output_repeats.size() == axis_size);
-      for (uint32_t i = 0U; i < axis_size; ++i) {
-        if (input_repeats[i] != output_repeats[i]) {
-          skip_axis_id = new_loop_axes[i]->id;
-          break;
-        }
-      }
       break;
     }
   }
 
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
-    GE_ASSERT_SUCCESS(CheckSizeAndMergeLoop(new_loop_axes, iter.second.GetAllAxis(), skip_axis_id));
+    GE_ASSERT_SUCCESS(CheckSizeAndMergeLoop(new_loop_axes, iter.second.GetAllAxis(), skip_check_size));
   }
 
   return ge::SUCCESS;
 }
 
 Status FusedGraphUnfolder::CheckSizeAndMergeLoop(std::vector<ge::AxisPtr> &target_loop,
-                                                 const std::vector<ge::AxisPtr> &src_loop, int64_t skip_check_axis_id) {
+                                                 const std::vector<ge::AxisPtr> &src_loop, bool skip_check_size) {
   auto iter1 = target_loop.begin();
   auto iter2 = src_loop.begin();
   while ((iter1 != target_loop.end()) && (iter2 != src_loop.end())) {
@@ -436,7 +426,7 @@ Status FusedGraphUnfolder::CheckSizeAndMergeLoop(std::vector<ge::AxisPtr> &targe
       ++iter1;
       ++iter2;
     } else {
-      if ((*iter1)->id != skip_check_axis_id) {
+      if (!skip_check_size) {
         GE_ASSERT_TRUE((*iter1)->size == (*iter2)->size,
                        "The axes with the same id [%ld] have unequal sizes [%s, %s] and cannot be merged.",
                        (*iter1)->id, (*iter1)->size.Str().get(), (*iter2)->size.Str().get());

@@ -34,35 +34,6 @@ using namespace ge::ops;
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
 
-Status RemoveWorkspace(ascir::ImplGraph &owner_graph) {
-  for (auto node : owner_graph.GetAllNodes()) {
-    if (node->GetType() != ge::ascir_op::Workspace::Type ||
-        !(node->GetInDataNodes().size() == 1 && node->GetOutDataNodes().size() == 1)) {
-      continue;
-    }
-
-    auto store_node = node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode();
-    auto load_node = node->GetOutDataAnchor(0)->GetPeerInDataAnchorsPtr().at(0)->GetOwnerNode();
-    if (store_node->GetType() != ge::ascir_op::Store::Type || load_node->GetType() != ge::ascir_op::Load::Type) {
-      continue;
-    }
-    auto store_in_anchor = store_node->GetInDataAnchor(0);
-    GE_ASSERT_NOTNULL(store_in_anchor);
-    auto src_anchor = store_in_anchor->GetPeerOutAnchor();
-    ge::GraphUtils::RemoveEdge(src_anchor, store_in_anchor);
-    for (auto &dst_anchor : load_node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
-      ge::GraphUtils::RemoveEdge(load_node->GetOutDataAnchor(0), dst_anchor);
-      ge::GraphUtils::AddEdge(src_anchor, dst_anchor);
-    }
-
-    auto owner_compute_graph = node->GetOwnerComputeGraph();
-    owner_compute_graph->RemoveNode(store_node);
-    owner_compute_graph->RemoveNode(load_node);
-    owner_compute_graph->RemoveNode(node);
-  }
-  return ge::SUCCESS;
-}
-
 Status StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
   for (auto node : owner_graph.GetAllNodes()) {
     if (!IsOps<Store>(node)) {
@@ -146,6 +117,28 @@ Status ScalarTo1DTensor(ascir::ImplGraph &owner_graph) {
           output_attr->attr.strides = {ge::ops::One};
         }
       }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status SetAxisInfoForScalar(ascir::ImplGraph &owner_graph) {
+  auto all_axis = owner_graph.GetAllAxis();
+  std::vector<int64_t> axis_ids;
+  axis_ids.reserve(all_axis.size());
+  for (auto &axis : all_axis) {
+    axis_ids.emplace_back(axis->id);
+  }
+  std::vector<ge::Expression> repeat_stride(all_axis.size(), ge::sym::kSymbolOne);
+  for (auto node : owner_graph.GetAllNodes()) {
+    if (!IsOps<Scalar>(node)) {
+      continue;
+    }
+    node->attr.sched.axis = axis_ids;
+    for (auto output_attr : node->outputs()) {
+      output_attr->attr.axis = axis_ids;
+      output_attr->attr.repeats = repeat_stride;
+      output_attr->attr.strides = repeat_stride;
     }
   }
   return ge::SUCCESS;
@@ -484,7 +477,7 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::
 }
 
 Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
-  return RunPass(impl_graph, RemoveWorkspace, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor,
+  return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar,
                  BroadcastCancellation);
 }
 
