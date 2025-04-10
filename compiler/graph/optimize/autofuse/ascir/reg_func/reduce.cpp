@@ -21,6 +21,7 @@ namespace ascir {
 constexpr int32_t kTwo = 2;
 constexpr int32_t kFloatAlignSize = 8;
 constexpr int32_t kPerformanceOptimization = 256;
+constexpr int32_t kBlockSize = 32;
 
 static ge::AscGraphAttr *GetOrCreateGraphAttrsGroup(const ge::ComputeGraphPtr &graph) {
   GE_CHECK_NOTNULL_EXEC(graph, return nullptr;);
@@ -84,6 +85,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
       a1Size = sym::Add(a1Size, ge::Symbol(kPerformanceOptimization));
     }
     a1Size = sym::Mul(a1Size, ge::Symbol(kTwo));
+    if (isAr) {
+      a1Size = sym::Add(a1Size, ge::Symbol(kBlockSize));
+    }
     ge::TmpBufDesc desc2 = {a1Size, -1};
     tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
 

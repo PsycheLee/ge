@@ -2082,7 +2082,7 @@ Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const st
     }
   }
 
-  ss << "uint32_t reduce_shape[] = {" << "first" << ", " << "last" << "};" << std::endl;
+  ss << "uint32_t reduce_shape[] = {" << "first_actual" << ", " << "last" << "};" << std::endl;
   api_name = api_name == "Mean" ? "Sum" : api_name;
   ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_patten << ", " << "false" << ">"
     << "(" << y << "[0], " << x << "["
