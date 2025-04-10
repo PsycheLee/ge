@@ -61,6 +61,11 @@ struct StrdedSliceIndexInputs {
 graphStatus GetValueFromInputConstData(gert::InferSymbolComputeContext *context, const size_t index,
                                        std::vector<int64_t> &dims) {
   auto symbols = context->GetInputSymbolTensor(index)->GetSymbolicValue();
+  if (symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].", index,
+           context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
   for (size_t i = 0UL; i < symbols->size(); i++) {
     int64_t dim = 0L;
     GE_ASSERT_TRUE((*symbols)[i].GetConstValue(dim));
@@ -403,6 +408,7 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
 }  // namespace
 
 static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
+  GE_ASSERT_NOTNULL(context);
   GELOGD("StridedSlice Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   StrdedSliceIndexInputs index_input;
   Status ret = PARAM_INVALID;

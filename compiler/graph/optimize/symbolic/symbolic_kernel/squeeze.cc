@@ -54,10 +54,11 @@ static graphStatus CalSqueezeOutShape(const gert::SymbolShape &input_shape, cons
 }
 
 static graphStatus SqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Squeeze Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
-  GE_ASSERT(context->GetComputeNodeInputNum() == kSqueezeInputNum);
-  GE_ASSERT(context->GetComputeNodeOutputNum() == kSqueezeOutputNum);
+  GELOGD("Squeeze Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
+  GE_ASSERT(context->GetComputeNodeInputNum() == kSqueezeInputNum, "InputNum=%zu", context->GetComputeNodeInputNum());
+  GE_ASSERT(context->GetComputeNodeOutputNum() == kSqueezeOutputNum, "OutputNum=%zu",
+            context->GetComputeNodeOutputNum());
 
   std::vector<int64_t> axis;
   auto attrs = context->GetAttrs();

@@ -23,8 +23,8 @@ constexpr size_t kMaxSupportDim = 25UL;
 }  // namespace
 
 static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Fill Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Fill Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
 
   // 获取dim的值
   const auto dim_input_shape = context->GetInputSymbolShape(kDimsInputIndex);

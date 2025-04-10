@@ -18,10 +18,12 @@
 namespace ge {
 constexpr size_t kShapeInputOutputSize = 1U;
 static graphStatus ShapeSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Shape Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_CHECK_NOTNULL(context);
-  GE_ASSERT(context->GetComputeNodeInputNum() == kShapeInputOutputSize);
-  GE_ASSERT(context->GetComputeNodeOutputNum() == kShapeInputOutputSize);
+  GELOGD("Shape Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
+  GE_ASSERT(context->GetComputeNodeInputNum() == kShapeInputOutputSize, "InputNum=%zu",
+            context->GetComputeNodeInputNum());
+  GE_ASSERT(context->GetComputeNodeOutputNum() == kShapeInputOutputSize, "OutputNum=%zu",
+            context->GetComputeNodeOutputNum());
 
   const auto dims = context->GetInputSymbolTensor(0U)->GetOriginSymbolShape();
   auto symbolic_tensor = context->GetOutputSymbolTensor(0U);
