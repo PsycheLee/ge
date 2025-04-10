@@ -10,6 +10,7 @@
 #ifndef OPTIMIZE_OPTIMIZE_H_
 #define OPTIMIZE_OPTIMIZE_H_
 
+#include <optional>
 #include "ascir.h"
 #include "schedule_result.h"
 #include "ascgen_log.h"
