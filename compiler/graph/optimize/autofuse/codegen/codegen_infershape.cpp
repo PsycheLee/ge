@@ -64,7 +64,12 @@ std::string InfershapeGen::GenInferShapeFunc(const std::vector<std::vector<std::
 
   std::string common_get_input_str;
   for (const auto &it : shape_info) {
-    common_get_input_str += (blank_space + "auto " + it.first + " = context->" + it.second + ";\n");
+    // todo:兼容上库，修改获取符号的方式,后续采用lambda表达式方式获取符号
+    if (!it.second.empty() && it.second[0] == '[') {
+      common_get_input_str += (blank_space + "auto " + it.first + " = " + it.second + ";\n");
+    } else {
+      common_get_input_str += (blank_space + "auto " + it.first + " = context->" + it.second + ";\n");
+    }
   }
 
   printer.DefineFuncBegin("extern \"C\" ge::graphStatus", "InferShape", "gert::InferShapeSymbolEvalContext *context");

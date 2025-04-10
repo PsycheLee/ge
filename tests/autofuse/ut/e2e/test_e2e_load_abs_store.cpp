@@ -259,3 +259,143 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling)
       "#endif\n"
   });
 }
+
+TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
+{
+  ge::AscGraph test_graph("test_graph");
+  LoadAbsStore_BeforeAutofuse(test_graph);
+  LoadAbsStore_AfterInferOutput(test_graph);
+
+  std::vector<ge::AscGraph> test_impl_graphs = {ge::AscGraph("test_impl_graph")};
+  test_impl_graphs[0].CopyFrom(test_graph);
+  LoadAbsStore_AfterGetApiInfo(test_impl_graphs[0]);
+  LoadAbsStore_AfterScheduler(test_impl_graphs[0]);
+  LoadAbsStore_AfterQueBufAlloc(test_impl_graphs[0]);
+
+  std::string s0_source = R"([&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(0);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }())";
+  std::string s1_source = R"([&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(1);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }())";
+  std::string s2_source = R"([&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(2);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }())";
+
+  std::map<std::string, std::string> shape_info = {{"s0", s0_source},
+                                                   {"s1", s1_source},
+                                                   {"s2", s2_source}};
+  std::vector<ScheduleResult> schedule_results;
+  auto tiling_code = codegen.GenerateTiling(test_graph, schedule_results, shape_info);
+  std::string expect_code = R"(#include <stdexcept>
+#include "test_graph_tiling_data.h"
+#ifndef __CCE_KT_TEST__
+#include "register/op_def_registry.h"
+#include "exe_graph/runtime/infer_shape_context.h"
+#include "exe_graph/runtime/kernel_context.h"
+#include "platform/platform/platform_infos_def.h"
+#include "platform_ascendc.h"
+#endif
+
+namespace optiling {
+extern "C" bool GetTiling(test_graphTilingData& tiling_data, int32_t tilingCaseId=-1) {
+  return true;
+}
+}
+
+#ifndef __CCE_KT_TEST__
+extern "C" size_t GetTilingDataSize()
+{
+  return sizeof(test_graphTilingData);
+}
+
+extern "C" ge::graphStatus test_graphTilingFunc(uint32_t s0, uint32_t s1, uint32_t s2, test_graphTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size)
+{
+  tiling->set_s0(s0);
+  tiling->set_s1(s1);
+  tiling->set_s2(s2);
+  tiling->set_block_dim(aiv_num);
+  tiling->set_ub_size(ub_size);
+  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}
+  *blockDim = tiling->get_block_dim();
+  *workspaceSize = 32 * 1024;
+
+  return ge::GRAPH_SUCCESS;
+}
+
+
+namespace gert {
+  class TilingSymbolEvalContext : public TilingContext {
+    public:
+      int64_t GetDimValueFromGraphInputData(const int64_t index, const int64_t dim_index) {
+        auto *shape = GetInputPointer<Shape>(index);
+        if (shape == nullptr) {
+          return Shape::kInvalidDimValue;
+        }
+        return shape->GetDim(dim_index);
+      }
+      const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
+        auto *tensor = GetInputPointer<gert::Tensor>(data_index);
+        if (tensor == nullptr) {
+          return nullptr;
+        }
+        return tensor;
+      }
+  };
+}
+extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
+{
+  auto extend_context = reinterpret_cast<const gert::KernelContext  *>(context);
+  auto input_size = extend_context->GetInputNum();
+  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);
+  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
+  auto aiv_num = ascendc_platform.GetCoreNumAiv();
+  uint64_t ub_size = (184 * 1024);
+  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  auto s0 = [&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(0);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  auto s1 = [&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(1);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  auto s2 = [&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(2);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  auto tiling_data =  context->GetTilingData<test_graphTilingData>();
+  uint32_t workspace_size;
+  uint64_t block_dim;
+  auto ret = test_graphTilingFunc(s0, s1, s2, tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);
+  context->SetBlockDim(block_dim);
+  *context->GetWorkspaceSizes(1) = workspace_size;
+  return ret;
+}
+
+
+#endif
+)";
+  EXPECT_EQ(tiling_code, expect_code);
+}

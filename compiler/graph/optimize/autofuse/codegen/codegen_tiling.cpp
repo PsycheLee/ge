@@ -186,7 +186,12 @@ namespace gert {
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim 定义赋值和传参匹配
-        shape_dim_def << "  auto " << it->first << " = context->" << it->second << ";" << std::endl;
+        // 兼容上库，后续通过lambda表达式获取符号
+        if (!it->second.empty() && it->second[0] == '[') {
+          shape_dim_def << "  auto " << it->first << " = " << it->second << ";" << std::endl;
+        } else {
+          shape_dim_def << "  auto " << it->first << " = context->" << it->second << ";" << std::endl;
+        }
         shape_dim_param << it->first << ", ";
       }
     }
