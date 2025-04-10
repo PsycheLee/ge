@@ -1598,7 +1598,14 @@ Status TilingForOneNode(const ge::NodePtr &node) {
     FE_LOGE("Do tiling failed for node:%s, No core type.", node->GetName().c_str());
     return FAILED;
   }
-  platform_infos.SetCoreNumByCoreType(*core_type);
+  bool mix_is_aiv = false;
+  std::string final_core_type = *core_type;
+  (void)ge::AttrUtils::GetBool(op_desc, kMixIsAiv, mix_is_aiv);
+  if (final_core_type == kCoreTypeMixEnhance && mix_is_aiv) {
+    final_core_type = kCoreTypeMixAIV;
+    FE_LOGI("Op[%s,%s]process aicore mix_aiv node", node->GetNamePtr(), node->GetTypePtr());
+  }
+  platform_infos.SetCoreNumByCoreType(final_core_type);
   if (GetRunInfoFromGe(node, platform_infos, tiling_info) != SUCCESS) {
     return FAILED;
   }

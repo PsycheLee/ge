@@ -76,8 +76,6 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInit) {
 }
 
 TEST_F(UtestGEDBGTest, GeDbgDumpInitWithFailAccess) {
-  int testNum = 1;
-  void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(RtStubMock::GetInstance(), access(_,_)).Times(1).WillOnce(Return(1));
@@ -89,8 +87,6 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInitWithFailAccess) {
 }
 
 TEST_F(UtestGEDBGTest, GeDbgDumpInitWithGetModelNameFail) {
-  int testNum = 1;
-  void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(2).WillOnce(mmMalloc_Normal_Invoke).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
@@ -102,8 +98,6 @@ TEST_F(UtestGEDBGTest, GeDbgDumpInitWithGetModelNameFail) {
 }
 
 TEST_F(UtestGEDBGTest, GeDbgDumpInitWithGetModelLayerFail) {
-  int testNum = 1;
-  void *ptr = &testNum;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
   const char *filePath = "../tests/test_c/ut/testcase/data/acl.json";
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(3).WillOnce(mmMalloc_Normal_Invoke).WillOnce(mmMalloc_Normal_Invoke).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
@@ -416,9 +410,6 @@ TEST_F(UtestGEDBGTest, GeParseDbgCaseWithDumpProcessMallocFail) {
   ASSERT_NE(ret, SUCCESS); // covers malloc fail in ProModelName
 
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).WillRepeatedly(Invoke(mmMalloc_Normal_Invoke));
-  uint32_t modelId = 1U;
-  uint64_t stepId = 1;
-  uint64_t *stepIdAddr = &stepId;
   EXPECT_CALL(MmpaStubMock::GetInstance(), mmMalloc(_)).Times(1).WillOnce(Invoke(mmMalloc_Abnormal_Invoke));
   ret = SendLoadInfoToAicpu((ModelDbgHandle *)handle); // covers rtMalloc fail in InitLoadDumpInfo
   ASSERT_NE(ret, SUCCESS);
@@ -744,7 +735,7 @@ TEST_F(UtestGEDBGTest, GeDumpPostProcessCaseWithFormatErr) {
   const char *filePath4 = "../tests/test_c/ut/testcase/data/aclCase4.json";
   Status ret = DbgDumpInit(filePath4);
   ASSERT_EQ(ret, SUCCESS);
-  uint32_t modelId;
+  uint32_t modelId = 0U;
   uint64_t stepId = 1;
   uint64_t *stepIdAddr = &stepId;
   void *dbgHandle = nullptr;

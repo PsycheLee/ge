@@ -33,6 +33,8 @@ int32_t MsprofRegisterCallback(uint32_t moduleId, ProfCommandHandle handle) {
 }
 
 uint64_t MsprofGetHashId(const char *hashInfo, size_t length) {
+  (void)hashInfo;
+  (void)length;
   return 0;
 }
 

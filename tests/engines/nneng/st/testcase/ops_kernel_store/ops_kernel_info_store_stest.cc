@@ -1577,6 +1577,51 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_04)
   EXPECT_EQ(ret, fe::SUCCESS);
 }
 
+TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_ub_fusion)
+{
+  shared_ptr<ge::OpDesc> op_desc_ptr_t = make_shared<ge::OpDesc>("test", "DynamicCompileStatic");
+  uint32_t ub_size = 2048;
+  op_desc_ptr_t->SetExtAttr(ATTR_NAME_UB_FUSION_SPACE_SIZE, ub_size);
+  shared_ptr<ge::GeTensorDesc> input0_desc_ptr = make_shared<ge::GeTensorDesc>();
+  shared_ptr<ge::GeTensorDesc> output0_desc_ptr = make_shared<ge::GeTensorDesc>();
+
+  ge::DataType set_dtype = ge::DT_BOOL;
+  ge::Format set_format = ge::FORMAT_NCHW;
+  std::vector<int64_t> shape_vec{4, 16, 100, 100};
+  ge::GeShape shape_desc = GeShape(shape_vec);
+
+  input0_desc_ptr->SetDataType(set_dtype);
+  input0_desc_ptr->SetFormat(set_format);
+  input0_desc_ptr->SetShape(shape_desc);
+  input0_desc_ptr->SetOriginDataType(set_dtype);
+  input0_desc_ptr->SetOriginFormat(set_format);
+  input0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddInputDesc("x", input0_desc_ptr->Clone());
+
+  output0_desc_ptr->SetDataType(set_dtype);
+  output0_desc_ptr->SetFormat(set_format);
+  output0_desc_ptr->SetShape(shape_desc);
+  output0_desc_ptr->SetOriginDataType(set_dtype);
+  output0_desc_ptr->SetOriginFormat(set_format);
+  output0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddOutputDesc("x", output0_desc_ptr->Clone());
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(AI_CORE_NAME).GetOpKernelInfoByOpType("tbe-custom", "InPlaceOp");
+  SubOpsStorePtr sub_ops_store_ptr = std::make_shared<SubOpsStore>(AI_CORE_NAME);
+
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
+  auto node = graph->AddNode(op_desc_ptr_t);
+  TbeInfoAssembler t;
+  t.Initialize();
+  te::TbeOpInfo info("test",
+                     "test1",
+                     "DynamicCompileStatic",
+                     fe::AI_CORE_NAME);
+  (void)ge::AttrUtils::SetStr(op_desc_ptr_t, kRelationReusedParam, "");
+  Status ret = t.AssembleTbeInfo(node.get(), op_kernel_info_ptr, info, fe::AI_CORE_NAME);
+
+  EXPECT_EQ(ret, fe::SUCCESS);
+}
+
 TEST_F(STEST_OP_KERNEL_INFO_STORE, precompile_05)
 {
   std::string soc_version = PlatformUtils::Instance().GetSocVersion();
@@ -2766,6 +2811,8 @@ TEST_F(STEST_OP_KERNEL_INFO_STORE, compile_mix_tiling){
   tiling_with_ratio.SetAttr("mix_tiling_c_ratio", ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(c_ratio_vec));
   tiling_with_ratio.SetAttr("mix_tiling_v_ratio", ge::GeAttrValue::CreateFrom<std::vector<int64_t>>(v_ratio_vec));
   ge::AttrUtils::SetNamedAttrs(op_desc_ptr, "mix_tiling_with_ratio_attr", tiling_with_ratio);
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kMixIsAiv, true);
+  (void)ge::AttrUtils::SetStr(op_desc_ptr, fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "MIX");
   graph = std::make_shared<ge::ComputeGraph>("test");
   test_node = graph->AddNode(op_desc_ptr);
   ret = fe_ops_kernel_info_store_ptr->CompileOpTiling(test_node);
