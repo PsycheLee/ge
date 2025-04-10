@@ -633,25 +633,25 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   std::string load0_repeats = RepeatsToStr(impl_graph, "b0_load");
   std::string load0_strides = StridesToStr(impl_graph, "b0_load");
   std::string load0_axes = AxisToStr(impl_graph, "b0_load");
-  EXPECT_EQ(load0_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, s3, ");
-  EXPECT_EQ(load0_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, 1, ");
-  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1, ");
+  EXPECT_EQ(load0_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, (s3 / (z1t_size)), z1t_size, ");
+  EXPECT_EQ(load0_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, z1t_size, 1, ");
+  EXPECT_EQ(load0_axes, "z0TB, z0Tb, z0t, z1T, z1t, ");
 
   // reduce
   std::string max0_repeats = RepeatsToStr(impl_graph, "b0_max");
   std::string max0_strides = StridesToStr(impl_graph, "b0_max");
   std::string max0_axes = AxisToStr(impl_graph, "b0_max");
-  EXPECT_EQ(max0_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 1, ");
-  EXPECT_EQ(max0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 0, ");
-  EXPECT_EQ(max0_axes, "z0TB, z0Tb, z0t, z1, ");
+  EXPECT_EQ(max0_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, 1, 1, ");
+  EXPECT_EQ(max0_strides, "(z0Tb_size * z0t_size), z0t_size, 1, 0, 0, ");
+  EXPECT_EQ(max0_axes, "z0TB, z0Tb, z0t, z1T, z1t, ");
 
   // broadcast
   std::string broadcast1_repeats = RepeatsToStr(impl_graph, "b1_broadcast");
   std::string broadcast1_strides = StridesToStr(impl_graph, "b1_broadcast");
   std::string broadcast1_axes = AxisToStr(impl_graph, "b1_broadcast");
-  EXPECT_EQ(broadcast1_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, s3, ");
-  EXPECT_EQ(broadcast1_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, 1, ");
-  EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
+  EXPECT_EQ(broadcast1_repeats, "(s0 * s1 * s2 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, (s3 / (z1t_size)), z1t_size, ");
+  EXPECT_EQ(broadcast1_strides, "(s3 * z0Tb_size * z0t_size), (s3 * z0t_size), s3, z1t_size, 1, ");
+  EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1T, z1t, ");
 
   // used 2vecin
   EXPECT_EQ(load0->outputs[0].attr.que.id, 0);
@@ -849,7 +849,7 @@ TEST_F(OptimizerSt, ReduceCanMergeMock) {
   ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res1));
 
   AxisGroup res2;
-  ASSERT_TRUE(CanMergeAxisGroup(rhs, lhs, res2));
+  ASSERT_FALSE(CanMergeAxisGroup(rhs, lhs, res2));
 
   AxisGroup lhs1;
   lhs1.y_group = {2, 1};
@@ -860,7 +860,7 @@ TEST_F(OptimizerSt, ReduceCanMergeMock) {
   rhs1.r_group = {3, 0};
   rhs1.axes_order = {0, 1, 2, 3};
   AxisGroup res3;
-  ASSERT_TRUE(CanMergeAxisGroup(lhs1, rhs1, res3));
+  ASSERT_FALSE(CanMergeAxisGroup(lhs1, rhs1, res3));
 }
 
 /**

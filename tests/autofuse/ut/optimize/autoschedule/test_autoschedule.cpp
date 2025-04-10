@@ -1264,7 +1264,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_axesgroup) {
   EXPECT_EQ(axis_group.x_group.size(), 0);
   EXPECT_EQ(axis_group.y_group.size(), 1);
   EXPECT_EQ(axis_group.y_group, y_group);
-  EXPECT_EQ(axis_group.r_group.size(), 0);
+  EXPECT_EQ(axis_group.r_group.size(), 1);
 }
 
 TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_tilingcase) {
@@ -1286,7 +1286,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion_tilingcase) {
   ASSERT_EQ(tiling_cases.size(), 1);
   EXPECT_EQ(tiling_cases[0].ub_tiling_id_x, -1);
   EXPECT_EQ(tiling_cases[0].ub_tiling_id_y, axes[0]);
-  EXPECT_EQ(tiling_cases[0].ub_tiling_id_r, -1);
+  EXPECT_EQ(tiling_cases[0].ub_tiling_id_r, axes[1]);
   EXPECT_EQ(tiling_cases[0].block_tiling_id, 0);
   EXPECT_EQ(tiling_cases[0].reduce_is_block, false);
 }

@@ -61,12 +61,12 @@ bool CanMergeAxisGroup(const AxisGroup &lhs, const AxisGroup &rhs, AxisGroup &me
 
 static bool CheckYAndYR(const std::vector<ascir::AxisId> &cur_y_group, const std::vector<ascir::AxisId> &new_y_group,
                         const std::vector<ascir::AxisId> &new_r_group, const std::vector<size_t> &new_axes_order,
-                        const bool is_disorder_mode) {
+                        const bool is_canfuse_call) {
   if (cur_y_group.size() != (new_y_group.size() + new_r_group.size())) {
     return false;
   }
 
-  if (is_disorder_mode) {
+  if (is_canfuse_call) {
     std::set<int64_t> l_g(cur_y_group.begin(), cur_y_group.end());
     std::set<int64_t> r_g(new_y_group.begin(), new_y_group.end());
     r_g.insert(new_r_group.begin(), new_r_group.end());
@@ -87,11 +87,11 @@ static bool CheckYAndYR(const std::vector<ascir::AxisId> &cur_y_group, const std
   return true;
 }
 
-static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
+static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
   if (lhs_group.y_group.size() != rhs_group.y_group.size()) {
     return false;
   }
-  if (is_disorder_mode) {
+  if (is_canfuse_call) {
     std::set<int64_t> lhs(lhs_group.y_group.begin(), lhs_group.y_group.end());
     std::set<int64_t> rhs(rhs_group.y_group.begin(), rhs_group.y_group.end());
     return lhs == rhs;
@@ -105,21 +105,27 @@ static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
   return true;
 }
 
-static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
-  if (!CheckYAndYR(lhs_group.y_group, rhs_group.y_group, rhs_group.r_group, rhs_group.axes_order, is_disorder_mode)) {
+static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  if (!CheckYAndYR(lhs_group.y_group, rhs_group.y_group, rhs_group.r_group, rhs_group.axes_order, is_canfuse_call)) {
     return false;
   }
   lhs_group = rhs_group;
   return true;
 }
 
-static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
-  return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order, is_disorder_mode);
+static bool MergeYRAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  if (is_canfuse_call) {
+    return false;
+  }
+  return CheckYAndYR(rhs_group.y_group, lhs_group.y_group, lhs_group.r_group, lhs_group.axes_order, is_canfuse_call);
 }
 
-static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_disorder_mode) {
+static bool MergeYRAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  if (is_canfuse_call) {
+    return false;
+  }
   // y0 == y1, r0 == r1，可以做融合
-  if (is_disorder_mode) {
+  if (is_canfuse_call) {
     std::set<int64_t> l_y(lhs_group.y_group.begin(), lhs_group.y_group.end());
     std::set<int64_t> r_y(rhs_group.y_group.begin(), rhs_group.y_group.end());
     std::set<int64_t> l_r(lhs_group.r_group.begin(), lhs_group.r_group.end());
@@ -208,15 +214,11 @@ static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
 // 14. (x0, y0, r0) merge (1, y1, r1) ==> (x0, y0, r0)
 // 15. (x0, y0, r0) merge (x1, y1, 1) ==> (x0, y0, r0)
 // 16. (x0, y0, r0) merge (x1, y1, r1) ==> (x0, y0, r0)
-bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_disorder_mode) {
+bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call) {
   // 先单独处理Ngroup 再做其他group的合并, 否则当前多套轴下无法做merge
   MergeNGroup(target, src);
   if (IsXYREmptyGroup(target)) {
     target = src;
-    return true;
-  }
-
-  if (target == src) {
     return true;
   }
 
@@ -232,21 +234,21 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
   if (iter == type_to_merge_func.end()) {
     return false;
   }
-  return iter->second(target, src, is_disorder_mode);
+  return iter->second(target, src, is_canfuse_call);
 }
 
 Status TilingGroup::GenTilingGroup(const ascir::ImplGraph &impl_graph, AxisGroup &tiling_group) {
   std::vector<std::pair<std::string, AxisGroup>> node_name_to_tiling_group;
   std::set<ge::AxisId> n_groupset;
-  bool is_reduce_ar_fullLoad = ScheduleUtils::IsReduceArFullLoad(impl_graph);
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
+    if (ScheduleUtils::IsBuffer(node) || ScheduleUtils::IsStore(node)) {
       continue;
     }
     AxisGroup single_node_axes_group;
-    GE_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group, is_reduce_ar_fullLoad));
+    GE_CHK_STATUS_RET(GenAxisGroupForSingleNode(*node, single_node_axes_group, false));
     n_groupset.insert(single_node_axes_group.n_group.begin(), single_node_axes_group.n_group.end());
     node_name_to_tiling_group.emplace_back(node->GetName(), single_node_axes_group);
+    GELOGD("GenTilingGroup node: %s, group: %s.", node->GetName().c_str(), single_node_axes_group.ToString().c_str());
   }
   tiling_group.n_group.assign(n_groupset.begin(), n_groupset.end());
 

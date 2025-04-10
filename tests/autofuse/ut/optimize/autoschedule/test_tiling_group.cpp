@@ -751,7 +751,7 @@ TEST(TilingGroupUT, canfuse_disorder_yr_y) {
   rhs.y_group = {0, 1, 2, 3};
   rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
-  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, cannot_fuse_disorder_yr_y) {
@@ -776,7 +776,7 @@ TEST(TilingGroupUT, canfuse_disorder_yr_yr) {
   rhs.r_group = {3, 0};
   rhs.axes_order = {0, 1, 2, 3};
   AxisGroup res;
-  ASSERT_TRUE(CanMergeAxisGroup(lhs, rhs, res));
+  ASSERT_FALSE(CanMergeAxisGroup(lhs, rhs, res));
 }
 
 TEST(TilingGroupUT, cannot_fuse_disorder_yr_yr) {
