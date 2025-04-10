@@ -90,7 +90,7 @@ Status IsNeedInsertCastBeforeOther(const AscGraph &asc_graph, const NodePtr &oth
                                    std::vector<int32_t> &input_idxs) {
   // 获取前驱节点
   std::vector<NodePtr> peer_out_nodes;
-  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(other_node, peer_out_nodes, 0));
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNodes(other_node, peer_out_nodes));
   GeTensorDescPtr peer_output_tensor_desc;
   for (auto idx = 0U ; idx < peer_out_nodes.size(); idx++) {
     auto peer_out_node = peer_out_nodes[idx];

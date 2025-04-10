@@ -34,6 +34,21 @@ struct CandidateNodes {
   }
 };
 
+Status GetCseKeyOffset(const NodePtr &node, std::stringstream &ss) {
+  GE_ASSERT_NOTNULL(node->GetOpDesc());
+  const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(attr);
+  auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
+  GE_ASSERT_NOTNULL(load_attr);
+  string load_offset;
+  if (ge::GRAPH_SUCCESS == (load_attr->GetOffset(load_offset))) {
+    ss << "-offset-" << load_offset;
+  } else {
+    GELOGW("CseKey offset from node(%s %s) is null", node->GetName().c_str(), node->GetType().c_str());
+  }
+  return SUCCESS;
+}
+
 Status GetCseKey(const NodePtr &node, std::string &key) {
   std::stringstream ss;
   ss << node->GetType();
@@ -63,6 +78,10 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
     ss << "-" << AutofuseUtils::VectorToStr(output_desc_tensor_attr->strides) << "-";
   }
 
+  if (node->GetType() == kLoadType) {
+    GE_ASSERT_SUCCESS(GetCseKeyOffset(node, ss));
+  }
+
   std::string partial_key = ss.str();
   GELOGD("Generating partial CSE key(%s) for node(%s)", partial_key.c_str(), node->GetName().c_str());
   ss << "control-inputs-";
@@ -75,7 +94,6 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
   }
 
   ss << "attrs-" << AttrUtils::GetAllAttrsStr(node->GetOpDesc());
-  // 预留 ：增加global的offset，待lowering增加offset属性后，再补充
   key = ss.str();
   return SUCCESS;
 }

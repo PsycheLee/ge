@@ -116,7 +116,7 @@ inline Status FromDtypeToOtherDtype(const NodePtr &node, DataType s_dtype, DataT
 }
 
 // 获取所有前驱节点
-inline Status GetPeerOutNodes(const NodePtr &node, std::vector<NodePtr> &peer_out_nodes, const int32_t idx) {
+inline Status GetPeerOutNodes(const NodePtr &node, std::vector<NodePtr> &peer_out_nodes) {
   auto size_t = node->GetAllInDataAnchorsSize();
   for (auto i = 0U; i < size_t; i++) {
     const auto in_anchor = node->GetInDataAnchor(i);
