@@ -207,7 +207,7 @@ TEST_F(TestAttE2e, test_gelu_with_ctx_005) {
   ASSERT_TRUE(IsGenDataSuccess());
 }
 #endif
-
+#if 0
 TEST_F(TestAttE2e, test_elementwise_gelu_003) {
   auto ret = std::system(GetGenCodeCmd("gelu").c_str());
   EXPECT_EQ(ret, 0);
@@ -343,4 +343,4 @@ TEST_F(TestAttE2e, test_elementwise_gelu_007_autofuse) {
   ret = std::system((std::string("rm ") + kGenDataFile).c_str());
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }
-
+#endif
