@@ -2884,8 +2884,7 @@ bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const 
       auto size = ge::GetSizeByDataType(prev_tensor.dtype);
       std::string blk_align;
       (void)KernelUtils::BlkAlign(prev_tensor.dtype, blk_align);
-      relative_offset = t.que_share_offset.name + " + " +
-                        blk_align + "(" + prev_tensor.size.name + ") * " + std::to_string(size);
+      relative_offset = blk_align + "(" + prev_tensor.size.name + ") * " + std::to_string(size);
       ss << t.que_share_offset.Assign(relative_offset);
       ss << std::endl;
     }
