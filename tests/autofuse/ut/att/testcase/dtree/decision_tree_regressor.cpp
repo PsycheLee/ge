@@ -183,7 +183,7 @@ TEST(DecisionTreeRegressorTest, TrainExceptionScenarios) {
 }
 
 TEST(DecisionTreeRegressorTest, test_dtree_double) {
-  auto ret = std::system("cp -r ../test/st/testcase/dtree/*.csv ./ -f");
+  auto ret = std::system(std::string("cp -r ").append(UT_DIR).append("/testcase/dtree/*.csv ./ -f").c_str());
   MatData<double> train_data;
   MatData<double>::ParseCSV("request.csv", train_data);
   MatData<double> train_responses;

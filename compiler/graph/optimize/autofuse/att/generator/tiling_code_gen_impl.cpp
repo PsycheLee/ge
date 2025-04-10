@@ -1573,7 +1573,7 @@ Status TilingCodeGenImpl::GenSetSummary(const std::map<size_t, std::map<size_t, 
   tiling_func_.AddLine("  if (IsEqual(best_pref, -1)) {");
   tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"[PROF]Among all schedule results, %lu is the best choice.\", tiling_data.get_tiling_key());");
+  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"[PROF]Among all schedule results, %u is the best choice.\", tiling_data.get_tiling_key());");
   for (const auto &graph_info : namespace_map) {
     check_cond = "tiling_data.get_tiling_key() == " + std::to_string(graph_info.first);
     if (idx == 0) {

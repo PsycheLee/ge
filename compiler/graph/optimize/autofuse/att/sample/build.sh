@@ -73,7 +73,7 @@ cmake_command() {
 
 set_env() {
   # 优先使用ATT工程生成的so
-  so_directories=$(find "${ATT_PROJECT_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
+  so_directories=$(find "$ATT_PROJECT_PATH/../build/att" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
   metadef_so_directories=$(find "${METADEF_BASE_PATH}" -type f -name '*.so' -exec dirname {} \; | sort | uniq)
   all_directories="$so_directories $metadef_so_directories"
   for dir in $all_directories; do
