@@ -317,6 +317,11 @@ Status GetStridedSliceDIndexInput(gert::InferSymbolShapeContext *context, Strded
 graphStatus GetValueFromInputConstData(gert::InferSymbolShapeContext *context, const size_t index,
                                        std::vector<Expression> &dims) {
   auto symbols = context->GetInputSymbolTensor(index)->GetSymbolicValue();
+  if (symbols == nullptr) {
+    GELOGW("Symbolic infer shape unsupported, reason: get symbolic value failed, node %s[%s].", context->GetNodeName(),
+           context->GetNodeType());
+    return UNSUPPORTED;
+  }
   for (size_t i = 0UL; i < symbols->size(); i++) {
     int64_t dim = 0L;
     // 确定值有效

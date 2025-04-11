@@ -79,8 +79,8 @@ graphStatus PackInputSymbolsValue(const std::vector<std::vector<Expression>> &in
 }  // namespace
 
 static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Pack Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Pack Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
 
   // 获取输入shape
   std::vector<int64_t> input_dims;

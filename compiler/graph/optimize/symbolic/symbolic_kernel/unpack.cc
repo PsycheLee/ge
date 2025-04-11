@@ -56,6 +56,7 @@ graphStatus CalcOutputShapeSymbol(const std::vector<int64_t> &input_dims, const 
 }  // namespace
 
 static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
+  GE_ASSERT_NOTNULL(context);
   GELOGD("Unpack Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   // 获取输入的dims
   std::vector<int64_t> input_dims;

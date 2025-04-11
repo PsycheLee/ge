@@ -50,8 +50,8 @@ graphStatus CalOutShape(const gert::SymbolShape &input_shape, const std::vector<
 }  // namespace
 
 static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Unsqueeze Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Unsqueeze Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT(context->GetComputeNodeInputNum() == kUnsqueezeInputNum);
   GE_ASSERT(context->GetComputeNodeOutputNum() == kUnsqueezeOutputNum);
 

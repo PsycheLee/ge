@@ -148,8 +148,8 @@ Status CalOutValue(const std::vector<std::vector<Expression>> &inputs_values,
 }  // namespace
 
 static graphStatus ConcatV2DSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("ConcatV2D Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_CHECK_NOTNULL(context);
+  GELOGD("ConcatV2D Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
 
   int64_t attr_N = context->GetComputeNodeInputNum();
 
@@ -173,15 +173,16 @@ static graphStatus ConcatV2DSymbolicKernelCompute(gert::InferSymbolComputeContex
   if (ret != SUCCESS) {
     return ret;
   }
+  GE_ASSERT_TRUE(inputs_dims.size() > 0, "inputs_dims size not match, is %zu", inputs_dims.size());
   std::vector<int64_t> first_shape = inputs_dims[0];
   if (first_shape.empty()) {
-    GE_ASSERT_TRUE(concat_dim == 0 || concat_dim == -1);
+    GE_ASSERT_TRUE(concat_dim == 0 || concat_dim == -1, "concat_dim=%lld must equal 0 or -1", concat_dim);
   } else {
     if (concat_dim < 0) {
       concat_dim += first_shape.size();
     }
     GE_ASSERT_TRUE(concat_dim >= 0 && concat_dim < static_cast<int64_t>(first_shape.size()),
-                   "concat_dim=%d must be in [0, %d)", concat_dim, first_shape.size());
+                   "concat_dim=%lld must be in [0, %d)", concat_dim, first_shape.size());
   }
 
   if (first_shape.empty()) {

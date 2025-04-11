@@ -26,11 +26,20 @@ graphStatus GetMultiplesDims(gert::InferSymbolComputeContext *context, std::vect
   std::vector<int64_t> input_dims;
   context->GetConstInputDims(kMultiplesInputIndex, input_dims);
   if (input_dims.size() != 1) {
+    GELOGW("SymbolicKernel compute unsupported, reason: %zu input dims size (%zu) not equal 1, node %s[%s].",
+           kMultiplesInputIndex, input_dims.size(), context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
   auto multiples_symbols = context->GetInputSymbolTensor(kMultiplesInputIndex)->GetSymbolicValue();
+  if (multiples_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].",
+           kMultiplesInputIndex, context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
   if (multiples_symbols->size() > kMaxSupportDim) {
+    GELOGW("SymbolicKernel compute unsupported, reason: multiples_symbols size(%zu) over limit(%zu), node %s[%s].",
+           multiples_symbols->size(), kMaxSupportDim, context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
@@ -93,15 +102,15 @@ Status CalcOutputShapeSymbols(const std::vector<int64_t> &x_dims, const std::vec
 }  // namespace
 
 static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Tile Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Tile Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   // 获取multiples
   std::vector<int64_t> multiples_dims;
   auto ret = GetMultiplesDims(context, multiples_dims);
   GE_ASSERT_TRUE(ret == UNSUPPORTED || ret == SUCCESS);
   if (ret == UNSUPPORTED) {
-    GELOGW("SymbolicKernel compute unsupported, reason: get const input failed, node %s[%s].",
-           context->GetNodeName(), context->GetNodeType());
+    GELOGW("SymbolicKernel compute unsupported, reason: get const input failed, node %s[%s].", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
   // 获取x的SymShape,shape必须是静态shape

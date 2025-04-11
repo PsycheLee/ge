@@ -114,6 +114,22 @@ graphStatus CreateExpression(const ge::DataType dtype, const uint8_t *ptr, size_
   return ge::GRAPH_SUCCESS;
 }
 
+void GetInputNodesInfo(const ge::NodePtr &node, const GeTensorDescPtr &desc_ptr, std::string &name, int32_t &idx) {
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    const auto in_data_anchor_idx = in_anchor->GetIdx();
+    const auto input_desc = node->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(in_data_anchor_idx));
+    GE_IF_BOOL_EXEC(input_desc == nullptr, continue);
+    GE_IF_BOOL_EXEC(input_desc != desc_ptr, continue);
+    const auto peer_out_data_anchor = in_anchor->GetPeerOutAnchor();
+    GE_IF_BOOL_EXEC(peer_out_data_anchor == nullptr, continue);
+    const auto peer_out_data_node = peer_out_data_anchor->GetOwnerNode();
+    GE_IF_BOOL_EXEC(peer_out_data_node == nullptr, continue);
+    idx = peer_out_data_anchor->GetIdx();
+    name = peer_out_data_node->GetName();
+    break;
+  }
+}
+
 OpDescPtr CreateTensorShape(const GeTensorDesc &data_tensor) {
   GeTensorPtr tensor = MakeShared<GeTensor>();
   GE_ASSERT_NOTNULL(tensor, "New GeTensor failed");
@@ -661,10 +677,13 @@ bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) c
   }
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  for (const auto& input_desc: op_desc->GetAllInputsDescPtr()) {
+  for (const auto &input_desc : op_desc->GetAllInputsDescPtr()) {
     if (input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
-      GELOGD("No symbolic desc attr for input of node %s(%s).", op_desc->GetType().c_str(),
-             op_desc->GetName().c_str());
+      std::string name;
+      int32_t idx = -1;
+      GetInputNodesInfo(node, input_desc, name, idx);
+      GELOGI("No symbolic desc attr for input of node %s(%s). input node: %s, idx %d", op_desc->GetType().c_str(),
+             op_desc->GetName().c_str(), name.c_str(), idx);
       return true;
     }
   }
