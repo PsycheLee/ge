@@ -19,6 +19,7 @@
 #include "graph_builder/bg_memory.h"
 #include "graph_builder/bg_checker.h"
 #include "graph/debug/ge_op_types.h"
+#include "graph/utils/graph_utils_ex.h"
 #include "external/ge/ge_error_codes.h"
 #include "mmpa/mmpa_api.h" // 临时引用，待删除
 
@@ -45,33 +46,45 @@ std::vector<bg::ValueHolderPtr> NodeConverterUtils::CreateOutputShapes(
     const std::vector<ge::ConstGeTensorDescPtr> &output_tensor_descs) {
   std::vector<bg::ValueHolderPtr> outputs;
   for (const auto &output_desc : output_tensor_descs) {
-    StorageShape shape;
-    auto output_shape = (output_desc == nullptr)
-                          ? bg::ValueHolder::CreateConst(&shape, sizeof(shape))
-                          : NodeConverterUtils::CreateOutputShape(output_desc);
+    Tensor shape_tensor;
+    auto output_shape = NodeConverterUtils::CreateOutputShape(output_desc);;
     outputs.emplace_back(output_shape);
   }
   return outputs;
 }
 
+bg::ValueHolderPtr CreateShapeTensor(StorageShape &shape, const ge::ConstGeTensorDescPtr &output_desc) {
+  StorageFormat storage_format;
+  storage_format.SetOriginFormat(output_desc->GetOriginFormat());
+  storage_format.SetStorageFormat(output_desc->GetFormat());
+  Tensor shape_tensor(shape, storage_format, output_desc->GetDataType());
+  return bg::ValueHolder::CreateConst(&shape_tensor, sizeof(shape_tensor));
+}
+
 bg::ValueHolderPtr NodeConverterUtils::CreateOutputShape(const ge::ConstGeTensorDescPtr &tensor_desc) {
-  GE_ASSERT_NOTNULL(tensor_desc);
-  StorageShape shape;
-  shape.MutableStorageShape() = GetShapeFromGeShape(tensor_desc->GetShape());
-  shape.MutableOriginShape() = GetShapeFromGeShape(tensor_desc->GetOriginShape());
-  return bg::ValueHolder::CreateConst(&shape, sizeof(shape));
+  if (tensor_desc == nullptr) {
+    Tensor shape_tensor;
+    return bg::ValueHolder::CreateConst(&shape_tensor, sizeof(shape_tensor));
+  }
+  StorageShape storage_shape;
+  storage_shape.MutableStorageShape() = NodeConverterUtils::GetShapeFromGeShape(tensor_desc->GetShape());
+  storage_shape.MutableOriginShape() = NodeConverterUtils::GetShapeFromGeShape(tensor_desc->GetOriginShape());
+  return CreateShapeTensor(storage_shape, tensor_desc);
+}
+
+bg::ValueHolderPtr NodeConverterUtils::CreateOutputShape(const ge::ConstGeTensorDescPtr &tensor_desc,
+                                                         StorageShape &shape) {
+  if (tensor_desc == nullptr) {
+    Tensor shape_tensor(shape, {}, {});
+    return bg::ValueHolder::CreateConst(&shape_tensor, sizeof(shape_tensor));
+  }
+  return CreateShapeTensor(shape, tensor_desc);
 }
 
 std::vector<bg::ValueHolderPtr> GetOrCreateInputFeeds(
     LoweringGlobalData *global_data, const ge::ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
-  int32_t data_num = 0;
-  for (const auto &node : graph->GetInputNodes()) {
-    if ((node->GetType() != ge::ANN_DATA) &&
-        (!ge::AttrUtils::HasAttr(node->GetOpDesc(), "multi_batch_shape_data"))) {
-      data_num++; 
-    }
-  }
+  int32_t data_num = static_cast<int32_t>(ge::GraphUtilsEx::GetUserInputDataNodes(graph).size());
   GE_ASSERT_NOTNULL(global_data);
   const std::string feed_tensors_key = graph->GetName() + "_input_feed_tensors";
   return global_data->GetOrCreateUniqueValueHolder(feed_tensors_key,
@@ -159,13 +172,8 @@ const domi::TaskDef *GetTaskDef(const ge::NodePtr &node, const LoweringGlobalDat
 std::vector<bg::ValueHolderPtr> CreateOutputShapes(const ge::OpDescPtr &op_desc) {
   std::vector<bg::ValueHolderPtr> outputs;
   for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
-    const auto &output_desc = op_desc->MutableOutputDesc(i);
-    StorageShape shape;
-    if (output_desc != nullptr) {
-      shape.MutableStorageShape() = NodeConverterUtils::GetShapeFromGeShape(output_desc->GetShape());
-      shape.MutableOriginShape() = NodeConverterUtils::GetShapeFromGeShape(output_desc->GetOriginShape());
-    }
-    outputs.emplace_back(bg::ValueHolder::CreateConst(&shape, sizeof(shape)));
+    const auto &output_desc = op_desc->GetOutputDescPtr(i);
+    outputs.emplace_back(NodeConverterUtils::CreateOutputShape(output_desc));
   }
   return outputs;
 }
@@ -176,15 +184,18 @@ std::vector<bg::ValueHolderPtr> CreateInputOutputShapes(bool is_input, bool is_o
   size_t num = is_input ? op_desc->GetInputsSize() : op_desc->GetOutputsSize();
   for (size_t i = 0U; i < num; ++i) {
     const auto &desc = is_input ? op_desc->MutableInputDesc(i) : op_desc->MutableOutputDesc(i);
-    StorageShape shape;
     if (desc != nullptr) {
+      StorageShape shape;
       if (is_orishape) {
         shape.MutableOriginShape() = NodeConverterUtils::GetShapeFromGeShape(desc->GetOriginShape());
       } else {
         shape.MutableStorageShape() = NodeConverterUtils::GetShapeFromGeShape(desc->GetShape());
       }
+      shapes.emplace_back(CreateShapeTensor(shape, desc));
+    } else {
+      Tensor shape_tensor;
+      shapes.emplace_back(bg::ValueHolder::CreateConst(&shape_tensor, sizeof(shape_tensor)));
     }
-    shapes.emplace_back(bg::ValueHolder::CreateConst(&shape, sizeof(shape)));
   }
   return shapes;
 }
@@ -270,4 +281,5 @@ bool GetDfxOptFlagByType(const ge::NodePtr node, OpDfxOpt opt_type) {
   }
   return false;
 }
+
 } // namespace gert

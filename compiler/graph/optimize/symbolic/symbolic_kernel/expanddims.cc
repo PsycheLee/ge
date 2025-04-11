@@ -38,31 +38,32 @@ graphStatus BuildOutTensor(std::vector<Expression> &input_symbol_value, const ge
     out_tensor.SetSymbolicValue(std::move(symbolic_value_unique));
   }
   out_tensor.MutableOriginSymbolShape().MutableDims() = out_dims;
-  GELOGD("File kernel success, output ori shape: %s, output value %s",
-         SymbolicInfoUtils::VectorExpressionToStr(out_tensor.GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*out_tensor.GetSymbolicValue()).c_str());
   return SUCCESS;
 }
 }  // namespace
 
 static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("ExpandDims Symbolic Kernel in");
+  GE_ASSERT_NOTNULL(context);
+  GELOGD("ExpandDims Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   GE_ASSERT(context->GetComputeNodeInputNum() == kExpandDimsInputNum);
   GE_ASSERT(context->GetComputeNodeOutputNum() == kExpandDimsOutputNum);
 
   auto input_symbol_value = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-  if (input_symbol_value == nullptr || input_symbol_value->empty()) {
-    GELOGW("get input symbolic value failed");
+  if (input_symbol_value == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
   // 获取并校验axis的值
   int64_t axis_value;
   auto axis_symbols = context->GetInputSymbolTensor(kAxisInputIndex)->GetSymbolicValue();
-  if (axis_symbols == nullptr || axis_symbols->empty() || !axis_symbols->begin()->GetConstValue(axis_value)) {
-    GELOGW("get Axis input symbolic value failed");
+  if (axis_symbols == nullptr || !axis_symbols->begin()->GetConstValue(axis_value)) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get Axis input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
+  GELOGD("axis_symbols size = %zu", axis_symbols->size());
   GE_ASSERT_EQ(axis_symbols->size(), static_cast<size_t>(1));
 
   auto input_shape = context->GetInputSymbolShape(kXInputIndex);
@@ -77,13 +78,13 @@ static graphStatus ExpandDimsSymbolicKernelCompute(gert::InferSymbolComputeConte
       axis_value += input_shape_num;
     }
   }
-  GE_ASSERT_TRUE(axis_value >= 0 && axis_value <= input_shape_num);
+  GE_ASSERT_TRUE(axis_value >= 0 && axis_value <= input_shape_num, "axis_value=%lld, input_shape_num=%lld", axis_value,
+                 input_shape_num);
 
   auto symbolic_tensor = context->GetOutputSymbolTensor(kOutputIndex);
   auto ret = BuildOutTensor((vector<Expression> &)*input_symbol_value, *input_shape, axis_value, *symbolic_tensor);
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(symbolic_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*symbolic_tensor->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*symbolic_tensor).c_str());
   return ret;
 }
 

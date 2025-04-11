@@ -14,6 +14,7 @@
 #include "graph/symbolic.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/node.h"
+#include "exe_graph/runtime/symbolic_tensor.h"
 
 namespace ge {
 const Expression kSymbolZero{Symbol(0)};
@@ -51,6 +52,7 @@ class SymbolicInfoUtils {
   */
   static Status Broadcast(const std::vector<std::vector<Expression>> &shapes,
                           std::vector<Expression> &b_shape);
+  static std::string DumpSymbolTensor(const gert::SymbolTensor &symbolic_tensor);
 };
 }  // namespace ge
 

@@ -137,7 +137,7 @@ class FlowMsgBase : public FlowMsg {
   static Status GetMsgType(rtMbufPtr_t mbuf, MsgType &msg_type, bool &is_null_data);
 
  protected:
-  void SetNullData();
+  void SetNullData() const;
 
   Status BuildFlowMsg(rtMbufPtr_t mbuf);
 
@@ -190,7 +190,8 @@ class RawDataFlowMsg : public FlowMsgBase {
   Status BuildRawData(rtMbufPtr_t mbuf);
 
  private:
-  RawData raw_data_ = {};
+  void *addr_ = nullptr;
+  size_t len_ = 0U;
 };
 
 class EmptyDataFlowMsg : public FlowMsgBase {

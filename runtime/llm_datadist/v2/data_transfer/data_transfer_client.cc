@@ -224,13 +224,10 @@ ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, con
   GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
   CacheEntry remote_cache_entry;
   GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
-  GE_CHK_BOOL_RET_STATUS((cache_entry.placement == CachePlacement::DEVICE) &&
-      (remote_cache_entry.placement == CachePlacement::DEVICE),
-                         ge::LLM_PARAM_INVALID,
-                         "only D2D transfer is supported in BatchGet mode, "
-                         "local_placement = %d, remote_placement = %d",
-                         static_cast<int32_t>(cache_entry.placement),
-                         static_cast<int32_t>(remote_cache_entry.placement));
+  GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
+                         "local cache is not remote accessible.");
+  GE_CHK_BOOL_RET_STATUS(remote_cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
+                         "remote cache is not remote accessible.");
   D2DDataTransferJob job;
   uint64_t offset = 0;
   if (cache_entry.num_blocks == 0) {

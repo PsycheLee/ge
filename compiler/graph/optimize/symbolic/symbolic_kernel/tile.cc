@@ -23,12 +23,23 @@ constexpr size_t kOutputIndex = 0UL;
 constexpr size_t kMaxSupportDim = 8UL;
 
 graphStatus GetMultiplesDims(gert::InferSymbolComputeContext *context, std::vector<int64_t> &multiples_dims) {
-  if (context->GetConstInputDims(kMultiplesInputIndex).size() != 1) {
+  std::vector<int64_t> input_dims;
+  context->GetConstInputDims(kMultiplesInputIndex, input_dims);
+  if (input_dims.size() != 1) {
+    GELOGW("SymbolicKernel compute unsupported, reason: %zu input dims size (%zu) not equal 1, node %s[%s].",
+           kMultiplesInputIndex, input_dims.size(), context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
   auto multiples_symbols = context->GetInputSymbolTensor(kMultiplesInputIndex)->GetSymbolicValue();
+  if (multiples_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].",
+           kMultiplesInputIndex, context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
   if (multiples_symbols->size() > kMaxSupportDim) {
+    GELOGW("SymbolicKernel compute unsupported, reason: multiples_symbols size(%zu) over limit(%zu), node %s[%s].",
+           multiples_symbols->size(), kMaxSupportDim, context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
@@ -91,20 +102,22 @@ Status CalcOutputShapeSymbols(const std::vector<int64_t> &x_dims, const std::vec
 }  // namespace
 
 static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Tile Symbolic Kernel in");
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Tile Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   // 获取multiples
   std::vector<int64_t> multiples_dims;
   auto ret = GetMultiplesDims(context, multiples_dims);
   GE_ASSERT_TRUE(ret == UNSUPPORTED || ret == SUCCESS);
   if (ret == UNSUPPORTED) {
-    GELOGW("get const input failed");
+    GELOGW("SymbolicKernel compute unsupported, reason: get const input failed, node %s[%s].", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
   // 获取x的SymShape,shape必须是静态shape
-  std::vector<int64_t> x_dims = context->GetConstInputDims(kXInputIndex);
-  if (x_dims.empty()) {
-    GELOGW("get const input dim failed");
+  std::vector<int64_t> x_dims;
+  if (!context->GetConstInputDims(kXInputIndex, x_dims)) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get const input dim failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   // 对齐multiples_symbols和x_dims的维度
@@ -113,8 +126,9 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
          SymbolicInfoUtils::VectorToStr(multiples_dims).c_str());
   // 获取value的值
   auto x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-  if (x_symbols == nullptr || x_symbols->empty()) {
-    GELOGW("get input symbolic value failed");
+  if (x_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   // 扩展x_symbols
@@ -125,9 +139,8 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   GE_ASSERT_SUCCESS(CalcOutputShapeSymbols(x_dims, multiples_dims, output_shape_symbols));
   output_symbols->MutableOriginSymbolShape().MutableDims() = output_shape_symbols;
 
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(output_symbols->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*output_symbols->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*output_symbols).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Tile, TileSymbolicKernelCompute);

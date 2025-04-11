@@ -1465,11 +1465,15 @@ Status ModelHelper::GetHardwareInfo(std::map<std::string, std::string> &options)
   GE_CHK_STATUS_RET(GetPlatformInfo(device_id, soc_version, platform_info, virtual_type, options),
                     "Get platform info failed, device id: %d, soc_version: %s.", device_id, soc_version.c_str());
 
+  fe::PlatFormInfos platform_infos;
+  GE_CHK_STATUS_RET(SetPlatformInfos(soc_version, platform_info, platform_infos), "Set platform infos failed.");
+
   std::stringstream platform_option;
-  platform_option << "ai_core_cnt:" << std::to_string(platform_info.soc_info.ai_core_cnt) << ";vector_core_cnt:"
-                  << std::to_string(platform_info.soc_info.vector_core_cnt) << ";l2_size:"
-                  << std::to_string(platform_info.soc_info.l2_size) << ";memory_size:"
-                  << std::to_string(platform_info.soc_info.memory_size);
+  platform_option << "ai_core_cnt:" << std::to_string(platform_info.soc_info.ai_core_cnt)
+                  << ";cube_core_cnt:" << std::to_string(platform_info.soc_info.ai_core_cnt)
+                  << ";vector_core_cnt:" << std::to_string(platform_info.soc_info.vector_core_cnt)
+                  << ";l2_size:" << std::to_string(platform_info.soc_info.l2_size)
+                  << ";memory_size:" << std::to_string(platform_info.soc_info.memory_size);
   (void)options.emplace(std::make_pair(kHardwareInfo, platform_option.str()));
   GELOGI("Soc_version: %s, set attr %s, value: %s.", soc_version.c_str(), kHardwareInfo, platform_option.str().c_str());
 
@@ -1586,9 +1590,9 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   GELOGI("Change memory_size from platform %lu to rts %zu bytes.", platform_info.soc_info.memory_size, total_mem_size);
   platform_info.soc_info.memory_size = total_mem_size;
 
-  GELOGI("Get platform info of device id: %d, aicore num: %ld, vector core num: %ld,"
+  GELOGI("Get platform info of device id: %d, aicore num: %u, vector core num: %u,"
          "l2size: %u bytes, memory_size: %zu bytes, virtual_type: %d.",
-         device_id, aic_core_cnt, vector_core_cnt, aicore_memory_size.l2Size, total_mem_size, virtual_type);
+         device_id, platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt, aicore_memory_size.l2Size, total_mem_size, virtual_type);
 
   return SUCCESS;
 }
@@ -1609,12 +1613,13 @@ Status ModelHelper::SetPlatformInfos(const std::string &soc_version, const fe::P
   }
 
   res["ai_core_cnt"] = std::to_string(platform_info.soc_info.ai_core_cnt);
+  res["cube_core_cnt"] = std::to_string(platform_info.soc_info.ai_core_cnt);
   res["vector_core_cnt"] = std::to_string(platform_info.soc_info.vector_core_cnt);
   res["l2_size"] = std::to_string(platform_info.soc_info.l2_size);
   res["memory_size"] = std::to_string(platform_info.soc_info.memory_size);
 
-  GELOGD("Begin to update platform infos, aicore_cnt: %d, vector_core_cnt: %d, l2_size: %d, memory_size: %d",
-         platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt,
+  GELOGD("Begin to update platform infos, aicore_cnt: %d, vector_core_cnt: %d, cube_core_cnt: %s, l2_size: %d, memory_size: %d",
+         platform_info.soc_info.ai_core_cnt, platform_info.soc_info.vector_core_cnt, res["cube_core_cnt"].c_str(),
          platform_info.soc_info.l2_size, platform_info.soc_info.memory_size);
 
   platform_infos.SetPlatformResWithLock("SoCInfo", res);

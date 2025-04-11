@@ -13,6 +13,7 @@
 #include "graph/def_types.h"
 #include "common/checker.h"
 #include "common/ge_call_wrapper.h"
+#include "common/llm_utils.h"
 
 namespace llm {
 namespace {
@@ -23,6 +24,8 @@ constexpr uint32_t kMaxExchangeDescSize = 16U;
 constexpr int32_t kLinkTimeout = 3000;
 constexpr int64_t kDefaultSleepTime = 1;
 constexpr uint32_t kMaxLinkNum = 512;
+constexpr const char LLM_OPTION_RDMA_TRAFFIC_CLASS[] = "llm.RdmaTrafficClass";
+constexpr const char LLM_OPTION_RDMA_SERVICE_LEVEL[] = "llm.RdmaServiceLevel";
 }  // namespace
 
 ge::Status CommLinkManager::ExchangeMem(const EntityPtr &entity, PrepareMemArg &req, uint32_t remote_rank,
@@ -248,10 +251,22 @@ void CommLinkManager::Finalize() {
   }
 }
 
-ge::Status CommLinkManager::Initialize(int32_t device_id) {
+ge::Status CommLinkManager::Initialize(int32_t device_id, const std::map<ge::AscendString, ge::AscendString> &options) {
   GE_ASSERT_RT_OK(rtSetDevice(device_id));
   device_id_ = device_id;
   GE_ASSERT_RT_OK(rtCtxGetCurrent(&rt_context_));
+  const auto it = options.find(LLM_OPTION_RDMA_TRAFFIC_CLASS);
+  if (it != options.end()) {
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(it->second.GetString(), rdmaTrafficClass_), "llm.RdmaTrafficClass is invalid, value = %s",
+                      it->second.GetString());
+    hasTrafficClass_ = true;
+  }
+  const auto serviceLevelIter = options.find(LLM_OPTION_RDMA_SERVICE_LEVEL);
+  if (serviceLevelIter != options.end()) {
+    GE_CHK_STATUS_RET(LLMUtils::ToNumber(serviceLevelIter->second.GetString(), rdmaServiceLevel_),
+                      "llm.RdmaServiceLevel is invalid, value = %s", serviceLevelIter->second.GetString());
+    hasServiceLevel_ = true;
+  }
   return ge::SUCCESS;
 }
 
@@ -277,6 +292,14 @@ ge::Status CommLinkManager::Link(std::string &cluster_name, const std::map<uint6
   HcclCommConfig config{};
   HcclAdapter::GetInstance().HcclCommConfigInit(&config);
   GE_ASSERT_EOK(strcpy_s(config.hcclCommName, COMM_NAME_MAX_LENGTH, cluster_name.data()));
+  if (hasTrafficClass_) {
+    GELOGI("Set rdma traffic class to %u.", rdmaTrafficClass_);
+    config.hcclRdmaTrafficClass = rdmaTrafficClass_;
+  }
+  if (hasServiceLevel_) {
+    GELOGI("Set rdma service level to %u.", rdmaServiceLevel_);
+    config.hcclRdmaServiceLevel = rdmaServiceLevel_;
+  }
   // 1. call InitComm, sync interface
   HcclResult ret =
       HcclAdapter::GetInstance().HcclCommInitClusterInfoMemConfig(rank_table.c_str(), local_rank, &config, &comm);

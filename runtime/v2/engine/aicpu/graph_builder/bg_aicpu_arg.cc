@@ -22,34 +22,12 @@
 #include "graph_builder/bg_rt_session.h"
 #include "engine/aicpu/kernel/block_op_utils.h"
 #include "framework/common/ge_types.h"
+#include "engine/node_converter_utils.h"
 
 namespace gert {
 namespace bg {
 namespace {
 constexpr size_t kArgSize = 2U;
-
-Shape GetShapeFromGeShape(const ge::GeShape &ge_shape) {
-  Shape shape;
-  shape.SetDimNum(ge_shape.GetDimNum());
-  for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
-    shape.SetDim(i, ge_shape.GetDim(i));
-  }
-  return shape;
-}
-
-std::vector<ValueHolderPtr> CreateOutputShapes(const ge::OpDescPtr &op_desc) {
-  std::vector<ValueHolderPtr> outputs;
-  for (size_t i = 0U; i < op_desc->GetOutputsSize(); ++i) {
-    const auto &output_desc = op_desc->MutableOutputDesc(i);
-    StorageShape shape;
-    if (output_desc != nullptr) {
-      shape.MutableStorageShape() = GetShapeFromGeShape(output_desc->GetShape());
-      shape.MutableOriginShape() = GetShapeFromGeShape(output_desc->GetOriginShape());
-    }
-    outputs.emplace_back(ValueHolder::CreateConst(&shape, sizeof(shape)));
-  }
-  return outputs;
-}
 
 bool NeedDeviceExt(const ge::NodePtr node) {
   int32_t unknown_shape_type_val = 0;
@@ -294,7 +272,7 @@ std::vector<ValueHolderPtr> GetMemAllocShape(const ge::NodePtr &node,
                                              const std::vector<ValueHolderPtr> &input_shapes,
                                              LoweringGlobalData &global_data) {
   if (!IsOutputUnkownShape(node->GetOpDesc())) {
-    return CreateOutputShapes(node->GetOpDesc());
+    return NodeConverterUtils::CreateOutputShapes(node->GetOpDesc());
   }
   GELOGI("Op[%s] is unknown output shape, start to lowering infershape.", node->GetName().c_str());
   int32_t unknown_shape_type_val = 0;

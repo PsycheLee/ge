@@ -221,10 +221,6 @@ class FFTSLoweringST : public testing::Test {
   }
   void TestFFTSLowering(GeRootModelPtr &root_model, LoweringGlobalData &global_data, const bool dump_flag, bool is_empty) {
     auto graph = root_model->GetRootGraph();
-    if (dump_flag) {
-      setenv("NPU_COLLECT_PATH_EXE", "dump", true);
-      ge::diagnoseSwitch::EnableExceptionDump();
-    }
     ASSERT_NE(graph, nullptr);
     ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
     model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
@@ -266,20 +262,6 @@ class FFTSLoweringST : public testing::Test {
       EXPECT_EQ(outputs.data()[0]->GetShape().GetStorageShape(), expect_out_shape);
     }
 
-    if (dump_flag) {
-      rtExceptionInfo info;
-      info.taskid = 0;
-      info.streamid = 0;
-      info.expandInfo.type = RT_EXCEPTION_FFTS_PLUS;
-      info.expandInfo.u.fftsPlusInfo.contextId = 0;
-      info.expandInfo.u.fftsPlusInfo.threadId = 2;
-      auto ins = GlobalDumper::GetInstance();
-      ins->AddExceptionInfo(info);
-      ins->MutableExceptionDumper()->Clear();
-      ge::diagnoseSwitch::DisableDumper();
-      unsetenv("NPU_COLLECT_PATH_EXE");
-      remove("dump");
-    }
     ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
     rtStreamDestroy(stream);
   }

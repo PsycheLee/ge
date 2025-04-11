@@ -1427,7 +1427,7 @@ TEST_F(DavinciModelTest, davinci_model_execute_datadump_on_watcher_model_success
   EXPECT_TRUE(AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
   EXPECT_EQ(model_mgr.model_map_.size(), 1);
-  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetOpMappingInfoTaskSize("Less_To_add_n"), 5UL);
+  EXPECT_EQ(dump_checker_stub->GetDumpChecker().GetOpMappingInfoTaskSize("Less_To_add_n"), 7UL);
 
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
@@ -1642,16 +1642,10 @@ TEST_F(DavinciModelTest, davinci_model_execute_exception_dumpok) {
     EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
     model_executor.StartRunThread();
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
-    rtExceptionInfo exception_info = {0, 0, 3, 4, 5};
-    gert::GlobalDumper::GetInstance()->AddExceptionInfo(exception_info);
 
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   }
-  // file exist
-  EXPECT_EQ(mmAccess("./dump/"), 0);
-  // remove dump dir
-  EXPECT_EQ(RemoveFileAndDirectory("./dump/"), 0);
   unsetenv("NPU_COLLECT_PATH_EXE");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
 }

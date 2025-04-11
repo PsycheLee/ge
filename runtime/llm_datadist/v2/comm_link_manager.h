@@ -41,7 +41,7 @@ class CommLinkManager {
   explicit CommLinkManager(uint64_t cluster_id, bool remote_cache_accessible = false) :
       cluster_id_(cluster_id), remote_cache_accessible_(remote_cache_accessible) {};
 
-  ge::Status Initialize(int32_t device_id);
+  ge::Status Initialize(int32_t device_id, const std::map<ge::AscendString, ge::AscendString> &options);
 
   ge::Status Link(std::string &cluster_name, const std::map<uint64_t, uint32_t> &cluster2rank, std::string &rank_table,
                   uint64_t &comm_id);
@@ -81,6 +81,10 @@ class CommLinkManager {
   // process mutex
   std::mutex mutex_;
   std::mutex map_mutex_;
+  uint32_t rdmaTrafficClass_{0U};
+  uint32_t rdmaServiceLevel_{0U};
+  bool hasTrafficClass_{false};
+  bool hasServiceLevel_{false};
 };
 }  // namespace llm
 #endif  // CANN_GRAPH_ENGINE_RUNTIME_LLM_DATADIST_V2_LINK_MANAGER_H_

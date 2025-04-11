@@ -23,6 +23,8 @@
 #include "exe_graph/runtime/symbolic_tensor.h"
 #include "external/register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "register/op_impl_register_v2_impl.h"
+#include <common_error_codes.h>
 
 namespace ge {
 namespace {
@@ -381,6 +383,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMuls) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTanh) {
   TestForElementWise("tanh", "Tanh");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForIsFinite) {
+  TestForElementWise("isFinite", "IsFinite");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStopGradient) {
+  TestForElementWise("stopGradient", "StopGradient");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLog) {
@@ -2771,7 +2781,6 @@ static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &b
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
-  dlog_setlevel(0,3,0);
   auto func = GetInferFunc("StridedSliceD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
@@ -3086,7 +3095,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   ASSERT_EQ(out_shape->GetDim(0), c3);
   ASSERT_EQ(out_shape->GetDim(1), c0);
   ASSERT_EQ(out_shape->GetDim(2), c3);
-  dlog_setlevel(0, 0, 0);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
@@ -3139,7 +3147,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_1) {
-  dlog_setlevel(0, 0, 0);
   auto func = GetInferFunc("AddN");
   ASSERT_TRUE(func.first != nullptr);
 
@@ -3162,7 +3169,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_1) {
   ASSERT_EQ(output_shape->GetDim(1), Symbol(2));
   ASSERT_EQ(output_shape->GetDim(2), Symbol(3));
   ASSERT_EQ(output_shape->GetDim(3), Symbol(4));
-  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {
@@ -3413,5 +3419,84 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropFilterD) {
   ASSERT_EQ(out_shape->GetDim(2), Symbol(input_list1[2]));
   // dim4
   ASSERT_EQ(out_shape->GetDim(3), Symbol(input_list1[3]));
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSquareSumV1) {
+  auto func = GetInferFunc("SquareSumV1");
+  ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto x_shape = gert::SymbolShape({s0, s1, s2});
+  InferSymbolShapeContextTestBuilder builder("SquareSumV1", "SquareSumV1");
+
+  // 1. 异常场景1：Attr axis参数非法
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  std::vector<int64_t> axis0 = {0, 3};
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetListInt(op_desc, "axis", axis0);
+  op_desc->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc, "keep_dims", true);
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // 2. 正常场景1 keep_dims true
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  std::vector<int64_t> axis1 = {0, 1};
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetListInt(op_desc, "axis", axis1);
+  op_desc->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc, "keep_dims", true);
+  infer_context = builder.AppendInputSymbolTensor(x_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+
+  ASSERT_EQ(out_shape->GetDimNum(), x_shape.GetDimNum());
+  // dim0
+  ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
+  // dim1
+  ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
+  // dim2
+  ASSERT_EQ(out_shape->GetDim(2), x_shape.GetDim(2));
+
+  // 3. 正常场景2 keep_dims false
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  std::vector<int64_t> axis2 = {0, 1};
+  op_desc->AppendIrAttrName("axis");
+  AttrUtils::SetListInt(op_desc, "axis", axis2);
+  op_desc->AppendIrAttrName("keep_dims");
+  AttrUtils::SetBool(op_desc, "keep_dims", false);
+  infer_context = builder.AppendInputSymbolTensor(x_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  out_shape = infer_context->GetOutputSymbolShape(0);
+
+  ASSERT_EQ(out_shape->GetDimNum(), 1);
+  // dim0
+  ASSERT_EQ(out_shape->GetDim(0), x_shape.GetDim(2));
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRepeat) {
+  auto func = GetInferFunc("Repeat");
+  ASSERT_TRUE(func.first != nullptr);
+  InferSymbolShapeContextTestBuilder builder("Repeat", "Repeat");
+
+  // UNSUPPORTED场景1 输入为scalar
+  auto data_shape0 = gert::SymbolShape({});
+  gert::SymbolShape data_shape1({Symbol(1)});
+  std::vector<ge::Expression> data_shape1_value = {Symbol(8)};
+  auto infer_context = builder.AppendInputSymbolTensor(data_shape0)
+                              .AppendInputSymbolTensor(data_shape1, true, &data_shape1_value)
+                              .OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+
+  // UNSUPPORTED场景2 repeat_num输入empty
+  data_shape0 = gert::SymbolShape({Symbol(1), Symbol(2)});
+  infer_context = builder.AppendInputSymbolTensor(data_shape0)
+                              .AppendInputSymbolTensor(data_shape1, true, nullptr)
+                              .OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 }
 } // namespace ge

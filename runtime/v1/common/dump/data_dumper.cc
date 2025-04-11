@@ -1024,9 +1024,9 @@ Status DataDumper::BuildTaskInfoForDumpOutput(toolkit::aicpu::dump::OpMappingInf
       task_watcher.mutable_op()->set_op_name(watcher_op_name);
       op_mapping_info.mutable_task()->Add(std::move(task_watcher));
     }
-  } else {
-    op_mapping_info.mutable_task()->Add(std::move(task));
   }
+  op_mapping_info.mutable_task()->Add(std::move(task));
+
   return SUCCESS;
 }
 

@@ -61,6 +61,11 @@ struct StrdedSliceIndexInputs {
 graphStatus GetValueFromInputConstData(gert::InferSymbolComputeContext *context, const size_t index,
                                        std::vector<int64_t> &dims) {
   auto symbols = context->GetInputSymbolTensor(index)->GetSymbolicValue();
+  if (symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].", index,
+           context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
   for (size_t i = 0UL; i < symbols->size(); i++) {
     int64_t dim = 0L;
     GE_ASSERT_TRUE((*symbols)[i].GetConstValue(dim));
@@ -76,7 +81,7 @@ Status NormalizeInput(std::vector<int64_t> &input_indexes, const std::vector<int
                  input_dims.size());
   for (size_t i = 0UL; i < input_indexes.size(); i++) {
     input_indexes[i] = input_indexes[i] < 0 ? input_indexes[i] + input_dims[i] : input_indexes[i];
-    GE_ASSERT_TRUE(input_indexes[i] >= 0);
+    GE_ASSERT_TRUE(input_indexes[i] >= 0, "input_indexes[%zu]=%lld", i, input_indexes[i]);
   }
   return SUCCESS;
 }
@@ -263,7 +268,8 @@ Status CalcOutputShape(const int64_t shrink_axis_mask, const std::pair<int64_t, 
     if (shrink_axis_indexes.count(i) > 0) {
       continue;
     }
-    GE_ASSERT_TRUE(index_input.strides_indexes[i] != 0L);
+    GE_ASSERT_TRUE(index_input.strides_indexes[i] != 0L, "index_input.strides_indexes[%zu]=%lld", i,
+                   index_input.strides_indexes[i]);
     int64_t output_dim = std::max(
         0L,
         static_cast<int64_t>(std::ceil(static_cast<float>(index_input.end_indexes[i] - index_input.start_indexes[i]) /
@@ -298,8 +304,10 @@ Status StridedSliceOutputSymbolsValue(const std::vector<Expression> &input_x_sym
     for (int64_t j = 0L; j < block_num; j++) {
       int64_t index = index_input.start_indexes[i];
       while (!IsNeedEndStridedSlice(index_input.strides_indexes[i], index_input.end_indexes[i], index)) {
-        GE_ASSERT_TRUE(index_input.strides_indexes[i] != 0L);
-        GE_ASSERT_TRUE((static_cast<int64_t>(index) < input_dims[i]) && (static_cast<int64_t>(index) >= 0));
+        GE_ASSERT_TRUE(index_input.strides_indexes[i] != 0L, "index_input.strides_indexes[%zu]=%lld", i,
+                       index_input.strides_indexes[i]);
+        GE_ASSERT_TRUE((static_cast<int64_t>(index) < input_dims[i]) && (static_cast<int64_t>(index) >= 0),
+                       "index=%lld, input_dims[%zu]=%lld", index, i, input_dims[i]);
         auto begin_iter = last_output_symbols.begin() + (j * input_dims[i] + index) * block_size;
         auto end_iter = last_output_symbols.begin() + (j * input_dims[i] + index + 1) * block_size;
         output_symbols_value.insert(output_symbols_value.end(), begin_iter, end_iter);
@@ -368,7 +376,7 @@ Status GetStridedSliceMaskAttr(gert::InferSymbolComputeContext *context, Strided
                                ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrNewAxisMaskIndex))
                                : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrNewAxisMaskIndex));
   auto shrink_axis_mask_ptr =
-    (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
+      (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0)
           ? attrs->GetInt(static_cast<size_t>(StridedSliceAttrIndex::kAttrShrinkAxisMaskIndex))
           : attrs->GetInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrShrinkAxisMaskIndex));
 
@@ -400,7 +408,8 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
 }  // namespace
 
 static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("StridedSlice Symbolic Kernel in");
+  GE_ASSERT_NOTNULL(context);
+  GELOGD("StridedSlice Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
   StrdedSliceIndexInputs index_input;
   Status ret = PARAM_INVALID;
   if (strcmp(context->GetNodeType(), STRIDEDSLICE) == 0) {
@@ -413,13 +422,14 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   if (ret != SUCCESS) {
     return ret;
   }
-  std::vector<int64_t> input_x_dims = context->GetConstInputDims(kXInputIndex);
-  if (input_x_dims.empty()) {
+  std::vector<int64_t> input_x_dims;
+  if (!context->GetConstInputDims(kXInputIndex, input_x_dims)) {
     return UNSUPPORTED;
   }
   auto input_x_symbols = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
-  if (input_x_symbols == nullptr || input_x_symbols->empty()) {
-    GELOGW("get input symbolic value failed");
+  if (input_x_symbols == nullptr) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   StridedSliceAttr strided_slice_attr;
@@ -444,9 +454,8 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   auto output_symbols_value = out_symbols_tensor->MutableSymbolicValue();
   GE_ASSERT_SUCCESS(
       StridedSliceOutputSymbolsValue(*input_x_symbols, input_append_axis_shape, index_input, *output_symbols_value));
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output value %s", context->GetNodeName(), context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(out_symbols_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*out_symbols_tensor->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*out_symbols_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(StridedSlice, StridedSliceSymbolicKernelCompute);

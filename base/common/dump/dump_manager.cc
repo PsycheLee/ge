@@ -17,8 +17,6 @@
 #include "mmpa/mmpa_api.h"
 #include "adump_api.h"
 #include "common/checker.h"
-#include "runtime/subscriber/global_dumper.h"
-#include "runtime/rt_error_codes.h"
 
 namespace ge {
 namespace {
@@ -56,30 +54,6 @@ static bool IsDataDumpOpen(const ge::DumpConfig &dump_config) {
           !IsExceptionDumpOpen(dump_config));
 }
 }  // namespace
-
-void DumpManager::ExceptionCallback(rtExceptionInfo *const exception_data) {
-  rtContext_t current_ctx = nullptr;
-  bool is_create = false;
-  const uint32_t rt_ret = exception_data->retcode;
-  if ((rt_ret == ACL_ERROR_RT_OVER_FLOW) || (rt_ret == ACL_ERROR_RT_AICORE_OVER_FLOW) ||
-      (rt_ret == ACL_ERROR_RT_AIVEC_OVER_FLOW)) {
-    GELOGI("Ignore overflow, streamid=%u, taskid=%u, retcode=%u.", exception_data->streamid, exception_data->taskid,
-           rt_ret);
-    return;
-  }
-
-  GELOGI("exception dump, streamid=%u, taskid=%u, retcode=%u.", exception_data->streamid, exception_data->taskid,
-         rt_ret);
-
-  if (rtCtxGetCurrent(&current_ctx) != RT_ERROR_NONE) {
-    GE_CHK_RT(rtCtxCreate(&current_ctx, RT_CTX_NORMAL_MODE, static_cast<int32_t>(exception_data->deviceid)));
-    is_create = true;
-  }
-  gert::GlobalDumper::GetInstance()->AddExceptionInfo(*exception_data);
-  if (is_create) {
-    GE_CHK_RT(rtCtxDestroy(current_ctx));
-  }
-}
 
 DumpManager &DumpManager::GetInstance() {
   static DumpManager instance;

@@ -19,6 +19,7 @@
 #include "lowering/frame_selector.h"
 #include "graph_builder/bg_checker.h"
 #include "graph_builder/bg_model_desc.h"
+#include "engine/node_converter_utils.h"
 
 
 namespace gert {
@@ -105,10 +106,11 @@ LowerResult LoweringFileConstantNode(const ge::NodePtr &node, const LowerInput &
   StorageShape storage_shape;
   LOWER_REQUIRE_SUCCESS(GetFileConstantStorageShapeFromOpdesc(op_desc, storage_shape));
 
-  auto output_shape_init_ouput = bg::FrameSelector::OnInitRoot([&storage_shape]() -> std::vector<bg::ValueHolderPtr> {
-    const auto storage_shape_holder = bg::ValueHolder::CreateConst(&storage_shape, sizeof(storage_shape));
-    return {storage_shape_holder};
-  });
+  auto output_shape_init_ouput =
+      bg::FrameSelector::OnInitRoot([&storage_shape, op_desc]() -> std::vector<bg::ValueHolderPtr> {
+        const auto storage_shape_holder = NodeConverterUtils::CreateOutputShape(op_desc->GetOutputDescPtr(0U), storage_shape);
+        return {storage_shape_holder};
+      });
   CONVERTER_CHECK_HOLDERS_ALL_OK(output_shape_init_ouput, 1U);
 
   std::string tmp_file_path;

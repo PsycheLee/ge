@@ -22,18 +22,20 @@ constexpr size_t kMaxSupportDim = 8UL;
 graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
-    auto symbolicValue = context->GetInputSymbolTensor(i)->GetSymbolicValue();
-    GE_ASSERT_NOTNULL(symbolicValue);
-    if (symbolicValue->empty()) {
-      GELOGW("Get input symbolic value failed, node %s", context->GetNodeName());
+    auto symbolic_value = context->GetInputSymbolTensor(i)->GetSymbolicValue();
+    if (symbolic_value == nullptr) {
+      GELOGW("SymbolicKernel compute unsupported, reason: Get input symbolic value failed, node %s[%s].",
+             context->GetNodeName(), context->GetNodeType());
       return UNSUPPORTED;
     }
-    if (!input_symbols_value.empty() && input_symbols_value[0].size() != symbolicValue->size()) {
-      GELOGW("Get input symbolic value failed, node %s, size not match %u vs %u", context->GetNodeName(),
-             input_symbols_value[0].size(), symbolicValue->size());
+    if (!input_symbols_value.empty() && input_symbols_value[0].size() != symbolic_value->size()) {
+      GELOGW(
+          "SymbolicKernel compute unsupported, reason: Get input symbolic value failed, node %s[%s], size not match "
+          "%zu vs %zu",
+          context->GetNodeName(), context->GetNodeType(), input_symbols_value[0].size(), symbolic_value->size());
       return UNSUPPORTED;
     }
-    input_symbols_value.emplace_back(*symbolicValue);
+    input_symbols_value.emplace_back(*symbolic_value);
   }
   return SUCCESS;
 }
@@ -77,13 +79,14 @@ graphStatus PackInputSymbolsValue(const std::vector<std::vector<Expression>> &in
 }  // namespace
 
 static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *context) {
-  GELOGD("Pack Symbolic Kernel in");
   GE_ASSERT_NOTNULL(context);
+  GELOGD("Pack Symbolic Kernel in, node %s[%s].", context->GetNodeName(), context->GetNodeType());
 
   // 获取输入shape
-  std::vector<int64_t> input_dims = context->GetConstInputDims(0);
-  if (input_dims.empty()) {
-    GELOGW("get const input dim failed");
+  std::vector<int64_t> input_dims;
+  if (!context->GetConstInputDims(0, input_dims)) {
+    GELOGW("SymbolicKernel compute unsupported, reason: get const input dim failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   // 获取轴属性
@@ -95,13 +98,15 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   axis_dim = *axis_dim_ptr;
 
   axis_dim = axis_dim < 0 ? axis_dim + static_cast<int64_t>(input_dims.size()) + 1 : axis_dim;
-  GE_ASSERT_TRUE((axis_dim >= 0) && (axis_dim <= static_cast<int64_t>(input_dims.size())));
+  GE_ASSERT_TRUE((axis_dim >= 0) && (axis_dim <= static_cast<int64_t>(input_dims.size())),
+                 "axis_dim=%lld, input_dims.size=%zu", axis_dim, input_dims.size());
 
   // 获取InputSymbolsValue
   std::vector<std::vector<Expression>> input_symbols_value;
   auto ret = GetInputSymbolsValue(context, input_symbols_value);
   if (ret != SUCCESS) {
-    GELOGW("get input symbolic value failed");
+    GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
+           context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
@@ -114,10 +119,8 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   std::vector<Expression> output_symbols_shape;
   CalcOutputShapeSymbols(input_dims, axis_dim, static_cast<int64_t>(input_symbols_value.size()), output_symbols_shape);
   output_symbol_tensor->MutableOriginSymbolShape().MutableDims() = output_symbols_shape;
-  GELOGD("%s[%s] kernel success, output ori shape: %s, output shape: %s, output value %s", context->GetNodeName(),
-         context->GetNodeType(),
-         SymbolicInfoUtils::VectorExpressionToStr(output_symbol_tensor->GetOriginSymbolShape().GetDims()).c_str(),
-         SymbolicInfoUtils::VectorExpressionToStr(*output_symbol_tensor->GetSymbolicValue()).c_str());
+  GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
+         SymbolicInfoUtils::DumpSymbolTensor(*output_symbol_tensor).c_str());
   return SUCCESS;
 }
 REGISTER_SYMBOLIC_KERNEL(Pack, PackSymbolicKernelCompute);
