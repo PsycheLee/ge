@@ -74,6 +74,8 @@ graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
     GE_CHECK_NOTNULL(op_desc);
     (void)GetOriginNamesAndTypes(op_desc, original_names, original_types);
   }
+  (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES, original_names);
+  (void)ge::AttrUtils::SetListStr(node->GetOpDesc(), ge::ATTR_NAME_DATA_DUMP_ORIGIN_OP_TYPES, original_types);
   return GRAPH_SUCCESS;
 }
 }  // namespace
