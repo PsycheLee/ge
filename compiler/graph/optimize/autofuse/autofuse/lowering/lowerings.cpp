@@ -1688,7 +1688,7 @@ REGISTER_LOWERING(Pack) {
   vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(node->GetInDataAnchor(0), dims) == GRAPH_SUCCESS);
   const auto dim_num = static_cast<int64_t>(dims.size());
-  GE_WARN_ASSERT(axis < dim_num, "%s pack on the last dim is not supported yet, input_shape = %s, axis = %ld",
+  GE_WARN_ASSERT((dim_num == 0) || (axis < dim_num), "%s pack on the last dim is not supported yet, input_shape = %s, axis = %ld",
                  node->GetNamePtr(), op_desc->GetInputDesc(0U).GetShape().ToString().c_str(), axis);
   std::vector<InDataAnchorPtr> inputs;
   for (const auto &in_anchor : node->GetAllInDataAnchors()) {
