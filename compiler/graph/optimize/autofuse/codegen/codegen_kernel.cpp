@@ -2372,7 +2372,7 @@ Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       src1 = in.axis_size[in.vectorized_axis_pos[brd_axis_idx[0]]];
       dst1 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[0]]];
       src2 = in.axis_size[in.vectorized_axis_pos[brd_axis_idx[1]]];
-      dst2 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[1]]];
+      dst2 = ge::sym::Align(out.axis_size[out.vectorized_axis_pos[brd_axis_idx[1]]], UB_ALIGN_SIZE / dtype_size);
       for (size_t i = 0; i < brd_axis_idx[0]; i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
           GELOGI("Waring in/out vec axis[%d] stride both zero", i);
