@@ -60,10 +60,10 @@ std::string AxesReorderSolverGen::ObtainRelatedVars(Expr &expr) {
 std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) {
   std::string strs;
   for (uint32_t i = 0u; i < rel_tiling_vars.size(); ++i) {
-    strs += "      int64_t " + Str(rel_tiling_vars[i]) + " = rel_tiling_vars[" + std::to_string(i) + "]->value;\n";
+    strs += "      double " + Str(rel_tiling_vars[i]) + " = rel_tiling_vars[" + std::to_string(i) + "]->value;\n";
   }
   for (uint32_t i = 0u; i < rel_cons_vars.size(); ++i) {
-    strs += "      int64_t " + Str(rel_cons_vars[i]) + " = rel_in_shapes[" + std::to_string(i) + "]->value;\n";
+    strs += "      double " + Str(rel_cons_vars[i]) + " = rel_in_shapes[" + std::to_string(i) + "]->value;\n";
   }
   return strs;
 }
@@ -369,13 +369,12 @@ std::string AxesReorderSolverGen::GenUpperBoundFunc(const Expr &var) {
         strs += "      upper_bound *= " + Str(from_axes[i]) + ";\n";
         continue;
       }
-      strs += "      int64_t " + Str(from_axis) + " = parent_vars[" + std::to_string(i) + "]->value;\n";
-      valid_cond += ((valid_cond.size() > 0) ? " || " : "") + Str(from_axis) + " == -1";
     } else {
       for (uint32_t j = 0u; j < primary_args.size(); ++j) {
         auto pri_arg = primary_args[j];
-        strs += "      int64_t " + Str(pri_arg) + " = parent_vars[" + std::to_string(j) + "]->value;\n";
-        valid_cond += ((valid_cond.size() > 0) ? " || " : "") + Str(pri_arg) + " == -1";
+        std::string cond = "parent_vars[" + std::to_string(j) + "]->value == -1";
+        valid_cond += ((valid_cond.size() > 0) ? " || " : "") + cond;
+        strs += "      double " + Str(pri_arg) + " = parent_vars[" + std::to_string(j) + "]->value;\n";
       }
     }
     strs += "      if (" + valid_cond + ") {\n";
@@ -400,8 +399,6 @@ std::string AxesReorderSolverGen::GenUpperBoundInfo(const Expr &var) {
       if (from_axes[i].IsConstExpr()) {
         continue;
       }
-      set_vars += "    " + Str(var) + ".upper_bound_vars[" + std::to_string(i) + "] = &" + Str(from_axes[i]) + ";\n";
-      ++from_axes_size;
     } else {
       for (uint32_t j = 0u; j < primary_args.size(); ++j) {
         set_vars += "    " + Str(var) + ".upper_bound_vars[" + std::to_string(j) + "] = &" + Str(primary_args[j]) + ";\n";

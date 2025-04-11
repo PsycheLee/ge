@@ -193,3 +193,30 @@ TEST_F(TestAxesReorderSolverGen, NeitherInPriorityMap) {
     AxesReorderSolverGen solver("case_test", "TilingData");
     solver.VarCmp(expr1, expr2);
 }
+
+TEST_F(TestAxesReorderSolverGen, GenUpperBoundFunc_ConstantAxes) {
+    // Test with constant axes
+    Expr var = CreateExpr("test_var");
+    AxesReorderSolverGen solver("case_test", "TilingData");
+    solver.from_axes_map_[var] = {CreateExpr(2), CreateExpr(3), CreateExpr(5)};
+    
+    std::string expected = R"(    GetUpperBoundFuncPtr test_var_upper_bound = [](Variable **parent_vars) {
+      int64_t upper_bound = 1;
+      upper_bound *= 2;
+      upper_bound *= 3;
+      upper_bound *= 5;
+      return upper_bound;
+    };
+    test_var.upper_bound = test_var_upper_bound;
+)";
+  EXPECT_EQ(solver.GenUpperBoundFunc(var), expected);
+}
+
+TEST_F(TestAxesReorderSolverGen, HandlesBothVars) {
+    std::vector<Expr> tiling_vars = {CreateExpr("t_var1"), CreateExpr("t_var2")};
+    std::vector<Expr> cons_vars = {CreateExpr("c_var1"), CreateExpr("c_var2")};
+    AxesReorderSolverGen solver("case_test", "TilingData");
+    Expr cons;
+    std::string result = solver.GenConsFunc(0, ConsType::BUFFER, cons, tiling_vars, cons_vars);
+    EXPECT_NE(result, "");
+}
