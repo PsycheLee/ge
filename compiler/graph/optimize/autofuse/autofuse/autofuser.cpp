@@ -38,22 +38,22 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   }
   ge::PatternFusion patter_fusion;
   GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
-  GE_DUMP(graph, "Autofuser_AfterPatternFusion");
+  GE_DUMP(graph, "AutoFuser_AfterPatternFusion");
 
   ge::AscIrLowerer lowerer;
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
-  GE_DUMP(graph, "Autofuser_AfterLowering");
+  GE_DUMP(graph, "AutoFuser_AfterLowering");
 
   ge::FusionStrategySolver fusion_strategy_solver;
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
-  GE_DUMP(graph, "Autofuser_AfterFusionStrategySolve");
+  GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
 
   GE_ASSERT_SUCCESS(lowerer.Lifting(graph));
-  GE_DUMP(graph, "Autofuser_AfterLifting");
+  GE_DUMP(graph, "AutoFuser_AfterLifting");
 
   AscBackendPostProcessor post_processor;
   GE_ASSERT_SUCCESS(post_processor.Do(graph));
-  GE_DUMP(graph, "Autofuser_AscBackendPostProcess");
+  GE_DUMP(graph, "AutoFuser_AscBackendPostProcess");
   return ge::SUCCESS;
 }
 
