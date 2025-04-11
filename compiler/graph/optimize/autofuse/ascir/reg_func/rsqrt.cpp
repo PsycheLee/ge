@@ -20,7 +20,7 @@ namespace ascir {
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcRsqrtTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+  return GetInputDataSizeTmpBuffer(node);
 }
 }
 }

@@ -19,36 +19,32 @@ namespace ge {
 namespace ascir {
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcGeTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+    return GetInputDataSizeTmpBuffer(node);
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcEqTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+    return GetInputDataSizeTmpBuffer(node);
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcNeTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+    return GetInputDataSizeTmpBuffer(node);
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcGtTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+    return GetInputDataSizeTmpBuffer(node);
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLeTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+    return GetInputDataSizeTmpBuffer(node);
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLtTmpSize(const ge::AscNode &node)
 {
-    Expression TmpSize = ge::Symbol(8192);
-    ge::TmpBufDesc desc = {TmpSize, -1};
-    std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
-    return tmpBufDescs;
+    return GetInputDataSizeTmpBuffer(node);
 }
 }
 }

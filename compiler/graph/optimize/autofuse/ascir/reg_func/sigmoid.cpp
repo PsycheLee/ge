@@ -17,9 +17,10 @@
 
 namespace ge {
 namespace ascir {
+constexpr uint32_t SIGMOID_TEMP_BUFFER_SIZE = 256;
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcSigmoidTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+    return GetTmpBuffer(ge::Symbol(SIGMOID_TEMP_BUFFER_SIZE));
 }
 }
 }

@@ -49,20 +49,62 @@ protected:
  */
 TEST_F(CalcCompareTmpSizeTest, CalcGeTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-    ge::SizeVar s0(ge::Symbol("s0"));
-    ge::SizeVar s1(ge::Symbol("s1"));
-    ge::SizeVar s2(ge::Symbol("s2"));
-
-    ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-    ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-    ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
-
     ge::AscGraph graph("test");
-    ge::ascir_op::Data x("x", graph);
-    std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
+
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Ge ge("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    ge.x1 = load1.y;
+    ge.x2 = load1.y;
+    ge.attr.sched.axis = {z0.id, zo_s_0.id};
+    ge.y.dtype = ge::DT_FLOAT;
+    *ge.y.axis = {z0.id, zo_s_0.id};
+    *ge.y.repeats = {s0, s1};
+    *ge.y.strides = {s1, Symbol(1)};
+
+    store.x = ge.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(8192));
+    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -73,21 +115,63 @@ TEST_F(CalcCompareTmpSizeTest, CalcGeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
  */
 TEST_F(CalcCompareTmpSizeTest, CalcEqTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  ge::SizeVar s1(ge::Symbol("s1"));
-  ge::SizeVar s2(ge::Symbol("s2"));
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
 
-  ge::AscGraph graph("test");
-  ge::ascir_op::Data x("x", graph);
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcEqTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(8192));
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Eq eq("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    eq.x1 = load1.y;
+    eq.x2 = load1.y;
+    eq.attr.sched.axis = {z0.id, zo_s_0.id};
+    eq.y.dtype = ge::DT_FLOAT;
+    *eq.y.axis = {z0.id, zo_s_0.id};
+    *eq.y.repeats = {s0, s1};
+    *eq.y.strides = {s1, Symbol(1)};
+
+    store.x = eq.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcEqTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
 /**
@@ -97,21 +181,63 @@ TEST_F(CalcCompareTmpSizeTest, CalcEqTmpSize_ShouldReturnCorrectSize_WhenNodelsV
  */
 TEST_F(CalcCompareTmpSizeTest, CalcNeTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  ge::SizeVar s1(ge::Symbol("s1"));
-  ge::SizeVar s2(ge::Symbol("s2"));
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
 
-  ge::AscGraph graph("test");
-  ge::ascir_op::Data x("x", graph);
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcNeTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(8192));
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Ne ne("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    ne.x1 = load1.y;
+    ne.x2 = load1.y;
+    ne.attr.sched.axis = {z0.id, zo_s_0.id};
+    ne.y.dtype = ge::DT_FLOAT;
+    *ne.y.axis = {z0.id, zo_s_0.id};
+    *ne.y.repeats = {s0, s1};
+    *ne.y.strides = {s1, Symbol(1)};
+
+    store.x = ne.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcNeTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
 /**
@@ -121,21 +247,63 @@ TEST_F(CalcCompareTmpSizeTest, CalcNeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
  */
 TEST_F(CalcCompareTmpSizeTest, CalcGtTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  ge::SizeVar s1(ge::Symbol("s1"));
-  ge::SizeVar s2(ge::Symbol("s2"));
+     ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
 
-  ge::AscGraph graph("test");
-  ge::ascir_op::Data x("x", graph);
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGtTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(8192));
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Gt gt("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    gt.x1 = load1.y;
+    gt.x2 = load1.y;
+    gt.attr.sched.axis = {z0.id, zo_s_0.id};
+    gt.y.dtype = ge::DT_FLOAT;
+    *gt.y.axis = {z0.id, zo_s_0.id};
+    *gt.y.repeats = {s0, s1};
+    *gt.y.strides = {s1, Symbol(1)};
+
+    store.x = gt.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGtTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
 /**
@@ -145,21 +313,63 @@ TEST_F(CalcCompareTmpSizeTest, CalcGtTmpSize_ShouldReturnCorrectSize_WhenNodelsV
  */
 TEST_F(CalcCompareTmpSizeTest, CalcLeTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  ge::SizeVar s1(ge::Symbol("s1"));
-  ge::SizeVar s2(ge::Symbol("s2"));
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
 
-  ge::AscGraph graph("test");
-  ge::ascir_op::Data x("x", graph);
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLeTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(8192));
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Le le("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    le.x1 = load1.y;
+    le.x2 = load1.y;
+    le.attr.sched.axis = {z0.id, zo_s_0.id};
+    le.y.dtype = ge::DT_FLOAT;
+    *le.y.axis = {z0.id, zo_s_0.id};
+    *le.y.repeats = {s0, s1};
+    *le.y.strides = {s1, Symbol(1)};
+
+    store.x = le.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLeTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
 /**
@@ -169,21 +379,63 @@ TEST_F(CalcCompareTmpSizeTest, CalcLeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
  */
 TEST_F(CalcCompareTmpSizeTest, CalcLtTmpSize_ShouldReturnCorrectSize_WhenNodelsValid)
 {
-  ge::SizeVar s0(ge::Symbol("s0"));
-  ge::SizeVar s1(ge::Symbol("s1"));
-  ge::SizeVar s2(ge::Symbol("s2"));
+    ge::AscGraph graph("test");
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
 
-  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
-  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
-  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto zo = graph.CreateAxis("zo", s1 + s2);
+    auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+    auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
 
-  ge::AscGraph graph("test");
-  ge::ascir_op::Data x("x", graph);
-  std::shared_ptr<ge::AscNode> node = graph.FindNode("x");
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
-  ASSERT_EQ(result.size(), 1);
-  ASSERT_EQ(result[0]->size, ge::Symbol(8192));
-  ASSERT_EQ(result[0]->life_time_axis_id, -1);
+    ge::ascir_op::Data x1("x1", graph);
+    ge::ascir_op::Load load1("load1");
+    ge::ascir_op::Lt lt("compare");
+    ge::ascir_op::Store store("store");
+    ge::ascir_op::Output y("y");
+
+    x1.attr.sched.axis = {z0.id, zo_s_0.id};
+    x1.y.dtype = ge::DT_FLOAT;
+    *x1.y.axis = {z0.id, zo_s_0.id};
+    *x1.y.repeats = {s0, s1};
+    *x1.y.strides = {s1, Symbol(1)};
+
+    load1.x = x1.y;
+    load1.attr.sched.axis = {z0.id, zo_s_0.id};
+    load1.y.dtype = ge::DT_FLOAT;
+    *load1.y.axis = {z0.id, zo_s_0.id};
+    *load1.y.repeats = {s0, s1};
+    *load1.y.strides = {s1, Symbol(1)};
+    *load1.y.vectorized_axis = {z0.id, zo_s_0.id};
+
+    lt.x1 = load1.y;
+    lt.x2 = load1.y;
+    lt.attr.sched.axis = {z0.id, zo_s_0.id};
+    lt.y.dtype = ge::DT_FLOAT;
+    *lt.y.axis = {z0.id, zo_s_0.id};
+    *lt.y.repeats = {s0, s1};
+    *lt.y.strides = {s1, Symbol(1)};
+
+    store.x = lt.y;
+    store.attr.sched.axis = {z0.id, zo_s_0.id};
+    store.y.dtype = ge::DT_FLOAT;
+    *store.y.axis = {z0.id, zo_s_0.id};
+    *store.y.repeats = {s0, s1};
+    *store.y.strides = {s1, Symbol(1)};
+
+    y.x = store.y;
+    y.attr.sched.axis = {z0.id, zo_s_0.id};
+    y.y.dtype = ge::DT_FLOAT;
+    *y.y.axis = {z0.id, zo_s_0.id};
+    *y.y.repeats = {s0, s1};
+    *y.y.strides = {s1, Symbol(1)};
+
+    std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
+    std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
+    ASSERT_EQ(result.size(), 1);
+    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir
 } // namespace ge

@@ -21,8 +21,10 @@
 
 namespace ge {
 namespace ascir {
+std::vector<std::unique_ptr<ge::TmpBufDesc>> GetTmpBuffer(const Expression &tmp_size);
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNode &node);
 Expression GetInputSize(ge::AscNodeInputs &node_inputs);
+std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge::AscNode &node);
 }
 }
 #endif // __ASCIR_REG_FUNC_DEFAULT_REG_FUNC_H__

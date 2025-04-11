@@ -20,13 +20,20 @@
 
 namespace ge {
 namespace ascir {
-std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNode &node)
+constexpr uint32_t DEFAULT_TEMP_BUFFER_SIZE = 8192;
+
+std::vector<std::unique_ptr<ge::TmpBufDesc>> GetTmpBuffer(const Expression &tmp_size)
 {
-    Expression tmp_size = ge::Symbol(8192);
     ge::TmpBufDesc desc = {tmp_size, -1};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
     tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
     return tmp_buf_descs;
+}
+
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNode &node)
+{
+    GELOGD("Node [%s] default temp buffer size: %u", node.GetNamePtr(), DEFAULT_TEMP_BUFFER_SIZE);
+    return GetTmpBuffer(ge::Symbol(DEFAULT_TEMP_BUFFER_SIZE));
 }
 
 Expression GetInputSize(ge::AscNodeInputs &node_inputs)
@@ -39,6 +46,16 @@ Expression GetInputSize(ge::AscNodeInputs &node_inputs)
     }
     Expression input_size = node_inputs[0].attr.repeats[axis_id] * node_inputs[0].attr.strides[axis_id];
     return input_size;
+}
+
+std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge::AscNode &node)
+{
+    auto node_inputs = node.inputs;
+    GE_ASSERT_TRUE(node_inputs.Size() > 0, "Node [%s] inputs size is 0.", node.GetNamePtr());
+    auto input_size = GetInputSize(node_inputs);
+    Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[0].attr.dtype)) * input_size;
+    GELOGD("Node [%s] temp buffer size: %s", node.GetNamePtr(), total_size.Str().get());
+    return GetTmpBuffer(total_size);
 }
 
 }

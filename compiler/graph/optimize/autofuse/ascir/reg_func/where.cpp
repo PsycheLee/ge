@@ -20,11 +20,18 @@ namespace ascir {
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcWhereTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+  auto inputs = node.inputs;
+  int32_t data_size = 0;
+  for (uint32_t i = 0U; i < inputs.Size(); ++i) {
+    data_size += GetSizeByDataType(inputs[i].attr.dtype);
+  }
+  Expression total_size = GetInputSize(inputs) * ge::Symbol(data_size);
+  GELOGD("[CalcWhereTmpSize]: temp buffer total_size: %s", total_size.Str().get());
+  return GetTmpBuffer(total_size);
 }
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcSelectTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+  return CalcWhereTmpSize(node);
 }
 }
 }

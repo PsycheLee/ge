@@ -57,7 +57,7 @@ TEST_F(CalcSigmoidTmpSizeTest, CalcSigmoidTmpSize_ShouldReturnCorrectSize_WhenNo
     auto node = graph.FindNode("x");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcSigmoidTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(8192));
+    ASSERT_EQ(result[0]->size, ge::Symbol(256));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir
