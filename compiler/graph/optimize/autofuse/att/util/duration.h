@@ -46,11 +46,11 @@ class Duration {
     uint64_t duration = now - call_start_;
     total_count_++;
     total_time_ += duration;
-    if (now > max_time_) {
-      max_time_ = now;
+    if (duration > max_time_) {
+      max_time_ = duration;
     }
-    if (now < min_time_) {
-      min_time_ = now;
+    if (duration < min_time_) {
+      min_time_ = duration;
     }
   }
 

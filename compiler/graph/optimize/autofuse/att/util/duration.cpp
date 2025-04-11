@@ -150,8 +150,8 @@ std::string DurationGenCommonCode() {
     "    uint64_t duration = now - call_start_;\n" \
     "    total_count_++;\n" \
     "    total_time_ += duration;\n" \
-    "    if (now > max_time_) max_time_ = duration;\n" \
-    "    if (now < min_time_) min_time_ = duration;\n" \
+    "    if (duration > max_time_) max_time_ = duration;\n" \
+    "    if (duration < min_time_) min_time_ = duration;\n" \
     "  }\n" \
     "\n" \
     "  void Print() {\n" \
