@@ -87,6 +87,9 @@ graphStatus InferShape4GatherV2(gert::InferSymbolShapeContext *context) {
   for (int64_t i = 0; i < axis; i++) {
     out_shape->AppendDim(real_in_shape.GetDim(i));
   }
+  for (int64_t i = 0L; i < batch_dims; i++) {
+    ASSERT_SYMBOL_EQ(real_in_shape.GetDim(i), indies_shape->GetDim(i));
+  }
   for (int64_t i = batch_dims; i < rank_indices; i++) {
     out_shape->AppendDim(indies_shape->GetDim(i));
   }

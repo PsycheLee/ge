@@ -453,6 +453,9 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
     GE_ASSERT_SUCCESS(RecoverAbnormalReshape(graph, node));
     const auto ret = InferOneNode(node);
     GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[InferOneNode] failed,name[%s]", node->GetName().c_str());
+    if (ret == UNSUPPORTED) {
+      GELOGW("InferOneNode unsupport, node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
+    }
     if (ret == SUCCESS) {
       GE_ASSERT_SUCCESS(UpdateSymbolShapeAndDtypeToPeerInputs(node));
     }
@@ -506,7 +509,8 @@ Status SymbolicShapeInference::DoInferAndUpdate(const NodePtr &node, const OpDes
   GE_ASSERT_TRUE((infer_ret == SUCCESS) || (infer_ret == UNSUPPORTED),
                  "[Call][InferSymbolShapeFunc] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str());
   if (infer_ret == UNSUPPORTED) {
-    GELOGI("infer_symbol_shape return unsupported");
+    GELOGW("Symbol infer unsupported, node %s[%s].",
+        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return UNSUPPORTED;
   }
   GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_symbol_shape_ctx));
@@ -533,7 +537,8 @@ Status SymbolicShapeInference::DoComputeAndUpdate(const NodePtr &node, const OpD
   GE_ASSERT_TRUE(ret == ge::GRAPH_SUCCESS || ret == ge::UNSUPPORTED,
                  "[Call][InferSymbolCompute] failed, op_desc[%s], ret[%d]", op_desc->GetName().c_str());
   if (ret == ge::UNSUPPORTED) {
-    GELOGW("after symbol compute, %s unsupported", op_desc->GetNamePtr());
+    GELOGW("Symbol compute unsupported, node %s[%s].",
+        op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return ge::UNSUPPORTED;
   }
   GE_ASSERT_GRAPH_SUCCESS(UpdateOpDescOutShape(op_desc, infer_symbol_shape_ctx));

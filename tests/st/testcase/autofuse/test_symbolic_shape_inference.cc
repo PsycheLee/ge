@@ -313,15 +313,11 @@ TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
   auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data_2", nullptr);
   auto const1 = EsCreateScalarInt32(graph_, 0);
 
-  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"(s0 * s1)", "s2"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"(s3 * s4)", "s5"}).data(), 2), 0);
-  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "(s1 * s3 * s4)"}).data(), 2), 0);
+  auto shape_1 = EsShape(data0, 3); // DT_INT32
+  auto gather_1 = EsGatherV2(shape_1, const1, const1, 0, false, false);
 
-  auto shape1 = EsShape(data0, 3); // DT_INT32
-  auto gather_1 = EsGatherV2(shape1, const1, const1, 0, false, false);
-
-  auto shape2 = EsShape(data2, 3); // DT_INT32
-  auto gather_2 = EsGatherV2(shape2, const1, const1, 0, false, false);
+  auto shape_2 = EsShape(data1, 3); // DT_INT32
+  auto gather_2 = EsGatherV2(shape_2, const1, const1, 0, false, false);
 
   std::vector<EsbTensor *> esb;
   esb.push_back(gather_1);
@@ -335,7 +331,103 @@ TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_NE(cg, nullptr);
 
-  // todo: 如果补充了gather、pack等的symbol kernel，继续完善该用例
+  auto data_node0 = cg->FindNode("data_0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data_1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node2 = cg->FindNode("data_2");
+  ASSERT_NE(data_node2, nullptr);
+  auto data_op_desc2 = data_node2->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc2, "index", 2);
+  data_op_desc2->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  data_op_desc2->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  data_op_desc2->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc2->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  data_op_desc2->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  data_op_desc2->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+  std::vector<int64_t> dims_vec1 = {2, 3};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+  std::vector<int64_t> dims_vec2 = {1, 1, 4};
+  ge::Shape shape2({dims_vec2});
+  ge::TensorDesc td2{shape2, ge::FORMAT_ND, DT_INT64};
+  td2.SetOriginShape(shape2);
+  ge::Tensor tensor2{td2};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
+
+  auto reshape_op_0 = cg->FindFirstNodeMatchType("Reshape");
+  ASSERT_NE(reshape_op_0, nullptr);
+  auto reshape_op_desc0 = reshape_op_0->GetOpDesc();
+  reshape_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  reshape_op_desc0->MutableInputDesc(1)->SetDataType(DT_INT64);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto gather0 = cg->FindNode("GatherV2_2");
+  ASSERT_NE(gather0, nullptr);
+  auto gather_0_op_desc = gather0->GetOpDesc();
+  auto attr_0 = gather_0_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr_0, nullptr);
+  const auto result_dim_0 = attr_0->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  ASSERT_EQ(result_dim_0.empty(), true);
+  std::vector<Expression> expect_symbolic_value_0 = {Symbol("s0")};
+  const auto result_value_0 = attr_0->symbolic_tensor.GetSymbolicValue();
+  EXPECT_NE(result_value_0, nullptr);
+  EXPECT_EQ(*result_value_0, expect_symbolic_value_0);
+
+  auto gather1 = cg->FindNode("GatherV2_4");
+  ASSERT_NE(gather1, nullptr);
+  auto gather_1_op_desc = gather1->GetOpDesc();
+  auto attr_1 = gather_1_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr_1, nullptr);
+  const auto result_dim_1 = attr_1->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  ASSERT_EQ(result_dim_1.empty(), true);
+  std::vector<Expression> expect_symbolic_value_1 = {Symbol("s2")};
+  const auto result_value_1 = attr_1->symbolic_tensor.GetSymbolicValue();
+  EXPECT_NE(result_value_1, nullptr);
+  EXPECT_EQ(*result_value_1, expect_symbolic_value_1);
+
+  auto reshape_node = cg->FindNode("Reshape_6");
+  ASSERT_NE(reshape_node, nullptr);
+  auto reshape_node_op_desc = reshape_node->GetOpDesc();
+  auto attr_reshape = reshape_node_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr_reshape, nullptr);
+  std::vector<Expression> expect_shape_reshape = {Symbol("s0"), Symbol("s2")};
+  const auto result_dim_reshape = attr_reshape->symbolic_tensor.GetOriginSymbolShape().GetDims();
+  ASSERT_EQ(result_dim_reshape, expect_shape_reshape);
+
+  const auto result_value_reshape = attr_reshape->symbolic_tensor.GetSymbolicValue();
+  EXPECT_EQ(result_value_reshape, nullptr);
 }
 
 //
