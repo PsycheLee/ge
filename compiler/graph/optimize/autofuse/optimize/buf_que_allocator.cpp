@@ -27,6 +27,8 @@ constexpr int32_t kAfterReduceGid = 2;
 constexpr int32_t kDefaultGroup = -1;
 constexpr size_t kTQueReuseThreshold = 2UL;
 constexpr size_t kMaxVecInQueNum = 4UL;
+constexpr size_t kVecOutReuseThreshold = 2UL;
+
 bool PreHasReduce(ge::AscNode &node) {
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce) {
     return true;
@@ -54,6 +56,17 @@ int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) 
   reuse_id = cur_id++;
   return reuse_id;
 }
+
+int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, int64_t &cur_id) {
+  int64_t reuse_id;
+  if (free_budget.size() >= kVecOutReuseThreshold || (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold)) {
+    reuse_id = free_budget.front();
+    free_budget.pop();
+    return reuse_id;
+  }
+  reuse_id = cur_id++;
+  return reuse_id;
+}
 }  // namespace
 
 namespace optimize {
@@ -72,7 +85,7 @@ struct LifecycleComparator {
 };
 using LifecycleSet = std::set<NodeLifecycle, LifecycleComparator>;
 
-bool GetOverlapWithSetFlag(NodeLifecycle &node, LifecycleSet &set) {
+static bool GetOverlapWithSetFlag(NodeLifecycle &node, LifecycleSet &set) {
   bool overlap = false;
   for (const auto &it : set) {
     auto &other = const_cast<NodeLifecycle &>(it);
@@ -85,7 +98,7 @@ bool GetOverlapWithSetFlag(NodeLifecycle &node, LifecycleSet &set) {
   return overlap;
 }
 
-std::list<LifecycleSet> FindOverlappingNodeSets(const std::vector<NodeLifecycle> &lifecycles) {
+static std::list<LifecycleSet> FindOverlappingNodeSets(const std::vector<NodeLifecycle> &lifecycles) {
   std::list<LifecycleSet> overlapping_sets;
   const size_t total_cycle_size = lifecycles.size();
   std::vector<bool> used(total_cycle_size, false);
@@ -113,8 +126,8 @@ std::list<LifecycleSet> FindOverlappingNodeSets(const std::vector<NodeLifecycle>
   return overlapping_sets;
 }
 
-void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type,
-                     std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type,
+                            std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
   if (node.attr.api.compute_type == stop_type) {
     return;
   }
@@ -126,8 +139,8 @@ void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType sto
   }
 }
 
-void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::ComputeType stop_type,
-                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::ComputeType stop_type,
+                              std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
   if (ScheduleUtils::GetComputeType(node) == stop_type) {
     return;
   }
@@ -140,15 +153,15 @@ void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::Com
   }
 }
 
-void SetGroupId(const ascir::NodeView &node, int32_t group_id,
-                std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void SetGroupId(const ascir::NodeView &node, int32_t group_id,
+                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
   for (const auto &output : node->outputs()) {
     tensor_attr_to_sch_attr[&output->attr].group_id = group_id;
   }
 }
 
-void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id,
-                std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id,
+                       std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
   for (const auto &output : node->outputs()) {
     if (tensor_attr_to_sch_attr[&output->attr].group_id == kDefaultGroup) {
       has_mark_group_id = false;
@@ -283,7 +296,8 @@ Status BufQueAllocator::GetAndSetNodeTempBuffer(const ge::AscNodePtr &node) {
   std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*node);
   GE_LOGW_IF(buffers.empty(), "Node(%s/%s) temporary buffers are empty.", node->GetTypePtr(), node->GetNamePtr());
   for (const auto &b : buffers) {
-    GELOGD("Node(%s/%s) temp buffer size=%s, axis=%ld", node->GetTypePtr(), node->GetNamePtr(), b->size, b->life_time_axis_id);
+    GELOGD("Node(%s/%s) temp buffer size=%s, axis=%ld", node->GetTypePtr(), node->GetNamePtr(), b->size,
+           b->life_time_axis_id);
   }
   for (auto &buf_desc : buffers) {
     if (buf_desc != nullptr) {
@@ -347,8 +361,9 @@ static int64_t TryReuseOrShareVecInQueId(std::queue<int64_t> &vecin_free, const 
 size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
                                          std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
   std::queue<int64_t> vecin_free;
+  std::queue<int64_t> vecout_free;
+  std::set<int64_t> vecout_occupied;
   std::array<std::queue<int64_t>, kQueueSize> vec_free;
-  std::array<std::queue<int64_t>, kQueueSize> vecout_free;
 
   std::map<int64_t, int64_t> occupied_que_id_to_ref;
   std::set<int64_t> vecin_total;
@@ -375,7 +390,8 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
         vecin_total.emplace(used_que_id);
       } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
         // vecout复用vecout
-        const int64_t used_que_id = SetReuseIdByPriority(vecout_free[group], cur_que_id);
+        const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id);
+        vecout_occupied.emplace(used_que_id);
         output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = 2};
       } else {
         // vec复用vec
@@ -396,7 +412,8 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
           occupied_que_id_to_ref.erase(input->attr.que.id);
         }
       } else if (input->attr.mem.position == ge::Position::kPositionVecOut) {
-        vecout_free[group].push(input->attr.que.id);
+        vecout_free.push(input->attr.que.id);
+        vecout_occupied.erase(input->attr.que.id);
       } else {
         vec_free[group].push(input->attr.buf.id);
       }
@@ -430,7 +447,8 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
 // 定义一个数据结构，重新遍历所有节点，根据节点的size，将节点分为不同的group
 // 从输入开始遍历图，找到节点所属的组，然后从那个组中获取编号，每个组维护一个队列。
 // 按照节点顺序遍历计算图，通过GetAllNodes得到的即为此顺序。
-void GroupAllNodes(const ge::AscGraph &graph, std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+static void GroupAllNodes(const ge::AscGraph &graph,
+                          std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
   // 默认：0
   // broadcast前：1
   // reduce后broadcast前：2

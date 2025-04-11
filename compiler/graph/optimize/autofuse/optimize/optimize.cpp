@@ -46,8 +46,10 @@ Status StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
     if (!IsOps<Load>(store_out)) {
       continue;
     }
-    auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
+    auto in_anchor = node->GetInDataAnchor(0);
+    GE_ASSERT_NOTNULL(in_anchor);
+    auto src_anchor = in_anchor->GetPeerOutAnchor();
+    GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(src_anchor, in_anchor));
     auto store_out_anchor = store_out->GetOutDataAnchor(0);
     GE_ASSERT_NOTNULL(store_out_anchor);
     for (auto &dst_anchor : store_out_anchor->GetPeerInDataAnchors()) {
@@ -417,7 +419,7 @@ void FindNotLoopAxis(const ascir::NodeView& node, ascir::ImplGraph& impl_graph,
   }
 }
 
-Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) {
+Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
   (void)graph;
   for (auto &impl_graph : impl_graphs) {
     bool hasReduce = false;
@@ -469,7 +471,7 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &i
   return ge::SUCCESS;
 }
 
-Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) {
+Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
   for (auto &impl_graph : impl_graphs) {
     GE_CHK_STATUS_RET(this->BufQueAlloc(graph, impl_graph), "AllocBufQue failed");
   }
@@ -549,7 +551,8 @@ Status Optimizer::ChangeZeroStrideAxesContinuous(ge::AscGraph &impl_graph) const
   return ge::SUCCESS;
 }
 
-Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task, ScheduleResult &schedule_result) {
+Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_task,
+                                ScheduleResult &schedule_result) const {
   for (auto &grouped_graph : schedule_task.grouped_graphs) {
     GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(grouped_graph), "CompleteApiInfo failed");
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoScheduler");

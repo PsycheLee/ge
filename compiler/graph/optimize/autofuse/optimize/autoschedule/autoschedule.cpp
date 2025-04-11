@@ -12,7 +12,6 @@
 #include <array>
 #include <cstddef>
 #include <numeric>
-#include <iostream>
 #include <list>
 #include <sstream>
 #include <string>
@@ -21,25 +20,28 @@
 #include "ascir_utils.h"
 #include "schedule_utils.h"
 #include "common_utils.h"
-#include "graph/ascend_ir/utils/asc_tensor_utils.h"
+
+namespace {
+constexpr uint32_t kAlignWidth = 32U;
+}
 
 namespace optimize::autoschedule {
 // Ensure the axes order starts from 0 and increments sequentially.
-static void NormalizeAxisOrder(AxisGroup &axes_group_) {
-  std::vector<size_t> temp = axes_group_.axes_order;
+static void NormalizeAxisOrder(AxisGroup &axes_group) {
+  std::vector<size_t> temp = axes_group.axes_order;
   std::sort(temp.begin(), temp.end());
   auto last = std::unique(temp.begin(), temp.end());
   temp.erase(last, temp.end());
-  for (auto &num : axes_group_.axes_order) {
+  for (auto &num : axes_group.axes_order) {
     auto it = std::lower_bound(temp.begin(), temp.end(), num);
     num = std::distance(temp.begin(), it);
   }
 }
 
-void GetOuterAxes(const std::vector<ascir::AxisId> &axes_group, const ascir::AxisId &ub_tiling_id,
-                  const ascir::Axis &ub_tiling_outer_axis, const std::vector<size_t> &axes_order,
-                  std::vector<ascir::AxisId> &outer_axes, std::vector<size_t> &outer_axes_index,
-                  size_t axes_orderindex) {
+static void GetOuterAxes(const std::vector<ascir::AxisId> &axes_group, const ascir::AxisId &ub_tiling_id,
+                         const ascir::Axis &ub_tiling_outer_axis, const std::vector<size_t> &axes_order,
+                         std::vector<ascir::AxisId> &outer_axes, std::vector<size_t> &outer_axes_index,
+                         size_t axes_orderindex) {
   for (const ascir::AxisId axis_id : axes_group) {
     if (axis_id != ub_tiling_id) {
       outer_axes.push_back(axis_id);
@@ -102,7 +104,7 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
     // fuse reduce axis
     if (reduce_outer_axes.size() > 1) {
       tiling_case_.reduce_outer_id = graph_.MergeAxis(reduce_outer_axes)->id;
-      reduce_outer_axes = { tiling_case_.reduce_outer_id };
+      reduce_outer_axes = {tiling_case_.reduce_outer_id};
     } else if (reduce_outer_axes.size() == 1) {
       tiling_case_.reduce_outer_id = reduce_outer_axes.front();
     }
@@ -171,8 +173,8 @@ void Scheduler::ApplyTilingOneNode(ascir::NodeView &node) {
   ApplyTiling(node, tiling_case_.block_tiling_id, tiling_case_.block_tling);
 }
 
-void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vector<ascir::AxisId> &axis_group,
-                   ascir::AxisId ub_tiling_id, const std::pair<ge::AxisPtr, ge::AxisPtr> &ub_tiling) {
+static void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vector<ascir::AxisId> &axis_group,
+                          ascir::AxisId ub_tiling_id, const std::pair<ge::AxisPtr, ge::AxisPtr> &ub_tiling) {
   bool find_tile_in = false;
   for (const auto &axis : axis_group) {
     if (axis == ub_tiling_id) {
@@ -250,11 +252,12 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
     std::vector<ascir::SizeExpr> vectorized_strides;
     bool last_vec_axis_size = true;
     int32_t zeroStrideNum = zero_stride_num_;
-    for (auto axis = output_attr.vectorized_axis.rbegin(); axis != output_attr.vectorized_axis.rend(); ++axis) {
-      auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis);
+    for (auto axis_id = output_attr.vectorized_axis.rbegin(); axis_id != output_attr.vectorized_axis.rend();
+         ++axis_id) {
+      auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis_id);
       GE_ASSERT_TRUE(iter != output_attr.axis.end(),
-                     "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.", *axis,
-                     node->GetNamePtr());
+                     "Can not find vectorized axis [%ld] from [%s]'s output tensor, axis attr may be invalid.",
+                     *axis_id, node->GetNamePtr());
       size_t index = std::distance(output_attr.axis.begin(), iter);
       if (output_attr.strides[index] == 0) {
         if (last_vec_axis_size && zeroStrideNum-- <= 0) {
@@ -264,13 +267,15 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node) const {
         }
         vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {
+        auto axis = graph_.FindAxis(*axis_id);
+        GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", axis_id);
         vectorized_strides.emplace_back(size_product);
         if (last_vec_axis_size) {
           last_vec_axis_size = false;
           auto size = ge::GetSizeByDataType(output_attr.dtype);
-          size_product = size_product * ge::sym::Align(graph_.FindAxis(*axis)->size, 32 / size);
+          size_product = size_product * ge::sym::Align(axis->size, kAlignWidth / size);
         } else {
-          size_product = size_product * graph_.FindAxis(*axis)->size;
+          size_product = size_product * axis->size;
         }
       }
     }
@@ -299,7 +304,7 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
   return ge::SUCCESS;
 }
 
-bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const ascir::AxisId post) {
+static bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const ascir::AxisId post) {
   for (auto node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
@@ -410,8 +415,8 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
   };
 
-  auto append_reduce_case = [&](const TilingCase &base_case, auto r_id, bool is_reduce_output = false) {
-    if (is_reduce_output && r_id != kDefaultAxisId) {
+  auto append_reduce_case = [&](const TilingCase &base_case, auto reduce_id, bool is_reduce_output = false) {
+    if (is_reduce_output && reduce_id != kDefaultAxisId) {
       auto reduce_case = base_case;
       reduce_case.block_tiling_id = 1;
       reduce_case.reduce_is_block = true;
@@ -445,7 +450,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
   // todo
 }
 
-std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &tiling_case) {
+static std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &tiling_case) {
   std::stringstream ss;
   ss << graph_name;
   if (tiling_case.schedule_pattern == SchedulePattern::SCHEDULE_GENERAL) {

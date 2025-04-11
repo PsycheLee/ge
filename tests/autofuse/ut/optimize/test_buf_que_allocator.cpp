@@ -218,6 +218,86 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
   EXPECT_EQ(abs1_result->outputs[0].attr.buf.id, abs3_result->outputs[0].attr.buf.id);  // reuse in group
 }
 
+TEST(BufQueAllocatorUT, test_vecout_db_reuse) {
+  ge::AscGraph graph("LoadAbsStore");
+  ge::ascir_op::Data x("x", graph);
+  x.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.x = x.y;
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  load.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load.y;
+  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Max reduce0("reduce0");
+  reduce0.x = abs0.y;
+  reduce0.attr.api.compute_type = ComputeType::kComputeReduce;
+  reduce0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = reduce0.y;
+  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs1.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store1("store1");
+  store1.x = abs1.y;
+  store1.attr.api.compute_type = ComputeType::kComputeStore;
+  store1.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = reduce0.y;
+  abs2.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs2.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store2("store2");
+  store2.x = abs2.y;
+  store2.attr.api.compute_type = ComputeType::kComputeStore;
+  store2.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = reduce0.y;
+  abs3.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs3.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store3("store3");
+  store3.x = abs3.y;
+  store3.attr.api.compute_type = ComputeType::kComputeStore;
+  store3.attr.api.unit = ComputeUnit::kUnitMTE3;
+
+  ge::ascir_op::Output y1("y1");
+  y1.x = store1.y;
+  y1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Output y2("y2");
+  y2.x = store2.y;
+  y2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Output y3("y3");
+  y3.x = store3.y;
+  y3.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y3.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  size_t total_vecin_nums = 0UL;
+  BufQueAllocator().AllocateWithinGroup(graph, total_vecin_nums);
+
+  auto labs1_result = graph.FindNode(abs1.GetName().c_str());
+  EXPECT_EQ(labs1_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(labs1_result->outputs[0].attr.mem.reuse_id, 1);
+  auto abs2_result = graph.FindNode(abs2.GetName().c_str());
+  EXPECT_EQ(abs2_result->outputs[0].attr.que.id, 2);
+  EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, 2);
+  auto abs3_result = graph.FindNode(abs3.GetName().c_str());
+  EXPECT_EQ(abs3_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 3);
+}
+
 TEST(BufQueAllocatorUT, test_shorten_load_lifetime) {
   ge::AscGraph graph("shorten_load");
   auto ONE = Symbol(1);
@@ -594,6 +674,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *load0.y.axis = {z0.id, z1.id};
   *load0.y.repeats = {s0, s1};
   *load0.y.strides = {s1, ONE};
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
 
   ge::ascir_op::Data x1("x1", graph);
   x1.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -607,6 +688,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *load1.y.axis = {z0.id, z1.id};
   *load1.y.repeats = {s0, s1};
   *load1.y.strides = {ZERO, ZERO};
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
 
   ge::ascir_op::Broadcast broadcast1("broadcast1");
   broadcast1.x = x1.y;
@@ -616,6 +698,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *broadcast1.y.axis = {z0.id, z1.id};
   *broadcast1.y.repeats = {s0, s1};
   *broadcast1.y.strides = {ZERO, ONE};
+  broadcast1.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Broadcast broadcast2("broadcast1");
   broadcast2.x = x1.y;
@@ -625,6 +708,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *broadcast2.y.axis = {z0.id, z1.id};
   *broadcast2.y.repeats = {s0, s1};
   *broadcast2.y.strides = {s1, ONE};
+  broadcast2.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Add add0("add0");
   add0.x1 = load0.y;
@@ -635,6 +719,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *add0.y.axis = {z0.id, z1.id};
   *add0.y.repeats = {s0, s1};
   *add0.y.strides = {s1, ONE};
+  add0.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Data x2("x2", graph);
   x2.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -648,6 +733,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *load2.y.axis = {z0.id, z1.id};
   *load2.y.repeats = {s0, s1};
   *load2.y.strides = {s1, ONE};
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
 
   ge::ascir_op::Add add1("add1");
   add1.x1 = add0.y;
@@ -658,6 +744,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *add1.y.axis = {z0.id, z1.id};
   *add1.y.repeats = {s0, s1};
   *add1.y.strides = {s1, ONE};
+  add1.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Data x3("x3", graph);
   x3.attr.api.compute_type = ComputeType::kComputeInvalid;
@@ -671,6 +758,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *load3.y.axis = {z0.id, z1.id};
   *load3.y.repeats = {s0, s1};
   *load3.y.strides = {s1, ONE};
+  load3.attr.api.unit = ComputeUnit::kUnitMTE2;
 
   ge::ascir_op::Add add2("add2");
   add2.x1 = add1.y;
@@ -681,6 +769,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *add2.y.axis = {z0.id, z1.id};
   *add2.y.repeats = {s0, s1};
   *add2.y.strides = {s1, ONE};
+  add2.attr.api.unit = ComputeUnit::kUnitVector;
 
   ge::ascir_op::Store store("store");
   store.x = add1.y;
@@ -690,6 +779,7 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   *store.y.axis = {z0.id, z1.id};
   *store.y.repeats = {s0, s1};
   *store.y.strides = {s1, ONE};
+  store.attr.api.unit = ComputeUnit::kUnitMTE2;
 
   ge::ascir_op::Output y("y");
   y.x = store.y;
@@ -705,9 +795,9 @@ TEST(BufQueAllocatorUT, test_broadcast_id_mem_unique) {
   EXPECT_EQ(load1_result->outputs[0].attr.que.id, 1);
   EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 1);
   auto load2_result = graph.FindNode(load2.GetName().c_str());
-  EXPECT_EQ(load2_result->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load2_result->outputs[0].attr.que.id, 2);
   EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
   auto load3_result = graph.FindNode(load3.GetName().c_str());
   EXPECT_EQ(load3_result->outputs[0].attr.que.id, 0);
-  EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 3);
+  EXPECT_EQ(load3_result->outputs[0].attr.mem.reuse_id, 4);
 }
