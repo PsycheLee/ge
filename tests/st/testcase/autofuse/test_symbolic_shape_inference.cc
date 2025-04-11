@@ -1501,6 +1501,146 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
   ASSERT_EQ(out_shape.GetDim(5), Symbol(1));
 }
 
+TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"3", "2"}).data(), 2), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2", "4"}).data(), 2), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s2 = ge::Symbol(2);
+  auto s3 = ge::Symbol(3);
+  auto s4 = ge::Symbol(4);
+  auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("SoftmaxCrossEntropyWithLogits");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3}).GetDims());
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3, s4}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits2big) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"2", "4"}).data(), 2), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"3", "2"}).data(), 2), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s2 = ge::Symbol(2);
+  auto s3 = ge::Symbol(3);
+  auto s4 = ge::Symbol(4);
+  auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("SoftmaxCrossEntropyWithLogits");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3}).GetDims());
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3, s4}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogits) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"2", "3", "4", "5"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"3", "4", "5", "6"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s2 = ge::Symbol(2);
+  auto s3 = ge::Symbol(3);
+  auto s4 = ge::Symbol(4);
+  auto s5 = ge::Symbol(5);
+  auto s6 = ge::Symbol(6);
+  auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("SoftmaxCrossEntropyWithLogits");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3, s4, s5, s6}).GetDims());
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3, s4, s5, s6}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForSoftmaxCrossEntropyWithLogitsbig) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"3", "4", "5", "6"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"2", "3", "4", "5"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s2 = ge::Symbol(2);
+  auto s3 = ge::Symbol(3);
+  auto s4 = ge::Symbol(4);
+  auto s5 = ge::Symbol(5);
+  auto s6 = ge::Symbol(6);
+  auto softmaxcrossentropywithlogits = EsSoftmaxCrossEntropyWithLogits(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.loss, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(softmaxcrossentropywithlogits.backprop, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("SoftmaxCrossEntropyWithLogits");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3, s4, s5, s6}).GetDims());
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3, s4, s5, s6}).GetDims());
+}
+
 TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   // begin

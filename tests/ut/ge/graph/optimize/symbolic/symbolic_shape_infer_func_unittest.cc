@@ -315,6 +315,123 @@ public:
     }                                                                                                    \
   }
 
+static void TestForSoftmax(const std::string &op_name, const std::string &op_type) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 4));
+  auto input_shape0 = gert::SymbolShape({s0, s1, s2, s3});
+  auto input_shape1 = gert::SymbolShape({s1, s2, s3, s4});
+  InferSymbolShapeContextTestBuilder builder(op_type, op_name);
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape0)
+                              .AppendInputSymbolTensor(input_shape1)
+                              .OutputNum(2).Build();
+  auto func = GetInferFunc(op_type);
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape1.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
+
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+  ASSERT_EQ(guard_infos.size(), 4);
+  const std::set<std::string> expect_guard = {"(s3 < s4)","(s2 < s3)","(s1 < s2)","(s0 < s1)"};
+  for (auto &iter : guard_infos) {
+    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+  }
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLogits) {
+  TestForSoftmax("softmaxCrossEntropyWithLogits", "SoftmaxCrossEntropyWithLogits");
+}
+
+static void TestForSoftmaxbig(const std::string &op_name, const std::string &op_type) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 4));
+  auto input_shape0 = gert::SymbolShape({s1, s2, s3, s4});
+  auto input_shape1 = gert::SymbolShape({s0, s1, s2, s3});
+  InferSymbolShapeContextTestBuilder builder(op_type, op_name);
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape0)
+                              .AppendInputSymbolTensor(input_shape1)
+                              .OutputNum(2).Build();
+  auto func = GetInferFunc(op_type);
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape0.GetDims());
+
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+  ASSERT_EQ(guard_infos.size(), 4);
+  const std::set<std::string> expect_guard = {"(s3 <= s4)","(s2 <= s3)","(s1 <= s2)","(s0 <= s1)"};
+  for (auto &iter : guard_infos) {
+    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+  }
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLogitsbig) {
+  TestForSoftmaxbig("softmaxCrossEntropyWithLogits", "SoftmaxCrossEntropyWithLogits");
+}
+
+static void TestForSoftmax2(const std::string &op_name, const std::string &op_type) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s1, s2});
+  auto input_shape2 = gert::SymbolShape({s1});
+  InferSymbolShapeContextTestBuilder builder(op_type, op_name);
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape0)
+                              .AppendInputSymbolTensor(input_shape1)
+                              .OutputNum(2).Build();
+  auto func = GetInferFunc(op_type);
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape2.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
+
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+  ASSERT_EQ(guard_infos.size(), 2);
+  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(s1 < s2)");
+  EXPECT_EQ(std::string(guard_infos[1].expr.Serialize().get()), "(s0 < s1)");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLogits2) {
+  TestForSoftmax2("softmaxCrossEntropyWithLogits", "SoftmaxCrossEntropyWithLogits");
+}
+
+static void TestForSoftmax2big(const std::string &op_name, const std::string &op_type) {
+  ShapeEnvAttr shape_env;
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto input_shape0 = gert::SymbolShape({s1, s2});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
+  auto input_shape2 = gert::SymbolShape({s1});
+  InferSymbolShapeContextTestBuilder builder(op_type, op_name);
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape0)
+                              .AppendInputSymbolTensor(input_shape1)
+                              .OutputNum(2).Build();
+  auto func = GetInferFunc(op_type);
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape2.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape0.GetDims());
+
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+  ASSERT_EQ(guard_infos.size(), 2);
+  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(s1 <= s2)");
+  EXPECT_EQ(std::string(guard_infos[1].expr.Serialize().get()), "(s0 <= s1)");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLogits2big) {
+  TestForSoftmax2big("softmaxCrossEntropyWithLogits", "SoftmaxCrossEntropyWithLogits");
+}
 
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
