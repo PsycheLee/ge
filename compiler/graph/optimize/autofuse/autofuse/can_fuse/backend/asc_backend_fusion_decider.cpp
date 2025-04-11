@@ -368,12 +368,13 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
 
 ComputeGraphPtr AscBackendFusionDecider::CreateAscBackendNodeSubGraph(const NodePtr &node, uint32_t in_nums,
                                                                       uint32_t out_nums,
-                                                                      const std::vector<uint32_t> &node_output_index) {
+                                                                      const std::vector<uint32_t> &node_output_index,
+                                                                      const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) {
   const auto &sub_graph =
       ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
   GE_ASSERT_NOTNULL(sub_graph);
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveNodeToGraph(node, *sub_graph));
-  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums));
+  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums, pre_nodes));
   GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphOutput(sub_graph, node, out_nums, node_output_index));
   return sub_graph;
 }
@@ -635,12 +636,12 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
   if (node1->GetType() == kAscBackendType) {
     merged_subgraph =
         CreateAscBackendNodeSubGraph(node1, node_fuse_info.GetNode1InDataSize(), node_fuse_info.GetNode1OutNodeSize(),
-                                     node_fuse_info.GetNode1OutputIndex());
+                                     node_fuse_info.GetNode1OutputIndex(), node_fuse_info.GetNode1PreNodes());
   }
   if (node2->GetType() == kAscBackendType) {
     to_be_merged_subgraph =
         CreateAscBackendNodeSubGraph(node2, node_fuse_info.GetNode2InDataSize(), node_fuse_info.GetNode2OutNodeSize(),
-                                     node_fuse_info.GetNode2OutputIndex());
+                                     node_fuse_info.GetNode2OutputIndex(), node_fuse_info.GetNode2PreNodes());
   }
   GE_ASSERT_NOTNULL(merged_subgraph);
   GE_ASSERT_NOTNULL(to_be_merged_subgraph);

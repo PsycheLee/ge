@@ -115,9 +115,12 @@ class BackendUtils {
    * @param sub_graph 要创建输入数据节点的子图指针
    * @param node 需要连接输入数据节点的目标节点指针
    * @param in_nums 需要创建的输入数据节点的数量
+   * @param pre_nodes node前序节点信息
    * @return 返回操作状态，SUCCESS 表示成功，其他值表示失败
    */
-  static Status CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const NodePtr &node, uint32_t in_nums);
+  static Status CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const NodePtr &node, uint32_t in_nums,
+                                    const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes,
+                                    bool need_inherit_pre_node_tensor = true);
 
   /**
    * 该函数为子图（sub_graph）创建网络输出节点。

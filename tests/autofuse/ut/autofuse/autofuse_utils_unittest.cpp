@@ -324,12 +324,13 @@ NodePtr FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_grap
 }
 
 ComputeGraphPtr CreateAscBackendNodeSubGraph(const NodePtr &node, uint32_t in_nums, uint32_t out_nums,
-                                                 const std::vector<uint32_t> &node_output_index) {
+                                             const std::vector<uint32_t> &node_output_index,
+                                             const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) {
   const auto &sub_graph =
       ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
   GE_ASSERT_NOTNULL(sub_graph);
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveNodeToGraph(node, *sub_graph));
-  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums));
+  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums, pre_nodes));
   GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphOutput(sub_graph, node, out_nums, node_output_index));
   return sub_graph;
 }
@@ -396,7 +397,7 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
   auto attr3 = BackendUtils::GetNodeAutoFuseAttr(fused_node);
   ASSERT_NE(attr3, nullptr);
   attr3->SetFuseComputeGraph(fusion_decider.CreateAscBackendNodeSubGraph(addn1, node_fuse_info.GetNode1InDataSize(),
-    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex()));
+    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex(), node_fuse_info.GetNode1PreNodes()));
 
   auto attr4 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(attr4, nullptr);

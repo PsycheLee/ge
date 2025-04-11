@@ -74,7 +74,9 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
   if (node->GetType() == kAscBackendType) {
     auto new_node = ConvertAscBackendNodeToAscGraphNode(compute_graph, node);
     GE_ASSERT_NOTNULL(new_node);
-    GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(compute_graph, new_node, node->GetAllInDataAnchorsSize()));
+    std::vector<std::pair<ge::NodePtr, int32_t>> pre_nodes;
+    GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(compute_graph, new_node, node->GetAllInDataAnchorsSize(),
+                                                        pre_nodes, false));
 
     std::vector<uint32_t> node_output_index;
     GE_ASSERT_SUCCESS(GetNodeOutputIndex(node, node_output_index));

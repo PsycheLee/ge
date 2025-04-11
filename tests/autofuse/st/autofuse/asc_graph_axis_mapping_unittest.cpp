@@ -763,12 +763,13 @@ NodePtr FuseNodeTest(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_
 }
 
 ComputeGraphPtr CreateAscBackendNodeSubGraphTest(const NodePtr &node, uint32_t in_nums, uint32_t out_nums,
-                                                 const std::vector<uint32_t> &node_output_index) {
+                                                 const std::vector<uint32_t> &node_output_index,
+                                                 const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) {
   const auto &sub_graph =
       ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
   GE_ASSERT_NOTNULL(sub_graph);
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveNodeToGraph(node, *sub_graph));
-  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums));
+  GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphInput(sub_graph, node, in_nums, pre_nodes));
   GE_ASSERT_SUCCESS(BackendUtils::CreateSubGraphOutput(sub_graph, node, out_nums, node_output_index));
   return sub_graph;
 }
@@ -970,7 +971,7 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_fa
   ASSERT_EQ(fused_node->GetType(), kFusedAscBackendType);
   auto attr3 = BackendUtils::GetNodeAutoFuseAttr(fused_node);
   attr3->SetFuseComputeGraph(fusion_decider.CreateAscBackendNodeSubGraphTest(addn1, node_fuse_info.GetNode1InDataSize(),
-    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex()));
+    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex(), node_fuse_info.GetNode1PreNodes()));
 
   auto shape1 = compute_graph->FindNode("shape1");
   ASSERT_NE(shape1, nullptr);
@@ -1015,7 +1016,7 @@ MockAscBackendFusionDecider fusion_decider;
   ASSERT_EQ(fused_node->GetType(), kFusedAscBackendType);
   auto attr3 = BackendUtils::GetNodeAutoFuseAttr(fused_node);
   attr3->SetFuseComputeGraph(fusion_decider.CreateAscBackendNodeSubGraphTest(addn1, node_fuse_info.GetNode1InDataSize(),
-    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex()));
+    node_fuse_info.GetNode1OutNodeSize(), node_fuse_info.GetNode1OutputIndex(), node_fuse_info.GetNode1PreNodes()));
 
   AscGraphAxisMapping asc_graph_axis_map;
   auto const1 = compute_graph->FindNode("const1");

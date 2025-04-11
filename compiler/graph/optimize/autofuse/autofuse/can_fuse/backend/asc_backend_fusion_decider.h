@@ -179,7 +179,8 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 返回创建的子图指针，如果创建失败则返回 nullptr
    */
   ComputeGraphPtr CreateAscBackendNodeSubGraph(const NodePtr &node1, uint32_t in_nums, uint32_t out_nums,
-                                               const std::vector<uint32_t> &node_output_index);
+                                               const std::vector<uint32_t> &node_output_index,
+                                               const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes);
 
   /**
    * 合并两个子图并生成一个新的合并后的子图, 把subgraph2 merge到subgraph1中

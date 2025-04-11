@@ -427,7 +427,9 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &store_peer_node, const Out
   return SUCCESS;
 }
 
-Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const NodePtr &node, uint32_t in_nums) {
+Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const NodePtr &node, uint32_t in_nums,
+                                         const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes,
+                                         bool need_inherit_pre_node_tensor) {
   for (auto input_idx = 0U; input_idx < in_nums; input_idx++) {
     OpDescBuilder op_desc_builder("data_" + std::to_string(AutofuseUtils::GenUniqueNumber()), kDataType);
     op_desc_builder.AddInput("x");
@@ -436,6 +438,22 @@ Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const
     const auto &data_node = sub_graph->AddNode(op_desc);
     GE_ASSERT_SUCCESS(data_node->SetOwnerComputeGraph(sub_graph));
     GE_ASSERT_NOTNULL(data_node);
+
+    // fused中data需要继承前序node的输出tensor，但是序列化的时候不需要继承该信息
+    if (need_inherit_pre_node_tensor) {
+      GE_ASSERT_TRUE(static_cast<size_t>(input_idx) < pre_nodes.size(), "size %u VS size %zu",
+                     input_idx, pre_nodes.size());
+      auto pre_node_op_desc = pre_nodes[input_idx].first->GetOpDescBarePtr();
+      auto pre_node_desc = pre_node_op_desc->MutableOutputDesc(pre_nodes[input_idx].second);
+      GE_ASSERT_NOTNULL(pre_node_desc);
+      auto pre_node_attr = pre_node_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+      GE_ASSERT_NOTNULL(pre_node_attr);
+      auto data_desc = op_desc->MutableOutputDesc(0);
+      GE_ASSERT_NOTNULL(data_desc);
+      auto data_attr = data_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+      GE_ASSERT_NOTNULL(data_attr);
+      *data_attr = *pre_node_attr;
+    }
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), node->GetInDataAnchor(input_idx)));
   }
   GELOGD("node %s(%s) in num(%u), create subgraph input success.", node->GetNamePtr(), node->GetType().c_str(), in_nums);

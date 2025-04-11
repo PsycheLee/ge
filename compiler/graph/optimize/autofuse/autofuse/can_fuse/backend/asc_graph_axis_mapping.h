@@ -87,6 +87,14 @@ struct NodeFuseInfo {
    */
   void RollbackNode2InputMap(int32_t data_input);
 
+  std::vector<std::pair<ge::NodePtr, int32_t>> GetNode1PreNodes() const {
+    return node1_pre_nodes_;
+  }
+
+  std::vector<std::pair<ge::NodePtr, int32_t>> GetNode2PreNodes() const {
+    return node2_pre_nodes_;
+  }
+
  private:
   void Clear() {
     node1_input_map_.clear();
@@ -104,6 +112,8 @@ struct NodeFuseInfo {
     is_single_reference_.clear();
     node1_output_index_.clear();
     node2_output_index_.clear();
+    node1_pre_nodes_.clear();
+    node2_pre_nodes_.clear();
   }
 
   /**
@@ -185,6 +195,19 @@ struct NodeFuseInfo {
   Status GetNodeOutputIndex(const NodePtr &node, const uint32_t node_out_node_size, const uint32_t node_out_data_size,
                             std::vector<uint32_t> &node_output_index);
 
+  /**
+   * 该函数用于获取node的前序节点信息
+   * 主要逻辑包括：
+   * 1. 遍历node的输入anchor，获取连接它的上游输出anchor，然后获取输出anchor对应的节点
+   * 2. 将对应节点以及输出anchor的index添加到pre_nodes里
+   *
+   * @param node 数据节点指针
+   * @param in_nums node输入anchor的大小
+   * @param pre_nodes node的前序节点信息
+   * @return 返回 SUCCESS表示操作成功，否则返回 FAILED
+   */
+  Status GetNodePreInfo(const NodePtr &node, uint32_t in_nums, std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes);
+
  private:
   std::vector<int32_t> node1_input_map_;
   std::vector<int32_t> node2_input_map_;
@@ -201,6 +224,8 @@ struct NodeFuseInfo {
   uint32_t node1_out_node_size_;
   uint32_t node2_out_node_size_;
   std::vector<std::pair<int32_t, bool>> is_single_reference_;
+  std::vector<std::pair<ge::NodePtr, int32_t>> node1_pre_nodes_;
+  std::vector<std::pair<ge::NodePtr, int32_t>> node2_pre_nodes_;
 };
 
 class AscGraphAxisMapping {

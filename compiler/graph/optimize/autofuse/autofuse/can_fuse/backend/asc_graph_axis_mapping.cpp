@@ -231,6 +231,9 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_TRUE((same_input_map_.size()) != 0U || (node1_to_node2_link_map_.size() != 0U));
   GE_ASSERT_SUCCESS(GetFuseNodeInput(node1, node2, node1_input_map_, node2_input_map_));
   GE_ASSERT_SUCCESS(GetFuseNodeOutput(node1, node2, node1_output_map_, node2_output_map_));
+  // 获取两个节点的前序节点信息
+  GE_ASSERT_SUCCESS(GetNodePreInfo(node1, node1_in_data_size_, node1_pre_nodes_));
+  GE_ASSERT_SUCCESS(GetNodePreInfo(node2, node2_in_data_size_, node2_pre_nodes_));
   GELOGI(
       "get fuse info: node1 %s(%s) input size %u, output size %u, input map %s, output map %s, output index %s; "
       "node2 %s(%s) input "
@@ -240,6 +243,20 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
       AutofuseUtils::VectorToStr(node1_output_index_).c_str(), node2->GetNamePtr(), node2->GetType().c_str(),
       node2_in_data_size_, node2_out_node_size_, AutofuseUtils::VectorToStr(node2_input_map_).c_str(),
       AutofuseUtils::VectorToStr(node2_output_map_).c_str(), AutofuseUtils::VectorToStr(node2_output_index_).c_str());
+  return SUCCESS;
+}
+
+Status NodeFuseInfo::GetNodePreInfo(const NodePtr &node, uint32_t in_nums,
+                                    std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) {
+  for (auto input_idx = 0U; input_idx < in_nums; input_idx++) {
+    const auto &input_anchor = node->GetInDataAnchor(input_idx);
+    GE_ASSERT_NOTNULL(input_anchor);
+    const auto output_anchor = input_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(output_anchor);
+    auto pre_node = output_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(pre_node);
+    pre_nodes.emplace_back(pre_node, output_anchor->GetIdx());
+  }
   return SUCCESS;
 }
 
