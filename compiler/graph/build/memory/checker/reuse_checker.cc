@@ -132,14 +132,16 @@ int64_t GetMemoryType(const OpDesc *const op_desc, const int32_t out_index,
 }
 
 Status ModifySizeIfNeed(const OutDataAnchor *const out_data_anchor, int64_t &mem_size) {
-  // NoPaddingContinuousInput node last input, mem_size need use no-aligned size
+  // NoPaddingContinuousInput node input, mem_size need use no-aligned size
+  InDataAnchor *continous_node_in_anchor = nullptr;
   for (const auto peer_in : out_data_anchor->GetPeerInDataAnchorsPtr()) {
-    if (!MemLayoutConflictUtil::IsNoPaddingContinuousInput(peer_in->GetOwnerNodeBarePtr())) {
+    if (!MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in, true,
+                                                               continous_node_in_anchor)) {
       continue;
     }
-    const auto phony_concat_op_desc = peer_in->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
-    GE_ASSERT_NOTNULL(phony_concat_op_desc);
-    if (phony_concat_op_desc->GetInputsSize() != static_cast<size_t>(peer_in->GetIdx()) + 1U) {
+    GE_ASSERT_NOTNULL(continous_node_in_anchor);
+    if (continous_node_in_anchor->GetIdx() + 1U !=
+        continous_node_in_anchor->GetOwnerNodeBarePtr()->GetAllInDataAnchorsSize()) {
       continue;
     }
     const auto op_desc = out_data_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
@@ -152,6 +154,7 @@ Status ModifySizeIfNeed(const OutDataAnchor *const out_data_anchor, int64_t &mem
     GE_ASSERT_TRUE(no_aligned_size < static_cast<size_t>(std::numeric_limits<int64_t>::max()));
     mem_size = static_cast<int64_t>(no_aligned_size);
   }
+
   return SUCCESS;
 }
 }  // namespacekMaxLogLen

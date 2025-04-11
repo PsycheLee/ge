@@ -908,6 +908,36 @@ TEST_F(UtestGraphMemAssigner, PhonyConcatCascatedConnectRefNode_AssignSuccess) {
   EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
 }
 
+//
+//  a--c
+// 添加控制边保证拓扑序为，a b c d
+//            d       b
+//            |       |
+//      ref_node1   ref_node2
+//             \     /
+//               pc
+//                |
+//                e
+//                |
+//             netoutput
+//
+// a的生命周期在c结束，那么d可以复用吗？答案是不能。
+// 因为d和b的输出是连续内存，由于b不能复用a的内存，所以d也不能复用a的内存。
+//
+TEST_F(UtestGraphMemAssigner, PhonyConcatWithRefNodeInputs_AssignSuccess) {
+  auto root_graph = block_mem_ut::BuildPhonyConcatWithRefNodeInputs();
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+
+  auto b = root_graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  auto ref_node2 = root_graph->FindNode("ref_node2");
+  ASSERT_NE(ref_node2, nullptr);
+  EXPECT_EQ(b->GetOpDesc()->GetOutputOffset().at(0), ref_node2->GetOpDesc()->GetOutputOffset().at(0));
+}
+
 TEST_F(UtestGraphMemAssigner, AssignContinuousInputMemoryWithAtomicProcess) {
   DEF_GRAPH(graph) {
      auto atomic_memset = OP_CFG(MEMSET)

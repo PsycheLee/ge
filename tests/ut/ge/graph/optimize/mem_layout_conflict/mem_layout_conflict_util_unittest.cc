@@ -156,4 +156,46 @@ TEST_F(UtestMemLayoutConflictUtil, HasNotSupportPhysicalMemoryRefreshNode_return
   CheckFuncContext context{node_a, node_hcom, 0, 0, type_a, type_b, {node_a, node_hcom}, graph_info, result};
   EXPECT_FALSE(MemLayoutConflictUtil::HasNotSupportPhysicalMemoryRefreshNode(context));
 }
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         pc
+ */
+TEST_F(UtestMemLayoutConflictUtil, IsConnectToNoPaddingContinuousInputNode_Success) {
+  auto graph = MemConflictShareGraph::BuildConnectToNoPaddingContinuousInputThroughtRefNodeGraph();
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  InDataAnchor *continuous_input_node = nullptr;
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      a->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
+
+  ASSERT_NE(continuous_input_node, nullptr);
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      b->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
+  (void)continuous_input_node;
+}
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         hcom
+ */
+TEST_F(UtestMemLayoutConflictUtil, IsConnectToContinuousInputNode_Success) {
+  auto graph = MemConflictShareGraph::BuildConnectToContinuousInputThroughtRefNodeGraph();
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  InDataAnchor *continuous_input_node = nullptr;
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      a->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), false, continuous_input_node));
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      b->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), false, continuous_input_node));
+  (void)continuous_input_node;
+}
 } // namespace ge

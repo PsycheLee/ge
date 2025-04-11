@@ -178,6 +178,8 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildWhileSplitGraph();
 
   static ComputeGraphPtr BuildUnknowShapeGraph();
+  static ComputeGraphPtr BuildConnectToNoPaddingContinuousInputThroughtRefNodeGraph();
+  static ComputeGraphPtr BuildConnectToContinuousInputThroughtRefNodeGraph();
 };
 
 class FeatureMapRefreshOptionGuarder {

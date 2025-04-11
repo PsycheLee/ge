@@ -2238,6 +2238,70 @@ ComputeGraphPtr BuildPhonyConcatCascatedConnectRefNode() {
   return root_graph;
 }
 
+//
+//  a--c
+// 添加控制边保证拓扑序为，a b c d
+//            d       b
+//            |       |
+//      ref_node1   ref_node2
+//             \     /
+//               pc
+//                |
+//                e
+//                |
+//             netoutput
+//
+ComputeGraphPtr BuildPhonyConcatWithRefNodeInputs() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &pc = builder.AddNode("pc", "PhonyConcat", 2, 1, 1, {1, 2, 48, 448});
+  const auto &c = builder.AddNode("c", ADD, 1, 0, 1, {1, 1, 48, 448});
+  const auto &d = builder.AddNode("d", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &e = builder.AddNode("e", ADD, 1, 1, 1, {1, 1, 48, 448});
+
+  const auto &ref_node1 = builder.AddNode("ref_node1", "ADD", 1, 1, 1, {1, 1, 48, 448});
+  const auto &ref_node2 = builder.AddNode("ref_node2", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 48, 448});
+
+  AttrUtils::SetBool(ref_node1->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node1->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}};
+  ref_node1->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}};
+  AttrUtils::SetBool(ref_node2->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node2->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}};
+  ref_node2->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}};
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*b->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size -= 32;
+
+  TensorUtils::SetSize(*pc->GetOpDescBarePtr()->MutableOutputDesc(0), 2 * mem_size);
+
+  builder.AddDataEdge(a, 0, c, 0);
+  builder.AddDataEdge(d, 0, ref_node1, 0);
+  builder.AddDataEdge(ref_node1, 0, pc, 0);
+
+  builder.AddDataEdge(b, 0, ref_node2, 0);
+  builder.AddDataEdge(ref_node2, 0, pc, 1);
+
+  builder.AddDataEdge(pc, 0, e, 0);
+  builder.AddDataEdge(e, 0, netoutput, 0);
+
+  builder.AddControlEdge(a, b);
+  builder.AddControlEdge(b, c);
+  builder.AddControlEdge(c, d);
+
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
 /*
  *         data       mem_set
  *          |        /  /(ctrl)
