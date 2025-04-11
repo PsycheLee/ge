@@ -25,6 +25,14 @@ namespace {
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const int64_t kInvalidId = -1;
 
+ge::Expression GetMemorySize(const ge::DataType data_type, const ge::Expression &symbol_shape_size) {
+  uint32_t data_type_length = 1U;
+  (void) ge::TypeUtils::GetDataTypeLength(data_type, data_type_length);
+  data_type_length = (data_type_length > static_cast<uint32_t>(ge::kDataTypeSizeBitOffset))
+      ? (data_type_length - static_cast<uint32_t>(ge::kDataTypeSizeBitOffset)) : data_type_length;
+  return symbol_shape_size * ge::Symbol(data_type_length);
+}
+
 ge::Status GetReadsByNode(const ge::NodePtr &node, std::set<ge::MemoryBuffer> &reads) {
   for (const auto in_anchor : node->GetAllInDataAnchorsPtr()) {
     GE_ASSERT_NOTNULL(in_anchor);
@@ -43,7 +51,8 @@ ge::Status GetReadsByNode(const ge::NodePtr &node, std::set<ge::MemoryBuffer> &r
     if(attr_group == nullptr) {
       continue;
     }
-    reads.insert({peer_out_anchor.get(), &(attr_group->symbolic_tensor.GetOriginSymbolShape().GetSymbolShapeSize())});
+    reads.insert({peer_out_anchor.get(), GetMemorySize(output_tensor_desc->GetDataType(),
+        attr_group->symbolic_tensor.GetOriginSymbolShape().GetSymbolShapeSize())});
   }
   return ge::SUCCESS;
 }
@@ -59,9 +68,61 @@ ge::Status GetWritesByNode(const ge::NodePtr &node, std::set<ge::MemoryBuffer> &
     if (attr_group == nullptr) {
       continue;
     }
-    writes.insert({out_anchor, &(attr_group->symbolic_tensor.GetOriginSymbolShape().GetSymbolShapeSize())});
+    writes.insert({out_anchor, GetMemorySize(output_tensor_desc->GetDataType(),
+        attr_group->symbolic_tensor.GetOriginSymbolShape().GetSymbolShapeSize())});
   }
   return ge::SUCCESS;
+}
+
+ge::FusionStatistics GetFusionStatisticsByGraph(const ge::ComputeGraphPtr &graph) {
+  ge::FusionStatistics fusion_statistics;
+  if (!IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+    return fusion_statistics;
+  }
+  fusion_statistics.rw_memory_size = ge::Symbol(0);
+  fusion_statistics.nodes_size = graph->GetAllNodesSize();
+  fusion_statistics.min_scale = std::numeric_limits<size_t>::max();
+  fusion_statistics.max_scale = 1U;
+  fusion_statistics.average_scale = 1.0;
+  size_t asc_node_count = 0U;
+  size_t asc_node_size = 0U;
+  for (const auto &node: graph->GetAllNodes()) {
+    std::set<ge::MemoryBuffer> read_writes;
+    (void) GetReadsByNode(node, read_writes);
+    (void) GetWritesByNode(node, read_writes);
+    for (const auto &memory_buffer : read_writes) {
+      fusion_statistics.rw_memory_size = fusion_statistics.rw_memory_size + memory_buffer.size;
+    }
+    if ((node->GetType() == ge::kAscBackendType) || (node->GetType() == ge::kFusedAscBackendType)) {
+      const auto attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+      size_t node_size = 1U;
+      if ((attr != nullptr) && (attr->GetAscGraph() != nullptr)) {
+        node_size = ge::AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()))->GetAllNodesSize();
+      }
+      fusion_statistics.min_scale = std::min(node_size, fusion_statistics.min_scale);
+      fusion_statistics.max_scale = std::max(node_size, fusion_statistics.max_scale);
+      asc_node_count++;
+      asc_node_size += node_size;
+    }
+  }
+  if (asc_node_count > 0U) {
+    fusion_statistics.average_scale = static_cast<float_t>(asc_node_size) / static_cast<float_t>(asc_node_count);
+  }
+  if (fusion_statistics.min_scale == std::numeric_limits<size_t>::max()) {
+    fusion_statistics.min_scale = 1U;
+  }
+  return fusion_statistics;
+}
+
+void PrintFusionStatistics(const ge::FusionStatistics &before_fusion, const ge::FusionStatistics &after_fusion) {
+  GELOGI("before: nodes size:%zu, rw memory size:%s", before_fusion.nodes_size,
+         before_fusion.rw_memory_size.Str().get());
+  GELOGI("after : nodes size:%zu, rw memory size:%s", after_fusion.nodes_size,
+         after_fusion.rw_memory_size.Str().get());
+  GELOGI("reduce: nodes size:%zu, rw memory size:%s", before_fusion.nodes_size - after_fusion.nodes_size,
+         (before_fusion.rw_memory_size - after_fusion.rw_memory_size).Str().get());
+  GELOGI("AscBackend scale:min %zu, max:%zu, average:%.1f", after_fusion.min_scale, after_fusion.max_scale,
+         after_fusion.average_scale);
 }
 
 // 检查融合后是否存在输入或输出是自己的，这个topo会认为成环
@@ -194,7 +255,7 @@ Expression ScoreFusion::ScoreFusionMemory(const FusingNode &node1, const FusingN
     const auto it = node1_memory_buffers.find(memory_buffer);
     if (it != node1_memory_buffers.end()) {
       // 减少首次的+运算，提升性能
-      reduced_memory = (reduced_memory == kSymbolZero) ? *memory_buffer.size : (reduced_memory + *memory_buffer.size);
+      reduced_memory = (reduced_memory == kSymbolZero) ? memory_buffer.size : (reduced_memory + memory_buffer.size);
     }
   }
   return reduced_memory;
@@ -238,6 +299,7 @@ bool NodePair::operator<(const NodePair &other) const {
 Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
   const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
   GE_ASSERT_NOTNULL(graph);
+  const auto statistics_before_fusion = GetFusionStatisticsByGraph(graph);
 
   // 原图融合
   GE_ASSERT_SUCCESS(FuseGraph(graph, config.max_fuse_rounds, ""));
@@ -258,6 +320,9 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
     GE_ASSERT_SUCCESS(FuseGraph(attr->GetFuseComputeGraph(), 1U, "_" + fused_ascbc_node->GetName()));
   }
+
+  const auto statistics_after_fusion = GetFusionStatisticsByGraph(graph);
+  PrintFusionStatistics(statistics_before_fusion, statistics_after_fusion);
   return SUCCESS;
 }
 

@@ -19,6 +19,14 @@ namespace ge {
 class FusingNode;
 using FusingNodePtr = std::shared_ptr<FusingNode>;
 
+struct FusionStatistics {
+  size_t min_scale;          // AscBackend节点最小规模（asc子图内节点数)
+  size_t max_scale;          // AscBackend节点最大规模（asc子图内节点数)
+  float_t average_scale;     // AscBackend节点平均规模（asc子图内节点数)
+  size_t nodes_size;         // 整图上节点数
+  Expression rw_memory_size; // 整图读写内存大小
+};
+
 // 保存可以融合的节点对，并缓存融合后节省的内存大小和邻近性信息，减少重复运算提升性能
 class NodePair {
  public:
@@ -55,7 +63,7 @@ class MemoryBuffer {
   MemoryBuffer(MemoryBuffer &&other) = default;
   MemoryBuffer &operator=(MemoryBuffer &&other) = default;
 
-  MemoryBuffer(const Anchor *const b, const Expression *const s)
+  MemoryBuffer(const Anchor *const b, const Expression &s)
       : buffer(b), size(s) {}
 
   bool operator<(const MemoryBuffer &other) const {
@@ -67,7 +75,7 @@ class MemoryBuffer {
   }
 
   const Anchor *buffer;
-  const Expression *size;
+  const Expression size;
 };
 
 // 融合处理中间过程的临时node主要用于存储读写内存大小，原始节点数，最大最小排序等信息，用于融合决策判断
