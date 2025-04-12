@@ -19,6 +19,7 @@
 namespace optimize {
 namespace {
 constexpr size_t kExpectedConcatNodeNum = 1UL;
+constexpr uint32_t kMaxInputNum = 63U;
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs) {
@@ -34,11 +35,12 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<
   size_t concat_dim = 0;
   GE_CHK_STATUS_RET(ResolveConcatDim(concat_node, concat_dim, is_first_dim), "ResolveConcatDim failed");
 
-  if (is_first_dim) {
+  if (is_first_dim || (concat_node->inputs.Size() > kMaxInputNum)) {
     // gm concat
     GE_CHK_STATUS_RET(ConvertConcatToStores(graph, concat_node, concat_dim), "ConvertConcatToStores failed");
     graphs.emplace_back(graph);
-    GELOGI("Concat on first dim, 1 template was generated");
+    GELOGI("concat_first_dim = %d, num_inputs = %u, 1 template was generated",
+           static_cast<int32_t>(is_first_dim), concat_node->inputs.Size());
   } else {
     ascir::ImplGraph optimized_graph((graph.GetName() + "_remove_concat").c_str());
     optimized_graph.CopyFrom(graph);

@@ -1139,4 +1139,125 @@ TEST_F(OptimizerSt, concat_last1dim) {
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[0].Str().get()), "16");
   EXPECT_EQ(std::string(concat_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
 }
+
+TEST_F(OptimizerSt, ConcatFirstDim) {
+  ge::AscGraph graph("concat_1st_dim_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s0 + s1);
+
+  Data x1_op("x1", graph);
+  x1_op.ir_attr.SetIndex(0);
+  Data x2_op("x2", graph);
+  x2_op.ir_attr.SetIndex(1);
+  Data x3_op("x3", graph);
+  x3_op.ir_attr.SetIndex(2);
+
+  Load load_op1("load1");
+  Load load_op2("load2");
+  Load load_op3("load3");
+
+  std::vector<Data> all_data{x1_op, x2_op, x3_op};
+  std::vector<Load> all_load{load_op1, load_op2, load_op3};
+
+  for (size_t i = 0U; i < all_data.size(); ++i) {
+    auto &x_op = all_data[i];
+    auto &load_op = all_load[i];
+    x_op.y.dtype = ge::DT_FLOAT16;
+    load_op.x = x_op.y;
+    load_op.attr.sched.axis = {z3.id, z2.id};
+    load_op.y.dtype = ge::DT_FLOAT16;
+    *load_op.y.axis = {z3.id, z2.id};
+    load_op.y.dtype = ge::DT_FLOAT16;
+    *load_op.y.strides = {s2, ge::ops::One};
+    *load_op.y.repeats = {s0, s2};
+  }
+  load_op3.attr.sched.axis = {z3.id, z2.id};
+  *load_op3.y.axis = {z3.id, z2.id};
+  *load_op3.y.repeats = {s1, s2};
+
+  ascir_op::Add add_op("add");
+  add_op.attr.sched.axis = {z3.id, z2.id};
+  add_op.x1 = load_op1.y;
+  add_op.x2 = load_op2.y;
+  add_op.y.dtype = ge::DT_FLOAT16;
+  *add_op.y.axis = {z3.id, z2.id};
+  *add_op.y.strides = {s2, ge::ops::One};
+  *add_op.y.repeats = {s0, s2};
+
+  ascir_op::Abs abs_op("abs");
+  abs_op.attr.sched.axis = {z3.id, z2.id};
+  abs_op.x = load_op3.y;
+  abs_op.y.dtype = ge::DT_FLOAT16;
+  *abs_op.y.axis = {z3.id, z2.id};
+  *abs_op.y.strides = {s2, ge::ops::One};
+  *abs_op.y.repeats = {s1, s2};
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.attr.sched.axis = {z3.id, z2.id};
+  concat_op.x = {add_op.y, abs_op.y};
+  concat_op.y.dtype = ge::DT_FLOAT16;
+  *concat_op.y.axis = {z3.id, z2.id};
+  *concat_op.y.repeats = {s0 + s1, s2};
+  *concat_op.y.strides = {s2, ge::ops::One};
+
+  Store store_op("store");
+  store_op.attr.sched.axis = {z3.id, z2.id};
+
+  store_op.x = concat_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
+  *store_op.y.axis = {z3.id, z2.id};
+  *store_op.y.repeats = {s0 + s1, s2};
+  *store_op.y.strides = {s2, ge::ops::One};
+
+  Output y_op("y");
+  y_op.x = store_op.y;
+  y_op.ir_attr.SetIndex(0);
+  auto store_node = graph.FindNode("store");
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  int res = optimizer.Optimize(graph, schedule_results);
+  EXPECT_EQ(res, 0);
+  EXPECT_EQ(schedule_results.size(), 1);
+  auto &schedule_result = schedule_results[0];
+
+  std::set<std::string> offsets;
+  for (const auto &schedule_group : schedule_result.schedule_groups) {
+    for (auto &sub_impl_graph : schedule_group.impl_graphs) {
+      for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
+        if (sub_node->GetType() == "Store") {
+          std::string offset;
+          EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
+          offsets.emplace(offset);
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(offsets, (std::set<std::string>{"0", "(s0 * s2)"}));
+  EXPECT_EQ(schedule_result.input_nodes.size(), 3);
+  EXPECT_EQ(schedule_result.output_nodes.size(), 1);
+  EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
+  EXPECT_EQ(schedule_result.input_nodes[0]->GetName(), "x1");
+  EXPECT_EQ(schedule_result.input_nodes[1]->GetName(), "x2");
+  EXPECT_EQ(schedule_result.input_nodes[2]->GetName(), "x3");
+  EXPECT_EQ(schedule_result.output_nodes[0]->GetName(), "y");
+
+  std::set<std::string> axis_names_0;
+  std::set<std::string> axis_names_1;
+  for (const auto &axis : schedule_result.schedule_groups[0].impl_graphs[0].GetAllAxis()) {
+    axis_names_0.emplace(axis->name);
+  }
+  for (const auto &axis : schedule_result.schedule_groups[1].impl_graphs[0].GetAllAxis()) {
+    axis_names_1.emplace(axis->name);
+  }
+
+  std::set<std::string> expected_0{"z2", "z3_s_0", "z3_s_0z2", "z3_s_0z2T", "z3_s_0z2TB", "z3_s_0z2Tb", "z3_s_0z2t"};
+  std::set<std::string> expected_1{"z2", "z3_s_1", "z3_s_1z2", "z3_s_1z2T", "z3_s_1z2TB", "z3_s_1z2Tb", "z3_s_1z2t"};
+  EXPECT_EQ(axis_names_0, expected_0);
+  EXPECT_EQ(axis_names_1, expected_1);
+}
 }  // namespace optimize
