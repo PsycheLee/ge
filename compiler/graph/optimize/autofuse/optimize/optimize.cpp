@@ -9,6 +9,7 @@
 
 #include "optimize.h"
 #include <queue>
+#include <optional>
 #include "attr_utils.h"
 
 #include "ascir_ops.h"
