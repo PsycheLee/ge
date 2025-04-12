@@ -2709,10 +2709,10 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_infershape) {
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 6);
   ASSERT_EQ(out_shape.GetDim(0), Symbol(1));
-  ASSERT_EQ(out_shape.GetDim(1), Symbol("s1"));
-  ASSERT_EQ(out_shape.GetDim(2), Symbol("s2"));
-  ASSERT_EQ(out_shape.GetDim(3), Symbol("s3"));
-  ASSERT_EQ(out_shape.GetDim(4), Symbol("s4"));
+  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1")));
+  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2")));
+  ASSERT_EQ(out_shape.GetDim(3), sym::Ceiling(Symbol("s3")));
+  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4")));
   ASSERT_EQ(out_shape.GetDim(5), Symbol(1));
 }
 
