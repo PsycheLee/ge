@@ -2257,8 +2257,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
     return ge::FAILED;
   }
-  ge::Expression src0(One), src1(Zero), src2(Zero), src1_align(One);
-  ge::Expression dst0(One), dst1(Zero), dst2(Zero), dst1_align(One);
+  ge::Expression src0(One), src1(Zero), src2(Zero), src1_align(One), src2_align(One);
+  ge::Expression dst0(One), dst1(Zero), dst2(Zero), dst1_align(One), dst2_align(One);
   constexpr size_t two_dims = 2UL;
   if (in.vectorized_axis.size() == two_dims) {
     src0 = in.axis_size[in.vectorized_axis_pos[0]];
@@ -2317,9 +2317,10 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
             dst2 = One;
           }
           if (i == in.vectorized_axis.size() - 1) {
-            // 要求尾轴对齐
-            src2 = src2 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
-            dst2 = dst2 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
+            // 要求尾轴对齐, 尾轴的对齐大小, 取相邻外层的stride
+            GE_ASSERT_TRUE(i >= 1);
+            src2_align = in.vectorized_strides[i - 1];
+            dst2_align = out.vectorized_strides[i - 1];
           } else  {
             src2 = src2 * in.axis_size[in.vectorized_axis_pos[i]];
             dst2 = dst2 * out.axis_size[out.vectorized_axis_pos[i]];
@@ -2335,10 +2336,10 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
       << in << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, in) << "], "
       << tpipe.tiler.ActualSize(src0) << ", "
       << tpipe.tiler.ActualSize(src1) << " * " << tpipe.tiler.Size(src1_align) << ", "
-      << tpipe.tiler.ActualSize(src2) << ", "
+      << tpipe.tiler.ActualSize(src2) << " * " << tpipe.tiler.Size(src2_align) << ", "
       << tpipe.tiler.ActualSize(dst0) << ", "
       << tpipe.tiler.ActualSize(dst1) << " * " << tpipe.tiler.Size(dst1_align) << ", "
-      << tpipe.tiler.ActualSize(dst2) << ", "
+      << tpipe.tiler.ActualSize(dst2) << " * " << tpipe.tiler.Size(dst2_align) << ", "
       << tpipe.tmp_buf
       << ");" << std::endl;
   result = ss.str();
