@@ -206,7 +206,8 @@ struct NodeFuseInfo {
    * @param pre_nodes node的前序节点信息
    * @return 返回 SUCCESS表示操作成功，否则返回 FAILED
    */
-  Status GetNodePreInfo(const NodePtr &node, uint32_t in_nums, std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes);
+  Status GetNodePreInfo(const NodePtr &node, const uint32_t &in_nums,
+                        std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) const;
 
  private:
   std::vector<int32_t> node1_input_map_;

@@ -246,8 +246,8 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   return SUCCESS;
 }
 
-Status NodeFuseInfo::GetNodePreInfo(const NodePtr &node, uint32_t in_nums,
-                                    std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) {
+Status NodeFuseInfo::GetNodePreInfo(const NodePtr &node, const uint32_t &in_nums,
+                                    std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) const {
   for (auto input_idx = 0U; input_idx < in_nums; input_idx++) {
     const auto &input_anchor = node->GetInDataAnchor(input_idx);
     GE_ASSERT_NOTNULL(input_anchor);
