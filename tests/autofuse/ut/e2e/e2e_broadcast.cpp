@@ -376,7 +376,12 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   impl_graphs[0].CopyFrom(graph);
   optimize::AscGraphInfoComplete::CompleteApiInfo(impl_graphs[0]);
 
-  vector<ge::Expression> vectorized_strides{s2*s3*s4, s3*s4, s4, One};
+  ge::Expression align_s4 = ge::sym::Align(s4, (32/sizeof(float32_t)));
+
+  // broadcast的vectorized_strides
+  vector<ge::Expression> not_align_vectorized_strides{s2*s3*s4, s3*s4, s4, One};
+  vector<ge::Expression> vectorized_strides{s2*s3*align_s4, s3*align_s4, align_s4, One};
+
   /*
   * 向量化后四根轴
   * 对应上述load示例分别为
@@ -384,6 +389,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   * load_vectorized_strides{Zero, Zero, s4, One};
   * load_vectorized_strides{s2, One, Zero, Zero};
   */
+ /*
   vector<ge::Expression> load_vectorized_strides;
   load_stride = One;
   for (int i = is_broadcast_axis.size() - 1; i > 0; --i) {
@@ -395,17 +401,66 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
       load_stride = load_stride * all_size_var[i];
     }
   }
+*/
+/*
+repeate A  1  1 -- A B C
+streide 1  0  0
+v_s     1  0  0
+load - br - store
+
+repeate A1      A2  1  1 -- A B C
+stride  A2      1   0  0
+v_s     alignA2 1   0  0
+
+
+load   output vectorized_strides1
+br     output vectorized_strides2
+store  output vectorized_strides3
+
+*/
+
+  vector<ge::Expression> load_vectorized_strides;
+  load_stride = One;
+  bool first = true;
+  for (int i = is_broadcast_axis.size() - 1; i > 0; --i) {
+    // is_broadcast_axis包含全部轴，向量化只做后四根轴，此处只循环到第二根轴，即不遍历第0轴
+    if (is_broadcast_axis[i]) {
+      load_vectorized_strides.insert(load_vectorized_strides.begin(), Zero);
+    } else {
+      // 只对尾轴做对齐, 如果尾轴是broadcast，则不做对齐
+      if (first && (i == (is_broadcast_axis.size() - 1))) {
+        first = false;
+        load_vectorized_strides.insert(load_vectorized_strides.begin(), load_stride);
+        ge::Expression align_size = ge::sym::Align(all_size_var[i], (32/sizeof(float32_t)));
+        load_stride = load_stride * align_size;
+      } else {
+        load_vectorized_strides.insert(load_vectorized_strides.begin(), load_stride);
+        load_stride = load_stride * all_size_var[i];
+      }
+    }
+  }
+
   for (auto node : impl_graphs[0].GetAllNodes()) {
     if (IsOps<Data>(node) || IsOps<Output>(node)) {
       continue;
     }
     node->attr.sched.loop_axis = z0;
     node->outputs[0].attr.vectorized_axis = {z1, z2, z3, z4};
+    // if (IsOps<Load>(node)) {
+    //   node->outputs[0].attr.vectorized_strides = load_vectorized_strides;
+    // } else {
+    //   node->outputs[0].attr.vectorized_strides = vectorized_strides;
+    // }
+
     if (IsOps<Load>(node)) {
       node->outputs[0].attr.vectorized_strides = load_vectorized_strides;
+    //} else if (IsOps<Broadcast>(node)) {
     } else {
       node->outputs[0].attr.vectorized_strides = vectorized_strides;
-    }
+    } 
+    // else if (IsOps<Store>(node)) {
+    //   node->outputs[0].attr.vectorized_strides = not_align_vectorized_strides;
+    // }
   }
   optimizer.BufQueAlloc(graph, impl_graphs);
 

@@ -172,13 +172,13 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A1CtoABC) {
 
 INSTANTIATE_TEST_SUITE_P(M32_K_BlockAlign, E2E_Load_Broadcast_Multi_Axis_Store,
    ::testing::Values(
-    // 2,4,4,32 to 2,4,4,8,32
+       // 2,4,4,32 to 2,4,4,8,32
        std::vector<int>{2, 4, 4, 8, 32}
    ));
 
 INSTANTIATE_TEST_SUITE_P(M32_K_BlockNotAlign, E2E_Load_Broadcast_Multi_Axis_Store,
 ::testing::Values(
-    std::vector<int>{2, 4, 4, 5, 10}  
-    //会跑上面三个用例, 其中对第一个用例的场景A 1 1 to A B C 是 2, 4, 4, 1, 1 to 2, 4, 4, 5, 10
+    std::vector<int>{2, 4, 5, 5, 10}
+    //会跑上面三个用例, 其中对第一个用例的场景A 1 1 to A B C 是 2, 4, 5, 1, 1 to 2, 4, 5, 5, 10
 ));
 
