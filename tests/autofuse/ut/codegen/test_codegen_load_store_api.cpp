@@ -6,7 +6,7 @@ using namespace std;
 using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
-extern bool CalculateDmaParams(const Tensor &tensor, bool copy_in, DataCopyParams &param);
+extern bool CalculateDmaParams(const TPipe &tpipe, const Tensor &tensor, bool copy_in, DataCopyParams &param);
 
 /* 
 * Axis:              z0     z1  z2
@@ -23,6 +23,15 @@ TEST(CodegenLoadStore, CalculateDmaParams_UbGMContinus) {
     ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
     ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
   
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+  
+    codegen::TPipe tpipe("tpipe", tiler);
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
     auto node = graph.FindNode("x");
@@ -39,14 +48,14 @@ TEST(CodegenLoadStore, CalculateDmaParams_UbGMContinus) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 0);
     EXPECT_EQ(param.gm_strides.size(), 0);
     EXPECT_EQ(param.ub_strides.size(), 0);
     EXPECT_EQ(param.block_count, One);
     EXPECT_EQ(param.block_len, ge::Expression::Parse("s1*s2"));
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, Zero);
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "0");
 }
 
 /* 
@@ -64,6 +73,16 @@ TEST(CodegenLoadStore, CalculateDmaParams_DiscreteUbContinusGM) {
     ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
     ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
   
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+  
+    codegen::TPipe tpipe("tpipe", tiler);
+
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
     auto node = graph.FindNode("x");
@@ -81,14 +100,14 @@ TEST(CodegenLoadStore, CalculateDmaParams_DiscreteUbContinusGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 0);
     EXPECT_EQ(param.gm_strides.size(), 0);
     EXPECT_EQ(param.ub_strides.size(), 0);
     EXPECT_EQ(param.block_count, ge::Expression::Parse("s1"));
     EXPECT_EQ(param.block_len, ge::Expression::Parse("s2"));
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, Zero);
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "0");
 }
 
 /* 
@@ -105,6 +124,16 @@ TEST(CodegenLoadStore, CalculateDmaParams_ContinusUbDiscreteGM) {
     ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
     ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
     ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+  
+    codegen::TPipe tpipe("tpipe", tiler);
 
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
@@ -123,14 +152,14 @@ TEST(CodegenLoadStore, CalculateDmaParams_ContinusUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 0);
     EXPECT_EQ(param.gm_strides.size(), 0);
     EXPECT_EQ(param.ub_strides.size(), 0);
     EXPECT_EQ(param.block_count, ge::Expression::Parse("s1"));
     EXPECT_EQ(param.block_len, ge::Expression::Parse("s2"));
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, ge::Expression::Parse("s2"));
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "t.s2");
 }
 
 /* 
@@ -152,6 +181,20 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DContinusUbDiscreteGM) {
     ge::Axis z3{.id = 3, .name = "z3", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s3.expr};
     ge::Axis z4{.id = 4, .name = "z4", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s4.expr};
   
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddSizeVar(ge::SizeVar(s3));
+    tiler.AddSizeVar(ge::SizeVar(s4));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+    tiler.AddAxis(z3);
+    tiler.AddAxis(z4);
+
+    codegen::TPipe tpipe("tpipe", tiler);
+
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
     auto node = graph.FindNode("x");
@@ -170,7 +213,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DContinusUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 1);
     EXPECT_EQ(param.gm_strides.size(), 1);
     EXPECT_EQ(param.gm_strides[0], ge::Expression::Parse("4*s2*s3*s4"));
@@ -178,8 +221,8 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DContinusUbDiscreteGM) {
     EXPECT_EQ(param.ub_strides[0], ge::Expression::Parse("s2*s3*s4"));
     EXPECT_EQ(param.block_count, ge::Expression::Parse("s2*s3"));
     EXPECT_EQ(param.block_len, ge::Expression::Parse("s4"));
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, ge::Expression::Parse("s4"));
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "t.s4");
 }
 
 /* 
@@ -200,7 +243,21 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DDiscreteUbDiscreteGM) {
     ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
     ge::Axis z3{.id = 3, .name = "z3", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s3.expr};
     ge::Axis z4{.id = 4, .name = "z4", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s4.expr};
-  
+
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddSizeVar(ge::SizeVar(s3));
+    tiler.AddSizeVar(ge::SizeVar(s4));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+    tiler.AddAxis(z3);
+    tiler.AddAxis(z4);
+
+    codegen::TPipe tpipe("tpipe", tiler);    
+
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
     auto node = graph.FindNode("x");
@@ -220,7 +277,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DDiscreteUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 2);
     EXPECT_EQ(param.gm_strides.size(), 2);
     EXPECT_EQ(param.gm_strides[0], ge::Expression::Parse("4*s2*s3*s4"));
@@ -230,8 +287,8 @@ TEST(CodegenLoadStore, CalculateDmaParams_4DDiscreteUbDiscreteGM) {
     EXPECT_EQ(param.ub_strides[1], ge::sym::Align(z3.size*z4.size, 32));
     EXPECT_EQ(param.block_count, ge::Expression::Parse("s3"));
     EXPECT_EQ(param.block_len, ge::Expression::Parse("s4"));
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, ge::Expression::Parse("s4"));
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "t.s4");
 }
 
 /* 
@@ -253,7 +310,21 @@ TEST(CodegenLoadStore, CalculateDmaParams_ReorderContinusUbDiscreteGM) {
     ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
     ge::Axis z3{.id = 3, .name = "z3", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s3.expr};
     ge::Axis z4{.id = 4, .name = "z4", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s4.expr};
-  
+
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+    tiler.AddSizeVar(ge::SizeVar(s3));
+    tiler.AddSizeVar(ge::SizeVar(s4));
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+    tiler.AddAxis(z3);
+    tiler.AddAxis(z4);
+
+    codegen::TPipe tpipe("tpipe", tiler);    
+    
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
     auto node = graph.FindNode("x");
@@ -272,7 +343,7 @@ TEST(CodegenLoadStore, CalculateDmaParams_ReorderContinusUbDiscreteGM) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 2);
     EXPECT_EQ(param.outer_repeats[0], ge::Expression::Parse("s2"));
     EXPECT_EQ(param.outer_repeats[1], ge::Expression::Parse("s1"));
@@ -284,8 +355,8 @@ TEST(CodegenLoadStore, CalculateDmaParams_ReorderContinusUbDiscreteGM) {
     EXPECT_EQ(param.ub_strides[1], ge::Expression::Parse("s3*s4"));
     EXPECT_EQ(param.block_count, ge::Expression::Parse("s3"));
     EXPECT_EQ(param.block_len, ge::Expression::Parse("s4"));
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, ge::Expression::Parse("s4"));
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "t.s4");
 }
 
 /* 
@@ -302,7 +373,17 @@ TEST(CodegenLoadStore, CalculateDmaParams_scalar) {
     ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
     ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
     ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
-  
+    codegen::Tiler tiler;
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+
+    codegen::TPipe tpipe("tpipe", tiler); 
+
     ge::AscGraph graph("test");
     ge::ascir_op::Data x("x", graph);
     auto node = graph.FindNode("x");
@@ -319,12 +400,12 @@ TEST(CodegenLoadStore, CalculateDmaParams_scalar) {
     std::string dtype_name;
     Tensor::DtypeName(tensor.attr.dtype, dtype_name);
     DataCopyParams param;
-    EXPECT_EQ(CalculateDmaParams(Tensor(tensor, dtype_name), false, param), true);
+    EXPECT_EQ(CalculateDmaParams(tpipe, Tensor(tensor, dtype_name), false, param), true);
     EXPECT_EQ(param.outer_repeats.size(), 0);
     EXPECT_EQ(param.gm_strides.size(), 0);
     EXPECT_EQ(param.ub_strides.size(), 0);
     EXPECT_EQ(param.block_count, One);
     EXPECT_EQ(param.block_len, One);
-    EXPECT_EQ(param.src_stride, Zero);
-    EXPECT_EQ(param.dst_stride, Zero);
+    EXPECT_EQ(param.src_stride, "0");
+    EXPECT_EQ(param.dst_stride, "0");
 }

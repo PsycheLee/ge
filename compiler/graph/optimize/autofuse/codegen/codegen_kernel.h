@@ -375,8 +375,8 @@ struct DataCopyParams {
   std::vector<ascir::SizeExpr> ub_strides;
   ascir::SizeExpr block_count = ge::ops::One;
   ascir::SizeExpr block_len = ge::ops::One;
-  ascir::SizeExpr src_stride = ge::ops::Zero;
-  ascir::SizeExpr dst_stride = ge::ops::Zero;
+  std::string src_stride = "0";
+  std::string dst_stride = "0";
 };
 
 struct AxisInfo {
