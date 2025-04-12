@@ -15,6 +15,7 @@
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 #include "graph/symbolic.h"
+#include "graph/def_types.h"
 #include "graph_utils_ex.h"
 #include "pyascir_common_utils.h"
 #include "pyascir_types.h"
@@ -222,35 +223,76 @@ PyGetSetDef SchedInfo::GetSetters[] = {
 PyTypeObject SchedInfo::type = {
     PyVarObject_HEAD_INIT(nullptr, 0)
 };
-
+template <typename OpType>
 class IrAttr {
  public:
   struct Object {
     PyObject_HEAD ge::AscIrAttrDefBase *ir_attr;
   };
-  static PyTypeObject type;
+
+  // 每个 OpType 拥有独立的类型对象和属性列表
+  struct TypeData {
+    PyTypeObject type;
+    std::vector<PyGetSetDef> getsetters;
+  };
+
+  static TypeData &GetTypeData();
   static void Dealloc(PyObject *self);
-  static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
+  static PyObject *FromAscNode(ge::AscNodeAttr &node_attr, const char *op_type);
+  using handler = std::function<void(std::vector<PyGetSetDef> &)>;
+  static const std::map<std::string, handler> attr_handlers;
 };
 
-PyTypeObject IrAttr::type = {
-    PyVarObject_HEAD_INIT(nullptr, 0)
-};
+// 初始化 TypeData
+template <typename OpType>
+auto IrAttr<OpType>::GetTypeData() -> typename IrAttr<OpType>::TypeData& {
+  static TypeData data = []() {
+    TypeData d;
+    d.type = {PyVarObject_HEAD_INIT(nullptr, 0)};
+    d.getsetters = {{nullptr}};  // 初始哨兵
+    return d;
+  }();
+  return data;
+}
 
-PyObject *IrAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
-  auto ir_attr = (IrAttr::Object *)IrAttr::type.tp_alloc(&IrAttr::type, 0);
+template <typename OpType>
+PyObject *IrAttr<OpType>::FromAscNode(ge::AscNodeAttr &node_attr, const char *op_type) {
+  auto &typedata = GetTypeData();
+  auto &type = typedata.type;
+  auto &getsetters = typedata.getsetters;
+
+  getsetters.clear();
+  type.tp_name = "IrAttr";
+  type.tp_basicsize = sizeof(IrAttr::Object);
+  type.tp_itemsize = 0;
+  type.tp_dealloc = IrAttr::Dealloc;
+  type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  type.tp_doc = "ir attrs.";
+  auto handle_iter = attr_handlers.find(op_type);
+  if (handle_iter != attr_handlers.end()) {
+    handle_iter->second(getsetters);  // 填充当前 OpType 的属性
+  }
+  getsetters.push_back({nullptr});  // 重置哨兵
+  type.tp_getset = getsetters.data();
+  if (PyType_Ready(&type) < 0) {
+    return nullptr;
+  }
+  auto ir_attr = ge::PtrToPtr<PyObject, IrAttr::Object>(type.tp_alloc(&type, 0));
   if (ir_attr == nullptr) {
     return nullptr;
   }
+
   if (node_attr.ir_attr == nullptr) {
-    Py_DECREF(ir_attr);  // 释放对象
+    Py_DECREF(ir_attr);
     return nullptr;
   }
+
   ir_attr->ir_attr = node_attr.ir_attr.get();
-  Py_IncRef((PyObject *)ir_attr);
-  return (PyObject *)ir_attr;
+  return reinterpret_cast<PyObject *>(ir_attr);
 }
-void IrAttr::Dealloc(PyObject *self) {
+
+template <typename OpType>
+void IrAttr<OpType>::Dealloc(PyObject *self) {
   Py_TYPE(self)->tp_free(self);
 }
 class AscNodeAttr {
@@ -265,7 +307,8 @@ class AscNodeAttr {
   static PyTypeObject type;
 
   static void Dealloc(PyObject *self);
-  static PyObject *FromAscNode(ge::AscNodeAttr &node_attr);
+  template <typename OpType>
+  static PyObject *FromAscNode(ge::AscNodeAttr &node_attr, const char *op_type);
 };
 
 PyMemberDef AscNodeAttr::members[] = {{"api", T_OBJECT_EX, offsetof(Object, api), 0, nullptr},
@@ -282,8 +325,8 @@ void AscNodeAttr::Dealloc(PyObject *self) {
   Py_XDECREF(self_->ir_attr);
   Py_TYPE(self)->tp_free(self);
 }
-
-PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
+template <typename OpType>
+PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr, const char *op_type) {
   auto attr = (AscNodeAttr::Object *)AscNodeAttr::type.tp_alloc(&AscNodeAttr::type, 0);
   if (attr == nullptr) {
     return nullptr;
@@ -291,8 +334,7 @@ PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr) {
 
   attr->api = ApiInfo::FromAscNode(node_attr);
   attr->sched = SchedInfo::FromAscNode(node_attr);
-  attr->ir_attr = IrAttr::FromAscNode(node_attr);
-
+  attr->ir_attr = IrAttr<OpType>::FromAscNode(node_attr, op_type);
   Py_IncRef((PyObject *)attr);
   return (PyObject *)attr;
 }
@@ -535,8 +577,6 @@ struct OpsOperatorTypeObject {
   PyTypeObject &GetPyType();
   static OpsOperatorTypeObject &GetOpsType(PyTypeObject *type);
  private:
-  using handler = std::function<void(std::vector<PyGetSetDef> &getsetters)>;
-  static const map<std::string, handler> attr_handlers;
   PyTypeObject pytype;
   std::vector<PyMemberDef> members;
   std::vector<PyMethodDef> methods;
@@ -601,13 +641,6 @@ class OpsOperator {
       }
       graph->graph->AddNode(*op);
     }
-
-    auto attr = AscNodeAttr::FromAscNode(op->attr);
-    if (attr == nullptr) {
-      delete op;
-      return -1;
-    }
-
     auto self = (Object *)self_pyobject;
     self->op_base.name = PyUnicode_FromString(name);
     ge::AscendString op_type;
@@ -618,7 +651,7 @@ class OpsOperator {
     self->op_base.type = PyUnicode_FromString(op_type.GetString());
     self->op_base.op = op;
     self->op = op;
-    self->attr = attr;
+    self->attr = AscNodeAttr::FromAscNode<OpType>(op->attr, op_type.GetString());;
 
     for (int i = 0; i < op->GetOutputsSize(); ++i) {
       auto &attr_group = ge::AscTensorAttr::GetTensorAttr(op, i);
@@ -694,16 +727,10 @@ int OpsOperatorInput::_setter_list(PyObject *self, PyObject *value, void *closur
 
 template <typename OpType, typename AttrDefType>
 auto GetValidatedIrAttr(PyObject *self, const char *attr_type_name) -> AttrDefType* {
-  auto self_ = reinterpret_cast<typename OpsOperator<OpType>::Object *>(self);
-  ge::AscendString op_type{};
-  ge::AscendString op_name{};
-  (void)self_->op->GetOpType(op_type);
-  (void)self_->op->GetName(op_name);
-  auto ir_attr_obj = reinterpret_cast<IrAttr::Object *>(reinterpret_cast<AscNodeAttr::Object *>(self_->attr)->ir_attr);
-  PY_ASSERT(ir_attr_obj != nullptr, "Inner error, %s %s has no ir attr", op_name.GetString(), op_type.GetString());
+  auto ir_attr_obj = reinterpret_cast<typename IrAttr<OpType>::Object *>(self);
+  PY_ASSERT(ir_attr_obj != nullptr, "Inner error, has no ir attr", "");
   auto target_attr = dynamic_cast<AttrDefType *>(ir_attr_obj->ir_attr);
-  PY_ASSERT(target_attr != nullptr, "Inner error, %s %s ir attr type is not %s", op_name.GetString(),
-            op_type.GetString(), attr_type_name);
+  PY_ASSERT(target_attr != nullptr, "Inner error, ir attr type is not %s", attr_type_name);
   return target_attr;
 }
 
@@ -766,7 +793,8 @@ struct AutoRegAttrHandle<OpType, Attr, Attrs...> {
   }
 };
 
-const map<string, OpsOperatorTypeObject::handler> OpsOperatorTypeObject::attr_handlers = {
+template <typename OpType>
+const std::map<std::string, typename IrAttr<OpType>::handler> IrAttr<OpType>::attr_handlers = {
     {"Data", AutoRegAttrHandle<ge::ascir_op::Data, index_attr>::RegHandle},
     {"Scalar", AutoRegAttrHandle<ge::ascir_op::Scalar, value_attr>::RegHandle},
     {"IndexExpr", AutoRegAttrHandle<ge::ascir_op::IndexExpr, expr_attr>::RegHandle},
@@ -774,7 +802,6 @@ const map<string, OpsOperatorTypeObject::handler> OpsOperatorTypeObject::attr_ha
     {"Load", AutoRegAttrHandle<ge::ascir_op::Load, offset_attr>::RegHandle},
     {"Store", AutoRegAttrHandle<ge::ascir_op::Store, offset_attr>::RegHandle},
 };
-
 PyTypeObject &OpsOperatorTypeObject::GetPyType() {
   return pytype;
 }
@@ -799,11 +826,6 @@ void OpsOperatorTypeObject::InitPyType() {
           {input_defs[i].first.c_str(), nullptr, (setter)OpsOperatorInput::_setter, "", PyLong_FromLong(i)});
     }
   }
-  auto handle_ir_attr_iter = attr_handlers.find(op_type);
-  if (handle_ir_attr_iter != attr_handlers.end()) {
-    handle_ir_attr_iter->second(getsetters);
-  }
-
   methods.push_back({nullptr});
   members.push_back({nullptr});
   getsetters.push_back({nullptr});
@@ -899,7 +921,6 @@ static int OpsModule_init(PyObject *ascir_module) {
       std::pair{"AscNodeAttr", &pyascir::AscNodeAttr::type},
       std::pair{"ApiInfo", &pyascir::ApiInfo::type},
       std::pair{"SchedInfo", &pyascir::SchedInfo::type},
-      std::pair{"IrAttr", &pyascir::IrAttr::type},
       std::pair{"Operator", &pyascir::Operator::type},
       std::pair{"HintGraph", &pyascir::HintGraph::type},
       std::pair{"HintComputeGraph", &pyascir::HintComputeGraph::type},
@@ -995,18 +1016,6 @@ void pyascir_type_init() {
   SchedInfo::type.tp_getset = SchedInfo::GetSetters;
   SchedInfo::type.tp_init = nullptr;
   SchedInfo::type.tp_new = nullptr;
-  // IrAttr::type
-  IrAttr::type.tp_name = "IrAttr";
-  IrAttr::type.tp_basicsize = sizeof(IrAttr::Object);
-  IrAttr::type.tp_itemsize = 0;
-  IrAttr::type.tp_dealloc = IrAttr::Dealloc;
-  IrAttr::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  IrAttr::type.tp_doc = "ir attrs.";
-  IrAttr::type.tp_methods = nullptr;
-  IrAttr::type.tp_members = nullptr;
-  IrAttr::type.tp_getset = nullptr;
-  IrAttr::type.tp_init = nullptr;
-  IrAttr::type.tp_new = nullptr;
   // AscNodeAttr::type
   AscNodeAttr::type.tp_name = "AscNodeAttr";
   AscNodeAttr::type.tp_basicsize = sizeof(AscNodeAttr::Object);

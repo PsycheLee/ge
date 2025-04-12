@@ -124,8 +124,8 @@ class TestAscir():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Data("x", graph)
-        x.index = 0
-        assert x.index == 0
+        x.attr.ir_attr.index= 0
+        assert x.attr.ir_attr.index== 0
         cast = ascir.ops.Cast("cast")
         cast.x = x
         cast.attr.api.compute_type = "elemwise"
@@ -165,10 +165,10 @@ class TestAscir():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Scalar("x", graph)
-        x.value = '11.1'
+        x.attr.ir_attr.value = '11.1'
 
         debug_str = ascir.utils.debug_str(graph)
-        assert x.value == '11.1'
+        assert x.attr.ir_attr.value == '11.1'
         assert debug_str == "".join([
             "Graph: fused_graph\n",
             "Sizes:\n",
@@ -326,7 +326,7 @@ class TestAutofuseLoadAbsStore():
         buf_z2 = graph.create_axis("buf_z2", s2)
 
         arg3_1 = ascir.ops.Data("arg3_1", graph)
-        arg3_1.index = 0
+        arg3_1.attr.ir_attr.index= 0
         arg3_1.attr.sched.axis = [z0, z1, z2]
         arg3_1.y.dtype = ascir.dtypes.float16
         arg3_1.y.axis = [z0, z1, z2]
@@ -334,8 +334,8 @@ class TestAutofuseLoadAbsStore():
         arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         load = ascir.ops.Load("load")
-        load.offset = "0"
-        assert load.offset == "0"
+        load.attr.ir_attr.offset = "0"
+        assert load.attr.ir_attr.offset == "0"
         load.x = arg3_1
         load.attr.sched.axis = [z0, z1, z2]
         load.y.dtype = ascir.dtypes.float16
@@ -352,8 +352,8 @@ class TestAutofuseLoadAbsStore():
         abs_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         store = ascir.ops.Store("store")
-        store.offset = "1"
-        assert store.offset == "1"
+        store.attr.ir_attr.offset = "1"
+        assert store.attr.ir_attr.offset == "1"
         store.x = abs_op
         store.attr.sched.axis = [z0, z1, z2]
         store.y.dtype = ascir.dtypes.float16
@@ -362,8 +362,8 @@ class TestAutofuseLoadAbsStore():
         store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         buf1 = ascir.ops.Output("buf1", graph)
-        buf1.index = 0
-        assert buf1.index == 0
+        buf1.attr.ir_attr.index= 0
+        assert buf1.attr.ir_attr.index== 0
         buf1.x = store
         buf1.attr.sched.axis = [z0, z1, z2]
         buf1.y.dtype = ascir.dtypes.float16
@@ -624,8 +624,8 @@ class TestWorkspaceOptimize2():
         load.y.size = [ascir.SizeExpr(128), s6]
         constant = ascir.ops.Scalar('constant', NpuKernel16Graph)
         constant.attr.sched.axis = [buf98_z0, buf98_z1]
-        constant.value = '1.0'
-        assert constant.value == '1.0'
+        constant.attr.ir_attr.value = '1.0'
+        assert constant.attr.ir_attr.value == '1.0'
         constant.y.axis = [buf98_z0, buf98_z1]
         constant.y.strides = [s6, ascir.SizeExpr(1)]
         constant.y.size = [ascir.SizeExpr(128), s6]
@@ -719,8 +719,8 @@ class TestWorkspaceOptimize2():
         broadcast2.y.size = [ascir.SizeExpr(128), s6]
         indexexpr = ascir.ops.IndexExpr('indexexpr', NpuKernel16Graph)
         indexexpr.attr.sched.axis = [buf98_z0, buf98_z1]
-        indexexpr.expr = 0
-        assert indexexpr.expr == 0
+        indexexpr.attr.ir_attr.expr = 0
+        assert indexexpr.attr.ir_attr.expr == 0
         indexexpr.y.dtype = ascir.dtypes.float32
         indexexpr.y.axis = [buf98_z0, buf98_z1]
         indexexpr.y.strides = [s6, ascir.SizeExpr(1)]
@@ -842,7 +842,7 @@ class TestWorkspaceOptimize2():
         sqrt.y.size = [ascir.SizeExpr(128), s6]
         constant1 = ascir.ops.Scalar('constant1', NpuKernel16Graph)
         constant1.attr.sched.axis = [buf98_z0, buf98_z1]
-        constant1.value = '1'
+        constant1.attr.ir_attr.value = '1'
         constant1.y.axis = [buf98_z0, buf98_z1]
         constant1.y.strides = [s6, ascir.SizeExpr(1)]
         constant1.y.size = [ascir.SizeExpr(128), s6]
