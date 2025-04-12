@@ -241,8 +241,8 @@ class Tiler : public Code {
 
   /* 尾块生成处理 */
   std::string GenAxisSizeNew(const ascir::AxisId id) const;
-  std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis) const;
-  std::string CalcFromAxis(const ascir::AxisId id) const;
+  std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis, bool is_define = true) const;
+  std::string CalcFromAxis(const ascir::AxisId id, bool is_define = true) const;
 };
 
 class TPipe : public Variable {
@@ -355,8 +355,6 @@ struct Loop {
   const Tensor& GetReduceApiTensor(const TPipe &tpipe, bool is_input = false) const;
   Status GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
                             std::stringstream &ss);
-  void GenSizeOfVectorizedAxis(const TPipe &tpipe, std::string &first_str, std::string &first_atcual_str,
-                               std::string &last_str, std::string &last_actual_str, std::stringstream &ss) const;
   void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
   uint32_t GetReducePattern();
 

@@ -621,7 +621,7 @@ std::string codegen::Tiler::GenAxisSizeNew(const ascir::AxisId id) const {
   return ss.str();
 }
 
-std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis) const {
+std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis, bool is_define) const {
   stringstream ss;
 
   auto axis = this->GetAxis(id);
@@ -631,11 +631,11 @@ std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id
 
   if (IsFrom(loop_axis, axis.split_pair_other_id)) {
     auto outter = this->GetAxis(axis.split_pair_other_id);
-    ss << axis.actual_size.AsArg() << " = " <<
+    ss << (is_define ? axis.actual_size.AsArg() : axis.actual_size.Str()) << " = " <<
         outter.Str() << " < " << outter.axis_size <<
         " ? " << axis.axis_size.Str() <<
         " : " << axis.tail_size.Str() << ";" << endl;
-    ss << "const " << axis.loop_size.AsArg() << " = " << axis.actual_size.Str() << ";" << endl;
+    ss << (is_define ? axis.loop_size.AsArg() : axis.loop_size.Str()) << " = " << axis.actual_size.Str() << ";" << endl;
     ge::Expression actual_size = ge::Symbol(axis.actual_size.name.c_str());
     this->actual_sizes.emplace_back(std::make_pair(axis.size_expr, actual_size));
   }
@@ -643,20 +643,20 @@ std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id
   return ss.str();
 }
 
-std::string codegen::Tiler::CalcFromAxis(const ascir::AxisId id) const {
+std::string codegen::Tiler::CalcFromAxis(const ascir::AxisId id, bool is_define) const {
   stringstream ss;
   auto axis = this->GetAxis(id);
   if (IsInner(axis)) {
     auto from = this->GetAxis(axis.from[0]);
     auto peer = this->GetAxis(axis.split_pair_other_id);
-    ss << "const " << from.AsArg() << " = "
+    ss << (is_define ? from.AsArg() : from.Str()) << " = "
         << peer.Str() << " * " << this->Size(axis.size)
         << " + " << axis.Str() << ";" << std::endl;
     ss << this->CalcFromAxis(from.id);
   } else if (axis.type == Axis::Type::kAxisTypeMerged) {
     for (size_t i = 0; i < axis.from.size(); i++) {
       auto& from = this->GetAxis(axis.from[i]);
-      ss << from.AsArg() << " = " << axis.Str();
+      ss << (is_define ? from.AsArg() : from.Str()) << " = " << axis.Str();
       ss << " / ";
       ss << "(";
         for (size_t j = i + 1; j < axis.from.size(); j++) {
@@ -1907,12 +1907,12 @@ Status ReduceProdApicall(std::string api_name, const TPipe &tpipe, const std::ve
     return ge::SUCCESS;
 }
 
-void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst) {
+void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor &src, const Tensor &dst, bool is_tail = false) {
   std::stringstream first, first_actual, last, last_actual;
-  first << "uint32_t first = ";
-  first_actual << "uint32_t first_actual = ";
-  last << "uint32_t last = ";
-  last_actual << "uint32_t last_actual = ";
+  first << "uint32_t " << (is_tail ? "first_tail" : "first") << " = ";
+  first_actual << "uint32_t " << (is_tail ? "first_tail_actual" : "first_actual") << " = ";
+  last << "uint32_t " << (is_tail ? "last_tail" : "last") << " = ";
+  last_actual << "uint32_t " << (is_tail ? "last_tail_actual" : "last_actual") << " = ";
   std::string dtype_name;
   Tensor::DtypeName(dst.dtype, dtype_name);
   bool is_last = false;
@@ -1934,8 +1934,8 @@ void GetReduceMergedSize(const TPipe &tpipe, std::stringstream &ss, const Tensor
         last_actual << KernelUtils::SizeAlign() << "(" << axis.actual_size
           << ", 32/sizeof(" << dtype_name << "))";
       } else {
-        last << " * " << src.vectorized_strides[i-1];
-        last_actual << " * " << src.vectorized_strides[i-1];
+        last << " * " << tpipe.tiler.Size(src.vectorized_strides[i-1]);
+        last_actual << " * " << tpipe.tiler.Size(src.vectorized_strides[i-1]);
       }
       continue;
     }
@@ -3486,74 +3486,6 @@ Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::v
   return ge::SUCCESS;
 }
 
-void Loop::GenSizeOfVectorizedAxis(const TPipe &tpipe, std::string &first_str, std::string &first_actual_str,
-                                   std::string &last_str, std::string &last_actual_str, std::stringstream &ss) const {
-  auto x = GetReduceApiTensor(tpipe, true);
-  auto y = GetReduceApiTensor(tpipe, false);
-
-  stringstream first;
-  first << "uint32_t " << first_str << " = ";
-  stringstream first_actual;
-  first_actual << "uint32_t " << first_actual_str << " = ";
-  stringstream last;
-  last << "uint32_t " << last_str << " = ";
-  stringstream last_actual;
-  last_actual << "uint32_t " << last_actual_str << " = ";
-
-  std::string dtype_name;
-  Tensor::DtypeName(y.dtype, dtype_name);
-
-  bool is_last = false;
-  bool is_first= true;
-  for (size_t i = 0; i < x.vectorized_axis.size(); ++i) {
-    auto axis = tpipe.tiler.GetAxis(x.vectorized_axis[i]);
-    auto axis_size = tpipe.tiler.AxisSize(x.vectorized_axis[i]);
-    is_last = is_last ? is_last : (i > 0 && ((y.vectorized_strides[i] == 0 && y.vectorized_strides[i-1] != 0) ||
-      (y.vectorized_strides[i] != 0 && y.vectorized_strides[i-1] == 0)));
-    if (i == (x.vectorized_axis.size() - 1) && is_first) {
-      first << ";" << std::endl;
-      first_actual << ";" << std::endl;
-      last << KernelUtils::SizeAlign() << "(" << axis_size
-          << ", 32 / sizeof(" << dtype_name << "))";
-      last_actual << KernelUtils::SizeAlign() << "(" << axis_size
-          << ", 32 / sizeof(" << dtype_name << "))";
-      continue;
-    }
-    if (i == (x.vectorized_axis.size() - 1) && !is_first) {
-      last << "*" << x.vectorized_strides[i-1];
-      last_actual << "*" << x.vectorized_strides[i-1];
-      continue;
-    }
-    if (is_last) {
-      if (is_first) {
-        first << ";" << std::endl;
-        first_actual << ";" << std::endl;
-        last << axis_size;
-        last_actual << axis.actual_size;
-        is_first = false;
-      } else {
-        last << " * " << axis_size;
-        last_actual << " * " << axis.actual_size;
-      }
-      continue;
-    }
-    if (i == 0) {
-      first << axis_size;
-      first_actual << axis.actual_size;
-      continue;
-    }
-    first << " * " << axis_size;
-    first_actual << " * " << axis.actual_size;
-  }
-  last << ";" << std::endl;
-  last_actual << ";" << std::endl;
-  ss << first.str();
-  ss << first_actual.str();
-  ss << last.str();
-  ss << last_actual.str();
-  return;
-}
-
 uint32_t Loop::GetReducePattern() {
   std::map<std::string, int> reduce_pattern_map = {{"Sum", ReduceOpType::kSum}, {"Prod", ReduceOpType::kProd},
                                                    {"Mean", ReduceOpType::kMean}};
@@ -3604,6 +3536,8 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
 
       ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << " - " <<
          KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << "); " << axis << "++) " << "{" << std::endl;
+      /* 计算axis在尾块的索引 */
+      ss << axis << " += " << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ");" << std::endl;
       ss << tiler.CalcFromAxis(axis.id);
 
       std::string is_tail_last_str = is_tail_last ? "true" : "false";
@@ -3626,70 +3560,36 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
           }
         }
       }
-
-      GenSizeOfVectorizedAxis(tpipe, first_str, first_actual_str, last_str, last_actual_str, ss);
-      for (size_t i = 0; i < reduce_src_tensor.vectorized_axis.size(); i++) {
-        auto vec_axis = tpipe.tiler.GetAxis(reduce_src_tensor.vectorized_axis[i]);
-        if (tpipe.tiler.IsFrom(this->axis_id, vec_axis.split_pair_other_id)) {
-          ss << vec_axis.actual_size.Str() << " = " << axis.Str() << " < (" << axis.axis_size.Str() << " - "
-             << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ")) ? "
-             << vec_axis.axis_size.Str() << " : " << vec_axis.tail_size.Str() << ";" << endl;
-        }
-      }
-      GenSizeOfVectorizedAxis(tpipe, first_tail_str, first_tail_atcual_str, last_tail_str, last_tail_actual_str, ss);
+      GetReduceMergedSize(tpipe, ss, reduce_src_tensor, reduce_dst_tensor, true);
 
       /* 尾块处理 */
       ss << "{" << std::endl;
-      /* 计算axis在尾块的索引 */
-      ss << axis << " += " << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ");" << std::endl;
-      if (axis.type == Axis::Type::kAxisTypeMerged) {
-        for (size_t i = 0; i < axis.from.size(); i++) {
-          auto& from = tiler.GetAxis(axis.from[i]);
-          ss << from.Str() << " = " << axis.Str();
-          ss << " / ";
-          ss << "(";
-          for (size_t j = i + 1; j < axis.from.size(); j++) {
-            ss << tiler.GetAxis(axis.from[j]).loop_size << " * ";
-          }
-          ss << "1)";
-          ss << " % " << tiler.GetAxis(axis.from[i]).loop_size << ";" << std::endl;
-        }
-      }
-
       this->GenerateBody(tiler, tpipe, current_axis, ss, true);
       ss << "DataCopy(" << "tempTensor, " << reduce_src_tensor << ", " << KernelUtils::SizeAlign() << "("
          << reduce_src_tensor.actual_size << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
 
       if (is_ar) {
         ss << "ReduceInit<" << dtype_name << ", " << std::to_string(type_value) << ", " << is_tail_last_str << ">("
-           << "tempTensor, " << first_str << ", " << last_str << ", " << last_tail_actual_str << ", "
+           << "tempTensor, " << first_tail_str << ", " << last_tail_str << ", " << last_tail_actual_str << ", "
            << tpipe.tiler.GetAxis(reduce_dst_tensor.vectorized_axis.back()).actual_size << ");" << std::endl;
       }
+      ss << "}" << std::endl;
       /* 恢复axis在整块的索引 */
       ss << axis << " -= " << KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << ");" << std::endl;
-      if (axis.type == Axis::Type::kAxisTypeMerged) {
-        for (size_t i = 0; i < axis.from.size(); i++) {
-          auto& from = tiler.GetAxis(axis.from[i]);
-          ss << from.Str() << " = " << axis.Str();
-          ss << " / ";
-          ss << "(";
-          for (size_t j = i + 1; j < axis.from.size(); j++) {
-            ss << tiler.GetAxis(axis.from[j]).loop_size << " * ";
+      ss << tiler.CalcFromAxis(axis.id, false);
+      vectorized_axis.clear();
+      for (const auto& tensor : tpipe.tensors) {
+        for (auto axis_id: tensor.second.vectorized_axis) {
+          if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, false);
+            vectorized_axis.insert(axis_id);
           }
-          ss << "1)";
-          ss << " % " << tiler.GetAxis(axis.from[i]).loop_size << ";" << std::endl;
         }
       }
-      ss << "}" << std::endl;
+      GetReduceMergedSize(tpipe, ss, reduce_src_tensor, reduce_dst_tensor);
 
       /* 整块处理 */
       ss << "{" << std::endl;
-      for (size_t i = 0; i < reduce_src_tensor.vectorized_axis.size(); i++) {
-        auto vec_axis = tpipe.tiler.GetAxis(reduce_src_tensor.vectorized_axis[i]);
-        if (tpipe.tiler.IsFrom(this->axis_id, vec_axis.split_pair_other_id)) {
-          ss << vec_axis.actual_size.Str() << " = " << vec_axis.axis_size.Str() << ";" << endl;
-        }
-      }
       this->GenerateBody(tiler, tpipe, current_axis, ss, true);
 
       if (is_ar) {
@@ -3735,9 +3635,7 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
           }
         }
       }
-
-      GenSizeOfVectorizedAxis(tpipe, first_str, first_actual_str, last_str, last_actual_str, ss);
-
+      GetReduceMergedSize(tpipe, ss, reduce_src_tensor, reduce_dst_tensor);
       this->GenerateBody(tiler, tpipe, current_axis, ss, true);
 
       if (is_ar) {
