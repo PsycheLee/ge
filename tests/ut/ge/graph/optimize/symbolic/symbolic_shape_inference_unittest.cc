@@ -1390,17 +1390,15 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSelectWithGuard) {
   ASSERT_NE(select_attr, nullptr);
   auto select_symbol_shape = select_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(select_symbol_shape.GetDimNum(), 4);
-  EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s4");
+  EXPECT_EQ(std::string(select_symbol_shape.GetDim(0).Serialize().get()), "s0");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(2).Serialize().get()), "2");
   EXPECT_EQ(std::string(select_symbol_shape.GetDim(3).Serialize().get()), "2");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolAssertInfos();
   ASSERT_EQ(guard_infos.size(), 7);
   const std::set<std::string> expect_guard =
-      {"(2 == s7)", "(s1 == s5)", "(s0 == s4)", "(2 == s3)", "(2 == s6)", "(3 == s1)", "(s0 == s2)"};
+      {"(2 == s3)", "(2 == s6)", "(3 == s1)", "(s0 == s2)","(s3 == s7)","(3 == s5)","(s2 == s4)"};
   for (auto &iter : guard_infos) {
-    auto str = std::string(iter.expr.Serialize().get());
-    std::cout << str;
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
 }

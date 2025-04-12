@@ -1334,22 +1334,120 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReduceAnyD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
   auto func = GetInferFunc("Select");
   ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-
-  auto condition = gert::SymbolShape({s0, s1});
-  auto input_shape0 = gert::SymbolShape({s0, s1});
-  auto input_shape1 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder("Select", "select");
-  auto infer_context = builder.AppendInputSymbolTensor(condition)
-                              .AppendInputSymbolTensor(input_shape0)
-                              .AppendInputSymbolTensor(input_shape1)
-                              .OutputNum(1)
-                              .Build();
-
-  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  {
+    // 全相等
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 4);
+    const std::set<std::string> expect_guard = {"(s1 == s3)", "(s0 == s2)",
+                                                "(s3 == s5)", "(s2 == s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
+  {
+    // condition维度数量为1且等于输入的第0维度
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto condition = gert::SymbolShape({s0});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 3);
+    const std::set<std::string> expect_guard = {"(s0 == s2)", "(s3 == s5)", "(s2 == s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
+  {
+    // condition维度数量为0
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto condition = gert::SymbolShape({});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 2);
+    const std::set<std::string> expect_guard = {"(s3 == s5)", "(s2 == s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
+  {
+    // condition维度数量不为0或1且维度数量不等于后面的输入
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(4, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(2, InputSource(0, 5));
+    auto s6 = shape_env.CreateSymbol(4, InputSource(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, InputSource(0, 7));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3, s4});
+    auto input_shape1 = gert::SymbolShape({s5, s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 3);
+    const std::set<std::string> expect_guard = {"(s2 == s5)", "(s3 == s6)", "(s4 == s7)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
