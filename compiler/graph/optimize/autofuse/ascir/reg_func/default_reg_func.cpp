@@ -32,7 +32,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetTmpBuffer(const Expression &tmp_
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDefaultTmpSize(const ge::AscNode &node)
 {
-    GELOGD("Node [%s] default temp buffer size: %u", node.GetNamePtr(), DEFAULT_TEMP_BUFFER_SIZE);
+    GELOGD("Node %s[%s] default temp buffer size: %u", node.GetTypePtr(), node.GetNamePtr(), DEFAULT_TEMP_BUFFER_SIZE);
     return GetTmpBuffer(ge::Symbol(DEFAULT_TEMP_BUFFER_SIZE));
 }
 
@@ -51,10 +51,10 @@ Expression GetInputSize(ge::AscNodeInputs &node_inputs)
 std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge::AscNode &node)
 {
     auto node_inputs = node.inputs;
-    GE_ASSERT_TRUE(node_inputs.Size() > 0, "Node [%s] inputs size is 0.", node.GetNamePtr());
+    GE_ASSERT_TRUE(node_inputs.Size() > 0, "Node %s[%s] inputs size is 0.", node.GetTypePtr(), node.GetNamePtr());
     auto input_size = GetInputSize(node_inputs);
     Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[0].attr.dtype)) * input_size;
-    GELOGD("Node [%s] temp buffer size: %s", node.GetNamePtr(), total_size.Str().get());
+    GELOGD("Node %s[%s] temp buffer size: %s", node.GetTypePtr(), node.GetNamePtr(), total_size.Str().get());
     return GetTmpBuffer(total_size);
 }
 
