@@ -2287,7 +2287,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         if (i == in.vectorized_axis.size() - 1) {
           // 要求尾轴对齐, 尾轴的对齐大小, 取相邻外层的stride
           GE_ASSERT_TRUE(i >= 1);
-          src1_align = in.vectorized_strides[i - 1];
+          src1_align = out.vectorized_strides[i - 1];
           dst1_align = out.vectorized_strides[i - 1];
         } else  {
           src1 = src1 * in.axis_size[in.vectorized_axis_pos[i]];
@@ -2319,7 +2319,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
           if (i == in.vectorized_axis.size() - 1) {
             // 要求尾轴对齐, 尾轴的对齐大小, 取相邻外层的stride
             GE_ASSERT_TRUE(i >= 1);
-            src2_align = in.vectorized_strides[i - 1];
+            src2_align = out.vectorized_strides[i - 1];
             dst2_align = out.vectorized_strides[i - 1];
           } else  {
             src2 = src2 * in.axis_size[in.vectorized_axis_pos[i]];
