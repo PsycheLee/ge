@@ -68,19 +68,28 @@ __aicore__ inline void ReduceInit(const LocalTensor<T>& dst, const uint64_t dim_
       }
   }
   if (dim_r_current != dim_r) {
-      uint64_t repeat_count = (dim_r - dim_r_current + elem_num_one_repeat - 1) / elem_num_one_repeat;
+      uint64_t dim_r_diff = dim_r - dim_r_current;
+      uint64_t repeat_count = (dim_r_diff + elem_num_one_repeat - 1) / elem_num_one_repeat;
       if (repeat_count >= dim_a) {
-          for (uint64_t i = 0; i < dim_a; i++) {
-              Duplicate(dst[i * dim_r + dim_r_current], pad_value, dim_r - dim_r_current);
+          uint64_t dim_a_loop_times = dim_a / kMaxRepeatTimes;
+          uint64_t dim_a_reminder = dim_a - dim_a_loop_times * kMaxRepeatTimes;
+          for (uint64_t i = 0; i < dim_a_loop_times; i++) {
+              Duplicate(dst[i * kMaxRepeatTimes * dim_r + dim_r_current], pad_value,
+               dim_r_diff, kMaxRepeatTimes, 1, dim_r / align_num);
+          }
+          if (dim_a_reminder != 0) {
+            for (int64_t i = 0; i < dim_a_reminder; i++) {
+              Duplicate(dst[dim_a_loop_times * kMaxRepeatTimes * dim_r + dim_r_current], pad_value, dim_r_diff);
+            }
           }
           return;
       }
-      uint64_t reminder = (dim_r - dim_r_current) - (repeat_count - 1) * elem_num_one_repeat;
+      uint64_t reminder = dim_r_diff - (repeat_count - 1) * elem_num_one_repeat;
       for (uint64_t i = 0; i < repeat_count - 1; i++) {
-          Duplicate(dst[dim_r + i * elem_num_one_repeat],
+          Duplicate(dst[dim_r_current + i * elem_num_one_repeat],
           pad_value, elem_num_one_repeat, dim_a, 1, dim_r / align_num);
       }
-      Duplicate(dst[dim_r + (repeat_count - 1) * elem_num_one_repeat],
+      Duplicate(dst[dim_r_current + (repeat_count - 1) * elem_num_one_repeat],
           pad_value, reminder, dim_a, 1, dim_r / align_num);
   }
 }
