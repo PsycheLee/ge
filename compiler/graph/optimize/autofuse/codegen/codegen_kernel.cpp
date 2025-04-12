@@ -4083,6 +4083,8 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_li
   ss << std::endl;
   ss << "using namespace AscendC;" << std::endl;
   ss << std::endl;
+  ss << "KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);" << std::endl;
+  ss << std::endl;
 
   const static string kAscendcApiExtend = {
     #include "ascendc_api_extend_text.h"
