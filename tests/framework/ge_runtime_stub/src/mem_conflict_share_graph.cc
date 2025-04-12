@@ -1730,6 +1730,47 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserOutAndNoPaddingAndContinuousInpu
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
 }
+
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         pc
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildConnectToNoPaddingContinuousInputThroughtRefNodeGraph() {
+  const auto refnode = OP_CFG(ASSIGNADD).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", RELU)->NODE("refnode", refnode)->NODE("pc", PHONYCONCAT)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("b", RELU)->EDGE(0, 1)->NODE("pc", PHONYCONCAT));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetNoPaddingContinuousInput(graph, "pc");
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
+
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         hcom
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildConnectToContinuousInputThroughtRefNodeGraph() {
+  const auto refnode = OP_CFG(ASSIGNADD).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", RELU)->NODE("refnode", refnode)->NODE("hcom", HCOMALLREDUCE)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("b", RELU)->EDGE(0, 1)->NODE("hcom", HCOMALLREDUCE));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetContinuousInput(graph, "hcom");
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
+
 /*
  *      data
  *       |

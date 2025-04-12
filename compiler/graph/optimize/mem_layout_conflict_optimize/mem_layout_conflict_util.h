@@ -68,6 +68,9 @@ struct MemLayoutConflictUtil {
   static bool IsNoPaddingContinuousOutput(const NodePtr &node);
   static bool IsNoPaddingContinuousInput(const Node *node);
   static bool IsNoPaddingContinuousOutput(const Node *node);
+  // 是不是连接到需要连续输入的节点，通过RefNode连接的也考虑在内
+  static bool IsContinuousInputThroughRefNode(InDataAnchor *const in_data_anchor,
+                                              const bool no_padding, InDataAnchor *&continuous_node_in_anchor);
   static bool IsContinuousInput(const NodePtr &node);
   static bool IsContinuousInput(const Node *node);
   static bool IsContinuousOutput(const NodePtr &node);

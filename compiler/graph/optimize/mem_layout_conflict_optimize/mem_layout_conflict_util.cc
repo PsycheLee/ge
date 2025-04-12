@@ -9,6 +9,7 @@
 
 #include "mem_layout_conflict_util.h"
 #include <atomic>
+#include <stack>
 #include "runtime/rt.h"
 #include "common/checker.h"
 #include "graph/ge_context.h"
@@ -436,6 +437,37 @@ bool MemLayoutConflictUtil::IsNoPaddingContinuousInput(const Node *node) {
   bool is_nopading_input_continuous = false;
   (void)ge::AttrUtils::GetBool(op_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, is_nopading_input_continuous);
   return is_nopading_input_continuous && (node->GetAllInDataAnchorsSize() > 1U);
+}
+
+bool MemLayoutConflictUtil::IsContinuousInputThroughRefNode(InDataAnchor *const in_data_anchor,
+                                                            const bool no_padding,
+                                                            InDataAnchor *&continuous_node_in_anchor) {
+  GE_ASSERT_NOTNULL(in_data_anchor);
+  std::stack<InDataAnchor *> in_data_anchor_stack;
+  in_data_anchor_stack.push(in_data_anchor);
+
+  while (!in_data_anchor_stack.empty()) {
+    const auto in_anchor = in_data_anchor_stack.top();
+    in_data_anchor_stack.pop();
+    GE_ASSERT_NOTNULL(in_anchor);
+    continuous_node_in_anchor = in_anchor;
+    const auto  is_continue = no_padding ?
+        MemLayoutConflictUtil::IsNoPaddingContinuousInput(in_anchor->GetOwnerNodeBarePtr()) :
+        MemLayoutConflictUtil::IsContinuousInput(in_anchor->GetOwnerNodeBarePtr());
+    if (is_continue) {
+      return true;
+    }
+    const auto cur_node = in_anchor->GetOwnerNodeBarePtr();
+    for (const auto &out_anchor : cur_node->GetAllOutDataAnchors()) {
+      int32_t reuse_in_index;
+      if (GraphUtils::IsRefFromInput(out_anchor, reuse_in_index) && (reuse_in_index == in_anchor->GetIdx())) {
+        for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
+          in_data_anchor_stack.push(peer_in_anchor);
+        }
+      }
+    }
+  }
+  return false;
 }
 
 bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const Node *node) {
