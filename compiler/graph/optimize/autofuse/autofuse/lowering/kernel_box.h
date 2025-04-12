@@ -30,6 +30,7 @@ struct ExtraKernelBoxMeta {
   size_t num_loads = 0U;
   std::vector<const ge::Node *> ascend_ir_nodes;
   std::set<const ge::OutDataAnchor *> used_ascend_buffers;
+  std::set<const ge::OutDataAnchor *> optimized_ascend_buffers;
   std::set<loop::Edge> concrete_edges;  // edges consumed by this fused kernel
   std::string stream_label;
   std::string stream_priority;
@@ -88,6 +89,26 @@ struct KernelBoxMeta {
       }
       return GRAPH_SUCCESS;
     });
+
+    auto &used_buffers = extra->used_ascend_buffers;
+    auto &fused_nodes = extra->ascend_ir_nodes;
+    const auto rend = fused_nodes.rend();
+    for (auto iter = fused_nodes.rbegin(); iter != rend; ++iter) {
+      for (const auto &anchor : (*iter)->GetAllInDataAnchors()) {
+        auto anchor_src = anchor->GetPeerOutAnchor();
+        if (anchor_src == nullptr) {
+          continue;  // optional input with no feed
+        }
+        if (std::find(iter, rend, anchor_src->GetOwnerNode().get()) != rend) {
+          continue;  // anchor src is from inner fused nodes
+        }
+        if (used_buffers.find(anchor_src.get()) != used_buffers.end()) {
+          continue;  // anchor src is used by kernel box
+        }
+        extra->optimized_ascend_buffers.insert(anchor_src.get());
+      }
+    }
+
     return *extra;
   }
 
@@ -200,6 +221,10 @@ class KernelBox {
 
   const std::set<const ge::OutDataAnchor *> &GetInputAscendBuffers() {
     return GetExtraMeta().used_ascend_buffers;
+  }
+
+  const std::set<const ge::OutDataAnchor *> &GetOptimizedInputAscendBuffers() {
+    return GetExtraMeta().optimized_ascend_buffers;
   }
 
   size_t NumOps() {

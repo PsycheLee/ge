@@ -26,6 +26,12 @@
 
 namespace ge {
 namespace loop {
+#define GET_IR_ATTR_UNIQUE_(C, T, obj)                                                        \
+  auto ir_attr_##C = dynamic_cast<ascir_op::T::Asc##T##IrAttrDef *>(obj->attr.ir_attr.get()); \
+  GE_WARN_ASSERT(ir_attr_##C != nullptr);                                                     \
+  ir_attr_##C
+#define GET_IR_ATTR_UNIQUE(C, T, obj) GET_IR_ATTR_UNIQUE_(C, T, obj)
+#define GET_IR_ATTR(T, obj) GET_IR_ATTR_UNIQUE(__COUNTER__, T, obj)
 /**
  * AscVar是在asc的loop overrides执行过程中，用于表达Ascend IR的输出值的变量，
  * 它实际代表着一个AscIR Node的输出值
@@ -226,8 +232,7 @@ class AscOverrides final : public OpOverrides {
     }
     auto op = MakeAscVar<ascir_op::Scalar>(dtype);
     GE_WARN_ASSERT(op.Src() != nullptr);
-    auto ir_attr = op.Src()->attr.ir_attr.get();
-    static_cast<ascir_op::Scalar::AscScalarIrAttrDef *>(ir_attr)->SetValue(face);
+    GET_IR_ATTR(Scalar, op.Src())->SetValue(face);
     return MakeCse(cse_key, op);
   }
 
@@ -707,8 +712,7 @@ class AscOverrides final : public OpOverrides {
     }
     auto data = MakeAscVar<ascir_op::Data>(dtype);
     GE_WARN_ASSERT(data.Src() != nullptr);
-    auto ir_attr = data.Src()->attr.ir_attr.get();
-    static_cast<ascir_op::Data::AscDataIrAttrDef *>(ir_attr)->SetIndex(static_cast<int64_t>(inputs_.size() - 1U));
+    GET_IR_ATTR(Data, data.Src())->SetIndex(static_cast<int64_t>(inputs_.size() - 1U));
     return data;
   }
 
@@ -724,8 +728,7 @@ class AscOverrides final : public OpOverrides {
     GE_WARN_ASSERT(stored_buffers_.insert(buffer).second, "Store buffer %s twice", buffer.c_str());
     auto output = MakeRawNode<ascir_op::Output>({src});
     GE_WARN_ASSERT(output != nullptr);
-    auto ir_attr = output->attr.ir_attr.get();
-    static_cast<ascir_op::Output::AscOutputIrAttrDef *>(ir_attr)->SetIndex(0U);
+    GET_IR_ATTR(Output, output)->SetIndex(0);
     return AscOut(output);
   }
 

@@ -157,8 +157,8 @@ graphStatus AscIrLowerer::RemoveDirectNodeUnusedEdges(const ComputeGraphPtr &gra
     }
     for (auto &node_and_anchor : unused_node_and_anchors) {
       auto anchor = node_and_anchor.second;
-      GELOGI("Remove unused edge %s->%s before backend fuse", loop::BufferName(anchor->GetPeerOutAnchor()),
-             loop::BufferName(anchor));
+      GELOGI("Remove unused edge %s->%s before backend fuse", loop::BufferName(anchor->GetPeerOutAnchor()).c_str(),
+             loop::BufferName(anchor).c_str());
       GE_WARN_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(anchor->GetPeerOutAnchor(), anchor));
     }
   }

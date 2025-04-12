@@ -20,6 +20,7 @@
 #include "graph/utils/graph_utils.h"
 
 #include "lowering/loop_api.h"
+#include "lowering/asc_ir_lowerer.h"
 #include "lowering/lowerings.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
@@ -722,6 +723,37 @@ tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
 
+TEST_F(LoopGraphLoweringStrategyUT, NodeLiftSucceedIfLoweringNotUseInputData) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(data0);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto zero_like = es::ZerosLike(exp);
+    zero_like.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(zero_like, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  cg->FindFirstNodeMatchType("ZerosLike")->GetOpDesc()->SetType("ZeroLikeStub");
+  AscIrLowerer asc_ir_lower;
+  ASSERT_EQ(asc_ir_lower.Lowering(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.AscBackend(Exp_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Exp_0_out0_asc])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+  ASSERT_EQ(asc_ir_lower.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
+tmp0 = ge.Data(data0, [])
+tmp1 = ge.Exp(Exp_0, [tmp0])
+tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Exp_0])
+tmp3 = ge.NetOutput(NetOutput, [tmp2])
+)");
+}
+
 TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfuseReduction) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
@@ -775,7 +807,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Abs(Abs_0, [tmp0])
-tmp2 = ge.ZerosLike(ZerosLike_1, [tmp1])
+tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Abs_0])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }

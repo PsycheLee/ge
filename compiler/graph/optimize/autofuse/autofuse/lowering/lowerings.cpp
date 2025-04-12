@@ -330,6 +330,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   fuse_attrs->SetAscGraph(asc_graph->SharedGraph(), kernel_box.Type());
   fuse_attrs->SetOriginOutputBuffers({anchor});
   fuse_attrs->SetOriginNodes(kernel_box.GetAscendIrNodes());
+  fuse_attrs->SetOptimizedInputBuffers(kernel_box.GetOptimizedInputAscendBuffers());
   auto buffer_desc = loop::GetBufferDesc(anchor);
   GE_ASSERT_NOTNULL(buffer_desc);
   GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateOutputDesc(0, *buffer_desc));
@@ -349,25 +350,13 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
 }
 
 void RealizeUnusedBuffers(loop::KernelBox &kernel_box) {
-  auto &used_buffers = kernel_box.GetInputAscendBuffers();
-  auto &fused_nodes = kernel_box.GetAscendIrNodes();
-  const auto rend = fused_nodes.rend();
-  for (auto iter = fused_nodes.rbegin(); iter != rend; ++iter) {
-    for (const auto &anchor : (*iter)->GetAllInDataAnchors()) {
-      auto anchor_src = anchor->GetPeerOutAnchor();
-      if (anchor_src == nullptr) {
-        continue;  // optional input with no feed
-      }
-      if (std::find(iter, rend, anchor_src->GetOwnerNode().get()) != rend) {
-        continue;  // anchor src is from inner fused nodes
-      }
-      if (used_buffers.find(anchor_src.get()) != used_buffers.end()) {
-        continue;  // anchor src is used by kernel box
-      }
-      GELOGI("Unused buffer %s after lowering %s", loop::BufferName(anchor_src).c_str(),
-             loop::BufferName(kernel_box.TargetBuffer()).c_str());
-      loop::GetKernelBox(anchor_src).Realize();
-    }
+  auto &optimized_buffers = kernel_box.GetOptimizedInputAscendBuffers();
+  for (auto &buffer : optimized_buffers) {
+    GELOGI("Realize unused buffer %s after lowering %s", loop::BufferName(buffer).c_str(),
+           loop::BufferName(kernel_box.TargetBuffer()).c_str());
+    loop::GetKernelBox(
+        Anchor::DynamicAnchorCast<OutDataAnchor>(const_cast<OutDataAnchor *>(buffer)->shared_from_this()))
+        .Realize();
   }
 }
 
@@ -756,6 +745,11 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
     if (fuse_attrs->GetOriginOutputBuffers().size() > 1U) {
       GELOGD("Skip lifting node %s as num origin output anchors %zu > 1", node->GetName().c_str(),
              fuse_attrs->GetOriginOutputBuffers().size());
+      continue;
+    }
+    if (!fuse_attrs->GetOptimizedInputBuffers().empty()) {
+      GELOGD("Skip lifting node %s as it optimize buffer loads %s", node->GetName().c_str(),
+             loop::BufferName(*fuse_attrs->GetOptimizedInputBuffers().begin()).c_str());
       continue;
     }
     auto &origin_output = fuse_attrs->GetOriginOutputBuffers()[0];

@@ -24,6 +24,7 @@ struct AutofuseInnerAttrs {
   std::vector<ge::OutDataAnchor *> output_buffers;  // Asc节点负责写入的原始输出anchor，用于lifting
   // Asc输入anchor对应的原始Edge，由于Asc会在Lowering阶段，进行Load的Case，因此一个输出可能对应多个原始Edge
   std::map<size_t, std::set<const ge::InDataAnchor *>> concrete_edges;
+  std::set<const ge::OutDataAnchor *> optimized_input_buffers;  // Asc节点优化掉的读入anchor，例如ZerosLike的输入
   std::set<std::pair<ge::NodePtr, ge::NodePtr>> possible_fusion_nodes;   // 两个fused subgraph融合后可能出现的循环合并的nodes
   std::unique_ptr<FusionDecider> decider;
   std::vector<ge::NodePtr> fused_subgraph_outputs;  // 字图融合记录的保序输出信息
@@ -73,6 +74,14 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   void AddConcreteEdges(const size_t index, const ge::InDataAnchor *dst) {
     inner_attrs_.concrete_edges[index].insert(dst);
+  }
+
+  void SetOptimizedInputBuffers(const std::set<const ge::OutDataAnchor *> &input_buffers) {
+    inner_attrs_.optimized_input_buffers = input_buffers;
+  }
+
+  [[nodiscard]] const std::set<const ge::OutDataAnchor *> &GetOptimizedInputBuffers() const {
+    return inner_attrs_.optimized_input_buffers;
   }
 
   [[nodiscard]] const std::map<size_t, std::set<const ge::InDataAnchor *>> &GetConcreteEdges() const {
