@@ -464,6 +464,7 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
       }
     }
     GetInterAttrs(graph->GetAttrsGroup<AutoFuseAttrs>()).possible_fusion_nodes.clear();
+    GE_ASSERT_SUCCESS(FusionStrategySolver::SortAndLogPossibleFusions(possible_fusions));
     return possible_fusions;
   }
 
@@ -499,14 +500,7 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
 
   // 最后按照融合打分把这个节点对进行排序，融合打分主要参考融合后节省的内存搬运大小和节点的邻近性
   possible_fusions = GetPossibleFusionsWithHighestPriority(round, graph, possible_fusions);
-  std::sort(possible_fusions.begin(), possible_fusions.end());
-  GELOGI("found %d possible fusions.", possible_fusions.size());
-  if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
-    for (const auto &pair : possible_fusions) {
-      GELOGI("[%s,%s] memory_score:%s proximity_score:%ld", pair.first->GetNamePtr(),
-             pair.second->GetNamePtr(), pair.memory_score.Str().get(), pair.proximity_score);
-    }
-  }
+  GE_ASSERT_SUCCESS(FusionStrategySolver::SortAndLogPossibleFusions(possible_fusions));
   return possible_fusions;
 }
 

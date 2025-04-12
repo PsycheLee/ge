@@ -202,6 +202,17 @@ class FusionStrategySolver {
   Status ComputeAncestors(std::vector<FusingNodePtr> &nodes) const;
   Status UpdateNodesAndTopoId(const ComputeGraphPtr &graph, const FusingNodes &fusing_nodes,
                               std::vector<FusingNodePtr> &nodes) const;
+  static inline Status SortAndLogPossibleFusions(NodePairList &possible_fusions) {
+    std::sort(possible_fusions.begin(), possible_fusions.end());
+    GELOGI("found %d possible fusions.", possible_fusions.size());
+    if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+      for (const auto &pair : possible_fusions) {
+        GELOGI("[%s,%s] memory_score:%s proximity_score:%ld", pair.first->GetNamePtr(),
+               pair.second->GetNamePtr(), pair.memory_score.Str().get(), pair.proximity_score);
+      }
+    }
+    return SUCCESS;
+  }
 };
 }  // namespace ge
 
