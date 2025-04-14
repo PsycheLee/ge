@@ -898,8 +898,10 @@ Status TilingCodeGenImpl::GenOpLog(const std::string &indent, const std::string 
 Status TilingCodeGenImpl::GenGetTilingImpl() {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("ge::graphStatus GetCtxTiling(gert::TilingContext *context, int32_t tilingCaseId) {");
-    GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-                      "Generate duration begin code failed.");
+    if (is_uniq_group_) {
+      GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
+        "Generate duration begin code failed.");
+    }
     tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tiling_data;");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start context tiling.\");");
     tiling_func_.AddLine("  if (!GetPlatformInfo(tiling_data, context)) {");
@@ -912,8 +914,10 @@ Status TilingCodeGenImpl::GenGetTilingImpl() {
     tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
   } else {
     tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, int32_t tilingCaseId) {");
-    GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-                      "Generate duration begin code failed.");
+    if (is_uniq_group_) {
+      GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
+        "Generate duration begin code failed.");
+    }
     GE_ASSERT_SUCCESS(GenOpLog(
         "  ", "[PROF]Start GetTiling.",
         "[PROF]Start tiling for sched group " + tiling_model_info_[0].schedule_group_ident.GetGroupPrefix() + "."));
@@ -929,17 +933,21 @@ Status TilingCodeGenImpl::GenGetTilingImpl() {
     tiling_func_.AddLine("    return ge::GRAPH_FAILED;");
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"End context tiling.\");");
-    GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration end code failed.");
-    GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
-    GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
+    if (is_uniq_group_) {
+      GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration end code failed.");
+      GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
+      GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
+    }
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"Filing the calculated tiling data in the context. End tiling.\");");
     tiling_func_.AddLine("  return ge::GRAPH_SUCCESS;");
   } else {
     GE_ASSERT_SUCCESS(GenOpLog("  ", "[PROF]End GetTiling.", "[PROF]End tiling for sched group."));
-    GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-                      "Generate duration end code failed.");
-    GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
-    GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
+    if (is_uniq_group_) {
+      GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
+        "Generate duration end code failed.");
+      GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
+      GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
+    }
     tiling_func_.AddLine("  return true;");
   }
   tiling_func_.AddLine("}");
@@ -1416,14 +1424,18 @@ Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(1), "Gen SaveCaseNumInfo failed.");
   tiling_func_.AddLine("    TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tilingCaseId, corenum);");
   GE_ASSERT_SUCCESS(CheckImplPtr("    "), "Generate implptr check failed!");
-  GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
-    "Generate begin code!");
+  if (is_uniq_group_) {
+    GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
+      "Generate begin code!");
+  }
   tiling_func_.AddLine(std::string("    ret = tilingCaseImplPtr->GetTiling(tiling_data") +
     (config_.with_tiling_ctx ? ", context" : "") +
     (hardware_has_ub_ ? ", ub_ratio" : "") + ");");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
-  GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
-    "Generate end code!");
+  if (is_uniq_group_) {
+    GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
+      "Generate end code!");
+  }
   tiling_func_.AddLine("  }");
   return SUCCESS;
 }
@@ -1629,17 +1641,25 @@ Status TilingCodeGenImpl::GenSetSummary(const std::map<size_t, std::map<size_t, 
   tiling_func_.AddLine("  }");
   return SUCCESS;
 }
+
+Status TilingCodeGenImpl::GenGetTilingForAllInitLines() {
+  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
+  tiling_func_.AddLine("  double cur_perf;");
+  tiling_func_.AddLine("  double best_pref = -1;");
+  tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
+  tiling_func_.AddLine("  uint32_t ori_block_dim = tiling_data.get_block_dim();");
+  return SUCCESS;
+}
+
 Status TilingCodeGenImpl::GenGetTilingForAll() {
   std::string cur_block;
   std::map<std::string, std::set<std::string>> hardware_map;
   std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> namespace_map;  
   ObtainInnerParams(hardware_map, namespace_map);
   tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name + " &tiling_data, " + (config_.with_tiling_ctx ? "gert::TilingContext *context, " : "") + "int32_t tilingCaseId) {");
-  tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start GetTiling.\");");
-  tiling_func_.AddLine("  double cur_perf;");
-  tiling_func_.AddLine("  double best_pref = -1;");
-  tiling_func_.AddLine("  uint32_t cur_block_dim = 1;");
-  tiling_func_.AddLine("  uint32_t ori_block_dim = tiling_data.get_block_dim();");
+  GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
+    "Generate begin code!");
+  GE_ASSERT_SUCCESS(GenGetTilingForAllInitLines());
   for (const auto &graph_info : namespace_map) {
     std::string check_cond;
     std::string cal_perf;
@@ -1674,6 +1694,10 @@ Status TilingCodeGenImpl::GenGetTilingForAll() {
   }
   GE_ASSERT_SUCCESS(GenSetSummary(namespace_map), "Gen SetSummary failed.");
   tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
+  GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
+    "Generate end code!");
+  GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
+  GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
   tiling_func_.AddLine("  return true;");
   tiling_func_.AddLine("}");
   return SUCCESS;

@@ -53,6 +53,8 @@ class TilingCodeGenImpl {
   Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
     std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  // 生成sche group的tiling函数初始化部分
+  Status GenGetTilingForAllInitLines();
   // 生成sche group的tiling函数
   Status GenGetTilingForAll();
 
