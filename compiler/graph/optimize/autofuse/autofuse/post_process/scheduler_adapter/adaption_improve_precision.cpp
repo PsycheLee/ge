@@ -59,7 +59,11 @@ bool ShouldDeleteCastNode(const NodePtr &node, const std::vector<NodePtr> &peer_
                           DataType peer_output_dtype, DataType output_dtype) {
   for (const auto &peer_in_node : peer_in_nodes) {
     if (peer_in_node->GetType() == kStoreType) {
-      if (IsHighPrecisionDataType(output_dtype) && IsFloatDataType(peer_output_dtype)) {
+      if (peer_out_node->GetType() == kLoadType) {
+        GELOGD("Node %s is before Store node, after Load node, do not del it.", node->GetName().c_str());
+        return false;
+      } else if (IsHighPrecisionDataType(output_dtype) && IsFloatDataType(peer_output_dtype)) {
+        GELOGD("Node %s is before Store node, dtype(high precision --> float precision), need del it.", node->GetName().c_str());
         return true;
       }
       GELOGD("Node %s is before Store node, and it's need to change dtype, do not del it.", node->GetName().c_str());
