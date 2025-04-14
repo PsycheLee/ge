@@ -25,11 +25,11 @@
 #include "graph/utils/attr_utils.h"
 #include "common/share_graph.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-
+#include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 
 namespace ge {
 class GuardCodeGenUT : public testing::Test {
- public:
+public:
   void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
     auto ascend_install_path = EnvPath().GetAscendInstallPath();
@@ -57,13 +57,13 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   auto compute_graph = graph_->BuildComputeGraph();
   auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
-  auto symbol0 = attr->CreateSymbol(3, InputSource(0, 0));
-  auto symbol1 = attr->CreateSymbol(4, InputSource(0, 1));
-  auto symbol2 = attr->CreateSymbol(5, InputSource(0, 2));
-  auto symbol3 = attr->CreateSymbol(7, InputSource(1, 0));
-  auto symbol4 = attr->CreateSymbol(3, InputSource(1, 1));
-  auto symbol5 = attr->CreateSymbol(4, InputSource(1, 2));
-  auto symbol6 = attr->CreateSymbol(5, InputSource(1, 3));
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol3 = attr->CreateSymbol(7, MakeShared<InputShapeSource>(1, 0));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 1));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 2));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 3));
   EXPECT_SYMBOL_EQ(symbol0, symbol4);
   EXPECT_SYMBOL_NE(symbol1, symbol2);
   EXPECT_SYMBOL_LE(sym::Max(symbol0, symbol1), sym::Min(symbol6, Symbol(8)));
@@ -115,5 +115,87 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   close(so_fd);
   dlclose(handle);
   dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
+  // dlog_setlevel(0, 1, 0);
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  auto symbol0 = attr->CreateSymbol(12, MakeShared<InputValueSumSource>(0, DT_INT32));
+  auto symbol1 = attr->CreateSymbol(15, MakeShared<InputValueSumSource>(1, DT_INT32));
+  auto symbol2 = attr->CreateSymbol(18, MakeShared<InputValueSumSource>(2, DT_INT32));
+
+  auto symbol3 = attr->CreateSymbol(7, MakeShared<InputShapeSource>(3, 0));
+  auto symbol4 = attr->CreateSymbol(12, MakeShared<InputShapeSource>(3, 1));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(3, 2));
+  auto symbol6 = attr->CreateSymbol(20, MakeShared<InputShapeSource>(3, 3));
+  EXPECT_SYMBOL_EQ(symbol0, symbol4);
+  EXPECT_SYMBOL_NE(symbol1, symbol2);
+  EXPECT_SYMBOL_LE(sym::Min(symbol6, Symbol(8)), sym::Max(symbol0, symbol1));
+  EXPECT_SYMBOL_LT(sym::Pow(symbol1, sym::Rational(1, 2)), symbol3);
+  EXPECT_SYMBOL_GE(sym::Pow(symbol4 + symbol5, Symbol(2)), sym::Ceiling(symbol3));
+  EXPECT_SYMBOL_GT(sym::Abs(symbol0 - symbol6), sym::Log(Symbol(1)));
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 检查生成的代码
+  std::string buffer;
+  AttrUtils::GetStr(compute_graph, "_guard_check_so_data", buffer);
+
+  int so_fd = memfd_create("libdemo.so", 0);
+  write(so_fd, buffer.c_str(), buffer.size());
+
+  char so_path[128];
+  // 通过/proc访问文件描述符对应的"文件"
+  snprintf_s(so_path, sizeof(so_path), sizeof(so_path), "/proc/self/fd/%d", so_fd);
+
+  void* handle = dlopen(so_path, RTLD_NOW | RTLD_LOCAL);
+  ASSERT_NE(handle, nullptr);
+  // 传入合法参数，校验返回值成功
+  void* func = dlsym(handle, "GuardCheckFunc");
+  std::vector<int32_t> data_value0{3, 4, 5};
+  std::vector<int32_t> data_value1{4, 5, 6};
+  std::vector<int32_t> data_value2{5, 6, 7};
+
+  gert::Tensor tensor0 = {{{3}, {3}},                          // shape
+                          {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                          gert::kOnHost,                       // placement
+                          ge::DT_INT32,                        // data type
+                          reinterpret_cast<void *>(data_value0.data()), nullptr};
+  gert::Tensor tensor1 = {{{3}, {3}},                          // shape
+                          {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                          gert::kOnHost,                       // placement
+                          ge::DT_INT32,                        // data type
+                          reinterpret_cast<void *>(data_value1.data()), nullptr};
+  gert::Tensor tensor2 = {{{3}, {3}},                          // shape
+                          {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                          gert::kOnHost,                       // placement
+                          ge::DT_INT32,                        // data type
+                          reinterpret_cast<void *>(data_value2.data()), nullptr};
+  gert::Tensor tensor3 = {{{7, 12, 4, 20}, {7, 12, 4, 20}},                // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                          // placement
+                          ge::DT_FLOAT16,                              // data type
+                          (void *)0x0, nullptr};
+  std::vector<gert::Tensor*> inputs;
+  inputs.emplace_back(&tensor0);
+  inputs.emplace_back(&tensor1);
+  inputs.emplace_back(&tensor2);
+  inputs.emplace_back(&tensor3);
+  char_t reason[1024];
+  bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 4, reason, 1024);
+  EXPECT_EQ(ret, true);
+  // 传入非法参数，校验返回值失败
+  std::vector<int32_t> data_value_invalid{12, 4, 5};
+  inputs[0]->SetData(gert::TensorData(data_value_invalid.data(), nullptr, 12, gert::kOnHost));
+  ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 4, reason, 1024);
+  EXPECT_EQ(ret, false);
+  std::string reason1(reason);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: (s0 == s4) failed."), std::string::npos);
+  close(so_fd);
+  dlclose(handle);
 }
 }
