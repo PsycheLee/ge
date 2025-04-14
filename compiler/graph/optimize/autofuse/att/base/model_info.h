@@ -31,6 +31,7 @@ struct SymInfo {
   explicit SymInfo(const Expr &e) : symbol_expr(e) {}
   virtual ~SymInfo() = default;
   Expr symbol_expr;
+  uint32_t prompt_align{1u};
   std::pair<int64_t, int64_t> value_range = {-1, -1};
 };
 using SymInfoPtr = std::shared_ptr<SymInfo>;
@@ -57,6 +58,8 @@ struct AttAxis {
   bool bind_multicore;  // 是否绑多核
   bool is_last;  // 原始轴的最内切分轴，用于设定轴的默认初始值
   bool is_node_innerest_dim;  // 是否是某个node的最内轴，用于决定轴的搜索优先级
+  bool is_concat_outer_dim; // 是否是concat node的concat dim外轴
+  bool is_concat_inner_dim; // 是否是concat node的concat dim尾轴
   SymInfoPtr size;  // 用于表达轴的size
   std::vector<AttAxis *> orig_axis;  // 原始轴的信息
   std::vector<AttAxis *> from_axis;  // 父轴的信息

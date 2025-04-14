@@ -73,6 +73,9 @@ bool ArgsManager::ReplaceVars(ExprExprMap &replaced_vars, ExprExprMap &replaceme
 
 VarInfo &ArgsManager::SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis *arg_axis) {
   info.align = var_info->align;
+  info.prompt_align = var_info->prompt_align;
+  info.is_concat_inner_dim = arg_axis->is_concat_inner_dim;
+  info.is_concat_outer_dim = arg_axis->is_concat_outer_dim;
   info.scopes = var_info->related_scope;
   if (IsValid(var_info->max_value)) {
     info.max_value = var_info->max_value;
@@ -154,6 +157,9 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
     info.value_range = size_var_info->value_range;
   } else if (size_const_info != nullptr) {
     info.is_const_var = true;
+    info.prompt_align = size_const_info->prompt_align;
+    info.is_concat_inner_dim = arg_axis->is_concat_inner_dim;
+    info.is_concat_outer_dim = arg_axis->is_concat_outer_dim;
     info.const_value = size_const_info->const_value;
     info = SetInitSize(info, arg_axis->is_last);
     info.value_range = size_const_info->value_range;
@@ -523,6 +529,30 @@ uint32_t ArgsManager::GetVarAlignValue(const Expr &var) const {
     return 0u;
   }
   return vars_infos_.at(var).align;
+}
+
+uint32_t ArgsManager::GetVarPromptAlignValue(const Expr &var) const {
+  if (vars_infos_.find(var) == vars_infos_.end()) {
+    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    return 0u;
+  }
+  return vars_infos_.at(var).prompt_align;
+}
+
+bool ArgsManager::IsConcatOuterDim(const Expr &var) const {
+  if (vars_infos_.find(var) == vars_infos_.end()) {
+    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    return false;
+  }
+  return vars_infos_.at(var).is_concat_outer_dim;
+}
+
+bool ArgsManager::IsConcatInnerDim(const Expr &var) const {
+  if (vars_infos_.find(var) == vars_infos_.end()) {
+    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    return false;
+  }
+  return vars_infos_.at(var).is_concat_inner_dim;
 }
 
 bool ArgsManager::SetSolvedVars(const std::vector<Expr> &vars) {

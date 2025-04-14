@@ -35,6 +35,9 @@ struct VarInfo {
   VarInfo() = default;
   ~VarInfo() = default;
   uint32_t align{1u};  // 变量替换前的符号align值由图上确定，替换后的符号align值为1
+  uint32_t prompt_align{1u}; // 性能最好的align，用于concat
+  bool is_concat_outer_dim; // 是否是concat node的concat dim外轴
+  bool is_concat_inner_dim; // 是否是concat node的concat dim尾轴
   std::pair<int64_t, int64_t> value_range{-1, -1}; // 变量的最大值和最小值
   std::vector<HardwareDef> scopes;
   Replacement replacement;  // 用来表达替换前后的映射

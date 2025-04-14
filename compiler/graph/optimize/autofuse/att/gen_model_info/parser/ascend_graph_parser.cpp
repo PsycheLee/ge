@@ -706,6 +706,14 @@ Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const 
     auto sub_axis_iter = sub_axes_info_.find(axis_info);
     if (sub_axis_iter != sub_axes_info_.end()) {
       node_info.in_loop_axes.emplace_back(sub_axis_iter->second.get());
+      if (node_info.node_type == "Concat") {
+        if (ge_node->outputs().size() > 0) {
+          const auto dtype = ge_node->outputs[0].attr.dtype;
+          const auto data_type_size = ge::GetSizeByDataType(dtype);
+          sub_axis_iter->second->data_type_size = data_type_size;
+        }
+        sub_axis_iter->second->is_concat_vec_axis = true;
+      }
     }
   }
   tuning_space_->node_infos.emplace_back(node_info);

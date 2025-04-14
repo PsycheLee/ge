@@ -28,6 +28,7 @@ file(GLOB SOURCES
     testcase/ascir/*.cpp
     testcase/check_input/*.cpp
     testcase/matmul/*.cpp
+    testcase/concat/*.cpp
     #testcase/decision_tree/*.cpp
     )
 

@@ -21,6 +21,8 @@
 #include "common/util/mem_utils.h"
 
 namespace att {
+const uint32_t kUBAlignValue = 32u;
+const uint32_t kConcatOuterDimAlign = 16u;
 Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                                             std::map<std::string, Expr> &container_exprs) {
   std::unordered_map<HardwareDef, Expr> buffer_occupy;
@@ -88,6 +90,8 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
   arg_info->bind_multicore = sub_axis->is_bind_multi_core;
   arg_info->is_last = sub_axis->is_last;
   arg_info->axis_continuous_map = sub_axis->axis_continuous_map;
+  arg_info->is_concat_outer_dim = sub_axis->is_concat_vec_axis && !sub_axis->is_node_innerest_dim;
+  arg_info->is_concat_inner_dim = sub_axis->is_concat_vec_axis && sub_axis->is_node_innerest_dim;
 
   if (sub_axis->repeat.IsConstExpr()) {
     auto size = ge::MakeShared<SymConstInfo>(sub_axis->repeat);
@@ -98,6 +102,9 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     GE_ASSERT_GRAPH_SUCCESS(ret, "Get const expr value failed, ret [%d].", ret);
     size->const_value = static_cast<uint32_t>(const_value);
     size->value_range = sub_axis->value_range;
+    if (arg_info->is_concat_inner_dim) {
+      size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
+    }
     arg_info->size = size;
   } else {
     Expr expr = ArgListManager::GetInstance().GetArgExpr(sub_axis->name);
@@ -105,6 +112,11 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     GE_ASSERT_NOTNULL(size, "Create sym var info failed.");
     size->align = sub_axis->align;
     size->value_range = sub_axis->value_range;
+    if (arg_info->is_concat_inner_dim) {
+      size->prompt_align = kUBAlignValue / sub_axis->data_type_size;
+    } else if (arg_info->is_concat_outer_dim) {
+      size->prompt_align = kConcatOuterDimAlign;
+    }
     if (related_scopes.find(sub_axis) != related_scopes.end()) {
       for (auto &scope : related_scopes[sub_axis]) {
         size->related_scope.emplace_back(scope);

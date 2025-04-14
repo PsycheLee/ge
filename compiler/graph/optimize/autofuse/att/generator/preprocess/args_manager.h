@@ -138,6 +138,18 @@ public:
    */
   uint32_t GetVarAlignValue(const Expr &var) const;
   /**
+   * @brief 获取var的建议对齐值。
+   */
+  uint32_t GetVarPromptAlignValue(const Expr &var) const;
+  /**
+   * @brief 获取是否是concat外轴
+   */
+  bool IsConcatOuterDim(const Expr &var) const;
+  /**
+   * @brief 获取是否是concat内轴
+   */
+  bool IsConcatInnerDim(const Expr &var) const;
+  /**
    * @brief 获取var的父亲轴，原始轴的父亲轴为空,如果某根轴来源于多根轴合并而来，这里返回多个父亲节点。
    */
   std::vector<Expr> GetParentVars(const Expr &var) const;

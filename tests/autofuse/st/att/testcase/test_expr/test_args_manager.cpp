@@ -377,10 +377,43 @@ TEST_F(TestArgManager, vars_not_find) {
   EXPECT_TRUE(args_manager.GetMinValue(test) == 1);
   EXPECT_TRUE(args_manager.GetDefaultInitValue(test) == 1);
   EXPECT_TRUE(args_manager.GetVarAlignValue(test) == 0u);
+  EXPECT_TRUE(args_manager.GetVarPromptAlignValue(test) == 0u);
 }
 
-// int main()
-// {
-//   ::testing::InitGoogleTest();
-//   return RUN_ALL_TESTS();
-// }
+TEST_F(TestArgManager, IsConcatOuterDim) {
+  Expr var1 = CreateExpr("var1");
+  Expr var2 = CreateExpr("var2");
+  Expr undefined_var = CreateExpr("undefined_var");
+
+  ArgsManager manager(model_info_);
+  
+  VarInfo info1;
+  info1.is_concat_outer_dim = true;
+  manager.vars_infos_[var1] = info1;
+  
+  VarInfo info2;
+  info2.is_concat_outer_dim = false;
+  manager.vars_infos_[var2] = info2;
+  EXPECT_TRUE(manager.IsConcatOuterDim(var1));
+  EXPECT_FALSE(manager.IsConcatOuterDim(var2));
+  EXPECT_FALSE(manager.IsConcatOuterDim(undefined_var));
+}
+
+TEST_F(TestArgManager, IsConcatInnerDim) {
+  Expr var1 = CreateExpr("var1");
+  Expr var2 = CreateExpr("var2");
+  Expr undefined_var = CreateExpr("undefined_var");
+
+  ArgsManager manager(model_info_);
+  
+  VarInfo info1;
+  info1.is_concat_inner_dim= true;
+  manager.vars_infos_[var1] = info1;
+  
+  VarInfo info2;
+  info2.is_concat_inner_dim = false;
+  manager.vars_infos_[var2] = info2;
+  EXPECT_TRUE(manager.IsConcatInnerDim(var1));
+  EXPECT_FALSE(manager.IsConcatInnerDim(var2));
+  EXPECT_FALSE(manager.IsConcatInnerDim(undefined_var));
+}

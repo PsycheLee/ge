@@ -74,6 +74,7 @@ inline std::string GenTilingVariable() {
   std::string codes = "";
   codes += "struct TilingVariable : public Variable {\n";
   codes += "  int32_t align = 1;\n";
+  codes += "  int32_t prompt_align = 1;\n";
   codes += "  bool notail = false;\n";
   codes += "  TilingVariable *notail_var = nullptr;\n";
   codes += "  uint32_t rel_cons_size = 0u;\n";
@@ -376,6 +377,9 @@ inline std::string GenLocalBufTiling() {
   codes += "      if (!TuneNotailVar(var)) {\n";
   codes += "        return false;\n";
   codes += "      }\n";
+  codes += "    }\n";
+  codes += "    while (var->value >= var->prompt_align && var->value % var->prompt_align != 0) {\n";
+  codes += "      var->value -= var->align;\n";
   codes += "    }\n";
   codes += "  }\n";
   codes += "  if (!SatisfyCons(ConstraintType::LB_MIXED)) {\n";

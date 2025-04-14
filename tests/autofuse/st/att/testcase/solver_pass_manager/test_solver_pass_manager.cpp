@@ -1,4 +1,5 @@
 #include "gtest/gtest.h"
+#include <gmock/gmock.h>
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/solver_pass_gen/solver_pass_manager.h"

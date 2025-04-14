@@ -445,17 +445,37 @@ std::string SolverPassManager::GenAxesReorderBaseClasses() {
 
 AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   ExprUintMap arg_align_map;
+  ExprUintMap arg_prompt_align_map;
   ExprUintMap const_vars_map;
+  ExprUintMap is_concat_outer_map;
+  std::vector<Expr> concat_inner_dims;
   std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map;
   for (const auto &arg : args_manager_.GetSearchableVars()) {
     from_axes_map[arg] = args_manager_.GetParentVars(arg);
     arg_align_map[arg] = args_manager_.GetVarAlignValue(arg);
+    arg_prompt_align_map[arg] = args_manager_.GetVarPromptAlignValue(arg);
+    is_concat_outer_map[arg] = args_manager_.IsConcatOuterDim(arg);
+    if (args_manager_.IsConcatInnerDim(arg)) {
+      concat_inner_dims.emplace_back(arg);
+    }
   }
   for (const auto &pair : args_manager_.GetConstVars()) {
     const_vars_map[pair.first] = pair.second;
+    arg_prompt_align_map[pair.first] = args_manager_.GetVarPromptAlignValue(pair.first);;
+    if (args_manager_.IsConcatInnerDim(pair.first)) {
+      concat_inner_dims.emplace_back(pair.first);
+    }
   }
+  for (const auto &input_var : args_manager_.GetInputVars()) {
+    arg_prompt_align_map[input_var] = args_manager_.GetVarPromptAlignValue(input_var);
+    if (args_manager_.IsConcatInnerDim(input_var)) {
+      concat_inner_dims.emplace_back(input_var);
+    }
+  }
+  
   AxesReorderSolverGen solver_gen("case" + std::to_string(case_id_), tiling_data_type_);
   solver_gen.SetArgAlignMap(arg_align_map);
+  solver_gen.SetArgPromptAlignMap(arg_prompt_align_map);
   solver_gen.SetTotalCutCons(args_manager_.GetTotalCutCons());
   solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons());
   solver_gen.SetConstArgs(const_vars_map);
@@ -464,6 +484,8 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());
   solver_gen.SetObjFunc(args_manager_.GetHeadCost(), args_manager_.GetObjectFunc());
+  solver_gen.SetIsConcatOuterMap(is_concat_outer_map);
+  solver_gen.SetConcatInnerDims(concat_inner_dims);
   solver_gen.Arrange();
   return solver_gen;
 }

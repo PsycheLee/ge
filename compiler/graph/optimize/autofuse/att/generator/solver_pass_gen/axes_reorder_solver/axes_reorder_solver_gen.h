@@ -69,6 +69,9 @@ namespace att {
     void SetArgAlignMap(const ExprUintMap &arg_align_map) {
       arg_align_map_ = arg_align_map;
     }
+    void SetArgPromptAlignMap(const ExprUintMap &arg_prompt_align_map) {
+      arg_prompt_align_map_ = arg_prompt_align_map;
+    }
     void SetInputAlign(const ExprUintMap &input_align);
     void SetTotalCutCons(const std::vector<Expr> &total_cut_cons) { total_cut_cons_ = total_cut_cons; }
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
@@ -78,6 +81,8 @@ namespace att {
       head_cost_ = head_cost;
       pipe_2_obj_map_ = pipe_2_obj_map;
     }
+    void SetIsConcatOuterMap(const ExprUintMap &is_concat_outer_map) { is_concat_outer_map_ = is_concat_outer_map; }
+    void SetConcatInnerDims(const std::vector<Expr> &concat_inner_dims) { concat_inner_dims_ = concat_inner_dims; }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -111,11 +116,14 @@ namespace att {
     ExprUintMap input_align_;
     ExprUintMap const_vars_map_;
     ExprUintMap arg_align_map_;
+    ExprUintMap arg_prompt_align_map_;
     std::map<HardwareDef, Expr> hardware_use_map_;
     std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map_;
     static ExprUintMap priority_map_;
     std::map<PipeType, Expr> pipe_2_obj_map_;
     Expr head_cost_;
+    ExprUintMap is_concat_outer_map_;
+    std::vector<Expr> concat_inner_dims_;
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

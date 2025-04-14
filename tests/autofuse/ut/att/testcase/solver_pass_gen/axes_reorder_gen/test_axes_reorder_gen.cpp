@@ -220,3 +220,146 @@ TEST_F(TestAxesReorderSolverGen, HandlesBothVars) {
     std::string result = solver.GenConsFunc(0, ConsType::BUFFER, cons, tiling_vars, cons_vars);
     EXPECT_NE(result, "");
 }
+
+TEST_F(TestAxesReorderSolverGen, GenInputInfoTest) {
+    std::vector<Expr> all_cons;
+    std::vector<Expr> local_buffer_cons;
+    std::vector<Expr> mc_mixed_cons;
+
+    AxesReorderSolverGen solver("case_test", "TilingData");
+    std::map<HardwareDef, Expr> hardware_use_map_;
+    std::vector<Expr> total_cut_cons_;
+    std::vector<Expr> mc_args_;
+    std::vector<Expr> local_buffer_tiling_vars_;
+    ExprUintMap arg_align_map_;
+    ExprUintMap arg_prompt_align_map_;
+    ExprUintMap is_concat_outer_map_;
+    std::vector<Expr> concat_inner_dims_;
+
+    // Initialize test data
+    hardware_use_map_[HardwareDef::CORENUM] = CreateExpr(1);
+    hardware_use_map_[HardwareDef::GM] = CreateExpr(1024);
+    hardware_use_map_[HardwareDef::UB] = CreateExpr(512);
+    
+    total_cut_cons_.push_back(CreateExpr(256));
+    total_cut_cons_.push_back(CreateExpr(128));
+
+    
+    mc_args_.push_back(CreateExpr("mc_var1"));
+    mc_args_.push_back(CreateExpr("mc_var2"));
+
+    Expr var1 = CreateExpr("local_var1");
+    Expr var2 = CreateExpr("local_var2");
+    Expr var3 = ge::Symbol(255, "local_var3");
+
+    
+    local_buffer_tiling_vars_.push_back(var1);
+    local_buffer_tiling_vars_.push_back(var2);
+    
+    arg_align_map_[var1] = 64;
+    arg_align_map_[var2] = 32;
+    
+    arg_prompt_align_map_[var1] = 128;
+    arg_prompt_align_map_[var3] = 64;
+    
+    is_concat_outer_map_[var1] = 1;
+    is_concat_outer_map_[var2] = 0;
+    
+    concat_inner_dims_.push_back(var3);
+    
+    // Set the test data to the solver
+    solver.hardware_use_map_ = hardware_use_map_;
+    solver.total_cut_cons_ = total_cut_cons_;
+    solver.mc_args_ = mc_args_;
+    solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
+    solver.arg_align_map_ = arg_align_map_;
+    solver.arg_prompt_align_map_ = arg_prompt_align_map_;
+    solver.is_concat_outer_map_ = is_concat_outer_map_;
+    solver.concat_inner_dims_ = concat_inner_dims_;
+    
+    std::string result = solver.GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
+
+    // 4. Check local buffer variables processing
+    // Verify alignment strings are generated
+    EXPECT_TRUE(result.find("local_var1.align = 64") != std::string::npos);
+    EXPECT_TRUE(result.find("local_var2.align = 32") != std::string::npos);
+    
+    std::cout<<result<<std::endl;
+    // Verify prompt alignment for concat outer case
+    EXPECT_TRUE(result.find("local_var1.prompt_align = 128") != std::string::npos);
+    
+    // Verify no prompt alignment for non-concat outer case
+    EXPECT_TRUE(result.find("local_var2.prompt_align") == std::string::npos);
+}
+
+
+TEST_F(TestAxesReorderSolverGen, GenInputInfoCase2Test) {
+    std::vector<Expr> all_cons;
+    std::vector<Expr> local_buffer_cons;
+    std::vector<Expr> mc_mixed_cons;
+
+    AxesReorderSolverGen solver("case_test", "TilingData");
+    std::map<HardwareDef, Expr> hardware_use_map_;
+    std::vector<Expr> total_cut_cons_;
+    std::vector<Expr> mc_args_;
+    std::vector<Expr> local_buffer_tiling_vars_;
+    ExprUintMap arg_align_map_;
+    ExprUintMap arg_prompt_align_map_;
+    ExprUintMap is_concat_outer_map_;
+    std::vector<Expr> concat_inner_dims_;
+
+    // Initialize test data
+    hardware_use_map_[HardwareDef::CORENUM] = CreateExpr(1);
+    hardware_use_map_[HardwareDef::GM] = CreateExpr(1024);
+    hardware_use_map_[HardwareDef::UB] = CreateExpr(512);
+    
+    total_cut_cons_.push_back(CreateExpr(256));
+    total_cut_cons_.push_back(CreateExpr(128));
+
+    
+    mc_args_.push_back(CreateExpr("mc_var1"));
+    mc_args_.push_back(CreateExpr("mc_var2"));
+
+    Expr var1 = CreateExpr("local_var1");
+    Expr var2 = CreateExpr("local_var2");
+    Expr var3 = ge::Symbol("local_var3");
+
+    
+    local_buffer_tiling_vars_.push_back(var1);
+    local_buffer_tiling_vars_.push_back(var2);
+    
+    arg_align_map_[var1] = 64;
+    arg_align_map_[var2] = 32;
+    
+    arg_prompt_align_map_[var1] = 128;
+    arg_prompt_align_map_[var3] = 64;
+    
+    is_concat_outer_map_[var1] = 1;
+    is_concat_outer_map_[var2] = 0;
+    
+    concat_inner_dims_.push_back(var3);
+    
+    // Set the test data to the solver
+    solver.hardware_use_map_ = hardware_use_map_;
+    solver.total_cut_cons_ = total_cut_cons_;
+    solver.mc_args_ = mc_args_;
+    solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
+    solver.arg_align_map_ = arg_align_map_;
+    solver.arg_prompt_align_map_ = arg_prompt_align_map_;
+    solver.is_concat_outer_map_ = is_concat_outer_map_;
+    solver.concat_inner_dims_ = concat_inner_dims_;
+    
+    std::string result = solver.GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
+
+    // 4. Check local buffer variables processing
+    // Verify alignment strings are generated
+    EXPECT_TRUE(result.find("local_var1.align = 64") != std::string::npos);
+    EXPECT_TRUE(result.find("local_var2.align = 32") != std::string::npos);
+    
+    std::cout<<result<<std::endl;
+    // Verify prompt alignment for concat outer case
+    EXPECT_TRUE(result.find("local_var1.prompt_align = 128") != std::string::npos);
+    
+    // Verify no prompt alignment for non-concat outer case
+    EXPECT_TRUE(result.find("local_var2.prompt_align") == std::string::npos);
+}

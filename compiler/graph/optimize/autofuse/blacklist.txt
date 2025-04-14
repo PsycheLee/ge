@@ -1,2 +1,3 @@
 ascir/generator/ascir_builtin_ops.cpp
 tests/depends/slog/src/slog_stub.cc
+att/ascir/generator/ascir_builtin_ops.cpp

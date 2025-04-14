@@ -516,9 +516,24 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
     strs += GenUpperBoundInfo(mc_var);
     strs += SetVarCons(mc_var, all_cons);
   }
+
   for (const auto &local_var : local_buffer_tiling_vars_) {
-    auto align = arg_align_map_[local_var];
+    const auto align = arg_align_map_[local_var];
+    const auto prompt_align = arg_prompt_align_map_[local_var];
     strs += "    " + Str(local_var) + ".align = " + std::to_string(align) + ";\n";
+    if ((is_concat_outer_map_[local_var] == 1) && (concat_inner_dims_.size() >= 1)) {
+      const Expr concat_innner_dim = concat_inner_dims_[0];
+      int32_t const_val = 0;
+      if (concat_innner_dim.GetConstValue(const_val)) {
+        if ((const_val != 0) && (const_val % arg_prompt_align_map_[concat_innner_dim] != 0)) {
+          strs += "    " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
+        }
+      } else {
+        strs += "    if (" + Str(concat_innner_dim) + ".value % " + std::to_string(arg_prompt_align_map_[concat_innner_dim]) + " != 0) {\n";
+        strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
+        strs += "    }\n;";
+      }
+    }
     strs += GenUpperBoundFunc(local_var);
     strs += GenUpperBoundInfo(local_var);
     strs += SetVarCons(local_var, all_cons);
