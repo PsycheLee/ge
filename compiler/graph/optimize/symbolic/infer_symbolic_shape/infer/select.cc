@@ -32,11 +32,29 @@ graphStatus InferShape4Select(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(in_shape1);
   const auto in_shape2 = context->GetInputSymbolShape(2);
   GE_ASSERT_NOTNULL(in_shape2);
-  // brocast过程中会guard校验能否广播
-  vector<Expression> bro_shape1;
-  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({condition_shape->GetDims(), in_shape1->GetDims()}, bro_shape1));
-  vector<Expression> bro_shape2;
-  GE_ASSERT_SUCCESS(SymbolicInfoUtils::Broadcast({bro_shape1, in_shape2->GetDims()}, bro_shape2));
+  // 添加guard校验in_shape1和in_shape2相等
+  GE_ASSERT_TRUE(in_shape1->GetDimNum() == in_shape2->GetDimNum(),
+                 "Input1 dim num %zu shpuld equal to Input2 dim num: %zu of Select node", in_shape1->GetDimNum(),
+                 in_shape2->GetDimNum());
+  for (size_t i = 0UL; i < in_shape1->GetDimNum(); i++) {
+    ASSERT_SYMBOL_EQ(in_shape1->GetDim(i), in_shape2->GetDim(i));
+  }
+  // 校验condition和输入完全相等这一场景
+  if (condition_shape->GetDimNum() == in_shape1->GetDimNum()) {
+    for (size_t i = 0UL; i < condition_shape->GetDimNum(); i++) {
+      ASSERT_SYMBOL_EQ(in_shape1->GetDim(i), condition_shape->GetDim(i));
+    }
+  } else if (condition_shape->GetDimNum() == 1U && in_shape1->GetDimNum() >= 1U) {
+    // 校验condion只有一维，且和输入的第一维相等这一合法场景
+    ASSERT_SYMBOL_EQ(in_shape1->GetDim(0), condition_shape->GetDim(0));
+  } else if (condition_shape->GetDimNum() != 0U) {
+    // 当进入这里说明他不是condion为标量，即维度数量为0，这一合法场景；报错退出
+    GELOGE(PARAM_INVALID,
+           "condition dim num is %zu not 0 or 1 and not equal input_shape dim num, input_shape dim num is %zu",
+           condition_shape->GetDimNum(), in_shape1->GetDimNum());
+    return PARAM_INVALID;
+  }
+  // 当维度为0,且已校验in_shape1和in_shape2相等，属于合法场景，继续进行推导
   const auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
   *out_shape = *in_shape1;

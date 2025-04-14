@@ -15,6 +15,12 @@
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 
+static const int64_t kZero = 0;
+static const int64_t kOne = 1;
+static const int64_t kTwo = 2;
+static const int64_t kThree = 3;
+static const int64_t kFour = 4;
+
 namespace ge {
 namespace {
 graphStatus InferShape4LayerNormXBackpropV3(gert::InferSymbolShapeContext *context) {
@@ -30,6 +36,61 @@ graphStatus InferShape4LayerNormXBackpropV3(gert::InferSymbolShapeContext *conte
   return ge::GRAPH_SUCCESS;
 }
 
+graphStatus InferShape4SoftmaxCrossEntropyWithLogits(gert::InferSymbolShapeContext *context) {
+  auto in_shape = context->GetInputSymbolShape(kZero);
+  auto in1_shape = context->GetInputSymbolShape(kOne);
+  GE_ASSERT_NOTNULL(in_shape);
+  GE_ASSERT_NOTNULL(in1_shape);
+  auto out_shape = context->GetOutputSymbolShape(kZero);
+  auto out1_shape = context->GetOutputSymbolShape(kOne);
+  GE_ASSERT_NOTNULL(out_shape);
+  GE_ASSERT_NOTNULL(out1_shape);
+
+  auto check_dim = (in_shape->GetDimNum() == kTwo && in1_shape->GetDimNum() == kTwo) ||
+      (in_shape->GetDimNum() == kFour && in1_shape->GetDimNum() == kFour);
+  GE_ASSERT_TRUE(check_dim, "[Node:%s(%s)] input invalid, input1 dim:%zu, input2 dim:%zu. Inputdims must be two or four",
+    context->GetNodeName(), context->GetNodeType(), in_shape->GetDimNum(), in1_shape->GetDimNum());
+
+  auto feature_0 = in_shape->GetDim(kZero);
+  auto labels_0 = in1_shape->GetDim(kZero);
+  auto feature_1 = in_shape->GetDim(kOne);
+  auto labels_1 = in1_shape->GetDim(kOne);
+  auto dim_0 = in1_shape->GetDim(kZero);
+  if (EXPECT_SYMBOL_GE(feature_0, labels_0)) {
+    dim_0 = in_shape->GetDim(kZero);
+  }
+  auto dim_1 = in1_shape->GetDim(kOne);
+  if (EXPECT_SYMBOL_GE(feature_1, labels_1)) {
+    dim_1 = in_shape->GetDim(kOne);
+  }
+  out_shape->AppendDim(dim_0);
+  out1_shape->AppendDim(dim_0);
+  out1_shape->AppendDim(dim_1);
+
+  if (in_shape->GetDimNum() == kFour && in1_shape->GetDimNum() == kFour) {
+    auto feature_2 = in_shape->GetDim(kTwo);
+    auto labels_2 = in1_shape->GetDim(kTwo);
+    auto feature_3 = in_shape->GetDim(kThree);
+    auto labels_3 = in1_shape->GetDim(kThree);
+    out_shape->AppendDim(dim_1);
+
+    auto dim_2 = in1_shape->GetDim(kTwo);
+    if (EXPECT_SYMBOL_GE(feature_2, labels_2)) {
+      dim_2 = in_shape->GetDim(kTwo);
+    }
+    auto dim_3 = in1_shape->GetDim(kThree);
+    if (EXPECT_SYMBOL_GE(feature_3, labels_3)) {
+      dim_3 = in_shape->GetDim(kThree);
+    }
+    out_shape->AppendDim(dim_2);
+    out1_shape->AppendDim(dim_2);
+    out_shape->AppendDim(dim_3);
+    out1_shape->AppendDim(dim_3);
+  }
+  return ge::GRAPH_SUCCESS;
+}
+
+IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxCrossEntropyWithLogits).InferSymbolShape(InferShape4SoftmaxCrossEntropyWithLogits);
 IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormXBackpropV3).InferSymbolShape(InferShape4LayerNormXBackpropV3);
 }  // namespace
 }  // namespace ge

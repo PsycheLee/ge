@@ -2280,26 +2280,27 @@ bool IsSeparateCleanContinuousInputNode(const Node *const node) {
   return false;
 }
 
-bool IsContinue(const Node *const node, const int32_t input_index) {
+Status GetSrcNodeThroughRefNode(const Node *const node, const int32_t input_index, Node *&src_node) {
   std::stack<InDataAnchor *> in_data_anchor_stack;
   in_data_anchor_stack.push(node->GetInDataAnchor(input_index).get());
   while (!in_data_anchor_stack.empty()) {
     const auto in_data_anchor = in_data_anchor_stack.top();
     in_data_anchor_stack.pop();
-    if (MemLayoutConflictUtil::IsContinuousInput(in_data_anchor->GetOwnerNodeBarePtr())) {
-      return true;
-    }
-    const auto cur_node = in_data_anchor->GetOwnerNodeBarePtr();
-    for (const auto &out_data_anchor : cur_node->GetAllOutDataAnchors()) {
-      int32_t reuse_in_index;
-      if (GraphUtils::IsRefFromInput(out_data_anchor, reuse_in_index) && (reuse_in_index == in_data_anchor->GetIdx())) {
-        for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchorsPtr()) {
-          in_data_anchor_stack.push(peer_in_anchor);
-        }
+    GE_ASSERT_NOTNULL(in_data_anchor);
+    const auto peer_out = in_data_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out);
+    src_node = peer_out->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(src_node);
+    int32_t reuse_in_index;
+    if (GraphUtils::IsRefFromInput(peer_out, reuse_in_index)) {
+      auto new_peer_in_anchor = src_node->GetInDataAnchor(reuse_in_index).get();
+      GE_ASSERT_NOTNULL(new_peer_in_anchor);
+      if (new_peer_in_anchor->GetPeerOutAnchor() != nullptr) {
+        in_data_anchor_stack.push(new_peer_in_anchor);
       }
     }
   }
-  return false;
+  return SUCCESS;
 }
 
 bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
@@ -2309,64 +2310,43 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     return false;
   }
   auto node_desc = n->GetOpDescBarePtr();
-  GE_IF_BOOL_EXEC(node_desc == nullptr, GELOGE(FAILED, "Node[%s] nodedesc is null.", n->GetNamePtr());
-                  return false;);
+  GE_ASSERT_NOTNULL(node_desc);
   std::vector<int64_t> offsets_for_fusion = {};
   bool has_lx_fusion_attr =
     AttrUtils::GetListInt(node_desc, ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_for_fusion);
 
   auto out_anchor = n->GetOutDataAnchor(out_index);
-  GE_IF_BOOL_EXEC(out_anchor == nullptr,
-                  GELOGE(FAILED, "[Check][Anchor]Node[%s] output[%u] anchor is null.",
-                          n->GetNamePtr(), out_index);
-                  REPORT_INNER_ERROR("E19999", "output anchor is null, node_name: %s output_index: %u.",
-                                      n->GetNamePtr(), out_index);
-                  return false;);
-
+  GE_ASSERT_NOTNULL(out_anchor);
   bool is_out_node_continuous_input = false;
+
   for (auto const peer_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
-    GE_IF_BOOL_EXEC(peer_in_anchor == nullptr,
-                    GELOGE(FAILED, "[Check][Anchor]Node[%s] output[%u] peer_in_anchor 0 is null.",
-                            n->GetNamePtr(), out_index);
-                    REPORT_INNER_ERROR("E19999", "output anchor peer is null, node_name: %s output_index: %u.",
-                                        n->GetNamePtr(), out_index);
-                    return false;);
-    auto peer_node = peer_in_anchor->GetOwnerNodeBarePtr();
-    GE_IF_BOOL_EXEC(peer_node == nullptr,
-                    GELOGE(FAILED, "[Check][Node]Node[%s] output[%u] peer node is null.",
-                            n->GetNamePtr(), out_index);
-                    REPORT_INNER_ERROR("E19999", "output anchor peer node is null, node_name: %s output_index: %u.",
-                                        n->GetNamePtr(), out_index);
-                    return false;);
-
-    // Get the continuous input type of the node, default is false
-    bool is_input_continuous = false;
-    auto peer_in_node_desc = peer_node->GetOpDescBarePtr();
-    GE_IF_BOOL_EXEC(peer_in_node_desc == nullptr,
-                    GELOGE(FAILED, "[Check][OpDesc]Node[%s] output[%u] nodedesc is null.",
-                            n->GetNamePtr(), out_index);
-                    REPORT_INNER_ERROR("E19999", "output anchor peer op_desc is null, node_name:%s output_index:%u.",
-                                        n->GetNamePtr(), out_index);
-                    return false;);
-
-    // If GetBool fail, is_input_continuous is false.
-    is_input_continuous = MemLayoutConflictUtil::IsNoPaddingContinuousInput(peer_node);
+    InDataAnchor *new_peer_in_anchor = nullptr;
+    auto is_input_continuous = MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in_anchor, true,
+                                                                                      new_peer_in_anchor);
     if (is_input_continuous) {
       has_lx_fusion_attr = true;
     } else {
-      is_input_continuous = IsContinue(peer_node, peer_in_anchor->GetIdx());
+      is_input_continuous = MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in_anchor, false,
+                                                                                   new_peer_in_anchor);
     }
     if (!is_input_continuous) {
       continue;  // peer node does not need continuous memory
     }
+    /*
+     * 判断输出节点是不是连续内存节点，不能只看直连的输出，而且也要看经过RefNode连接的节点
+     * new_peer不一定是n的直连输出，也可能是n经过一个或多个RefNod连接的输出节点
+     */
+    GE_ASSERT_NOTNULL(new_peer_in_anchor);
+    const auto new_peer = new_peer_in_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(new_peer);
 
     // lx_fusion memory only assign first input, broadcast's input some are variable some are not, reassign later
     // In CleanSeparately policy, padding continuous input only allocate index 0 input
-    const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(peer_node);
-    if (CheckIsZeroMemNodeType(peer_node->GetTypePtr()) ||
-        ((has_lx_fusion_attr || is_separate_clean_continuous_input) && (peer_in_anchor->GetIdx() != 0))) {
+    const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(new_peer);
+    if (CheckIsZeroMemNodeType(new_peer->GetTypePtr()) ||
+        ((has_lx_fusion_attr || is_separate_clean_continuous_input) && (new_peer_in_anchor->GetIdx() != 0))) {
       GELOGI("Node[%s] output[%u] no_need_assign_memory, peer node[%s] type[%s] input[%u].", n->GetNamePtr(), out_index,
-             peer_in_node_desc->GetNamePtr(), peer_node->GetTypePtr(), peer_in_anchor->GetIdx());
+             new_peer->GetNamePtr(), new_peer->GetTypePtr(), new_peer_in_anchor->GetIdx());
       no_need_assign_memory = true;
       return false;
     }
@@ -2376,27 +2356,29 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     }
     GELOGI("%s name[%s] output[%u] peer[%s] input[%d] need continuous, input size[%u].",
             n->GetOwnerComputeGraphBarePtr()->GetName().c_str(), n->GetNamePtr(), out_index,
-            peer_in_node_desc->GetNamePtr(), peer_in_anchor->GetIdx(), peer_node->GetAllInDataAnchorsSize());
+           new_peer->GetNamePtr(), new_peer_in_anchor->GetIdx(),
+           new_peer->GetAllInDataAnchorsSize());
 
     // Only set attr one times.
-    if (node_continuous_input_blocks_[peer_in_node_desc->GetNamePtr()].size() == 0U) {
+    if (node_continuous_input_blocks_[new_peer->GetNamePtr()].size() == 0U) {
       is_reuse_zero_copy = false;
-      bool_attr_.emplace_back(peer_in_node_desc, peer_in_node_desc, 0, ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
-      GetCascadeContinuousNodeAssignMemoryFlag(peer_node, no_need_assign_memory, 0U);
+      bool_attr_.emplace_back(new_peer->GetOpDescBarePtr(), new_peer->GetOpDescBarePtr(),
+                              0, ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
+      GetCascadeContinuousNodeAssignMemoryFlag(new_peer, no_need_assign_memory, 0U);
       // lx fusion case assign max size for first block, so reuse as none continuous
       // In CleanSeparately policy, need to calculate the size of the input application memory of index 0 through
       // is_out_node_continuous_input
       if (has_lx_fusion_attr || is_separate_clean_continuous_input) {
-        is_op_reuse_mem_ = IsContinuousMemoryReuse(n.get(), peer_node, out_index, streams);
+        is_op_reuse_mem_ = IsContinuousMemoryReuse(n.get(), new_peer, out_index, streams);
         is_out_node_continuous_input = is_separate_clean_continuous_input ? true : is_out_node_continuous_input;
         is_separate_clean_continuous_inputs_ = is_separate_clean_continuous_input;
         continue;
       }
-      node_continuous_input_counts_[peer_in_node_desc->GetNamePtr()] = std::make_pair(
-          peer_in_node_desc->GetTypePtr(), peer_node->GetAllInDataAnchorsSize());
+      node_continuous_input_counts_[new_peer->GetNamePtr()] = std::make_pair(
+          new_peer->GetTypePtr(), new_peer->GetAllInDataAnchorsSize());
     }
-    peer_input_index = peer_in_anchor->GetIdx();
-    peer_name = peer_in_node_desc->GetNamePtr();
+    peer_input_index = new_peer_in_anchor->GetIdx();
+    peer_name = new_peer->GetNamePtr();
     is_out_node_continuous_input = true;
   }
   return is_out_node_continuous_input;
@@ -2421,18 +2403,16 @@ Status BlockMemAssigner::CalNodeAsContinuousInputMaxLife(const Node *const n, ui
       return FAILED;
     }
     auto peer_out_node_desc = in_anchor->GetPeerOutAnchor()->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
-    ///  node2 node1  node3
-    ///      |   /   / |
-    ///      node5    node6
-    /// firt input node's life time is not min
-    /// when node5's first input node2's life time is not min(node2 > node1), use node1's life time to reuse
-    if (static_cast<size_t>(peer_out_node_desc->GetId()) < life_begin_) {
-      life_begin_ = static_cast<size_t>(peer_out_node_desc->GetId());
+    Node *src_node = nullptr;
+    GE_ASSERT_SUCCESS(GetSrcNodeThroughRefNode(peer_node, in_anchor->GetIdx(), src_node));
+    GE_ASSERT_NOTNULL(src_node->GetOpDescBarePtr());
+    if (static_cast<size_t>(src_node->GetOpDescBarePtr()->GetId()) < life_begin_) {
+      life_begin_ = static_cast<size_t>(src_node->GetOpDescBarePtr()->GetId());
       GELOGI(
           "Node[%s] life[%ld] output[%u] is not continuous input node[%s] life[%ld]'s min life time,"
           "min is node[%s] life[%zu]",
           n->GetNamePtr(), node_desc->GetId(), out_index, peer_node_desc->GetNamePtr(), peer_node_desc->GetId(),
-          peer_out_node_desc->GetNamePtr(), life_begin_);
+          src_node->GetNamePtr(), life_begin_);
     }
     // when node5's first input node2's life time is not max(node6 > node5), set it to max
     int64_t max_node_life_time_by_symbol = 0;
