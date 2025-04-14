@@ -115,9 +115,11 @@ class ScheduleUtils {
     axes.clear();
     axes.reserve(attr->axis.size());
     for (const auto &graph_axis : attr->axis) {
+      GELOGD("[GetLoopAxis] node %s[%s] axis.id=%ld, axis.size=%s", node.GetTypePtr(), node.GetNamePtr(),
+             graph_axis->id, graph_axis->size.Str().get());
       axes.push_back(graph_axis->id);
     }
-    GELOGD("GetLoopAxis attr.axis.size=%zu, ids.size=%zu", attr->axis.size(), axes.size());
+    GELOGD("[GetLoopAxis] attr.axis.size=%zu, ids.size=%zu", attr->axis.size(), axes.size());
     return ge::SUCCESS;
   }
 
@@ -130,9 +132,11 @@ class ScheduleUtils {
     repeats.clear();
     repeats.reserve(attr->axis.size());
     for (const auto &axis : attr->axis) {
+      GELOGD("[GetLoopRepeats] node %s[%s] axis.id=%ld, axis.size=%s", node.GetTypePtr(), node.GetNamePtr(), axis->id,
+             axis->size.Str().get());
       repeats.push_back(axis->size);
     }
-    GELOGD("GetLoopRepeats attr.axis.size=%zu, repeats.size=%zu", attr->axis.size(), repeats.size());
+    GELOGD("[GetLoopRepeats] attr.axis.size=%zu, repeats.size=%zu", attr->axis.size(), repeats.size());
     return ge::SUCCESS;
   }
 
@@ -151,8 +155,10 @@ class ScheduleUtils {
         strides[i] = basic_stride;
         basic_stride = basic_stride * attr->axis[i]->size;
       }
+      GELOGD("[GetLoopStrides] node %s[%s] axis.id=%ld, axis.strides=%s", node.GetTypePtr(), node.GetNamePtr(),
+             attr->axis[i]->id, strides[i].Str().get());
     }
-    GELOGD("GetLoopStrides attr.axis.size=%zu", attr->axis.size());
+    GELOGD("[GetLoopStrides] attr.axis.size=%zu", attr->axis.size());
     return ge::SUCCESS;
   }
 

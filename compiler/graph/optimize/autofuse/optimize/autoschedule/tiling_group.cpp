@@ -39,14 +39,24 @@ std::string AxisGroup::ToString() const {
   return ss.str();
 }
 
+bool AxisGroup::IsEmpty() const {
+  return x_group.empty() && y_group.empty() && r_group.empty();
+}
+
 extern "C" {
 int32_t GenAscGraphAxisGroup(const ge::AscGraph &graph, AxisGroup &axes_group) {
-  GELOGD("Enter GenAscGraphAxisGroup, graph name: %s", graph.GetName().c_str());
+  GELOGD("Enter [GenAscGraphAxisGroup], graph name: %s, axis size: %zu", graph.GetName().c_str(),
+         graph.GetAllAxis().size());
+  for (auto &axis : graph.GetAllAxis()) {
+    GE_CHECK_NOTNULL(axis);
+    GELOGD("[GenAscGraphAxisGroup] AscGraph axis.name=%s, axis.id=%ld, axis.size=%s", axis->name.c_str(), axis->id,
+           axis->size.Str().get());
+  }
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph));
 
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph, axes_group), "Gen axis map failed, graph[%s] may be invalid.",
                     graph.GetName().c_str());
-  GELOGD("Finish GenAscGraphAxisGroup, graph name: %s", graph.GetName().c_str());
+  GELOGD("Finish [GenAscGraphAxisGroup], graph name: %s", graph.GetName().c_str());
   return ge::SUCCESS;
 }
 
@@ -217,7 +227,7 @@ static void MergeNGroup(AxisGroup &lhs_group, AxisGroup &rhs_group) {
 bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool is_canfuse_call) {
   // 先单独处理Ngroup 再做其他group的合并, 否则当前多套轴下无法做merge
   MergeNGroup(target, src);
-  if (IsXYREmptyGroup(target)) {
+  if (target.IsEmpty()) {
     target = src;
     return true;
   }
@@ -349,16 +359,19 @@ Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
                  input_repeats.size());
 
   ascir::SizeExpr pre_size = ge::ops::One;
-  uint32_t concat_dim{0U};
-  for (uint32_t i = 0U; i < input_repeats.size(); ++i) {
+  size_t concat_dim{0UL};
+  for (size_t i = 0UL; i < input_repeats.size(); ++i) {
     if (input_repeats[i] != output_repeats[i]) {
+      GELOGD("Concat node [%s], input_repeats[%zu]=%s, output_repeats[%zu]=%s, pre_size=%s.", node.GetNamePtr(), i,
+             input_repeats[i].Str().get(), i, output_repeats[i].Str().get(), pre_size.Str().get());
       concat_dim = i;
       break;
     }
     pre_size = pre_size * input_repeats[i];
   }
+  GELOGD("Concat node [%s], concat_dim is %zu", node.GetNamePtr(), concat_dim);
   // 首轴concat在schedule前会被替换成store，因此canfuse会按照elewise生成AxisGroup
-  if (concat_dim == 0U || pre_size == (ge::ops::One)) {
+  if (concat_dim == 0UL || pre_size == (ge::ops::One)) {
     GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes_group.y_group));
     axes_group.axes_order.reserve(axes_group.y_group.size());
     for (size_t i = 0UL; i < axes_group.y_group.size(); ++i) {
@@ -393,10 +406,6 @@ void TilingGroup::NormGroup(AxisGroup &group) {
   if (group.r_group.empty()) {
     group.r_group.push_back(kDefaultGroup);
   }
-}
-
-bool TilingGroup::IsXYREmptyGroup(const AxisGroup &axis_group) {
-  return axis_group.x_group.empty() && axis_group.y_group.empty() && axis_group.r_group.empty();
 }
 
 // tiling group的生成应该考虑api的能力，特别是当api有明确的轴不可切时，应当放入Ngroup

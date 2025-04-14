@@ -247,6 +247,28 @@ TEST(TilingGroupUT, group_merge_concat_like) {
   EXPECT_FALSE(TilingGroup::MergeAxesGroup(axes_group, y_case2));
 }
 
+TEST(TilingGroupUT, axis_group_is_empty) {
+  AxisGroup axis_group1;
+  axis_group1.x_group = {0};
+  EXPECT_FALSE(axis_group1.IsEmpty());
+
+  AxisGroup axis_group2;
+  axis_group2.y_group = {0};
+  EXPECT_FALSE(axis_group2.IsEmpty());
+
+  AxisGroup axis_group3;
+  axis_group3.r_group = {0};
+  EXPECT_FALSE(axis_group3.IsEmpty());
+
+  AxisGroup axis_group4;
+  axis_group4.n_group = {0};
+  EXPECT_TRUE(axis_group4.IsEmpty());
+
+  AxisGroup axis_group5;
+  EXPECT_TRUE(axis_group5.IsEmpty());
+}
+
+
 TEST(TilingGroupUT, gen_non_first_axis_concat_axis_group) {
   ge::AscGraph graph("test_graph");
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);

@@ -26,6 +26,8 @@ struct AxisGroup {
            n_group == other.n_group && axes_order == other.axes_order;
   }
 
+  bool IsEmpty() const;
+
   std::string ToString() const;
 };
 
