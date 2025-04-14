@@ -2261,14 +2261,32 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   ge::Expression dst0(One), dst1(Zero), dst2(Zero), dst1_align(One), dst2_align(One);
   constexpr size_t two_dims = 2UL;
   if (in.vectorized_axis.size() == two_dims) {
-    src0 = in.axis_size[in.vectorized_axis_pos[0]];
-    src1 = in.axis_size[in.vectorized_axis_pos[1]];
+    // src0 src1 -> dst0 dst1
+    // A    1    -> A    B
+    // 1    B    -> A    B
+    // A :vectorized_axis_pos[0]
+    // B :vectorized_axis_pos[1]
 
-    dst0 = out.axis_size[out.vectorized_axis_pos[0]];
-    dst1 = ge::sym::Align(out.axis_size[out.vectorized_axis_pos[1]], UB_ALIGN_SIZE / dtype_size);
+    // 场景1：首轴轴是广播轴
+    // src0 src1 -> dst0 dst1
+    // 1    B    -> A    B
     if (brd_axis_idx[0] == 0) {
-      // 首轴广播要求尾轴32B对齐
-      src1 = ge::sym::Align(in.axis_size[in.vectorized_axis_pos[1]], UB_ALIGN_SIZE / dtype_size);
+      src0 = in.axis_size[in.vectorized_axis_pos[0]];  // 1
+      dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
+      src1 = One;
+      dst1 = One;
+      src1_align = out.vectorized_strides[0];     // Align B         ==> 取Size 
+      dst1_align = out.vectorized_strides[0];     // Align B         ==> 取Size 
+    } else {
+      // 场景2：尾轴轴是广播轴
+      // src0 src1 -> dst0 dst1
+      // A    1    -> A    B
+      src0 = in.axis_size[in.vectorized_axis_pos[0]];   // A
+      dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
+      src1 = One;
+      dst1 = One;
+      src1_align = in.axis_size[in.vectorized_axis_pos[1]];   // 1         ==> 取Size
+      dst1_align = out.vectorized_strides[0];                 // Align B   ==> 取Size
     }
   } else {
     if (brd_axis_idx[0] == 0) {
