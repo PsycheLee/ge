@@ -120,7 +120,7 @@ Status AppendNewAxis(const std::pair<int64_t, int64_t> &ellipsis_mask_range, con
       mask_pos++;
     }
   }
-  if (new_axis_num > 0) {
+  while(new_axis_num--) {
     input_append_axis_shape.emplace_back(Symbol(1));
     index_input.isnewaxis.emplace_back(true);
   }
@@ -285,9 +285,10 @@ Status CalcOutputShape(const int64_t shrink_axis_mask, const std::pair<int64_t, 
       continue;
     }
     GE_ASSERT_TRUE(index_input.strides_indexes[i] != kSymbolZero);
-    auto resultdim = (index_input.end_indexes[i] - index_input.start_indexes[i]) / index_input.strides_indexes[i];
-    ASSERT_SYMBOL_GE(resultdim, kSymbolZero);
-    auto output_dim = (index_input.isnewaxis[i] == true) ? Symbol(1) : resultdim;
+    auto result_dim =
+        sym::Ceiling((index_input.end_indexes[i] - index_input.start_indexes[i]) / index_input.strides_indexes[i]);
+    ASSERT_SYMBOL_GE(result_dim, kSymbolZero);
+    auto output_dim = (index_input.isnewaxis[i] == true) ? Symbol(1) : result_dim;
     output_symbols_shape.emplace_back(output_dim);
   }
   return SUCCESS;

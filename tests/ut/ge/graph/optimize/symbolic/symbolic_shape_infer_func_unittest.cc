@@ -25,6 +25,7 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "register/op_impl_register_v2_impl.h"
 #include <common_error_codes.h>
+#include <graph/optimize/symbolic/shape_env_guarder.h>
 
 namespace ge {
 namespace {
@@ -1333,22 +1334,120 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReduceAnyD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
   auto func = GetInferFunc("Select");
   ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-
-  auto condition = gert::SymbolShape({s0, s1});
-  auto input_shape0 = gert::SymbolShape({s0, s1});
-  auto input_shape1 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder("Select", "select");
-  auto infer_context = builder.AppendInputSymbolTensor(condition)
-                              .AppendInputSymbolTensor(input_shape0)
-                              .AppendInputSymbolTensor(input_shape1)
-                              .OutputNum(1)
-                              .Build();
-
-  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  {
+    // 全相等
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 4);
+    const std::set<std::string> expect_guard = {"(s1 == s3)", "(s0 == s2)",
+                                                "(s3 == s5)", "(s2 == s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
+  {
+    // condition维度数量为1且等于输入的第0维度
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto condition = gert::SymbolShape({s0});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 3);
+    const std::set<std::string> expect_guard = {"(s0 == s2)", "(s3 == s5)", "(s2 == s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
+  {
+    // condition维度数量为0
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto condition = gert::SymbolShape({});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 2);
+    const std::set<std::string> expect_guard = {"(s3 == s5)", "(s2 == s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
+  {
+    // condition维度数量不为0或1且维度数量不等于后面的输入
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
+    auto s4 = shape_env.CreateSymbol(4, InputSource(0, 4));
+    auto s5 = shape_env.CreateSymbol(2, InputSource(0, 5));
+    auto s6 = shape_env.CreateSymbol(4, InputSource(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, InputSource(0, 7));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3, s4});
+    auto input_shape1 = gert::SymbolShape({s5, s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                                .AppendInputSymbolTensor(input_shape0)
+                                .AppendInputSymbolTensor(input_shape1)
+                                .OutputNum(1)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(guard_infos.size(), 3);
+    const std::set<std::string> expect_guard = {"(s2 == s5)", "(s3 == s6)", "(s4 == s7)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
@@ -2167,226 +2266,309 @@ static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &bu
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   auto func = GetInferFunc("StridedSlice");
   ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
-
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
   auto c2 = Symbol(2);
   auto c3 = Symbol(3);
   auto c4 = Symbol(4);
   auto c5 = Symbol(5);
-
+  auto c6 = Symbol(6);
+  auto c7 = Symbol(7);
   InferSymbolShapeContextTestBuilder builder("StridedSlice", "stridedslice");
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+    // 稠密模式：begin end strides跟input长度相同
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1});
+    auto infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    auto out_shape = infer_context->GetOutputSymbolShape(0);
 
-  // 稠密模式：begin end strides跟input长度相同
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1});
-  auto infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  auto out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, (s1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2) - sym::Min(c2, (s2))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, (s4))));
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 0);
+    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_guard_infos.size(), 5);
+    const std::set<std::string> assert_guard = {
+        "(0 <= Ceiling((Min(5, s4) - Min(4, s4))))", "(0 <= Ceiling((Min(5, s3) - Min(3, s3))))",
+        "(0 <= Ceiling((Min(5, s2) - Min(2, s2))))", "(0 <= Ceiling((Min(5, s1) - Min(1, s1))))",
+        "(0 <= Ceiling((Min(5, s0) - Min(0, s0))))"};
+    for (auto &iter : assert_guard_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto cb1 = Symbol(128);
+    auto cb2 = Symbol(512);
+    // end需要截取,需要除以strides,然后向上取整测试用例
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {c3, c1, c7, c4, c6}, {c0, c0, c0, c0, c0}, {c1, c1, c6, c2, c7},
+                                  {c1, c1, c2, c3, c4}, 0, 0, 0, 0, 0);
+    auto infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    auto out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
+    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(4), Symbol(2));
+    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask,strides不为1
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c7, c7, c7, c7}, 3, 3, 0,
+                                  12, 0);
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 4);
+    ASSERT_EQ(out_shape->GetDim(0), Symbol(19));
+    ASSERT_EQ(out_shape->GetDim(1), Symbol(19));
+    ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask,strides不为1
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c3, c3, c3, c3}, 3, 3, 0,
+                                  12, 0);
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 4);
+    ASSERT_EQ(out_shape->GetDim(0), Symbol(43));
+    ASSERT_EQ(out_shape->GetDim(1), Symbol(43));
+    ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c1, c1, c1, c1}, 3, 3, 0,
+                                  12, 0);
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
 
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
-  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, (s1))));
-  ASSERT_EQ(out_shape->GetDim(2), (sym::Min(c5, s2) - sym::Min(c2, (s2))));
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
-  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c4, (s4))));
+    ASSERT_EQ(out_shape->GetDimNum(), 4);
+    ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
+    ASSERT_EQ(out_shape->GetDim(1), Symbol(128));
+    ASSERT_EQ(out_shape->GetDim(2), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+    // 当input长度小于begin，但是有new_axis,begin_mask,end_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {cb1, cb1}, {c0, c0, c0, c0}, {c0, c0, c0, c0}, {c1, c1, c1, c1}, 3, 3, 0,
+                                  0b111001, 0);
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
 
-  auto cb1 = Symbol(128);
-  auto cb2 = Symbol(512);
-  // 当input长度小于begin，但是有new_axis
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {cb1, cb2}, {c0, c0, c0}, {c0, c0, c0}, {c1, c1, c1},5,5,0,2,0);
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 4);
+    ASSERT_EQ(out_shape->GetDim(0), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1), Symbol(128));
+    ASSERT_EQ(out_shape->GetDim(2), Symbol(0));
+    ASSERT_EQ(out_shape->GetDim(3), Symbol(1));
+    // 当input长度小于begin，但是有new_axis
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {cb1, cb2}, {c0, c0, c0}, {c0, c0, c0}, {c1, c1, c1}, 5, 5, 0, 2, 0);
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
 
-  ASSERT_EQ(out_shape->GetDimNum(), 3);
-  ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
-  ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
-  ASSERT_EQ(out_shape->GetDim(2), Symbol(512));
-
-  // 稀疏模式：begin end strides小于input的长度
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
-  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, (s1))));
-  ASSERT_EQ(out_shape->GetDim(2), (sym::Min(c5, s2) - sym::Min(c2, (s2))));
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
-  ASSERT_EQ(out_shape->GetDim(4), (s4 - sym::Min(c0, (s4))));
-
-  // begin_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1}, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, (s0))));
-  ASSERT_EQ(out_shape->GetDim(1), sym::Min(c5,s1));
-  ASSERT_EQ(out_shape->GetDim(2), sym::Min(c5,s2));
-  ASSERT_EQ(out_shape->GetDim(3),  (sym::Min(c5, s3) - sym::Min(c3, (s3))));
-  ASSERT_EQ(out_shape->GetDim(4), sym::Min(c5,s4));
-  // end_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1}, 0, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
-  ASSERT_EQ(out_shape->GetDim(1), (s1 - sym::Min(c1, (s1))));
-  ASSERT_EQ(out_shape->GetDim(2), (s2 - sym::Min(c2, (s2))));
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
-  ASSERT_EQ(out_shape->GetDim(4), (s4 - sym::Min(c4, (s4))));
-  // ellipsis_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, s1)));
-  ASSERT_EQ(out_shape->GetDim(2), s2);
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, s3)));
-  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c4, s4)));
-  // new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1}, 0, 0, 0, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 8);
-  // s0
-  ASSERT_EQ(out_shape->GetDim(0),(sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // 1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(2), c1);
-  // s1
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s1) - sym::Min(c3, s1)));
-  // 1
-  ASSERT_EQ(out_shape->GetDim(4), c1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(5), (s2 - sym::Min(c0, s2)));
-  // s3
-  ASSERT_EQ(out_shape->GetDim(6), (s3 - sym::Min(c0, s3)));
-  // s4
-  ASSERT_EQ(out_shape->GetDim(7), (s4 - sym::Min(c0, s4)));
-  // shrink_axis_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1}, 0, 0, 0, 0, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 2);
-  // s0
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // s3
-  ASSERT_EQ(out_shape->GetDim(1),  (sym::Min(c5, s3) - sym::Min(c3, s3)));
-
-  // 稀疏模式下ellipsis_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2}, {c5, c5, c5}, {c1, c1, c1}, 0, 0,
-                                static_cast<int64_t>(0b0010));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  ASSERT_EQ(out_shape->GetDim(1), s1);
-  ASSERT_EQ(out_shape->GetDim(2), s2);
-  ASSERT_EQ(out_shape->GetDim(3), s3);
-  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c2, s4)));
-
-  // ellipsis_mask和new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
-                                {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100),
-                                static_cast<int64_t>(0b01110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 7);
-  // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // new beigin1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), s1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(3), s2);
-  // s3
-  ASSERT_EQ(out_shape->GetDim(4), s3);
-  // new begin3
-  ASSERT_EQ(out_shape->GetDim(5), c1);
-  // s4 begin4
-  ASSERT_EQ(out_shape->GetDim(6), (sym::Min(c5, s4) - sym::Min(c4, s4)));
-
-  // ellipsis_mask和new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1}, 0,
-                                0, static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 7);
-  // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // new beigin1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), s1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(3), s2);
-  // s3
-  ASSERT_EQ(out_shape->GetDim(4), s3);
-  // s4
-  ASSERT_EQ(out_shape->GetDim(5), s4);
-  // new begin3
-  ASSERT_EQ(out_shape->GetDim(6), c1);
-
-  // 5个mask混合使用
-  builder.Destroy();
-  BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
-                                static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
-                                static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
-                                static_cast<int64_t>(0b0111));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 6);
-  ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1), s1);
-  ASSERT_EQ(out_shape->GetDim(2), s2);
-  ASSERT_EQ(out_shape->GetDim(3), s3);
-  ASSERT_EQ(out_shape->GetDim(4), s4);
-  ASSERT_EQ(out_shape->GetDim(5), c1);
+    ASSERT_EQ(out_shape->GetDimNum(), 3);
+    ASSERT_EQ(out_shape->GetDim(0), Symbol(128));
+    ASSERT_EQ(out_shape->GetDim(1), Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2), Symbol(512));
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 0);
+    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_guard_infos.size(), 0);
+  }
+  {
+    // 稀疏模式：begin end strides小于input的长度
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1});
+    auto infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    auto out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, (s1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2) - sym::Min(c2, (s2))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - sym::Min(c0, (s4))));
+    // 稀疏模式下ellipsis_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2}, {c5, c5, c5}, {c1, c1, c1}, 0, 0,
+                                  static_cast<int64_t>(0b0010));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c2, s4)));
+    // begin_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1}, static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2)));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4)));
+    // end_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1}, 0, static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - sym::Min(c1, (s1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - sym::Min(c2, (s2))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - sym::Min(c4, (s4))));
+    // ellipsis_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, s1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    // new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1}, 0, 0, 0, static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 8);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), c1);
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c3, s1)));
+    ASSERT_EQ(out_shape->GetDim(4), c1);
+    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2 - sym::Min(c0, s2)));
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3 - sym::Min(c0, s3)));
+    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4 - sym::Min(c0, s4)));
+    // shrink_axis_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1}, 0, 0, 0, 0, static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 2);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
+    // ellipsis_mask和new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
+                                  {c1, c1, c1, c1, c1}, 0, 0, static_cast<int64_t>(0b00100),
+                                  static_cast<int64_t>(0b01110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 7);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(5), c1);
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    // ellipsis_mask和new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
+                                  0, 0, static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 7);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s4));
+    ASSERT_EQ(out_shape->GetDim(6), c1);
+    // 5个mask混合使用
+    builder.Destroy();
+    BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
+                                  static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
+                                  static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
+                                  static_cast<int64_t>(0b0111));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 6);
+    ASSERT_EQ(out_shape->GetDim(0), c1);
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
+    ASSERT_EQ(out_shape->GetDim(5), c1);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 4);
+    const std::set<std::string> expect_guard = {"(0 <= s4)","(0 <= s3)","(0 <= s2)","(0 <= s1)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_guard_infos.size(), 20);
+    const std::set<std::string> assert_guard = {"(0 <= Ceiling((s4 - Min(0, s4))))",
+                                                "(0 <= Ceiling((s3 - Min(0, s3))))",
+                                                "(0 <= Ceiling((s1 - Min(1, s1))))",
+                                                "(0 <= Ceiling((Min(5, s0) - Min(0, s0))))",
+                                                "(0 <= Ceiling((Min(5, s1) - Min(1, s1))))",
+                                                "(0 <= Ceiling((Min(5, s1) - Min(3, s1))))",
+                                                "(0 <= Ceiling((Min(5, s2) - Min(2, s2))))",
+                                                "(0 <= Ceiling((Min(5, s3) - Min(3, s3))))",
+                                                "(0 <= Ceiling((Min(5, s4) - Min(2, s4))))",
+                                                "(0 <= Ceiling((Min(5, s4) - Min(4, s4))))",
+                                                "(0 <= Ceiling(s1))",
+                                                "(0 <= Ceiling(s2))",
+                                                "(0 <= Ceiling(s3))",
+                                                "(0 <= Ceiling(s4))",
+                                                "(0 <= Ceiling(Min(5, s4)))",
+                                                "(0 <= Ceiling(Min(5, s2)))",
+                                                "(0 <= Ceiling(Min(5, s1)))",
+                                                "(0 <= Ceiling((s2 - Min(0, s2))))",
+                                                "(0 <= Ceiling((s2 - Min(2, s2))))",
+                                                "(0 <= Ceiling((s4 - Min(4, s4))))"};
+    for (auto &iter : assert_guard_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
 }
 
 void BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShape &x2, bool adj_x1, bool adj_x2,
@@ -2900,13 +3082,6 @@ static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &b
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   auto func = GetInferFunc("StridedSliceD");
   ASSERT_TRUE(func.first != nullptr);
-  ShapeEnvAttr shape_env;
-  auto s0 = shape_env.CreateSymbol(5, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(6, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(8, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(9, InputSource(0, 5));
-
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
   auto c2 = Symbol(2);
@@ -2914,304 +3089,272 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   auto c4 = Symbol(4);
   auto c5 = Symbol(5);
   auto c6 = Symbol(6);
-
   InferSymbolShapeContextTestBuilder builder("StridedSliceD", "stridedsliceD");
-
-  // 稠密模式：begin end strides跟input长度相同
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1});
-  auto infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  auto out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-
-  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, (s0))));
-  ASSERT_EQ(out_shape->GetDim(1),  (sym::Min(c5, s1) - sym::Min(c1, (s1))));
-  ASSERT_EQ(out_shape->GetDim(2),  (sym::Min(c5, s2) - sym::Min(c2, (s2))));
-  ASSERT_EQ(out_shape->GetDim(3),  (sym::Min(c5, s3) - sym::Min(c3, (s3))));
-  ASSERT_EQ(out_shape->GetDim(4),  (sym::Min(c5, s4) - sym::Min(c4, (s4))));
-
-  // new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c3, c4, c5, c6}, {2,1,2,3}, {2,4,5,5},
-                                 {1, 1, 1, 1}, 0, 0, 0, 0);
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 4);
-  // s0
-  ASSERT_EQ(out_shape->GetDim(0), c0);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(1), c3);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(2), c3);
-  // s1
-  ASSERT_EQ(out_shape->GetDim(3), c2);
-
-
-  // new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, 0, 0, 0, static_cast<int64_t>(0b11010));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 8);
-  // s0
-  ASSERT_EQ(out_shape->GetDim(0), c1);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(2), c0);
-  // s1
-  ASSERT_EQ(out_shape->GetDim(3), c1);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(4), c1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(5), c3);
-  // s3
-  ASSERT_EQ(out_shape->GetDim(6), c4);
-  // s4
-  ASSERT_EQ(out_shape->GetDim(7), c5);
-
-  // 稠密模式：begin end strides跟input长度相同
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {1, 0, 0}, {2,2,2},
-                                 {1, 1, 1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 3);
-  ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1), c2);
-  ASSERT_EQ(out_shape->GetDim(2), c2);
-
-  // 稀疏模式：begin end strides小于input的长度
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  ASSERT_EQ(out_shape->GetDim(2), c1);
-  ASSERT_EQ(out_shape->GetDim(3), c1);
-  ASSERT_EQ(out_shape->GetDim(4), c5);
-
-  // begin_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1), c2);
-  ASSERT_EQ(out_shape->GetDim(2), c3);
-  ASSERT_EQ(out_shape->GetDim(3), c1);
-  ASSERT_EQ(out_shape->GetDim(4), c5);
-  // end_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, 0, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, (s0))));
-  ASSERT_EQ(out_shape->GetDim(1), (s1 - sym::Min(c1, (s1))));
-  ASSERT_EQ(out_shape->GetDim(2), (s2 - sym::Min(c2, (s2))));
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, (s3))));
-  ASSERT_EQ(out_shape->GetDim(4), (s4 - sym::Min(c4, (s4))));
-  // ellipsis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, 0, 0, static_cast<int64_t>(0b00100));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  ASSERT_EQ(out_shape->GetDim(1), (sym::Min(c5, s1) - sym::Min(c1, s1)));
-  ASSERT_EQ(out_shape->GetDim(2), s2);
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s3) - sym::Min(c3, s3)));
-  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c4, s4)));
-  // new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, 0, 0, 0, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 8);
-  // s0
-  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // 1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // 1
-  ASSERT_EQ(out_shape->GetDim(2), c1);
-  // s1
-  ASSERT_EQ(out_shape->GetDim(3), (sym::Min(c5, s1) - sym::Min(c3, s1)));
-  // 1
-  ASSERT_EQ(out_shape->GetDim(4), c1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(5),  (s2 - sym::Min(c0, s2)));
-  // s3
-  ASSERT_EQ(out_shape->GetDim(6),  (s3 - sym::Min(c0, s3)));
-  // s4
-  ASSERT_EQ(out_shape->GetDim(7),  (s4 - sym::Min(c0, s4)));
-
-  // shrink_axis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, 0, 0, 0, 0, static_cast<int64_t>(0b10110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 2);
-  // s0
-  ASSERT_EQ(out_shape->GetDim(0),  (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // s3
-  ASSERT_EQ(out_shape->GetDim(1),  (sym::Min(c5, s3) - sym::Min(c3, s3)));
-
-  // 稀疏模式下ellipsis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2}, {5, 5, 5}, {1, 1, 1}, 0, 0,
-                                 static_cast<int64_t>(0b0010));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 5);
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  ASSERT_EQ(out_shape->GetDim(1), s1);
-  ASSERT_EQ(out_shape->GetDim(2), s2);
-  ASSERT_EQ(out_shape->GetDim(3), s3);
-  ASSERT_EQ(out_shape->GetDim(4), (sym::Min(c5, s4) - sym::Min(c2, s4)));
-
-  //ellipsis_mask和new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5},
-                                 {1, 1, 1, 1, 1}, 0, 0, static_cast<int64_t>(0b00100),
-                                 static_cast<int64_t>(0b01110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 7);
-  // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // new beigin1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2), s1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(3), s2);
-  // s3
-  ASSERT_EQ(out_shape->GetDim(4), s3);
-  // new begin3
-  ASSERT_EQ(out_shape->GetDim(5), c1);
-  // s4 begin4
-  ASSERT_EQ(out_shape->GetDim(6), (sym::Min(c5, s4) - sym::Min(c4, s4)));
-
-  // ellipsis_mask和new_axis_mask
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1}, 0,
-                                 0, static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 7);
-  // s0 begin0
-  ASSERT_EQ(out_shape->GetDim(0), (sym::Min(c5, s0) - sym::Min(c0, s0)));
-  // new beigin1
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  // s1 begin2
-  ASSERT_EQ(out_shape->GetDim(2),  s1);
-  // s2
-  ASSERT_EQ(out_shape->GetDim(3),  s2);
-  // s3
-  ASSERT_EQ(out_shape->GetDim(4),  s3);
-  // s4
-  ASSERT_EQ(out_shape->GetDim(5),  s4);
-  // new begin3
-  ASSERT_EQ(out_shape->GetDim(6), c1);
-
-  // 5个mask混合使用
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1},
-                                 static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
-                                 static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
-                                 static_cast<int64_t>(0b0111));
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 6);
-  ASSERT_EQ(out_shape->GetDim(0), c1);
-  ASSERT_EQ(out_shape->GetDim(1),  s1);
-  ASSERT_EQ(out_shape->GetDim(2),  s2);
-  ASSERT_EQ(out_shape->GetDim(3),  s3);
-  ASSERT_EQ(out_shape->GetDim(4),  s4);
-  ASSERT_EQ(out_shape->GetDim(5), c1);
-
-  //基础负数场景
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c3, c4, c5}, {0, 0,0}, {-1,-1,-1}, {1, 1, 1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 3);
-  ASSERT_EQ(out_shape->GetDim(0), c2);
-  ASSERT_EQ(out_shape->GetDim(1), c3);
-  ASSERT_EQ(out_shape->GetDim(2), c4);
-  //负步长
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {2, 0,0}, {0,2,3}, {-1, 1, 1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 3);
-  ASSERT_EQ(out_shape->GetDim(0), c2);
-  ASSERT_EQ(out_shape->GetDim(1), c2);
-  ASSERT_EQ(out_shape->GetDim(2), c3);
-  //负步长和负索引
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {-1, -1,0}, {0,0,3}, {-1, -1, 1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 3);
-  ASSERT_EQ(out_shape->GetDim(0), c2);
-  ASSERT_EQ(out_shape->GetDim(1), c1);
-  ASSERT_EQ(out_shape->GetDim(2), c3);
-  //维度反向
-  builder.Destroy();
-  BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {0, 1,0}, {3,-1,3}, {1, -1, 1});
-  infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), SUCCESS);
-  out_shape = infer_context->GetOutputSymbolShape(0);
-
-  ASSERT_EQ(out_shape->GetDimNum(), 3);
-  ASSERT_EQ(out_shape->GetDim(0), c3);
-  ASSERT_EQ(out_shape->GetDim(1), c0);
-  ASSERT_EQ(out_shape->GetDim(2), c3);
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(5, InputSource(0, 1));
+    auto s1 = shape_env.CreateSymbol(6, InputSource(0, 2));
+    auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
+    auto s3 = shape_env.CreateSymbol(8, InputSource(0, 4));
+    auto s4 = shape_env.CreateSymbol(9, InputSource(0, 5));
+    // 稠密模式：begin end strides跟input长度相同
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1});
+    auto infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    auto out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, (s1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2) - sym::Min(c2, (s2))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, (s4))));
+    // new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c3, c4, c5, c6}, {2, 1, 2, 3}, {2, 4, 5, 5}, {1, 1, 1, 1}, 0, 0, 0, 0);
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 4);
+    ASSERT_EQ(out_shape->GetDim(0), c0);
+    ASSERT_EQ(out_shape->GetDim(1), c3);
+    ASSERT_EQ(out_shape->GetDim(2), c3);
+    ASSERT_EQ(out_shape->GetDim(3), c2);
+    // new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+                                   0, 0, static_cast<int64_t>(0b11010));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 8);
+    ASSERT_EQ(out_shape->GetDim(0), c1);
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), c0);
+    ASSERT_EQ(out_shape->GetDim(3), c1);
+    ASSERT_EQ(out_shape->GetDim(4), c1);
+    ASSERT_EQ(out_shape->GetDim(5), c3);
+    ASSERT_EQ(out_shape->GetDim(6), c4);
+    ASSERT_EQ(out_shape->GetDim(7), c5);
+    // 稠密模式：begin end strides跟input长度相同
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {1, 0, 0}, {2, 2, 2}, {1, 1, 1});
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 3);
+    ASSERT_EQ(out_shape->GetDim(0), c1);
+    ASSERT_EQ(out_shape->GetDim(1), c2);
+    ASSERT_EQ(out_shape->GetDim(2), c2);
+    // 稀疏模式：begin end strides小于input的长度
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1});
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), c1);
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), c1);
+    ASSERT_EQ(out_shape->GetDim(3), c1);
+    ASSERT_EQ(out_shape->GetDim(4), c5);
+    // begin_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c1, c2, c3, c4, c5}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1},
+                                   static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), c1);
+    ASSERT_EQ(out_shape->GetDim(1), c2);
+    ASSERT_EQ(out_shape->GetDim(2), c3);
+    ASSERT_EQ(out_shape->GetDim(3), c1);
+    ASSERT_EQ(out_shape->GetDim(4), c5);
+    // end_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+                                   static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - sym::Min(c1, (s1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - sym::Min(c2, (s2))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - sym::Min(c4, (s4))));
+    // ellipsis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+                                   0, static_cast<int64_t>(0b00100));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, s1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    // new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+                                   0, 0, static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 8);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), c1);
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c3, s1)));
+    ASSERT_EQ(out_shape->GetDim(4), c1);
+    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2 - sym::Min(c0, s2)));
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3 - sym::Min(c0, s3)));
+    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4 - sym::Min(c0, s4)));
+    // shrink_axis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+                                   0, 0, 0, static_cast<int64_t>(0b10110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 2);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
+    // 稀疏模式下ellipsis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2}, {5, 5, 5}, {1, 1, 1}, 0, 0,
+                                   static_cast<int64_t>(0b0010));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 5);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c2, s4)));
+    // ellipsis_mask和new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
+                                   0, static_cast<int64_t>(0b00100), static_cast<int64_t>(0b01110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 7);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(5), c1);
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    // ellipsis_mask和new_axis_mask
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1}, 0, 0,
+                                   static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1110));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 7);
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s4));
+    ASSERT_EQ(out_shape->GetDim(6), c1);
+    // 5个mask混合使用
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1},
+                                   static_cast<int64_t>(0b0010), static_cast<int64_t>(0b0010),
+                                   static_cast<int64_t>(0b0100), static_cast<int64_t>(0b1101),
+                                   static_cast<int64_t>(0b0111));
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 6);
+    ASSERT_EQ(out_shape->GetDim(0), c1);
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
+    ASSERT_EQ(out_shape->GetDim(5), c1);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 4);
+    const std::set<std::string> expect_guard = {"(0 <= s4)", "(0 <= s3)", "(0 <= s2)", "(0 <= s1)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_guard_infos.size(), 17);
+    const std::set<std::string> assert_guard = {"(0 <= Ceiling((s4 - Min(0, s4))))",
+                                                "(0 <= Ceiling((s3 - Min(0, s3))))",
+                                                "(0 <= Ceiling((s1 - Min(1, s1))))",
+                                                "(0 <= Ceiling((Min(5, s0) - Min(0, s0))))",
+                                                "(0 <= Ceiling((Min(5, s1) - Min(1, s1))))",
+                                                "(0 <= Ceiling((Min(5, s1) - Min(3, s1))))",
+                                                "(0 <= Ceiling((Min(5, s2) - Min(2, s2))))",
+                                                "(0 <= Ceiling((Min(5, s3) - Min(3, s3))))",
+                                                "(0 <= Ceiling((Min(5, s4) - Min(2, s4))))",
+                                                "(0 <= Ceiling((Min(5, s4) - Min(4, s4))))",
+                                                "(0 <= Ceiling(s1))",
+                                                "(0 <= Ceiling(s2))",
+                                                "(0 <= Ceiling(s3))",
+                                                "(0 <= Ceiling(s4))",
+                                                "(0 <= Ceiling((s2 - Min(0, s2))))",
+                                                "(0 <= Ceiling((s2 - Min(2, s2))))",
+                                                "(0 <= Ceiling((s4 - Min(4, s4))))"};
+    for (auto &iter : assert_guard_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    // 基础负数场景
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c3, c4, c5}, {0, 0, 0}, {-1, -1, -1}, {1, 1, 1});
+    auto infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    auto out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 3);
+    ASSERT_EQ(out_shape->GetDim(0), c2);
+    ASSERT_EQ(out_shape->GetDim(1), c3);
+    ASSERT_EQ(out_shape->GetDim(2), c4);
+    // 负步长
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {2, 0, 0}, {0, 2, 3}, {-1, 1, 1});
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 3);
+    ASSERT_EQ(out_shape->GetDim(0), c2);
+    ASSERT_EQ(out_shape->GetDim(1), c2);
+    ASSERT_EQ(out_shape->GetDim(2), c3);
+    // 负步长和负索引
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {-1, -1, 0}, {0, 0, 3}, {-1, -1, 1});
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 3);
+    ASSERT_EQ(out_shape->GetDim(0), c2);
+    ASSERT_EQ(out_shape->GetDim(1), c1);
+    ASSERT_EQ(out_shape->GetDim(2), c3);
+    // 维度反向
+    builder.Destroy();
+    BuildStridedSliceDInferContext(builder, {c3, c2, c3}, {0, 1, 0}, {3, -1, 3}, {1, -1, 1});
+    infer_context = builder.Build();
+    ASSERT_EQ(func.first(infer_context), SUCCESS);
+    out_shape = infer_context->GetOutputSymbolShape(0);
+    ASSERT_EQ(out_shape->GetDimNum(), 3);
+    ASSERT_EQ(out_shape->GetDim(0), c3);
+    ASSERT_EQ(out_shape->GetDim(1), c0);
+    ASSERT_EQ(out_shape->GetDim(2), c3);
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
