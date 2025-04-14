@@ -247,6 +247,8 @@ class UtestFusionStrategySolver : public testing::Test {
       attr->SetAscGraph(CreatConcatAscGraph(add_graph), loop::FuseType::kConcat);
     } else if (node->GetName() == "Reduce") {
       attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kReduction);
+    } else if (node->GetName() == "A1") {
+      attr->SetAscGraph(CreatAddAscGraph(add_graph, 2, 2));
     } else {
       attr->SetAscGraph(CreatAddAscGraph(add_graph));
     }
@@ -369,8 +371,10 @@ class UtestFusionStrategySolver : public testing::Test {
 
  protected:
   void SetUp() {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() {
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
   }
 };
 
@@ -1029,5 +1033,42 @@ TEST_F(UtestFusionStrategySolver, Fuse_change_order) {
   EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
 
   // 预期D，F2，G2融合在一起
+}
+
+/*
+ *          data1   data2
+ *             \     /
+ *                A1
+ *                |
+ *                B
+ *                |
+ *            netoutput
+ *  节点A1有2个输出anchor，但是只有1个anchor连接了下游节点，另一个anchor没有连接其他节点
+ */
+TEST_F(UtestFusionStrategySolver, Fuse_OutputAnchorNoPeerIn) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto a1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(2).InNames({"x"})
+               .OutNames({"y"}).Build("A1");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT16, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(a1));
+    CHAIN(NODE(a1)->EDGE(1, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionStrategySolver  fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+
+  // 预期A1, B融合在一起
 }
 } // namespace ge

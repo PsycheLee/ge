@@ -2327,9 +2327,9 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
 
   // 校验output节点加上index
   res_index = -1;
-  std::vector<int64_t> res_indexs({0, 0, 1});  // 用例构造融合结果已知，直接按照结果白盒校验
+  std::vector<int64_t> res_indexs({0, 0, 1, 0});  // 用例构造融合结果已知，直接按照结果白盒校验
   auto output_nodes = GetInterAttrs(fused_attr).fused_subgraph_outputs;
-  ASSERT_EQ(output_nodes.size(), 3);
+  ASSERT_EQ(output_nodes.size(), 4);
   for (size_t output_index = 0; output_index < output_nodes.size(); output_index++) {
     const auto &output_node = output_nodes[output_index];
     const auto &attr = output_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();

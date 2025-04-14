@@ -273,6 +273,9 @@ Status AscGraphAxisMapping::GetSubgraphOutputIndex(const NodePtr &parent_node, c
       }
       node_index++;
     }
+    if (node_out_anchor->GetPeerInDataAnchors().empty()) {
+      node_index++;
+    }
     anchor_index++;
   }
   return FAILED;

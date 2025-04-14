@@ -639,6 +639,9 @@ Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, c
                        subgraph_outputs.size());
         outputs.push_back(subgraph_outputs.at(node_output));
       }
+      if (node_peer_anchors.empty()) {
+        outputs.push_back(subgraph_outputs.at(node_output));
+      }
     }
   } else {
     GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(node));
@@ -1216,18 +1219,15 @@ Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
   asc_adapt::RemoveDuplicates(output_nodes); // output_nodes去重
   const auto node_out_data_size = node->GetAllOutDataAnchorsSize();
   std::vector<ge::NodePtr> new_outputs;
-  uint32_t index = 0U;
   for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
     const auto node_out_anchor = node->GetOutDataAnchor(node_output);
     GE_ASSERT_NOTNULL(node_out_anchor);
     const auto &node_peer_anchors = node_out_anchor->GetPeerInDataAnchors();
     for (size_t i = 0U; i < node_peer_anchors.size(); i++) {
-      GE_ASSERT_TRUE(static_cast<size_t>(index) < output_nodes.size(), "size %zu VS size %zu", index,
-                     output_nodes.size());
-      new_outputs.push_back(output_nodes.at(index));
+      new_outputs.push_back(output_nodes.at(node_output));
     }
-    if (!node_peer_anchors.empty()) {
-      ++index;
+    if (node_peer_anchors.empty()) {
+      new_outputs.push_back(output_nodes.at(node_output));
     }
   }
   GetInterAttrs(autofuse_attr).fused_subgraph_outputs = new_outputs;
