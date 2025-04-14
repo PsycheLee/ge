@@ -19,7 +19,7 @@ add_library(e2e_com SHARED
     ./e2e_rprod.cpp
     ./e2e_broadcast_force_merge.cpp
     ./e2e_constant_load_le_store.cpp
-    ./e2e_load_zeros_like_store.cpp
+    # ./e2e_load_zeros_like_store.cpp
     ./e2e_load_compare_tensor_eq_store.cpp
     ./e2e_load_compare_tensor_ne_store.cpp
     ./e2e_load_compare_tensor_gt_store.cpp
@@ -64,7 +64,7 @@ add_subdirectory(load_rmean_store)
 add_subdirectory(load_rmin_store)
 add_subdirectory(load_broadcast_axis_s1_store_expect_code)
 add_subdirectory(load_multi_axis_store)
-add_subdirectory(load_zeros_like_store_expect_code)
+# add_subdirectory(load_zeros_like_store_expect_code)
 add_subdirectory(load_abs_store_expect_code)
 add_subdirectory(load_sub_store_expect_code)
 add_subdirectory(broadcast_merge_axis)

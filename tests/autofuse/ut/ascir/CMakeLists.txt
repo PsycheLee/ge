@@ -20,7 +20,7 @@ add_library(test_ascir_ut OBJECT
     reg_func/test_reg_func_tanh.cpp
     reg_func/test_reg_func_truediv.cpp
     reg_func/test_reg_func_where.cpp
-    reg_func/test_reg_func_zeros_like.cpp
+    # reg_func/test_reg_func_zeros_like.cpp
     reg_func/test_reg_func_cast.cpp
     reg_func/test_reg_func_isfinite.cpp
     reg_func/test_reg_func_reduce.cpp

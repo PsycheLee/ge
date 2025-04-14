@@ -2784,7 +2784,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Lt::Type, {"LT", CompareApicall}},
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
-      {ZerosLike::Type, {"ZerosLike", ZerosLikeApicall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
       {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}}
   };

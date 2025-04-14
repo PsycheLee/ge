@@ -174,8 +174,6 @@ REG_ASC_IR(Select).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output(
 REG_ASC_IR(Where).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output("y", "T2").CalcTmpBufSize("CalcWhereTmpSize")
     .DataType("T1", TensorType{DT_UINT8})
     .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});
-REG_ASC_IR(ZerosLike).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcZerosLikeTmpSize")
-    .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
 REG_ASC_IR(Ub2ub).Input("x", "T").Output("y", "T")
 .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});

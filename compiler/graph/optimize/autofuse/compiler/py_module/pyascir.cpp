@@ -987,7 +987,6 @@ static pyascir::OpsOperatorTypeObject OpsOperators[] = {
     pyascir::OpsOperator<ge::ascir_op::Sigmoid>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Concat>::CreateTypeObject(),
     pyascir::OpsOperator<ge::ascir_op::Where>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::ZerosLike>::CreateTypeObject(),
 };
 
 void pyascir_type_init() {
