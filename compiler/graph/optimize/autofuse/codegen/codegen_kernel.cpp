@@ -2272,25 +2272,19 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     // 场景1：首轴轴是广播轴
     // src0 src1 -> dst0 dst1
     // 1    B    -> A    B
+
+    // 场景2：尾轴轴是广播轴
+    // src0 src1 -> dst0 dst1
+    // A    1    -> A    B
     GELOGI("tow axis in all, and broacast axis index is %d", brd_axis_idx[0]);
-    if (brd_axis_idx[0] == 0) {
-      src0 = in.axis_size[in.vectorized_axis_pos[0]];  // 1
-      dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
-      src1 = One;
-      dst1 = One;
-      src1_align = out.vectorized_strides[0];     // Align B         ==> 取Size 
-      dst1_align = out.vectorized_strides[0];     // Align B         ==> 取Size 
-    } else {
-      // 场景2：尾轴轴是广播轴
-      // src0 src1 -> dst0 dst1
-      // A    1    -> A    B
-      src0 = in.axis_size[in.vectorized_axis_pos[0]];   // A
-      dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
-      src1 = One;
-      dst1 = One;
-      src1_align = in.axis_size[in.vectorized_axis_pos[1]];   // 1         ==> 取Size
-      dst1_align = out.vectorized_strides[0];                 // Align B   ==> 取Size
-    }
+    src0 = in.axis_size[in.vectorized_axis_pos[0]];  // 对于场景1： 1   对于场景2：  A
+    dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
+    src1 = One;
+    dst1 = One;
+    dst1_align = out.vectorized_strides[0];      // Align B         ==> 取Size 
+    // src1_align 场景1：out.vectorized_strides[0]               // Align B         ==> 取Size
+    // src1_align 场景2：in.axis_size[in.vectorized_axis_pos[1]] // 1               ==> 取Size
+    src1_align = (brd_axis_idx[0] == 0) ? out.vectorized_strides[0] : in.axis_size[in.vectorized_axis_pos[1]];
   } else {
     if (brd_axis_idx[0] == 0) {
       GELOGI("great tow axis in all, and broacast axis first axis");
