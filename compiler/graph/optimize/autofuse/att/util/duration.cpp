@@ -17,8 +17,8 @@
 #include "graph/debug/ge_util.h"
 
 namespace att {
-namespace {
 uint32_t g_duration_level = 0U;
+namespace {
 DurationDef g_duration_def[static_cast<uint32_t>(DurationType::DURATION_MAX)] = {
   {"GEN_MODEL_INFO", 0U}
 };
@@ -69,7 +69,8 @@ DurationInitGuard::~DurationInitGuard() {
 }
 
 void DurationInit(const uint32_t level) {
-  g_duration_level = level;
+  g_duration_level = IsProfilingEnabled() ?
+    static_cast<uint32_t>(TilingFuncDurationType::TILING_FUNC_DURATION_MAX) : level;
 }
 
 void DurationFinalize() {
@@ -99,9 +100,8 @@ DurationDef g_tiling_func_duration_def[static_cast<uint32_t>(
 };
 
 std::string DurationGenCommonCode() {
-  bool duration_open_default = g_duration_level != 0U ? true : false;
   if (g_duration_level == 0U) {
-    g_duration_level = static_cast<uint32_t>(TilingFuncDurationType::TILING_FUNC_DURATION_MAX);
+    return "";
   }
   std::string code =
     "namespace {\n" \
@@ -172,10 +172,9 @@ std::string DurationGenCommonCode() {
     "\n" \
     "private:\n" \
     "  uint64_t Now() {\n" \
-    "    static auto zero = std::chrono::system_clock::now();\n" \
-    "    auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(\n" \
-    "      std::chrono::system_clock::now() - zero).count();\n" \
-    "    return static_cast<uint64_t>(now);\n" \
+    "    auto now = std::chrono::high_resolution_clock::now();\n" \
+    "    auto nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch());\n" \
+    "    return static_cast<uint64_t>(nanoseconds.count());\n" \
     "  }\n" \
     "\n" \
     "  std::string name_;\n" \
@@ -204,8 +203,8 @@ std::string DurationGenCommonCode() {
     "  }\n" \
     "\n" \
     "  DurationManager() {\n" \
-    "    const char* env = std::getenv(\"GE_PROFILING_TO_STD_OUT\");\n" \
-    "    if (duration_open_default_ || env != nullptr) {\n" \
+    "    const char* env = std::getenv(\"experimental_enable_att_profiling\");\n" \
+    "    if (env != nullptr) {\n" \
     "      duration_open_now_ = true;\n" \
     "    } else {\n" \
     "      duration_open_now_ = false;\n" \
@@ -296,11 +295,6 @@ std::string DurationGenCommonCode() {
     "  }\n" \
     "private:\n";
 
-    if (duration_open_default) {
-      code += "  bool duration_open_default_ = true;\n";
-    } else {
-      code += "  bool duration_open_default_ = false;\n";
-    }
     code += "  bool duration_open_now_ = false;\n";
     code +=
     "  DurationInfo duration_infos_[TILING_FUNC_DURATION_MAX];\n" \

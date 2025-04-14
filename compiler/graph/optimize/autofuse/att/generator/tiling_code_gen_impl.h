@@ -86,6 +86,8 @@ class TilingCodeGenImpl {
   virtual Status GenFindPerfBetterTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
   virtual Status GenGetTilingKey();
+  // 保存模板数
+  Status GenSaveCaseNumInfo(uint32_t case_num);
   // 根据caseid生成选择逻辑
   virtual Status GenGetTilingbyCaseId();
   //该函数用于构造tiling data的set与get内容
@@ -127,6 +129,7 @@ class TilingCodeGenImpl {
   ExtraInfoGenerator extra_info_generator_;
   const TilingModelInfo &tiling_model_info_;
   bool is_uniq_group_{true}; // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
+  bool hardware_has_ub_{false}; // 表示model_info的hardware_cons中是否包含UB，如果包含的话在选择模板时同时考虑目标表达式和UB占用率
  private:
   // 用于获取不同硬件信息的获取代码
   Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);

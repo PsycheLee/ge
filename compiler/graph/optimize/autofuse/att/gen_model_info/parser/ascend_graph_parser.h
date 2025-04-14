@@ -113,7 +113,7 @@ private:
 
   // 解析图输入节点dtype、format、axis map信息
   Status ParserGraphInputInfos(const ge::AscGraph &graph);
-  void SaveTmpBufferInfos(std::map<int64_t, Expr>& max_tmp_buffers_map, std::vector<ge::TmpBuffer>& tmp_buffers);
+  void SaveTmpBufferInfos(std::map<int64_t, Expr>& max_tmp_buffers_map, const std::vector<ge::TmpBuffer>& tmp_buffers) const;
   void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
 
   // 校验axis map信息是否配置正确

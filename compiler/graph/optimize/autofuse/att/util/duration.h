@@ -22,6 +22,13 @@
 #include "common/checker.h"
 
 namespace att {
+extern uint32_t g_duration_level;
+
+inline bool IsProfilingEnabled() {
+  const char* env = std::getenv("experimental_enable_att_profiling");
+  return env != nullptr || g_duration_level > 0U;
+}
+
 // for compile
 enum class DurationType {
   DURATION_GEN_MODEL_INFO = 0,
@@ -75,10 +82,9 @@ class Duration {
 
  private:
   uint64_t Now() {
-    static auto zero = std::chrono::system_clock::now();
-    auto now = std::chrono::duration_cast<std::chrono::nanoseconds>(
-      std::chrono::system_clock::now() - zero).count();
-    return static_cast<uint64_t>(now);
+    auto now = std::chrono::high_resolution_clock::now();
+    auto nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch());
+    return static_cast<uint64_t>(nanoseconds.count());
   }
 
   std::string name_;

@@ -129,7 +129,7 @@ Status AscendGraphParser::CheckAxisIdValid(std::vector<int64_t> &axis_ids) {
   return SUCCESS;
 }
 
-void AscendGraphParser::SaveTmpBufferInfos(std::map<int64_t, Expr>& max_tmp_buffers_map, std::vector<ge::TmpBuffer>& tmp_buffers) {
+void AscendGraphParser::SaveTmpBufferInfos(std::map<int64_t, Expr>& max_tmp_buffers_map, const std::vector<ge::TmpBuffer>& tmp_buffers) const {
   std::map<int64_t, Expr> node_tmp_buffers_map;
   for (const auto &buffer : tmp_buffers) {
     const auto &iter = node_tmp_buffers_map.find(buffer.buf_desc.life_time_axis_id);
