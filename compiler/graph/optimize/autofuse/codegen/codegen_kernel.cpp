@@ -2270,6 +2270,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     // 场景1：首轴轴是广播轴
     // src0 src1 -> dst0 dst1
     // 1    B    -> A    B
+    GELOGI("tow axis in all, and broacast axis index is %d", brd_axis_idx[0]);
     if (brd_axis_idx[0] == 0) {
       src0 = in.axis_size[in.vectorized_axis_pos[0]];  // 1
       dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
