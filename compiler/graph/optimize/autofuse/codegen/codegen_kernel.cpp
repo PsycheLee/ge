@@ -2260,6 +2260,8 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
   ge::Expression src0(One), src1(Zero), src2(Zero), src1_align(One), src2_align(One);
   ge::Expression dst0(One), dst1(Zero), dst2(Zero), dst1_align(One), dst2_align(One);
   constexpr size_t two_dims = 2UL;
+
+  // 一共两个向量化轴
   if (in.vectorized_axis.size() == two_dims) {
     // src0 src1 -> dst0 dst1
     // A    1    -> A    B
@@ -2291,6 +2293,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     }
   } else {
     if (brd_axis_idx[0] == 0) {
+      GELOGI("great tow axis in all, and broacast axis first axis");
       // 广播轴是第一个向量化轴，后续非广播轴相同直接合并，相当于(1,B) ->(A,B)
       src0 = in.axis_size[in.vectorized_axis_pos[0]];
       dst0 = out.axis_size[out.vectorized_axis_pos[0]];
@@ -2314,6 +2317,7 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         }
       }
     } else {
+      // 广播轴是中间轴或尾轴 
       for (int i = 0; i < brd_axis_idx[0]; i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
           GELOGI("Waring in/out vec axis[%d] stride both zero", i);
@@ -2346,7 +2350,16 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
           }
         }
       } else {
-        dst1 = ge::sym::Align(dst1, UB_ALIGN_SIZE / dtype_size);
+        GELOGI("great tow axis in all, and broacast axis last axis");
+        // 广播轴是最后一个向量化轴, A和B合并成src0 dst0,
+        // src0 src1 src2 -> dst0 dst1 dst2
+        // A    B    1    -> A    B    C
+        // -------------------------------------------------------------------------------
+        // A :                         B                          C
+        // B :vectorized_axis_pos[0]   vectorized_axis_pos[1]     vectorized_axis_pos[2]
+        GE_ASSERT_TRUE(brd_axis_idx[0] > 1);
+        dst1 = One;
+        dst1_align = out.vectorized_strides[brd_axis_idx[0] - 1];
       }
     }
   }
