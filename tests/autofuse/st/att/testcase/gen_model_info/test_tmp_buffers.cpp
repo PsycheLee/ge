@@ -36,17 +36,17 @@ TEST_F(TestTmpBuffers, case0)
       {{CreateExpr(50), 1}},
       {{CreateExpr(300), 2}}
   };
-  parser.SaveTmpBufferInfos(max_tmp_buffers_map, tmp_buffers);
+  parser.SaveTmpBufferInfos("", max_tmp_buffers_map, tmp_buffers);
   tmp_buffers = {
       {{CreateExpr(220), 1}},
       {{CreateExpr(200), 2}},
       {{CreateExpr(50), 1}},
       {{CreateExpr(300), 2}}
   };
-  parser.SaveTmpBufferInfos(max_tmp_buffers_map, tmp_buffers);
+  parser.SaveTmpBufferInfos("", max_tmp_buffers_map, tmp_buffers);
   Expr sum = CreateExpr(0.0f);
-  for (const auto& pair : max_tmp_buffers_map) {
-  sum = sum + pair.second;
+  for (const auto &pair : max_tmp_buffers_map) {
+    sum = sum + pair.second;
   }
   EXPECT_EQ(Str(sum), "770");
 }
