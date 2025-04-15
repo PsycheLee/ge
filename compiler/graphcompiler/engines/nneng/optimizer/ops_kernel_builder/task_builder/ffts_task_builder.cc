@@ -20,6 +20,7 @@ namespace fe {
 using RunContextPtr = std::shared_ptr<ge::RunContext>;
 namespace {
 const vector<std::string> kMixPrefixs = { "_mix_aic", "_mix_aiv" };
+const std::string kArgsFormat = "MIX_L2_ARGS_FORMAT";
 inline void GetCoreTypeByMode(const ge::OpDescPtr &op_desc, std::string &core_type, bool auto_mode, bool is_dynamic)
 {
   if (auto_mode && !is_dynamic) {
@@ -84,6 +85,28 @@ Status FftsTaskBuilder::GenerateFFTSPlusCtx(const ge::Node &node, const ge::RunC
     (void)op_desc->SetExtAttr(kRuntimeContentx, contextptr);
     (void)op_desc->SetExtAttr(kAttrDsaCtxDef, ctx);
     return SUCCESS;
+  }
+  if (op_desc->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME)) {
+    bool no_ir_flag = op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty();
+    FE_LOGD("Set op[%s, %s] with no IR flag:%d.", op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag);
+    if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag) {
+      ArgsFormatConstructor args_construct(op_desc, true);
+      if (args_construct.ConstructNodeArgsDesc() != SUCCESS) {
+        FE_LOGE("[FFTSTaskBuilder] [GenMixL2CtxDef] Construct args desc failed.");
+        return FAILED;
+      }
+      size_t addr_size = 0;
+      if (args_construct.GetArgsSize(addr_size) != SUCCESS || addr_size == 0) {
+        FE_LOGE("[FFTSTaskBuilder] [ConstructNodeArgsDesc] Get args size failed.");
+        return FAILED;
+      }
+      addr_size /= sizeof(uintptr_t);
+      (void)ge::AttrUtils::SetInt(op_desc, kAttrArgsSizeByFormat, addr_size);
+      auto args_format_str = args_construct.GetArgsFormatString();
+      FE_LOGD("Node[%s][%s] args_format[%s] size is %zu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
+              args_format_str.c_str(), addr_size);
+      (void)ge::AttrUtils::SetStr(op_desc, kArgsFormat, args_format_str);
+    }
   }
   ffts::TaskBuilderType ctx_type;
   Status status = GenCtxParamAndCtxType(node, ctx_type);
@@ -514,27 +537,9 @@ Status FftsTaskBuilder::GenMixL2CtxDef(const ge::OpDescPtr &op_desc, FftsPlusCtx
   uint32_t schedule_mode = 0;
   (void) ge::AttrUtils::GetInt(op_desc, kAttrScheduleMode, schedule_mode);
   mix_aic_aiv_ctx_def->set_schem(schedule_mode);
-  bool no_ir_flag = op_desc->GetIrInputs().empty() && op_desc->GetIrOutputs().empty();
-  FE_LOGD("Set schedule mode[%u] on task of op[%s, %s] with no IR flag[%d], need args format[%d].", schedule_mode,
-          op_desc->GetNamePtr(), op_desc->GetTypePtr(), no_ir_flag);
-  if (!ge::AttrUtils::HasAttr(op_desc, kAttrNameIsFusionOp) && !no_ir_flag) {
-    ArgsFormatConstructor args_construct(op_desc, true);
-    if (args_construct.ConstructNodeArgsDesc() != SUCCESS) {
-      FE_LOGE("[FFTSTaskBuilder] [GenMixL2CtxDef] Construct args desc failed.");
-      return FAILED;
-    }
-    size_t addr_size = 0;
-    if (args_construct.GetArgsSize(addr_size) != SUCCESS || addr_size == 0) {
-      FE_LOGE("[FFTSTaskBuilder] [ConstructNodeArgsDesc] Get args size failed.");
-      return FAILED;
-    }
-    addr_size /= sizeof(uintptr_t);
-    (void)ge::AttrUtils::SetInt(op_desc, kAttrArgsSizeByFormat, addr_size);
-    auto args_format_str = args_construct.GetArgsFormatString();
-    FE_LOGD("Node[%s][%s] args_format[%s] size is %zu.", op_desc->GetNamePtr(), op_desc->GetTypePtr(),
-            args_format_str.c_str(), addr_size);
-    mix_aic_aiv_ctx_def->set_args_format(args_format_str);
-  }
+  std::string args_format_str;
+  (void)ge::AttrUtils::GetStr(op_desc, kArgsFormat, args_format_str);
+  mix_aic_aiv_ctx_def->set_args_format(args_format_str);
   if (fe::UnknownShapeUtils::IsUnknownShapeOp(*op_desc)) {
     FE_LOGD("Node[%s] is unknown shape", op_desc->GetName().c_str());
     return SUCCESS;
