@@ -1,4 +1,4 @@
-/* Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd. All rights reserved.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "symbolic_shape_inference.h"
 #include "common/checker.h"
 #include "common/plugin/ge_util.h"
 #include "graph/utils/graph_utils_ex.h"
@@ -22,13 +21,13 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_type_utils.h"
 #include "symbolic_utils.h"
-#include "register/shape_inference.h"
 #include "graph/ir_definitions_recover.h"
 #include "graph/utils/graph_utils.h"
 #include "register/op_impl_space_registry.h"
 #include "graph/optimize/symbolic/symbol_compute_context.h"
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "symbolic_shape_inference.h"
 
 namespace ge {
 namespace {
@@ -393,6 +392,39 @@ Status UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSymbolCompu
   }
   return ge::GRAPH_SUCCESS;
 }
+
+bool IsSameSymbolicTensor(const ge::GeTensorDescPtr &src, const ge::GeTensorDescPtr &dst) {
+  auto src_attr = src->GetAttrsGroup<SymbolicDescAttr>();
+  auto dst_attr = dst->GetAttrsGroup<SymbolicDescAttr>();
+  if (src_attr == nullptr || dst_attr == nullptr) {
+    return false;
+  }
+  return (src_attr->symbolic_tensor.GetOriginSymbolShape() == dst_attr->symbolic_tensor.GetOriginSymbolShape()) &&
+         (src_attr->symbolic_tensor.GetSymbolicValue() == dst_attr->symbolic_tensor.GetSymbolicValue());
+}
+
+// 无需做infer symbol或decompose的场景：
+// 输入上存在SymbolicDescAttr为空
+bool NoNeedSymbolicShapeInfer(const ge::NodePtr &node) {
+  if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType()) ||
+      (OpTypeUtils::IsDataNode(node->GetType()))) {
+    auto strType = node->GetType();
+    return false;
+      }
+  auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  for (const auto &input_desc : op_desc->GetAllInputsDescPtr()) {
+    if (input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
+      std::string name;
+      int32_t idx = -1;
+      GetInputNodesInfo(node, input_desc, name, idx);
+      GELOGI("No symbolic desc attr for input of node %s(%s). input node: %s, idx %d", op_desc->GetType().c_str(),
+             op_desc->GetName().c_str(), name.c_str(), idx);
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace
 
 Status SymbolicShapeInference::SimplifyTensorSymbol(const GeTensorDescPtr &ge_tensor_desc) const {
@@ -661,86 +693,4 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
   }
   return GRAPH_SUCCESS;
 }
-
-bool SymbolicShapeInference::IsSameSymbolicTensor(const ge::GeTensorDescPtr &src, const ge::GeTensorDescPtr &dst) const {
-  auto src_attr = src->GetAttrsGroup<SymbolicDescAttr>();
-  auto dst_attr = dst->GetAttrsGroup<SymbolicDescAttr>();
-  if (src_attr == nullptr || dst_attr == nullptr) {
-    return false;
-  }
-  return (src_attr->symbolic_tensor.GetOriginSymbolShape() == dst_attr->symbolic_tensor.GetOriginSymbolShape()) &&
-         (src_attr->symbolic_tensor.GetSymbolicValue() == dst_attr->symbolic_tensor.GetSymbolicValue());
-}
-
-// 无需做infer symbol或decompose的场景：
-// 输入上存在SymbolicDescAttr为空
-bool SymbolicShapeInference::NoNeedSymbolicShapeInfer(const ge::NodePtr &node) const {
-  if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType()) ||
-      (OpTypeUtils::IsDataNode(node->GetType()))) {
-    auto strType = node->GetType();
-    return false;
-  }
-  auto op_desc = node->GetOpDesc();
-  GE_ASSERT_NOTNULL(op_desc);
-  for (const auto &input_desc : op_desc->GetAllInputsDescPtr()) {
-    if (input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
-      std::string name;
-      int32_t idx = -1;
-      GetInputNodesInfo(node, input_desc, name, idx);
-      GELOGI("No symbolic desc attr for input of node %s(%s). input node: %s, idx %d", op_desc->GetType().c_str(),
-             op_desc->GetName().c_str(), name.c_str(), idx);
-      return true;
-    }
-  }
-  return false;
-}
-
-Status SymbolicShapeInference::Symbolize(const ComputeGraphPtr &graph, const std::vector<GeTensor> &graph_inputs) {
-  std::vector<NodePtr> data_nodes = GraphUtilsEx::GetUserInputDataNodes(graph);
-  GE_ASSERT_EQ(data_nodes.size(), graph_inputs.size());
-  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
-  GE_ASSERT_NOTNULL(shape_env_attr);
-  GE_ASSERT_TRUE(data_nodes.size() == graph_inputs.size());
-  for (auto &data_node : data_nodes) {
-    auto op_desc = data_node->GetOpDescBarePtr();
-    int32_t data_index = -1;
-    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "index", data_index));
-    GE_ASSERT_TRUE(static_cast<size_t>(data_index) < graph_inputs.size(),
-                   "Invalid data index %d, graph inputs size %zu", data_index, graph_inputs.size());
-    auto td = op_desc->GetOutputDescPtr(0);
-    GE_ASSERT_NOTNULL(td);
-    auto &shape = td->GetOriginShape();
-    GE_ASSERT_TRUE(shape == td->GetShape(), "The origin/storage shape are different, not support yet, data node %s",
-                   op_desc->GetName().c_str());
-
-    auto ge_tensor_desc = graph_inputs.at(data_index).GetTensorDesc();
-    auto input_origin_shape = ge_tensor_desc.GetShape();
-    if (ge_tensor_desc.IsOriginShapeInitialized()) {
-      input_origin_shape = graph_inputs.at(data_index).GetTensorDesc().GetOriginShape();
-    }
-    GE_ASSERT_TRUE(shape.GetDimNum() == input_origin_shape.GetDimNum(),
-                   "The index %d shape dim num between Data node(%s)(%zu) and input tensor(%zu) are different",
-                   data_index, op_desc->GetName().c_str(), shape.GetDimNum(), input_origin_shape.GetDimNum());
-
-    const auto attr = op_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
-    GE_ASSERT_NOTNULL(attr);
-    auto &origin_symbol_shape = attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims();
-    origin_symbol_shape.reserve(shape.GetDimNum());
-    for (size_t i = 0U; i < shape.GetDimNum(); ++i) {
-      auto dim_value = shape.GetDim(i);
-      if (dim_value >= 0) {
-        origin_symbol_shape.push_back(Symbol(dim_value));
-        continue;
-      }
-      dim_value = input_origin_shape.GetDim(i);
-      GE_ASSERT_TRUE(dim_value >= 0);
-      Symbol symbol = shape_env_attr->CreateSymbol(dim_value, InputSource(data_index, i));
-      origin_symbol_shape.emplace_back(symbol);
-      GELOGI("Symbolize data node %s, index %zu, value %lld, symbol name %s", op_desc->GetName().c_str(), i, dim_value,
-             symbol.GetName().get());
-    }
-  }
-  return SUCCESS;
-}
-
 }  // namespace ge

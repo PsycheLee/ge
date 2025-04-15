@@ -14,6 +14,7 @@
 #include "eager_style_graph_builder/esb_graph.h"
 #include "eager_style_graph_builder/all_ops.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
@@ -135,7 +136,7 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest1) {
   GeTensor ge_tensor2;
   ge_tensor2.MutableTensorDesc().MutableOriginShape() = shape2;
   ge_tensor2.MutableTensorDesc().MutableShape() = shape2;
-  SymbolicShapeInference::Symbolize(compute_graph, {ge_tensor1, ge_tensor2});
+  SymbolicShapeSymbolizer::Symbolize(compute_graph, {ge_tensor1, ge_tensor2});
 
   AutoFusePass pass;
   EXPECT_EQ(pass.Run(compute_graph), ge::SUCCESS);
@@ -191,13 +192,13 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest) {
   auto compute_graph = graph_->BuildComputeGraph();
   auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
-  auto symbol0 = attr->CreateSymbol(3, InputSource(0, 0));
-  auto symbol1 = attr->CreateSymbol(4, InputSource(0, 1));
-  auto symbol2 = attr->CreateSymbol(5, InputSource(0, 2));
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
   // 产生guard
-  auto symbol4 = attr->CreateSymbol(3, InputSource(1, 0));
-  auto symbol5 = attr->CreateSymbol(4, InputSource(1, 1));
-  auto symbol6 = attr->CreateSymbol(5, InputSource(1, 2));
+  auto symbol4 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(1, 0));
+  auto symbol5 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(1, 1));
+  auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 2));
   EXPECT_SYMBOL_EQ(symbol0, symbol4);
   EXPECT_SYMBOL_EQ(symbol1, symbol5);
   EXPECT_SYMBOL_EQ(symbol2, symbol6);

@@ -2007,7 +2007,7 @@ TEST_F(StestHybridRt2Executor, Test_multiStream_execute_by_runGraph_with_guard) 
   GeTensor ge_tensor2;
   ge_tensor2.MutableTensorDesc().MutableOriginShape() = shape2;
   ge_tensor2.MutableTensorDesc().MutableShape() = shape2;
-  ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, {ge_tensor1, ge_tensor2}), SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {ge_tensor1, ge_tensor2}), SUCCESS);
 
   SymbolicShapeInference symbolic_shape_inference;
   ASSERT_EQ(symbolic_shape_inference.Infer(graph), SUCCESS);

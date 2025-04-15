@@ -45,27 +45,59 @@ Status GenCheckInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &s
   return SUCCESS;
 }
 
-void GenMathComputeFunc(CodePrinter &printer) {
-  printer.AddLine(
-      "#define Max(a, b) (std::max(static_cast<int64_t>(a), static_cast<int64_t>(b)))\n"
-      "#define Min(a, b) (std::min(static_cast<int64_t>(a), static_cast<int64_t>(b)))\n"
-      "#define Pow(a, b) (std::pow(static_cast<int64_t>(a), static_cast<int64_t>(b)))\n"
-      "#define Exp(a) (std::exp(static_cast<int64_t>(a)))\n"
-      "#define Log(a) (std::log(static_cast<int64_t>(a)))\n"
-      "#define Ceiling(a) (std::ceil(static_cast<int64_t>(a)))\n"
-      "#define Floor(a) (std::floor(static_cast<int64_t>(a)))\n"
-      "#define Sqrt(a) (std::sqrt(static_cast<int64_t>(a)))\n"
-      "#define Abs(a) (std::abs(static_cast<int64_t>(a)))\n"
-      "#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))\n");
-  return;
+std::string GetFileHeader() {
+  std::string file_header = R"(
+#include <cmath>
+#include <unordered_map>
+#include <string>
+#include <iostream>
+#include "exe_graph/runtime/tensor.h"
+#include "securec.h"
+
+using char_t = char;
+namespace {
+#define Max(a, b) ((a) > (b) ? (a) : (b))
+#define Min(a, b) ((a) < (b) ? (a) : (b))
+#define Pow(a, b) (std::pow(a, b))
+#define Exp(a) (std::exp(a))
+#define Log(a) (std::log(a))
+#define Sqrt(a) (std::sqrt(a))
+#define Ceiling(a) (std::ceil(a))
+#define Floor(a) (std::floor(a))
+#define Abs(a) (std::abs(a))
+#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
+struct GraphInputsContext {
+  GraphInputsContext(gert::Tensor **tensors, size_t num_tensors)
+      : input_tensors_(tensors), num_inputs_(num_tensors) {}
+  const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
+    if (data_index > num_inputs_) {
+      return nullptr;
+    }
+    auto *tensor = reinterpret_cast<const gert::Tensor *>(input_tensors_[data_index]);
+    if (tensor == nullptr) {
+      return nullptr;
+    }
+    return tensor;
+  }
+private:
+  gert::Tensor **input_tensors_{nullptr};
+  size_t num_inputs_{0U};
+};
+} // namespace
+)";
+  return file_header;
 }
 
 Status GenGuardCheckFunc(CodePrinter &printer, ge::ShapeEnvAttr *shape_env_attr) {
   GE_ASSERT_NOTNULL(shape_env_attr);
-  for (const auto &sym_to_source : shape_env_attr->GetAllSymbolToSourceRelation()) {
-    printer.AddLine((k2Space + "int64_t " + std::string(sym_to_source.first.Serialize().get()) + " = " + "tensors[" +
-                     std::to_string(sym_to_source.second.GetInputDataIdx()) + "]->GetOriginShape().GetDim(" +
-                     std::to_string(sym_to_source.second.GetDimIdx()) + ");"));
+  printer.AddLine("  auto context = std::make_unique<GraphInputsContext>(tensors, num_tensors);");
+  printer.AddLine("  if (context == nullptr) {");
+  printer.AddLine("    return false;");
+  printer.AddLine("  };");
+  for (const auto &sym_to_source: shape_env_attr->GetAllSym2Src()) {
+    printer.AddLine(
+      k2Space + "const auto " + std::string(sym_to_source.first.Serialize().get()) + " = " + sym_to_source.second->
+       GetSourceStr() + ";");
   }
   GE_ASSERT_SUCCESS(GenCheckInfos(printer, shape_env_attr->GetAllSymbolCheckInfos()));
   GE_ASSERT_SUCCESS(GenCheckInfos(printer, shape_env_attr->GetAllSymbolAssertInfos()));
@@ -95,7 +127,7 @@ void DebugCodeGenResult(const CodePrinter &printer) {
   size_t current_index = 0U;
   while (current_index < msg.size()) {
     auto sub_str = msg.substr(current_index, max_log_len);
-    GELOGI("%s", sub_str.c_str());
+    GELOGI("\n%s", sub_str.c_str());
     current_index += max_log_len;
   }
   GELOGI("Guard Func End");
@@ -134,9 +166,6 @@ graphStatus CompileGuardCheckFunc(const CodePrinter &printer, const ComputeGraph
   std::vector<char_t> buffer(file_size);
   file.read(buffer.data(), file_size);
   GE_ASSERT_TRUE(AttrUtils::SetStr(graph, kGuardCheckSoDataResult, std::string(buffer.data(), buffer.size())));
-  if (dlog_getlevel(GE_MODULE_NAME, nullptr) <= DLOG_INFO) {
-    DebugCodeGenResult(printer);
-  }
   // 4. close fd
   file.close();
   mmClose(src_fd);
@@ -150,23 +179,16 @@ Status GuardCodegen::GuardFuncCodegenAndCompile(const ComputeGraphPtr &graph) co
   auto shape_env_attr = graph->GetAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
   CodePrinter printer;
-  printer.AddLine("");
-  printer.AddInclude("unordered_map");
-  printer.AddInclude("string");
-  printer.AddInclude("cmath");
-  printer.AddInclude("algorithm");
-  printer.AddInclude("iostream");
-  printer.AddInclude("exe_graph/runtime/tensor.h");
-  printer.AddInclude("securec.h");
-  printer.AddNamespaceBegin("");
-  GenMathComputeFunc(printer);
+  printer.AddLine(GetFileHeader());
   printer.AddLine("using char_t = char;");
   printer.AddLine("extern \"C\"");
   printer.DefineFuncBegin("bool", "GuardCheckFunc",
                           "gert::Tensor **tensors, size_t num_tensors, char_t *reason, size_t reason_size");
   GE_ASSERT_SUCCESS(GenGuardCheckFunc(printer, shape_env_attr));
   printer.DefineFuncEnd();
-  printer.AddNamespaceEnd("");
+  if (dlog_getlevel(GE_MODULE_NAME, nullptr) <= DLOG_INFO) {
+    DebugCodeGenResult(printer);
+  }
   GE_ASSERT_SUCCESS(CompileGuardCheckFunc(printer, graph));
   return GRAPH_SUCCESS;
 }

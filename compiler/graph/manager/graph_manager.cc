@@ -138,6 +138,7 @@
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 
 namespace {
 const char *const kSummary = "Summary";
@@ -4711,7 +4712,7 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
     return SUCCESS;
   }
   PassManager graph_pass_for_autofuse;
-  GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeInference::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
                           compute_graph->GetName().c_str());
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));

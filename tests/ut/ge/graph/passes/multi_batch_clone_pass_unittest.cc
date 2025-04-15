@@ -430,7 +430,6 @@ TEST_F(UtestMultiBatchClonePass, compute_graph_with_data_symbolic) {
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[1], batch_shape_expect[1]);
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[2], batch_shape_expect[2]);
   EXPECT_EQ(GetLocalOmgContext().batch_shapes[3], batch_shape_expect[3]);
-  SymbolicShapeInference ssi;
   std::vector<ge::GeTensor> input_vec;
   std::vector<int64_t> dims_vec0 = {1, 1, 224, 224};
   ge::Shape shape0({dims_vec0});
@@ -473,7 +472,7 @@ TEST_F(UtestMultiBatchClonePass, compute_graph_with_data_symbolic) {
   td5.SetOriginShape(shape5);
   ge::Tensor tensor5{td5};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor5));
-  ASSERT_EQ(ssi.Symbolize(graph, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, input_vec), ge::SUCCESS);
 }
 
 //compute_graph with data from DATA

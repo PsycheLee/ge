@@ -43,7 +43,7 @@ TEST_F(AutoFuseTestPass, test_auto_fuse_base) {
   inputs.emplace_back(td);
   inputs.emplace_back(td);
 
-  EXPECT_EQ(SymbolicShapeInference::Symbolize(graph, inputs), SUCCESS);
+  EXPECT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, inputs), SUCCESS);
   SymbolicShapeInference symbolic;
   symbolic.Infer(graph);
   AutoFusePass pass;

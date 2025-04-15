@@ -17,6 +17,7 @@
 #include "eager_style_graph_builder/all_ops.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
@@ -124,7 +125,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForSimpleGraph) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
 
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto node = cg->FindNode("Relu_2");
@@ -187,7 +188,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForGetConstInput) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto sum_node = cg->FindFirstNodeMatchType("ReduceSum");
   ASSERT_NE(sum_node, nullptr);
@@ -454,7 +455,7 @@ TEST_F(SymbolicShapeComputeUT, InferShapeForDecomposedGraph) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto node = cg->FindNode("Neg_3");
   ASSERT_NE(node, nullptr);
@@ -576,7 +577,7 @@ TEST_F(SymbolicShapeComputeUT, test_shape_mul) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 
   auto mul_node = cg->FindFirstNodeMatchType(MUL);
@@ -659,7 +660,7 @@ TEST_F(SymbolicShapeComputeUT, test_shape_reshape) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -2703,7 +2704,7 @@ TEST_F(SymbolicShapeComputeUT, test_stridedslice_infershape) {
   ge::Tensor tensor0{td0};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
@@ -3237,7 +3238,7 @@ TEST_F(SymbolicShapeComputeUT, test_squeeze_data_hostcompute) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
 
   auto squeeze_node = cg->FindFirstNodeMatchType(SQUEEZE);
   ASSERT_NE(squeeze_node, nullptr);
@@ -3881,7 +3882,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_symbol_value_hostcompute_batch_dim_0_
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 
   auto gather_v2_node = cg->FindFirstNodeMatchType(GATHERV2);
@@ -3989,7 +3990,7 @@ TEST_F(SymbolicShapeComputeUT, test_gather_scalar_indices_hostcompute_batch_dim_
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
 
   auto gather_v2_node = cg->FindFirstNodeMatchType(GATHERV2);
