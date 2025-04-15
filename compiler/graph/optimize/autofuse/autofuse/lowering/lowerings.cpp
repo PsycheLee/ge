@@ -375,6 +375,12 @@ bool IsNodeShouldLowering(const NodePtr &node) {
            super_kernel_scope.c_str());
     return false;
   }
+  bool disable_autofuse_scope;
+  if ((AttrUtils::GetBool(node->GetOpDesc(), "_disable_autofuse_scope", disable_autofuse_scope))
+      && disable_autofuse_scope) {
+    GELOGI("Skip lowering node %s because it is in disable autofuse scope", node->GetName().c_str());
+    return false;
+  }
   return true;
 }
 
