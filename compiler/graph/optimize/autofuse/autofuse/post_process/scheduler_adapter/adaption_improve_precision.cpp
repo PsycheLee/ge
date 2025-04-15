@@ -285,7 +285,10 @@ Status InsertCastBeforeNode(AscGraph &asc_graph, const NodePtr &other_node, bool
     GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, other_node, 1));
     NodePtr c_node = nullptr;
     GE_ASSERT_SUCCESS(ConstructAndInsertCastNode(asc_graph, other_node, c_node, input_idx));
-    GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, other_node, is_increase_precision));
+    // 给cast补tensor info要根据前驱节点来补，如果根据后面的节点来补，后驱节点是减少轴的view算子会出错
+    NodePtr peer_out_node;
+    GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(c_node, peer_out_node, 0));
+    GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, peer_out_node, is_increase_precision));
     GE_ASSERT_SUCCESS(UpdateNodeInfo(asc_graph, c_node, other_node));
   }
   return SUCCESS;
@@ -315,7 +318,7 @@ Status IsNeedInsertCastAfterLoad(const NodePtr &node, bool &is_need_insert_cast)
   GE_ASSERT_NOTNULL(output_tensor_desc);
   const auto attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(attr);
-  // 获取后驱节点，考虑多引用的情况，但是只在load后面加一个cast的场景反回true，在load后面加多个cast的场景在各自的引用分支处理
+  // 获取后驱节点，考虑多引用的情况，在load后面输出多引用有cast的场景在各自的引用分支处理，无cast的场景(说明各引用分支dtype都一样)统一处理
   // load直连store场景不插入cast
   std::vector<NodePtr> peer_in_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
