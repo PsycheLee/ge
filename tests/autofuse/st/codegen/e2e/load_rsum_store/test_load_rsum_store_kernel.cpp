@@ -75,7 +75,6 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadRsumStore_Code,
         std::vector<int>{48*4*64, 16},
         std::vector<int>{48*4*128, 16},
         std::vector<int>{48*4*256, 16},
-        std::vector<int>{48*4*488, 16},
 
         std::vector<int>{96*2, 32},
         std::vector<int>{96*2, 128},

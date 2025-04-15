@@ -46,77 +46,80 @@ bool IsNeedAccumulation(const ge::AscNode &node) {
 }
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode &node) {
-  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
-  AscNodeInputs nodeInputs = node.inputs;
-  AscNodeOutputs nodeOutputs = node.outputs;
-  if (nodeInputs.Size() <= 0) {
-    return tmpBufDescs;
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_desc;
+  AscNodeInputs node_inputs = node.inputs;
+  AscNodeOutputs node_outputs = node.outputs;
+  if (node_inputs.Size() <= 0) {
+    return tmp_buf_desc;
   }
 
-  if (nodeOutputs[0].attr.vectorized_strides.size() <= 0) {
-    return tmpBufDescs;
+  if (node_outputs[0].attr.vectorized_strides.size() <= 0) {
+    return tmp_buf_desc;
   }
 
-  bool isAr = nodeOutputs[0].attr.vectorized_strides.back() == 0;
+  bool isAr = node_outputs[0].attr.vectorized_strides.back() == 0;
   auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
 
-  ge::Expression rInUbExpression = ge::Symbol(1);
-  ge::Expression aInUbExpression = ge::Symbol(1);
-  for (size_t i = 0; i < nodeOutputs[0].attr.vectorized_strides.size(); i++) {
-    uint64_t vectorizedAxisId = nodeOutputs[0].attr.vectorized_axis[i];
-    ge::Expression tmpExpression = attr->axis[vectorizedAxisId]->size;
-    if (i == nodeOutputs[0].attr.vectorized_strides.size() - 1) {
-      tmpExpression = GetAlignSize(tmpExpression);
+  ge::Expression r_in_ub_exp = ge::Symbol(1);
+  ge::Expression a_in_ub_exp = ge::Symbol(1);
+  for (size_t i = 0; i < node_outputs[0].attr.vectorized_strides.size(); i++) {
+    uint64_t vectorized_axis_id = node_outputs[0].attr.vectorized_axis[i];
+    ge::Expression tmp_exp = attr->axis[vectorized_axis_id]->size;
+    if (i == node_outputs[0].attr.vectorized_strides.size() - 1) {
+      tmp_exp = GetAlignSize(tmp_exp);
     }
 
-    if (nodeOutputs[0].attr.vectorized_strides[i] == ge::Symbol(0) &&
-        nodeInputs[0].attr.vectorized_strides[i] != ge::Symbol(0)) {
-      rInUbExpression = sym::Mul(rInUbExpression, tmpExpression);
+    if (node_outputs[0].attr.vectorized_strides[i] == ge::Symbol(0) &&
+        node_inputs[0].attr.vectorized_strides[i] != ge::Symbol(0)) {
+      r_in_ub_exp = sym::Mul(r_in_ub_exp, tmp_exp);
     } else {
-      aInUbExpression = sym::Mul(aInUbExpression, tmpExpression);
+      r_in_ub_exp = sym::Mul(r_in_ub_exp, tmp_exp);
     }
   }
 
   ge::Expression rFusedExpression = attr->axis[node.attr.sched.loop_axis]->size;
   if (IsNeedAccumulation(node)) {
-    // 二分累加整尾块折叠部分  a.UB * r.UB
-    ge::Expression a1Size = GetByteSize(sym::Mul(aInUbExpression, rInUbExpression));
+    // 高阶API使用  a.UB * r.UB， ar场景需要加一个block，生命周期为-1
+    ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
     if (node.GetType() == "Prod") {
-      a1Size = sym::Add(a1Size, ge::Symbol(kPerformanceOptimization));
+      api_size = sym::Add(api_size, ge::Symbol(kPerformanceOptimization));
     }
-    a1Size = sym::Mul(a1Size, ge::Symbol(kTwo));
     if (isAr) {
-      a1Size = sym::Add(a1Size, ge::Symbol(kBlockSize));
+      api_size = sym::Add(api_size, ge::Symbol(kBlockSize));
     }
-    ge::TmpBufDesc desc2 = {a1Size, -1};
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
+    ge::TmpBufDesc desc2 = {api_size, -1};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
 
-    // UB间二分累加部分 rFused
-    ge::Expression a3Size = sym::Log(rFusedExpression, ge::Symbol(kTwo));
-    a3Size = sym::Add(a3Size, ge::Symbol(1));
-
+    // cache使用，生命周期为0
+    ge::Expression cache_size = sym::Log(rFusedExpression, ge::Symbol(kTwo));
+    cache_size = sym::Add(cache_size, ge::Symbol(1));
     if (isAr) {
-      aInUbExpression = GetAlignSize(aInUbExpression);
+      a_in_ub_exp = GetAlignSize(a_in_ub_exp);
     }
-    a3Size = GetByteSize(sym::Mul(a3Size, aInUbExpression));
-    ge::TmpBufDesc desc3 = {a3Size, 0};
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
+    cache_size = GetByteSize(sym::Mul(cache_size, a_in_ub_exp));
+
+    // 整尾块暂存使用，生命周期为0
+    ge::Expression tmp_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
+    cache_size = sym::Add(cache_size, tmp_size);
+
+    ge::TmpBufDesc desc3 = {cache_size, 0};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
   } else {
     // 高阶api部分 先按照最大的申请
-    ge::Expression a1Size = GetByteSize(sym::Mul(aInUbExpression, rInUbExpression));
-    ge::TmpBufDesc desc1 = {a1Size, -1};
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc1));
+    ge::Expression api_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
+    ge::TmpBufDesc desc1 = {api_size, -1};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc1));
 
     // UB 间
     if (isAr) {
-      aInUbExpression = GetAlignSize(aInUbExpression);
+      a_in_ub_exp = GetAlignSize(a_in_ub_exp);
     }
-    ge::Expression a2Size = GetByteSize(aInUbExpression);
-    ge::TmpBufDesc desc2 = {a2Size, 0};
-    tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
+    ge::Expression ub_size = GetByteSize(a_in_ub_exp);
+    ge::TmpBufDesc desc2 = {ub_size, 0};
+    tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
   }
 
-  return tmpBufDescs;
+  return tmp_buf_desc;
 }
 }  // namespace ascir
 }  // namespace ge

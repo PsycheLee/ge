@@ -2084,10 +2084,15 @@ Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const st
 
   ss << "uint32_t reduce_shape[] = {" << "first_actual" << ", " << "last" << "};" << std::endl;
   api_name = api_name == "Mean" ? "Sum" : api_name;
+  stringstream src_string;
+  if (api_attr.isTailBlock) {
+    src_string << "tempTensor, ";
+  } else {
+    src_string << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], ";
+  }
   ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_patten << ", " << "false" << ">"
-    << "(" << y << "[0], " << x << "["
-    << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-    << "tmp_buf[first * last * sizeof(" << dtype_name << ")], "
+    << "(" << y << "[0], " << src_string.str()
+    << "tmp_buf[0], "
     << "reduce_shape, "
     << "true"
     << ");" << std::endl;
@@ -3507,7 +3512,7 @@ const Tensor& Loop::GetReduceApiTensor(const TPipe &tpipe, bool is_input) const 
 }
 
 Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                          std::stringstream &ss) {
+                                  std::stringstream &ss, bool is_tail_block) {
   for (auto body : this->bodys) {
     if (body.type == LoopType::CALL) {
       if (body.call->unit == ge::ComputeUnit::kUnitNone) {
@@ -3516,6 +3521,7 @@ Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::v
       std::string call;
       if (IsNumericReduction(body.call->type)) {
         body.call->api_attr.isNumericReduce = true;
+        body.call->api_attr.isTailBlock = is_tail_block;
         GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
         ss << call;
       }
@@ -3569,9 +3575,8 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
       std::string reduce_dim_a = "reduce_dim_a";
       ss << "uint32_t " << reduce_dim_a << ";" << std::endl;
 
-      ss << "AscendC::LocalTensor<" << dtype_name << "> cacheTensor = tmp_buf_0.ReinterpretCast<" << dtype_name
-         << ">();" << std::endl;
-      ss << "AscendC::LocalTensor<" << dtype_name << "> tempTensor = tmp_buf.ReinterpretCast<" << dtype_name << ">();"
+      ss << "AscendC::LocalTensor<" << dtype_name << "> cacheTensor;" << std::endl;
+      ss << "AscendC::LocalTensor<" << dtype_name << "> tempTensor = tmp_buf_0.ReinterpretCast<" << dtype_name << ">();"
          << std::endl;
 
       ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << " - " <<
@@ -3627,6 +3632,8 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
         }
       }
       GetReduceMergedSize(tpipe, ss, reduce_src_tensor, reduce_dst_tensor);
+      ss << "cacheTensor = tmp_buf_0[first * last * sizeof(" << dtype_name << ")].ReinterpretCast<" << dtype_name
+         << ">();" << std::endl;
 
       /* 整块处理 */
       ss << "{" << std::endl;
@@ -3641,18 +3648,18 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
       /* 整尾块累加 */
       if (is_ar) {
         ss << "EntireTailFold<" << dtype_name << ", true, true, " << std::to_string(type_value) << ">("
-           << reduce_src_tensor << ", " << reduce_src_tensor << ", tempTensor, " << first_actual_str << ", "
+           << "tempTensor, " << reduce_src_tensor << ", tempTensor, " << first_actual_str << ", "
            << last_str << ", " << last_str << ");" << std::endl;
         ss << reduce_dim_a << " = " << first_actual_str << ";" << std::endl;
       } else {
         ss << "EntireTailFold<" << dtype_name << ", true, false, " << std::to_string(type_value) << ">("
-           << reduce_src_tensor << ", " << reduce_src_tensor << ", tempTensor, " << last_str << ", "
+           << "tempTensor, " << reduce_src_tensor << ", tempTensor, " << last_str << ", "
            << first_actual_str << ", " << first_tail_atcual_str << ");" << std::endl;
         ss << reduce_dim_a << " = " << last_actual_str << ";" << std::endl;
       }
       ss << "pipe_barrier(PIPE_V);" << std::endl;
 
-      this->GenNumericReduceCall(tiler, tpipe, current_axis, ss);
+      this->GenNumericReduceCall(tiler, tpipe, current_axis, ss, true);
       ss << "}" << std::endl;
 
       /* 整尾块reduce的结果更新cache */
@@ -3676,6 +3683,8 @@ void Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<asci
         }
       }
       GetReduceMergedSize(tpipe, ss, reduce_src_tensor, reduce_dst_tensor);
+      ss << "cacheTensor = tmp_buf_0[first * last * sizeof(" << dtype_name << ")].ReinterpretCast<" << dtype_name
+         << ">();" << std::endl;
       this->GenerateBody(tiler, tpipe, current_axis, ss, true);
 
       if (is_ar) {

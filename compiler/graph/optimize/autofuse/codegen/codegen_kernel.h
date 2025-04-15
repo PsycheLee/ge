@@ -311,6 +311,7 @@ struct ApiTensor {
 struct ApiAttr {
   ge::Expression offset;
   bool isNumericReduce = false;
+  bool isTailBlock = false;
 };
 
 struct ApiCall {
@@ -354,7 +355,7 @@ struct Loop {
   bool IsReduceAxisNeedDivideSum(const TPipe &tpipe) const;
   const Tensor& GetReduceApiTensor(const TPipe &tpipe, bool is_input = false) const;
   Status GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
-                            std::stringstream &ss);
+                              std::stringstream &ss, bool is_tail_block = false);
   void CollectTensorCrossLoop(std::map<ascir::AxisId, std::vector<ApiCall *>> &api_calls);
   uint32_t GetReducePattern();
 
