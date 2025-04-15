@@ -1366,6 +1366,53 @@ tmp7 = ascir.Output(Output_0, [tmp6])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, VectorizeBmmV2K1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"bs", "m", "1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"bs", "1", "1"});
+    auto mm = es::BatchMatMulV2(data0, data1, nullptr, nullptr, false, true);
+    mm.SetSymbolShape({"bs", "m", "1"});
+    es_graph_->SetOutput(mm, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto mm = cg->FindNode("BatchMatMulV2_0");
+
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(!asc_kernel.IsReduction());
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  ASSERT_EQ(asc_kernel.Readable(), R"(tmp0 = ops.Load("data0:0")
+tmp1 = ops.Load("data1:0")
+tmp2 = ops.Broadcast(tmp1, "[d0, 1, d2]->[d0, d1, d2]")
+tmp3 = ops.Mul(tmp0, tmp2)
+tmp4 = ops.Store("BatchMatMulV2_0:0", tmp3)
+)");
+
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:bs, 1:m, 2:1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1, 2], repeats = [bs, 1, 1], strides = [1, 0, 0]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
+tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0, 1, 2], repeats = [bs, m, 1], strides = [m, 1, 0]}
+tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
 TEST_F(LoopLoweringToAscBackendUT, VectorizeBmmV2AndFuseWithBefore) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

@@ -1334,6 +1334,10 @@ REGISTER_LOWERING(BatchMatMulV2) {
   // [BS, 1, K] -> [BS, M, K]
   y = loop::Broadcast(y, {batch_size, Symbol(1), k_size}, {batch_size, m_size, k_size});
   const auto z = loop::Mul(x, y);  // [BS, M, K] * [BS, M, K] -> [BS, M, K]
+  if (k_size == Symbol(1)) {
+    loop::Store(node->GetOutDataAnchor(0), z);
+    return GRAPH_SUCCESS;
+  }
   loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), z, {batch_size, m_size, k_size},
                        {2});  // [BS, M, K] -> [BS, M, 1]
   return GRAPH_SUCCESS;
