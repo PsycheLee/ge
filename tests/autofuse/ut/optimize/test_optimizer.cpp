@@ -16,8 +16,10 @@
 #define private public
 #include "optimize.h"
 #include "ascir_ops_utils.h"
+#include "task_generator/concat_schedule_case_generator.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/debug/ge_op_types.h"
+#include "graph/normal_graph/ge_tensor_impl.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -753,9 +755,9 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   y_op.ir_attr.SetIndex(0);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
-  auto res = optimizer.Optimize(graph, schedule_results);
-  EXPECT_EQ(res, 0);
-  EXPECT_EQ(schedule_results.size(), 2);
+  int res = optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(res, 0);
+  ASSERT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
 
   std::set<std::string> offsets;
@@ -1404,6 +1406,64 @@ static ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   return builder.GetGraph();
 }
 
+static void CreateConcatAscGraph(ge::AscGraph &graph,
+                                 const std::string &head_dim,
+                                 const std::vector<std::string> &concat_dims,
+                                 const std::vector<std::string> &tail_dims) {
+  std::vector<ge::Expression> concat_axis_sizes;
+  int32_t index = 0;
+  ge::Expression concat_axis_size = ge::Symbol(0);
+  for (const auto &dim : concat_dims) {
+    if (dim[0] == 's') {
+      concat_axis_sizes.emplace_back(graph.CreateSizeVar(dim));
+    } else {
+      concat_axis_sizes.emplace_back(ge::Symbol(std::atoi(dim.c_str())));
+    }
+    concat_axis_size = concat_axis_size + concat_axis_sizes.back();
+  }
+  std::vector<ge::Expression> tail_dim_sizes;
+  for (const auto &dim : tail_dims) {
+    if (dim[0] == 's') {
+      tail_dim_sizes.emplace_back(graph.CreateSizeVar(dim));
+    } else {
+      tail_dim_sizes.emplace_back(ge::Symbol(std::atoi(dim.c_str())));
+    }
+  }
+
+  auto head_dim_size = graph.CreateSizeVar(head_dim);
+  auto z0 = graph.CreateAxis("z0", head_dim_size);
+  auto z1 = graph.CreateAxis("z1", concat_axis_size);
+  std::vector<Axis> tail_axes;
+  for (size_t i = 0U; i < tail_dims.size(); ++i) {
+    tail_axes.emplace_back(graph.CreateAxis("z" + std::to_string(2 + i), tail_dim_sizes[i]));
+  }
+
+  std::vector<std::shared_ptr<Data>> data_ops;
+  std::vector<AscOpOutput> concat_inputs;
+  ge::Expression concat_dim_size = ge::Symbol(0);
+  for (size_t i = 0; i < concat_axis_sizes.size(); ++i) {
+    std::string name = "x" + std::to_string(i);
+    auto x_op = std::make_shared<Data>(name.c_str(), graph);
+    x_op->y.dtype = ge::DT_FLOAT16;
+    *x_op->y.repeats = {head_dim_size, concat_axis_sizes[i]};
+    for (const auto &dim_size : tail_dim_sizes) {
+      x_op->y.repeats->push_back(dim_size);
+    }
+    x_op->ir_attr.SetIndex(static_cast<int64_t>(i));
+    data_ops.emplace_back(x_op);
+    concat_inputs.push_back(x_op->y);
+    concat_dim_size = concat_dim_size + concat_axis_sizes[i];
+  }
+
+  ascir_op::Concat concat_op("concat");
+  concat_op.x = {concat_inputs[0], concat_inputs[1], concat_inputs[2], concat_inputs[3], concat_inputs[4]};
+  concat_op.y.repeats->emplace_back(head_dim_size);
+  concat_op.y.repeats->emplace_back(concat_dim_size);
+  for (const auto &dim_size : tail_dim_sizes) {
+    concat_op.y.repeats->push_back(dim_size);
+  }
+}
+
 static void CreatOneNodeAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
@@ -1553,4 +1613,65 @@ TEST_F(TestOptimizer, OptimizeWithFusedGraph) {
   EXPECT_EQ(ascbc_1, nullptr);
   auto ascbc_2 = impl_graph.FindNode("ascbc2");
   EXPECT_EQ(ascbc_2, nullptr);
+}
+
+TEST_F(TestOptimizer, ConcatScoreFunc) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  CreateConcatAscGraph(graph, {"s0"}, {"s1", "s2", "s3", "s4", "s5"}, {"2", "1"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  optimize::ConcatScoreFunctionGenerator generator(graph, concat_node, 1);
+  std::string score_func;
+  EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
+  EXPECT_TRUE(!score_func.empty());
+}
+
+TEST_F(TestOptimizer, ConcatScoreFunc_stride_aligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  CreateConcatAscGraph(graph, {"s0"}, {"s1", "s2", "s3", "s4", "s5"}, {"2", "8"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  optimize::ConcatScoreFunctionGenerator generator(graph, concat_node, 1);
+  std::string score_func;
+  EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
+  EXPECT_TRUE(score_func.find("return 1;") != std::string::npos);
+}
+
+TEST_F(TestOptimizer, ConcatScoreFunc_concat_dim_aligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  CreateConcatAscGraph(graph, {"s0"}, {"4", "8", "12", "16", "20"}, {"2", "2"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  optimize::ConcatScoreFunctionGenerator generator(graph, concat_node, 1);
+  std::string score_func;
+  EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
+  EXPECT_TRUE(score_func.find("return 1;") != std::string::npos);
+}
+
+TEST_F(TestOptimizer, ConcatScoreFunc_concat_dim_unaligned) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  CreateConcatAscGraph(graph, {"s0"}, {"3", "8", "12", "16", "20"}, {"2", "2"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  optimize::ConcatScoreFunctionGenerator generator(graph, concat_node, 1);
+  std::string score_func;
+  EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
+  EXPECT_TRUE(score_func.find("return -1;") != std::string::npos);
+}
+
+TEST_F(TestOptimizer, ConcatScoreFunc_concat_dim_dynamic) {
+  ge::AscGraph graph("concat_last_dim_graph");
+
+  CreateConcatAscGraph(graph, {"s0"}, {"3", "8", "12", "16", "20"}, {"s1", "s2"});
+  auto concat_node = graph.FindNode("concat");
+  ASSERT_TRUE(concat_node != nullptr);
+  optimize::ConcatScoreFunctionGenerator generator(graph, concat_node, 1);
+  std::string score_func;
+  EXPECT_EQ(generator.Generate(score_func), ge::SUCCESS);
+  // 验证生成实际的函数
+  EXPECT_TRUE(score_func.find("schedule_result0_g0_tiling_data") != std::string::npos);
 }

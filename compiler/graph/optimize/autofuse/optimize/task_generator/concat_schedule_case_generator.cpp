@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "schedule_case_generator.h"
+#include "concat_schedule_case_generator.h"
 #include <queue>
 #include "graph/utils/graph_utils.h"
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
@@ -22,7 +22,9 @@ constexpr size_t kExpectedConcatNodeNum = 1UL;
 constexpr uint32_t kMaxInputNum = 63U;
 }  // namespace
 
-Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &graphs) {
+Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
+                                           std::vector<ascir::ImplGraph> &graphs,
+                                           std::vector<std::string> &score_functions) {
   auto concat_nodes = FindConcatNodes(graph);
   if (concat_nodes.size() != kExpectedConcatNodeNum) {
     GELOGI("Concat node num = %zu, not equal to 1, skip", concat_nodes.size());
@@ -45,6 +47,9 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph, std::vector<
     ascir::ImplGraph optimized_graph((graph.GetName() + "_remove_concat").c_str());
     optimized_graph.CopyFrom(graph);
     concat_node = FindConcatNodes(optimized_graph).front();
+    score_functions.resize(2U); // ub_concat + concat_2_store
+    GE_CHK_STATUS_RET(GenerateScoreFuncForUbConcat(graph, concat_node, concat_dim, score_functions[0]),
+                      "Failed to generate score func");
     GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
     GE_CHK_STATUS_RET(SplitConcatAxis(graph), "Run SplitConcatAxis failed, graph = %s", graph.GetName().c_str());
     graphs.emplace_back(graph);
@@ -164,7 +169,7 @@ Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, 
   output_op.x = store_op.y;
   new_store_nodes_.emplace_back(store_node);
   int64_t index = -1;
-  (void)ori_output_node_->attr.ir_attr->GetAttrValue("index", index);
+  (void) ori_output_node_->attr.ir_attr->GetAttrValue("index", index);
   output_op.ir_attr.SetIndex(index);
   GELOGI("Output node: %s added", output_op_name.c_str());
   return ge::SUCCESS;
@@ -270,5 +275,147 @@ void ConcatFusionCaseGenerator::UpdateAxisByPath(::ascir::ImplGraph &owner_graph
       }
     }
   }
+}
+
+Status ConcatFusionCaseGenerator::GenerateScoreFuncForUbConcat(const ascir::HintGraph &graph,
+                                                               const ge::AscNodePtr &concat_node,
+                                                               size_t concat_dim,
+                                                               std::string &score_func) {
+  return ConcatScoreFunctionGenerator(graph, concat_node, concat_dim).Generate(score_func);
+}
+
+ConcatScoreFunctionGenerator::ConcatScoreFunctionGenerator(const ascir::HintGraph &graph,
+                                                           ge::AscNodePtr concat_node,
+                                                           uint32_t concat_dim)
+    : graph_(&graph), concat_node_(std::move(concat_node)), concat_dim_(concat_dim) {}
+
+ge::Status ConcatScoreFunctionGenerator::ParseStride() {
+  num_inputs_ = concat_node_->inputs.Size();
+  GE_ASSERT_TRUE(num_inputs_ > 0U);
+  const auto &input_attr = concat_node_->inputs[0].attr;
+  auto dtype_size = ge::GetSizeByDataType(input_attr.dtype);
+  const auto num_dims = static_cast<int32_t>(input_attr.repeats.size());
+  stride_ = ge::Symbol(dtype_size);
+  ge::Expression const_part_stride = stride_;
+  for (int32_t i = num_dims - 1; i > static_cast<int32_t>(concat_dim_); --i) {
+    const auto dim_expr = input_attr.repeats[i];
+    stride_ = stride_ * dim_expr;
+    if (dim_expr.IsConstExpr()) {
+      const_part_stride = const_part_stride * dim_expr;
+    }
+  }
+  GE_ASSERT_TRUE(const_part_stride.GetConstValue(const_part_stride_),
+                 "Failed to get int value, expr = %s",
+                 const_part_stride.Str().get());
+  return ge::SUCCESS;
+}
+
+Status ConcatScoreFunctionGenerator::Generate(std::string &score_func) {
+  GE_CHK_STATUS_RET(ParseStride());
+  ss_ << "int32_t CalcScore(const " << graph_->GetName() << "TilingData &tiling_data) {" << std::endl;
+  if (const_part_stride_ % kAlignment_ == 0U) {
+    GenerateReturnValue(1);
+    score_func = ss_.str();
+    return ASCCOMMON_SUC;
+  }
+  max_unaligned_input_num_ = std::ceil(num_inputs_ * kMaxUnalignedRate);
+
+  int32_t score = 0;
+  GE_CHK_STATUS_RET(TryGetScoreByConstExpr(score));
+  if (score != 0) {
+    GenerateReturnValue(score);
+    score_func = ss_.str();
+    return ASCCOMMON_SUC;
+  }
+  GE_CHK_STATUS_RET(GenerateForUnaligned());
+  score_func = ss_.str();
+  return ASCCOMMON_SUC;
+}
+
+void ConcatScoreFunctionGenerator::GenerateReturnValue(int32_t score) {
+  ss_ << "  return " << score << ";" << std::endl;
+  ss_ << "}" << std::endl;
+}
+
+Status ConcatScoreFunctionGenerator::TryGetScoreByConstExpr(int32_t &score) {
+  auto &output_concat_dim = concat_node_->outputs[0].attr.repeats[concat_dim_];
+  if (!output_concat_dim.IsConstExpr()) {
+    GELOGI("output concat dim is non-const, cannot resolve score at compile time");
+    return ge::SUCCESS;
+  }
+  int64_t concat_dim_size = -1;
+  GE_ASSERT_TRUE(output_concat_dim.GetConstValue(concat_dim_size),
+                 "Failed to get int value, expr = %s",
+                 output_concat_dim.Str().get());
+  int64_t num_aligned = 0U;
+  auto align_threshold =
+      static_cast<int64_t>(std::ceil(static_cast<double>(concat_dim_size) * (1.0 - kMaxUnalignedRate)));
+  for (size_t i = 0U; i < num_inputs_; ++i) {
+    const auto &input = concat_node_->inputs[i];
+    GE_WARN_ASSERT(input.attr.repeats[concat_dim_].IsConstExpr(), "concat dim of input[%zu] is non-const", i);
+    int64_t dim = -1;
+    GE_ASSERT_TRUE(input.attr.repeats[concat_dim_].GetConstValue(dim),
+                   "Failed to get int value, expr = %s",
+                   input.attr.repeats[concat_dim_].Str().get());
+    if ((dim * const_part_stride_) % kAlignment_ == 0) {
+      GELOGD("input[%zu] is aligned, dim_size = %ld", i, dim);
+      num_aligned += dim;
+    } else {
+      break;
+    }
+  }
+  if (num_aligned >= align_threshold) {
+    score = 1;
+    GELOGI("aligned = %u/%u, reaches aligned threshold", num_aligned, concat_dim_size);
+    return ASCCOMMON_SUC;
+  }
+  // concat dim之后的dim全为const, 不满足对齐率则为不对齐
+  if (stride_.IsConstExpr()) {
+    score = -1;
+    GELOGI("aligned = %u/%u, did not reach aligned threshold", num_aligned, concat_dim_size);
+    return ASCCOMMON_SUC;
+  }
+
+  // concat dim之后的dim不全为const, 无法确定是否对齐
+  score = 0;
+  GELOGI("Cannot resolve score at compile time");
+  return ASCCOMMON_SUC;
+}
+
+Status ConcatScoreFunctionGenerator::GenerateForUnaligned() {
+  // 该模板必然为第0个result的第0个group
+  const auto &tiling_data = "tiling_data.schedule_result0_g0_tiling_data";
+  std::vector<std::pair<ge::Expression, ge::Expression>> replacements;
+  for (const auto &size_var : graph_->GetAllSizeVar()) {
+    if (!size_var->expr.IsConstExpr()) {
+      replacements.emplace_back(size_var->expr, ge::Symbol((std::string("t.") + size_var->expr.Str().get()).c_str()));
+    }
+  }
+  auto &output_concat_dim = concat_node_->outputs[0].attr.repeats[concat_dim_];
+  ss_ << "  const auto &t = " << tiling_data << ";" << std::endl;
+  ss_ << "  auto stride = " << stride_.Replace(replacements).Str().get() << ";" << std::endl;
+  ss_ << "  if (stride % 32 == 0) { return 1; }" << std::endl;
+  ss_ << "  std::vector<int64_t> concat_dims;" << std::endl;
+  ss_ << "  concat_dims.reserve(" << num_inputs_ << ");" << std::endl;
+  for (size_t i = 0U; i < num_inputs_; ++i) {
+    ss_ << "  concat_dims.emplace_back("
+        << concat_node_->inputs[i].attr.repeats[concat_dim_].Replace(replacements).Str().get()
+        << ");" << std::endl;
+  }
+  ss_ << "  size_t num_unaligned = 0U;" << std::endl;
+  ss_ << "  size_t max_unaligned = static_cast<int64_t>(std::ceil(static_cast<double>(";
+  ss_ << output_concat_dim.Replace(replacements).Str().get() << ") * " << kMaxUnalignedRate << "));" << std::endl;
+  ss_ << "  bool already_unaligned = false;" << std::endl;
+  ss_ << "  for (int32_t i = 0; i < " << num_inputs_ << "; ++i) {" << std::endl;
+  ss_ << "    if (already_unaligned || (stride * concat_dims[i] % 32) != 0) {" << std::endl;
+  ss_ << "      num_unaligned += concat_dims[i];" << std::endl;
+  ss_ << "      already_unaligned = true;" << std::endl;
+  ss_ << "      if (num_unaligned >= max_unaligned) { return -1; }" << std::endl;
+  ss_ << "    }" << std::endl;
+  ss_ << "  }" << std::endl;
+  ss_ << "  return 1;" << std::endl;
+  ss_ << "}" << std::endl;
+  GELOGI("code generated: %s", ss_.str().c_str());
+  return ASCCOMMON_SUC;
 }
 }  // namespace optimize

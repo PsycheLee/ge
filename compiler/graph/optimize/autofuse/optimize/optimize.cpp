@@ -510,6 +510,7 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   GE_CHK_STATUS_RET(ScheduleTaskGenerator::GenerateTasks(optimize_graph, schedule_tasks), "Generate tasks failed");
   for (size_t i = 0U; i < schedule_tasks.size(); ++i) {
     ::ascir::ScheduleResult schedule_result;
+    schedule_result.score_func = schedule_tasks[i].score_func.c_str();
     GE_CHK_STATUS_RET(AutoScheduler(graph, schedule_tasks[i], schedule_result), "AutoScheduler task[%zu] failed", i);
     GELOGI("AutoScheduler task[%zu] end", i);
     schedule_results.emplace_back(schedule_result);

@@ -18,6 +18,7 @@ namespace optimize {
 struct ScheduleTask {
   ::ascir::ImplGraph optimize_graph;
   std::vector<::ascir::ImplGraph> grouped_graphs;
+  std::string score_func;
 };
 
 class ScheduleTaskGenerator {
@@ -25,7 +26,9 @@ class ScheduleTaskGenerator {
   static Status GenerateTasks(::ascir::ImplGraph &optimize_graph, std::vector<ScheduleTask> &tasks);
 
  private:
-  static Status GenerateScheduleCases(::ascir::ImplGraph &owner_graph, std::vector<ascir::ImplGraph> &graphs);
+  static Status GenerateScheduleCases(::ascir::ImplGraph &owner_graph,
+                                      std::vector<ascir::ImplGraph> &graphs,
+                                      std::vector<std::string> &score_funcs);
 };
 }  // namespace optimize
 

@@ -29,6 +29,7 @@ struct ScheduleResult {
   std::vector<ge::AscNodePtr> output_nodes;
   std::vector<ge::AscNodePtr> workspace_nodes;
   std::vector<ScheduleGroup> schedule_groups;
+  ge::AscendString score_func;
 };
 }  // namespace ascir
 
