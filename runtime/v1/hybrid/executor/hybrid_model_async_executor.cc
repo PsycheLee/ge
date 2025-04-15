@@ -200,11 +200,13 @@ Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
     const bool use_new_stream_for_parallel = (max_parallel_num > 1);
     const bool use_second_stream =
         ((!domi::GetContext().is_online_model) || has_blocking_op || use_new_stream_for_parallel);
+    const uint32_t stream_flags =
+        (GetContext().IsOverflowDetectionOpen() ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT) | RT_STREAM_FAST_LAUNCH |
+        RT_STREAM_FAST_SYNC;
     if (!use_second_stream) {
       auto &default_stream_guarder = GetDefaultStreamGuarder();
       const std::lock_guard<std::mutex> lk(default_stream_guarder.mu);
       if (default_stream_guarder.default_stream == nullptr) {
-        const uint32_t stream_flags = (GetContext().IsOverflowDetectionOpen()) ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT;
         GE_CHK_RT_RET(rtStreamCreateWithFlags(&default_stream_guarder.default_stream,
                                               static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
         GELOGD("Create default stream=%p, device id = %u", default_stream_guarder.default_stream, device_id_);
@@ -212,9 +214,7 @@ Status HybridModelAsyncExecutor::Init(const rtStream_t stream) {
       default_stream_guarder.stream_ref_count++;
       stream_ = default_stream_guarder.default_stream;
     } else {
-      const uint32_t stream_flags = (GetContext().IsOverflowDetectionOpen()) ? RT_STREAM_OVERFLOW : RT_STREAM_DEFAULT;
-      GE_CHK_RT_RET(rtStreamCreateWithFlags(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT),
-                                            stream_flags));
+      GE_CHK_RT_RET(rtStreamCreateWithFlags(&stream_, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT), stream_flags));
       GELOGD("Create stream=%p, device id = %u", stream_, device_id_);
       owner_stream_ = true;
     }
