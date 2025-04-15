@@ -179,7 +179,7 @@ class KernelTaskInfo : public TaskInfo {
   uint8_t IsL2CpToDDR(const uint8_t origain_L2_load_to_ddr) const;
 
   Status SuperKernelDistribute();
-  bool IsL1FusionOp(const OpDescPtr &op_desc) const;
+  bool IsL1OrUBFusionOp(const OpDescPtr &op_desc) const;
   Status SetIoAddrs();
   void GetAtomicOutAddrs(const std::vector<uint64_t> &output_data_addrs,
                          std::vector<uint64_t> &atomic_output_data_addrs) const;

@@ -1850,7 +1850,7 @@ TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Invalid) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(UtestKernelTaskInfo, IsL1FusionOp_Invalid) {
+TEST_F(UtestKernelTaskInfo, IsL1OrUBFusionOp_Invalid) {
   DavinciModel model(0, nullptr);
   OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
 
@@ -1858,8 +1858,22 @@ TEST_F(UtestKernelTaskInfo, IsL1FusionOp_Invalid) {
   kernel_task_info.davinci_model_ = &model;
   kernel_task_info.op_desc_ = op_desc;
 
-  auto ret = kernel_task_info.IsL1FusionOp(op_desc);
+  auto ret = kernel_task_info.IsL1OrUBFusionOp(op_desc);
   EXPECT_FALSE(ret);
+}
+
+TEST_F(UtestKernelTaskInfo, IsL1OrUBFusionOp_valid) {
+  DavinciModel model(0, nullptr);
+  OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
+
+  KernelTaskInfo kernel_task_info;
+
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, {RT_MEMORY_L1});
+  EXPECT_TRUE(kernel_task_info.IsL1OrUBFusionOp(op_desc));
+
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, {});
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, {RT_MEMORY_L1});
+  EXPECT_TRUE(kernel_task_info.IsL1OrUBFusionOp(op_desc));
 }
 
 TEST_F(UtestKernelTaskInfo, test_SuperKernelLaunch) {

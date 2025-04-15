@@ -34,15 +34,15 @@ TEST_F(UtestPreModelUtils, GetWorkspaceDataAddrs_tensor_mem_type) {
   auto op_desc = add_node->GetOpDesc();
   EXPECT_NE(op_desc, nullptr);
 
-  op_desc->SetWorkspace({0x10001000, 0x10002000, 0, 0x10004000, 0x10008000});
-  op_desc->SetWorkspaceBytes({0x1000, 0x2000, 0, 0x1000, 0x3000});
+  op_desc->SetWorkspace({0x10001000, 0x10002000, 0, 0x10004000, 0x10008000, 0x1000c000});
+  op_desc->SetWorkspaceBytes({0x1000, 0x2000, 0, 0x1000, 0x3000, 0x5000});
 
   vector<int64_t> v_memory_type{RT_MEMORY_L1};
   AttrUtils::SetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, v_memory_type);
   vector<uint64_t> args_offset_values;
   vector<KernelArgsParam> args_param;
   EXPECT_EQ(PreModelUtils::GetWorkspaceDataAddrOffset(runtime_param, op_desc, args_param, args_offset_values).size(), 0);
-  v_memory_type.assign({RT_MEMORY_L1, RT_MEMORY_P2P_DDR, RT_MEMORY_HBM, RT_MEMORY_HBM,RT_MEMORY_HBM});
+  v_memory_type.assign({RT_MEMORY_L1, RT_MEMORY_P2P_DDR, RT_MEMORY_HBM, RT_MEMORY_HBM, RT_MEMORY_HBM, kRtMemoryUB});
   AttrUtils::SetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, v_memory_type);
   AttrUtils::SetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, v_memory_type);
   const vector<int32_t> workspace_no_reuse_scope{1, 1, 1, 1};
@@ -64,7 +64,7 @@ TEST_F(UtestPreModelUtils, GetWorkspaceDataAddrs_tensor_mem_type) {
     mem_info.memory_base = &session_scope_mem_base_addr;
   }
   auto workspace_addr = PreModelUtils::GetWorkspaceDataAddrOffset(runtime_param, op_desc, args_param, args_offset_values);
-  EXPECT_EQ(workspace_addr.size(), 5);
+  EXPECT_EQ(workspace_addr.size(), 6);
 }
 
 TEST_F(UtestPreModelUtils, GetWeightSize) {

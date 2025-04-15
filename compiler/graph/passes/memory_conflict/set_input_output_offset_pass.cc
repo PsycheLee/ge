@@ -52,7 +52,7 @@ Status SetInputOutputOffsetPass::SetInputOffsetForFusion(const std::vector<int64
   auto op_desc = node->GetOpDesc();
   GE_CHECK_NOTNULL(op_desc);
   for (size_t i = 0; i < memory_type.size(); ++i) {
-    if (memory_type.at(i) != RT_MEMORY_L1) {
+    if ((memory_type.at(i) != RT_MEMORY_L1) && (memory_type.at(i) != static_cast<int64_t>(kRtMemoryUB))) {
       std::vector<int64_t> input_offset_of_node = op_desc->GetInputOffset();
       if (input_offset_of_node.size() < i) {
         REPORT_INNER_ERROR("E19999", "Input offsets size:%zu of node:%s(%s) < index:%zu, check invalid",

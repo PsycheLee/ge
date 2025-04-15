@@ -18,13 +18,16 @@ namespace {
 constexpr uint64_t kSessionScopeMemoryMask = 0x100000000UL;
 constexpr char_t const *kWorkSpace = "workspace";
 constexpr int32_t kMemoryGlobalType = 2;
-uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
+uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory, const bool is_ub_memory,
                                        const bool session_scope_memory) {
   if (is_p2p_memory) {
     return RT_MEMORY_P2P_DDR;
   }
   if (is_l1_memory) {
     return RT_MEMORY_L1;
+  }
+  if (is_ub_memory) {
+    return kRtMemoryUB;
   }
   if (session_scope_memory) {
     return kSessionScopeMemoryMask | RT_MEMORY_HBM;
@@ -243,7 +246,9 @@ std::vector<std::pair<uint64_t, uint32_t>> PreModelUtils::GetWorkspaceDataAddrOf
     const bool is_p2p_memory =
         has_mem_type_workspace && (static_cast<uint64_t>(workspace_memory_type[i]) == RT_MEMORY_P2P_DDR);
     const bool is_l1_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == RT_MEMORY_L1);
-    const uint64_t mem_type = GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, session_scope_memory);
+    const bool is_ub_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == kRtMemoryUB);
+    const uint64_t mem_type = GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, is_ub_memory,
+                                                            session_scope_memory);
     const NodeMemInfo node_mem_info{mem_type, op_desc, i, kWorkSpace, v_workspace_bytes[i], v_workspace_offset[i]};
     if (RefreshAddressByMemType(model_param, node_mem_info, arg_param) != SUCCESS) {
       GELOGE(FAILED, "failed refresh addr.");
@@ -262,6 +267,7 @@ Status PreModelUtils::RefreshAddressByMemType(const PreRuntimeParam &model_param
   arg_param.offset.offset = static_cast<uint64_t>(node_mem_info.logical_offset_);
   switch (node_mem_info.mem_type_) {
     case RT_MEMORY_L1:  // fusion
+    case kRtMemoryUB:
       arg_param.para = static_cast<uint64_t>(KERNEL_ARG_UPADTE_ADDR_TYPE_L1);
       break;
     case RT_MEMORY_TS:  // not support

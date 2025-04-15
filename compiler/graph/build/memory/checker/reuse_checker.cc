@@ -90,7 +90,7 @@ bool IsSkip(const GeTensorDescPtr &output_tensor_desc, const int64_t memory_type
     return true;
   }
 
-  if (memory_type == RT_MEMORY_L1) {
+  if ((memory_type == RT_MEMORY_L1) || (memory_type == kRtMemoryUB)) {
     return true;
   }
   if (mem_size <= 0) {

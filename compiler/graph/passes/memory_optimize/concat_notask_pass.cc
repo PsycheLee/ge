@@ -413,13 +413,13 @@ bool ConcatNotaskPass::IsLxFusionMem(const ge::OpDescPtr &op_desc) const {
   std::vector<uint32_t> output_mem_type;
   (void)ge::AttrUtils::GetListInt(op_desc, ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_mem_type);
   for (auto mem_type : input_mem_type) {
-    if (mem_type == RT_MEMORY_L1 || mem_type == RT_MEMORY_L2) {
+    if ((mem_type == RT_MEMORY_L1) || (mem_type == RT_MEMORY_L2) || (mem_type == kRtMemoryUB)) {
       GELOGD("Node [%s] has lx addr input, not optimize.", op_desc->GetName().c_str());
       return true;
     }
   }
   for (auto mem_type : output_mem_type) {
-    if (mem_type == RT_MEMORY_L1 || mem_type == RT_MEMORY_L2) {
+    if ((mem_type == RT_MEMORY_L1) || (mem_type == RT_MEMORY_L2) || (mem_type == kRtMemoryUB)) {
       GELOGD("Node [%s] has lx addr output, not optimize.", op_desc->GetName().c_str());
       return true;
     }

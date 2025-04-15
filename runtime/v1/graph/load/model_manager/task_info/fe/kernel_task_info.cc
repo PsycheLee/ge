@@ -2106,11 +2106,11 @@ Status KernelTaskInfo::SetTvmTaskZeroCopy(const OpDescPtr &op_desc, const std::v
   return SUCCESS;
 }
 
-bool KernelTaskInfo::IsL1FusionOp(const OpDescPtr &op_desc) const {
+bool KernelTaskInfo::IsL1OrUBFusionOp(const OpDescPtr &op_desc) const {
   std::vector<int64_t> input_memory_type;
   (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, input_memory_type);
   for (const int64_t i : input_memory_type) {
-    if (i == static_cast<int64_t>(RT_MEMORY_L1)) {
+    if ((i == static_cast<int64_t>(RT_MEMORY_L1)) || (i == static_cast<int64_t>(kRtMemoryUB))) {
       return true;
     }
   }
@@ -2118,7 +2118,7 @@ bool KernelTaskInfo::IsL1FusionOp(const OpDescPtr &op_desc) const {
   std::vector<int64_t> output_memory_type;
   (void)AttrUtils::GetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, output_memory_type);
   for (const int64_t type : output_memory_type) {
-    if (type == static_cast<int64_t>(RT_MEMORY_L1)) {
+    if ((type == static_cast<int64_t>(RT_MEMORY_L1)) || (type == static_cast<int64_t>(kRtMemoryUB))) {
       return true;
     }
   }
@@ -2385,7 +2385,7 @@ void KernelTaskInfo::InitFusionDumpInfo(const OpDescPtr &op_desc, const domi::Ta
   if ((davinci_model_->OpNeedDump(op_desc) && (!is_separately_clean_task_)) || davinci_model_->OpNeedPrint(op_desc)
     || davinci_model_->OpNeedSetDumpFlagOnWatcherModel(op_desc->GetName())) {
     GELOGD("Op %s init dump flag", op_desc->GetName().c_str());
-    dump_flag_ = IsL1FusionOp(op_desc) ? static_cast<uint32_t>(RT_FUSION_KERNEL_DUMPFLAG)
+    dump_flag_ = IsL1OrUBFusionOp(op_desc) ? static_cast<uint32_t>(RT_FUSION_KERNEL_DUMPFLAG)
                                        : static_cast<uint32_t>(RT_KERNEL_DUMPFLAG);
   }
 }
