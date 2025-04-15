@@ -344,7 +344,8 @@ Status KernelTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
       (kernel_type_ == ccKernelType::CUST_AI_CPU) ||
       (kernel_type_ == ccKernelType::AI_CPU_KFC)) {
     uint32_t pls = static_cast<uint32_t>(args_placement_);
-    const errno_t sec_ret = memcpy_s(args[pls].host_addr, args[pls].len,
+    GE_ASSERT_TRUE(args[pls].len >= args_offset_from_pls_);
+    const errno_t sec_ret = memcpy_s(ValueToPtr(PtrToValue(args[pls].host_addr) + args_offset_from_pls_), args[pls].len - args_offset_from_pls_,
       args_addr_.data(), static_cast<size_t>(args_size_));
     GE_ASSERT_EOK(sec_ret, "[Call][Memcpy] failed, size:%zu, ret:%d", args[pls].len, sec_ret);
   }
@@ -438,6 +439,9 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
   kernel_type_ = static_cast<ccKernelType>(context.kernel_type());
   GELOGD("KernelTaskInfo init start, is_skt_enable: %d, kernel_type: %d.",
          static_cast<int32_t>(davinci_model_->IsSuperKernelEnable()), static_cast<int32_t>(kernel_type_));
+  if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
+    args_offset_from_pls_ = ge::MemSizeAlign(sizeof(aicpu::AicpuParamHead), sizeof(uintptr_t)) - sizeof(aicpu::AicpuParamHead);
+  }
   (void)AttrUtils::GetBool(op_desc_, ATTR_N_BATCH_SPILT, is_n_batch_spilt_);
   GELOGD("node[%s] is_n_batch_spilt %d", op_desc_->GetName().c_str(), static_cast<int32_t>(is_n_batch_spilt_));
   (void)AttrUtils::GetInt(op_desc_, ATTR_NAME_FUSION_GROUP_KEY, group_key_);
@@ -448,7 +452,7 @@ Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const 
 
   GE_ASSERT_TRUE((args[static_cast<size_t>(args_placement_)].dev_addr != 0U),
                  "[Check][Param] Op:%s, dev addr is nullptr.", op_desc_->GetName().c_str());
-  args_ = ValueToPtr(args[static_cast<size_t>(args_placement_)].dev_addr);
+  args_ = ValueToPtr(args[static_cast<size_t>(args_placement_)].dev_addr + args_offset_from_pls_);
 
   GE_ASSERT_SUCCESS(CopyTilingDataIfNeeded(), "Copy tiling data to device failid.");
 
@@ -1545,7 +1549,7 @@ Status KernelTaskInfo::SaveL0DumpListWithArgsFormat() {
 }
 
 Status KernelTaskInfo::GetNoncontinuousArgsRefreshInfo(std::vector<TaskArgsRefreshInfo> &infos) {
-  args_io_addrs_updater_.GenArgsRefreshInfos(infos, io_addr_offset_, args_placement_);
+  args_io_addrs_updater_.GenArgsRefreshInfos(infos, io_addr_offset_ + args_offset_from_pls_, args_placement_);
   return SUCCESS;
 }
 
@@ -1814,7 +1818,8 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], true, {0}});
   }
-
+  
+  size_t append_size = 0U;
   if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     l2_buffer_on_ = sm_desc_empty ? l2_buffer_on_ : true;
   } else if ((kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU)) {
@@ -1825,12 +1830,13 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
     if ((ex_handle != nullptr) && (ex_handle->GetDeployTypeFlag() == static_cast<int32_t>(RT_KERNEL_HOST_ONLY))) {
       args_placement_ = ArgsPlacement::kArgsPlacementHostSvm;
     }
+    append_size = sizeof(uintptr_t); //多申请8字节，用来做aicpuhead结构体的对齐
   } else if (kernel_type_ == ccKernelType::CUSTOMIZED) {
     customized_args_info_.kernel_def_args_size = args_size_;
     GE_ASSERT_SUCCESS(UpdateArgsSizeWithCustomized(op_desc_));
   }
   task_run_param.args_descs.push_back({static_cast<int64_t>(MemSizeAlign(static_cast<size_t>(args_size_),
-      static_cast<uint32_t>(sizeof(uintptr_t)))), args_placement_});
+      static_cast<uint32_t>(sizeof(uintptr_t))) + append_size), args_placement_});
   const bool is_wsp_addr_folded = IsWspAddrFolded(op_desc_);
   GELOGD(
       "Get args size[%u] of op[%s], is_wsp_addr_folded[%d], is known node[%d], task_type: %d, placement: %d.",

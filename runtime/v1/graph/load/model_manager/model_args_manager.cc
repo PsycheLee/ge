@@ -288,7 +288,8 @@ Status ModelArgsManager::PaRemapped(const uint64_t va, const uint64_t new_pa, co
   GE_ASSERT_TRUE(((last_bases_.size()) > 0U && (id_to_len_.size() == last_bases_.size())),
     "len list size %zu, base list size %zu", id_to_len_.size(), last_bases_.size());
   const size_t active_mem_base_len = last_bases_.size();
-  auto active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_len);
+  auto active_mem_base_addr = GetActivateMemBaseAddrs();
+  GE_ASSERT_NOTNULL(active_mem_base_addr);
   for (size_t i = 0; i < active_mem_base_len; i++) {
     if (last_bases_[i] != active_mem_base_addr[i]) {
       last_bases_[i] = active_mem_base_addr[i];
@@ -427,6 +428,7 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
   for (auto item : allocation_ids_to_model_args_refresh_infos_addr_all) {
     for (const auto &info : item) {
       if (info.device_args_addr % sizeof(uint64_t) != 0) {
+        GELOGW("info.device_args_addr %llu is not uint64 offset.", info.device_args_addr);
         return FAILED;
       }
       uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
@@ -444,6 +446,7 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
   for (auto item : allocation_ids_to_model_args_refresh_infos_addr_low_32bit) {
     for (const auto &info : item) {
      if (info.device_args_addr % sizeof(uint64_t) != 0) {
+       GELOGW("info.device_args_addr %llu is not uint64 offset.", info.device_args_addr);
        return FAILED;
      }
       uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
@@ -496,13 +499,10 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
 
 Status ModelArgsManager::GenKernelLaunchArgs(uint64_t &offset_num) {
   // gen tiling data
-  uint64_t active_mem_base_addr_len = davinci_model_->GetLogicalMemAllocation().size() * sizeof(uint64_t);
-  uint32_t active_mem_base_addr_len_align32b = AlignUp(active_mem_base_addr_len, kAlign32B);
+  uint32_t active_mem_base_addr_len_align32b =
+    AlignUp(davinci_model_->GetLogicalMemAllocation().size() * sizeof(uint64_t), kAlign32B);
   uint64_t args_size = active_mem_base_addr_len_align32b + sizeof(KernelLaunchOpArgs);
-  if (launched_args_unique_ptr_ == nullptr) {
-    GE_ASSERT_NOTNULL(GetActivateMemBaseAddrs(active_mem_base_addr_len / sizeof(uint64_t)));
-  }
-  
+  GE_ASSERT_NOTNULL(launched_args_unique_ptr_);
   GE_ASSERT_SUCCESS(CalculateUpdateModelParamTiling(active_mem_base_addr_len_align32b, offset_num * sizeof(uint64_t),
                                         block_dim_, kernel_launch_args_ptr_->tiling_data));
   addr_update_op_args_.tilingDataOffset = kAddrRefreshOpParamOffset;
@@ -709,12 +709,13 @@ void ModelArgsManager::GenModelArgsAaddrAfterDistributed() {
         update_version_ = kUpdateVersionKernelLaunch;
       }
   }
+  GELOGI("model args manager update version %d", update_version_);
   return;
 }
 
 Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
   uint64_t active_mem_base_addr_size = davinci_model_->GetLogicalMemAllocation().size();
-  uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_addr_size);
+  uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr_size; i++) {
     GELOGI("Print Kernel Launch Args, host active mem base Index is:%d, active mem base addr is:0x%lx",
             i, active_mem_base_addr[i]);
@@ -763,8 +764,10 @@ Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
          kernel_launch_args_ptr_->tiling_addr);
 
   for (size_t j = 0; j < model_args_len_[0] / sizeof(uint64_t); j++) {
-    GELOGI("Print model args host table, model args index is:%d, model args addr is:0x%lx.",
-          j, *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j));
+    GELOGI("Print model args host table, model args index is:%d, model args host tensor data addr is:0x%lx,"
+            "model device_args_addr is 0x%lx.",
+          j, *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j),
+          model_args_[0].model_args_host_addr.get() + j * sizeof(uint64_t));
     if (model_args_device_addrs[j] !=
         *(reinterpret_cast<uint64_t*>(static_cast<void*>(model_args_[0].model_args_host_addr.get())) + j)) {
       GELOGI("Print different args. Index: %ld, device addr is is :%ld, host addr is: %ld", j, model_args_device_addrs[j],
@@ -810,7 +813,8 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
  Status ModelArgsManager::UpdateForExecute(uint32_t &up, rtStream_t const stm, const uint32_t model_execute_stage) {
   GetStageTimeInfo(kStageCalcUpdatePolicyBegin);
   uint64_t active_mem_base_addr_len = davinci_model_->GetLogicalMemAllocation().size() * sizeof(uint64_t);
-  uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs(active_mem_base_addr_len / sizeof(uint64_t));
+  uint64_t* active_mem_base_addr = GetActivateMemBaseAddrs();
+  GE_ASSERT_NOTNULL(active_mem_base_addr);
    if (update_version_ == 1) {
     std::vector<uint64_t> active_mem_base_addr_vec;
     for (size_t i = 0; i < davinci_model_->GetLogicalMemAllocation().size(); i++) {
@@ -872,6 +876,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       }
     }
   } else {
+    GetStageTimeInfo(kStageUpdateHostArgsBegin);
     up_ = static_cast<ModelArgsManager::UpdatePolicy>(up);
     up_ = ((model_io_hit_count_ == 0U) && (up_ == kUpdateModelIo)) ? kNoNeedUpdate : up_;
     if (SECUREC_UNLIKELY(!has_args_)) {
@@ -903,6 +908,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       }
     }
     
+    GetStageTimeInfo(kStageActiveMembaseMemcpyBegin);
     uint32_t active_mem_base_addr_len_align32b = AlignUp(active_mem_base_addr_len, kAlign32B);
     if (active_mem_base_addr_len_align32b >
       kRtsLitePcieBarCopySize - kAddrRefreshOpParamOffset - sizeof(UpdateModelParamTilingData)) {
@@ -910,6 +916,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
           static_cast<void*>(active_mem_base_addr), active_mem_base_addr_len_align32b, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
     }
     
+    GetStageTimeInfo(kStageKernelLaunchBegin);
     bool l0_prof_enable = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
     uint64_t kernel_launch_prof_begin_time = 0;
     GE_IF_BOOL_EXEC(l0_prof_enable, kernel_launch_prof_begin_time = MsprofSysCycleTime());
@@ -929,7 +936,7 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
   GE_ASSERT_NOTNULL(model_update_data, "Failed to update model args, policy %s does not exists",
                     GetUpdatePolicyStr(up_));
   if (update_version_ != kUpdateVersionKernelLaunch  || model_execute_stage == kModelLoadStage
-      || davinci_model_->GetForbiddenStreamFlag()) {
+    || davinci_model_->GetForbiddenStreamFlag()) {
     for (const auto &cp_data : model_update_data->h2d_copy_datas) {
       if (davinci_model_->GetAsyncMode()) {
         GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(cp_data.device_addr), cp_data.len, cp_data.host_addr, cp_data.len,
@@ -973,38 +980,70 @@ void ModelArgsManager::GetStageTimeInfo(ModelArgsManagerStage stage) {
   dfx_info_.stage_time_info[stage] = ge::GetCurrentTimestamp();
 }
 
-void ModelArgsManager::PrintDfxStatistics() {
+void ModelArgsManager::CalculateDfxTime(std::stringstream &ss, const uint32_t model_execute_stage) {
   if (!dfx_info_.enable_flag) {
     return;
   }
-
+  
   if (up_ == kNoNeedUpdate) {
     dfx_info_.stage_time_info[kStageHostArgsH2dBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
     dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+    dfx_info_.stage_time_info[kStageActiveMembaseMemcpyBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+    dfx_info_.stage_time_info[kStageKernelLaunchBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
   }
-
+  
+  if (update_version_ == kUpdateVersionH2d || model_execute_stage == kModelLoadStage) {
+    dfx_info_.stage_time_info[kStageActiveMembaseMemcpyBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+    dfx_info_.stage_time_info[kStageKernelLaunchBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+  }
+  
+  if (update_version_ == kUpdateVersionKernelLaunch) {
+    dfx_info_.stage_time_info[kStageHostArgsH2dBegin] = dfx_info_.stage_time_info[kStageKernelLaunchBegin];
+    dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] = dfx_info_.stage_time_info[kStageKernelLaunchBegin];
+  }
+  
   const uint64_t stage1_t =
-      dfx_info_.stage_time_info[kStageCalcUpdatePolicyBegin] - dfx_info_.stage_time_info[kStagePrepareBegin];
+    dfx_info_.stage_time_info[kStageCalcUpdatePolicyBegin] - dfx_info_.stage_time_info[kStagePrepareBegin];
   const uint64_t stage2_t =
-      dfx_info_.stage_time_info[kStageUpdateHostArgsBegin] - dfx_info_.stage_time_info[kStageCalcUpdatePolicyBegin];
+    dfx_info_.stage_time_info[kStageUpdateHostArgsBegin] - dfx_info_.stage_time_info[kStageCalcUpdatePolicyBegin];
+  
   const uint64_t stage3_t =
-      dfx_info_.stage_time_info[kStageHostArgsH2dBegin] - dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
+    dfx_info_.stage_time_info[kStageActiveMembaseMemcpyBegin] - dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
   const uint64_t stage4_t =
-      dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] - dfx_info_.stage_time_info[kStageHostArgsH2dBegin];
+    dfx_info_.stage_time_info[kStageKernelLaunchBegin] - dfx_info_.stage_time_info[kStageActiveMembaseMemcpyBegin];
+  
   const uint64_t stage5_t =
-      dfx_info_.stage_time_info[kStageStatisticsEnd] - dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin];
-
+    dfx_info_.stage_time_info[kStageHostArgsH2dBegin] - dfx_info_.stage_time_info[kStageKernelLaunchBegin];
+  const uint64_t stage6_t =
+    dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] - dfx_info_.stage_time_info[kStageHostArgsH2dBegin];
+  const uint64_t stage7_t =
+    dfx_info_.stage_time_info[kStageStatisticsEnd] - dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin];
+  
   const uint64_t avg_a_addr_update_time =
-      (dfx_info_.update_addr_num == 0UL) ? 0UL : ((stage3_t * 1000UL) / dfx_info_.update_addr_num);
-
+    (dfx_info_.update_addr_num == 0UL) ? 0UL : (((stage5_t + stage4_t + stage3_t) * 1000UL) / dfx_info_.update_addr_num);
+  
+  ss << "update_version:" << update_version_ << ", updatepolicy:" << static_cast<int32_t>(up_)
+    << ", active_mem_base_addr_len:" << dfx_info_.active_mem_base_addr_len
+    << ", actual_update_addr_num:" << dfx_info_.update_addr_num
+    << ", stage_2_1-7_time[" << stage1_t << "," << stage2_t << "," << stage3_t << ","
+    << stage4_t << "," << stage5_t << "," << stage6_t << "," << stage7_t
+    << "]us, avg_a_addr_update_time[" << avg_a_addr_update_time << "]ns";
+}
+  
+void ModelArgsManager::PrintDfxStatistics(const uint32_t model_execute_stage) {
+  if (!dfx_info_.enable_flag) {
+    return;
+  }
+  
+  std::stringstream ss;
+  CalculateDfxTime(ss, model_execute_stage);
+  
   GEEVENT(
-      "[ArgsUpdate] graph_name:%s, graph_id:%u, model_id:%u, fm_refreshable:%d, known:%d, update_policy:%s, "
-      "fm_hit_cnt:%lu, mdl_io_hit_cnt:%lu, actual_update_addr_num:%lu, stage_2_1-5_time[%lu,%lu,%lu,%lu,%lu]us, "
-      "avg_a_addr_update_time[%lu]ns",
-      dfx_info_.graph_name.c_str(), dfx_info_.graph_id, dfx_info_.model_id,
-      static_cast<int32_t>(dfx_info_.fm_refreshable), static_cast<int32_t>(dfx_info_.known), GetUpdatePolicyStr(up_),
-      fm_hit_count_, model_io_hit_count_, dfx_info_.update_addr_num, stage1_t, stage2_t, stage3_t, stage4_t, stage5_t,
-      avg_a_addr_update_time);
+    "[ArgsUpdate] graph_name:%s, graph_id:%u, model_id:%u, fm_refreshable:%d, known:%d, update_policy:%s, "
+    "fm_hit_cnt:%lu, mdl_io_hit_cnt:%lu, %s",
+    dfx_info_.graph_name.c_str(), dfx_info_.graph_id, dfx_info_.model_id,
+    static_cast<int32_t>(dfx_info_.fm_refreshable), static_cast<int32_t>(dfx_info_.known), GetUpdatePolicyStr(up_),
+    fm_hit_count_, model_io_hit_count_, ss.str().c_str());
 }
 
 Status ModelArgsManager::AllocModelArgs(const ModelArgsLayoutPlannedResult &layout,

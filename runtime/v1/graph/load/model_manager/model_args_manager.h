@@ -153,10 +153,12 @@ class ModelArgsManager {
     kStagePrepareBegin = 0,
     kStageCalcUpdatePolicyBegin = 1,
     kStageUpdateHostArgsBegin = 2,
-    kStageHostArgsH2dBegin = 3,
-    kStageUpdateDsaSqeBegin = 4,
-    kStageStatisticsEnd = 5,
-    kStageMax = 6,
+    kStageActiveMembaseMemcpyBegin = 3,
+    kStageKernelLaunchBegin = 4,
+    kStageHostArgsH2dBegin = 5,
+    kStageUpdateDsaSqeBegin = 6,
+    kStageStatisticsEnd = 7,
+    kStageMax = 8,
   };
 
   struct ModelArgsDfxInfo {
@@ -168,6 +170,7 @@ class ModelArgsManager {
     uint64_t update_addr_num = 0UL;
     bool fm_refreshable = false;
     bool known = false;
+    uint64_t active_mem_base_addr_len;
     uint64_t stage_time_info[kStageMax]{};
   };
 
@@ -205,20 +208,30 @@ class ModelArgsManager {
     return id_to_plicy_;
   }
 
-  uint64_t* GetActivateMemBaseAddrs(uint64_t active_mem_base_addr_len) {
-    if (launched_args_unique_ptr_ == nullptr) {
-      // active mem base 4个8字节对齐
-      uint32_t active_mem_base_addr_len_align32b =  active_mem_base_addr_len > 0 ?
-        ((active_mem_base_addr_len / sizeof(uint32_t)) + 1) * sizeof(uint32_t) : active_mem_base_addr_len;
-      launched_args_unique_ptr_ = ge::MakeUnique<uint8_t[]>(active_mem_base_addr_len_align32b * sizeof(uint64_t) + sizeof(KernelLaunchOpArgs));
-      kernel_launch_args_ptr_ = reinterpret_cast<KernelLaunchOpArgs*>(static_cast<void*>(launched_args_unique_ptr_.get()));
-      *(reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
-        + sizeof(KernelLaunchOpArgs) / sizeof(uint64_t) + active_mem_base_addr_len - 1) = 0xFFFFFFFFFFFFFFFFUL;
-    }
-
-    return reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
-      + sizeof(KernelLaunchOpArgs) / sizeof(uint64_t);
+  // KernelLaunchOpArgs | activemembase | host input size
+Status AllocKernelLaunchArgsHostMem(uint64_t active_mem_base_addr_len) {
+  uint32_t active_mem_base_addr_len_align32b =
+    (active_mem_base_addr_len + sizeof(uint32_t) - 1U) / sizeof(uint32_t) * sizeof(uint32_t);
+  
+  launched_args_unique_ptr_ = ge::MakeUnique<uint8_t[]>(sizeof(KernelLaunchOpArgs) +
+    active_mem_base_addr_len_align32b * sizeof(uint64_t));
+  GE_ASSERT_NOTNULL(launched_args_unique_ptr_);
+  
+  kernel_launch_args_ptr_ =
+    reinterpret_cast<KernelLaunchOpArgs*>(static_cast<void*>(launched_args_unique_ptr_.get()));
+  *(reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
+    + sizeof(KernelLaunchOpArgs)/sizeof(uint64_t) + active_mem_base_addr_len - 1U) = 0xFFFFFFFFFFFFFFFFUL;
+  return SUCCESS;
+}
+  
+uint64_t *GetActivateMemBaseAddrs() {
+  if (launched_args_unique_ptr_ == nullptr) {
+    return nullptr;
   }
+  
+  return  reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
+    + sizeof(KernelLaunchOpArgs)/sizeof(uint64_t);
+}
 
   void SetStubFunc(void* stub_func) {
     stub_func_ = stub_func;
@@ -238,7 +251,8 @@ class ModelArgsManager {
   }
   void InitDfxStage1Begin();
   void InitDfxStatsticsEnd();
-  void PrintDfxStatistics();
+  void CalculateDfxTime(std::stringstream &ss, const uint32_t model_execute_stage = 1);
+  void PrintDfxStatistics(const uint32_t model_execute_stage = 1);
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &overlap_range);
  private:
