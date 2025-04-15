@@ -580,20 +580,21 @@ graphStatus GetListIntFromInput(const NodePtr &node, std::vector<int64_t> &value
   return GRAPH_SUCCESS;
 }
 
-graphStatus GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &attr_name = "") {
+graphStatus GetListIntFromAttr(const NodePtr &node, std::vector<int64_t> &value_vec,
+                               const std::string &attr_name = "") {
   int64_t attr_val = 0;
   if (AttrUtils::GetInt(node->GetOpDesc(), attr_name, attr_val)) {
     value_vec.emplace_back(attr_val);
     return GRAPH_SUCCESS;
   }
-  if(AttrUtils::GetListInt(node->GetOpDesc(), attr_name, value_vec)) {
+  if (AttrUtils::GetListInt(node->GetOpDesc(), attr_name, value_vec)) {
     return GRAPH_SUCCESS;
   }
   return GRAPH_FAILED;
 }
 
-graphStatus GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &input= "",
-                            const std::string &attr= "") {
+graphStatus GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &value_vec, const std::string &input = "",
+                                    const std::string &attr = "") {
   if (GetListIntFromAttr(node, value_vec, attr) == GRAPH_SUCCESS) {
     return GRAPH_SUCCESS;
   }
@@ -817,28 +818,32 @@ graphStatus LoweringManager::LoweringGraph(const ComputeGraphPtr &graph, const L
     GE_ASSERT_NOTNULL(node);
     GE_ASSERT_NOTNULL(node->GetOpDesc());
     if (!IsNodeShouldLowering(node) || Lowering(node) != GRAPH_SUCCESS) {
-      GELOGI("Fallback lowering for node %s", node->GetName().c_str());
+      GELOGI("Fallback lowering for node %s, type %s", node->GetName().c_str(), node->GetType().c_str());
       (void)FallbackLowering(node);
       continue;
     }
     std::vector<loop::KernelBox> kernel_boxes = GetNodeKernelBoxes(node);
     // Fallback just like realize all output kernel box persistent if any kernel box is invalid
     if (IsAnyKernelBoxIsExtern(kernel_boxes)) {
-      GELOGI("Fallback lowering for node %s as has external kernel box", node->GetName().c_str());
+      GELOGI("Fallback lowering for node %s, type %s as has external kernel box", node->GetName().c_str(),
+             node->GetType().c_str());
       FallbackLowering(node);  // Run origin ascend ir kernel
       continue;
     }
 
     if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
-      GELOGI("Try re-lowering for node %s after realize inputs as kernel box is oversize", node->GetName().c_str());
+      GELOGI("Try re-lowering for node %s, type %s after realize inputs as kernel box is oversize",
+             node->GetName().c_str(), node->GetType().c_str());
       if (RealizeInputsAndLowering(node) != GRAPH_SUCCESS) {
-        GELOGI("Fallback lowering for node %s as lowered failed after realize inputs", node->GetName().c_str());
+        GELOGI("Fallback lowering for node %s, type %s as lowered failed after realize inputs", node->GetName().c_str(),
+               node->GetType().c_str());
         (void)FallbackLowering(node);
         continue;
       }
       kernel_boxes = GetNodeKernelBoxes(node);
       if (IsAnyKernelBoxOversize(kernel_boxes, config)) {
-        GELOGI("Fallback lowering for node %s as kernel box oversize after realize inputs", node->GetName().c_str());
+        GELOGI("Fallback lowering for node %s, type %s as kernel box oversize after realize inputs",
+               node->GetName().c_str(), node->GetType().c_str());
         (void)FallbackLowering(node);
         continue;
       }
@@ -953,42 +958,71 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
   return GRAPH_SUCCESS;
 }
 
+graphStatus CheckReduceAxesAllOne(const std:: vector<Expression> &src_dims, std::vector<int64_t> &reduce_axes, bool &all_one) {
+  for (int64_t &reduce_axe : reduce_axes) {
+    int64_t axis = reduce_axe;
+    if (axis < 0) {
+      GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
+                     src_dims.size());
+      axis += static_cast<int64_t>(src_dims.size());
+      GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
+               "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
+    }
+    if (src_dims[axis] != Symbol(1)) {
+      all_one = false;
+    }
+    reduce_axe = axis;
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<int64_t> reduce_axes;
   GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
-  GE_WARN_ASSERT(reduce_axes.size() == 1U, "Only support reduce sum with one axis now");
-
   const auto reduce_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(reduce_anchor);
-
   std::vector<Expression> src_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(reduce_anchor, src_dims),
                                "Skip lowering %s as input %s has no sym shape", node->GetName().c_str(),
                                loop::BufferName(reduce_anchor).c_str());
-  int64_t axis = reduce_axes[0];
-  if (axis < 0) {
-    GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
-                   src_dims.size());
-    axis += static_cast<int64_t>(src_dims.size());
-  }
-  GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
-                 "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
   const auto out_anchor = node->GetOutDataAnchor(0);
   std::vector<Expression> dst_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, dst_dims), "Skip lowering %s as output %s no sym shape",
                                node->GetName().c_str(), loop::BufferName(out_anchor).c_str());
+  bool all_one = true;
+  for (auto dst_dim : dst_dims) {
+    if (dst_dim != Symbol(1)) {
+      all_one = false;
+      break;
+    }
+  }
+  GE_WARN_ASSERT(!all_one, "Reduce is not supported on all axes now");
   const bool keep_dim = src_dims.size() == dst_dims.size();
-  if (src_dims[axis] == Symbol(1)) {
+
+  // reduce的所有轴都为1，可由squeeze进行减轴
+  all_one = true;
+  GE_WARN_ASSERT(CheckReduceAxesAllOne(src_dims, reduce_axes, all_one) == GRAPH_SUCCESS);
+  if (all_one) {
     if (keep_dim) {
-      GELOGI("Optimize reduce %s to store as keep dim and src dim size is 1", node->GetName().c_str());
+      GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
       loop::Store(out_anchor, loop::Load(reduce_anchor));
     } else {
-      GELOGI("Optimize reduce %s to squeeze as not keep dim and src dim size is 1", node->GetName().c_str());
-      loop::Store(out_anchor, loop::Squeeze(loop::Load(reduce_anchor), axis));
+      GELOGI("Optimize reduce %s to squeeze as not keep dim", node->GetName().c_str());
+      sort(reduce_axes.begin(), reduce_axes.end());
+      auto x = loop::Load(reduce_anchor);
+      for (size_t i = 0; i < reduce_axes.size(); ++i) {
+        x = loop::Squeeze(x, reduce_axes[i] - static_cast<int64_t>(i));
+      }
+      loop::Store(out_anchor, x);
     }
     return GRAPH_SUCCESS;
   }
-  (void)loop::StoreReduction(reduce_type, out_anchor, loop::Load(reduce_anchor), src_dims, {static_cast<size_t>(axis)});
+
+  vector<size_t> reduce_axes_u;
+  for (auto reduce_dim : reduce_axes) {
+    reduce_axes_u.emplace_back(static_cast<size_t>(reduce_dim));
+  }
+  (void)loop::StoreReduction(reduce_type, out_anchor, loop::Load(reduce_anchor), src_dims, reduce_axes_u);
   return GRAPH_SUCCESS;
 }
 
@@ -1024,8 +1058,7 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_ASSERT(!begin_list.empty());
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS);
   GE_ASSERT(!stride_list.empty());
-  vector<std::string> mask_attrs = {"begin_mask", "end_mask", "ellipsis_mask",
-    "new_axis_mask", "shrink_axis_mask"};
+  vector<std::string> mask_attrs = {"begin_mask", "end_mask", "ellipsis_mask", "new_axis_mask", "shrink_axis_mask"};
   int32_t mask = -1;
   for (const auto &mask_attr : mask_attrs) {
     AttrUtils::GetInt(node->GetOpDesc(), mask_attr, mask);
@@ -1117,6 +1150,8 @@ REGISTER_REDUCTION_LOWER(ReduceMax, loop::ReduceType::MAX);
 REGISTER_REDUCTION_LOWER(ReduceMaxD, loop::ReduceType::MAX);
 REGISTER_REDUCTION_LOWER(ReduceMin, loop::ReduceType::MIN);
 REGISTER_REDUCTION_LOWER(ReduceMinD, loop::ReduceType::MIN);
+REGISTER_REDUCTION_LOWER(ReduceProd, loop::ReduceType::PROD);
+REGISTER_REDUCTION_LOWER(ReduceProdD, loop::ReduceType::PROD);
 
 REGISTER_LOWERING_WITH_EXISTED(Concat, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatD, LowerConcat);
@@ -1202,7 +1237,8 @@ REGISTER_LOWERING(Fill) {
   indices.emplace_back(dims);
   loop::Index broadcast;
   GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
-  (void)loop::Store(node->GetOutDataAnchor(0), loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), src_dims, broadcast));
+  (void)loop::Store(node->GetOutDataAnchor(0),
+                    loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), src_dims, broadcast));
   return GRAPH_SUCCESS;
 }
 
@@ -1510,8 +1546,8 @@ REGISTER_LOWERING(Unsqueeze) {
   int32_t data_type = 0;
   std::vector<int64_t> vec_axes;
   GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axes", vec_axes));
-  for (size_t i = 0; i < vec_axes.size(); i++) {
-    x = loop::Unsqueeze(x, vec_axes[i]);
+  for (const auto vec_axe : vec_axes) {
+    x = loop::Unsqueeze(x, vec_axe);
   }
   loop::Store(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
@@ -1531,10 +1567,10 @@ REGISTER_LOWERING(DivNoNan) {
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto scalar_zero = loop::Broadcast(scalar_var,status);
-  auto is_zero = loop::Eq(x2,scalar_zero);
-  auto div_result = loop::Div(x1,x2);
-  auto result = loop::Where(is_zero,scalar_zero,div_result);
+  auto scalar_zero = loop::Broadcast(scalar_var, status);
+  auto is_zero = loop::Eq(x2, scalar_zero);
+  auto div_result = loop::Div(x1, x2);
+  auto result = loop::Where(is_zero, scalar_zero, div_result);
   loop::Store(node->GetOutDataAnchor(0), result);
   return GRAPH_SUCCESS;
 }
@@ -1553,20 +1589,20 @@ REGISTER_LOWERING(LeakyRelu) {
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
 
   std::ostringstream oss;
-  oss.precision(7);  // 设置小数点后位数
+  oss.precision(7);                     // 设置小数点后位数
   oss << std::fixed << negative_slope;  // 固定小数格式
-  std::string slope_str =  oss.str();
+  std::string slope_str = oss.str();
 
   loop::LoopVar scalar_slopevar = loop::Scalar(slope_str, dtype);
   loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto scalar_broslope = loop::Broadcast(scalar_slopevar,status);
-  auto scalar_brozero = loop::Broadcast(scalar_zerovar,status);
+  auto scalar_broslope = loop::Broadcast(scalar_slopevar, status);
+  auto scalar_brozero = loop::Broadcast(scalar_zerovar, status);
 
-  auto is_gtzero = loop::Gt(x,scalar_zerovar);
-  auto mul_result = loop::Mul(x,scalar_broslope);
-  auto result = loop::Where(is_gtzero,scalar_brozero,mul_result);
+  auto is_gtzero = loop::Gt(x, scalar_zerovar);
+  auto mul_result = loop::Mul(x, scalar_broslope);
+  auto result = loop::Where(is_gtzero, scalar_brozero, mul_result);
   loop::Store(node->GetOutDataAnchor(0), result);
   return GRAPH_SUCCESS;
 }
@@ -1595,7 +1631,7 @@ REGISTER_LOWERING(LeakyReluGrad) {
   loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
   std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
   status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto scalar_broslope = loop::Broadcast(scalar_slopevar,status);
+  auto scalar_broslope = loop::Broadcast(scalar_slopevar, status);
 
   auto mask_pos = loop::Gt(features, scalar_zerovar);
   auto mask_neg = loop::Le(features, scalar_zerovar);
@@ -1690,6 +1726,73 @@ REGISTER_LOWERING(Pack) {
     inputs.emplace_back(in_anchor);
   }
   loop::StorePack(node->GetOutDataAnchor(0), inputs, axis);
+  return GRAPH_SUCCESS;
+}
+
+bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expression> &short_dims, vector<int64_t> &dims) {
+  vector<bool> checkExist(long_dims.size(), false);
+  size_t dimsIdx = 0U;
+  for (const auto &short_dim : short_dims) {
+    bool isFind = false;
+    string longDims;
+    for (size_t i = dimsIdx; i < long_dims.size(); i++) {
+      longDims += " " + long_dims[i].ToString();
+      if (long_dims[i] == short_dim) {
+        isFind = true;
+        checkExist[i] = true;
+        dimsIdx = i;
+        break;
+      }
+    }
+    GE_WARN_ASSERT(isFind, "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s", short_dim.ToString().c_str(),
+                   longDims.c_str());
+  }
+
+  for (size_t i = 0U; i < checkExist.size(); i++) {
+    if (!checkExist[i] && long_dims[i] != Symbol(1)) {
+      GELOGW("Axes that do not exist must be 1, Long axes: %zu, not equal than 1", i);
+      return false;
+    }
+    if (!checkExist[i]) {
+      dims.push_back(static_cast<int64_t>(i));
+    }
+  }
+  return !dims.empty();
+}
+
+REGISTER_LOWERING(Reshape) {
+  // Reshape只做attr为默认参数，且不进行轴转换，能进行unsqueeze/squeeze的情况。[3,4]->[1,3,4]/[2,1,3]->[2,3]
+  const auto &op_desc = node->GetOpDesc();
+  int64_t axis = 0;
+  int64_t num_axes = -1L;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "axis", axis), "Failed to get attr axis");
+  GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "num_axes", num_axes), "Failed to get attr num_axes");
+  GE_WARN_ASSERT(axis == 0 && num_axes == -1L, "Attr axis must be 0 and num_axes must be -1");
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::vector<Expression> output_dims;
+  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  vector<int64_t> dims_new;
+  GE_WARN_ASSERT(dims.size() != output_dims.size(), "Input dims size equal than output dims");
+  if (dims.size() > output_dims.size()) {
+    GE_WARN_ASSERT(CheckAndGetDims(dims, output_dims, dims_new), "Reshape CheckAndGetDims failed");
+    for (size_t i = 0; i < dims_new.size(); i++) {
+      // -i为后续减轴，index维度有变化需要更新
+      x = loop::Squeeze(x, dims_new[i] - static_cast<int64_t>(i));
+    }
+  } else {
+    GE_WARN_ASSERT(CheckAndGetDims(output_dims, dims, dims_new), "Reshape CheckAndGetDims failed");
+    for (const auto &new_dim : dims_new) {
+      x = loop::Unsqueeze(x, new_dim);
+    }
+  }
+  loop::Store(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

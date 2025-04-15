@@ -664,13 +664,33 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedDtype) {
   }
 }
 
-TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumSupportedMultiAxis) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     auto axis = CreateConst(*es_graph_, ge::DT_INT32, {2}, std::vector<int32_t>{1, 2});
     auto reduce = es::ReduceSum(data0, axis, false);
-    reduce.SetSymbolShape({"s0", "s2"});
+    reduce.SetSymbolShape({"s0"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedAllAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "s1", "s2", "s3"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{1, 2, 3});
+    auto reduce = es::ReduceSum(data0, axis, true);
+    reduce.SetSymbolShape({"1", "1", "1", "1"});
     es_graph_->SetOutput(reduce, 0);
   }();
 
@@ -1641,6 +1661,135 @@ TEST_F(LoopNodeLoweringUT, LoweringPackNonLastDim) {
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Load(\"data0:0\")\n"
             "tmp2 = ops.StoreConcat(\"Pack_0:0\", [tmp0, tmp1], concat_dim=1)\n");
+}
+
+
+TEST_F(LoopNodeLoweringUT, ReshapeLowering1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"5"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "1", "s1", "s2", "1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(reshape->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Unsqueeze(tmp0, 1)\n"
+            "tmp2 = ops.Unsqueeze(tmp1, 4)\n"
+            "tmp3 = ops.Store(\"Reshape_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ReshapeLowering2) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "1", "s1", "1"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(reshape->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Squeeze(tmp0, 1)\n"
+            "tmp2 = ops.Squeeze(tmp1, 2)\n"
+            "tmp3 = ops.Store(\"Reshape_0:0\", tmp2)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1", "s3"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure2) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"4"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure3) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure4) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(x, shape, 0, 1);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reshape = cg->FindNode("Reshape_0");
+  ASSERT_NE(reshape, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
 }
 
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \

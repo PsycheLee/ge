@@ -2824,6 +2824,152 @@ tmp6 = ascir.Output(Output_0, [tmp5])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"5"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "1", "s1", "s2", "1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:1, 2:s1, 3:s2, 4:1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2, 3, 4], repeats = [s0, 1, s1, s2, 1], strides = [(s1 * s2), 0, s2, 1, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2, 3, 4], repeats = [s0, 1, s1, s2, 1], strides = [(s1 * s2), 0, s2, 1, 0]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2, 3, 4], repeats = [s0, 1, s1, s2, 1], strides = [(s1 * s2), 0, s2, 1, 0]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshape2) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "1", "s1", "1", "1"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshapeFailure1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"3"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1", "s3"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshapeFailure2) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"4"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshapeFailure3) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleReshapeFailure4) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto shape = es_graph_->CreateInput(1, "shape", nullptr);
+    shape.SetSymbolShape({"2"});
+    auto reshape = es::Reshape(x, shape, 0, 1);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Reshape_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \

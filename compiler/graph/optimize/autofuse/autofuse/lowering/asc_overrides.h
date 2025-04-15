@@ -1002,6 +1002,15 @@ class AscOverrides final : public OpOverrides {
     if (reduce_type == ReduceType::MIN) {
       return MakeAscVar<ascir_op::Min>(src);
     }
+    if (reduce_type == ReduceType::PROD) {
+      return MakeAscVar<ascir_op::Prod>(src);
+    }
+    if (reduce_type == ReduceType::ANY) {
+      return MakeAscVar<ascir_op::Any>(src);
+    }
+    if (reduce_type == ReduceType::ALL) {
+      return MakeAscVar<ascir_op::All>(src);
+    }
     GE_WARN_ASSERT(false, "Unsupported reduce type %d", reduce_type);
   }
 

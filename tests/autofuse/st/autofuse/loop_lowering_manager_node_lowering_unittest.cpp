@@ -664,13 +664,33 @@ TEST_F(LoopNodeLoweringUT, LoweringConcatNegAxisOverRank) {
   ASSERT_TRUE(kernel.IsExternKernel());
 }
 
-TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedMultiAxis) {
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumSupportedMultiAxis) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
     data0.SetSymbolShape({"s0", "s1", "s2"});
     auto axis = CreateConst(*es_graph_, ge::DT_INT32, {2}, std::vector<int32_t>{1, 2});
     auto reduce = es::ReduceSum(data0, axis, false);
-    reduce.SetSymbolShape({"s0", "s2"});
+    reduce.SetSymbolShape({"s0"});
+    es_graph_->SetOutput(reduce, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto reduce = cg->FindNode("ReduceSum_1");
+  ASSERT_NE(reduce, nullptr);
+
+  for (auto &node : cg->GetAllNodes()) {
+      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
+  }
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedAllAxis) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"1", "s1", "s2", "s3"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{1, 2, 3});
+    auto reduce = es::ReduceSum(data0, axis, true);
+    reduce.SetSymbolShape({"1", "1", "1", "1"});
     es_graph_->SetOutput(reduce, 0);
   }();
 

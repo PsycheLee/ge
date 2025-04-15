@@ -165,7 +165,17 @@ using PrintKernel = std::function<std::string(const std::vector<std::string> &)>
  */
 using LowerFunc = std::function<graphStatus(const ge::NodePtr &node)>;
 
-enum class ReduceType : int32_t { SUM, MEAN, MAX, MIN, PROD, END };
+enum class ReduceType : int32_t {
+  SUM,
+  MEAN,
+  MAX,
+  MIN,
+  PROD,
+  ANY,
+  ALL,
+  END
+};
+
 inline std::string ReduceTypeToString(ReduceType type) {
   switch (type) {
     case ReduceType::SUM:
@@ -178,6 +188,10 @@ inline std::string ReduceTypeToString(ReduceType type) {
       return "Min";
     case ReduceType::PROD:
       return "Prod";
+    case ReduceType::ANY:
+      return "Any";
+    case ReduceType::ALL:
+      return "All";
     default:
       return "Invalid";
   }
