@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include <gtest/gtest.h>
-#include <gmock/gmock.h>
 #include "graph/utils/graph_utils_ex.h"
 #include "graph/compute_graph.h"
 #include "graph/graph.h"
@@ -16,16 +15,14 @@
 #include "graph/operator_factory.h"
 #include "graph/utils/op_desc_utils.h"
 #include "ascir_ops.h"
-#include "graph/utils/node_utils.h"
 #include "utils/autofuse_utils.h"
-#include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 #include "post_process/scheduler_adapter/asc_backend_scheduler_adapter.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
-#include "post_process/pass/asc_graph_pass.h"
 #include "post_process/asc_backend_post_processor.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
 #include "ascgen_log.h"
+#include "attribute_group/attr_group_shape_env.h"
 
 namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
@@ -5294,5 +5291,47 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
     }
   }
   ASSERT_EQ(broadcast_cnt, 6);
+}
+
+TEST_F(AscBackendPostProcessorTest, Serialize_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {
+      {"const1", DT_FLOAT16}, {"const2", DT_FLOAT16}, {"shape1", DT_FLOAT16}, {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAddAscGraphWithEmptyRepeatsAfterLoad(add_graph1));
+
+  auto attr3 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr3, nullptr);
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  // 校验属性设置成功，方法运行无报错
+  auto *serialize_function = op_desc1->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
+  auto *hash_function = op_desc1->GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  ASSERT_NE(serialize_function, nullptr);
+  ASSERT_NE(hash_function, nullptr);
+
+  auto serialize_str = (*serialize_function)();
+  auto hash_str = (*hash_function)(serialize_str);
+  ASSERT_NE(serialize_str, "");
+  ASSERT_NE(hash_str, "");
 }
 }  // namespace ge
