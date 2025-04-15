@@ -2894,6 +2894,18 @@ static bool IsLastShare(const ApiTensor& tensor) {
   return (tensor.share_next == nullptr);
 }
 
+static bool IsReuseWithDefine(const ApiTensor& tensor) {
+  if (tensor.reuse_from == nullptr) {
+    return true;
+  }
+  if (tensor.reuse_from->write == nullptr) {
+    return false;
+  }
+  ascir::AxisId cur_axis = tensor.write->axis;
+  ascir::AxisId reuse_axis = tensor.reuse_from->write->axis;
+  bool with_define = cur_axis == reuse_axis ? false : true;
+  return with_define;
+}
 
 /*
 * que共用只存在于 多个load的输出连接同一vec运算算子的输入场景
@@ -2922,7 +2934,8 @@ bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const 
   if (IsInShareQue(out)) {
     if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
       if (out.reuse_from != nullptr && out.share_prev == nullptr) {
-        ss << tpipe.GetQue(t.que_id).AllocBuf(false);
+        bool with_define = IsReuseWithDefine(out);
+        ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
       } else if (out.reuse_from == nullptr && out.share_prev == nullptr) {
         ss << tpipe.GetQue(t.que_id).AllocBuf();
       }
@@ -2986,11 +2999,12 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
     }
 
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
+      bool with_define = IsReuseWithDefine(out);
       if (this->AllocShareOutputs(tpipe, out, t, ss)) {
         GELOGI("tensor id %ld alloc with share", out.id);
       } else if (this->unit == ge::ComputeUnit::kUnitMTE2 && t.position == ge::Position::kPositionVecIn) {
         if (out.reuse_from != nullptr) {
-          ss << tpipe.GetQue(t.que_id).AllocBuf(false);
+          ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
         } else {
           ss << tpipe.GetQue(t.que_id).AllocBuf();
         }
@@ -3000,12 +3014,12 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
             ss << tpipe.GetQue(t.que_id).AllocBuf();
           } else if (out.reuse_from->write->unit == ge::ComputeUnit::kUnitVector) {
             if (tpipe.GetTensor(out.reuse_from->id).position == ge::Position::kPositionVecOut) {
-              ss << tpipe.GetQue(t.que_id).AllocBuf(false);
+              ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
             } else {
               ss << "pipe_barrier(PIPE_V);" << std::endl;
             }
           } else if (out.reuse_from->write->unit == ge::ComputeUnit::kUnitMTE2) {
-            ss << tpipe.GetQue(t.que_id).AllocBuf(false);
+            ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
           }
         }
       } else if (this->unit == ge::ComputeUnit::kUnitVector && t.position == ge::Position::kPositionVecCalc) {
@@ -3015,7 +3029,7 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
           ss << tpipe.GetQue(t.que_id).AllocBuf();
         } else if (tpipe.GetTensor(out.reuse_from->id).position == ge::Position::kPositionVecOut) {
           // vec -> store -> free ..> alloc -> vec
-          ss << tpipe.GetQue(t.que_id).AllocBuf(false);
+          ss << tpipe.GetQue(t.que_id).AllocBuf(with_define);
         } else {
           // load ..> vec
           // vec ..> vec
