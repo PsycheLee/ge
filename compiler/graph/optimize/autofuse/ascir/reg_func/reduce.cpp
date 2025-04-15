@@ -73,7 +73,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
         node_inputs[0].attr.vectorized_strides[i] != ge::Symbol(0)) {
       r_in_ub_exp = sym::Mul(r_in_ub_exp, tmp_exp);
     } else {
-      r_in_ub_exp = sym::Mul(r_in_ub_exp, tmp_exp);
+      a_in_ub_exp = sym::Mul(a_in_ub_exp, tmp_exp);
     }
   }
 
