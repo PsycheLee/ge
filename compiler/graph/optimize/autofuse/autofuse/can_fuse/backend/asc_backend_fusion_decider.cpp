@@ -325,6 +325,7 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
   asc_op.DynamicOutputRegister("outputs", node_fuse_info.GetNode2OutputMap().size());
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
+  GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
   if (merged_graph != nullptr) {
     merged_graph->SetName(node_name);
   }

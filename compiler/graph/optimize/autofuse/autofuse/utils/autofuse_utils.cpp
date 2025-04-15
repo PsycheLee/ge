@@ -26,11 +26,32 @@ namespace {
 const std::string kComputeGraph = "compute_graph";
 const std::string kOutputSymbolShape = "output_symbol_shape";
 const std::string kSymbolSourceInfo = "symbol_source_info";
+const int64_t kDynamicType = 2;
 } // namespace
 
 int64_t AutofuseUtils::GenUniqueNumber() {
   static int64_t number = 0;
   return number++;
+}
+
+Status AutofuseUtils::AddOperatorPrototypeAttrs(const OpDescPtr &op_desc) {
+  std::vector<std::string> input_name_list;
+  std::vector<int64_t> input_type_list;
+  std::vector<std::string> output_name_list;
+  std::vector<int64_t> output_type_list;
+
+  // 初始化输入名称和类型列表
+  input_name_list.assign(op_desc->GetAllInputsSize(), "inputs");
+  input_type_list.assign(op_desc->GetAllInputsSize(), kDynamicType);
+  output_name_list.assign(op_desc->GetAllOutputsDescSize(), "outputs");
+  output_type_list.assign(op_desc->GetAllOutputsDescSize(), kDynamicType);
+
+  // 设置属性
+  GE_ASSERT_TRUE(AttrUtils::SetListStr(op_desc, "_input_name_list", input_name_list));
+  GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "_input_para_type_list", input_type_list));
+  GE_ASSERT_TRUE(AttrUtils::SetListStr(op_desc, "_output_name_list", output_name_list));
+  GE_ASSERT_TRUE(AttrUtils::SetListInt(op_desc, "_output_para_type_list", output_type_list));
+  return SUCCESS;
 }
 
 NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node) {
@@ -40,6 +61,7 @@ NodePtr AutofuseUtils::ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr
   asc_op.DynamicOutputRegister("outputs", node->GetAllOutDataAnchorsSize());
   auto asc_graph_op_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_graph_op_desc);
+  GE_ASSERT_SUCCESS(AddOperatorPrototypeAttrs(asc_graph_op_desc));
   auto new_node = compute_graph->AddNode(asc_graph_op_desc);
   GE_ASSERT_NOTNULL(new_node);
   GE_ASSERT_SUCCESS(new_node->SetOwnerComputeGraph(compute_graph));

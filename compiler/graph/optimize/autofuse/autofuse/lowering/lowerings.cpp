@@ -16,6 +16,7 @@
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "utils/autofuse_attrs.h"
+#include "utils/autofuse_utils.h"
 #include "utils/auto_fuse_config.h"
 #include "asc_overrides.h"
 #include "loop_common.h"
@@ -318,6 +319,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   GELOGI("Create fused asc backend op %s for kernel box %s", asc_op_name.c_str(), kernel_box.Name().c_str());
   auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
   GE_ASSERT_NOTNULL(asc_desc);
+  GE_ASSERT_SUCCESS(AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc));
   if (!kernel_box.StreamLabel().empty()) {
     GELOGI("Set stream label %s and priority %s for kernel box %s", kernel_box.StreamLabel().c_str(),
            kernel_box.StreamPriority().c_str(), kernel_box.Name().c_str());

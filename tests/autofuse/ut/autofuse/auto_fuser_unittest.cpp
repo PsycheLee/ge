@@ -15,6 +15,8 @@
 #include "graph/utils/node_adapter.h"
 #include "utils/auto_fuse_config.h"
 #include "autofuser.h"
+#include "operator_factory.h"
+#include "utils/autofuse_utils.h"
 
 namespace ge {
 class AutofuserTest : public testing::Test {
@@ -62,6 +64,58 @@ class AutofuserTest : public testing::Test {
     return GraphUtilsEx::GetComputeGraph(*graph);
   }
 };
+
+TEST_F(AutofuserTest, CreateOperatorOk) {
+  auto cg = CreateGraphEleAndEle();
+
+  // 校验AscBackend算子原型创建正常
+  auto node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
+  auto asc_op = OperatorFactory::CreateOperator(node_name.c_str(), "AscBackend");
+  asc_op.BreakConnect();
+  asc_op.DynamicInputRegister("inputs", 2);
+  asc_op.DynamicOutputRegister("outputs", 3);
+  auto asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
+  ASSERT_NE(asc_desc, nullptr);
+
+  AutofuseUtils::AddOperatorPrototypeAttrs(asc_desc);
+  std::vector<std::string> input_name_list;
+  std::vector<int64_t> input_type_list;
+  std::vector<std::string> output_name_list;
+  std::vector<int64_t> output_type_list;
+
+  AttrUtils::GetListStr(asc_desc, "_input_name_list", input_name_list);
+  AttrUtils::GetListInt(asc_desc, "_input_para_type_list", input_type_list);
+  AttrUtils::GetListStr(asc_desc, "_output_name_list", output_name_list);
+  AttrUtils::GetListInt(asc_desc, "_output_para_type_list", output_type_list);
+
+  // 校验给算子原型添加属性正常
+  ASSERT_EQ(input_name_list.size(), 2);
+  ASSERT_EQ(input_type_list.size(), 2);
+  ASSERT_EQ(output_name_list.size(), 3);
+  ASSERT_EQ(output_name_list.size(), 3);
+
+  // 校验AscGraph算子原型创建正常
+  node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
+  asc_op = OperatorFactory::CreateOperator(node_name.c_str(), "AscGraph");
+  asc_op.BreakConnect();
+  asc_op.DynamicInputRegister("inputs", 2);
+  asc_op.DynamicOutputRegister("outputs", 1);
+  asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
+  ASSERT_NE(asc_desc, nullptr);
+  auto new_node = cg->AddNode(asc_desc);
+  ASSERT_NE(new_node, nullptr);
+
+  // 校验FusedAscBackend算子原型创建正常
+  node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
+  asc_op = OperatorFactory::CreateOperator(node_name.c_str(), "FusedAscBackend");
+  asc_op.BreakConnect();
+  asc_op.DynamicInputRegister("inputs", 2);
+  asc_op.DynamicOutputRegister("outputs", 1);
+  asc_desc = OpDescUtils::GetOpDescFromOperator(asc_op);
+  ASSERT_NE(asc_desc, nullptr);
+  new_node = cg->AddNode(asc_desc);
+  ASSERT_NE(new_node, nullptr);
+}
 
 TEST_F(AutofuserTest, EleAndEleAutofuse) {
   auto cg = CreateGraphEleAndEle();

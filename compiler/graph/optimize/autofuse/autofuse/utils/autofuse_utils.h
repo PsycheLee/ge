@@ -74,6 +74,8 @@ class AutofuseUtils {
 
   static Status SerilizeAscBackend(Node *node_ptr, std::string &output);
 
+  static Status AddOperatorPrototypeAttrs(const OpDescPtr &op_desc);
+
  private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);
 
