@@ -2109,7 +2109,8 @@ void SetDmaParams(const TPipe &tpipe, const std::vector<ascir::SizeExpr>& merge_
     // 双切分场景切分在尾轴时，尾块在ub内存在跳写，尾轴上一根轴的stride为尾轴整块向32B对齐的值，因此计算ub内的stride时
     // merge_ub_stride需要调用Size接口，merge_repeats需要调用ActualSize接口
     std::string src_gm_stride = tpipe.tiler.ActualSize(merge_gm_strides[total_len - kDmaMaxLen] - merge_repeats[total_len - 1]);
-    std::string src_ub_stride = "0";
+    std::string src_ub_stride = tpipe.tiler.Size(merge_ub_strides[total_len - kDmaMaxLen]) + " - " + 
+                                tpipe.tiler.ActualSize(merge_repeats[total_len - 1]);
     std::string src_stride = copy_in ? src_gm_stride : src_ub_stride;
     
     std::string dst_ub_stride = tpipe.tiler.Size(merge_ub_strides[total_len - kDmaMaxLen]) + " - " + 
