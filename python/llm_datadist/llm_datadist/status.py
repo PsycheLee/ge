@@ -113,7 +113,7 @@ class Status():
 
 
 def code_2_status(status) -> LLMStatusCode:
-    return _code_2_status[status] if status in _code_2_status else LLMStatusCode.LLM_UNKNOWN_ERROR
+    return _code_2_status[status] if status in _code_2_status else LLMStatusCode.LLM_FAILED
 
 
 def handle_llm_status(status, func_name, other_info):
