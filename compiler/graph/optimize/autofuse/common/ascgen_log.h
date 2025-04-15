@@ -55,6 +55,18 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
     }                                   \
   } while (false)
 
+#define PY_ASSERT_EQ(x, y)                                                                     \
+  do {                                                                                         \
+    const auto &xv = (x);                                                                      \
+    const auto &yv = (y);                                                                      \
+    if (xv != yv) {                                                                            \
+      std::stringstream ss;                                                                    \
+      ss << "Assert (" << #x << " == " << #y << ") failed, expect " << yv << " actual " << xv; \
+      PyErr_Format(PyExc_TypeError, "%s", ss.str().c_str());                                   \
+      return ::ErrorResult();                                                                  \
+    }                                                                                          \
+  } while (false)
+
 #define PY_ASSERT(exp, ...)                                      \
   do {                                                           \
     if (!(exp)) {                                                \
@@ -67,6 +79,9 @@ constexpr std::int32_t ASCCOMMON_ERR = 1;
       return ::ErrorResult();                                    \
     }                                                            \
   } while (false)
+#define PY_ASSERT_NOTNULL(v, ...) PY_ASSERT(((v) != nullptr), __VA_ARGS__)
+#define PY_ASSERT_SUCCESS(v, ...) PY_ASSERT(((v) == ge::SUCCESS), __VA_ARGS__)
+#define PY_ASSERT_GRAPH_SUCCESS(v, ...) PY_ASSERT(((v) == ge::GRAPH_SUCCESS), __VA_ARGS__)
 #ifdef __cplusplus
 }
 #endif

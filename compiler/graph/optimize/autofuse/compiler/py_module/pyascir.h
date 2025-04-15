@@ -17,5 +17,55 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
 #ifdef __cplusplus
 }
 #endif
+// 定义统一的算子注册列表
+#define REGISTERED_OPS \
+  OP(Data)             \
+  OP(Scalar)           \
+  OP(Workspace)        \
+  OP(Output)           \
+  OP(IndexExpr)        \
+  OP(Load)             \
+  OP(Broadcast)        \
+  OP(Store)            \
+  OP(Cast)             \
+  OP(Abs)              \
+  OP(Exp)              \
+  OP(Sqrt)             \
+  OP(Rsqrt)            \
+  OP(Neg)              \
+  OP(Relu)             \
+  OP(Reciprocal)       \
+  OP(Erf)              \
+  OP(Sign)             \
+  OP(Tanh)             \
+  OP(Isnan)            \
+  OP(Max)              \
+  OP(Any)              \
+  OP(All)              \
+  OP(Sum)              \
+  OP(Min)              \
+  OP(Mean)             \
+  OP(Prod)             \
+  OP(Ge)               \
+  OP(Ne)               \
+  OP(Eq)               \
+  OP(Gt)               \
+  OP(Le)               \
+  OP(Muls)             \
+  OP(Add)              \
+  OP(Sub)              \
+  OP(Div)              \
+  OP(Mul)              \
+  OP(TrueDiv)          \
+  OP(Minimum)          \
+  OP(Maximum)          \
+  OP(LogicalOr)        \
+  OP(LogicalNot)       \
+  OP(LogicalAnd)       \
+  OP(Dropout)          \
+  OP(Select)           \
+  OP(Sigmoid)          \
+  OP(Concat)           \
+  OP(Where)
 
 #endif

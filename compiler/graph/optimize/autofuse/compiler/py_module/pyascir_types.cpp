@@ -7,13 +7,119 @@
 
 /** SizeExpr */
 namespace pyascir {
-PyNumberMethods SizeExpr::NumberMethods;
-PyMemberDef SizeExpr::members[] = {
-    {"expression", T_OBJECT, offsetof(SizeExpr::Object, expression), 0, "Pointer of ge::Expression"}, {NULL}};
-
-PyTypeObject SizeExpr::type = {
-    PyVarObject_HEAD_INIT(NULL, 0)
+// 生成 InferDtypeFuncs 映射
+using InferDtypeFunc = Status (*)(const std::vector<ge::DataType> &input_dtypes,
+                                  std::vector<ge::DataType> &expect_output_dtypes);
+std::map<std::string, pyascir::InferDtypeFunc> InferDtypeFuncs = {
+#define OP(NAME) {#NAME, ge::ascir_op::NAME::InferDataType},
+    REGISTERED_OPS
+#undef OP
 };
+namespace {
+InferDtypeFunc GetInferDtypeFunc(const std::string &node_type) {
+  auto iter = InferDtypeFuncs.find(node_type);
+  PY_ASSERT(iter != InferDtypeFuncs.end(), "%s has no infer dtype func", node_type.c_str());
+  PY_ASSERT_NOTNULL(iter->second, "%s has invalid dtype func", node_type.c_str());
+  return iter->second;
+}
+
+bool ProcessRequiredInput(const ge::AscNodePtr &node, size_t index, size_t count,
+                          std::vector<ge::DataType> &input_dtypes) {
+  PY_ASSERT_EQ(count, 1U);
+  PY_ASSERT(static_cast<uint32_t>(index) < node->inputs.Size());
+  const auto &tensor = node->inputs[index];
+  input_dtypes.push_back(tensor.attr.dtype);
+  return true;
+}
+
+bool ProcessDynamicInput(const ge::AscNodePtr &node, size_t index, size_t count,
+                         std::vector<ge::DataType> &input_dtypes) {
+  std::set<ge::DataType> unique_dtypes;
+  for (size_t i = index; i < index + count; ++i) {
+    PY_ASSERT(static_cast<uint32_t>(i) < node->inputs.Size());
+    unique_dtypes.insert(node->inputs[i].attr.dtype);
+  }
+  PY_ASSERT(unique_dtypes.size() == 1U, "%s dynamic_input should have uniform dtypes", node->GetOpDesc()->GetNamePtr());
+  input_dtypes.push_back(*unique_dtypes.begin());
+  return true;
+}
+
+bool CollectInputDtypes(const ge::AscNodePtr &node, std::vector<ge::DataType> &input_dtypes) {
+  const auto op_desc = node->GetOpDesc();
+  PY_ASSERT_NOTNULL(op_desc, "Inner error!");
+
+  const auto &ir_inputs = op_desc->GetIrInputs();
+  std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
+  PY_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrInputRawDescRange(op_desc, ir_input_2_range));
+
+  size_t index = 0;
+  for (size_t ir_input_index = 0; ir_input_index < ir_inputs.size(); ++ir_input_index) {
+    const auto &range_iter = ir_input_2_range.find(ir_input_index);
+    PY_ASSERT(range_iter != ir_input_2_range.end(), "Invalid ir_input_index: %zu", ir_input_index);
+
+    const auto &start_and_count = range_iter->second;
+    const auto count = start_and_count.second;
+    const auto &ir_input_type = ir_inputs[ir_input_index].second;
+
+    switch (ir_input_type) {
+      case ge::IrInputType::kIrInputRequired:
+        if (!ProcessRequiredInput(node, index, count, input_dtypes)) return false;
+        break;
+      case ge::IrInputType::kIrInputDynamic:
+        if (!ProcessDynamicInput(node, index, count, input_dtypes)) return false;
+        break;
+      default:
+        PyErr_Format(PyExc_TypeError, "%s %s unsupported input type %ld at ir index %zu", op_desc->GetNamePtr(),
+                     op_desc->GetTypePtr(), static_cast<int64_t>(ir_input_type), ir_input_index);
+        return false;
+    }
+    index += count;
+  }
+  return true;
+}
+
+bool DoInference(const ge::AscNodePtr &node, InferDtypeFunc infer_func,
+                 const std::vector<ge::DataType> &input_dtypes, std::vector<ge::DataType> &output_dtyps) {
+  // 收集非DT_UNDEFINED的预定义输出类型
+  bool for_infer = true;
+  for (const auto &tensor : node->outputs()) {
+    if (tensor->attr.dtype == ge::DT_UNDEFINED) {
+      break;
+    }
+    for_infer = false;
+    output_dtyps.push_back(tensor->attr.dtype);
+  }
+
+  // 执行推导或者校验
+  PY_ASSERT_SUCCESS(infer_func(input_dtypes, output_dtyps),
+                    "Infer dtype failed for %s %s; input_dtypes: %s, output_dytpes: %s", node->GetNamePtr(),
+                    node->GetTypePtr(), ge::ViewMemberToString(input_dtypes).c_str(),
+                    ge::ViewMemberToString(output_dtyps).c_str());
+  if (!for_infer) {
+    return true;
+  }
+  auto op_desc = node->GetOpDesc();
+  PY_ASSERT_NOTNULL(op_desc, "op_desc is null!");
+  PY_ASSERT_EQ(output_dtyps.size(), op_desc->GetOutputsSize());
+  for (size_t i = 0; i < output_dtyps.size(); ++i) {
+    op_desc->MutableOutputDesc(i)->SetDataType(output_dtyps[i]);
+  }
+  return true;
+}
+}  // namespace
+
+PyNumberMethods SizeExpr::NumberMethods;
+PyGetSetDef SizeExpr::getseters[] = {{"expression",
+                                      [](PyObject *self, void *) -> PyObject* {
+                                        auto obj = reinterpret_cast<SizeExpr::Object *>(self);
+                                        PY_ASSERT_NOTNULL(obj);
+                                        PY_ASSERT_NOTNULL(obj->expression);
+                                        // 返回 expression的可读str而非裸指针
+                                        return PyUnicode_FromString(obj->expression->Serialize().get());
+                                      },
+                                      nullptr, "Expression string", nullptr},
+                                     {nullptr}};
+PyTypeObject SizeExpr::type = {PyVarObject_HEAD_INIT(NULL, 0)};
 
 void SizeExpr::Dealloc(PyObject *self) {
   auto self_ = reinterpret_cast<SizeExpr::Object *>(self);
@@ -39,7 +145,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   auto self = reinterpret_cast<SizeExpr::Object *>(self_pyobject);
   // asc.SizeExpr() = 1
   if (num == nullptr) {
-    auto symbol = new ge::Symbol(1);
+    auto symbol = new (std::nothrow)ge::Symbol(1);
     if (symbol == nullptr) {
       return -1;
     }
@@ -59,6 +165,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
     auto size = (SizeExpr::Object *)num;
     self->expression = new (std::nothrow) ge::Expression(*size->expression);
   }
+  PyErr_Format(PyExc_TypeError, "Only support type of SizeExpr or long");
   return -1;
 }
 
@@ -90,6 +197,7 @@ const ge::Expression SizeExpr::AsSizeExpr(PyObject *obj) {
     auto size = (SizeExpr::Object *)obj;
     return ge::Expression(*size->expression);
   }
+  PyErr_Format(PyExc_TypeError, "Only support type of SizeExpr or long");
   return ge::Expression();
 }
 
@@ -280,12 +388,14 @@ PyObject *HintGraph::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
 }
 
 int HintGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
-  (void)args;
   (void)kwargs;
+  const char *graph_name = "fused_graph";
+  if ((args != nullptr) && (!PyArg_ParseTuple(args, "|s", &graph_name))) {
+    return -1;
+  }
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
-
-  self->name = PyUnicode_FromString("fused_graph");
-  self->graph = new ge::AscGraph("fused_graph");
+  self->name = PyUnicode_FromString(graph_name);
+  self->graph = new (std::nothrow) ge::AscGraph(graph_name);
   return 0;
 }
 
@@ -319,8 +429,6 @@ PyObject *HintGraph::CreateAxis(PyObject *self_pyobject, PyObject *args, PyObjec
     PyErr_SetString(PyExc_TypeError, "Input type is invalid.");
     return nullptr;
   }
-  auto tmp = SizeExpr::AsSizeExpr(size);
-
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   auto new_axis = self->graph->CreateAxis(name, SizeExpr::AsSizeExpr(size));
   auto axis_object = Axis::New(&Axis::type, nullptr, nullptr);
@@ -448,6 +556,27 @@ PyObject *HintGraph::FromGraph(ge::AscGraph *graph) {
   return reinterpret_cast<PyObject *>(graph_object);
 }
 
+PyObject *HintGraph::InferDtype(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
+  PY_ASSERT_NOTNULL(self);
+  auto ascgraph = self->graph;
+  PY_ASSERT_NOTNULL(ascgraph, "graph is not ready");
+  for (const auto &node : ascgraph->GetAllNodes()) {
+    // ProcessSingleNode内部已经写了py error信息，外部再次调用PY_ASSERT会覆盖
+    GE_ASSERT(ProcessSingleNode(node));
+  }
+  Py_RETURN_NONE;
+}
+
+bool HintGraph::ProcessSingleNode(const ge::AscNodePtr &node) {
+  const auto node_type = node->GetType();
+  auto infer_func = GetInferDtypeFunc(node_type);
+  std::vector<ge::DataType> input_dtypes;
+  GE_ASSERT(CollectInputDtypes(node, input_dtypes));
+  std::vector<ge::DataType> output_dtyps;
+  return DoInference(node, infer_func, input_dtypes, output_dtyps);
+}
+
 PyObject *HintGraph::GetInputNum(PyObject *self_pyobject) {
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   int64_t input_num = 0;
@@ -496,7 +625,7 @@ PyObject *HintGraph::SetName(PyObject *self_pyobject, PyObject *args) {
     PyErr_SetString(PyExc_TypeError, "name is invalid.");
     return nullptr;
   }
-
+  self->name = PyUnicode_FromString(graph_name);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(*(self->graph));
   GE_ASSERT_NOTNULL(compute_graph);
   compute_graph->SetName(std::string(graph_name));
@@ -514,6 +643,7 @@ PyMethodDef HintGraph::methods[] = {
     {"get_output_num", reinterpret_cast<PyCFunction>(HintGraph::GetOutputNum), METH_NOARGS, "Get graph output num"},
     {"get_name", reinterpret_cast<PyCFunction>(HintGraph::GetName), METH_NOARGS, "Get graph name"},
     {"set_name", reinterpret_cast<PyCFunction>(HintGraph::SetName), METH_VARARGS, "Set graph name"},
+    {"infer_dtypes", reinterpret_cast<PyCFunction>(HintGraph::InferDtype), METH_NOARGS, "Infer dtypes"},
     {NULL}};
 
 PyTypeObject HintGraph::type = {
@@ -713,7 +843,7 @@ void pyascir_types_type_init() {
   SizeExpr::type.tp_doc = "SizeExpr object";
   SizeExpr::type.tp_richcompare = SizeExpr::Compare;
   SizeExpr::type.tp_methods = nullptr;
-  SizeExpr::type.tp_members = SizeExpr::members;
+  SizeExpr::type.tp_getset = SizeExpr::getseters;
   SizeExpr::type.tp_init = SizeExpr::Init;
   SizeExpr::type.tp_new = SizeExpr::New;
   // Axis::type

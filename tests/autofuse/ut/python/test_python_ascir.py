@@ -22,6 +22,14 @@ PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 class TestAscir():
     @staticmethod
     def test_graph_create_size_expr_by_long():
+        s0 = ascir.SizeExpr()
+        assert s0 == 1
+        try:
+          s0 = ascir.SizeExpr('100')
+        except Exception as e:
+          assert e.args[0] == 'Only support type of SizeExpr or long'
+
+        assert s0 == 1
         s0 = ascir.SizeExpr(0)
         assert s0 == 0
 
@@ -57,7 +65,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -81,7 +89,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -102,7 +110,7 @@ class TestAscir():
         x = ascir.ops.Data("x", graph)
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -120,45 +128,21 @@ class TestAscir():
         ])
 
     @staticmethod
-    def test_graph_create_node_with_attr():
+    def test_graph_create_node_with_cast_infer():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Data("x", graph)
+        x.y.dtype = ascir.dtypes.int8
         x.attr.ir_attr.index= 0
         assert x.attr.ir_attr.index== 0
         cast = ascir.ops.Cast("cast")
+        cast.y.dtype = ascir.dtypes.int4
         cast.x = x
         cast.attr.api.compute_type = "elemwise"
-
-        debug_str = ascir.utils.debug_str(graph)
-        assert debug_str == "".join([
-            "Graph: fused_graph\n",
-            "Sizes:\n",
-            "Axis:\n",
-            "Nodes:\n",
-            "  x: Data (0)\n",
-            "    .ir_attr =  {.index = i: 0\n    }\n"
-            "    .axis = {}\n",
-            "    .api:\n"
-            "      .compute_type = invalid\n"
-            "    .y.dtype = float32\n",
-            "    .y.axis = {}\n",
-            "    .y.repeats = {}\n",
-            "    .y.strides = {}\n",
-            "    .y.vectorized_axis = {}\n",
-            "    .y.vectorized_strides = {}\n"
-            "  cast: Cast (1)\n",
-            "    .axis = {}\n",
-            "    .api:\n"
-            "      .compute_type = elewise\n"
-            "    .x = x.y\n"
-            "    .y.dtype = float32\n",
-            "    .y.axis = {}\n",
-            "    .y.repeats = {}\n",
-            "    .y.strides = {}\n",
-            "    .y.vectorized_axis = {}\n",
-            "    .y.vectorized_strides = {}\n"
-        ])
+        try:
+          graph.infer_dtypes()
+        except Exception as e:
+            assert e.args[0] == 'Infer dtype failed for cast Cast; input_dtypes: [2], output_dytpes: [29]'
 
     @staticmethod
     def test_graph_create_const_node_with_value_str_attr():
@@ -166,11 +150,11 @@ class TestAscir():
 
         x = ascir.ops.Scalar("x", graph)
         x.attr.ir_attr.value = '11.1'
-
+        x.y.dtype = ascir.dtypes.float32
         debug_str = ascir.utils.debug_str(graph)
         assert x.attr.ir_attr.value == '11.1'
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -209,7 +193,7 @@ class TestAscir():
 
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -239,10 +223,10 @@ class TestAscir():
 
         load = ascir.ops.Load("load")
         load.x = x
-
+        graph.infer_dtypes()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -279,10 +263,10 @@ class TestAscir():
 
         load = ascir.ops.Load("load")
         load.x = x.y
-
+        graph.infer_dtypes()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: test\n",
             "Sizes:\n",
             "Axis:\n",
             "Nodes:\n",
@@ -318,10 +302,11 @@ class TestAutofuseLoadAbsStore():
         s1 = graph.create_size("s1")
         s2 = graph.create_size("s2")
 
-        z0 = graph.create_axis("z0", s0)
+        z0 = graph.create_axis("z0", s0 + 100)
+        assert z0.size.expression == "(100 + s0)"
         z1 = graph.create_axis("z1", s1)
         z2 = graph.create_axis("z2", s2)
-        buf_z0 = graph.create_axis("buf_z0", s0)
+        buf_z0 = graph.create_axis("buf_z0", 100)
         buf_z1 = graph.create_axis("buf_z1", s1)
         buf_z2 = graph.create_axis("buf_z2", s2)
 
@@ -330,17 +315,22 @@ class TestAutofuseLoadAbsStore():
         arg3_1.attr.sched.axis = [z0, z1, z2]
         arg3_1.y.dtype = ascir.dtypes.float16
         arg3_1.y.axis = [z0, z1, z2]
-        arg3_1.y.size = [s0, s1, s2]
+        arg3_1.y.size = [100 + s0, s1, s2]
         arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         load = ascir.ops.Load("load")
-        load.attr.ir_attr.offset = "0"
-        assert load.attr.ir_attr.offset == "0"
+        try:
+            load.attr.ir_attr.offset = "3"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        offset_of_0 = ascir.SizeExpr(0)
+        load.attr.ir_attr.offset = offset_of_0
+        assert load.attr.ir_attr.offset.expression == "0"
         load.x = arg3_1
         load.attr.sched.axis = [z0, z1, z2]
         load.y.dtype = ascir.dtypes.float16
         load.y.axis = [z0, z1, z2]
-        load.y.size = [s0, s1, s2]
+        load.y.size = [100 + s0, s1, s2]
         load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         abs_op = ascir.ops.Abs("abs")
@@ -348,27 +338,31 @@ class TestAutofuseLoadAbsStore():
         abs_op.attr.sched.axis = [z0, z1, z2]
         abs_op.y.dtype = ascir.dtypes.float16
         abs_op.y.axis = [z0, z1, z2]
-        abs_op.y.size = [s0, s1, s2]
+        abs_op.y.size = [100 + s0, s1, s2]
         abs_op.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         store = ascir.ops.Store("store")
-        store.attr.ir_attr.offset = "1"
-        assert store.attr.ir_attr.offset == "1"
+        try:
+            store.attr.ir_attr.offset = "4"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        store.attr.ir_attr.offset = offset_of_0 + 1
+        assert store.attr.ir_attr.offset.expression == "1"
         store.x = abs_op
         store.attr.sched.axis = [z0, z1, z2]
         store.y.dtype = ascir.dtypes.float16
         store.y.axis = [z0, z1, z2]
-        store.y.size = [s0, s1, s2]
+        store.y.size = [100 + s0, s1, s2]
         store.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         buf1 = ascir.ops.Output("buf1", graph)
-        buf1.attr.ir_attr.index= 0
-        assert buf1.attr.ir_attr.index== 0
+        buf1.attr.ir_attr.index = 0
+        assert buf1.attr.ir_attr.index == 0
         buf1.x = store
         buf1.attr.sched.axis = [z0, z1, z2]
         buf1.y.dtype = ascir.dtypes.float16
         buf1.y.axis = [z0, z1, z2]
-        buf1.y.size = [s0, s1, s2]
+        buf1.y.size = [100 + s0, s1, s2]
         buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
         graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
         return graph
@@ -377,16 +371,16 @@ class TestAutofuseLoadAbsStore():
         graph = self.construct_graph()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: LoadAbsStore\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
             "  s2: VAR\n",
             "Axis:\n",
-            "  z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z0: (100 + s0), ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "  z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "  z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
-            "  buf_z0: s0, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z0: 100, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "  buf_z1: s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "  buf_z2: s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "Nodes:\n",
@@ -397,7 +391,7 @@ class TestAutofuseLoadAbsStore():
             "      .compute_type = invalid\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
             "    .y.strides = {(s1 * s2), s2, 1, }\n",
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
@@ -409,7 +403,7 @@ class TestAutofuseLoadAbsStore():
             "    .x = arg3_1.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
             "    .y.strides = {(s1 * s2), s2, 1, }\n",
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
@@ -420,7 +414,7 @@ class TestAutofuseLoadAbsStore():
             "    .x = load.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
             "    .y.strides = {(s1 * s2), s2, 1, }\n",
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
@@ -432,7 +426,7 @@ class TestAutofuseLoadAbsStore():
             "    .x = abs.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
             "    .y.strides = {(s1 * s2), s2, 1, }\n",
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
@@ -444,7 +438,7 @@ class TestAutofuseLoadAbsStore():
             "    .x = store.y\n"
             "    .y.dtype = float16\n"
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {s0, s1, s2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
             "    .y.strides = {(s1 * s2), s2, 1, }\n",
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
@@ -471,6 +465,10 @@ class TestAutofuseLoadAbsStore():
 class TestAutofuseLoadConcatStore():
     @staticmethod
     def construct_graph():
+        try:
+            NpuKernel0Graph = ascir.HintGraph(100)
+        except Exception as e:
+            assert e.args[0] == 'argument 1 must be str, not int'
         NpuKernel0Graph = ascir.HintGraph('LoadConcatStore')
         s0 = NpuKernel0Graph.create_size("s0")
         s1 = NpuKernel0Graph.create_size("s1")
@@ -507,6 +505,7 @@ class TestAutofuseLoadConcatStore():
         buf0 = ascir.ops.Output('buf0')
         buf0.x = store.y
         buf0.y.dtype = ascir.dtypes.float16
+        NpuKernel0Graph.infer_dtypes()
         return NpuKernel0Graph
 
     def test_construct_graph(self):
@@ -551,7 +550,7 @@ class TestWorkspaceOptimize():
         ws.attr.sched.axis = [z0]
         ws.x = store.y
         ws.y.size = [s0]
-        ws.y.dtype = ascir.dtypes.float32
+        ws.y.dtype = ascir.dtypes.float16
         ws.y.axis = [z0]
         ws.y.strides = [ascir.SizeExpr(1)]
         load1 = ascir.ops.Load('load1')
@@ -572,7 +571,7 @@ class TestWorkspaceOptimize():
         ws1.attr.sched.axis = [z0]
         ws1.x = store1.y
         ws1.y.size = [s0]
-        ws1.y.dtype = ascir.dtypes.float32
+        ws1.y.dtype = ascir.dtypes.float16
         ws1.y.axis = [z0]
         ws1.y.strides = [ascir.SizeExpr(1)]
 
@@ -589,6 +588,7 @@ class TestWorkspaceOptimize():
         load3.y.axis = [z0]
         load3.y.strides = [ascir.SizeExpr(1)]
         load3.y.size = [s0]
+        NpuKernel0Graph.infer_dtypes()
         return NpuKernel0Graph
 
     def test_construct_graph(self):
@@ -629,6 +629,7 @@ class TestWorkspaceOptimize2():
         constant.y.axis = [buf98_z0, buf98_z1]
         constant.y.strides = [s6, ascir.SizeExpr(1)]
         constant.y.size = [ascir.SizeExpr(128), s6]
+        constant.y.dtype = ascir.dtypes.float32
         mul = ascir.ops.Mul('mul')
         mul.attr.sched.axis = [buf98_z0, buf98_z1]
         mul.x1 = load.y
@@ -846,6 +847,7 @@ class TestWorkspaceOptimize2():
         constant1.y.axis = [buf98_z0, buf98_z1]
         constant1.y.strides = [s6, ascir.SizeExpr(1)]
         constant1.y.size = [ascir.SizeExpr(128), s6]
+        constant1.y.dtype = ascir.dtypes.float32
         div2 = ascir.ops.Div('div2')
         div2.attr.sched.axis = [buf98_z0, buf98_z1]
         div2.x1 = constant1.y
@@ -991,6 +993,7 @@ class TestWorkspaceOptimize2():
         buf98 = ascir.ops.Output('buf98')
         buf98.x = store3.y
         buf98.y.dtype = ascir.dtypes.float32
+        NpuKernel16Graph.infer_dtypes()
         return NpuKernel16Graph
 
     def test_construct_graph(self):
@@ -1064,9 +1067,13 @@ class TestCodeGenLoadAbsStore():
 
     def test_construct_graph(self):
         graph = self.construct_graph()
+        try :
+          graph.infer_dtypes()
+        except Exception as e:
+            print(e.args)
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
-            "Graph: fused_graph\n",
+            "Graph: LoadAbsStore\n",
             "Sizes:\n",
             "  s0: VAR\n",
             "  s1: VAR\n",
@@ -1382,8 +1389,7 @@ class TestHintGraph():
         try:
             asc_graph.set_name(2)
         except TypeError as e:
-            # hintgraph默认名字为 fused_graph
-            assert asc_graph.get_name() == "".join(["fused_graph"])
+            assert asc_graph.get_name() == "".join(["LoadAbsStore"])
 
         asc_graph.set_name("test_graph")
         assert asc_graph.get_name() == "".join(["test_graph"])

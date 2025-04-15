@@ -12,7 +12,6 @@ namespace pyascir {
 constexpr int kPythonSuccess = 1;
 constexpr int kPythonFail = 0;
 constexpr int kPythonError = -1;
-
 class SizeExpr {
  public:
   struct Object {
@@ -21,6 +20,7 @@ class SizeExpr {
 
   static PyTypeObject type;
   static PyMemberDef members[];
+  static PyGetSetDef getseters[];
   static PyNumberMethods NumberMethods;
 
   static void Dealloc(PyObject *self);
@@ -94,10 +94,14 @@ class HintGraph {
   static PyObject* CreateAxis(PyObject* self_pyobject, PyObject* args, PyObject *kwargs);
   static PyObject* SetAxisMap(PyObject* self_pyobject, PyObject* args);
   static PyObject* FromGraph(ge::AscGraph* graph);
+  static PyObject* InferDtype(PyObject *self_pyobject);
   static PyObject* GetInputNum(PyObject *self_pyobject);
   static PyObject* GetOutputNum(PyObject *self_pyobject);
   static PyObject* GetName(PyObject *self_pyobject);
   static PyObject* SetName(PyObject* self_pyobject, PyObject* args);
+
+ private:
+  static bool ProcessSingleNode(const ge::AscNodePtr &node);
 };
 
 class HintComputeGraph {

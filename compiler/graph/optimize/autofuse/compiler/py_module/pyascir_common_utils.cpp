@@ -107,22 +107,22 @@ PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kw
   obj_str = std::string(obj);
   LOG_PRINT("UtilsDeserialize type: %s, obj: %s", type_str.c_str(), obj_str.c_str());
   if (type_str == type_graph) {
-    PyObject* hint_graph_obj = pyascir::HintGraph::New(&pyascir::HintGraph::type, nullptr, nullptr);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_graph_obj == nullptr, PyErr_Format(PyExc_TypeError, "HintGraph new fail"),
-                                   "HintGraph new fail");
-    // construct HinGraph instance
-    PyObject* name_obj = PyUnicode_FromString("");
-    PyObject* args = PyTuple_Pack(1, name_obj);
-    auto ret_init = pyascir::HintGraph::Init(hint_graph_obj, args, nullptr);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
-                                   "HintGraph init fail");
-    Py_DECREF(args);
-    auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(hint_graph_obj);
     ge::AscGraph tmp_graph("fused_graph");
     auto ret = ge::AscGraphUtils::DeserializeFromReadable(obj_str, tmp_graph);
     if (ret != 0) {
       return PyErr_Format(PyExc_TypeError, "HintGraph DeserializeFromReadable fail");
     }
+    PyObject* hint_graph_obj = pyascir::HintGraph::New(&pyascir::HintGraph::type, nullptr, nullptr);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_graph_obj == nullptr, PyErr_Format(PyExc_TypeError, "HintGraph new fail"),
+                                   "HintGraph new fail");
+    // construct HinGraph instance
+    PyObject *name_obj = PyUnicode_FromString(tmp_graph.GetName().c_str());
+    PyObject *args = PyTuple_Pack(1, name_obj);
+    auto ret_init = pyascir::HintGraph::Init(hint_graph_obj, args, nullptr);
+    GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
+                                   "HintGraph init fail");
+    Py_DECREF(args);
+    auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(hint_graph_obj);
     hint_graph->graph->CopyFrom(tmp_graph);
     return reinterpret_cast<PyObject *>(hint_graph);
   } else if (type_str == type_shape_info) {

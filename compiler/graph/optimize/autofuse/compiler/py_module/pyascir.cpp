@@ -541,6 +541,11 @@ PyObject *OpsOperatorOutput::FromOp(int index, ge::Operator *op, ge::AscTensorAt
 
   auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(*op);
   auto output_desc = op_desc->MutableOutputDesc(index);
+  if (op_desc->GetType() != "Data") {
+    // 非Data类算子输出设置默认为无效值，需要构图显示指定或者按照注册信息推导
+    // Data类兼容之前没有指定的场景，默认值为float32
+    output_desc->SetDataType(ge::DT_UNDEFINED);
+  }
   self->attr_holder = &tensor_attr;
 
   self->op = op;
@@ -764,13 +769,53 @@ DEFINE_IR_ATTR_ACCESSORS(
     Scalar, AscScalarIrAttrDef, value, std::string, PyUnicode_Check,
     [](const std::string &str) { return PyUnicode_FromString(str.c_str()); }, PyUnicode_AsUTF8, SetValue, GetValue)
 
-DEFINE_IR_ATTR_ACCESSORS(
-    Load, AscLoadIrAttrDef, offset, std::string, PyUnicode_Check,
-    [](const std::string &str) { return PyUnicode_FromString(str.c_str()); }, PyUnicode_AsUTF8, SetOffset, GetOffset)
+template <>
+PyObject *OpsOperatorIrAttr<ge::ascir_op::Load, offset_attr>::_getter(PyObject *self, void *closure) {
+  (void)closure;
+  auto *attr = GetValidatedIrAttr<ge::ascir_op::Load, ge::ascir_op::Load::AscLoadIrAttrDef>(self, "AscLoadIrAttrDef");
+  GE_ASSERT_NOTNULL(attr);
+  std::string v;
+  // load的ir当前定义是string类型，前端又想要expr类型，因此这里特殊转换一下
+  PY_ASSERT_GRAPH_SUCCESS(attr->GetOffset(v));
+  return SizeExpr::FromSizeExpr(ge::Expression::Deserialize(v.c_str()));
+}
+template <>
+int OpsOperatorIrAttr<ge::ascir_op::Load, offset_attr>::_setter(PyObject *self, PyObject *value, void *closure) {
+  (void)closure;
+  auto v = SizeExpr::AsSizeExpr(value);
+  if ((!v.IsValid()) || (v.Serialize().get() == nullptr)) {
+    return -1;
+  }
+  auto *attr = GetValidatedIrAttr<ge::ascir_op::Load, ge::ascir_op::Load::AscLoadIrAttrDef>(self, "AscLoadIrAttrDef");
+  GE_ASSERT_NOTNULL(attr);
+  PY_ASSERT_GRAPH_SUCCESS(attr->SetOffset(v.Serialize().get()));
+  return 0;
+}
 
-DEFINE_IR_ATTR_ACCESSORS(
-    Store, AscStoreIrAttrDef, offset, std::string, PyUnicode_Check,
-    [](const std::string &str) { return PyUnicode_FromString(str.c_str()); }, PyUnicode_AsUTF8, SetOffset, GetOffset)
+// Store的ir当前定义是string类型，前端又想要expr类型，因此这里特殊转换一下
+template <>
+PyObject *OpsOperatorIrAttr<ge::ascir_op::Store, offset_attr>::_getter(PyObject *self, void *closure) {
+  (void)closure;
+  auto *attr =
+      GetValidatedIrAttr<ge::ascir_op::Store, ge::ascir_op::Store::AscStoreIrAttrDef>(self, "AscStoreIrAttrDef");
+  GE_ASSERT_NOTNULL(attr);
+  std::string v;
+  PY_ASSERT_GRAPH_SUCCESS(attr->GetOffset(v));
+  return SizeExpr::FromSizeExpr(ge::Expression::Deserialize(v.c_str()));
+}
+template <>
+int OpsOperatorIrAttr<ge::ascir_op::Store, offset_attr>::_setter(PyObject *self, PyObject *value, void *closure) {
+  (void)closure;
+  auto v = SizeExpr::AsSizeExpr(value);
+  if ((!v.IsValid()) || (v.Serialize().get() == nullptr)) {
+    return -1;
+  }
+  auto *attr =
+      GetValidatedIrAttr<ge::ascir_op::Store, ge::ascir_op::Store::AscStoreIrAttrDef>(self, "AscStoreIrAttrDef");
+  GE_ASSERT_NOTNULL(attr);
+  PY_ASSERT_GRAPH_SUCCESS(attr->SetOffset(v.Serialize().get()));
+  return 0;
+}
 
 template <typename OpType, auto... Attrs>
 struct AutoRegAttrHandle {
@@ -938,55 +983,11 @@ static int OpsModule_init(PyObject *ascir_module) {
   return 0;
 }
 
+// 生成 OpsOperators 数组
 static pyascir::OpsOperatorTypeObject OpsOperators[] = {
-    pyascir::OpsOperator<ge::ascir_op::Data>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Scalar>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Workspace>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Output>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::IndexExpr>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Load>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Broadcast>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Store>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Cast>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Abs>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Exp>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Sqrt>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Rsqrt>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Neg>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Relu>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Reciprocal>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Erf>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Sign>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Tanh>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Isnan>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Max>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Any>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::All>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Sum>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Min>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Mean>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Prod>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Ge>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Ne>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Eq>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Gt>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Le>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Muls>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Add>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Sub>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Div>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Mul>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::TrueDiv>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Minimum>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Maximum>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::LogicalOr>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::LogicalNot>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::LogicalAnd>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Dropout>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Select>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Sigmoid>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Concat>::CreateTypeObject(),
-    pyascir::OpsOperator<ge::ascir_op::Where>::CreateTypeObject(),
+#define OP(NAME) pyascir::OpsOperator<ge::ascir_op::NAME>::CreateTypeObject(),
+    REGISTERED_OPS
+#undef OP
 };
 
 void pyascir_type_init() {
