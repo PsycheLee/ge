@@ -34,6 +34,8 @@ extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcGtTmpSize(const ge::AscN
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLeTmpSize(const ge::AscNode &node);
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcLtTmpSize(const ge::AscNode &node);
 
+const Expression MAX_TMP_BUFFER_SIZE = ge::Symbol(255 * 256 + 32);
+
 using namespace testing;
 
 class CalcCompareTmpSizeTest:public::testing::Test{
@@ -104,7 +106,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcGeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -170,7 +172,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcEqTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcEqTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -236,7 +238,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcNeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcNeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -302,7 +304,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcGtTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcGtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -368,7 +370,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcLeTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLeTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -434,7 +436,7 @@ TEST_F(CalcCompareTmpSizeTest, CalcLtTmpSize_ShouldReturnCorrectSize_WhenNodelsV
     std::shared_ptr<ge::AscNode> node = graph.FindNode("compare");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcLtTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir

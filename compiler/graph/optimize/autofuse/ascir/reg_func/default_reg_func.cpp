@@ -21,10 +21,15 @@
 namespace ge {
 namespace ascir {
 constexpr uint32_t DEFAULT_TEMP_BUFFER_SIZE = 8192;
+constexpr int32_t ONE_BLK_SIZE = 32;
+constexpr int32_t ONE_REPEAT_BYTE_SIZE = 256;
+constexpr int32_t MAX_REPEAT_NUM = 255;
 
 std::vector<std::unique_ptr<ge::TmpBufDesc>> GetTmpBuffer(const Expression &tmp_size)
 {
-    ge::TmpBufDesc desc = {tmp_size, -1};
+    auto valid_tmp_size = sym::Min(tmp_size, ge::Symbol(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE));
+    GELOGD("Get temp buffer size: %s", valid_tmp_size.Str().get());
+    ge::TmpBufDesc desc = {valid_tmp_size, -1};
     std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf_descs;
     tmp_buf_descs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
     return tmp_buf_descs;
@@ -44,6 +49,9 @@ Expression GetInputSize(ge::AscNodeInputs &node_inputs)
         GE_ASSERT_TRUE(pos != node_inputs[0].attr.axis.end(), "Incorrect axis ID in vectorized_axis");
         axis_id = std::min(axis_id, static_cast<uint32_t>(pos - node_inputs[0].attr.axis.begin()));
     }
+    GELOGD("[GetInputSize] axis id is: %u", axis_id);
+    GELOGD("[GetInputSize] inputs[0].repeat is: %s", node_inputs[0].attr.repeats[axis_id].Str().get());
+    GELOGD("[GetInputSize] inputs[0].stride is: %s", node_inputs[0].attr.strides[axis_id].Str().get());
     Expression input_size = node_inputs[0].attr.repeats[axis_id] * node_inputs[0].attr.strides[axis_id];
     return input_size;
 }
@@ -53,8 +61,9 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge:
     auto node_inputs = node.inputs;
     GE_ASSERT_TRUE(node_inputs.Size() > 0, "Node %s[%s] inputs size is 0.", node.GetTypePtr(), node.GetNamePtr());
     auto input_size = GetInputSize(node_inputs);
+    GELOGD("Node %s[%s] inputs[0] data type size is: %d", node.GetTypePtr(), node.GetNamePtr(),
+           GetSizeByDataType(node_inputs[0].attr.dtype));
     Expression total_size = ge::Symbol(ge::GetSizeByDataType(node_inputs[0].attr.dtype)) * input_size;
-    GELOGD("Node %s[%s] temp buffer size: %s", node.GetTypePtr(), node.GetNamePtr(), total_size.Str().get());
     return GetTmpBuffer(total_size);
 }
 

@@ -29,7 +29,7 @@ namespace ge{
 namespace ascir{
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcWhereTmpSize(const ge::AscNode &node);
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcSelectTmpSize(const ge::AscNode &node);
-
+const Expression MAX_TMP_BUFFER_SIZE = ge::Symbol(255 * 256 + 32);
 using namespace testing;
 
 class CalcWhereTmpSizeTest:public::testing::Test{
@@ -101,7 +101,7 @@ TEST_F(CalcWhereTmpSizeTest, CalcWhereTmpSize_ShouldReturnCorrectSize_WhenNodels
     std::shared_ptr<ge::AscNode> node = graph.FindNode("where");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcWhereTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(12) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(12) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 
@@ -174,7 +174,7 @@ TEST_F(CalcSelectTmpSizeTest, CalcSelectTmpSize_ShouldReturnCorrectSize_WhenNode
     std::shared_ptr<ge::AscNode> node = graph.FindNode("select");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcSelectTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(12) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(12) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace asci

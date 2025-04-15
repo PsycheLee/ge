@@ -28,6 +28,7 @@
 namespace ge{
 namespace ascir{
 extern std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcPowTmpSize(const ge::AscNode &node);
+const Expression MAX_TMP_BUFFER_SIZE = ge::Symbol(255 * 256 + 32);
 
 using namespace testing;
 
@@ -99,7 +100,7 @@ TEST_F(CalcPowTmpSizeTest, CalcPowTmpSize_ShouldReturnCorrectSize_WhenNodelsVali
     std::shared_ptr<ge::AscNode> node = graph.FindNode("pow");
     std::vector<std::unique_ptr<ge::TmpBufDesc>> result = CalcPowTmpSize(*node);
     ASSERT_EQ(result.size(), 1);
-    ASSERT_EQ(result[0]->size, ge::Symbol(4) * s1 * s0);
+    ASSERT_EQ(result[0]->size, sym::Min(ge::Symbol(4) * s1 * s0, MAX_TMP_BUFFER_SIZE));
     ASSERT_EQ(result[0]->life_time_axis_id, -1);
 }
 } // namespace ascir
