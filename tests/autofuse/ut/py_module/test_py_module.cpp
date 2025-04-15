@@ -201,3 +201,11 @@ TEST_F(TestPyModule, UtilsDeserialize_error_type) {
   Py_DECREF(args);
   Py_DECREF(kwds);
 }
+
+TEST_F(TestPyModule, HintComputeGraph_GetName) {
+  PyObject* graph_obj = pyascir::HintComputeGraph::New(&pyascir::HintComputeGraph::type, nullptr, nullptr);
+  EXPECT_NE(graph_obj, nullptr);
+  pyascir::HintComputeGraph::Init(graph_obj, nullptr, nullptr);
+  PyObject* graph_name = pyascir::HintComputeGraph::GetName(graph_obj);
+  EXPECT_STREQ(PyUnicode_AsUTF8(graph_name), "fused_graph");
+}

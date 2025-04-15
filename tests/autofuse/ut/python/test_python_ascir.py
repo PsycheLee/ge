@@ -1231,6 +1231,7 @@ class TestComputeGraphInput():
         with open(test_graph, 'r', encoding='utf-8') as file:
             content = file.read()
         compute_graph = ascir.utils.deserialize("compute_graph", content)
+        print(compute_graph.get_name(), flush=True)
         print(compute_graph.get_info(), flush=True)
         assert compute_graph != None
         return compute_graph

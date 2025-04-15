@@ -18,6 +18,7 @@ import platform
 import json
 from tbe.common.buildcfg import get_current_build_config
 from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
+import tbe.common.utils.log as logger
 # Python3 lib pyautofuse.so
 from .pyautofuse import Schedule, CodeGen, ascir
 from .ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
@@ -225,6 +226,10 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
 def compute_graph_compile(*args, temp_dir, params):
     """入口为compute graph场景"""
     compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
+    logger.info("[AUTOFUSE_BACKEND]compile start graph[%s], build dir[%s], kernel_name[%s], "
+                "symbol_source_info[%s], output_symbol_shape[%s]",
+                compute_graph.get_name(), temp_dir, args[-1], params.get('symbol_source_info', "None"),
+                params.get('output_symbol_shape', "[]"))
     value = params.get('symbol_source_info')
     CommonUtility.print_compile_log("", f"symbol_source_info is {type(value)}, {value}", AscendCLogLevel.LOG_DEBUG)
     if value is None or value == 'null':

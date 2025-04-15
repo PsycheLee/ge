@@ -120,6 +120,7 @@ class HintComputeGraph {
   static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
   static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
   static PyObject* GetInfo(PyObject *self_pyobject);
+  static PyObject* GetName(PyObject *self_pyobject);
 };
 
 class ShapeInfo {

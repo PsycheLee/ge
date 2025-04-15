@@ -695,9 +695,17 @@ PyObject *HintComputeGraph::GetInfo(PyObject *self_pyobject) {
   return PyUnicode_FromString(ss.str().c_str());
 }
 
+PyObject *HintComputeGraph::GetName(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<HintComputeGraph::Object *>(self_pyobject);
+  GE_ASSERT_NOTNULL(self->compute_graph);
+  std::string graph_name = self->compute_graph->GetName();
+  return PyUnicode_FromString(graph_name.c_str());
+}
+
 PyMemberDef HintComputeGraph::members[] = {{nullptr}};
 PyMethodDef HintComputeGraph::methods[] = {
   {"get_info", reinterpret_cast<PyCFunction>(HintComputeGraph::GetInfo), METH_NOARGS, "Get compute graph info"},
+  {"get_name", reinterpret_cast<PyCFunction>(HintComputeGraph::GetName), METH_NOARGS, "Get compute graph name"},
   {nullptr}};
 
 PyTypeObject HintComputeGraph::type = {
