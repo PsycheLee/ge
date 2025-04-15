@@ -260,14 +260,18 @@ LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src
   return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable)));
 }
 
-KernelBox StoreStridedSlice(const ge::OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
-                            const std::vector<Expression> &stride) {
-  std::vector<Expression> dims;
-  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+KernelBox StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
+                            const std::vector<Expression> &stride, const std::vector<Expression> &input_dims) {
+  if (src->GetPeerOutAnchor() != nullptr) {
+    loop::GetKernelBox(src->GetPeerOutAnchor()).Realize();
+  }
+  std::vector<Expression> output_dims;
+  if (GetBufferShape(dst, output_dims) != GRAPH_SUCCESS) {
     GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
     return StoreExtern(dst);
   }
-  auto loop_var = LoopVar(std::make_shared<StoreStridedSliceOp>(dst, loop::Load(src).Op(), start, stride, dims));
+  const auto config = StrideSliceParam(start, stride);
+  auto loop_var = LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
   return SetLoopKernel(dst, loop_var).Realize();
 }
 }  // namespace loop

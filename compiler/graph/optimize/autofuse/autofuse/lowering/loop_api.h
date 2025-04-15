@@ -122,7 +122,8 @@ LoopVar LoadSeed(const std::string &name, const LoopVar &offset);
 LoopVar ReduceThenBroadcast(ReduceType type, const LoopVar &op, int64_t dim);
 LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src_type);
 KernelBox StoreStridedSlice(const ge::OutDataAnchorPtr &dst, const InDataAnchorPtr &src,
-                            const std::vector<Expression> &start, const std::vector<Expression> &stride);
+                            const std::vector<Expression> &start, const std::vector<Expression> &stride,
+                            const std::vector<Expression> &input_dims);
 
 MAKE_POINTWISE_INST1(Abs);
 MAKE_POINTWISE_INST1(Acos);

@@ -20,6 +20,8 @@
 #include "utils/auto_fuse_config.h"
 #include "asc_overrides.h"
 #include "loop_common.h"
+#include "stridedslice.h"
+
 #include "lowerings.h"
 
 namespace ge {
@@ -1050,7 +1052,7 @@ graphStatus LowerSlice(const NodePtr &node) {
     stride.push_back(Symbol(1));
   }
 
-  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride);
+  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims);
   return GRAPH_SUCCESS;
 }
 
@@ -1066,19 +1068,22 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_ASSERT(!begin_list.empty());
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, stride_list, "strides", "strides") == GRAPH_SUCCESS);
   GE_ASSERT(!stride_list.empty());
-  vector<std::string> mask_attrs = {"begin_mask", "end_mask", "ellipsis_mask", "new_axis_mask", "shrink_axis_mask"};
-  int32_t mask = -1;
-  for (const auto &mask_attr : mask_attrs) {
-    AttrUtils::GetInt(node->GetOpDesc(), mask_attr, mask);
-    GE_WARN_ASSERT(mask == 0, "The %s must be equal to zero.", mask_attr);
-  }
   vector<Expression> start;
   vector<Expression> stride;
+  StridedSliceMaskAttr mask_attr;
+  StrdedSliceIndexInputs index_input;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "begin_mask", mask_attr.begin_mask));
+  GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "end_mask", mask_attr.end_mask));
+  GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "ellipsis_mask", mask_attr.ellipsis_mask));
+  GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "new_axis_mask", mask_attr.new_axis_mask));
+  GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "shrink_axis_mask", mask_attr.shrink_axis_mask));
   for (size_t i = 0; i < begin_list.size(); ++i) {
-    start.push_back(Symbol(begin_list[i]));
-    stride.push_back(Symbol(stride_list[i]));
+    index_input.start_indexes.push_back(Symbol(begin_list[i]));
+    index_input.strides_indexes.push_back(Symbol(stride_list[i]));
   }
-  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride);
+  GE_WARN_ASSERT_GRAPH_SUCCESS(InferShapeStridedSlice(x_dims, mask_attr, index_input));
+  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, index_input.start_indexes,
+    index_input.strides_indexes, x_dims);
   return GRAPH_SUCCESS;
 }
 
@@ -1102,7 +1107,7 @@ graphStatus LowerSplit(const NodePtr &node) {
   vector<Expression> stride;
   for (size_t i = 0; i < x_dims.size(); ++i) {
     stride.push_back(Symbol(1));
-    start.push_back(Symbol(-1));
+    start.push_back(Symbol(0));
   }
   int32_t index = 0;
   if (split_dim < 0) {
@@ -1110,7 +1115,7 @@ graphStatus LowerSplit(const NodePtr &node) {
   }
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = Symbol(index) * x_dims[split_dim] / Symbol(num_split_list[0]);
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride);
+    (void)loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims);
     index++;
   }
   return GRAPH_SUCCESS;

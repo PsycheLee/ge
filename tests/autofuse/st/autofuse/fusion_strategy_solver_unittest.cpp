@@ -230,6 +230,9 @@ class UtestFusionStrategySolver : public testing::Test {
       attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kReduction);
     } else if (node->GetName() == "A1") {
       attr->SetAscGraph(CreatAddAscGraph(add_graph, 2));
+    } else if (node->GetName().find("Slice") != std::string::npos ||
+      node->GetName().find("Split") != std::string::npos ) {
+      attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kSliceSplit);
     } else {
       attr->SetAscGraph(CreatAddAscGraph(add_graph));
     }

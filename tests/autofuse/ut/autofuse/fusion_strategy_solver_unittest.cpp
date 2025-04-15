@@ -249,6 +249,9 @@ class UtestFusionStrategySolver : public testing::Test {
       attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kReduction);
     } else if (node->GetName() == "A1") {
       attr->SetAscGraph(CreatAddAscGraph(add_graph, 2, 2));
+    } else if (node->GetName().find("Slice") != std::string::npos ||
+      node->GetName().find("Split") != std::string::npos) {
+      attr->SetAscGraph(CreatAddAscGraph(add_graph), loop::FuseType::kSliceSplit);
     } else {
       attr->SetAscGraph(CreatAddAscGraph(add_graph));
     }
@@ -1070,5 +1073,49 @@ TEST_F(UtestFusionStrategySolver, Fuse_OutputAnchorNoPeerIn) {
   EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
 
   // 预期A1, B融合在一起
+}
+
+/*
+ *     data
+ *      |
+ * StridedSlice
+ *      |
+ * StridedSlice
+ *      |
+ *      D
+ *      |
+ *   netoutput
+ */
+TEST_F(UtestFusionStrategySolver, Fuse_slice_split) {
+  class SliceSplitFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+      return AscBackendFusionDecider::Fuse(node1, node2);
+    }
+  };
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data");
+  auto stridedslice0 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("StridedSlice0");
+  auto stridedslice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("StridedSlice1");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(stridedslice0)->EDGE(0, 0)->NODE(stridedslice1));
+    CHAIN(NODE(stridedslice1)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new SliceSplitFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
 }
 } // namespace ge

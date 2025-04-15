@@ -13,6 +13,7 @@
 #include <queue>
 #include "ge_common/ge_api_types.h"
 #include "asc_graph_pass.h"
+#include "ascir_ops.h"
 #include "common/ge_common/debug/ge_log.h"
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"

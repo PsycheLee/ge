@@ -579,13 +579,21 @@ class UnsqueezeOp : public LoopOp {
   int64_t added_dim_;
 };
 
+
+struct StrideSliceParam {
+  StrideSliceParam(std::vector<Expression> starts, std::vector<Expression> strides) :
+  begin(std::move(starts)), strides(std::move(strides)) {};
+  std::vector<Expression> begin;
+  std::vector<Expression> strides;
+};
+
 class StoreStridedSliceOp : public LoopOp {
 public:
-  explicit StoreStridedSliceOp(const ge::OutDataAnchorPtr &dst, LoopOpPtr src, std::vector<Expression> starts,
-                               std::vector<Expression> strides, std::vector<Expression> dims)
+  explicit StoreStridedSliceOp(const ge::OutDataAnchorPtr &dst, LoopOpPtr src, StrideSliceParam param,
+                               std::vector<Expression> dims, std::vector<Expression> input_dims)
       : LoopOp(std::move(src)),
-        starts_(std::move(starts)),
-        strides_(std::move(strides)),
+        param_(std::move(param)),
+        input_dims_(std::move(input_dims)),
         dims_(std::move(dims)),
         dst_(dst.get()) {}
 
@@ -593,7 +601,7 @@ public:
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t i = 0U; i < index.size(); i++) {
-      reindex.push_back(index[i] + starts_[i]);
+      reindex.push_back(index[i] + param_.begin[i]);
     }
     return GRAPH_SUCCESS;
   }
@@ -603,7 +611,7 @@ public:
   }
 
   [[nodiscard]] const std::string &Type() const override {
-    const static std::string kType = "ops.StridedSlice";
+    const static std::string kType = "ops.StoreStridedSlice";
     return kType;
   }
 
@@ -624,8 +632,8 @@ private:
     return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
   }
 
-  std::vector<Expression> starts_;
-  std::vector<Expression> strides_;
+  StrideSliceParam param_;
+  std::vector<Expression> input_dims_;
   std::vector<Expression> dims_;
   const ge::OutDataAnchor *dst_;
 };

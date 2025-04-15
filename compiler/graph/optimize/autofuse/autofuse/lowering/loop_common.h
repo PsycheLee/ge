@@ -202,7 +202,14 @@ inline std::ostream& operator<<(std::ostream& os, ReduceType type) {
   return os;
 }
 
-enum class FuseType : int32_t { kDefault = 0, kPointwise, kReduction, kConcat, kExtern };
+enum class FuseType : int32_t {
+  kDefault = 0,
+  kPointwise,
+  kReduction,
+  kConcat,
+  kSliceSplit,
+  kExtern
+};
 
 // some common functions
 template <typename T, typename F>

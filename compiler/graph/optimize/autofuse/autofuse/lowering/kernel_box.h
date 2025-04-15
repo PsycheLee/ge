@@ -49,6 +49,8 @@ struct KernelBoxMeta {
         type = FuseType::kReduction;
       } else if (var.Op()->Type() == "ops.StoreConcat") {
         type = FuseType::kConcat;
+      } else if (var.Op()->Type() == "ops.StoreStridedSlice") {
+        type = FuseType::kSliceSplit;
       } else {
         type = FuseType::kPointwise;
         LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
