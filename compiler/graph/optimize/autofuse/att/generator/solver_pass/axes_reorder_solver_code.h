@@ -302,7 +302,7 @@ inline std::string GenMulticoreTiling() {
   codes += "    while (!(last_boundary == boundary && last_val == var->value)) {\n";
   codes += "      last_boundary = boundary;\n";
   codes += "      last_val = var->value;\n";
-  codes += "      var->value = CeilDiv((boundary + var->value + 1) / 2, var->align) * var->align;\n";
+  codes += "      var->value = CeilDiv((boundary + var->value) / 2, var->align) * var->align;\n";
   codes += "      double cur_obj = GetPerf();\n";
   codes += "      var->value += 1;\n";
   codes += "      double next_obj = GetPerf();\n";
@@ -313,6 +313,9 @@ inline std::string GenMulticoreTiling() {
   codes += "      } else {\n";
   codes += "        pre_obj = cur_obj;\n";
   codes += "      }\n";
+  codes += "    }\n";
+  codes += "    if (!SatisfyMCCons()) {\n";
+  codes += "      var->value = init_val;\n";
   codes += "    }\n";
   codes += "    while (!SatisfyCons(var, ConstraintType::MC_MIXED) && var->value != init_val) {\n";
   codes += "      var->value += var->align;\n";
