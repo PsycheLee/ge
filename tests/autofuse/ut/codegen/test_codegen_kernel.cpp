@@ -2260,7 +2260,6 @@ TEST(CodegenKernel, Kernel_ConstantTensorInit) {
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
           "const half scalar_0 = 100.099998;\n"
-          "const half scalar_0_recip = (half)((float)1.0 / (float)scalar_0);\n"
           });
 }
 
@@ -2287,7 +2286,6 @@ TEST(CodegenKernel, Kernel_IndexExprTensorInit) {
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
           "const half scalar_0 = ((uint32_t)(int32_t)t.s0);\n"
-          "const half scalar_0_recip = (half)((float)1.0 / (float)scalar_0);\n"
           });
 }
 

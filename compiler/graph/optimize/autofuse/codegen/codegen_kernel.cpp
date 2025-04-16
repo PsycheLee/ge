@@ -72,12 +72,6 @@ std::string Variable::Assign(std::string &value) const {
   return ss.str();
 }
 
-std::string Variable::DefineConstReciprocal() const {
-  std::stringstream ss;
-  ss << "const " << type << " " << name << "_recip" << " = (" << type << ")((float)1.0 / (float)" << name << ");";
-  return ss.str();
-}
-
 Axis::Axis(const ascir::Axis& axis)
     : ascir::Axis(axis), Variable(kIntT, axis.name), loop_size(Variable(kIntT, axis.name + "_loop_size")),
       elem_size(axis.name + "_elem_size"),
@@ -3881,9 +3875,6 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
         ? to_string(tensor->second.const_value)
         : tiler.Size(tensor->second.const_value_expr, true);
     ss << tensor->second.DefineConst(const_value.c_str()) << std::endl;
-    GELOGI("Define ss value: %s", ss.str().c_str());
-
-    ss << tensor->second.DefineConstReciprocal() << std::endl;
     GELOGI("Define ss value: %s", ss.str().c_str());
   }
 
