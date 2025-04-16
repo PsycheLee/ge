@@ -58,7 +58,9 @@ int main(int argc, char *argv[]) {
   ascir::ScheduleResult schedule_result_int64;
   std::vector<ascir::ScheduleResult> schedule_results_int64{schedule_result_int64};
   InitScheduleResultsByImplGraphs({impl_graph_int64}, schedule_results_int64);
-  c_int64.Generate(graph_int64, schedule_results_int64, result);
+  if (c_int64.Generate(graph_int64, schedule_results_int64, result) != ge::SUCCESS) {
+    std::cout<<"graph_uint8 generate faild"<<std::endl;
+  }
 
   std::fstream kernel_file_int64("load_broadcast_store_int64_kernel.cpp", std::ios::out);
   std::fstream tiling_file_int64("load_broadcast_store_int64_tiling.cpp", std::ios::out);
@@ -88,8 +90,10 @@ int main(int argc, char *argv[]) {
   ascir::ScheduleResult schedule_result_uint8;
   std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
   InitScheduleResultsByImplGraphs({impl_graph_uint8}, schedule_results_uint8);
-  c_uint8.Generate(graph_uint8, schedule_results_uint8, result);
-
+  if (c_uint8.Generate(graph_uint8, schedule_results_uint8, result) != ge::SUCCESS) {
+    std::cout<<"graph_uint8 generate faild"<<std::endl;
+  }
+  
   std::fstream kernel_file_uint8("load_broadcast_store_uint8_kernel.cpp", std::ios::out);
   std::fstream tiling_file_uint8("load_broadcast_store_uint8_tiling.cpp", std::ios::out);
   std::fstream tiling_data_file_uint8("load_broadcast_store_uint8_tiling_data.h", std::ios::out);

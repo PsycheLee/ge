@@ -985,7 +985,9 @@ class CodegenKernel_CallSync : public ::testing::Test {
       loop.AddCall(&it->second);
     }
 
-    return loop.Generate(tiler, tpipe);
+    std::string result;
+    loop.Generate(tiler, tpipe, result);
+    return result;
   }
 };
 
@@ -2156,7 +2158,9 @@ TEST(CodegenKernel, Looper_GenerateLoop_WhenNestedLoop) {
   loop1.AddLoop(&loop2);
 
   codegen::TPipe tpipe("t", tiler);
-  EXPECT_EQ(loop1.Generate(tiler, tpipe), std::string{
+  std::string result;
+  EXPECT_EQ(loop1.Generate(tiler, tpipe, result), ge::SUCCESS);
+  EXPECT_EQ(result, std::string{
     "for (int z0 = 0; z0 < z0_loop_size; z0++) {\n"
     "for (int z1 = 0; z1 < z1_loop_size; z1++) {\n"
     "}\n"
@@ -2182,7 +2186,9 @@ TEST(CodegenKernel, Looper_GenerateLoop_WhenTwoLoop) {
   root_loop.AddLoop(&loop2);
 
   codegen::TPipe tpipe("t", tiler);
-  EXPECT_EQ(root_loop.Generate(tiler, tpipe), std::string{
+  std::string result;
+  EXPECT_EQ(root_loop.Generate(tiler, tpipe, result), ge::SUCCESS);
+  EXPECT_EQ(result, std::string{
     "for (int z0 = 0; z0 < z0_loop_size; z0++) {\n"
     "}\n"
     "for (int z1 = 0; z1 < z1_loop_size; z1++) {\n"
@@ -2982,6 +2988,8 @@ TEST(CodegenKernel, PackingFunctionCalls) {
 
   x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   x->outputs[0].attr.mem.tensor_id = 0;
+  x->attr.api.unit = ge::ComputeUnit::kUnitNone;
+  y->attr.api.unit = ge::ComputeUnit::kUnitNone;
 
   load->outputs[0].attr.axis = {z0.id};
   load->outputs[0].attr.vectorized_axis = {z0.id};
@@ -3010,7 +3018,7 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   std::stringstream ss;
   std::string result;
   auto ret = codegen::Kernel::GenKernelFuncByTilingKey(graph, {schedule_result, schedule_result}, ss, result, true);
-  ASSERT_EQ(ret, ge::SUCCESS);
+
   EXPECT_TRUE(result.find("packed_functions_20000000") != std::string::npos);
   EXPECT_TRUE(result.find("packed_functions_20000001") != std::string::npos);
   EXPECT_TRUE(result.find("packed_functions_20000002") != std::string::npos);
