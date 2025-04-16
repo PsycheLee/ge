@@ -22,3 +22,8 @@ else ()
         ascend_protobuf
     )
 endif ()
+
+################################################################################
+target_sources(aihac_codegen PRIVATE
+    ${CODEGEN_COMMON_SRCS}
+)

@@ -53,3 +53,38 @@ add_custom_target(ascir_builtin_ops_header ALL DEPENDS ${ops_header_dir}/ascir_o
 add_library(ascir_ops_headers INTERFACE)
 target_include_directories(ascir_ops_headers INTERFACE ${ops_header_dir})
 add_dependencies(ascir_ops_headers ascir_builtin_ops_header)
+
+################################################################################
+target_sources(aihac_codegen PRIVATE
+    ascir_builtin_ops.cpp
+    ../reg_func/pow.cpp
+    ../reg_func/rsqrt.cpp
+    ../reg_func/where.cpp
+    ../reg_func/broadcast.cpp
+    ../reg_func/clipbyvalue.cpp
+    ../reg_func/compare.cpp
+    ../reg_func/concat.cpp
+    ../reg_func/div.cpp
+    ../reg_func/logical_and.cpp
+    ../reg_func/logical_not.cpp
+    ../reg_func/logical_or.cpp
+    ../reg_func/sigmoid.cpp
+    ../reg_func/sign.cpp
+    ../reg_func/truediv.cpp
+    ../reg_func/isnan.cpp
+    ../reg_func/tanh.cpp
+    ../reg_func/zerosLike.cpp
+    ../reg_func/reduce.cpp
+    ../reg_func/cast.cpp
+    ../reg_func/isfinite.cpp
+    ../reg_func/default_reg_func.cpp
+)
+
+target_include_directories(aihac_codegen PRIVATE
+    ${METADEF_DIR}
+    ${METADEF_DIR}/inc
+    ${METADEF_DIR}/inc/graph
+    ${METADEF_DIR}/inc/graph/ascend_ir
+    ${METADEF_DIR}/inc/external
+    ${METADEF_DIR}/graph/ascend_ir/generator
+)

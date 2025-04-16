@@ -136,6 +136,8 @@ if (DEFINED RUN_TEST)
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fprofile-arcs -ftest-coverage")
 endif ()
 
+add_library(aihac_codegen SHARED)
+
 add_subdirectory(ascendc)
 add_subdirectory(ascir)
 add_subdirectory(optimize)
@@ -144,104 +146,57 @@ add_subdirectory(codegen)
 add_subdirectory(common)
 add_subdirectory(compiler)
 
-# #########################以下内容是合并生成一个后端的so################################
-set(TARGET_LIST_FOR_MERGE
-    ascir
-    ascir_builtin_ops
-    att
-    codegen
-    ascgen_common
-    optimize
-    ascir
-)
-
 # todo: att代码中部分通过宏控制, 根目录CMakelist需要增加定义, 后续整改
 add_definitions(-DFORMULAS_PERF)
 
-function(get_absolute_path input_sources source_dir out_arg)
-    set(output_sources)
-    FOREACH(source_file ${${input_sources}})
-        if(IS_ABSOLUTE ${source_file})
-            list(APPEND output_sources ${source_file})
-        else()
-            list(APPEND output_sources ${${source_dir}}/${source_file})
-        endif()
-    ENDFOREACH()
-    set(${out_arg} ${output_sources} PARENT_SCOPE)
-endfunction()
-
-set(SRC_FILE_LIST)
-set(LINK_LIBS_LIST)
-set(INCLUDE_DIR_LIST)
-set(COMPILE_DEFS_LIST)
-foreach(item ${TARGET_LIST_FOR_MERGE})
-    get_target_property(item_src_files ${item} SOURCES)
-    get_target_property(item_src_dir ${item} SOURCE_DIR)
-    get_absolute_path(item_src_files item_src_dir SRC_ABSOLUTE_FILE_LIST)
-
-    get_target_property(linkLibs ${item} LINK_LIBRARIES)
-    get_target_property(includeDirs ${item} INCLUDE_DIRECTORIES)
-    get_target_property(compileDefinitions ${item} COMPILE_DEFINITIONS)
-    if (NOT compileDefinitions)
-        set (compileDefinitions)
-    endif()
-
-
-    message(STATUS "item=${item}, item_src_files=${item_src_files}, item_src_dir=${item_src_dir}, SRC_ABSOLUTE_FILE_LIST=${SRC_ABSOLUTE_FILE_LIST}")
-    message(STATUS "linkLibs=${linkLibs}, includeDirs=${includeDirs}, compileDefinitions=${compileDefinitions}")
-    list(APPEND SRC_FILE_LIST ${SRC_ABSOLUTE_FILE_LIST})
-    list(APPEND LINK_LIBS_LIST ${linkLibs})
-    list(APPEND INCLUDE_DIR_LIST ${includeDirs})
-    list(APPEND COMPILE_DEFS_LIST ${compileDefinitions})
-endforeach()
-
-message(STATUS "SRC_FILE_LIST=${SRC_FILE_LIST}")
-message(STATUS "LINK_LIBS_LIST=${LINK_LIBS_LIST}")
-message(STATUS "INCLUDE_DIR_LIST=${INCLUDE_DIR_LIST}")
-message(STATUS "COMPILE_DEFS_LIST=${COMPILE_DEFS_LIST}")
-add_library(aihac_codegen SHARED ${SRC_FILE_LIST})
-
-if (ENABLE_OPEN_SRC)
-    target_include_directories(aihac_codegen PUBLIC
-    ${INCLUDE_DIR_LIST}
-    )
-    target_link_libraries(aihac_codegen PUBLIC
-    ${LINK_LIBS_LIST}
-    )
-else ()
-    target_include_directories(aihac_codegen PRIVATE
-    ${INCLUDE_DIR_LIST}
-    )
-    target_link_libraries(aihac_codegen PRIVATE
-    ${LINK_LIBS_LIST}
-    )
-endif ()
-
 target_compile_definitions(aihac_codegen PRIVATE
-${COMPILE_DEFS_LIST}
-
+    google=ascend_private
 )
 
 target_compile_options(aihac_codegen PRIVATE
-        #-g
-        #--coverage -fprofile-arcs -ftest-coverage
-        # -fPIC
-        # -fno-common
-        # -Wextra
-        # -Wfloat-equal
-        #-Werror
-        -O2
-        )
+    -O2
+    -fPIC
+    -fno-common
+    #-Wfloat-equal
+    #-Werror
+    #-Wextra
+)
+
+target_link_options(aihac_codegen PRIVATE
+    -rdynamic
+    -Wl,-Bsymbolic
+    -Wl,--exclude-libs,All
+)
+
+target_link_libraries(aihac_codegen PUBLIC
+    $<BUILD_INTERFACE:ascir_ops_headers>
+    graph
+    graph_base
+    aihac_ir
+    aihac_ir_register
+    aihac_symbolizer
+    $<BUILD_INTERFACE:ge_log_utils>
+    $<BUILD_INTERFACE:ascendc_api_extend>
+    error_manager
+    c_sec
+    slog
+    mmpa
+    json
+    ascend_protobuf
+    symengine
+    Boost::boost
+    -lgcov
+)
 
 install(TARGETS aihac_codegen
-    pyautofuse
+                pyautofuse
     LIBRARY DESTINATION lib OPTIONAL
     ARCHIVE DESTINATION lib OPTIONAL
     RUNTIME DESTINATION bin OPTIONAL
 )
 
-
 add_subdirectory(autofuse)
+
 # #########################以下内容是生成一个autofuse的so################################
 install(TARGETS aihac_autofusion
         LIBRARY DESTINATION lib OPTIONAL

@@ -157,3 +157,32 @@ if (DEFINED ENABLE_OPEN_SRC)
             slog
     )
 endif ()
+
+################################################################################
+target_sources(aihac_codegen PRIVATE
+    ${TOP_DIR}/generator/axes_reorder_tiling_code_gen_impl.cpp
+    ${TOP_DIR}/generator/high_perf_tiling_code_gen_impl.cpp
+    ${TOP_DIR}/generator/golden_tiling_code_gen_impl.cpp
+    ${TOP_DIR}/generator/tiling_code_gen_impl.cpp
+    ${TOP_DIR}/generator/tiling_code_generator.cpp
+    ${SOURCES}
+)
+
+target_include_directories(aihac_codegen PRIVATE
+    ${TOP_DIR}
+    ${TOP_DIR}/../common
+    ${TOP_DIR}/../inc/
+    ${TOP_DIR}/base
+    ${TOP_DIR}/util
+    ${TOP_DIR}/common_utils
+    ${TOP_DIR}/generator
+    ${TOP_DIR}/generator/preprocess
+    ${TOP_DIR}/generator/solver_pass_gen
+    ${TOP_DIR}/ascir
+    ${TOP_DIR}/dtree
+    ${TOP_DIR}/ascir/generator
+    ${TOP_DIR}/gen_model_info
+    ${TOP_DIR}/dtree
+    ${ASCEND_INSTALL_PATH}/include
+    ${CMAKE_BINARY_DIR}/proto/metadef_protos
+)

@@ -23,6 +23,7 @@ if (ENABLE_OPEN_SRC)
         json
         graph
         graph_base
+        $<BUILD_INTERFACE:ascir_ops_headers>
         )
 else ()
     target_link_libraries(pyautofuse PRIVATE

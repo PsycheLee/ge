@@ -28,3 +28,12 @@ else ()
             c_sec
     )
 endif ()
+
+################################################################################
+target_sources(aihac_codegen PRIVATE
+    ${SOURCES}
+)
+
+target_include_directories(aihac_codegen PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)

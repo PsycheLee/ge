@@ -16,3 +16,12 @@ target_link_libraries(ascir PUBLIC
         aihac_ir
         ascend_protobuf
 )
+
+################################################################################
+target_sources(aihac_codegen PRIVATE
+    ascir_utils.cpp
+)
+
+target_include_directories(aihac_codegen PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+)
