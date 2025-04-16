@@ -3146,28 +3146,6 @@ bool IsReduceOp(const ascir::NodeView &node) {
          IsOps<All>(node) || IsOps<Any>(node);
 }
 
-bool IsLinkToReduce(const ascir::NodeView &node)
-{
-  if (IsReduceOp(node)) {
-    return true;
-  }
-  if (IsOps<Store>(node) || IsOps<Output>(node) || node->GetOutDataNodesSize() == 0U) {
-    return false;
-  }
-  for (auto &out : node->outputs()) {
-    if (out == nullptr) {
-      continue;
-    }
-    for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
-      auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
-      if (IsReduceOp(next_node) || IsLinkToReduce(next_node)) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 bool IsLinkToBrdcst(const ascir::NodeView &node)
 {
   if (IsOps<Broadcast>(node)) {
@@ -3193,10 +3171,6 @@ bool IsLinkToBrdcst(const ascir::NodeView &node)
 bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, bool is_link_to_brc = false)
 {
   if (IsOps<Data>(node) || node->GetInDataNodesSize() == 0U) {
-    return false;
-  }
-
-  if (IsLinkToReduce(node)) {
     return false;
   }
 
@@ -3228,6 +3202,15 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, bool is_link_
       if (IsNodeSplitB(std::dynamic_pointer_cast<ge::AscNode>(prev_node), tiler, true)) {
         return true;
       }
+    }
+  }
+  return false;
+}
+
+bool IsReduceOpInGraph(ascir::NodeViewVisitorConst nodes) {
+  for (auto node: nodes) {
+    if (IsReduceOp(node)) {
+      return true;
     }
   }
   return false;
@@ -3271,7 +3254,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     auto call = new ApiCall(node);
     current_loop->AddCall(call);
     call->api_attr.offset = Zero;
-    call->enable_cache = IsNodeSplitB(node, tiler);
+    call->enable_cache = (IsNodeSplitB(node, tiler) && (!IsReduceOpInGraph(nodes)));
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
     if (node->GetType() == Store::Type) {
@@ -3523,9 +3506,8 @@ Status Loop::GenNumericReduceCall(const Tiler &tiler, const TPipe &tpipe, std::v
         body.call->api_attr.isNumericReduce = true;
         body.call->api_attr.isTailBlock = is_tail_block;
         GE_CHK_STATUS_RET(body.call->Generate(tpipe, current_axis, call), "Codegen generate call failed");
-        ss << call;
+        ss << call << std::endl;
       }
-      ss << std::endl;
     }
   }
 

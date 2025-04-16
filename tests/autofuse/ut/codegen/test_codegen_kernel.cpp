@@ -3497,3 +3497,54 @@ TEST(CodegenKernel, GetReducePattern_Test) {
 
   EXPECT_EQ(reduce_pattern, 0);
 }
+
+extern bool IsReduceOpInGraph(::ascir::NodeViewVisitorConst nodes);
+
+TEST(CodegenKernel, IsReduceOpInGraph_Test) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x_("x");
+  graph.AddNode(x_);
+  x_.y.dtype = ge::DT_FLOAT;
+
+  Load load_("load");
+  graph.AddNode(load_);
+  load_.x = x_.y;
+  load_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load_.y.axis = {z0.id, z1.id, z2.id};
+  *load_.y.repeats = {s0, s1, s2};
+  *load_.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Mean rmean_("rmean");
+  graph.AddNode(rmean_);
+  rmean_.x = load_.y;
+  rmean_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *rmean_.y.axis = {z0.id, z1.id, z2.id};
+  *rmean_.y.repeats = {One, One, s2};
+  *rmean_.y.strides = {Zero, Zero, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = rmean_.y;
+  store_.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *store_.y.axis = {z0.id, z1.id, z2.id};
+  *store_.y.repeats = {One, One, s2};
+  *store_.y.strides = {Zero, Zero, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  std::stringstream ss;
+  std::string string;
+  bool is_reduce = IsReduceOpInGraph(graph.GetAllNodes());
+
+  EXPECT_EQ(is_reduce, true);
+}
