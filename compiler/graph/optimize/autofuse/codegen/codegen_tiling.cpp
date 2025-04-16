@@ -163,13 +163,6 @@ std::string TilingLib::GenExternTilingFunc(const HintGraph &graph,
 namespace gert {
   class TilingSymbolEvalContext : public TilingContext {
     public:
-      int64_t GetDimValueFromGraphInputData(const int64_t index, const int64_t dim_index) {
-        auto *shape = GetInputPointer<Shape>(index);
-        if (shape == nullptr) {
-          return Shape::kInvalidDimValue;
-        }
-        return shape->GetDim(dim_index);
-      }
       const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
         auto *tensor = GetInputPointer<gert::Tensor>(data_index);
         if (tensor == nullptr) {
@@ -186,12 +179,7 @@ namespace gert {
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim 定义赋值和传参匹配
-        // 兼容上库，后续通过lambda表达式获取符号
-        if (!it->second.empty() && it->second[0] == '[') {
-          shape_dim_def << "  auto " << it->first << " = " << it->second << ";" << std::endl;
-        } else {
-          shape_dim_def << "  auto " << it->first << " = context->" << it->second << ";" << std::endl;
-        }
+        shape_dim_def << "  auto " << it->first << " = " << it->second << ";" << std::endl;
         shape_dim_param << it->first << ", ";
       }
     }

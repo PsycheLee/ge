@@ -166,10 +166,10 @@ Status AutofuseUtils::SerializeAndPackComputeGraph(const ComputeGraphPtr &comput
   GE_ASSERT_NOTNULL(root_graph);
   const auto shape_env_attr = root_graph->GetAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
-  for (const auto &sym_2_src : shape_env_attr->GetAllSymbolToSourceRelation()) {
+  for (const auto &sym_2_src : shape_env_attr->GetAllSym2Src()) {
     std::string sym_str(sym_2_src.first.Serialize().get());
-    symbol_info[sym_str.c_str()] = sym_2_src.second.GetSourceStr();
-    GELOGD("Serial symbol_to_source, symbol: %s, source: %s", sym_str.c_str(), sym_2_src.second.GetSourceStr());
+    symbol_info[sym_str.c_str()] = sym_2_src.second->GetSourceStr();
+    GELOGD("Serial symbol_to_source, symbol: %s, source: %s", sym_str.c_str(), sym_2_src.second->GetSourceStr().c_str());
   }
 
   nlohmann::json json_obj;

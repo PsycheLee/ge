@@ -69,69 +69,6 @@ class CodegenInfershapeTest : public testing::Test {
   void TearDown() override {}
 };
 
-TEST(CodegenInfershapeTest, TestInfershapeFunc) {
-  vector<vector<std::string>> symbol_shape_str{{"s0 + s1", "s1 * s2", "s2 - s1"}};
-  codegen::InfershapeGen testGen;
-  std::map<std::string, std::string> shape_info = {{"s0", "GetDimValueFromGraphInputData(0, 1)"},
-                                                   {"s1", "GetDimValueFromGraphInputData(1, 1)"},
-                                                   {"s2", "GetDimValueFromGraphInputData(2, 1)"}};
-  std::string code = testGen.GenInferShapeFunc(symbol_shape_str, shape_info);
-  std::string expect = R"(
-#include <cmath>
-#include <unordered_map>
-#include "exe_graph/runtime/infer_shape_context.h"
-
-namespace gert {
-namespace {
-#define Max(a, b) ((a) > (b) ? (a) : (b))
-#define Min(a, b) ((a) < (b) ? (a) : (b))
-#define Pow(a, b) (std::pow(a, b))
-#define Exp(a) (std::exp(a))
-#define Log(a) (std::log(a))
-#define Sqrt(a) (std::sqrt(a))
-#define Ceiling(a) (std::ceil(a))
-#define Floor(a) (std::floor(a))
-#define Abs(a) (std::abs(a))
-#define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
-
-class InferShapeSymbolEvalContext : public gert::InferShapeContext {
- public:
-  int64_t GetDimValueFromGraphInputData(size_t data_index, size_t idx) const {
-    auto *shape = GetInputPointer<gert::Shape>(data_index);
-    if (shape == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return shape->GetDim(idx);
-  }
-  const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
-    auto *tensor = GetInputPointer<gert::Tensor>(data_index);
-    if (tensor == nullptr) {
-      return nullptr;
-    }
-    return tensor;
-  }
-};
-static_assert(std::is_standard_layout<InferShapeSymbolEvalContext>::value,
-              "The class InferShapeSymbolEvalContext must be a POD");
-} // namespace
-} // namespace gert
-
-extern "C" ge::graphStatus InferShape(gert::InferShapeSymbolEvalContext *context)
-{
-  auto s0 = context->GetDimValueFromGraphInputData(0, 1);
-  auto s1 = context->GetDimValueFromGraphInputData(1, 1);
-  auto s2 = context->GetDimValueFromGraphInputData(2, 1);
-
-  context->GetOutputShape(0)->SetDimNum(0);
-  context->GetOutputShape(0)->AppendDim(s0 + s1);
-  context->GetOutputShape(0)->AppendDim(s1 * s2);
-  context->GetOutputShape(0)->AppendDim(s2 - s1);
-  return ge::GRAPH_SUCCESS;
-}
-)";
-  EXPECT_EQ(code, expect);
-}
-
 TEST(CodegenInfershapeTest, TestInfershapeFuncWithLambda) {
   vector<vector<std::string>> symbol_shape_str{{"s0 + s1", "s1 * s2", "s2 - s1"}};
   codegen::InfershapeGen testGen;
@@ -181,13 +118,6 @@ namespace {
 
 class InferShapeSymbolEvalContext : public gert::InferShapeContext {
  public:
-  int64_t GetDimValueFromGraphInputData(size_t data_index, size_t idx) const {
-    auto *shape = GetInputPointer<gert::Shape>(data_index);
-    if (shape == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return shape->GetDim(idx);
-  }
   const gert::Tensor *GetGraphInputTensor(size_t data_index) const {
     auto *tensor = GetInputPointer<gert::Tensor>(data_index);
     if (tensor == nullptr) {
