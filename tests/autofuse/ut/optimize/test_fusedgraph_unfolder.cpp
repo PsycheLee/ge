@@ -24,6 +24,7 @@
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 #include "graph_utils.h"
 #include "ascir_utils.h"
+#include "graph/debug/ge_attr_define.h"
 #include "ge_op_types.h"
 #include "ascgen_log.h"
 #include "schedule_utils.h"
@@ -127,9 +128,13 @@ class GraphBuilder {
 ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   auto builder = GraphBuilder("test", node_type);
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDesc(), "_parent_node_index", 0);
   auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), "_parent_node_index", 1);
   auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDesc(), "_parent_node_index", 2);
   auto data3 = builder.AddNode("data3", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data3->GetOpDesc(), "_parent_node_index", 3);
 
   auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
   auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
@@ -163,8 +168,11 @@ ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
 ComputeGraphPtr BuildFusedGraphWithSharedData(const std::string node_type = "") {
   auto builder = GraphBuilder("BuildFusedGraphWithSharedData", node_type);
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDesc(), "_parent_node_index", 0);
   auto data1 = builder.AddNode("data1", "Data", 0, 2);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), "_parent_node_index", 1);
   auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDesc(), "_parent_node_index", 2);
 
   auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
   auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
@@ -188,6 +196,42 @@ ComputeGraphPtr BuildFusedGraphWithSharedData(const std::string node_type = "") 
 
 /**
  *         NetOutput
+ *            |
+ *          AscBc3
+ *        /     /\
+ *    AscBc1   AscBc2
+ *    /   \   / /
+ * data0  data1
+ */
+ComputeGraphPtr BuildFusedGraphWithSharedDataWithTwoData(const std::string node_type = "") {
+  auto builder = GraphBuilder("BuildFusedGraphWithSharedData", node_type);
+  auto data0 = builder.AddNode("data0", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data0->GetOpDesc(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 3);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), "_parent_node_index", 1);
+
+  auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
+  auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
+  auto ascbc3 = builder.AddNode("ascbc3", kAscGraphNodeType, 3, 1);
+
+  auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
+
+  builder.AddDataEdge(data0, 0, ascbc1, 0);
+  builder.AddDataEdge(data1, 0, ascbc1, 1);
+  builder.AddDataEdge(data1, 1, ascbc2, 0);
+  builder.AddDataEdge(data1, 2, ascbc2, 1);
+
+  builder.AddDataEdge(ascbc1, 0, ascbc3, 0);
+  builder.AddDataEdge(ascbc2, 0, ascbc3, 1);
+  builder.AddDataEdge(ascbc2, 1, ascbc3, 2);
+
+  builder.AddDataEdge(ascbc3, 0, netoutput1, 0);
+
+  return builder.GetGraph();
+}
+
+/**
+ *         NetOutput
  *        /    /\
  *    AscBc1  AscBc2
  *    /   \   /    \
@@ -196,8 +240,11 @@ ComputeGraphPtr BuildFusedGraphWithSharedData(const std::string node_type = "") 
 ComputeGraphPtr BuildFusedGraphWithMultiOutput(const std::string node_type = "") {
   auto builder = GraphBuilder("BuildFusedGraphWithMultiOutput", node_type);
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
-  auto data1 = builder.AddNode("data1", "Data", 0, 2);
+  ge::AttrUtils::SetInt(data0->GetOpDesc(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), "_parent_node_index", 1);
   auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDesc(), "_parent_node_index", 2);
 
   auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
   auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
@@ -206,7 +253,7 @@ ComputeGraphPtr BuildFusedGraphWithMultiOutput(const std::string node_type = "")
 
   builder.AddDataEdge(data0, 0, ascbc1, 0);
   builder.AddDataEdge(data1, 0, ascbc1, 1);
-  builder.AddDataEdge(data1, 1, ascbc2, 0);
+  builder.AddDataEdge(data1, 0, ascbc2, 0);
   builder.AddDataEdge(data2, 0, ascbc2, 1);
 
   builder.AddDataEdge(ascbc1, 0, netoutput1, 0);
@@ -228,8 +275,11 @@ ComputeGraphPtr BuildFusedGraphWithMultiOutput(const std::string node_type = "")
 ComputeGraphPtr BuildFusedGraphWithReuseOutput(const std::string node_type = "") {
   auto builder = GraphBuilder("BuildFusedGraphWithReuseOutput", node_type);
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
-  auto data1 = builder.AddNode("data1", "Data", 0, 2);
+  ge::AttrUtils::SetInt(data0->GetOpDesc(), "_parent_node_index", 0);
+  auto data1 = builder.AddNode("data1", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data1->GetOpDesc(), "_parent_node_index", 1);
   auto data2 = builder.AddNode("data2", "Data", 0, 1);
+  ge::AttrUtils::SetInt(data2->GetOpDesc(), "_parent_node_index", 2);
 
   auto ascbc1 = builder.AddNode("ascbc1", kAscGraphNodeType, 2, 1);
   auto ascbc2 = builder.AddNode("ascbc2", kAscGraphNodeType, 2, 2);
@@ -239,7 +289,7 @@ ComputeGraphPtr BuildFusedGraphWithReuseOutput(const std::string node_type = "")
 
   builder.AddDataEdge(data0, 0, ascbc1, 0);
   builder.AddDataEdge(data1, 0, ascbc1, 1);
-  builder.AddDataEdge(data1, 1, ascbc2, 0);
+  builder.AddDataEdge(data1, 0, ascbc2, 0);
   builder.AddDataEdge(data2, 0, ascbc2, 1);
 
   builder.AddDataEdge(ascbc1, 0, netoutput1, 0);
@@ -307,6 +357,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   ge::ascir_op::Output y("sub1_out0");
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
 }
 
 void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
@@ -366,6 +417,7 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   ge::ascir_op::Output y("sub1_out0");
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
 
   auto axis = graph.GetAllAxis();
   axis.erase(axis.begin());
@@ -383,7 +435,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
-  x1.ir_attr.SetIndex(1);
+  x1.ir_attr.SetIndex(0);
   x1.attr.sched.axis = {z0.id, z1.id};
   *x1.y.axis = {z0.id, z1.id};
   *x1.y.repeats = {s0, s2};
@@ -398,7 +450,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x1Local.y.strides = {s2, ONE};
 
   ge::ascir_op::Data x2("sub2_data1", graph);
-  x2.ir_attr.SetIndex(2);
+  x2.ir_attr.SetIndex(1);
   x2.attr.sched.axis = {z0.id, z1.id};
   *x2.y.axis = {z0.id, z1.id};
   *x2.y.repeats = {s0, s2};
@@ -430,6 +482,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   ge::ascir_op::Output y("sub2_out0");
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
 
   ge::ascir_op::Store store2("sub2_store1");
   store2.x = add.y;
@@ -441,6 +494,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   ge::ascir_op::Output y2("sub2_out1");
   y2.x = store2.y;
   y2.y.dtype = ge::DT_FLOAT16;
+  y2.ir_attr.SetIndex(1);
 }
 
 void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
@@ -453,7 +507,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("sub2_data0", graph);
-  x1.ir_attr.SetIndex(1);
+  x1.ir_attr.SetIndex(0);
   x1.attr.sched.axis = {z0.id, z1.id};
   *x1.y.axis = {z0.id, z1.id};
   *x1.y.repeats = {s0, s2};
@@ -468,7 +522,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x1Local.y.strides = {s2, ONE};
 
   ge::ascir_op::Data x2("sub2_data1", graph);
-  x2.ir_attr.SetIndex(2);
+  x2.ir_attr.SetIndex(1);
   x2.attr.sched.axis = {z0.id, z1.id};
   *x2.y.axis = {z0.id, z1.id};
   *x2.y.repeats = {s0, s2};
@@ -500,6 +554,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   ge::ascir_op::Output y("sub2_out0");
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
 
   ge::ascir_op::Store store2("sub2_store1");
   store2.x = add.y;
@@ -511,6 +566,79 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   ge::ascir_op::Output y2("sub2_out1");
   y2.x = store2.y;
   y2.y.dtype = ge::DT_FLOAT16;
+  y2.ir_attr.SetIndex(1);
+}
+
+void CreateAddAscGraph3SameData(ge::AscGraph &graph, const string &load1_offset = "0") {
+  auto ONE = Symbol(1);
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s2 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s2);
+  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
+
+  ge::ascir_op::Data x1("sub2_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s2};
+  *x1.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x1Local("sub2_load0");
+  x1Local.ir_attr.SetOffset(load1_offset);
+  x1Local.x = x1.y;
+  x1Local.attr.sched.axis = {z0.id, z1.id};
+  *x1Local.y.axis = {z0.id, z1.id};
+  *x1Local.y.repeats = {s0, s2};
+  *x1Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Data x2("sub2_data1", graph);
+  x2.ir_attr.SetIndex(1);
+  x2.attr.sched.axis = {z0.id, z1.id};
+  *x2.y.axis = {z0.id, z1.id};
+  *x2.y.repeats = {s0, s2};
+  *x2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Load x2Local("sub2_load1");
+  x2Local.ir_attr.SetOffset("0");
+  x2Local.x = x2.y;
+  x2Local.attr.sched.axis = {z0.id, z1.id};
+  *x2Local.y.axis = {z0.id, z1.id};
+  *x2Local.y.repeats = {s0, s2};
+  *x2Local.y.strides = {s2, ONE};
+
+  ge::ascir_op::Add add("sub2_add0");
+  add.x1 = x1Local.y;
+  add.x2 = x2Local.y;
+  add.attr.sched.axis = {z0.id, z1.id};
+  *add.y.axis = {z0.id, z1.id};
+  *add.y.repeats = {s0, s2};
+  *add.y.strides = {s2, ONE};
+
+  ge::ascir_op::Store x_out("sub2_store0");
+  x_out.x = add.y;
+  x_out.attr.sched.axis = {z0.id, z1.id};
+  *x_out.y.axis = {z0.id, z1.id};
+  *x_out.y.repeats = {s0, s2};
+  *x_out.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y("sub2_out0");
+  y.x = x_out.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Store store2("sub2_store1");
+  store2.x = add.y;
+  store2.attr.sched.axis = {z0.id, z1.id};
+  *store2.y.axis = {z0.id, z1.id};
+  *store2.y.repeats = {s0, s2};
+  *store2.y.strides = {s2, ONE};
+
+  ge::ascir_op::Output y2("sub2_out1");
+  y2.x = store2.y;
+  y2.y.dtype = ge::DT_FLOAT16;
+  y2.ir_attr.SetIndex(1);
 }
 
 void CreatConcatAscGraph(ge::AscGraph &graph) {
@@ -524,7 +652,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
 
   ge::ascir_op::Data x1("concat_data0", graph);
-  x1.ir_attr.SetIndex(3);
+  x1.ir_attr.SetIndex(0);
   x1.attr.sched.axis = {z0.id, z1.id};
   *x1.y.axis = {z0.id, z1.id};
   *x1.y.repeats = {s0, s1};
@@ -539,7 +667,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *x1Local.y.strides = {s1, ONE};
 
   ge::ascir_op::Data x2("concat_data1", graph);
-  x2.ir_attr.SetIndex(4);
+  x2.ir_attr.SetIndex(1);
   x2.attr.sched.axis = {z0.id, z1.id};
   *x2.y.axis = {z0.id, z1.id};
   *x2.y.repeats = {s0, s2};
@@ -554,7 +682,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *x2Local.y.strides = {s2, ONE};
 
   ge::ascir_op::Data concat_data2("concat_data2", graph);
-  concat_data2.ir_attr.SetIndex(4);
+  concat_data2.ir_attr.SetIndex(2);
   concat_data2.attr.sched.axis = {z0.id, z1.id};
   *concat_data2.y.axis = {z0.id, z1.id};
   *concat_data2.y.repeats = {s0, s2};
@@ -585,6 +713,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   ge::ascir_op::Output y("concat_out");
   y.x = x_out.y;
   y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
 }
 
 }  // namespace
@@ -630,7 +759,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_2_Add_Node) {
   ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 12UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 13UL);
 }
 
 /**
@@ -727,11 +856,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Offset) {
  *          AscBc3
  *        /    /\
  *    AscBc1  AscBc2
- *    /   \   /    \
- * data0  data1   data2
+ *    /   \   //
+ * data0  data1
  */
 TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
-  ComputeGraphPtr compute_graph = BuildFusedGraphWithSharedData();
+  ComputeGraphPtr compute_graph = BuildFusedGraphWithSharedDataWithTwoData();
   ASSERT_NE(compute_graph, nullptr);
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_asc_graph;
 
@@ -747,7 +876,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   ge::AscGraph concat_sub_graph("sub3_concat");
 
   CreateAddAscGraph(add_sub_graph1);
-  CreateAddAscGraph3(add_sub_graph2);
+  CreateAddAscGraph3SameData(add_sub_graph2);
   CreatConcatAscGraph(concat_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);

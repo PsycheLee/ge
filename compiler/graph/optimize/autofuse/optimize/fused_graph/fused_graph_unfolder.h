@@ -31,12 +31,14 @@ class FusedGraphUnfolder {
   static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes);
   static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
                                 const ge::ComputeGraphPtr &target_computer_graph);
+  static Status ReAssembleOutputIndex(const ge::ComputeGraphPtr &fused_graph);
+  static Status ReAssembleDataIndex(const ge::AscGraph &unfolded_asc_graph);
 
   static Status TransferInControlEdges(const std::set<ge::NodePtr> &src_nodes, ge::Node *const &asc_backend);
   static Status MergeInputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
   static Status MergeOutputNodes(const ge::ComputeGraphPtr &graph, ge::Node *const &asc_backend);
-  static Status RemoveSameIndexData(const ge::ComputeGraphPtr &graph);
-  static Status IsSameLoadNode(const ge::NodePtr &old_load, const ge::NodePtr &cur_load, bool &is_same);
+  static Status DoSameLoadCse(const ge::ComputeGraphPtr &fused_graph);
+  static Status IsSameLoadNode(const ge::NodePtr &lhs, const ge::NodePtr &rhs, bool &is_same);
   static Status RemoveRedundantLoads(const ge::ComputeGraphPtr &graph);
   static Status RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node, const bool force = false);
 };

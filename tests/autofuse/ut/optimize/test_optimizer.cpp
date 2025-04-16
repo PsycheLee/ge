@@ -13,6 +13,7 @@
 #include <ascir_ops.h>
 #include <ascir_utils.h>
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/debug/ge_attr_define.h"
 #define private public
 #include "optimize.h"
 #include "ascir_ops_utils.h"
@@ -1395,13 +1396,13 @@ TEST_F(TestOptimizer, MultiBroadcastCancellation_Not_Continues) {
 static ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   auto builder = GraphBuilder("test", node_type);
   auto data0 = builder.AddNode("data0", "Data", 0, 1);
-  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "index", 0);
+  ge::AttrUtils::SetInt(data0->GetOpDescBarePtr(), "_parent_node_index", 0);
   auto ascbc1 = builder.AddNode("ascbc1", "AscGraph", 1, 1);
   auto ascbc2 = builder.AddNode("ascbc2", "AscGraph", 1, 1);
-  auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 2, 0);
+  auto netoutput1 = builder.AddNode("netoutput1", ge::NETOUTPUT, 1, 0);
   builder.AddDataEdge(data0, 0, ascbc1, 0);
-  builder.AddDataEdge(ascbc1, 0, ascbc1, 0);
-  builder.AddDataEdge(ascbc1, 0, netoutput1, 0);
+  builder.AddDataEdge(ascbc1, 0, ascbc2, 0);
+  builder.AddDataEdge(ascbc2, 0, netoutput1, 0);
 
   return builder.GetGraph();
 }
@@ -1472,8 +1473,13 @@ static void CreatOneNodeAscGraph(ge::AscGraph &graph) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
 
-  ge::ascir_op::Data x1("data0", graph);
-  x1.ir_attr.SetIndex(2);
+  ge::ascir_op::Data x1("sub_data0", graph);
+  x1.ir_attr.SetIndex(0);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s2};
+  *x1.y.strides = {s2, ONE};
+
   ge::ascir_op::Load load("load0");
   load.x = x1.y;
   load.attr.sched.axis = {z0.id, z1.id};
@@ -1508,8 +1514,8 @@ static void CreatOneNodeAscGraph1(ge::AscGraph &graph) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
 
-  ge::ascir_op::Data x1("data1", graph);
-  x1.ir_attr.SetIndex(2);
+  ge::ascir_op::Data x1("sub_data1", graph);
+  x1.ir_attr.SetIndex(0);
   ge::ascir_op::Load load("load1");
   load.x = x1.y;
   load.attr.sched.axis = {z0.id, z1.id};

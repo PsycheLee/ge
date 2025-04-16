@@ -2879,7 +2879,7 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
   
 }
 
-TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_FAILED) {
+TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_SUCCESS) {
   ComputeGraphPtr graph = BuildGraph1("AscBackend");
   ASSERT_NE(graph, nullptr);
 
@@ -2901,7 +2901,7 @@ TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_FAILED) {
   }
 
   AscBackendPostProcessor post_processor;
-  ASSERT_NE(post_processor.Do(graph), SUCCESS);
+  ASSERT_EQ(post_processor.Do(graph), SUCCESS);
 }
 
 TEST_F(AscBackendPostProcessorTest, AdapterAndPass_OK) {

@@ -167,9 +167,6 @@ inline Status UpdateIndexForFusedAscBackendNode(const ComputeGraphPtr &ge_or_fus
 
 inline Status CompleteIndexAttrForAscGraph(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, CompleteAscIoIndex, "complete_asc_io_index"));
-
-  // 针对FusedAscBackendNode节点，同步其子图data节点index至图上其余AscBackend节点的AscGraph
-  GE_ASSERT_SUCCESS(UpdateIndexForFusedAscBackendNode(ge_or_fused_asc_backend_graph));
   return SUCCESS;
 }
 }  // namespace asc_adapt
