@@ -361,15 +361,15 @@ TEST_F(UtestModelUtils, GetWorkspaceDataAddrs_tensor_mem_type) {
   auto op_desc = add_node->GetOpDesc();
   EXPECT_NE(op_desc, nullptr);
 
-  op_desc->SetWorkspace({0x10001000, 0x10002000, 0, 0x10004000, 0x10008000});
-  op_desc->SetWorkspaceBytes({0x1000, 0x2000, 0, 0x1000, 0x3000});
+  op_desc->SetWorkspace({0x10001000, 0x10002000, 0, 0x10004000, 0x10008000, 0x1000c000});
+  op_desc->SetWorkspaceBytes({0x1000, 0x2000, 0, 0x1000, 0x3000, 0x5000});
 
   vector<int64_t> v_memory_type{RT_MEMORY_L1};
   AttrUtils::SetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, v_memory_type);
   // type number != workspace number.
   EXPECT_EQ(ModelUtils::GetWorkspaceDataAddrs(runtime_param, op_desc).size(), 0);
 
-  v_memory_type.assign({RT_MEMORY_L1, RT_MEMORY_P2P_DDR, RT_MEMORY_HBM, RT_MEMORY_HBM,RT_MEMORY_HBM});
+  v_memory_type.assign({RT_MEMORY_L1, RT_MEMORY_P2P_DDR, RT_MEMORY_HBM, RT_MEMORY_HBM, RT_MEMORY_HBM, kRtMemoryUB});
   AttrUtils::SetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, v_memory_type);
   AttrUtils::SetListInt(op_desc, ATTR_NAME_WORKSPACE_TYPE_LIST, v_memory_type);
 
@@ -393,7 +393,7 @@ TEST_F(UtestModelUtils, GetWorkspaceDataAddrs_tensor_mem_type) {
     mem_info.memory_base = &session_scope_mem_base_addr;
   }
   const vector<void *> workspace_addr = ModelUtils::GetWorkspaceDataAddrs(runtime_param, op_desc);
-  EXPECT_EQ(workspace_addr.size(), 5);
+  EXPECT_EQ(workspace_addr.size(), 6);
   EXPECT_EQ(workspace_addr.at(0), reinterpret_cast<void *>(0x10001000));
   EXPECT_EQ(workspace_addr.at(1), static_cast<void *>(&p2p_mem_base_addr + 0x10002000));
   EXPECT_EQ(workspace_addr.at(2), nullptr);

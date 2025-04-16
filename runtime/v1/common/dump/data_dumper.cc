@@ -58,7 +58,8 @@ bool ParseNameIndex(const std::string &node_name_index, std::string &node_name, 
 
 static bool IsTensorDescWithSkipDumpAddrType(const bool has_mem_type_attr, const std::vector<int64_t> &v_memory_type,
                                              const size_t i) {
-  return has_mem_type_attr && (v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1));
+  return has_mem_type_attr && ((v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1)) ||
+         (v_memory_type[i] == static_cast<int64_t>(ge::kRtMemoryUB)));
 }
 
 int64_t GetShapeSizeByJsonInfo(const nlohmann::json &json, uint32_t thread_id, size_t tensor_idx) {

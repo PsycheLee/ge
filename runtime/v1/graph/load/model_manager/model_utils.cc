@@ -40,13 +40,16 @@ constexpr char_t const *kWorkSpace = "workspace";
 constexpr char_t const *kInner = "built-in";
 constexpr char_t const *kVendors = "vendors";
 constexpr char_t const *kOpImpl = "op_impl";
-uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory,
+uint64_t GetWorkspaceMemTypeByPriority(const bool is_p2p_memory, const bool is_l1_memory, const bool is_ub_memory,
                                        const bool session_scope_memory) {
   if (is_p2p_memory) {
     return RT_MEMORY_P2P_DDR;
   }
   if (is_l1_memory) {
     return RT_MEMORY_L1;
+  }
+  if (is_ub_memory) {
+    return kRtMemoryUB;
   }
   if (session_scope_memory) {
     return kSessionScopeMemoryMask | RT_MEMORY_HBM;
@@ -427,6 +430,7 @@ Status ModelUtils::RefreshAddressByMemType(const RuntimeParam &model_param, cons
                                            void *&mem_addr) {
   switch (node_mem_info.mem_type_) {
     case RT_MEMORY_L1:  // fusion
+    case kRtMemoryUB:
       mem_addr = ValueToPtr(static_cast<uint64_t>(node_mem_info.logical_offset_));
       break;
     case RT_MEMORY_TS:
@@ -984,7 +988,9 @@ std::vector<void *> ModelUtils::GetWorkspaceDataAddrs(const RuntimeParam &model_
     const bool is_p2p_memory =
         has_mem_type_workspace && (static_cast<uint64_t>(workspace_memory_type[i]) == RT_MEMORY_P2P_DDR);
     const bool is_l1_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == RT_MEMORY_L1);
-    const uint64_t memory_type = GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, session_scope_memory);
+    const bool is_ub_memory = has_mem_type_attr && (static_cast<uint64_t>(v_memory_type[i]) == kRtMemoryUB);
+    const uint64_t memory_type = GetWorkspaceMemTypeByPriority(is_p2p_memory, is_l1_memory, is_ub_memory,
+                                                               session_scope_memory);
     const NodeMemInfo node_mem_info{memory_type, op_desc, i, kWorkSpace, v_workspace_bytes[i], v_workspace_offset[i]};
     void *mem_addr = nullptr;
     if (RefreshAddressByMemType(model_param, node_mem_info, mem_addr) != SUCCESS) {

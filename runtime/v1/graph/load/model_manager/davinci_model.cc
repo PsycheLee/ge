@@ -98,6 +98,9 @@ constexpr const char *kModelProfStageStr[kMdlProfStageNameEnd + 1] = {
     "TransAllVarData",
     "InitNodes",
     "DoTaskSink",
+    "CopyModelData",
+    "rtModelExecute",
+    "CopyOutputData",
     "unknown"};
 
 const std::string kPurpose("feature map,used for op input and output");
@@ -659,7 +662,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     // 加载阶段同老流程走全量model args h2d拷贝
     GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, stream, kModelLoadStage));
     args_manager_.InitDfxStatsticsEnd();
-    args_manager_.PrintDfxStatistics();
+    args_manager_.PrintDfxStatistics(kModelLoadStage);
     GE_CHK_RT_RET(rtStreamSynchronize(stream));
     GELOGI("Sync stream successfully, model_id: %u", model_id_);
   } else if (!feature_base_refreshable_) {
@@ -669,7 +672,7 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     // 加载阶段同老流程走全量model args h2d拷贝
     GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_, kModelLoadStage));
     args_manager_.InitDfxStatsticsEnd();
-    args_manager_.PrintDfxStatistics();
+    args_manager_.PrintDfxStatistics(kModelLoadStage);
   }
   return SUCCESS;
 }
@@ -1027,6 +1030,16 @@ void DavinciModel::InitModelProf() {
   GELOGI("Init davinci_model profiler flag:%d, get device model args table flag:%d.",
     static_cast<int32_t>(mdl_prof_.enable_flag), static_cast<int32_t>(mdl_prof_.get_model_args_device_table_flag));
 }
+
+void DavinciModel::InitModelExecuteProf() {
+  if (!mdl_prof_.enable_flag) {
+    return;
+  }
+  
+  mdl_prof_.stage_to_timestamp.clear();
+  mdl_prof_.execute_begin = ge::GetCurrentTimestamp();
+}
+
 void DavinciModel::GetCurTimestamp(uint64_t &cur_time) {
   if (!mdl_prof_.enable_flag) {
     return;
@@ -1083,6 +1096,29 @@ void DavinciModel::PrintfModelProfOfModelLoad() {
       GEEVENT("[GEPERFTRACE] The time cost of GraphLoader::Distribute of task_type[%u] is [%lu] micro seconds,"
       " task_num:%lu.", it.first, it.second, mdl_prof_.task_type_to_distribute_num[it.first]);
   }
+}
+
+void DavinciModel::PrintfModelProfOfModelExecute() {
+  if (!mdl_prof_.enable_flag) {
+    return;
+  }
+  mdl_prof_.execute_end = ge::GetCurrentTimestamp();
+
+  uint64_t nnexecute_t = mdl_prof_.execute_end - mdl_prof_.execute_begin;
+  
+  std::stringstream ss;
+  for (auto &it : mdl_prof_.stage_to_timestamp) {
+    ss << GetModelProfStageStr(it.first) << "_time[" << it.second << "]us,";
+  }
+  
+  std::stringstream ss_args_update;
+  args_manager_.CalculateDfxTime(ss_args_update);
+  GEEVENT("[GEPERFTRACE] graph_name:%s, graph_id:%u, model_id:%u, nnexecute_time[%lu]us, %s %s",
+    name_.c_str(), runtime_param_.graph_id, model_id_, nnexecute_t,
+    ss.str().c_str(), ss_args_update.str().c_str());
+  
+  // args manager 单独打印
+  args_manager_.PrintDfxStatistics();
 }
 
 int32_t DavinciModel::GetTaskNumOfStream(const uint32_t stream_id) const {
@@ -1982,7 +2018,8 @@ Status DavinciModel::GenMemAllocations(const std::map<uint32_t, OpDescPtr> &inde
   logical_mem_allocations_.emplace_back(not_change_mem_item);
   input_index_to_active_mem_base_addrs_.resize(input_index_to_allocation_ids_.size(), 0UL);
   output_index_to_active_mem_base_addrs_.resize(output_index_to_allocation_ids_.size(), 0UL);
-  allocation_ids_to_active_base_addr_ = args_manager_.GetActivateMemBaseAddrs(logical_mem_allocations_.size());
+  GE_ASSERT_SUCCESS(args_manager_.AllocKernelLaunchArgsHostMem(logical_mem_allocations_.size()));
+  allocation_ids_to_active_base_addr_ = args_manager_.GetActivateMemBaseAddrs();
   GE_CHECK_NOTNULL(allocation_ids_to_active_base_addr_);
   ConstructFixedFmActiveMemBase();
   return SUCCESS;
@@ -6029,9 +6066,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       ret_up : std::max(ret_up, active_mem_base_id_to_plicy[logical_mem_allocations_.size() - 1]);
     allocation_ids_to_active_base_addr_[logical_mem_allocations_.size() - 1] = 0;
   }
-  if (ret_up > 0) {
-    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
-  }
+
+  GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
   return SUCCESS;
 }
 
@@ -6082,9 +6118,8 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
       ret_up = std::max(ret_up, active_mem_base_id_to_plicy[logical_mem_allocations_.size() - 1]);
     }
   }
-  if (ret_up > 0) {
-    GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
-  }
+
+  GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_));
   return SUCCESS;
 }
 
@@ -6584,6 +6619,7 @@ void DavinciModel::RecordProfileTime() {
 Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
                                const std::vector<gert::Tensor> &input_tensor,
                                std::vector<gert::Tensor> &output_tensor) {
+  InitModelExecuteProf();
   is_async_mode_ = async_mode;
   if (logLevel_ <= DLOG_INFO) {
     GELOGD("Model Run start, model id:%u, data index:%u, flag:%d.",
@@ -6600,8 +6636,10 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageBeforeH2D] = std::chrono::system_clock::now());
-
+  
+  GetStageTimestampStart(kCopyMdlData);
   Status ret = CopyModelData(input_tensor, output_tensor);
+  GetStageTimestampEnd(kCopyMdlData);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Copy][ModelData] failed. model id: %u", model_id_);
     return ret;
@@ -6618,7 +6656,9 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
 
     GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_INFER_START));
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 0U, rt_model_stream_);
+    GetStageTimestampStart(kMdlExecute);
     const rtError_t rt_ret = rtModelExecute(rt_model_handle_, rt_model_stream_, 0U);
+    GetStageTimestampEnd(kMdlExecute);
     CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
     GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
 
@@ -6628,7 +6668,9 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
 
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageAfterRtExecute] = std::chrono::system_clock::now());
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
+  GetStageTimestampStart(kCopyOutputData);
   ret = CopyOutputData(output_tensor);
+  GetStageTimestampEnd(kCopyOutputData);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Copy][OutputData] to user failed, model_id:%u.", model_id_);
     return ACL_ERROR_GE_INTERNAL_ERROR;
@@ -6645,6 +6687,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, RecordProfileTime());
 
   GE_ASSERT_SUCCESS(LaunchEventForHcclGroupOrderedStream(rt_model_stream_));
+  PrintfModelProfOfModelExecute();
   return SUCCESS;
 }
 
@@ -6659,6 +6702,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
 Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, const InputData &input_data,
                                OutputData &output_data, const std::vector<GeTensor> &input_tensor,
                                const std::vector<GeTensor> &output_tensor) {
+  InitModelExecuteProf();
   is_async_mode_ = async_mode;
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
@@ -6670,8 +6714,10 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
 
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
+  GetStageTimestampStart(kCopyMdlData);
   Status ret = CopyModelData(const_cast<InputData &>(input_data), output_data,
                              input_tensor, output_tensor);
+  GetStageTimestampEnd(kCopyMdlData);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Copy][ModelData] failed. model id: %u", model_id_);
     return ret;
@@ -6695,7 +6741,9 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
       // MDC场景:使用的是forbidden流+模型执行时设置了超时时间时，调用rtModelExecuteSync接口，其内部会做流同步，超时会abort model
       const int32_t stream_sync_timeout_exe = GetContext().StreamSyncTimeout();
       GELOGD("[NnExecute] Get stream_sync_timeout_exe: %d.", stream_sync_timeout_exe);
+      GetStageTimestampStart(kMdlExecute);
       const rtError_t rt_ret = rtModelExecuteSync(rt_model_handle_, rt_model_stream_, 0U, stream_sync_timeout_exe);
+      GetStageTimestampEnd(kMdlExecute);
       CANN_PROFILING_STEP_TRACE(model_id_, iterator_count_, 1U, rt_model_stream_);
       GE_CHK_RT_EXEC(rt_ret, return RT_ERROR_TO_GE_STATUS(rt_ret));
     } else {
@@ -6727,7 +6775,9 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_AFTER_PROC_START));
   output_data.index = input_data.index;
   output_data.model_id = model_id_;
+  GetStageTimestampStart(kCopyOutputData);
   ret = CopyOutputData(output_data, output_tensor);
+  GetStageTimestampEnd(kCopyOutputData);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Copy][OutputData] to user failed, model_id:%u.", model_id_);
     return ACL_ERROR_GE_INTERNAL_ERROR;
@@ -6739,6 +6789,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   }
 
   GE_ASSERT_SUCCESS(LaunchEventForHcclGroupOrderedStream(rt_model_stream_));
+  PrintfModelProfOfModelExecute();
   return SUCCESS;
 }
 

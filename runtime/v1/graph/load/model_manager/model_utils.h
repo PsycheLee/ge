@@ -18,6 +18,7 @@
 #include "graph/utils/tensor_adapter.h"
 #include "common/model/ge_root_model.h"
 #include "register/op_impl_space_registry.h"
+#include "framework/common/types.h"
 
 namespace ge {
 enum IowMemoryType : uint64_t {
@@ -57,6 +58,7 @@ class ModelUtils {
           ss << "P] ";
           break;
         case RT_MEMORY_L1:
+        case kRtMemoryUB:
         case RT_MEMORY_TS:
         case RT_MEMORY_HBM:
         default:

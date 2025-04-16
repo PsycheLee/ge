@@ -77,6 +77,8 @@ TEST_F(HcclTaskInfoTest, Calculate_Update_Args) {
   op_desc->SetOutputOffset({8});
   op_desc->SetOpKernelLibName(kEngineNameHccl);
 
+  (void)AttrUtils::SetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, {kRtMemoryUB});
+
   model.runtime_param_.mem_size = 1024;
   model.runtime_param_.mem_base = reinterpret_cast<uintptr_t>(malloc(1024));
   MemAllocation not_change_mem_item = {0, 0U, UINT64_MAX, ge::MemAllocation::Type::ABSOLUTE, 0U};

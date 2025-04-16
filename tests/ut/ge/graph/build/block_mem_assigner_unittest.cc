@@ -855,6 +855,8 @@ TEST_F(UtestBlockMemAssigner, ContinousOutputResueLifeCheck) {
   ge::GraphUtils::AddEdge(node_d->GetOutDataAnchor(0), node_e->GetInDataAnchor(1));
   graph->TopologicalSorting();
 
+  (void)AttrUtils::SetListInt(node_a->GetOpDesc(), TVM_ATTR_NAME_WORKSPACE_TYPE, {kRtMemoryUB});
+
   MemAssistInfo mem_assist_info;
   mem_assist_info.compute_graph = graph;
   auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,

@@ -4024,7 +4024,7 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
                     GELOGI("Tensor has no size"));
 
     // fusion: other type's size not means malloc HBM memory
-    if (has_mem_type_attr && (memorys_type[i] == RT_MEMORY_L1)) {
+    if (has_mem_type_attr && ((memorys_type[i] == RT_MEMORY_L1) || (memorys_type[i] == kRtMemoryUB))) {
       GELOGI("fusion: node[%s], output[%s], output memory type [%ld]",
              op_desc->GetNamePtr(), op_desc->GetOutputNameByIndex(i).c_str(), memorys_type[i]);
       size = 0;  // no need assgin block memory
@@ -4136,7 +4136,8 @@ Status BlockMemAssigner::AssignWorkSpaceMemoryWithReuse(const NodePtr &node, std
     life_end_ = 0U;
     // fusion: other type's size not means malloc HBM memory
     bool workspace_skip_flag = false;
-    if (has_tvm_workspace_mem_type_attr && tvm_workspace_types[i] == RT_MEMORY_L1) {
+    if (has_tvm_workspace_mem_type_attr && ((tvm_workspace_types[i] == RT_MEMORY_L1)
+                                            || (tvm_workspace_types[i] == kRtMemoryUB))) {
       GELOGI(
           "fusion:node[%s]workspace index[%zu] is not hbm type, add to zero_memory_list, workspace memory type [%ld]",
           node_op_desc->GetNamePtr(), i, tvm_workspace_types[i]);
@@ -4760,7 +4761,8 @@ void BlockMemAssigner::SetOffsetSize(const NodeTypeIndex &node_type, const Memor
     } else {
       // fusion: keep the original other type offset value from op_desc
       bool set_out_offset = (!has_mem_type_attr) ||
-        (memorys_type.size() > node_type.index_ && memorys_type[node_type.index_] != RT_MEMORY_L1);
+        (memorys_type.size() > node_type.index_ && memorys_type[node_type.index_] != RT_MEMORY_L1 &&
+                             (memorys_type[node_type.index_] != kRtMemoryUB));
       if (set_out_offset) {
         output_list.at(node_type.index_) = offset;
       }
@@ -4776,7 +4778,8 @@ void BlockMemAssigner::SetOffsetSize(const NodeTypeIndex &node_type, const Memor
     bool has_workspace_mem_type = ge::AttrUtils::GetListInt(op_desc, TVM_ATTR_NAME_WORKSPACE_TYPE, workspace_mem_type);
     // fusion: keep the original other type offset value from op_desc
     bool set_workspace_offset = (!has_workspace_mem_type) ||
-      (workspace_mem_type.size() > node_type.index_ && workspace_mem_type[node_type.index_] != RT_MEMORY_L1);
+      (workspace_mem_type.size() > node_type.index_ && workspace_mem_type[node_type.index_] != RT_MEMORY_L1 &&
+                                 (workspace_mem_type[node_type.index_] != kRtMemoryUB));
     if (set_workspace_offset) {
       workspace_list.at(node_type.index_) = offset;
     }

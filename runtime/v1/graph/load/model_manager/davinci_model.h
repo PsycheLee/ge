@@ -128,6 +128,9 @@ enum ModelProfStage : int32_t {
   kTransAllData,
   kInitAllNodes,
   kDoTaskSink,
+  kCopyMdlData,
+  kMdlExecute,
+  kCopyOutputData,
   kMdlProfStageNameEnd
 };
 
@@ -136,6 +139,8 @@ struct DavinciModelProf {
   bool get_model_args_device_table_flag = false;
   uint64_t init_begin;
   uint64_t init_end;
+  uint64_t execute_begin;
+  uint64_t execute_end;
   // 以下定义数据记录受环境变量控制
   std::map<ModelProfStage, uint64_t> stage_to_timestamp;
   std::map<uint32_t, uint64_t> task_type_to_distribute_time;
@@ -1555,10 +1560,12 @@ class DavinciModel {
   uint32_t fisrt_input_index_of_merge_copy_{0U};  // index of input locate at the begin of merge copy buffer
 
   void InitModelProf();
+  void InitModelExecuteProf();
   void GetCurTimestamp(uint64_t &cur_time);
   void GetStageTimestampStart(ModelProfStage stage);
   void GetStageTimestampEnd(ModelProfStage stage);
   void PrintfModelProfOfModelLoad();
+  void PrintfModelProfOfModelExecute();
   void UpdateTaskTypeStat(const uint32_t task_type, const uint64_t start_t, const uint64_t end_t);
   DavinciModelProf mdl_prof_{};
 

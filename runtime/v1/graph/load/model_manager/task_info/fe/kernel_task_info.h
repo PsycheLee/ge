@@ -179,7 +179,7 @@ class KernelTaskInfo : public TaskInfo {
   uint8_t IsL2CpToDDR(const uint8_t origain_L2_load_to_ddr) const;
 
   Status SuperKernelDistribute();
-  bool IsL1FusionOp(const OpDescPtr &op_desc) const;
+  bool IsL1OrUBFusionOp(const OpDescPtr &op_desc) const;
   Status SetIoAddrs();
   void GetAtomicOutAddrs(const std::vector<uint64_t> &output_data_addrs,
                          std::vector<uint64_t> &atomic_output_data_addrs) const;
@@ -347,6 +347,7 @@ class KernelTaskInfo : public TaskInfo {
   ArgsFormatInfo args_format_holder_;
   std::map<uint64_t, uint64_t> cust_to_relevant_offset_;
   std::vector<uint64_t> l0_dump_list_;
+  int64_t args_offset_from_pls_{0};
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_TASK_INFO_KERNEL_TASK_INFO_H_
