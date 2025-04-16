@@ -139,6 +139,7 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
+#include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 
 namespace {
 const char *const kSummary = "Summary";
@@ -2727,6 +2728,7 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   DimensionComputePass dimension_compute_pass;
   UselessControlOutRemovePass useless_control_out_remove_pass;
   ReplaceWithEmptyConstPass replace_with_empty_const_pass;
+  Dim1TransposeToSqueezePass dim1transpose_to_squeeze_pass;
   names_to_passes.emplace_back("EnterPass", &enter_pass);
   names_to_passes.emplace_back("AddNPass", &addn_pass);
   names_to_passes.emplace_back("SwitchDeadBranchElimination", &switch_dead_branch_elimination);
@@ -2743,6 +2745,7 @@ Status GraphManager::OptimizeStage1(ge::ComputeGraphPtr &compute_graph) {
   names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
   names_to_passes.emplace_back("DimensionAdjustPass", &dimension_adjust_pass);
   names_to_passes.emplace_back("UselessControlOutRemovePass", &useless_control_out_remove_pass);
+  names_to_passes.emplace_back("Dim1TransposeToSqueezePass", &dim1transpose_to_squeeze_pass);
   GE_TIMESTAMP_START(names_to_passes);
   ret = GEPass(compute_graph).Run(names_to_passes);
   GE_TIMESTAMP_EVENT_END(names_to_passes, "GraphManager::OptimizeStage1_2");
