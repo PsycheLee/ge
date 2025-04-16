@@ -18,7 +18,8 @@ add_library(test_ascendc OBJECT
     ./test_reduce.cpp
     ./test_reduce_init.cpp
     ./test_reciprocal.cpp
-    ./test_sigmoid.cpp)
+    ./test_sigmoid.cpp
+    ./test_bitwiseand.cpp)
 target_link_libraries(test_ascendc
     ascendc_api_extend
     tikicpulib_ascend910B1

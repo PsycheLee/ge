@@ -21,6 +21,7 @@ set(ascendc_api_extend_src
     reduce_init.h
     cast.h
     reciprocal.h
+    bitwise_and.h
     )
 add_custom_command(OUTPUT ascendc_api_extend_text.h
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}

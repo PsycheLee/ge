@@ -30,6 +30,7 @@ add_library(e2e_com SHARED
     ./e2e_load_max_min_store.cpp
     ./e2e_rsum.cpp
     ./e2e_load_reciprocal_store.cpp
+    ./e2e_load_bitwiseand_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     ascir
@@ -78,3 +79,4 @@ add_subdirectory(load_rsum_store)
 add_subdirectory(constant_load_gt_store_expect_code)
 add_subdirectory(constant_load_le_store_expect_code)
 add_subdirectory(load_reciprocal_store)
+add_subdirectory(load_bitwiseand_store)

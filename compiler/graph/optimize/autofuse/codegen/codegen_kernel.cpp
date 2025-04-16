@@ -2817,7 +2817,8 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
-      {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}}
+      {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}},
+      {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}}
   };
 
   std::vector<reference_wrapper<const Tensor>> input_tensors;

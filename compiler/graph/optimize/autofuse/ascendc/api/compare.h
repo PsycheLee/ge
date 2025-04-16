@@ -379,6 +379,49 @@ inline __aicore__ void CompareExtendEQ(const AscendC::LocalTensor<T> &dst,      
 }
 
 template <typename InT, typename OutT>
+inline __aicore__ void CompareExtendGtInt32(const LocalTensor<OutT>& dst, const LocalTensor<InT>& src0,
+  const LocalTensor<InT>& src1, const uint32_t cal_cnt, LocalTensor<uint8_t>& tmp_buf)
+{
+  uint32_t buf_max_cnt = tmp_buf.GetSize() * sizeof(uint8_t) / sizeof(int32_t);
+  uint32_t loop_cnt = cal_cnt / buf_max_cnt;
+  LocalTensor<int32_t> inter_buf = tmp_buf.ReinterpretCast<int32_t>();
+  uint32_t offset = 0;
+  uint32_t max_rpt_cnts = buf_max_cnt * sizeof(int32_t) / ONE_REPEAT_BYTE_SIZE;
+  for (uint32_t i = 0; i < loop_cnt; i++) {
+    AscendC::Sub(inter_buf, src0[offset], src1[offset], buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    LocalTensor<half> half_buf = inter_buf.ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    offset += buf_max_cnt;
+  }
+  uint32_t tail_cnt = cal_cnt - offset;
+  if (tail_cnt > 0) {
+    AscendC::Sub(inter_buf, src0[offset], src1[offset], tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, tail_cnt);
+    LocalTensor<half> half_buf = inter_buf.ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, tail_cnt);
+  }
+}
+
+template <typename InT, typename OutT>
 inline __aicore__ void CompareExtend(const LocalTensor<OutT>& dst,
                                      const LocalTensor<InT>& src0,
                                      const LocalTensor<InT>& src1,
@@ -386,6 +429,14 @@ inline __aicore__ void CompareExtend(const LocalTensor<OutT>& dst,
                                      const uint32_t cal_cnt,
                                      LocalTensor<uint8_t>& tmp_buf)
 {
+  if constexpr (AscendC::IsSameType<InT, int32_t>::value && AscendC::IsSameType<OutT, uint8_t>::value) {
+    if (mode != CMPMODE::GT && mode != CMPMODE::EQ) {
+      ASSERT(false && "CompareExtend mode only support EQ/GT when DataType is int32.");
+    }
+    if(mode == CMPMODE::GT) {
+      return CompareExtendGtInt32(dst, src0, src1, cal_cnt, tmp_buf);
+    }
+  }
   const int32_t one_block_cnt = ONE_BLK_SIZE / sizeof(InT);
   const uint16_t compare_size = KernelUtils::BlkAlign<uint8_t>((64 * MAX_REPEAT_TIMES) / 8);
   const uint16_t max_compare_size = (compare_size > 3072)? 3072 : compare_size;
