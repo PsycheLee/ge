@@ -2827,10 +2827,10 @@ TEST_F(SymbolicShapeComputeUT, test_batchmatmulv2_infershape) {
   ASSERT_EQ(out_shape.GetDim(4), Symbol("s3"));
 }
 
-void ConcatV2DHostComputeTestCommon(EsbGraph *graph_, const GeShape &data1_shape, const GeShape &data2_shape,
-                                    const GeShape &data3_shape, int64_t concat_dim,
-                                    const gert::SymbolShape &expect_out_shape,
-                                    const std::vector<Expression> &expect_out_values) {
+void EXPECT_ConcatV2DHostComputeTestCommon(EsbGraph *graph_, const GeShape &data1_shape, const GeShape &data2_shape,
+                                           const GeShape &data3_shape, int64_t concat_dim,
+                                           const gert::SymbolShape &expect_out_shape,
+                                           const std::vector<Expression> &expect_out_values) {
   std::vector<int64_t> const_data1 = {1, 1, 1, 1, 1, 1, 1, 1};
   auto data1 = EsCreateConstInt64(graph_, const_data1.data(), data1_shape.GetDims().data(), data1_shape.GetDimNum());
   std::vector<int64_t> const_data2 = {2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2};
@@ -2877,8 +2877,8 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute1) {
       c2, c2, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3, c3,
   };
 
-  ConcatV2DHostComputeTestCommon(graph_, GeShape({2, 2, 2}), GeShape({3, 2, 2}), GeShape({4, 2, 2}), 0,
-                                 gert::SymbolShape({Symbol(9), Symbol(2), Symbol(2)}), expect_out_values);
+  EXPECT_ConcatV2DHostComputeTestCommon(graph_, GeShape({2, 2, 2}), GeShape({3, 2, 2}), GeShape({4, 2, 2}), 0,
+                                        gert::SymbolShape({Symbol(9), Symbol(2), Symbol(2)}), expect_out_values);
 }
 TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute2) {
   // 拼接1轴
@@ -2888,8 +2888,8 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute2) {
   std::vector<Expression> expect_out_values = {c1, c1, c1, c1, c2, c2, c2, c2, c2, c2, c3, c3, c3, c3, c3, c3, c3, c3,
                                                c1, c1, c1, c1, c2, c2, c2, c2, c2, c2, c3, c3, c3, c3, c3, c3, c3, c3};
 
-  ConcatV2DHostComputeTestCommon(graph_, GeShape({2, 2, 2}), GeShape({2, 3, 2}), GeShape({2, 4, 2}), 1,
-                                 gert::SymbolShape({Symbol(2), Symbol(9), Symbol(2)}), expect_out_values);
+  EXPECT_ConcatV2DHostComputeTestCommon(graph_, GeShape({2, 2, 2}), GeShape({2, 3, 2}), GeShape({2, 4, 2}), 1,
+                                        gert::SymbolShape({Symbol(2), Symbol(9), Symbol(2)}), expect_out_values);
 }
 TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute3) {
   // 拼接3轴
@@ -2899,8 +2899,8 @@ TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute3) {
   std::vector<Expression> expect_out_values = {c1, c1, c2, c2, c2, c3, c3, c3, c3, c1, c1, c2, c2, c2, c3, c3, c3, c3,
                                                c1, c1, c2, c2, c2, c3, c3, c3, c3, c1, c1, c2, c2, c2, c3, c3, c3, c3};
 
-  ConcatV2DHostComputeTestCommon(graph_, GeShape({2, 2, 2}), GeShape({2, 2, 3}), GeShape({2, 2, 4}), 2,
-                                 gert::SymbolShape({Symbol(2), Symbol(2), Symbol(9)}), expect_out_values);
+  EXPECT_ConcatV2DHostComputeTestCommon(graph_, GeShape({2, 2, 2}), GeShape({2, 2, 3}), GeShape({2, 2, 4}), 2,
+                                        gert::SymbolShape({Symbol(2), Symbol(2), Symbol(9)}), expect_out_values);
 }
 TEST_F(SymbolicShapeComputeUT, test_concatv2d_hostcompute4) {
   // 只有一个输入

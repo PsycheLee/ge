@@ -126,6 +126,7 @@ target_compile_options(fmk_parser_stub PRIVATE
     -fno-common
     -Wextra
     -Wfloat-equal
+    -Werror=return-type
 )
 
 target_compile_definitions(fmk_parser_stub PRIVATE

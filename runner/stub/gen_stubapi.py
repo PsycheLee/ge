@@ -22,12 +22,13 @@ logging.basicConfig(stream=sys.stdout, format='[%(asctime)s] [%(lineno)s] %(leve
     this attr is used for symbol table visible
 """
 GE_ATTR = 'GE_FUNC_VISIBILITY'
+GE_ATTR_LIST = GE_ATTR.split(' ')
 
 """
     generate stub func body by return type
 """
 RETURN_STATEMENTS = {
-    'graphStatus': '    std::cout << "[ERROR]: stub library libgraph or libge_compiler cannot be used for execution, please check your "\n '
+    'graphStatus': '    std::cout << "[ERROR]: stub library libgraph or libge_compiler cannot be used for execution, please check your "\n'
                    '        << "environment variables and compilation options to make sure you use the correct library."\n'
                    '        << std::endl;\n'
                    '    return ACL_ERROR_COMPILING_STUB_MODE;',
@@ -63,6 +64,8 @@ RETURN_STATEMENTS = {
     'size_t': '    return 0;',
     'float': '    return 0.0f;',
     'bool': '    return false;',
+    'ge::AscendString': '    return "";',
+    'CompiledGraphSummaryPtr': '    return nullptr;',
 }
 
 """
@@ -181,6 +184,9 @@ class H2CC(object):
         all_items = func.split()
         start = 0
         return_type = all_items[start]
+        if return_type in GE_ATTR_LIST:
+            start += 1
+            return_type = all_items[start]
         if return_type == "const":
             start += 1
             return_type = all_items[start]
