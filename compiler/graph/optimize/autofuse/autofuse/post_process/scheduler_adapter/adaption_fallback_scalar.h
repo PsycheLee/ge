@@ -40,39 +40,19 @@ inline Status FallbackScalar(AscGraph &asc_graph, [[maybe_unused]] const NodePtr
     if (IsInScalarFallbackBlackList(next_node)) {
       continue;
     }
-    const auto store_node_opdesc = next_node->GetOpDesc();
-    GE_ASSERT_NOTNULL(store_node_opdesc);
-    const auto store_node_attr = store_node_opdesc->GetAttrsGroup<AscNodeAttr>();
-    GE_ASSERT_NOTNULL(store_node_attr);
 
-    const auto store_output_tensor_desc = store_node_opdesc->MutableOutputDesc(0);
-    GE_ASSERT_NOTNULL(store_output_tensor_desc);
-    auto store_output_attr = store_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    GE_ASSERT_NOTNULL(store_output_attr);
+    asc_adapt::TensorInfo tensor_info;
+    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfo(next_node, tensor_info));
 
-    const auto current_broadcast_axis = store_output_attr->axis;
-    auto current_broadcast_repeats = store_output_attr->repeats;
-    auto current_broadcast_strides = store_output_attr->strides;
-
-    auto broadcast_info = current_broadcast_axis;
+    tensor_info.broadcast_info = tensor_info.axis;
     const auto peer_node_opdesc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(peer_node_opdesc);
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, node, broadcast_info.size()));
-    auto current_topo_id = peer_node_opdesc->GetId() + broadcast_info.size();
-    auto store_dtype = store_output_tensor_desc->GetDataType();
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, node, tensor_info.broadcast_info.size()));
+    tensor_info.current_topo_id = peer_node_opdesc->GetId() + tensor_info.broadcast_info.size();
 
-    GE_ASSERT_TRUE(broadcast_info.size() > 0U);
-    for (auto index = broadcast_info.size(); index > 0U; index--) {
-      const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index - 1U);
-      GE_ASSERT_NOTNULL(b_node);
-      GE_ASSERT_SUCCESS(asc_adapt::ConnectBroadcastNodeToStore(next_node, b_node));
-      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, current_broadcast_axis, current_broadcast_repeats,
-                                                            current_broadcast_strides, broadcast_info[index - 1U]));
-      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, store_node_attr->sched.axis));
-      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeTopoInfo(b_node, current_topo_id));
-      GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, store_dtype));
-      current_topo_id--;
-    }
+    auto connect_node = next_node;
+    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(asc_graph, node, connect_node, tensor_info,
+                                                                  tensor_info.store_node_attr));
   }
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));

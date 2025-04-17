@@ -90,7 +90,7 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
   ComputeGraphPtr compute_graph;
   // 给ascbackend node创建子图
   compute_graph =
-      ComGraphMakeShared<ComputeGraph>("FusedComputeGraph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
+      ComGraphMakeShared<ComputeGraph>(node->GetName());
   GE_ASSERT_NOTNULL(compute_graph);
 
   if (node->GetType() == kAscBackendType) {

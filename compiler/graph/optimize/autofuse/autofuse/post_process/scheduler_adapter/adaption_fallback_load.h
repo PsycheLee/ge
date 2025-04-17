@@ -17,6 +17,16 @@
 
 namespace ge {
 namespace asc_adapt {
+struct TensorInfo {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  std::vector<int64_t> broadcast_info;
+  unsigned long current_topo_id;
+  DataType store_dtype;
+  AscNodeAttr *store_node_attr;
+};
+
 inline Status UpdateLoadNodeOutput(const NodePtr &data_node, AscTensorAttr *load_output_attr) {
   const auto data_node_opdesc = data_node->GetOpDesc();
   GE_ASSERT_NOTNULL(data_node_opdesc);
@@ -242,6 +252,45 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
 
 inline Status FallbackLoadToBroadcastAndTranspose(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackLoad, "fallback_load"));
+  return SUCCESS;
+}
+
+inline Status CreateAndUpdateBroadcastNodeInfo(AscGraph &asc_graph, const NodePtr &node,
+                                               NodePtr &connect_node, TensorInfo &tensor_info,
+                                               const AscNodeAttr *store_node_attr) {
+  const std::vector<int64_t> &broadcast_info = tensor_info.broadcast_info;
+  GE_ASSERT_TRUE(broadcast_info.size() > 0U);
+  for (auto index = broadcast_info.size(); index > 0U; index--) {
+    const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index - 1U);
+    GE_ASSERT_NOTNULL(b_node);
+    GE_ASSERT_SUCCESS(asc_adapt::ConnectBroadcastNodeToStore(connect_node, b_node));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, tensor_info.axis, tensor_info.repeats,
+                                                          tensor_info.strides, broadcast_info[index - 1U]));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, store_node_attr->sched.axis));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeTopoInfo(b_node, tensor_info.current_topo_id));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, tensor_info.store_dtype));
+    tensor_info.current_topo_id--;
+    connect_node = b_node;
+  }
+  return SUCCESS;
+}
+
+inline Status GetTensorInfo(const NodePtr &node, asc_adapt::TensorInfo &tensor_info) {
+  const auto store_node_opdesc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(store_node_opdesc);
+  const auto store_node_attr = store_node_opdesc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(store_node_attr);
+  tensor_info.store_node_attr = store_node_attr;
+
+  const auto store_output_tensor_desc = store_node_opdesc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(store_output_tensor_desc);
+  auto store_output_attr = store_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(store_output_attr);
+
+  tensor_info.axis = store_output_attr->axis;
+  tensor_info.repeats = store_output_attr->repeats;
+  tensor_info.strides = store_output_attr->strides;
+  tensor_info.store_dtype = store_output_tensor_desc->GetDataType();
   return SUCCESS;
 }
 }  // namespace asc_adapt

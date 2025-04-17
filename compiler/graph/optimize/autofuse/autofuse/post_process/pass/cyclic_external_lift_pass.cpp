@@ -136,38 +136,18 @@ Status InsertBroadcastNode(AscGraph &graph, std::set<int64_t> &broadcast_axis) {
     NodePtr peer_node;
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_node, 0));
 
-    const auto store_node_opdesc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(store_node_opdesc);
-    const auto store_node_attr = store_node_opdesc->GetAttrsGroup<AscNodeAttr>();
-    GE_ASSERT_NOTNULL(store_node_attr);
-
-    const auto store_output_tensor_desc = store_node_opdesc->MutableOutputDesc(0);
-    GE_ASSERT_NOTNULL(store_output_tensor_desc);
-    auto store_output_attr = store_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    GE_ASSERT_NOTNULL(store_output_attr);
-
-    const auto current_broadcast_axis = store_output_attr->axis;
-    auto current_broadcast_repeats = store_output_attr->repeats;
-    auto current_broadcast_strides = store_output_attr->strides;
+    asc_adapt::TensorInfo tensor_info;
+    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfo(node, tensor_info));
 
     const auto peer_node_opdesc = peer_node->GetOpDesc();
     GE_ASSERT_NOTNULL(peer_node_opdesc);
     GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(graph, peer_node, broadcast_info.size()));
-    auto current_topo_id = peer_node_opdesc->GetId() + broadcast_info.size();
-    auto store_dtype = store_output_tensor_desc->GetDataType();
+    tensor_info.current_topo_id = peer_node_opdesc->GetId() + broadcast_info.size();
+    tensor_info.broadcast_info = broadcast_info;
 
-    GE_ASSERT_TRUE(broadcast_info.size() > 0U);
-    for (auto index = broadcast_info.size(); index > 0U; index--) {
-      const auto b_node = asc_adapt::CreateBroadcastNode(graph, node, broadcast_info, index - 1U);
-      GE_ASSERT_NOTNULL(b_node);
-      GE_ASSERT_SUCCESS(asc_adapt::ConnectBroadcastNodeToStore(node, b_node));
-      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, current_broadcast_axis, current_broadcast_repeats,
-                                                            current_broadcast_strides, broadcast_info[index - 1U]));
-      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, store_node_attr->sched.axis));
-      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeTopoInfo(b_node, current_topo_id));
-      GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, store_dtype));
-      current_topo_id--;
-    }
+    auto connect_node = static_cast<NodePtr>(node);
+    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(graph, node, connect_node, tensor_info,
+                                                                  tensor_info.store_node_attr));
   }
   return SUCCESS;
 }
