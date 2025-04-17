@@ -16,6 +16,7 @@ import shutil
 import tempfile
 import platform
 import json
+import time
 from tbe.common.buildcfg import get_current_build_config
 from tbe.tikcpp.compile_op import CommonUtility, AscendCLogLevel
 import tbe.common.utils.log as logger
@@ -24,6 +25,8 @@ from .pyautofuse import Schedule, CodeGen, ascir
 from .ascbc_kernel_compile import ascbc_kernel_compile, camel_to_snake
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
+perf_trace = os.getenv('EXPERIMENTAL_AUTOFUSE_PERFTRACE', '0')
+timestamp_list = []
 
 
 def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
@@ -170,6 +173,21 @@ def modify_json_file(json_file, host_so):
         json.dump(data, f, indent=4)
 
 
+def timestamp_set(is_start_stamp):
+    """
+    设置时间戳列表
+    """
+    if perf_trace == '0':
+        return
+    timestamp = time.perf_counter()
+    if is_start_stamp:
+        timestamp_list.append(timestamp)
+    else:
+        start = timestamp_list[-1]
+        cost_time = (timestamp - start) * 1e6
+        timestamp_list[-1] = cost_time
+
+
 def asc_graph_compile(*args, asc_graph, temp_dir, params):
     """入口为asc graph场景"""
     #获取ascgraph信息
@@ -181,6 +199,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     msg = f"graph_name:{graph_name}, input_num:{input_num}, output_num:{output_num}, kernel_name:{kernel_name}"
     CommonUtility.print_compile_log("", msg, AscendCLogLevel.LOG_DEBUG)
 
+    timestamp_set(is_start_stamp=True)
     graph_name = camel_to_snake(graph_name)
     code_gen = CodeGen()
     tiling_data_src, op_kernel_src = code_gen.device_code_generator(asc_graph, schedule_results)
@@ -190,10 +209,13 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
     generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
     generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
+    timestamp_set(is_start_stamp=False)
+    timestamp_set(is_start_stamp=True)
     kernel_file, json_file = ascbc_kernel_compile(args, graph_name=graph_name, kernel_name=kernel_name,
         input_num=input_num, output_num=output_num,
         temp_build_dir=kernel_build_dir, impl_mode=params.get('impl_mode'),
         use_list_tensor_desc=use_list_tensor_desc, enable_parallel_compile=enable_parallel_compile)
+    timestamp_set(is_start_stamp=False)
 
     #编译host so
     if not check_keys_in_dict(params, ['output_symbol_shape']):
@@ -202,6 +224,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     # output_symbol_shape stub
     CommonUtility.print_compile_log("", f"params output_symbol_shape : {params['output_symbol_shape']}",
                                     AscendCLogLevel.LOG_INFO)
+    timestamp_set(is_start_stamp=True)
     shape_info = params.get('symbol_source_info')
     output_symbol = json.loads(params.get('output_symbol_shape'))
     tiling_func_src, infershape_src, get_kernel_src = code_gen.host_code_generator(asc_graph, schedule_results,
@@ -212,7 +235,10 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
     generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)
+    timestamp_set(is_start_stamp=False)
+    timestamp_set(is_start_stamp=True)
     ascbc_host_compile(graph_name, kernel_name, host_build_dir)
+    timestamp_set(is_start_stamp=False)
 
     #拷贝so和json
     host_so = os.path.join(host_build_dir, f"lib{kernel_name}.so")
@@ -225,6 +251,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
 
 def compute_graph_compile(*args, temp_dir, params):
     """入口为compute graph场景"""
+    timestamp_set(is_start_stamp=True)
     compute_graph = ascir.utils.deserialize("compute_graph", params['compute_graph'])
     logger.info("[AUTOFUSE_BACKEND]compile start graph[%s], build dir[%s], kernel_name[%s], "
                 "symbol_source_info[%s], output_symbol_shape[%s]",
@@ -240,14 +267,17 @@ def compute_graph_compile(*args, temp_dir, params):
     #Do schedule
     sched = Schedule()
     schedule_results, asc_graph = sched.scheduleV2(compute_graph)
-    debug_str = ascir.utils.debug_str(asc_graph)
-    CommonUtility.print_compile_log("", f"hint graph : {debug_str}", AscendCLogLevel.LOG_DEBUG)
+    timestamp_set(is_start_stamp=False)
     #构造ascgraph参数
     asc_param = {}
     asc_param['schedule_results'] = schedule_results
     asc_param['symbol_source_info'] = symbol_source_info
     asc_param['output_symbol_shape'] = params.get('output_symbol_shape', "[]")
     asc_graph_compile(*args, asc_graph=asc_graph, temp_dir=temp_dir, params=asc_param)
+    if perf_trace != '0' and len(timestamp_list) == 5:
+        logger.event("[AUTOFUSE_PERFTRACE] The time cost of [Schedule;GenDevice;CompileDevice;GenHost;CompileHost]"
+                     " of {%s} is [%lu;%lu;%lu;%lu;%lu] micro seconds.", compute_graph.get_name(), timestamp_list[0],
+                     timestamp_list[1], timestamp_list[2], timestamp_list[3], timestamp_list[4],)
 
 
 def asc_codegen_compile(*args, **kwargs):
