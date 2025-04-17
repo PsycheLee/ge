@@ -28,6 +28,10 @@ constexpr inline __aicore__ unsigned int Ceiling(unsigned int num) {
   return num;
 }
 
+constexpr inline __aicore__ unsigned int Ceiling(int num) {
+  return num;
+}
+
 constexpr inline __aicore__ int64_t Floor(float num) {
   float epsilon = 1e-6;
   if (num >= epsilon) {
