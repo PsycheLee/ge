@@ -24,6 +24,7 @@
 #include "graph/symbolic.h"
 #include "graph/utils/attr_utils.h"
 #include "common/share_graph.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 
@@ -52,11 +53,11 @@ int memfd_create(const char *name, unsigned int flags) {
   return syscall(__NR_memfd_create, name, flags);
 }
 TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
-  dlog_setlevel(0, 1, 0);
   GuardCodegen codegen;
   auto compute_graph = graph_->BuildComputeGraph();
   auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
   auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
   auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
   auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
@@ -114,7 +115,6 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   EXPECT_NE(reason1.find("Check Symbol Check Expression: (Sqrt(s1) < s3) failed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
-  dlog_setlevel(0, 3, 0);
 }
 
 TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
@@ -123,6 +123,7 @@ TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
   auto compute_graph = graph_->BuildComputeGraph();
   auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
   auto symbol0 = attr->CreateSymbol(12, MakeShared<InputValueSumSource>(0, DT_INT32));
   auto symbol1 = attr->CreateSymbol(15, MakeShared<InputValueSumSource>(1, DT_INT32));
   auto symbol2 = attr->CreateSymbol(18, MakeShared<InputValueSumSource>(2, DT_INT32));

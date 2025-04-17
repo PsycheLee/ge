@@ -24,6 +24,7 @@
 #include "external/register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 #include <common_error_codes.h>
 #include <graph/optimize/symbolic/shape_env_guarder.h>
 
@@ -318,6 +319,7 @@ public:
 
 static void TestForSoftmax(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -349,6 +351,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForSoftmaxbig(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -380,6 +383,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForSoftmax2(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -408,6 +412,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForSoftmax2big(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -436,6 +441,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto input_shape0 = gert::SymbolShape({s0, s1});
@@ -524,6 +530,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGradExt) {
 }
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -640,6 +647,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
 
 static void TestForReduce(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -764,6 +772,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   builder.Destroy();
 
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
@@ -858,6 +867,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", -1);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
@@ -978,6 +988,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFill) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   Symbol s0 = shape_env.CreateSymbol(8, InputSource(0, 0));
   Symbol s1 = shape_env.CreateSymbol(6, InputSource(0, 1));
   auto unkown = Symbol(-1);
@@ -1049,6 +1060,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
   vector<SymbolTensor> data_depends;
   vector<SymbolShape> output_shapes;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
@@ -1171,6 +1183,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -1263,6 +1276,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
 
 static void TestForReduceD(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -1334,6 +1348,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReduceAnyD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
   auto func = GetInferFunc("Select");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+
+  auto condition = gert::SymbolShape({s0, s1});
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder("Select", "select");
   {
     // 全相等
@@ -1454,6 +1476,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
   auto func = GetInferFunc("Tile");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -1517,6 +1540,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
   auto func = GetInferFunc("TileD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1574,6 +1598,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   auto func = GetInferFunc("Transpose");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1656,6 +1681,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
   auto func = GetInferFunc("TransposeD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1700,6 +1726,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   ASSERT_TRUE(func.first != nullptr);
   InferSymbolShapeContextTestBuilder builder("Reshape", "reshape");
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1808,6 +1835,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   // input_shape={s0, 1, s1, 1}  axis={}
   // 期望out_shape={s0, s1}
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
@@ -1849,6 +1877,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
 
   InferSymbolShapeContextTestBuilder builder("UnSqueeze", "unSqueeze");
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1908,6 +1937,7 @@ static void EXPECT_GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphSta
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, dt));
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1987,6 +2017,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
   // batch_dims超过indices的范围
   EXPECT_GatherV2CommonTest(1, 1, PARAM_INVALID);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2017,6 +2048,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   Symbol s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -2070,6 +2102,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2117,6 +2150,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForExpandDims) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2175,6 +2209,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
 
   InferSymbolShapeContextTestBuilder builder("Pad", "pad");
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2266,6 +2301,14 @@ static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &bu
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   auto func = GetInferFunc("StridedSlice");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
   auto c2 = Symbol(2);
@@ -2595,6 +2638,7 @@ void EXPECT_BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::Sym
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2641,6 +2685,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
   AttrUtils::SetBool(op_desc, "transpose_x1", true);
   AttrUtils::SetBool(op_desc, "transpose_x2", true);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2662,6 +2707,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   Symbol s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -2789,6 +2835,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadD) {
   const auto func = GetInferFunc("PadD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2845,6 +2892,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   ASSERT_TRUE(func.first != nullptr);
   // 1. input_shape是null
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
 
@@ -2939,6 +2987,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   auto func = GetInferFunc("SplitVD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
 
@@ -3016,6 +3065,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNorm) {
   const auto func = GetInferFunc("LayerNorm");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -3082,6 +3132,14 @@ static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &b
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   auto func = GetInferFunc("StridedSliceD");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(5, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(8, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(9, InputSource(0, 5));
+
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
   auto c2 = Symbol(2);
@@ -3360,6 +3418,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -3457,6 +3516,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
@@ -3489,6 +3549,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto input_shape = gert::SymbolShape({s0});
@@ -3509,6 +3570,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConfusionSoftmaxGrad) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackpropV2) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
@@ -3547,6 +3609,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackprop
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
@@ -3574,6 +3637,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV3) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto input_shape0 = gert::SymbolShape({s0, s1});
@@ -3599,6 +3663,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
   auto func = GetInferFunc("Conv2DBackpropInputD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
@@ -3642,6 +3707,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropFilterD) {
   auto func = GetInferFunc("Conv2DBackpropFilterD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
@@ -3685,6 +3751,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSquareSumV1) {
   auto func = GetInferFunc("SquareSumV1");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
