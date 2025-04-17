@@ -1681,3 +1681,120 @@ TEST_F(TestOptimizer, ConcatScoreFunc_concat_dim_dynamic) {
   // 验证生成实际的函数
   EXPECT_TRUE(score_func.find("schedule_result0_g0_tiling_data") != std::string::npos);
 }
+
+void Construct_Mul_Consumer_Struct_UT(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0 * s1 * s2);
+  auto z1 = graph.CreateAxis("z1", s3);
+
+  auto axis = {z0.id, z1.id};
+
+  Data arg4_1("arg4_1", graph);
+  arg4_1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  arg4_1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  arg4_1.y.dtype = ge::DT_FLOAT16;
+  arg4_1.ir_attr.SetIndex(0);
+
+  Load b0_load("b0_load");
+  b0_load.x = arg4_1.y;
+  b0_load.attr.sched.axis = axis;
+  b0_load.attr.api.compute_type = ComputeType::kComputeLoad;
+  b0_load.y.dtype = ge::DT_FLOAT16;
+  *b0_load.y.axis = axis;
+  *b0_load.y.repeats = {s0 * s1 * s2, s3};
+  *b0_load.y.strides = {s3, One};
+
+  Exp b1_exp("b1_exp");
+  b1_exp.x = b0_load.y;
+  b1_exp.attr.sched.axis = axis;
+  b1_exp.attr.api.compute_type = ComputeType::kComputeElewise;
+  b1_exp.attr.api.type = ge::ApiType::kAPITypeCompute;
+  b1_exp.y.dtype = ge::DT_FLOAT16;
+  *b1_exp.y.axis = axis;
+  *b1_exp.y.repeats = {s0 * s1 * s2, s3};
+  *b1_exp.y.strides = {s3, One};
+
+  Abs b0_abs("b0_abs");
+  b0_abs.x = b1_exp.y;
+  b0_abs.attr.sched.axis = axis;
+  b0_abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_abs.y.dtype = ge::DT_FLOAT16;
+  *b0_abs.y.axis = axis;
+  *b0_abs.y.repeats = {s0 * s1 * s2, s3};
+  *b0_abs.y.strides = {s3, One};
+
+  ge::ascir_op::Max b0_max("b0_max");
+  b0_max.x = b0_abs.y;
+  b0_max.attr.sched.axis = axis;
+  b0_max.attr.api.compute_type = ComputeType::kComputeReduce;
+  b0_max.y.dtype = ge::DT_FLOAT16;
+  *b0_max.y.axis = axis;
+  *b0_max.y.repeats = {s0 * s1 * s2, s3};
+  *b0_max.y.strides = {One, Zero};
+
+  Broadcast b1_broadcast("b1_broadcast");
+  b1_broadcast.x = b0_max.y;
+  b1_broadcast.attr.sched.axis = axis;
+  b1_broadcast.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  b1_broadcast.y.dtype = ge::DT_FLOAT16;
+  *b1_broadcast.y.axis = axis;
+  *b1_broadcast.y.repeats = {s0 * s1 * s2, s3};
+  *b1_broadcast.y.strides = {s3, One};
+
+  Store b0_store("b0_store");
+  b0_store.x = b1_broadcast.y;
+  b0_store.attr.sched.axis = axis;
+  b0_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b0_store.y.dtype = ge::DT_FLOAT16;
+  *b0_store.y.axis = axis;
+  *b0_store.y.repeats = {s0 * s1 * s2, s3};
+  *b0_store.y.strides = {s3, One};
+
+  Output buf0("buf0");
+  buf0.x = b0_store.y;
+  buf0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf0.y.dtype = ge::DT_FLOAT;
+  buf0.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Relu b0_relu("b0_relu");
+  b0_relu.x = b1_exp.y;
+  b0_relu.attr.sched.axis = axis;
+  b0_relu.attr.api.compute_type = ComputeType::kComputeElewise;
+  b0_relu.y.dtype = ge::DT_FLOAT16;
+  *b0_relu.y.axis = axis;
+  *b0_relu.y.repeats = {s0 * s1 * s2, s3};
+  *b0_relu.y.strides = {s3, One};
+
+  Store b1_store("b1_store");
+  b1_store.x = b0_relu.y;
+  b1_store.attr.sched.axis = axis;
+  b1_store.attr.api.compute_type = ComputeType::kComputeStore;
+  b1_store.y.dtype = ge::DT_FLOAT16;
+  *b1_store.y.axis = axis;
+  *b1_store.y.repeats = {s0 * s1 * s2, s3};
+  *b1_store.y.strides = {s3, One};
+
+  Output buf1("buf1");
+  buf1.x = b1_store.y;
+  buf1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  buf1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  buf1.y.dtype = ge::DT_FLOAT;
+  buf1.ir_attr.SetIndex(2);
+}
+
+TEST_F(TestOptimizer, REDUCE_MUL_CONSUMER) {
+  ge::AscGraph graph("REDUCE_MUL_CONSUMER");
+  Construct_Mul_Consumer_Struct_UT(graph);
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimizer.Optimize(graph, schedule_results);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+}
+

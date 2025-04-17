@@ -18,11 +18,120 @@
 #include "graph/ascend_ir/utils/asc_graph_utils.h"
 
 namespace optimize {
+using NodePtr = std::shared_ptr<ge::Node>;
+bool IsReduceType(const NodePtr &node) {
+  static const std::unordered_set<std::string> reduce_types = {"Sum", "Mean", "Prod", "Max", "Min", "All", "Any"};
+  return reduce_types.count(node->GetType()) > 0;
+}
+
+std::vector<NodePtr> GetParentNodesPtr(const NodePtr &node) {
+  std::vector<NodePtr> parent_nodes;
+  const auto &in_nodes = node->GetInNodes();
+  for (const auto &parent_node : in_nodes) {
+    if (parent_node != nullptr) {
+      parent_nodes.push_back(parent_node);
+    }
+  }
+  return parent_nodes;
+}
+
+std::vector<NodePtr> GetChildNodesPtr(const NodePtr &node) {
+  std::vector<NodePtr> child_nodes;
+  const auto &out_nodes = node->GetOutNodes();
+  for (const auto &child_node : out_nodes) {
+    if (child_node != nullptr) {
+      child_nodes.push_back(child_node);
+    }
+  }
+  return child_nodes;
+}
+
+bool IsMulConsumerStruct(const NodePtr &node) {
+  std::unordered_set<NodePtr> visited;
+  std::stack<NodePtr> stack;
+  stack.push(node);
+
+  while (!stack.empty()) {
+    auto current = stack.top();
+    stack.pop();
+
+    const auto current_parents = GetParentNodesPtr(current);
+    for (const auto &current_parent : current_parents) {
+      if (visited.find(current_parent) == visited.end()) {
+        visited.insert(current_parent);
+        stack.push(current_parent);
+
+        auto parent_childs = GetChildNodesPtr(current_parent);
+        if (parent_childs.size() > 1) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+std::vector<NodePtr> FindNodeSequence(NodePtr start_node) {
+  std::vector<NodePtr> sequence;
+  if (start_node == nullptr) {
+    return sequence;
+  }
+  NodePtr current = start_node;
+  sequence.push_back(current);
+  while (current) {
+    auto current_childs = GetChildNodesPtr(current);
+    if (current_childs.empty()) {
+      break;
+    }
+    sequence.reserve(sequence.size() + current_childs.size());
+    sequence.insert(sequence.end(), current_childs.begin(), current_childs.end());
+    current = current_childs[0];
+  }
+  return sequence;
+}
+
+std::vector<NodePtr> FindReduceSequence(const std::vector<NodePtr> &nodes) {
+  for (const NodePtr &node : nodes) {
+    if (IsReduceType(node)) {
+      return FindNodeSequence(node);
+    }
+  }
+  return {};
+}
+
 Status ScheduleUtils::TopologicalSorting(ge::AscGraph &graph) {
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
   GE_ASSERT_NOTNULL(compute_graph);
   GE_ASSERT_GRAPH_SUCCESS(compute_graph->TopologicalSorting(ge::TopoSortingMode::kRDFS),
                           "TopologicalSorting failed, graph:[%s].", compute_graph->GetName().c_str());
+
+  bool is_need_fix_topo = false;
+  std::vector<NodePtr> nodes_sequence;
+  for (auto node : compute_graph->GetAllNodes()) {
+    if (!is_need_fix_topo && IsReduceType(node)) {
+      is_need_fix_topo = is_need_fix_topo || IsMulConsumerStruct(node);
+    }
+    nodes_sequence.push_back(node);
+  }
+
+  if (is_need_fix_topo) {
+    std::vector<NodePtr> reduce_sequence = FindReduceSequence(nodes_sequence);
+    const auto func = [&reduce_sequence, &nodes_sequence](const NodePtr &node1, const NodePtr &node2) -> bool {
+      bool is_node1_in_reduce_seq = std::find(reduce_sequence.begin(), reduce_sequence.end(), node1) != reduce_sequence.end();
+      bool is_node2_in_reduce_seq = std::find(reduce_sequence.begin(), reduce_sequence.end(), node2) != reduce_sequence.end();
+      if (is_node1_in_reduce_seq && !is_node2_in_reduce_seq) {
+        return false;
+      } else if (!is_node1_in_reduce_seq && is_node2_in_reduce_seq) {
+        return true;
+      } else {
+        auto pos1 = std::find(nodes_sequence.begin(), nodes_sequence.end(), node1) - nodes_sequence.begin();
+        auto pos2 = std::find(nodes_sequence.begin(), nodes_sequence.end(), node2) - nodes_sequence.begin();
+        return pos1 < pos2;
+      }
+    };
+
+    compute_graph->TopologicalSorting(func);
+  }
 
   return ge::SUCCESS;
 }
