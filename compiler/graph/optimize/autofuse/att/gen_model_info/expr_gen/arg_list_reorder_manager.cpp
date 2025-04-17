@@ -169,11 +169,6 @@ uint32_t ArgListReorderManager::AnalyzeAxis(const std::unordered_map<string, vec
       return 1U;
     }
   }
-  for (const auto &cur_output : arg_output) {
-    if (arg_input.find(cur_output.first) == arg_input.end()) {
-      return 2U;
-    }
-  }
   //遍历所有的node, 只要在任何一个node中是reduce轴，则该轴是reduce轴
   for (const auto &cur_input : arg_input) {
     for (const auto &node : tuning_space_->node_infos) {
