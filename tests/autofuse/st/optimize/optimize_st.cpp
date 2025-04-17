@@ -171,6 +171,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   *x1.y.repeats = {s0, s1};
   *x1.y.strides = {s1, ONE};
   x1.ir_attr.SetIndex(0);
+  x1.y.dtype = ge::DT_INT8;
 
   ge::ascir_op::Load x1Local("load0");
   x1Local.x = x1.y;
@@ -1052,6 +1053,12 @@ TEST_F(OptimizerSt, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 11UL);
+  auto data0 = unfolded_asc_graph.FindNode("data0");
+  ASSERT_NE(data0, nullptr);
+  EXPECT_EQ(data0->outputs[0].attr.dtype, ge::DT_INT8);
+  int64_t idx = -1;
+  data0->attr.ir_attr->GetAttrValue("index", idx);
+  EXPECT_EQ(idx, 0);
 }
 
 TEST_F(OptimizerSt, MultiBroadcastCancellation_Part_One) {

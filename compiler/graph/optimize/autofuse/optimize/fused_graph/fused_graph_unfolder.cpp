@@ -331,8 +331,9 @@ Status FusedGraphUnfolder::ReAssembleOutputIndex(const ge::ComputeGraphPtr &fuse
           GE_ASSERT_TRUE(ge::ops::IsOps<ge::ascir_op::Output>(asc_node),
                          "Only output nodes can be directly connected to the netoutput.");
           GE_ASSERT_NOTNULL(asc_node->attr.ir_attr);
-          auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*asc_node->attr.ir_attr);
-          attr.SetIndex(index);
+          auto ir_attr = asc_node->attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+          GE_ASSERT_NOTNULL(ir_attr);
+          GE_ASSERT_SUCCESS(ir_attr->SetIndex(index));
           GELOGD("Output node [%s] has been set ir attr index [%ld].", node->GetNamePtr(), index);
           ++index;
         }
@@ -342,30 +343,49 @@ Status FusedGraphUnfolder::ReAssembleOutputIndex(const ge::ComputeGraphPtr &fuse
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::ReAssembleDataIndex(const ge::AscGraph &unfolded_asc_graph) {
-  for (auto node : unfolded_asc_graph.GetAllNodes()) {
-    if (!ge::ops::IsOps<ge::ascir_op::Data>(node)) {
+Status FusedGraphUnfolder::ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused_graph,
+                                                const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph) {
+  for (const auto &node : fused_graph->GetAllNodes()) {
+    if (node->GetType() != ge::DATA) {
       continue;
     }
-    auto node_attr = node->GetOpDesc()->GetAttrsGroup<ge::AscNodeAttr>();
-    if (node_attr == nullptr) {
-      auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
-      ge::AscNodeAttr::Create<ge::AscDataIrAttrDef>(op);
+    auto output_anchor = node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(output_anchor);
+    auto peer_in_anchor = output_anchor->GetPeerInDataAnchorsPtr();
+    GE_ASSERT_TRUE(!peer_in_anchor.empty());
+    auto peer_first_data_anchor = peer_in_anchor[0UL];
+    auto iter = asc_backend_to_asc_graph.find(peer_first_data_anchor->GetOwnerNodeBarePtr());
+    GE_ASSERT_TRUE(iter != asc_backend_to_asc_graph.end(), "Cannot find ascgraph for data [%s].", node->GetNamePtr());
+    auto data_index = peer_first_data_anchor->GetIdx();
+    // 存在geir和ascir构图两种可能性
+    auto node_attr = node->GetOpDesc()->GetOrCreateAttrsGroup<ge::AscNodeAttr>();
+    GE_ASSERT_NOTNULL(node_attr);
+    auto &tensor_attr = ge::AscTensorAttr::GetTensorAttr(*output_anchor);
+    int64_t ir_index = -1;
+    (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), ge::ATTR_NAME_PARENT_NODE_INDEX, ir_index);
+    if (node_attr->ir_attr != nullptr) {
+      (void)node_attr->ir_attr->GetAttrValue("index", ir_index);
     }
-    if (node->attr.ir_attr == nullptr) {
-      node->attr.ir_attr = std::move(ge::ComGraphMakeUnique<ge::AscDataIrAttrDef>());
-    }
-    GE_ASSERT_NOTNULL(node->attr.ir_attr);
+    GE_ASSERT_TRUE(ir_index >= 0, "Cannot find ir attr index from data node [%s].", node->GetNamePtr());
 
-    int64_t index = -1;
-    (void)ScheduleUtils::GetNodeIrAttrIndex(node, index);
-    if (index < 0) {
-      GE_ASSERT_TRUE(ge::AttrUtils::GetInt(node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, index),
-                     "Failed to get index attr for node:[%s].", node->GetNamePtr());
-      auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
-      attr.SetIndex(index);
+    for (const auto &sub_data : iter->second.GetAllNodes()) {
+      if (!ge::ops::IsOps<ge::ascir_op::Data>(sub_data)) {
+        continue;
+      }
+      int64_t sub_index = -1;
+      (void)ScheduleUtils::GetNodeIrAttrIndex(sub_data, sub_index);
+      GE_ASSERT_TRUE(sub_index >= 0, "Cannot find ir attr index for node [%s].", sub_data->GetNamePtr());
+      if (sub_index == data_index) {
+        *node_attr = sub_data->attr;
+        tensor_attr = sub_data->outputs[0].attr;
+        GELOGD("Data node [%s] use attr from [%s].", node->GetNamePtr(), sub_data->GetNamePtr());
+      }
     }
-    GELOGD("Data node [%s] has ir attr index [%ld].", node->GetNamePtr(), index);
+    GE_ASSERT_NOTNULL(node_attr->ir_attr);
+    GELOGD("Data node [%s] has been set ir attr index [%ld].", node->GetNamePtr(), ir_index);
+    auto ir_attr = node_attr->ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+    GE_ASSERT_NOTNULL(ir_attr);
+    GE_ASSERT_SUCCESS(ir_attr->SetIndex(ir_index));
   }
   return ge::SUCCESS;
 }
@@ -378,6 +398,9 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHK_STATUS_RET(SelectCommonLoopAxis(asc_backend_to_asc_graph, new_loop_axes),
                     "The loop axis verification failed. Please confirm whether the fused graph [%s] is legitimate.",
                     fused_graph->GetName().c_str());
+  // reset data ir attr
+  GE_ASSERT_SUCCESS(ReAssembleDataIrAttr(fused_graph, asc_backend_to_asc_graph),
+                    "ReAssembleDataIrAttr failed, graph:[%s].", fused_graph->GetName().c_str());
   // step2 do graph unfold
   for (const auto &node : fused_graph->GetDirectNodePtr()) {
     GE_CHECK_NOTNULL(node);
@@ -416,8 +439,6 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHECK_NOTNULL(graph_attr);
   graph_attr->axis = new_loop_axes;
   unfolded_asc_graph = ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph);
-  GE_ASSERT_SUCCESS(ReAssembleDataIndex(unfolded_asc_graph), "ReAssembleDataIndex failed, graph:[%s].",
-                    fused_graph->GetName().c_str());
   GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(unfolded_asc_graph, new_loop_axes),
                     "ApplyMergedLoopAxis failed for graph:[%s].", unfolded_asc_graph.GetName().c_str());
 

@@ -315,6 +315,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   *x1.y.axis = {z0.id, z1.id};
   *x1.y.repeats = {s0, s1};
   *x1.y.strides = {s1, ONE};
+  x1.y.dtype = ge::DT_INT8;
 
   ge::ascir_op::Load x1Local("sub1_load0");
   x1Local.ir_attr.SetOffset("0");
@@ -1012,5 +1013,11 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Reuse_Output) {
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 14UL);
+  auto data0 = unfolded_asc_graph.FindNode("data0");
+  ASSERT_NE(data0, nullptr);
+  EXPECT_EQ(data0->outputs[0].attr.dtype, ge::DT_INT8);
+  int64_t idx = -1;
+  data0->attr.ir_attr->GetAttrValue("index", idx);
+  EXPECT_EQ(idx, 0);
 }
 }  // namespace optimize

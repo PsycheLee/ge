@@ -31,6 +31,8 @@ class FusedGraphUnfolder {
   static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes);
   static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
                                 const ge::ComputeGraphPtr &target_computer_graph);
+  static Status ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused_graph,
+                                     const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph);
   static Status ReAssembleOutputIndex(const ge::ComputeGraphPtr &fused_graph);
   static Status ReAssembleDataIndex(const ge::AscGraph &unfolded_asc_graph);
 
