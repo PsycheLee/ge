@@ -3935,7 +3935,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAbs_OK) {
       AutofuseUtils::VectorToStr(attr->repeats).c_str(),
       TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
-  ASSERT_EQ(broadcast_cnt, 5);
+  ASSERT_EQ(broadcast_cnt, 0);
   ASSERT_EQ(cast_cnt, 1);
 }
 

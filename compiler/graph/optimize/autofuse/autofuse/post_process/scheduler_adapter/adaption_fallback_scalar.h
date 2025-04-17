@@ -18,12 +18,6 @@
 
 namespace ge {
 namespace asc_adapt {
-inline bool IsInScalarFallbackBlackList(const NodePtr &node) {
-  if (node->GetType() == kAddType || node->GetType() == kMulType || node->GetType() == kMulsType) {
-    return true;
-  }
-  return false;
-}
 inline Status FallbackScalar(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   for (const auto &node : asc_graph.GetAllNodes()) {
     if (node->GetType() != kScalarType) {
@@ -37,7 +31,7 @@ inline Status FallbackScalar(AscGraph &asc_graph, [[maybe_unused]] const NodePtr
     }
     auto next_node = out_nodes.at(0);
     // 考虑白名单，比如add/mul这些输入是scalar的不加broadcast，其他的默认加，目前没有想到除了store外后端不支持的场景，先只处理store
-    if (IsInScalarFallbackBlackList(next_node)) {
+    if (next_node->GetType() != kStoreType) {
       continue;
     }
 
