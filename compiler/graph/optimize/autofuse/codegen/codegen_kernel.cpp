@@ -1705,6 +1705,7 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
     ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
   } else {
     std::stringstream ss1;
+    uint32_t index = 0;
     std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
     std::string x1_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
     ss1 << binaryname << "(" << y << "[" << output_inner_offset << "], "  // 输出
@@ -1714,7 +1715,8 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
         static_cast<int32_t>(x2.dtype));
       ss1 << "(" << dtype_name << ")" << x2 << ", ";  // 输入2
     } else {
-      std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[1]);
+      index++;
+      std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[index]);
       ss1 << x2 << "[" << x2_inner_offset << "], ";  // 输入2
     }
     if (x3.is_constant) {
@@ -1722,10 +1724,11 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
         static_cast<int32_t>(x3.dtype));
       ss1 << "(" << dtype_name << ")" << x3 << ", ";  // 输入3
     } else {
-      std::string x3_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[2]);
+      index++;
+      std::string x3_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[index]);
       ss1 << x3 << "[" << x3_inner_offset << "], ";  // 输入3
     }
-    ss1 << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    ss1 << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf << ");" << std::endl;
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
   

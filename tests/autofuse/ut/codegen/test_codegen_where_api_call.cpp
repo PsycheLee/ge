@@ -1,0 +1,296 @@
+#include "gtest/gtest.h"
+#include "ascir_ops.h"
+#include "codegen_kernel.h"
+
+using namespace ge::ops;
+using namespace codegen;
+using namespace ge::ascir_op;
+using namespace testing;
+
+Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result);
+class WhereApiCallTest : public ::testing::Test {
+protected:
+    void SetUp() override {}
+    void TearDown() override {}
+};
+
+
+TEST(WhereApiCallTest, WhereApiCall) {
+    ge::AscGraph graph("test_graph");
+  
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+    auto z2 = graph.CreateAxis("z2", s2);
+  
+    Data x_op1("x1", graph);
+    Data x_op2("x2", graph);
+    Data x_op3("x3", graph);
+    Load load_op1("load1");
+    Load load_op2("load2");
+    Load load_op3("load3");
+    ge::ascir_op::Where where_op("where");
+    graph.AddNode(load_op1);
+    graph.AddNode(load_op2);
+    graph.AddNode(load_op3);
+    graph.AddNode(where_op);
+  
+    load_op1.x = x_op1.y;
+    load_op1.attr.sched.axis = {z0.id, z1.id, z2.id};
+    *load_op1.y.axis = {z0.id, z1.id, z2.id};
+    *load_op1.y.repeats = {s0, s1, s2};
+    *load_op1.y.strides = {s1*s2, s2, One};
+    
+    load_op2.x = x_op2.y;
+    load_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
+    *load_op2.y.axis = {z0.id, z1.id, z2.id};
+    *load_op2.y.repeats = {s0, s1, s2};
+    *load_op2.y.strides = {s1*s2, s2, One};
+
+    load_op3.x = x_op3.y;
+    load_op3.attr.sched.axis = {z0.id, z1.id, z2.id};
+    *load_op3.y.axis = {z0.id, z1.id, z2.id};
+    *load_op3.y.repeats = {s0, s1, s2};
+    *load_op3.y.strides = {s1*s2, s2, One};
+
+    where_op.x1 = load_op1.y;
+    where_op.x2 = load_op2.y;
+    where_op.x3 = load_op3.y;
+    *where_op.y.axis = {z0.id, z1.id, z2.id};
+    *where_op.y.repeats = {s0, s1, s2};
+    *where_op.y.strides = {s1*s2, s2, One};
+  
+    auto load1 = graph.FindNode("load1");
+    load1->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load1->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load1->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load1->attr.sched.loop_axis = z0.id;
+    load1->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    load1->outputs[0].attr.vectorized_strides = {s2, One};
+    load1->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load1->outputs[0].attr.mem.tensor_id = 0;
+    load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load1->outputs[0].attr.que.id = 1;
+    load1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    auto load2 = graph.FindNode("load2");
+    load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load2->attr.sched.loop_axis = z0.id;
+    load2->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    load2->outputs[0].attr.vectorized_strides = {s2+s2, One};
+    load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load2->outputs[0].attr.mem.tensor_id = 1;
+    load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load2->outputs[0].attr.que.id = 1;
+    load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    auto load3 = graph.FindNode("load3");
+    load3->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load3->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load3->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load3->attr.sched.loop_axis = z0.id;
+    load3->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    load3->outputs[0].attr.vectorized_strides = {s2, One};
+    load3->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load3->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load3->outputs[0].attr.mem.tensor_id = 2;
+    load3->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load3->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load3->outputs[0].attr.que.id = 1;
+    load3->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  
+    auto where = graph.FindNode("where");
+    where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+    where->attr.api.type = ge::ApiType::kAPITypeCompute;
+    where->attr.api.unit = ge::ComputeUnit::kUnitVector;
+    where->attr.sched.loop_axis = z0.id;
+    where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    where->outputs[0].attr.vectorized_strides = {s2, One};
+    where->outputs[0].attr.dtype = ge::DT_INT16;
+    where->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+    where->outputs[0].attr.mem.tensor_id = 3;
+    where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    where->outputs[0].attr.que.id = 2;
+    where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  
+    codegen::Tiler tiler;
+    codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.AddTensor(load1->outputs[0]);
+    tpipe.AddTensor(load2->outputs[0]);
+    tpipe.AddTensor(load3->outputs[0]);
+    tpipe.AddTensor(where->outputs[0]);
+  
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+  
+    codegen::ApiTensor x1;
+    x1.id = load1->outputs[0].attr.mem.tensor_id;
+    codegen::ApiTensor x2;
+    x2.id = load2->outputs[0].attr.mem.tensor_id;
+    codegen::ApiTensor x3;
+    x3.id = load1->outputs[0].attr.mem.tensor_id;
+    codegen::ApiCall call(where);
+    call.inputs.push_back(&x1);
+    call.inputs.push_back(&x2);
+    call.inputs.push_back(&x3);
+  
+    std::string result;
+    call.Generate(tpipe, vector<ge::AxisId>{}, result);
+    std::cout << result << std::endl;
+    EXPECT_EQ(result, std::string{
+      "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nWhere(local_3[outer_for_0 * t.s2], local_0[outer_for_0 * t.s2], local_1[outer_for_0 * (2 * t.s2)], local_0[outer_for_0 * t.s2], t.s2, tmp_buf);\n\n}\n"
+    });
+}
+
+TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
+    ge::AscGraph graph("test_graph");
+  
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto s2 = graph.CreateSizeVar("s2");
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+    auto z2 = graph.CreateAxis("z2", s2);
+  
+    Data x_op1("x1", graph);
+    Data x_op2("x2", graph);
+    Data x_op3("x3", graph);
+    Load load_op1("load1");
+    Load load_op2("load2");
+    Load load_op3("load3");
+    ge::ascir_op::Where where_op("where");
+    graph.AddNode(load_op1);
+    graph.AddNode(load_op2);
+    graph.AddNode(load_op3);
+    graph.AddNode(where_op);
+  
+    load_op1.x = x_op1.y;
+    load_op1.attr.sched.axis = {z0.id, z1.id, z2.id};
+    *load_op1.y.axis = {z0.id, z1.id, z2.id};
+    *load_op1.y.repeats = {s0, s1, s2};
+    *load_op1.y.strides = {s1*s2, s2, One};
+    
+    load_op2.x = x_op2.y;
+    load_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
+    *load_op2.y.axis = {z0.id, z1.id, z2.id};
+    *load_op2.y.repeats = {s0, s1, s2};
+    *load_op2.y.strides = {s1*s2, s2, One};
+
+    load_op3.x = x_op3.y;
+    load_op3.attr.sched.axis = {z0.id, z1.id, z2.id};
+    *load_op3.y.axis = {z0.id, z1.id, z2.id};
+    *load_op3.y.repeats = {s0, s1, s2};
+    *load_op3.y.strides = {s1*s2, s2, One};
+
+    where_op.x1 = load_op1.y;
+    where_op.x2 = load_op2.y;
+    where_op.x3 = load_op3.y;
+    *where_op.y.axis = {z0.id, z1.id, z2.id};
+    *where_op.y.repeats = {s0, s1, s2};
+    *where_op.y.strides = {s1*s2, s2, One};
+  
+    auto load1 = graph.FindNode("load1");
+    load1->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load1->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load1->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load1->attr.sched.loop_axis = z0.id;
+    load1->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    load1->outputs[0].attr.vectorized_strides = {s2, One};
+    load1->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load1->outputs[0].attr.mem.tensor_id = 0;
+    load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load1->outputs[0].attr.que.id = 1;
+    load1->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    auto load2 = graph.FindNode("load2");
+    load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load2->attr.sched.loop_axis = z0.id;
+    load2->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    load2->outputs[0].attr.vectorized_strides = {s2, One};
+    load2->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load2->outputs[0].attr.mem.tensor_id = 1;
+    load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load2->outputs[0].attr.que.id = 1;
+    load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    auto load3 = graph.FindNode("load3");
+    load3->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+    load3->attr.api.type = ge::ApiType::kAPITypeCompute;
+    load3->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+    load3->attr.sched.loop_axis = z0.id;
+    load3->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    load3->outputs[0].attr.vectorized_strides = {s2+s2, One};
+    load3->outputs[0].attr.dtype = ge::DT_FLOAT;
+    load3->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load3->outputs[0].attr.mem.tensor_id = 2;
+    load3->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+    load3->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    load3->outputs[0].attr.que.id = 1;
+    load3->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  
+    auto where = graph.FindNode("where");
+    where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+    where->attr.api.type = ge::ApiType::kAPITypeCompute;
+    where->attr.api.unit = ge::ComputeUnit::kUnitVector;
+    where->attr.sched.loop_axis = z0.id;
+    where->outputs[0].attr.vectorized_axis = {z1.id, z2.id};
+    where->outputs[0].attr.vectorized_strides = {s2, One};
+    where->outputs[0].attr.dtype = ge::DT_INT16;
+    where->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+    where->outputs[0].attr.mem.tensor_id = 3;
+    where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    where->outputs[0].attr.que.id = 2;
+    where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+  
+    codegen::Tiler tiler;
+    codegen::TPipe tpipe("tpipe", tiler);
+    tpipe.AddTensor(load1->outputs[0]);
+    tpipe.AddTensor(load2->outputs[0], 1);
+    tpipe.AddTensor(load3->outputs[0]);
+    tpipe.AddTensor(where->outputs[0]);
+  
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddAxis(z2);
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.AddSizeVar(ge::SizeVar(s2));
+  
+    codegen::ApiTensor x1;
+    x1.id = load1->outputs[0].attr.mem.tensor_id;
+    codegen::ApiTensor x2;
+    x2.id = load2->outputs[0].attr.mem.tensor_id;
+    codegen::ApiTensor x3;
+    x3.id = load3->outputs[0].attr.mem.tensor_id;
+    codegen::ApiCall call(where);
+    call.inputs.push_back(&x1);
+    call.inputs.push_back(&x2);
+    call.inputs.push_back(&x3);
+  
+    std::string result;
+    call.Generate(tpipe, vector<ge::AxisId>{}, result);
+    std::cout << result << std::endl;
+    EXPECT_EQ(result, std::string{
+      "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nWhere(local_3[outer_for_0 * t.s2], local_0[outer_for_0 * t.s2], (float)local_1, local_2[outer_for_0 * (2 * t.s2)], t.s2, tmp_buf);\n\n}\n"
+    });
+}
