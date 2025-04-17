@@ -786,11 +786,10 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
             "tmp1 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
             "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
             "tmp3 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Broadcast(tmp2, \"[]->[d0, d1, d2]\")\n"
-            "tmp5 = ops.Gt(tmp0, tmp2)\n"
-            "tmp6 = ops.Mul(tmp0, tmp3)\n"
-            "tmp7 = ops.Where(tmp5, tmp4, tmp6)\n"
-            "tmp8 = ops.Store(\"LeakyRelu_0:0\", tmp7)\n");
+            "tmp4 = ops.Gt(tmp0, tmp2)\n"
+            "tmp5 = ops.Mul(tmp0, tmp3)\n"
+            "tmp6 = ops.Where(tmp4, tmp0, tmp5)\n"
+            "tmp7 = ops.Store(\"LeakyRelu_0:0\", tmp6)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {

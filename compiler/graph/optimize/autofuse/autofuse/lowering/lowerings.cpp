@@ -1619,7 +1619,7 @@ REGISTER_LOWERING(LeakyRelu) {
 
   auto is_gtzero = loop::Gt(x, scalar_zerovar);
   auto mul_result = loop::Mul(x, scalar_broslope);
-  auto result = loop::Where(is_gtzero, scalar_brozero, mul_result);
+  auto result = loop::Where(is_gtzero, x, mul_result);
   loop::Store(node->GetOutDataAnchor(0), result);
   return GRAPH_SUCCESS;
 }
