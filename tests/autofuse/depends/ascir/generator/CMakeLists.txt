@@ -1,4 +1,4 @@
-set(METADEF_DIR ${TOP_DIR}/../base/metadef)
+set(METADEF_DIR ${CODE_ROOT_DIR}/base/metadef)
 include(${METADEF_DIR}/graph/ascend_ir/generator/generator.cmake)
 
 add_library(ascir_custom_ops SHARED ascir_builtin_ops.cpp)
@@ -17,9 +17,9 @@ target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}/graph/ascend_ir/generator
         )
 
-set(custom_ops_header_dir ${CMAKE_BINARY_DIR}/att/ascir_builtin_ops)
-set_target_properties(ascir_ops_header_generator PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${custom_ops_header_dir})
-ascir_generate(ascir_custom_ops ${custom_ops_header_dir} ${CMAKE_BINARY_DIR}/att/ascir/generator/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_ops.h)
+set(custom_ops_header_dir ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops)
+file(MAKE_DIRECTORY ${custom_ops_header_dir})
+ascir_generate(ascir_custom_ops $<TARGET_FILE_DIR:ascir_ops_header_generator> ${CMAKE_BINARY_DIR}/tests/depends/ascir/generator/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_ops.h)
 
 add_custom_target(ascir_custom_ops_header ALL DEPENDS ${custom_ops_header_dir}/ascir_ops.h)
 

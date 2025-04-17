@@ -4,6 +4,11 @@ set (CMAKE_C_FLAGS   "-D_GLIBCXX_USE_CXX11_ABI=0 -D_FORTIFY_SOURCE=2 -fPIC -fsta
 set(TOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../)
 set(ATT_DIR ${TOP_DIR}/att)
 
+cmake_minimum_required(VERSION 3.14)
+project (Att[CXX])
+add_compile_options(-std=c++17)
+add_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
+
 add_compile_definitions(TOP_DIR=\"${TOP_DIR}\")
 add_compile_definitions(UT_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}\")
 

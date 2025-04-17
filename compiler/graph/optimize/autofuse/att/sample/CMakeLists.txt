@@ -122,7 +122,7 @@ target_include_directories(ascir_custom_ops PRIVATE
         )
 
 set(custom_ops_header_dir ${CMAKE_BINARY_DIR})
-set(ops_header_dir ${TOP_DIR}/build/att/ascir_builtin_ops)
+set(ops_header_dir ${TOP_DIR}/build/ascir_builtin_ops)
 include(${METADEF_DIR}/graph/ascend_ir/generator/external_generator.cmake)
 ascir_generate(ascir_custom_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_custom_ops.h)
 
@@ -143,7 +143,7 @@ target_include_directories(code_gen PRIVATE
         ${TOP_DIR}/
         ${TOP_DIR}/base
         ${TOP_DIR}/build/proto/metadef_protos
-        ${TOP_DIR}/build/att/ascir_builtin_ops
+        ${TOP_DIR}/build/tests/depends/ascir_builtin_ops
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
@@ -173,7 +173,7 @@ target_link_libraries(code_gen PRIVATE
         ascir_custom_ops_headers
         ascend_protobuf
         )
-target_link_libraries(code_gen PRIVATE ${TOP_DIR}/build/att/libatt.so)
+target_link_libraries(code_gen PRIVATE ${TOP_DIR}/build/tests/libatt.so)
 
 file(GLOB SAMPLE_PROJECT_DATA_GEN_SOURCE
         ${SAMPLE_PROJECT_PATH}/gen_data_st/*.cpp
