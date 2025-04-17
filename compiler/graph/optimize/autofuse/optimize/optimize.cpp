@@ -460,7 +460,7 @@ Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<asci
     }
   }
 
-  return 0;
+  return ge::SUCCESS;
 }
 
 Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) const {

@@ -53,6 +53,7 @@ class Scheduler {
                      const std::vector<ascir::AxisId> &vectorized_axes,
                      const std::vector<size_t> &vectorized_axes_order);
   void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
+  static Status RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph);
 
  private:
   void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type);

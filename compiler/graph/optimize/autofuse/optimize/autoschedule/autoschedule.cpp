@@ -20,6 +20,8 @@
 #include "ascir_utils.h"
 #include "schedule_utils.h"
 #include "common_utils.h"
+#include "graph_utils.h"
+#include "node_utils.h"
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
@@ -233,6 +235,52 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
   }
 }
 
+Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (!ScheduleUtils::IsBroadcast(node) || node->inputs.Size() != 1) {
+      continue;
+    }
+    auto anchors = node->GetAllInDataAnchors();
+    GE_CHK_BOOL_RET_STATUS(anchors.size() == 1UL, ge::FAILED, "Broadcast [%s] inputs[0] anchor size(%zu) != 1",
+                           node->GetNamePtr(), anchors.size());
+    GE_CHECK_NOTNULL(anchors.at(0));
+    auto pre_node_out_anchor = anchors.at(0)->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(pre_node_out_anchor);
+    GE_CHECK_NOTNULL(pre_node_out_anchor->GetOwnerNode());
+    auto pre_node = std::dynamic_pointer_cast<ge::AscNode>(pre_node_out_anchor->GetOwnerNode());
+    auto pre_node_out_index = static_cast<uint32_t>(pre_node_out_anchor->GetIdx());
+    GE_CHK_BOOL_RET_STATUS(pre_node_out_index < pre_node->GetAllOutDataAnchorsSize(), ge::FAILED,
+                           "Broadcast input node %s[%s] output data anchor size is %u, but out anchor index is %u",
+                           pre_node->GetTypePtr(), pre_node->GetNamePtr(), pre_node->GetAllOutDataAnchorsSize(),
+                           pre_node_out_index);
+
+    auto &brc_out_strides = node->outputs[0].attr.vectorized_strides;
+    auto &brc_in_strides = pre_node->outputs[pre_node_out_index].attr.vectorized_strides;
+
+    if (brc_out_strides.size() != brc_in_strides.size()) {
+      GELOGD("Graph [%s] Broadcast [%s] output vector strides.size(%zu) != in vector strides.size(%zu), skip it",
+             impl_graph.GetName().c_str(), node->GetNamePtr(), brc_out_strides.size(), brc_in_strides.size());
+      continue;
+    }
+    if (brc_out_strides != brc_in_strides) {
+      GELOGD("Graph [%s] Broadcast [%s] is not redundant, skip it", impl_graph.GetName().c_str(), node->GetNamePtr());
+      continue;
+    }
+    GELOGD("Graph [%s] Broadcast [%s] is redundant, remove it.", impl_graph.GetName().c_str(), node->GetNamePtr());
+    for (auto &brc_out_anchor : node->GetAllOutDataAnchors()) {
+      GE_CHECK_NOTNULL(brc_out_anchor);
+      for (auto &next_in_anchor : brc_out_anchor->GetPeerInDataAnchors()) {
+        GE_CHECK_NOTNULL(next_in_anchor);
+        GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(brc_out_anchor, next_in_anchor, pre_node_out_anchor));
+      }
+    }
+    ge::NodeUtils::UnlinkAll(*node);
+    GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
+    ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
+  }
+  return ge::SUCCESS;
+}
+
 Status Scheduler::DoScheduler() {
   std::vector<ascir::AxisId> new_sched_axes;
   std::vector<ascir::AxisId> vectorized_axes;
@@ -240,7 +288,7 @@ Status Scheduler::DoScheduler() {
   GE_CHK_STATUS_RET(Tiling(new_sched_axes), "Failed to gen outer axis, graph:[%s].", graph_.GetName().c_str());
   Vectorize(vectorized_axes, vectorized_axes_order);
   GE_CHK_STATUS_RET(ApplyTiling(new_sched_axes, vectorized_axes, vectorized_axes_order));
-
+  GE_CHK_STATUS_RET(RemoveRedundantBroadcastNode(graph_));
   return ge::SUCCESS;
 }
 
