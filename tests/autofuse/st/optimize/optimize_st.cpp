@@ -1244,7 +1244,7 @@ TEST_F(OptimizerSt, concat_last1dim) {
 
   auto tmp = graph.CreateAxis("tmp", s0);
   auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z2", s1);
+  auto z1 = graph.CreateAxis("z1", s1);
 
   ge::ascir_op::Data x("x", graph);
   x.attr.sched.axis = {z0.id, z1.id};

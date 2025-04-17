@@ -304,7 +304,7 @@ Status TilingGroup::GenReduceTilingGroup(ge::AscNode &node, AxisGroup &axes_grou
   GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
   axes_group.axes_order.resize(axes.size());
   std::vector<ascir::SizeExpr> src_strides;
-  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopStrides(node, src_strides), "Get loop strides failed.");
+  GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
   axes_group.r_group = CalcReduceAxes(src_strides, node.outputs[0].attr.strides, axes);
   int64_t y_order_index = 0;
   int64_t r_order_index = axes.size() - axes_group.r_group.size();
@@ -323,7 +323,7 @@ Status TilingGroup::GenReduceTilingGroupArFullLoad(ge::AscNode &node, AxisGroup 
   std::vector<ascir::AxisId> axes;
   GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
   std::vector<ascir::SizeExpr> src_strides;
-  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopStrides(node, src_strides), "Get loop strides failed.");
+  GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
   const std::vector<ascir::SizeExpr> &dst_strides = node.outputs[0].attr.strides;  // 前端保证
   GE_ASSERT_TRUE((src_strides.size() == dst_strides.size()),
                  "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),

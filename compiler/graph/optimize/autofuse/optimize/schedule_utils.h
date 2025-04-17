@@ -143,9 +143,13 @@ class ScheduleUtils {
   /**
    * 从HintGraph的图属性中，获取strides信息。需要根据repeat从后往前计算出来，尾轴的stride=1，然后依次累乘repeat
    */
-  static Status GetLoopStrides(const ge::AscNode &node, std::vector<ascir::SizeExpr> &strides) {
+  static Status GetReduceInputStrides(ge::AscNode &node, std::vector<ascir::SizeExpr> &strides) {
     auto attr = GetOrCreateGraphAttrsGroup(node.GetOwnerComputeGraph());
     GE_CHECK_NOTNULL(attr, "Get ascgraph type failed, attr is null.");
+    if (attr->type == ge::AscGraphType::kImplGraph) {
+      strides = node.inputs[0].attr.strides;
+      return ge::SUCCESS;
+    }
     strides.resize(attr->axis.size());
     ascir::SizeExpr basic_stride = ge::Symbol(1);
     for (int64_t i = static_cast<int64_t>(attr->axis.size()) - 1; i >= 0; --i) {

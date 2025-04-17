@@ -201,9 +201,6 @@ void ScheduleUtils::NormalizeAxisIds(const ge::AscGraph &graph) {
     return;
   }
   for (const auto &node : graph.GetAllNodes()) {
-    if (IsBuffer(node)) {
-      continue;
-    }
     ReplaceAxisId(origin_id_to_new_id, node->attr.sched.axis);
     for (auto &output : node->outputs()) {
       ReplaceAxisId(origin_id_to_new_id, output->attr.axis);

@@ -35,6 +35,54 @@ using namespace ge::ops;
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
 
+bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id, const int64_t post_id) {
+  for (auto node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (auto &out_tensor : node->outputs()) {
+      auto pre_iter = std::find(out_tensor->attr.axis.begin(), out_tensor->attr.axis.end(), pre_id);
+      auto post_iter = std::find(out_tensor->attr.axis.begin(), out_tensor->attr.axis.end(), post_id);
+      if ((pre_iter == out_tensor->attr.axis.end()) || (post_iter == out_tensor->attr.axis.end())) {
+        return false;
+      }
+      auto pre_idx = std::distance(out_tensor->attr.axis.begin(), pre_iter);
+      auto post_idx = std::distance(out_tensor->attr.axis.begin(), post_iter);
+      if ((pre_idx + 1 != post_idx) || (out_tensor->attr.strides[pre_idx] !=
+                                        out_tensor->attr.strides[post_idx] * out_tensor->attr.repeats[post_idx])) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+std::vector<std::vector<int64_t>> MergeContinuousPairs(const std::vector<std::pair<int64_t, int64_t>> &potential_axis) {
+  std::vector<std::vector<int64_t>> continuous_ids;
+  if (potential_axis.empty()) {
+    return continuous_ids;
+  }
+
+  std::vector<int64_t> current_chain;
+  current_chain.push_back(potential_axis[0].first);
+  current_chain.push_back(potential_axis[0].second);
+
+  for (size_t i = 1UL; i < potential_axis.size(); ++i) {
+    const auto &cur_pair = potential_axis[i];
+    if (current_chain.back() == cur_pair.first) {
+      current_chain.push_back(cur_pair.second);
+    } else {
+      continuous_ids.push_back(current_chain);
+      current_chain.clear();
+      current_chain.push_back(cur_pair.first);
+      current_chain.push_back(cur_pair.second);
+    }
+  }
+  continuous_ids.push_back(current_chain);
+
+  return continuous_ids;
+}
+
 Status StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
   for (auto node : owner_graph.GetAllNodes()) {
     if (!IsOps<Store>(node)) {
@@ -484,6 +532,93 @@ Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
                  BroadcastCancellation);
 }
 
+Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
+                                                        std::set<std::pair<int64_t, int64_t>> &non_continuous_pair) {
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsConcat(node)) {
+      auto &axis = node->outputs[0].attr.axis;
+
+      const std::vector<ge::Expression> &input_repeats = node->inputs[0].attr.repeats;
+      const std::vector<ge::Expression> &output_repeats = node->outputs[0].attr.repeats;
+      GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
+                     "The output dim cnt [%zu] of concat mismatch with input dim cnt [%zu].", output_repeats.size(),
+                     input_repeats.size());
+
+      ge::Expression pre_size = ge::sym::kSymbolOne;
+      uint32_t concat_dim{0U};
+      for (uint32_t i = 0U; i < input_repeats.size(); ++i) {
+        if (input_repeats[i] != output_repeats[i]) {
+          concat_dim = i;
+          break;
+        }
+        pre_size = pre_size * input_repeats[i];
+      }
+
+      if ((concat_dim > 0U) && (pre_size != ge::sym::kSymbolOne)) {
+        non_continuous_pair.emplace(axis[concat_dim - 1], axis[concat_dim]);
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
+  auto all_axis = impl_graph.GetAllAxis();
+  if (all_axis.size() <= 1UL) {
+    return ge::SUCCESS;
+  }
+  std::vector<std::pair<int64_t, int64_t>> potential_axis;
+  potential_axis.reserve(all_axis.size() - 1);
+  for (size_t i = 0UL; i < all_axis.size() - 1; ++i) {
+    potential_axis.emplace_back(all_axis[i]->id, all_axis[i + 1UL]->id);
+  }
+
+  // 剔除根据规则产生的不连续轴(后续reduce和brc考虑放规则里, 减少全局判断耗时
+  std::set<std::pair<int64_t, int64_t>> non_continuous_pair;
+  GE_ASSERT_SUCCESS(GetNonContinuousAxisPairBySpecialRule(impl_graph, non_continuous_pair));
+  potential_axis.erase(
+      std::remove_if(potential_axis.begin(), potential_axis.end(),
+                     [&non_continuous_pair](const auto &pair) { return non_continuous_pair.count(pair) > 0; }),
+      potential_axis.end());
+
+  // 剩下的根据全图repeat/stride判断是否连续
+  for (auto it = potential_axis.rbegin(); it != potential_axis.rend();) {
+    if (!IsAxisContinuous(impl_graph, it->first, it->second)) {
+      auto normal_it = it.base();
+      ++it;
+      potential_axis.erase(normal_it - 1);
+    } else {
+      ++it;
+    }
+  }
+  // 现根据id合并pair
+  std::vector<std::vector<int64_t>> merged_axis_ids = MergeContinuousPairs(potential_axis);
+  std::vector<ge::AxisPtr> new_merged_axes;
+  new_merged_axes.reserve(merged_axis_ids.size());
+  for (const auto &continuous_ids : merged_axis_ids) {
+    auto merged_axis = impl_graph.MergeAxis(continuous_ids);
+    GE_CHECK_NOTNULL(merged_axis, "Merge axis failed, graph:[%s].", impl_graph.GetName().c_str());
+    new_merged_axes.push_back(merged_axis);
+  }
+
+  // Do merge
+  for (auto node : impl_graph.GetAllNodes()) {
+    if (!ScheduleUtils::IsBuffer(node)) {
+      for (const auto &axis : new_merged_axes) {
+        impl_graph.ApplyMerge(node, axis->id);
+      }
+    }
+  }
+  // 此处合轴后的轴可以认为是original的
+  for (const auto &axis : new_merged_axes) {
+    axis->type = ge::Axis::Type::kAxisTypeOriginal;
+    axis->from.clear();
+  }
+  GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
+
+  return ge::SUCCESS;
+}
+
 Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
   ScheduleUtils::NormalizeAxisIds(graph);
   ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
@@ -499,12 +634,17 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);
   ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
+
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
+
   // 前端如果给全局非brc/reduce的轴stride设置为了0，需要改成连续
   GE_ASSERT_SUCCESS(ChangeZeroStrideAxesContinuous(optimize_graph));
-  ascir::utils::DumpGraph(optimize_graph, "AfterRunPass");
+  // Notice!! 在此之前需要保证impl_graph.GetAllAxis一定是循环轴，不允许有打破这一原则的操作;
+  // 而合轴之后impl_graph.GetAllAxis不能代表loop顺序
+  GE_ASSERT_SUCCESS(MergeContinuousAxis(optimize_graph), "Merge continuous axes failed.");
+  ascir::utils::DumpGraph(optimize_graph, "AfterMergeAxis");
 
   std::vector<ScheduleTask> schedule_tasks;
   GE_CHK_STATUS_RET(ScheduleTaskGenerator::GenerateTasks(optimize_graph, schedule_tasks), "Generate tasks failed");

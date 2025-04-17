@@ -1056,7 +1056,7 @@ TEST_F(TestOptimizer, ChangeZeroStrideAxesContinuous) {
   auto abs_node = graph.FindNode("abs");
   ASSERT_NE(abs_node, nullptr);
   std::stringstream ss;
-  SizeExprListStr(ss, graph,  abs_node->outputs[0].attr.strides);
+  SizeExprListStr(ss, graph, abs_node->outputs[0].attr.strides);
   EXPECT_EQ(ss.str(), "s1, s1, s1, 1, 1, ");
 }
 
@@ -1407,8 +1407,7 @@ static ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   return builder.GetGraph();
 }
 
-static void CreateConcatAscGraph(ge::AscGraph &graph,
-                                 const std::string &head_dim,
+static void CreateConcatAscGraph(ge::AscGraph &graph, const std::string &head_dim,
                                  const std::vector<std::string> &concat_dims,
                                  const std::vector<std::string> &tail_dims) {
   std::vector<ge::Expression> concat_axis_sizes;
@@ -1687,7 +1686,6 @@ void Construct_Mul_Consumer_Struct_UT(ge::AscGraph &graph) {
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
   auto s3 = graph.CreateSizeVar("s3");
-
   auto z0 = graph.CreateAxis("z0", s0 * s1 * s2);
   auto z1 = graph.CreateAxis("z1", s3);
 
@@ -1798,3 +1796,276 @@ TEST_F(TestOptimizer, REDUCE_MUL_CONSUMER) {
   ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
 }
 
+TEST_F(TestOptimizer, MergeAxesElewiseOnly) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Abs abs("abs");
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.x = data.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Store store("store");
+  store.attr.api.compute_type = ComputeType::kComputeElewise;
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, s2, s3};
+  *store.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.x = store.y;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(optimizer.MergeContinuousAxis(graph), 0);
+
+  auto new_axis = graph.GetAllAxis();
+  ASSERT_EQ(new_axis.size(), 1UL);
+  EXPECT_EQ(new_axis[0]->size, s0 * s1 * s2 * s3);
+}
+
+TEST_F(TestOptimizer, MergeAxesReduce) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+  auto s5 = graph.CreateSizeVar("s5");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+  auto z5 = graph.CreateAxis("z5", s5);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Abs abs("abs");
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.x = data.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id};
+  *abs.y.repeats = {s0, s1, s2, s3, s4, s5};
+  *abs.y.strides = {s1 * s2 * s3 * s4 * s5, s2 * s3 * s4 * s5, s3 * s4 * s5, s4 * s5, s5, One};
+
+  ge::ascir_op::Sum sum("sum");
+  sum.attr.api.compute_type = ComputeType::kComputeReduce;
+  sum.x = abs.y;
+  sum.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id};
+  sum.y.dtype = ge::DT_FLOAT16;
+  *sum.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id, z5.id};
+  *sum.y.repeats = {s0, s1, One, One, s4, s5};
+  *sum.y.strides = {s1 * s4 * s5, s4 * s5, Zero, Zero, s5, One};
+
+  ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.x = sum.y;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(optimizer.MergeContinuousAxis(graph), 0);
+
+  auto new_axis = graph.GetAllAxis();
+  ASSERT_EQ(new_axis.size(), 3UL);
+  EXPECT_EQ(new_axis[0]->size, s0 * s1);
+  EXPECT_EQ(new_axis[1]->size, s2 * s3);
+  EXPECT_EQ(new_axis[2]->size, s4 * s5);
+}
+
+TEST_F(TestOptimizer, MergeAxesBrc) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Abs abs("abs");
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.x = data.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {One, s1, s2, s3};
+  *abs.y.strides = {Zero, s2 * s3, s3, One};
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc.x = abs.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *brc.y.repeats = {s0, s1, s2, s3};
+  *brc.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.x = brc.y;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(optimizer.MergeContinuousAxis(graph), 0);
+
+  auto new_axis = graph.GetAllAxis();
+  ASSERT_EQ(new_axis.size(), 2UL);
+  EXPECT_EQ(new_axis[0]->size, s0);
+  EXPECT_EQ(new_axis[1]->size, s1 * s2 * s3);
+}
+
+TEST_F(TestOptimizer, MergeAxesTransose) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Abs abs("abs");
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.x = data.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Broadcast brc("brc");
+  brc.attr.api.compute_type = ComputeType::kComputeTranspose;
+  brc.x = abs.y;
+  brc.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  brc.y.dtype = ge::DT_FLOAT16;
+  *brc.y.axis = {z2.id, z3.id, z0.id, z1.id};
+  *brc.y.repeats = {s2, s3, s0, s1};
+  *brc.y.strides = {s3 * s0 * s1, s0 * s1, s1, One};
+
+  ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.x = brc.y;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(optimizer.MergeContinuousAxis(graph), 0);
+
+  auto new_axis = graph.GetAllAxis();
+  ASSERT_EQ(new_axis.size(), 2UL);
+  EXPECT_EQ(new_axis[0]->size, s0 * s1);
+  EXPECT_EQ(new_axis[1]->size, s2 * s3);
+}
+
+TEST_F(TestOptimizer, MergeAxesConcat) {
+  ge::AscGraph graph("LoadAbsStore");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = s2 * ge::Symbol(2);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s4);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Abs abs("abs");
+  abs.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs.x = data.y;
+  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs.y.dtype = ge::DT_FLOAT16;
+  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs.y.repeats = {s0, s1, s2, s3};
+  *abs.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs1.x = data.y;
+  abs1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  abs1.y.dtype = ge::DT_FLOAT16;
+  *abs1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *abs1.y.repeats = {s0, s1, s2, s3};
+  *abs1.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Concat concat("concat");
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
+  concat.x = {abs.y, abs1.y};
+  concat.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *concat.y.repeats = {s0, s1, s4, s3};
+  *concat.y.strides = {s1 * s4 * s3, s4 * s3, s3, One};
+
+  ge::ascir_op::Output y("y");
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.x = concat.y;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+
+  ASSERT_EQ(optimizer.MergeContinuousAxis(graph), 0);
+
+  auto new_axis = graph.GetAllAxis();
+  ASSERT_EQ(new_axis.size(), 2UL);
+  EXPECT_EQ(new_axis[0]->size, s0 * s1);
+  EXPECT_EQ(new_axis[1]->size, s4 * s3);
+}

@@ -853,7 +853,7 @@ TEST(TilingGroupUT, get_loop_strides_0dim) {
 
   std::vector<Expression> res_strides;
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   ASSERT_TRUE(res_strides.empty());
 }
 
@@ -881,7 +881,7 @@ TEST(TilingGroupUT, get_loop_strides_1dim_not1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{ge::Symbol(1)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -911,7 +911,7 @@ TEST(TilingGroupUT, get_loop_strides_1dim_is1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{ge::Symbol(0)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -943,7 +943,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_no1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{s1, ge::Symbol(1)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -975,7 +975,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_last1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{s1, ge::Symbol(0)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -1007,7 +1007,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_first1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{ge::Symbol(0), ge::Symbol(1)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -1039,7 +1039,7 @@ TEST(TilingGroupUT, get_loop_strides_2dim_both1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{ge::Symbol(0), ge::Symbol(0)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -1075,7 +1075,7 @@ TEST(TilingGroupUT, get_loop_strides_case1) {
   std::vector<Expression> res_strides;
   std::vector<Expression> exp_strides{s2, ge::Symbol(0), ge::Symbol(1), ge::Symbol(0)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -1118,7 +1118,7 @@ TEST(TilingGroupUT, get_loop_strides_case2) {
   std::vector<Expression> exp_strides{s1 * s4,       s4,           ge::Symbol(0), ge::Symbol(0), ge::Symbol(1),
                                       ge::Symbol(0), ge::Symbol(0)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
@@ -1161,7 +1161,7 @@ TEST(TilingGroupUT, get_loop_strides_case3) {
   std::vector<Expression> exp_strides{ge::Symbol(0), s2 * s6,       s6,           ge::Symbol(0),
                                       ge::Symbol(0), ge::Symbol(0), ge::Symbol(1)};
   auto node = graph.FindNode("add");
-  ASSERT_EQ(ScheduleUtils::GetLoopStrides(*node, res_strides), ge::SUCCESS);
+  ASSERT_EQ(ScheduleUtils::GetReduceInputStrides(*node, res_strides), ge::SUCCESS);
   for (size_t i = 0; i < res_strides.size(); i++) {
     ASSERT_EQ(res_strides[i], exp_strides[i]);
   }
