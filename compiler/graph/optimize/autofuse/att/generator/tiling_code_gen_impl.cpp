@@ -107,6 +107,19 @@ void GenLogDefine(ge::CodePrinter &print) {
   print.AddLine(event_log_define);
 }
 
+std::string GenConsExprPrint(const ArgsManager &args_manager,
+                                const std::string &group_prefix,
+                                const int32_t log_level) {
+  std::string output;
+  std::string log_level_str = (log_level == DLOG_ERROR) ? "E" : "I";
+  for (const auto &pair : args_manager.GetTotalHardwareCons()) {
+    output += "    OP_LOG" + log_level_str + "(OP_NAME, \"[PROF]Set "
+          + BaseTypeUtils::DumpHardware(pair.first) + " for tiling case " + std::to_string(args_manager.GetTilingCaseId())
+          + " of " + group_prefix + " to " + Str(pair.second) + "\");\n";
+  }
+  return output;
+}
+
 std::string GenInputParamsPrint(const ArgsManager &args_manager,
                                 const std::string &group_prefix,
                                 const int32_t log_level) {
@@ -779,6 +792,7 @@ Status TilingCodeGenImpl::GenInputSummary(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   tiling_func_.AddLine(GenInputParamsPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), DLOG_INFO));
+  tiling_func_.AddLine(GenConsExprPrint(args_manager, model_info.schedule_group_ident.GetGroupPrefix(), DLOG_INFO));
   for (const auto &arg : args_manager.GetSearchableVars()) {
     Expr min_expr = args_manager.GetMinValue(arg);
     Expr max_expr = args_manager.GetMaxValue(arg);
