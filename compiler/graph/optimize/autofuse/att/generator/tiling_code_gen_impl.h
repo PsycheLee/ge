@@ -32,7 +32,10 @@
 namespace att {
 class TilingCodeGenImpl {
  public:
-  TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &tiling_model_info, const bool is_uniq_group);
+  TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
+                    const TilingModelInfo &tiling_model_info,
+                    const ScoreFuncs &score_funcs,
+                    const bool is_uniq_group);
   virtual ~TilingCodeGenImpl() = default;
   
   Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
@@ -55,8 +58,21 @@ class TilingCodeGenImpl {
   Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的tiling函数初始化部分
   Status GenGetTilingForAllInitLines();
+  Status GenGetResultSummary(
+      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的tiling函数
   Status GenGetTilingForAll();
+  void GenGetScoreFuncs(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenGetScoreFuncsCalling(
+      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenGetScheduleResult(const size_t impl_graph_id,
+                            const std::map<size_t, std::pair<std::string, std::string>> &graph_info,
+                            const std::map<std::string, std::set<std::string>> &hardware_map);
+  void GenGetMaxScoreIndex(
+      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
+  void GenGetAllSchedulesResults(
+      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
 
   // 构造公用的check函数
   Status GenPublicCheck();
@@ -132,6 +148,8 @@ class TilingCodeGenImpl {
   const TilingModelInfo &tiling_model_info_;
   bool is_uniq_group_{true}; // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
   bool hardware_has_ub_{false}; // 表示model_info的hardware_cons中是否包含UB，如果包含的话在选择模板时同时考虑目标表达式和UB占用率
+  // schedule result打分函数, 当前支持ScheduleResult的选择，考虑未来支持其他级别的打分选择
+  std::map<kModelInfoLevel, std::map<size_t, std::string>> score_funcs_;
  private:
   // 用于获取不同硬件信息的获取代码
   Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);

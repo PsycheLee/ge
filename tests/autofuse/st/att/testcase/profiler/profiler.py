@@ -51,7 +51,7 @@ def GetSchedGroup(op_name, infos):
 
 def GetSchedResult(op_name, infos):
     res = dict()
-    pattern_getcase = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Among all schedule results, (.*?) is the best choice\.".format(op_name)
+    pattern_getcase = r"\[INFO\][^\n]*\[{}\]\[PROF\]Among all schedule results, (.*?) is the best choice\.".format(op_name)
     match = re.findall(pattern_getcase, infos, re.DOTALL)
     if len(match) > 0:
         return match[0][0]

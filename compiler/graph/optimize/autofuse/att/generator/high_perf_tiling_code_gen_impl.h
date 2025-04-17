@@ -25,9 +25,13 @@
 namespace att {
 class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
  public:
-  explicit HighPerfTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config, const TilingModelInfo &model_infos, const bool is_uniq_group)
-      : TilingCodeGenImpl(op_name, config, model_infos, is_uniq_group) {}
-  virtual ~HighPerfTilingCodeGenImpl() = default;
+  explicit HighPerfTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
+                                     const TilingModelInfo &model_infos,
+                                     const ScoreFuncs &score_funcs,
+                                     const bool is_uniq_group)
+      : TilingCodeGenImpl(op_name, config, model_infos, score_funcs, is_uniq_group) {}
+  ~HighPerfTilingCodeGenImpl() override = default;
+
  protected:
   Status GenExternFuncDef() override;
   Status GenTilingImplPublicFunc() override;

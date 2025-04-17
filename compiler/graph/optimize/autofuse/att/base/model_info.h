@@ -25,6 +25,11 @@ namespace att {
 const std::string kFatherToChildNoTail = "NO_TAIL";
 // NORMAL 用于modelinfo不等式约束中表达父轴大于子轴， normal对应的表达式应为sub
 const std::string kFatherToChildLarger = "NORMAL";
+enum class kModelInfoLevel : int32_t {
+  kScheduleResultLevel = 0,
+  kScheduleGroupLevel,
+  kInvalidScheduleLevel,
+};
 
 struct SymInfo {
   SymInfo() = default;
@@ -117,6 +122,14 @@ struct ModelInfo {
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;
+using GroupsTilingModelInfo = std::map<size_t, TilingModelInfo>;
+using ScoreFuncs = std::map<kModelInfoLevel, std::map<size_t, std::string>>;
+// schedule result id->{score_func, group_model_infos}
+struct ParsedScheduleResult {
+  size_t impl_graph_id{0UL};
+  std::string score_func;
+  GroupsTilingModelInfo groups_tiling_model_info;
+};
 }
 #endif
 

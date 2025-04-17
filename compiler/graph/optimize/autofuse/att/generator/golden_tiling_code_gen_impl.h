@@ -26,11 +26,11 @@
 namespace att {
 class GoldenTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
  public:
-  explicit GoldenTilingCodeGenImpl(const std::string &op_name,
-                                   const TilingCodeGenConfig &config,
-                                   const TilingModelInfo &model_infos,
+  explicit GoldenTilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
+                                   const TilingModelInfo &model_infos, const ScoreFuncs &score_funcs,
                                    const bool is_uniq_group)
-      : HighPerfTilingCodeGenImpl(op_name, config, model_infos, is_uniq_group) {}
+      : HighPerfTilingCodeGenImpl(op_name, config, model_infos, score_funcs, is_uniq_group) {}
+
  protected:
   Status GenDoTiling(const ModelInfo &model_info) override;
 };

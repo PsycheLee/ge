@@ -15,6 +15,7 @@
 #include <iostream>
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
+#include "graph/types.h"
 #include "test_fa_ascir_graph.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
@@ -22,6 +23,48 @@
 
 using namespace att;
 using namespace ge::ascir_op;
+namespace {
+ge::Status CreateFaAscGraphWithAllModelInfos(const ge::char_t *tiling_data_name, const ge::char_t *algorithm_type,
+                                             ge::AscGraph &graph, map<size_t, ParsedScheduleResult> &all_model_infos,
+                                             std::map<std::string, std::string> &options) {
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  if (strlen(tiling_data_name) != 0) {
+    options.emplace(kTilingDataTypeName, tiling_data_name);
+  }
+  options.emplace(kOutputFilePath, kDefaultFilePath);
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenConfigType, "HighPerf");
+
+  std::vector<ascir::ScheduleResult> schedule_results1;
+  ascir::ScheduleResult schedule_result;
+  ascir::ScheduleGroup schedule_group;
+  schedule_group.impl_graphs.emplace_back(graph);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
+  schedule_results1.emplace_back(schedule_result);
+  return GetModelInfoMap(schedule_results1, options, all_model_infos);
+}
+
+std::vector<ascir::ScheduleResult> CreateScheduleResultWithSingleAscGraph(const std::vector<size_t> &schedule_results_group_num,
+                                                        const ge::AscGraph &graph,
+                                                        const size_t sub_impl_graph_in_group = 1UL) {
+  std::vector<ascir::ScheduleResult> schedule_results;
+  for (size_t i = 0UL; i < schedule_results_group_num.size(); i++) {
+    ascir::ScheduleResult schedule_result;
+    for (size_t j = 0UL; j < schedule_results_group_num[i]; j++) {
+      ascir::ScheduleGroup schedule_group;
+      for (size_t k = 0UL; k < sub_impl_graph_in_group; k++) {
+        schedule_group.impl_graphs.emplace_back(graph);
+      }
+      schedule_result.schedule_groups.emplace_back(schedule_group);
+    }
+    schedule_results.emplace_back(schedule_result);
+  }
+  return schedule_results;
+}
+
+}
 class TestGenModelInfo : public ::testing::Test {
  public:
   static void TearDownTestCase()
@@ -42,79 +85,64 @@ class TestGenModelInfo : public ::testing::Test {
 
 TEST_F(TestGenModelInfo, GetModelMap) {
   ge::AscGraph graph("graph");
-  att::FaBeforeAutoFuse(graph);
-  att::FaAfterScheduler(graph);
-  att::FaAfterQueBufAlloc(graph);
-
+  map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
-  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
-  options.emplace(kOutputFilePath, kDefaultFilePath);
-  options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenConfigType, "HighPerf");
-  
-  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> all_model_infos;
-  GetModelInfoMap({{{graph}}}, options, all_model_infos);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph,
+                                              all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
-  EXPECT_EQ(all_model_infos[0].size(), 1);
-
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
-  
-  schedule_group1.impl_graphs.emplace_back(graph);
-  schedule_group2.impl_graphs.emplace_back(graph);
-  schedule_group3.impl_graphs.emplace_back(graph);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
-
+  EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  EXPECT_EQ(schedule_results.size(), 2UL);
   std::string tiling_func;
-  std::string op_name = "AddLayerNorm";
-  EXPECT_TRUE(GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func));
+  EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
 }
 
 TEST_F(TestGenModelInfo, GetModelMap_set_env_debug) {
   setenv("ASCEND_GLOBAL_LOG_LEVEL", "0", 1);
   ge::AscGraph graph("graph");
-  att::FaBeforeAutoFuse(graph);
-  att::FaAfterScheduler(graph);
-  att::FaAfterQueBufAlloc(graph);
-
+  map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
-  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
-  options.emplace(kOutputFilePath, kDefaultFilePath);
-  options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenConfigType, "HighPerf");
-
-  std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> all_model_infos;
-  GetModelInfoMap({{{graph}}}, options, all_model_infos);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph,
+                                              all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
-  EXPECT_EQ(all_model_infos[0].size(), 1);
-
-  ascir::ScheduleGroup schedule_group1;
-  ascir::ScheduleGroup schedule_group2;
-  ascir::ScheduleGroup schedule_group3;
-  ascir::ScheduleResult schedule_result1;
-  ascir::ScheduleResult schedule_result2;
-  std::vector<ascir::ScheduleResult> schedule_results;
-
-  schedule_group1.impl_graphs.emplace_back(graph);
-  schedule_group2.impl_graphs.emplace_back(graph);
-  schedule_group3.impl_graphs.emplace_back(graph);
-  schedule_result1.schedule_groups.emplace_back(schedule_group1);
-  schedule_result1.schedule_groups.emplace_back(schedule_group2);
-  schedule_result2.schedule_groups.emplace_back(schedule_group3);
-  schedule_results.emplace_back(schedule_result1);
-  schedule_results.emplace_back(schedule_result2);
-
+  EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  EXPECT_EQ(schedule_results.size(), 2UL);
   std::string tiling_func;
-  std::string op_name = "AddLayerNorm";
-  EXPECT_TRUE(GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func));
+  EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find(R"( GELOGD("[%s]" fmt, name, ##__VA_ARGS__))"), std::string::npos);
   unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
+}
+
+TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2EmptyTilingDataName) {
+  ge::AscGraph graph("graph");
+  map<size_t, ParsedScheduleResult> all_model_infos;
+  std::map<std::string, std::string> options;
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
+                                              all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  EXPECT_EQ(schedule_results.size(), 2UL);
+  std::string tiling_func;
+  options.emplace("enable_score_func", "1");
+  EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
+  EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
+}
+
+TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFunc) {
+  ge::AscGraph graph("graph");
+  map<size_t, ParsedScheduleResult> all_model_infos;
+  std::map<std::string, std::string> options;
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
+                                              all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  EXPECT_EQ(schedule_results.size(), 2UL);
+  schedule_results[0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  std::string tiling_func;
+  options.emplace("enable_score_func", "1");
+  EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
+  EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }

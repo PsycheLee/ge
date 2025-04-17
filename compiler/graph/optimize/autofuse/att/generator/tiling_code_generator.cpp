@@ -15,7 +15,7 @@
  */
 
 #include "tiling_code_generator.h"
-#include <nlohmann/json.hpp>
+#include <unordered_set>
 #include "common/checker.h"
 #include "common/util/mem_utils.h"
 #include "base/att_const_values.h"
@@ -26,6 +26,15 @@ inline std::string EnsureTrailingSlash(const std::string& path) {
 }
 
 namespace att {
+namespace {
+inline bool IsUniqueGroups(const TilingModelInfo &all_model_infos) {
+  std::unordered_set<size_t> groups_ids;
+  for (const auto &model_info : all_model_infos) {
+    groups_ids.insert(model_info.schedule_group_ident.group_id);
+  }
+  return groups_ids.size() == 1UL;
+}
+}
 
 Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
                                           const TilingCodeGenConfig &config) {
@@ -55,87 +64,80 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const Tili
 
 Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
                                           const TilingCodeGenConfig &config,
-                                          const bool is_uniq_group,
                                           std::map<std::string, std::string> &tiling_res) {
   GELOGI("Start to gen tiling code.");
-  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, model_infos, is_uniq_group);
-  if (impl == nullptr) {
-    GELOGE(FAILED, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
-    return FAILED;
-  }
+  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, model_infos, {}, true);
+  GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingHead(tiling_res), "Gen tiling head impl failed, type[%d].",
-    static_cast<int32_t>(config.type));
+                    static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTiling(tiling_res), "Gen tiling code impl failed, type[%d].",
-    static_cast<int32_t>(config.type));
+                    static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res), "Gen tiling tail impl failed, type[%d].",
-    static_cast<int32_t>(config.type));
-  if (tiling_res.find(kTilingFuncIdentify) == tiling_res.end()) {
-    GELOGE(FAILED, "Generate tiling func failed.");
-    return FAILED;
-  }
+                    static_cast<int32_t>(config.type));
+  GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Generate tiling func failed.");
   return SUCCESS;
-}
-
-Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
-                                      const TilingCodeGenConfig &config,
-                                      std::map<std::string, std::string> &tiling_res) {
-  return GenTilingCode(op_type, model_infos, config, true, tiling_res);
 }
 
 TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::string &op_name,
                                                                   const TilingCodeGenConfig &config,
                                                                   const TilingModelInfo &model_infos,
+                                                                  const ScoreFuncs &score_funcs,
                                                                   const bool is_uniq_group) {
   TilingCodeGenImplPtr impl;
   if (config.type == TilingImplType::HIGH_PERF) {
-    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(
-        ge::MakeShared<HighPerfTilingCodeGenImpl>(op_name, config, model_infos, is_uniq_group));
+    impl = std::shared_ptr<HighPerfTilingCodeGenImpl>(ge::MakeShared<HighPerfTilingCodeGenImpl>(
+        op_name, config, model_infos, score_funcs, is_uniq_group));
   } else if (config.type == TilingImplType::AXES_REORDER) {
-    impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(
-        ge::MakeShared<AxesReorderTilingCodeGenImpl>(op_name, config, model_infos, is_uniq_group));
+    impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
+        op_name, config, model_infos, score_funcs, is_uniq_group));
   } else if (config.type == TilingImplType::GOLDEN) {
-    impl = std::shared_ptr<GoldenTilingCodeGenImpl>(
-        ge::MakeShared<GoldenTilingCodeGenImpl>(op_name, config, model_infos, is_uniq_group));
+    impl = std::shared_ptr<GoldenTilingCodeGenImpl>(ge::MakeShared<GoldenTilingCodeGenImpl>(
+        op_name, config, model_infos, score_funcs, is_uniq_group));
   }
   return impl;
 }
 
-Status TilingCodeGenerator::GenTilingCode(
-    const std::string &op_type, const std::map<std::size_t, std::map<size_t, std::vector<ModelInfo>>> &model_infos,
-    const TilingCodeGenConfig &config, std::map<std::string, std::string> &tiling_res) {
+Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
+                                          const std::map<std::size_t, ParsedScheduleResult> &model_infos,
+                                          const TilingCodeGenConfig &config,
+                                          std::map<std::string, std::string> &tiling_res) {
   TilingCodeGenConfig cur_config = config;
   TilingModelInfo all_model_infos;
+  ScoreFuncs schedule_result_score_func;
   size_t group_num = 0UL;
   for (const auto &impl_graph_groups : model_infos) {
-    for (const auto &sub_graphs : impl_graph_groups.second) {
+    for (const auto &sub_graphs : impl_graph_groups.second.groups_tiling_model_info) {
       group_num++;
       all_model_infos.insert(all_model_infos.end(), sub_graphs.second.begin(), sub_graphs.second.end());
     }
+    schedule_result_score_func[kModelInfoLevel::kScheduleResultLevel][impl_graph_groups.second.impl_graph_id] =
+        impl_graph_groups.second.score_func;
   }
   GE_ASSERT_TRUE(group_num != 0UL, "group num is zero of op type = %s.", op_type.c_str());
-  bool is_uniq_group = (group_num == 1UL);
+  const bool is_uniq_group = (group_num == 1UL);
   if (is_uniq_group) {
     return GenTilingCode(op_type, all_model_infos, config, tiling_res);
   }
-  GenTilingHead(op_type, all_model_infos, is_uniq_group, config, tiling_res);
-  GELOGD("Got group num %zu of op type = %s.", group_num, op_type.c_str());
+  GenTilingHead(op_type, all_model_infos, config, tiling_res);
+  GELOGD("Got model infos size %zu of op type = %s.", all_model_infos.size(), op_type.c_str());
   for (auto &graph_groups : model_infos) {
-    for (auto &group_graphs : graph_groups.second) {
+    for (auto &group_graphs : graph_groups.second.groups_tiling_model_info) {
       cur_config.tiling_data_type_name = group_graphs.second[0].schedule_group_ident.GetGroupPrefix() + "TilingData";
       GE_ASSERT_SUCCESS(GenTilingBody(op_type, group_graphs.second, is_uniq_group, cur_config, tiling_res));
       tiling_res[config.tiling_data_type_name] += tiling_res[cur_config.tiling_data_type_name];
     }
   }
-  GenTilingTail(op_type, all_model_infos, is_uniq_group, config, tiling_res);
+  GenTilingTail(op_type, all_model_infos, config, schedule_result_score_func, tiling_res);
   return SUCCESS;
 }
 
-Status TilingCodeGenerator::GenTilingHead(const std::string &op_type, const TilingModelInfo &all_model_infos,
-                                        const bool is_uniq_group,
-                                        const TilingCodeGenConfig &config,
-                                        std::map<std::string, std::string> &tiling_res) {
+Status TilingCodeGenerator::GenTilingHead(const std::string &op_type,
+                                          const TilingModelInfo &all_model_infos,
+                                          const TilingCodeGenConfig &config,
+                                          std::map<std::string, std::string> &tiling_res) {
   GELOGI("Start to gen tiling head.");
-  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, all_model_infos, is_uniq_group);
+  TilingCodeGenImplPtr impl =
+      CreateTilingCodeGenImpl(op_type, config, all_model_infos, {}, IsUniqueGroups(all_model_infos));
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingHead(tiling_res), "Gen tiling head impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
@@ -143,39 +145,26 @@ Status TilingCodeGenerator::GenTilingHead(const std::string &op_type, const Tili
 }
 
 Status TilingCodeGenerator::GenTilingBody(const std::string &op_type, const TilingModelInfo &all_model_infos,
-        const bool is_uniq_group,
-        const TilingCodeGenConfig &config,
-        std::map<std::string, std::string> &tiling_res) {
+                                          const bool is_uniq_group, const TilingCodeGenConfig &config,
+                                          std::map<std::string, std::string> &tiling_res) {
   GELOGI("Start to gen tiling body.");
-  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, all_model_infos, is_uniq_group);
+  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, all_model_infos, {}, is_uniq_group);
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTiling(tiling_res), "Gen tiling body impl failed, type[%d].",
-  static_cast<int32_t>(config.type));
+                    static_cast<int32_t>(config.type));
   return SUCCESS;
 }
 
 Status TilingCodeGenerator::GenTilingTail(const std::string &op_type, const TilingModelInfo &all_model_infos,
-                                        const bool is_uniq_group, const TilingCodeGenConfig &config,
-                                        std::map<std::string, std::string> &tiling_res) {
-  GELOGI("Start to gen tiling tail.");
-  TilingCodeGenImplPtr impl = CreateTilingCodeGenImpl(op_type, config, all_model_infos, is_uniq_group);
+                                          const TilingCodeGenConfig &config,
+                                          const ScoreFuncs &score_funcs,
+                                          std::map<std::string, std::string> &tiling_res) {
+  GELOGI("Start to gen tiling tail for %s.", op_type.c_str());
+  TilingCodeGenImplPtr impl =
+      CreateTilingCodeGenImpl(op_type, config, all_model_infos, score_funcs, IsUniqueGroups(all_model_infos));
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res), "Gen tiling tail impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
   return SUCCESS;
 }
 }  // namespace att
-
-// just for compile task, delete after
-#if defined(RUN_TEST)
-int32_t main(int32_t argc, char *argv[]) {
-  (void)argc;
-  (void)argv;
-  std::string op_name = "OpTest";
-  att::TilingModelInfo model_infos;
-  att::TilingCodeGenConfig config;
-  att::TilingCodeGenerator tiling_code_generator;
-  (void)tiling_code_generator.GenTilingCode(op_name, model_infos, config);
-  return 0;
-}
-#endif
