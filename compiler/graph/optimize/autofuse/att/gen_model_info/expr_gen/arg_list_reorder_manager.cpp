@@ -62,12 +62,7 @@ void ArgListReorderManager::GenArgInfo(const vector<AttAxisPtr> &arg_list, const
   for (const auto &arg : arg_list) {
     arg_map[arg->name] = arg;
   }
-  std::vector<std::string> regist_nodes = AxesPriorityReg::Instance().GetOpTypeList();
-  std::unordered_set<std::string> regist_nodes_set(regist_nodes.begin(), regist_nodes.end());
   for (const auto &node : tuning_space_->node_infos) {
-    if (regist_nodes_set.find(node.node_type) == regist_nodes_set.end()) {
-      continue;
-    }
     uint32_t tensor_idx = 0U;
     const auto &tensors = is_input ? node.inputs : node.outputs;
     for (const auto &tensor : tensors) {
@@ -171,12 +166,12 @@ uint32_t ArgListReorderManager::AnalyzeAxis(const std::unordered_map<string, vec
   //新增判断reduce轴和broadcast轴逻辑
   for (const auto &cur_input : arg_input) {
     if (arg_output.find(cur_input.first) == arg_output.end()) {
-      return true;
+      return 1U;
     }
   }
   for (const auto &cur_output : arg_output) {
     if (arg_input.find(cur_output.first) == arg_input.end()) {
-      return true;
+      return 2U;
     }
   }
   //遍历所有的node, 只要在任何一个node中是reduce轴，则该轴是reduce轴
@@ -430,25 +425,10 @@ vector<AttAxisPtr> ArgListReorderManager::SortArgList(const vector<AttAxisPtr> &
 //入口函数
 void ArgListReorderManager::ReorderArgList(vector<AttAxisPtr> &arg_list) {
   GetArgInfo(arg_list);
-  //将有对应注册node的轴和没有对应注册node的轴分开
-  vector<AttAxisPtr> regist_node_arglist;
-  vector<AttAxisPtr> unregist_node_arglist;
-  for (const auto &arg : arg_list) {
-    bool flag = false;
-    for (const auto &arg_info : arg_info_input_) {
-      if (arg == arg_info.axis) {
-        regist_node_arglist.emplace_back(arg);
-        flag = true;
-        break;
-      }
-    }
-    if (!flag) {
-      unregist_node_arglist.emplace_back(arg);
-    }
+  vector<AttAxisPtr> sorterd_arg_list = SortArgList(arg_list);
+  // 校验排序后的arglist的数量是否一致
+  if (arg_list.size() == sorterd_arg_list.size()) {
+    arg_list = sorterd_arg_list;
   }
-  regist_node_arglist = SortArgList(regist_node_arglist);
-  //将没有对应node的轴添加在有对应node的轴的后面
-  regist_node_arglist.insert(regist_node_arglist.end(), unregist_node_arglist.begin(), unregist_node_arglist.end());
-  arg_list = regist_node_arglist;
 }
 } // namespace att
