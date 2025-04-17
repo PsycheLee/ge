@@ -17,7 +17,7 @@
 namespace ge {
 namespace asc_adapt {
 inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
-  for (const auto &node : graph->GetDirectNode()) {
+  for (const auto &node : graph->GetAllNodes()) {
     if (!BackendUtils::IsBackendFuseNode(node)) {
       continue;
     }

@@ -27,7 +27,7 @@ using AdapterFunc = std::function<Status(AscGraph &, const NodePtr &)>;
 // Original function with the replacement function as a parameter
 inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
                                      const std::string &proc_name) {
-  for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
+  for (const auto &node : ge_or_fused_asc_backend_graph->GetAllNodes()) {
     if (!BackendUtils::IsBackendFuseNode(node)) {
       continue;
     }
