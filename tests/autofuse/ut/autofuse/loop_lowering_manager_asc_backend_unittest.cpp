@@ -1868,4 +1868,338 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
   }
 }
+
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringStrideLessZero) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<int64_t> begin = {0, 0, 1};
+    std::vector<int64_t> end = {60, 60, 10};
+    std::vector<int64_t> stride = {2, -1, 1};
+    auto slice = es::StridedSliceD(data0, begin, end, stride);
+    slice.SetSymbolShape({"o0", "o1", "o2"});
+    es_graph_->SetOutput(slice, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  
+  auto slice = cg->FindNode("StridedSliceD_0");
+  ASSERT_NE(slice, nullptr);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringBeginLessZero) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"192", "64", "33"});
+    std::vector<int64_t> begin = {0, -64, -32};
+    std::vector<int64_t> end = {60, 60, 10};
+    std::vector<int64_t> stride = {2, 1, 1};
+    auto slice = es::StridedSliceD(data0, begin, end, stride);
+    slice.SetSymbolShape({"30", "60", "9"});
+    es_graph_->SetOutput(slice, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto slice = cg->FindNode("StridedSliceD_0");
+  ASSERT_NE(slice, nullptr);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  ASSERT_NE(asc_graph, nullptr);
+  const auto res = ReadableAscGraph(asc_graph->Graph());
+  EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:9])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, TestSplitVDLoweringDynamicSuccess) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+  }();
+  auto desc = ge::CompliantOpDescBuilder().OpType("SplitVD")
+  .Name("SplitVD")
+  .IrDefInputs({
+  {"x", ge::kIrInputRequired, ""},
+  })
+  .IrDefOutputs({
+  {"y", ge::kIrOutputDynamic, ""},
+  })
+  .InstanceDynamicOutputNum("y", 3)
+  .IrDefAttrs({
+  {
+  "split_dim",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(2))
+  },
+  {
+  "num_split",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(3))
+  },
+  {
+  "size_splits",
+  ge::kAttrRequired,
+  "VT_LIST_INT",
+  ge::AnyValue::CreateFrom(std::vector<int64_t>({3, 3, 4}))
+  },
+  })
+  .Build();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->AddNode(desc);
+  auto x = cg->FindNode("data0");
+  ASSERT_NE(x, nullptr);
+  ASSERT_EQ(ge::GraphUtils::AddEdge(x->GetOutDataAnchor(0), node->GetInDataAnchor(0)), GRAPH_SUCCESS);
+  auto esb_graph = es_graph_->GetEsbGraph();
+  auto split_out0 = esb_graph->GetEsbTensorFromNode(node, 0);
+  auto split_out1 = esb_graph->GetEsbTensorFromNode(node, 1);
+  auto split_out2 = esb_graph->GetEsbTensorFromNode(node, 2);
+  split_out0->SetSymbolShape({Symbol("o0"), Symbol("o1"), Symbol("o2")});
+  split_out1->SetSymbolShape({Symbol("o0"), Symbol("o1"), Symbol("o2")});
+  split_out2->SetSymbolShape({Symbol("o0"), Symbol("o1"), Symbol("o3")});
+  es_graph_->SetOutput(split_out0, 0);
+  es_graph_->SetOutput(split_out1, 1);
+  es_graph_->SetOutput(split_out2, 2);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto split = cg->FindNode("SplitVD");
+  ASSERT_NE(split, nullptr);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  const std::vector<std::string> test_res = {R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)", R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)", R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o3], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o3], strides = [(o1 * o3), o3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)"};
+  int32_t idx = 0;
+  for (const auto &node_out : split->GetAllOutDataAnchors()) {
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node_out);
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+    ASSERT_NE(asc_graph, nullptr);
+    const auto res = ReadableAscGraph(asc_graph->Graph());
+    EXPECT_EQ(res, test_res[idx]);
+    idx++;
+  }
+}
+
+TEST_F(LoopLoweringToAscBackendUT, TestSplitVDLoweringStaticSuccess) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"192", "64", "10"});
+  }();
+  auto desc = ge::CompliantOpDescBuilder().OpType("SplitVD")
+  .Name("SplitVD")
+  .IrDefInputs({
+  {"x", ge::kIrInputRequired, ""},
+  })
+  .IrDefOutputs({
+  {"y", ge::kIrOutputDynamic, ""},
+  })
+  .InstanceDynamicOutputNum("y", 3)
+  .IrDefAttrs({
+  {
+  "split_dim",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(2))
+  },
+  {
+  "num_split",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(3))
+  },
+  {
+  "size_splits",
+  ge::kAttrRequired,
+  "VT_LIST_INT",
+  ge::AnyValue::CreateFrom(std::vector<int64_t>({3, 3, 4}))
+  },
+  })
+  .Build();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->AddNode(desc);
+  auto x = cg->FindNode("data0");
+  ASSERT_NE(x, nullptr);
+  ASSERT_EQ(ge::GraphUtils::AddEdge(x->GetOutDataAnchor(0), node->GetInDataAnchor(0)), GRAPH_SUCCESS);
+  auto esb_graph = es_graph_->GetEsbGraph();
+  auto split_out0 = esb_graph->GetEsbTensorFromNode(node, 0);
+  auto split_out1 = esb_graph->GetEsbTensorFromNode(node, 1);
+  auto split_out2 = esb_graph->GetEsbTensorFromNode(node, 2);
+  split_out0->SetSymbolShape({Symbol(192), Symbol(64), Symbol(3)});
+  split_out1->SetSymbolShape({Symbol(192), Symbol(64), Symbol(3)});
+  split_out2->SetSymbolShape({Symbol(192), Symbol(64), Symbol(4)});
+  es_graph_->SetOutput(split_out0, 0);
+  es_graph_->SetOutput(split_out1, 1);
+  es_graph_->SetOutput(split_out2, 2);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto split = cg->FindNode("SplitVD");
+  ASSERT_NE(split, nullptr);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  const std::vector<std::string> test_res = {R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)", R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)", R"(AscGraph(graph, axis=[0:192, 1:64, 2:4])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [256, 4, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)"};
+  int32_t idx = 0;
+  for (const auto &node_out : split->GetAllOutDataAnchors()) {
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node_out);
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+    ASSERT_NE(asc_graph, nullptr);
+    const auto res = ReadableAscGraph(asc_graph->Graph());
+    EXPECT_EQ(res, test_res[idx]);
+    idx++;
+  }
+}
+
+TEST_F(LoopLoweringToAscBackendUT, TestSplitVDLoweringSplitDimIsNegativeSuccess) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"192", "64", "10"});
+  }();
+  auto desc = ge::CompliantOpDescBuilder().OpType("SplitVD")
+  .Name("SplitVD")
+  .IrDefInputs({
+  {"x", ge::kIrInputRequired, ""},
+  })
+  .IrDefOutputs({
+  {"y", ge::kIrOutputDynamic, ""},
+  })
+  .InstanceDynamicOutputNum("y", 3)
+  .IrDefAttrs({
+  {
+  "split_dim",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(-1))
+  },
+  {
+  "num_split",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(3))
+  },
+  {
+  "size_splits",
+  ge::kAttrRequired,
+  "VT_LIST_INT",
+  ge::AnyValue::CreateFrom(std::vector<int64_t>({3, 3, 4}))
+  },
+  })
+  .Build();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->AddNode(desc);
+  auto x = cg->FindNode("data0");
+  ASSERT_NE(x, nullptr);
+  ASSERT_EQ(ge::GraphUtils::AddEdge(x->GetOutDataAnchor(0), node->GetInDataAnchor(0)), GRAPH_SUCCESS);
+  auto esb_graph = es_graph_->GetEsbGraph();
+  auto split_out0 = esb_graph->GetEsbTensorFromNode(node, 0);
+  auto split_out1 = esb_graph->GetEsbTensorFromNode(node, 1);
+  auto split_out2 = esb_graph->GetEsbTensorFromNode(node, 2);
+  split_out0->SetSymbolShape({Symbol(192), Symbol(64), Symbol(3)});
+  split_out1->SetSymbolShape({Symbol(192), Symbol(64), Symbol(3)});
+  split_out2->SetSymbolShape({Symbol(192), Symbol(64), Symbol(4)});
+  es_graph_->SetOutput(split_out0, 0);
+  es_graph_->SetOutput(split_out1, 1);
+  es_graph_->SetOutput(split_out2, 2);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto split = cg->FindNode("SplitVD");
+  ASSERT_NE(split, nullptr);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  const std::vector<std::string> test_res = {R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)", R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)", R"(AscGraph(graph, axis=[0:192, 1:64, 2:4])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [640, 10, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [256, 4, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)"};
+  int32_t idx = 0;
+  for (const auto &node_out : split->GetAllOutDataAnchors()) {
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node_out);
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+    ASSERT_NE(asc_graph, nullptr);
+    const auto res = ReadableAscGraph(asc_graph->Graph());
+    EXPECT_EQ(res, test_res[idx]);
+    idx++;
+  }
+}
 }  // namespace ge
