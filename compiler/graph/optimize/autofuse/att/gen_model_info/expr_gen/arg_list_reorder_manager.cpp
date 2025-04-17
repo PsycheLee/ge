@@ -166,7 +166,7 @@ uint32_t ArgListReorderManager::AnalyzeAxis(const std::unordered_map<string, vec
   //新增判断reduce轴和broadcast轴逻辑
   for (const auto &cur_input : arg_input) {
     if (arg_output.find(cur_input.first) == arg_output.end()) {
-      return 1U;
+      return 0U;
     }
   }
   //遍历所有的node, 只要在任何一个node中是reduce轴，则该轴是reduce轴
