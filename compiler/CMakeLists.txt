@@ -302,7 +302,6 @@ set(COMPILER_SRC_LIST
     "graph/passes/format_optimize/transop_without_reshape_fusion_pass.cc"
     "graph/passes/format_optimize/transpose_transdata_pass.cc"
     "graph/passes/format_optimize/unchanged_transpose_remove_pass.cc"
-    "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.cc"
     "graph/passes/standard_optimize/unused_args_clean_pass.cc"
     "graph/passes/standard_optimize/unused_const_pass.cc"
     "graph/passes/standard_optimize/useless_control_out_remove_pass.cc"
