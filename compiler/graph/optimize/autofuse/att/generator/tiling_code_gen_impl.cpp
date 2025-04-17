@@ -736,8 +736,18 @@ Status TilingCodeGenImpl::GenTilingImplBaseClass() {
   return SUCCESS;
 }
 
+Status TilingCodeGenImpl::GenCommonStruct() {
+  tiling_func_.AddLine("struct TilingOption {");
+  tiling_func_.AddLine("  int32_t tiling_case_id{-1};");
+  tiling_func_.AddLine("  int32_t algorithm_index{0};");
+  tiling_func_.AddLine("};");
+  tiling_func_.AddLine("static TilingOption tiling_option_default;");
+  return SUCCESS;
+}
+
 Status TilingCodeGenImpl::GenCommonFrameWork() {
   GE_ASSERT_SUCCESS(GenToolFuncs(), "Generate tool funcs failed.");
+  GE_ASSERT_SUCCESS(GenCommonStruct());
   GE_ASSERT_SUCCESS(GenSolverBaseClass(), "Generate base class failed.");
   return SUCCESS;
 }
@@ -1038,6 +1048,8 @@ Status TilingCodeGenImpl::GenGetTilingImpl() {
   }
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
+  GE_ASSERT_SUCCESS(GenGetTilingWithOption());
+  GE_ASSERT_SUCCESS(GenGetTilingOptionRange());
   if (config_.with_tiling_ctx) {
     GE_ASSERT_SUCCESS(GenCtxGetTilingImpl(),"Generate context GetTiling failed.");
   }
@@ -1891,6 +1903,24 @@ Status TilingCodeGenImpl::GenGetTilingForAll() {
   tiling_func_.AddLine("}");
   return SUCCESS;
 }
+
+Status TilingCodeGenImpl::GenGetTilingOptionRange() {
+  tiling_func_.AddLine(
+      "bool GetTilingOptionRange(const int32_t option_id, int32_t *option_range_size, int32_t *range_type, int32_t "
+      "*option_range) {");
+  tiling_func_.AddLine("  return true;");
+  tiling_func_.AddLine("}");
+  return SUCCESS;
+}
+
+Status TilingCodeGenImpl::GenGetTilingWithOption() {
+  tiling_func_.AddLine("bool GetTiling(" + config_.tiling_data_type_name +
+                       " &tiling_data, TilingOption *tiling_option) {");
+  tiling_func_.AddLine("  return true;");
+  tiling_func_.AddLine("}");
+  return SUCCESS;
+}
+
 Status TilingCodeGenImpl::GenScheduleGroupTilingTail() {
   if (config_.gen_tiling_data) {
     if (!is_uniq_group_) {

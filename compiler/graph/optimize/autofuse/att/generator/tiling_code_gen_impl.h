@@ -73,6 +73,10 @@ class TilingCodeGenImpl {
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  Status GenGetTilingWithCaseId();
+  // 生成GetTiling的PGO接口函数
+  Status GenGetTilingOptionRange();
+  Status GenGetTilingWithOption();
 
   // 构造公用的check函数
   Status GenPublicCheck();
@@ -186,6 +190,8 @@ class TilingCodeGenImpl {
   
   // 生成公共框架代码，不同类型的求解器可以自行构建基类及求解器信息
   Status GenCommonFrameWork();
+  // 生成公共框架结构体定义，不同类型求解均需要使用
+  Status GenCommonStruct();
   // 由tilingcontext获取硬件参数
   Status GenGetPlatformInfo();
 
