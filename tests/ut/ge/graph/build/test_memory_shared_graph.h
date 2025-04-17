@@ -80,6 +80,8 @@ ComputeGraphPtr BuildHcomWithP2pMemoryType();
 ComputeGraphPtr BuildPhonyConcatSizeLessThanSumOfAllInputs();
 ComputeGraphPtr BuildPhonyConcatCascatedConnectRefNode();
 ComputeGraphPtr BuildPhonyConcatWithRefNodeInputs();
+ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode();
+ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode2();
 ComputeGraphPtr AtomicNodeConnectReShapeConnectNetoutput();
 ComputeGraphPtr BuildHcomWithBufferPoolId();
 ComputeGraphPtr BuildHcomWithContinuousOutputGraph();

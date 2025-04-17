@@ -439,23 +439,33 @@ bool MemLayoutConflictUtil::IsNoPaddingContinuousInput(const Node *node) {
   return is_nopading_input_continuous && (node->GetAllInDataAnchorsSize() > 1U);
 }
 
+/*
+          a    b   c
+          |___|___|
+              |
+          d   pc1 f
+          |___|___|
+              |
+              pc2
+ 级联场景对于a的对端，找到的是pc2，对于b/c的对端，找到的是pc1
+*/
 bool MemLayoutConflictUtil::IsContinuousInputThroughRefNode(InDataAnchor *const in_data_anchor,
                                                             const bool no_padding,
                                                             InDataAnchor *&continuous_node_in_anchor) {
   GE_ASSERT_NOTNULL(in_data_anchor);
   std::stack<InDataAnchor *> in_data_anchor_stack;
   in_data_anchor_stack.push(in_data_anchor);
+  continuous_node_in_anchor = nullptr;
 
   while (!in_data_anchor_stack.empty()) {
     const auto in_anchor = in_data_anchor_stack.top();
     in_data_anchor_stack.pop();
     GE_ASSERT_NOTNULL(in_anchor);
-    continuous_node_in_anchor = in_anchor;
     const auto  is_continue = no_padding ?
         MemLayoutConflictUtil::IsNoPaddingContinuousInput(in_anchor->GetOwnerNodeBarePtr()) :
         MemLayoutConflictUtil::IsContinuousInput(in_anchor->GetOwnerNodeBarePtr());
     if (is_continue) {
-      return true;
+      continuous_node_in_anchor = in_anchor;
     }
     const auto cur_node = in_anchor->GetOwnerNodeBarePtr();
     for (const auto &out_anchor : cur_node->GetAllOutDataAnchors()) {
@@ -467,7 +477,7 @@ bool MemLayoutConflictUtil::IsContinuousInputThroughRefNode(InDataAnchor *const 
       }
     }
   }
-  return false;
+  return (continuous_node_in_anchor != nullptr);
 }
 
 bool MemLayoutConflictUtil::IsNoPaddingContinuousOutput(const Node *node) {

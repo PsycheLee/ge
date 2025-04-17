@@ -1082,14 +1082,18 @@ Status GraphMemoryAssigner::UpdateRefOpOffsetReverse(const NodePtr &node) const 
              output_list.size());
       continue;
     }
-    peer_output_list.at(peer_out_anchor->GetIdx()) = output_list.at(out2in.first);
+    int64_t origin_input_offset = 0;
+    const auto origin_input_offsets = op_desc->GetInputOffset();
+    if (origin_input_offsets.size() > static_cast<size_t>(out2in.second)) {
+      origin_input_offset = origin_input_offsets.at(out2in.second);
+      GELOGI("UpdateRefOpOffsetReverse: Node[%s] input index[%d] has origin offset[%ld]",
+             node->GetName().c_str(), out2in.second, origin_input_offset);
+    }
+    peer_output_list.at(peer_out_anchor->GetIdx()) = output_list.at(out2in.first) - origin_input_offset;
     peer_op_desc->SetOutputOffset(peer_output_list);
-    GELOGI("UpdateRefOpOffsetReverse: Node[%s] output[%d] is set from node[%s] output index[%d] offset[%ld]",
-           peer_node->GetName().c_str(),
-           peer_out_anchor->GetIdx(),
-           node->GetName().c_str(),
-           out2in.first,
-           output_list.at(out2in.first));
+    GELOGI("UpdateRefOpOffsetReverse: Node[%s] output[%d] is set from node[%s] output index[%d] offset[%ld - %ld]",
+           peer_node->GetName().c_str(), peer_out_anchor->GetIdx(), node->GetName().c_str(), out2in.first,
+           output_list.at(out2in.first), origin_input_offset);
   }
   return SUCCESS;
 }
