@@ -158,4 +158,41 @@ TEST_F(TestApiDuplicateUT, Duplicate_u8_LT_MAX) {
   DuplicateTest<uint8_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                           (ONE_BLK_SIZE - sizeof(uint8_t))) / sizeof(uint8_t));
 }
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_LT_1BLK) {
+  DuplicateTest<int8_t>(1);
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_LT_1BLK2) {
+  DuplicateTest<int8_t>(15);
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_1BLK) {
+  DuplicateTest<int8_t>(ONE_BLK_SIZE / sizeof(int8_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_1PRT) {
+  DuplicateTest<int8_t>(ONE_REPEAT_BYTE_SIZE / sizeof(int8_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_MAX_RPT) {
+  DuplicateTest<int8_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int8_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_LT_BLK) {
+  DuplicateTest<int8_t>((ONE_BLK_SIZE - sizeof(int8_t)) / sizeof(int8_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_LT_MAX_RPT) {
+  DuplicateTest<int8_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int8_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_LT_RPT) {
+  DuplicateTest<int8_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int8_t));
+}
+
+TEST_F(TestApiDuplicateUT, Duplicate_s8_LT_MAX) {
+  DuplicateTest<int8_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+                          (ONE_BLK_SIZE - sizeof(int8_t))) / sizeof(int8_t));
+}
 }  // namespace ge
