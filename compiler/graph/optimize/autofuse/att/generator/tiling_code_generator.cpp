@@ -21,18 +21,19 @@
 #include "base/att_const_values.h"
 #include "tiling_data_gen/tiling_data_generator.h"
 
-inline std::string EnsureTrailingSlash(const std::string& path) {
-  return path.back() == '/' ? path : path + "/";
-}
-
 namespace att {
 namespace {
-inline bool IsUniqueGroups(const TilingModelInfo &all_model_infos) {
+std::string EnsureTrailingSlash(const std::string& path) {
+  return path.back() == '/' ? path : path + "/";
+}
+bool IsUniqueGroups(const TilingModelInfo &all_model_infos) {
   std::unordered_set<size_t> groups_ids;
+  std::unordered_set<size_t> impl_graphs_ids;
   for (const auto &model_info : all_model_infos) {
     groups_ids.insert(model_info.schedule_group_ident.group_id);
+    impl_graphs_ids.insert(model_info.schedule_group_ident.impl_graph_id);
   }
-  return groups_ids.size() == 1UL;
+  return (groups_ids.size() == 1UL) && (impl_graphs_ids.size() == 1UL);
 }
 }
 
