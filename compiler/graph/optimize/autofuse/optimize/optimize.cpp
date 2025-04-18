@@ -490,11 +490,16 @@ Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<asci
         }
         auto r = impl_graph.FindAxis(s);
         if (r != nullptr && r->type == ascir::Axis::Type::kAxisTypeMerged) {
+          bool is_no_loop = true;
           for (auto c : r->from) {
-            if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), c); it != not_loop_axis.end()) {
-              s = ge::kIdNone;
+            if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), c); it == not_loop_axis.end()) {
+              is_no_loop = false;
               break;
             }
+          }
+          if (is_no_loop) {
+            s = ge::kIdNone;
+            continue;
           }
         }
       }
