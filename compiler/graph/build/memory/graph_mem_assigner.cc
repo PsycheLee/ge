@@ -2532,6 +2532,7 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node, std::ve
                                     peer_out_inner_offset);
       }
       bool is_l1_type = false;
+      bool is_ub_type = false;
       int64_t input_offset = output_list.at(out_index);
       if (has_mem_type_attr && !origin_input_list.empty()) {
         auto input_size = tmp_op_desc->GetInputsSize();
@@ -2552,7 +2553,8 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node, std::ve
                anchor->GetIdx(), origin_input_list[valid_input_index], inner_offset);
         // L1 keep original input_offset
         is_l1_type = (memory_type[valid_input_index] == RT_MEMORY_L1);
-        if (is_l1_type) {
+        is_ub_type = (memory_type[valid_input_index] == static_cast<int64_t>(kRtMemoryUB));
+        if (is_l1_type || is_ub_type) {
           input_offset = origin_input_list[valid_input_index];
         } else {
           // hbm input_offset = original input_offset + output_offset
@@ -2570,7 +2572,7 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node, std::ve
       }
       const auto &in_node = GetKnownInputNode(last_peer_out_node);
       if ((in_node != nullptr) && (in_node->GetType() == CONSTANT) &&
-          (!gert::GraphUnfolder::IsDataNotNeedRefConst(last_peer_out_node))) {
+          (!gert::GraphUnfolder::IsDataNotNeedRefConst(last_peer_out_node)) && (!is_ub_type)) {
         GeTensorDescPtr tensor_desc = tmp_op_desc->MutableInputDesc(static_cast<uint32_t>(anchor->GetIdx()));
         GE_CHECK_NOTNULL(tensor_desc);
         GE_CHK_STATUS(TensorUtils::GetDataOffset(*tensor_desc, input_offset));
@@ -2580,7 +2582,7 @@ ge::Status GraphMemoryAssigner::UpdateOpInputOffset(const NodePtr &node, std::ve
         TensorUtils::SetDataOffset(*tensor_desc, input_offset);
       }
 
-      if (!is_l1_type) {
+      if ((!is_l1_type) && (!is_ub_type)) {
         // update ref output_offset when input change
         GE_CHK_STATUS_RET(UpdateRefOpOutputOffset(node, out2ins, anchor->GetIdx(), input_offset),
                           "[Update][RefOffset]fail for node: %s", node->GetName().c_str());

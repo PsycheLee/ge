@@ -121,7 +121,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSimpleGraph) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto node = cg->FindNode("Relu_2");
   ASSERT_NE(node, nullptr);
@@ -693,7 +693,7 @@ TEST_F(SymbolicShapeInferenceUT, test_stridedslice_infershape) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
@@ -920,7 +920,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastGraphWithGuard) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1020,7 +1020,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForMatmulGraphWithGuard) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1137,7 +1137,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForConcatV2DWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1240,7 +1240,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForReShapeConstWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1350,7 +1350,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSelectWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1482,7 +1482,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSliceWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1568,7 +1568,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSqueezeAllDimWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1645,7 +1645,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSqueezeWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1726,7 +1726,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForRangeWithGuard) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1842,7 +1842,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForPackWithGuard) {
   pack_op_desc_0->MutableInputDesc(2)->SetShape(GeShape({-1, -1, -1, -1}));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -1953,7 +1953,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBatchMatmulGraphWithGuard) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -2098,7 +2098,7 @@ TEST_F(SymbolicShapeInferenceUT, test_sliced_infer_shape) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -2179,7 +2179,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBatchMatmul_DimNumCheckSUCCESS) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   dlog_setlevel(-1, 0, 0);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   dlog_setlevel(-1, 3, 0);
@@ -2241,7 +2241,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBatchMatmul_DimNumCheckFailed) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   dlog_setlevel(-1, 0, 0);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   dlog_setlevel(-1, 3, 0);
@@ -2303,7 +2303,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBatchMatmul_UnknowRank) {
   ge::Tensor tensor1{td1};
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   dlog_setlevel(-1, 0, 0);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   dlog_setlevel(-1, 3, 0);
@@ -2314,6 +2314,319 @@ REG_OP(Repeat)
   .INPUT(repeat_times, TensorType::ALL())
   .OUTPUT(y, TensorType::ALL())
   .OP_END_FACTORY_REG(Repeat)
+
+/*
+ *
+ *                           data0
+ *                             |
+ *                            abs
+ *                            |
+ *             -----------------------------------
+ *      data1  |   data2   |   data3  |   data4  |
+ *        |   /      |    /      |   /      |   /
+ *        | /        |  /        |  /       |  /
+ *     repeat1     repeat2      repeat3    repeat4
+ *           |      |                 |    |
+ *            \     /                  \  /
+ *             mul1                    add1
+ *               |---------    ----------|
+ *                        |    |
+ *                       Netoutput
+ */
+namespace {
+REG_OP(Repeat)
+.INPUT(x, TensorType::ALL())
+.INPUT(repeat_times, TensorType::ALL())
+.OUTPUT(y, TensorType::ALL())
+.OP_END_FACTORY_REG(Repeat)
+
+IMPL_OP(Repeat).InputsDataDependency({1}); // repeat归属自定义二类算子，符号化推导需要获取
+graphStatus TestRepeatInferSymbolShapeFunc(gert::InferSymbolShapeContext *context) {
+  auto input0 = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(input0);
+  auto input1 = context->GetInputSymbolTensor(1);
+  GE_ASSERT_NOTNULL(input1);
+  auto symbol_value = input1->GetSymbolicValue();
+  if (symbol_value == nullptr) {
+    return UNSUPPORTED;
+  }
+  auto output = context->GetOutputSymbolShape(0);
+  *output = *input0;
+  Expression expr(Symbol(0));
+  for (const auto &sym : *symbol_value) {
+    expr = expr + sym;
+  }
+  GE_ASSERT_TRUE(!output->GetDims().empty());
+  output->MutableDim(0) = expr;
+  return ge::SUCCESS;
+}
+IMPL_OP_INFER_SYMBOL_SHAPE(Repeat).InferSymbolShape(TestRepeatInferSymbolShapeFunc);
+}
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_and_repeat_infer) {
+  dlog_setlevel(0, 0, 0);
+  auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
+      OutCnt(1).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {192}).OutCnt(1).
+      OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 2).TensorDesc(FORMAT_ND, DT_INT64, {192}).OutCnt(1).
+      OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 3).TensorDesc(FORMAT_ND, DT_UINT32, {192}).OutCnt(1).
+      OutNames({"y"}).Build("data3");
+  auto data4 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 4).TensorDesc(FORMAT_ND, DT_UINT64, {192}).OutCnt(1).
+      OutNames({"y"}).Build("data4");
+
+  auto repeat1 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat1");
+  auto repeat2 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat2");
+  auto repeat3 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat3");
+  auto repeat4 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat4");
+  auto abs = OP_CFG("Abs").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(1).OutCnt(1).OutNames({"y"}).
+      Build("abs");
+  auto add = OP_CFG("Add").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("add");
+  auto mul = OP_CFG("Mul").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("mul");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE(repeat1));
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE(repeat2));
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE(repeat3));
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE(repeat4));
+
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(repeat1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(repeat2));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(repeat3));
+    CHAIN(NODE(data4)->EDGE(0, 1)->NODE(repeat4));
+
+    CHAIN(NODE(repeat1)->EDGE(0, 0)->NODE(add));
+    CHAIN(NODE(repeat2)->EDGE(0, 1)->NODE(add));
+    CHAIN(NODE(repeat3)->EDGE(0, 0)->NODE(mul));
+    CHAIN(NODE(repeat4)->EDGE(0, 1)->NODE(mul));
+
+    CHAIN(NODE(add)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(mul)->EDGE(0, 1)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  GeTensor tensor0(GeTensorDesc(GeShape({192, 2, 3, 4}), FORMAT_ND, DT_FLOAT16));
+
+  GeTensor tensor1(GeTensorDesc(GeShape({192}), FORMAT_ND, DT_INT32));
+  vector<int32_t> data_int32(192, 1);
+  tensor1.SetData(reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+
+  GeTensor tensor2(GeTensorDesc(GeShape({192}), FORMAT_ND, DT_INT64));
+  vector<int64_t> data_int64(192, 1);
+  tensor2.SetData(reinterpret_cast<uint8_t *>(data_int64.data()), data_int64.size() * sizeof(int64_t));
+
+  GeTensor tensor3(GeTensorDesc(GeShape({192}), FORMAT_ND, DT_UINT32));
+  vector<uint32_t> data_uint32(192, 2);
+  tensor3.SetData(reinterpret_cast<uint8_t *>(data_uint32.data()), data_uint32.size() * sizeof(uint32_t));
+
+  GeTensor tensor4(GeTensorDesc(GeShape({192}), FORMAT_ND, DT_UINT64));
+  vector<uint64_t> data_uint64(192, 2);
+  tensor4.SetData(reinterpret_cast<uint8_t *>(data_uint64.data()), data_uint64.size() * sizeof(uint64_t));
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1, tensor2, tensor3, tensor4}), ge::SUCCESS);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
+
+  auto repeat1_node = graph->FindNode("repeat1");
+  ASSERT_NE(repeat1_node, nullptr);
+  auto op_desc1 = repeat1_node->GetOpDesc();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = op_desc1->MutableOutputDesc(0)->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+  auto symbol_expr1 = attr1->symbolic_tensor.GetOriginSymbolShape().GetDim(0);
+  int64_t hint = -1;
+  EXPECT_EQ(symbol_expr1.GetHint(hint), true);
+  EXPECT_EQ(hint, 192);
+
+  auto repeat3_node = graph->FindNode("repeat3");
+  ASSERT_NE(repeat3_node, nullptr);
+  auto opdesc3 = repeat3_node->GetOpDesc();
+  ASSERT_NE(opdesc3, nullptr);
+  auto attr3 = opdesc3->MutableOutputDesc(0)->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr3, nullptr);
+  auto symbol_expr3 = attr3->symbolic_tensor.GetOriginSymbolShape().GetDim(0);
+  EXPECT_EQ(symbol_expr3.GetHint(hint), true);
+  EXPECT_EQ(hint, 192 * 2);
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_placement_device) {
+  auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
+      OutCnt(1).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {-1}).OutCnt(1).
+      OutNames({"y"}).Build("data1");
+
+  auto repeat1 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(repeat1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(repeat1));
+    CHAIN(NODE(repeat1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  GeTensor tensor0(GeTensorDesc(GeShape({192, 2, 3, 4}), FORMAT_ND, DT_FLOAT16));
+
+  GeTensor tensor1(GeTensorDesc(GeShape({192}), FORMAT_ND, DT_INT32));
+  vector<int32_t> data_int32(192, 1);
+  tensor1.SetData(reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+  tensor1.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1}), ge::SUCCESS);
+  auto repeat = graph->FindFirstNodeMatchType("Repeat");
+  ASSERT_NE(repeat, nullptr);
+  auto opdesc = repeat->GetOpDesc();
+  ASSERT_NE(opdesc, nullptr);
+  auto attr = opdesc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(attr, nullptr);
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_float16) {
+  auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
+      OutCnt(1).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_FLOAT16, {192}).OutCnt(1).
+      OutNames({"y"}).Build("data1");
+
+  auto repeat1 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(repeat1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(repeat1));
+    CHAIN(NODE(repeat1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  GeTensor tensor0(GeTensorDesc(GeShape({192, 2, 3, 4}), FORMAT_ND, DT_FLOAT16));
+
+  GeTensor tensor1(GeTensorDesc(GeShape({192}), FORMAT_ND, DT_FLOAT16));
+  vector<float> data_int32(192, 1);
+  tensor1.SetData(reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+  tensor1.MutableTensorDesc().SetPlacement(Placement::kPlacementDevice);
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1}), ge::SUCCESS);
+  auto repeat = graph->FindFirstNodeMatchType("Repeat");
+  ASSERT_NE(repeat, nullptr);
+  auto opdesc = repeat->GetOpDesc();
+  ASSERT_NE(opdesc, nullptr);
+  auto attr = opdesc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(attr, nullptr);
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_non_const_size) {
+  auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
+      OutCnt(1).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {-1}).OutCnt(1).
+      OutNames({"y"}).Build("data1");
+
+  auto repeat1 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(repeat1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(repeat1));
+    CHAIN(NODE(repeat1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  GeTensor tensor0(GeTensorDesc(GeShape({258, 2, 3, 4}), FORMAT_ND, DT_FLOAT16));
+
+  vector<int32_t> data_int32(258, 1);
+
+  GeTensor tensor1(GeTensorDesc(GeShape({258}), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+  tensor1.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1}), ge::SUCCESS);
+  auto repeat = graph->FindFirstNodeMatchType("Repeat");
+  ASSERT_NE(repeat, nullptr);
+  auto opdesc = repeat->GetOpDesc();
+  ASSERT_NE(opdesc, nullptr);
+  auto attr = opdesc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(attr, nullptr);
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_compute_size_greater_than_max_size) {
+  auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
+      OutCnt(1).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_INT32, {1025}).OutCnt(1).
+      OutNames({"y"}).Build("data1");
+
+  auto repeat1 = OP_CFG("Repeat").TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("repeat1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(repeat1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(repeat1));
+    CHAIN(NODE(repeat1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  GeTensor tensor0(GeTensorDesc(GeShape({1025, 2, 3, 4}), FORMAT_ND, DT_FLOAT16));
+
+  vector<int32_t> data_int32(1025, 1);
+
+  GeTensor tensor1(GeTensorDesc(GeShape({1025}), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+  tensor1.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1}), ge::SUCCESS);
+  auto repeat = graph->FindFirstNodeMatchType("Repeat");
+  ASSERT_NE(repeat, nullptr);
+  auto opdesc = repeat->GetOpDesc();
+  ASSERT_NE(opdesc, nullptr);
+  auto attr = opdesc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(attr, nullptr);
+}
+
+// data0 为非-2， 将泛化输出shape
+// data1 为-2， 不泛化输出shape
+TEST_F(SymbolicShapeInferenceUT, test_symbolize_shape_not_support_mius_2) {
+  auto data0 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 0).TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).
+      OutCnt(1).OutNames({"y"}).Build("data0");
+  auto data1 = OP_CFG("Data").InCnt(1).Attr(ATTR_NAME_INDEX, 1).TensorDesc(FORMAT_ND, DT_FLOAT16, {-2}).OutCnt(1).
+      OutNames({"y"}).Build("data1");
+
+  auto add1 = OP_CFG("Add").TensorDesc(FORMAT_ND, DT_FLOAT16, {-1, 2, 3, 4}).InCnt(2).OutCnt(1).OutNames({"y"}).
+      Build("add1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(add1));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(add1));
+    CHAIN(NODE(add1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  graph->TopologicalSorting();
+
+  GeTensor tensor0(GeTensorDesc(GeShape({1025, 2, 3, 4}), FORMAT_ND, DT_FLOAT16));
+
+  vector<int32_t> data_int32(1025, 1);
+
+  GeTensor tensor1(GeTensorDesc(GeShape({1025}), FORMAT_ND, DT_INT32), reinterpret_cast<uint8_t *>(data_int32.data()), data_int32.size() * sizeof(int32_t));
+  tensor1.MutableTensorDesc().SetPlacement(Placement::kPlacementHost);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1}), ge::SUCCESS);
+
+  auto data0_node = graph->FindNode("data0");
+  ASSERT_NE(data0_node, nullptr);
+  auto op_desc0 = data0_node->GetOpDesc();
+  ASSERT_NE(op_desc0, nullptr);
+  auto attr0 = op_desc0->MutableOutputDesc(0)->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+
+  auto data1_node = graph->FindNode("data1");
+  ASSERT_NE(data1_node, nullptr);
+  auto op_desc1 = data1_node->GetOpDesc();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = op_desc1->MutableOutputDesc(0)->GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_EQ(attr1, nullptr);
+}
 
 TEST_F(SymbolicShapeInferenceUT, test_repeat_infer) {
   auto data0 = OP_CFG("Data")
@@ -2447,7 +2760,7 @@ TEST_F(SymbolicShapeInferenceUT, test_gather_symbol_infer_batch_dim_0_success) {
   op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
@@ -2508,7 +2821,7 @@ TEST_F(SymbolicShapeInferenceUT, test_gather_symbol_infer_batch_dim_2_success) {
 
   SymbolicShapeInference ssi;
   dlog_setlevel(-1, 0, 1);
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   dlog_setlevel(-1, 3, 0);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
@@ -2573,7 +2886,7 @@ TEST_F(SymbolicShapeInferenceUT, test_gather_symbol_infer_batch_dim_1_success) {
   op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
@@ -2638,7 +2951,7 @@ TEST_F(SymbolicShapeInferenceUT, test_gather_symbol_infer_data_axis_unsupport) {
   op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_EQ(attr, nullptr);

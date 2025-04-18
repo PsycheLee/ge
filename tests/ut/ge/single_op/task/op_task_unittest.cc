@@ -667,7 +667,7 @@ TEST_F(UtestOpTask, test_TbeOpTask_FFTSTASK_ReportProfAdditionalInfo) {
   const uint64_t end_time = MsprofSysCycleTime();
   const uint64_t op_name_hash = MsprofGetHashId(op_desc->GetName().c_str(), op_desc->GetName().length());
   ASSERT_EQ(task.ReportProfAdditionalInfo(end_time, op_name_hash, tid), SUCCESS);
-  EXPECT_EQ(has_context_id, true);
+  EXPECT_TRUE(has_context_id == true);
   ge::ProfilingTestUtil::Instance().Clear();
 }
 

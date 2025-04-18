@@ -682,6 +682,8 @@ FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY extern const uint32_t STREAM_SW
 
 FMK_FUNC_HOST_VISIBILITY FMK_FUNC_DEV_VISIBILITY extern const std::string NODE_NAME_GLOBAL_STEP;
 
+constexpr uint64_t kRtMemoryUB = (0x1U << 15U);
+
 constexpr uint32_t PLATFORM_VERSION_LEN = 20U;
 
 enum class OsCpuInfoCheckTyep :uint8_t {

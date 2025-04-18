@@ -1850,7 +1850,7 @@ TEST_F(UtestKernelTaskInfo, CopyNoncontinuousArgs_Invalid) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
-TEST_F(UtestKernelTaskInfo, IsL1FusionOp_Invalid) {
+TEST_F(UtestKernelTaskInfo, IsL1OrUBFusionOp_Invalid) {
   DavinciModel model(0, nullptr);
   OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
 
@@ -1858,8 +1858,22 @@ TEST_F(UtestKernelTaskInfo, IsL1FusionOp_Invalid) {
   kernel_task_info.davinci_model_ = &model;
   kernel_task_info.op_desc_ = op_desc;
 
-  auto ret = kernel_task_info.IsL1FusionOp(op_desc);
+  auto ret = kernel_task_info.IsL1OrUBFusionOp(op_desc);
   EXPECT_FALSE(ret);
+}
+
+TEST_F(UtestKernelTaskInfo, IsL1OrUBFusionOp_valid) {
+  DavinciModel model(0, nullptr);
+  OpDescPtr op_desc = CreateOpDesc("FrameworkOp", "FrameworkOp");
+
+  KernelTaskInfo kernel_task_info;
+
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, {RT_MEMORY_L1});
+  EXPECT_TRUE(kernel_task_info.IsL1OrUBFusionOp(op_desc));
+
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, {});
+  AttrUtils::SetListInt(op_desc, ATTR_NAME_OUTPUT_MEM_TYPE_LIST, {RT_MEMORY_L1});
+  EXPECT_TRUE(kernel_task_info.IsL1OrUBFusionOp(op_desc));
 }
 
 TEST_F(UtestKernelTaskInfo, test_SuperKernelLaunch) {
@@ -2146,7 +2160,7 @@ TEST_F(UtestKernelTaskInfo, soft_sync_op_tiling) {
   op_desc->SetWorkspace({1308});   // offset
   op_desc->SetWorkspaceBytes({150});    // length
 
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2332,7 +2346,7 @@ TEST_F(UtestKernelTaskInfo, No_soft_sync_op_with_2_tasks) {
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
 
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
   EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
   EXPECT_EQ(model.task_list_.size(), 2);
 
@@ -2435,7 +2449,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary) {
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
 
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2525,7 +2539,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_with_ori_op_para_size) {
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
 
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2622,7 +2636,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_vectorcore) {
   auto operator_info = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromNode(node));
   model.operator_list_[op_desc->GetId()] = operator_info;
 
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);
@@ -2739,7 +2753,7 @@ TEST_F(UtestKernelTaskInfo, static_shape_reuse_binary_atomic) {
   kernel_task_info.davinci_model_ = &model;
   EXPECT_EQ(kernel_task_info.CopyTilingDataIfNeeded(), SUCCESS);
   EXPECT_TRUE(kernel_task_info.has_tiling_);
-  model.args_manager_.GetActivateMemBaseAddrs(model.logical_mem_allocations_.size());
+  model.args_manager_.AllocKernelLaunchArgsHostMem(model.logical_mem_allocations_.size());
   {
     EXPECT_EQ(model.InitTaskInfo(model_task_def), SUCCESS);
     EXPECT_EQ(model.DistributeTask(model_task_def), SUCCESS);

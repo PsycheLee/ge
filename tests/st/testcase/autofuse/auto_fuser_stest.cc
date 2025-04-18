@@ -14,6 +14,7 @@
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "compiler/graph/passes/feature/auto_fuse_pass.h"
 #include "inc/graph/ge_local_context.h"
 #include "toolchain/slog.h"
@@ -50,7 +51,7 @@ class AutofuserUT : public testing::Test {
 //  td.SetOriginShape((GeShape({4, 5, 6})));
 //  inputs.emplace_back(td);
 //
-//  ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, inputs), SUCCESS);
+//  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, inputs), SUCCESS);
 //  AutoFusePass pass;
 //  EXPECT_EQ(pass.Run(graph), ge::SUCCESS);
 //}
@@ -66,7 +67,7 @@ TEST_F(AutofuserUT, Symbolic_AllConstDimValue_AllConstSymbol) {
   inputs.emplace_back(td);
   inputs.emplace_back(td);
 
-  ASSERT_EQ(SymbolicShapeInference::Symbolize(graph, inputs), SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, inputs), SUCCESS);
   SymbolicShapeInference symbolic_shape_inference;
   ASSERT_EQ(symbolic_shape_inference.Infer(graph), SUCCESS);
 

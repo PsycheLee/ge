@@ -526,7 +526,7 @@ TEST_F(SingleOpProfilingSt, Test_mix_op_prof) {
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
 
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
-  EXPECT_EQ(has_context_id, true);
+  EXPECT_TRUE(has_context_id == true);
   ge::ProfilingTestUtil::Instance().Clear();
   ge::diagnoseSwitch::DisableProfiling();
 }

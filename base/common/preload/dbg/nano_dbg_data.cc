@@ -181,7 +181,8 @@ Status NanoDbgData::AddDbgInput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op,
                                        addrs_type->second.size(), v_input_offset.size());
 
   for (size_t i = 0U; i < input_descs.size(); ++i) {
-    if (has_mem_type_attr && (v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1))) {
+    if (has_mem_type_attr && ((v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1))
+        || (v_memory_type[i] == static_cast<int64_t>(kRtMemoryUB)))) {
       need_generate_op_buffer_ = true;
       GELOGI("[L1Fusion] AddDbgInput[%s] input[%zu] is l1 addr, skip dump", op_desc->GetName().c_str(), i);
       continue;
@@ -262,7 +263,8 @@ Status NanoDbgData::AddDbgOutput(const OpDescPtr &op_desc, NanoDbgOpDesc &dbg_op
                                        addrs_type->second.size(), v_output_offset.size());
 
   for (size_t i = 0U; i < output_descs.size(); ++i) {
-    if (has_mem_type_attr && (v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1))) {
+    if (has_mem_type_attr && ((v_memory_type[i] == static_cast<int64_t>(RT_MEMORY_L1))
+        || (v_memory_type[i] == static_cast<int64_t>(kRtMemoryUB)))) {
       need_generate_op_buffer_ = true;
       GELOGI("[L1Fusion] AddDbgOutput[%s] output[%zu] is l1 addr, skip dump", op_desc->GetName().c_str(), i);
       continue;

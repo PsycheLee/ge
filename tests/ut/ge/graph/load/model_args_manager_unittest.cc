@@ -558,7 +558,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime) {
 
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -606,7 +607,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_With_Upd
 
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -649,7 +651,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FirstTime_Version_
 
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -699,7 +702,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_FusionChanged) {
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(fusion_lengths.size(), fm_lengths.size(), 2, 1)
                                  .FusionBaseIndex(0).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -759,7 +763,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_SubFmChanged) {
 
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr1 = ActiveMemBaseFaker(fm_lengths.size(), 2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp1 = mam.GetActivateMemBaseAddrs(active_mem_base_addr1.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr1.size());
+  uint64_t* active_mem_base_addr_temp1 = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr1.size(); i++) {
     active_mem_base_addr_temp1[i] = active_mem_base_addr1[i];
   }
@@ -772,7 +777,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_AllTaskInfoCalled_SubFmChanged) {
   }
   // fm base changed
   std::vector<uint64_t> active_mem_base_addr2 = ActiveMemBaseFaker(fm_lengths.size(), 2, 1).FmBaseIndex(1).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp2 = mam.GetActivateMemBaseAddrs(active_mem_base_addr2.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr2.size());
+  uint64_t* active_mem_base_addr_temp2 = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr2.size(); i++) {
     active_mem_base_addr_temp2[i] = active_mem_base_addr2[i];
   }
@@ -818,7 +824,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
   mam.SetAllocationHitCount(1U, 1U);
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-   uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -903,7 +910,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged_NoModelI
   mam.SetAllocationHitCount(1U, 0U);
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -914,7 +922,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged_NoModelI
   // model io addr changed and no model io hit
   CLEAR_ALL_TASK_INFO(task_list);
   std::vector<uint64_t> active_mem_base_addr1 = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(2).Build();
-  uint64_t* active_mem_base_addr_temp1 = mam.GetActivateMemBaseAddrs(active_mem_base_addr1.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr1.size());
+  uint64_t* active_mem_base_addr_temp1 = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr1.size(); i++) {
     active_mem_base_addr_temp1[i] = active_mem_base_addr1[i];
   }
@@ -962,7 +971,8 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_SqeLaunchedCorrect_SqePlacementExist
 
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -1011,7 +1021,8 @@ TEST_F(ModelArgsManagerUT, Compatibility_PrintWarningMessage_WhenHistoryTaskInfo
   runtime_stub.GetSlogStub().FindInfoLogEndsWith("Begin to allocate fixed addr.");
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -1144,8 +1155,12 @@ TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
   ASSERT_EQ(mam.GenModelArgsRefreshInfosForTask(infos, args, node), SUCCESS);
   mam.model_args_len_[0] = 40;
   //ASSERT_EQ(mam.GenAddrRefreshOpKernelLaunchArgsInfo(pls), SUCCESS);
+  mam.davinci_model_->logical_mem_allocations_.resize(40);
+  ASSERT_EQ(mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->logical_mem_allocations_.size()), SUCCESS);
   ASSERT_EQ(mam.GenKernelLaunchArgs(offset_num), SUCCESS);
   ASSERT_EQ(mam.GenAddrRefreshIndexAndOffset(offset_num), SUCCESS);
+  mam.launched_args_unique_ptr_ = nullptr;
+  ASSERT_NE(mam.GenKernelLaunchArgs(offset_num), SUCCESS);
   dlog_setlevel(0,3,1);
 }
 
@@ -1212,6 +1227,7 @@ TEST_F(ModelArgsManagerUT, GenKernelLaunchArgs_with_300_modelio_Test) {
   uint64_t offset_num = 300;
   mam.davinci_model_->logical_mem_allocations_.resize(300);
   //ArgsPlacement pls = ArgsPlacement::kArgsPlacementHbm;
+  ASSERT_EQ(mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->logical_mem_allocations_.size()), SUCCESS);
   ASSERT_EQ(mam.GenKernelLaunchArgs(offset_num), SUCCESS);
 }
 
@@ -1246,7 +1262,8 @@ TEST_F(ModelArgsManagerUT, GenAllocationToIowPaRemapInfos_TaskNoSupportPaRemap) 
 
   rtStream_t stream = (rtStream_t)1;
   std::vector<uint64_t> active_mem_base_addr = ActiveMemBaseFaker(2, 1).FmBaseIndex(0).ModelIoBaseIndex(1).Build();
-  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs(active_mem_base_addr.size());
+  mam.AllocKernelLaunchArgsHostMem(active_mem_base_addr.size());
+  uint64_t* active_mem_base_addr_temp = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < active_mem_base_addr.size(); i++) {
     active_mem_base_addr_temp[i] = active_mem_base_addr[i];
   }
@@ -1301,7 +1318,12 @@ TEST_F(ModelArgsManagerUT, PaRemapped_NoVaCrossOver) {
   // tensor [210, 220)
   struct IowPaRemapInfo iow_pa_remap_info = {nullptr, 0U, 10UL, 10UL, PaRemapPolicy::KNoSupport};
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert(std::move(iow_pa_remap_info));
-
+  
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
+  for (size_t i = 0; i < mam.last_bases_.size(); i++) {
+    active_mem_base_ptr[i] =  mam.last_bases_[i];
+  }
   // va [100, 200)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
   ASSERT_EQ(mam.PaRemapped(100, 0, 100, overlap_range), PARAM_INVALID);
@@ -1341,10 +1363,9 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithNoTensor) {
   // absolute
   mam.last_bases_.emplace_back(0UL);
   mam.id_to_len_.emplace_back(0xFFFFFFFFFFFFFFFFUL);
-  
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
   // va [200, 300)
@@ -1406,9 +1427,9 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaRightCrossOver) {
   // tensor [230, 260)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 30UL, 30UL, PaRemapPolicy::KNoSupport});
   
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
   // va [100, 250)
@@ -1467,9 +1488,9 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOver) {
   // tensor [250, 290)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 250UL, 40UL, PaRemapPolicy::KNoSupport});
   
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
 
@@ -1524,10 +1545,10 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOverWithHalfOpen) {
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 50UL, 30UL, PaRemapPolicy::KNoSupport});
   // tensor [190, 210)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 90UL, 20UL, PaRemapPolicy::KNoSupport});
-
+  
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
   // va [180, 320)
@@ -1581,10 +1602,10 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOver) {
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 50UL, 30UL, PaRemapPolicy::KNoSupport});
   // tensor [190, 210)
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 90UL, 20UL, PaRemapPolicy::KNoSupport});
-
+  
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
   // va [170, 320)
@@ -1642,10 +1663,10 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithMultiFm) {
   mam.allocation_ids_to_iow_pa_remap_infos_[0].insert({nullptr, 0U, 50UL, 30UL, PaRemapPolicy::KNoSupport});
   // tensor [420, 500)
   mam.allocation_ids_to_iow_pa_remap_infos_[1].insert({nullptr, 0U, 20UL, 80UL, PaRemapPolicy::KNoSupport});
-
+  
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
-    auto active_mem_base_ptr =
-      mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
   // va [170, 500)
@@ -1702,8 +1723,8 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithAbsolute) {
   // tensor [500, 550)
   mam.allocation_ids_to_iow_pa_remap_infos_[1].insert({nullptr, 1U, 500UL, 50UL, PaRemapPolicy::KNoSupport});
   
-  auto active_mem_base_ptr =
-    mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }
@@ -1760,8 +1781,8 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOverWithEmptyTensor) {
 
   // va [160, 250)
   std::vector<std::pair<uint64_t, uint64_t>> overlap_range;
-  auto active_mem_base_ptr =
-    mam.GetActivateMemBaseAddrs(mam.davinci_model_->GetLogicalMemAllocation().size());
+  mam.AllocKernelLaunchArgsHostMem(mam.davinci_model_->GetLogicalMemAllocation().size());
+  auto active_mem_base_ptr = mam.GetActivateMemBaseAddrs();
   for (size_t i = 0; i < mam.last_bases_.size(); i++) {
     active_mem_base_ptr[i] =  mam.last_bases_[i];
   }

@@ -33,6 +33,8 @@
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "common/env_path.h"
 
+#include <graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h>
+
 using namespace ge;
 using namespace hybrid;
 using namespace gert;
@@ -619,10 +621,10 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_execute_by_runGraph_with_rtv2_with_gu
   netoutput->GetOpDesc()->SetSrcIndex({0});
   auto attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
-  auto symbol0 = attr->CreateSymbol(3, InputSource(0, 0));
-  auto symbol1 = attr->CreateSymbol(4, InputSource(0, 1));
-  auto symbol2 = attr->CreateSymbol(5, InputSource(0, 2));
-  auto symbol3 = attr->CreateSymbol(5, InputSource(0, 3));
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto symbol3 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
   EXPECT_SYMBOL_LT(symbol0, symbol1);
   EXPECT_SYMBOL_EQ(symbol2, symbol3);
 

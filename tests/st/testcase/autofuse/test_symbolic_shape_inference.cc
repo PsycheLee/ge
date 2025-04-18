@@ -15,6 +15,7 @@
 #include "eager_style_graph_builder/all_ops.h"
 #include "eager_style_graph_builder/all_ops_cpp.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "inc/framework/common/types.h"
 #include "faker/space_registry_faker.h"
@@ -283,7 +284,6 @@ TEST_F(SymbolicShapeInferenceST, InferShapeForDecomposedGraph) {
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s0}));
 }
 
-//
 //                         ┌────────────┐
 //                         │   const2   │ ────────────────────────────────────────────────────────────────────────┐
 //                         └────────────┘                                                                         │
@@ -391,7 +391,7 @@ TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
   reshape_op_desc0->MutableInputDesc(1)->SetDataType(DT_INT64);
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto gather0 = cg->FindNode("GatherV2_2");
   ASSERT_NE(gather0, nullptr);
@@ -430,7 +430,6 @@ TEST_F(SymbolicShapeInferenceST, simple_symbolic_kernel_compute) {
   EXPECT_EQ(result_value_reshape, nullptr);
 }
 
-//
 // ┌────────┐  (0,0)   ┌──────────┐ (0,0)    ┌─────────────┐
 // │ data_0 │ ───────> │ Pad      │ ───────> │ Node_Output │
 // └────────┘          └──────────┘          └─────────────┘
@@ -444,7 +443,7 @@ TEST_F(SymbolicShapeInferenceST, test_pad_with_symbols_value_but_error_shape) {
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
   std::vector<int32_t> const_data0 = {1, 2, 2, 1, 1, 1};
-  std::vector<int64_t> const_dim = {2, 3}; //error shape， paddings 的shape应该是{3, 2} 对应 {inputDimNum ,2}
+  std::vector<int64_t> const_dim = {2, 3}; // error shape， paddings 的shape应该是{3, 2} 对应 {inputDimNum ,2}
   auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
 
   const auto pad = EsPad(data0, const0);
@@ -460,7 +459,7 @@ TEST_F(SymbolicShapeInferenceST, test_pad_with_symbols_value_but_error_shape) {
 
 TEST_F(SymbolicShapeInferenceST, GatherV2_get_input_failed) {
   std::vector<int32_t> const_data0 = {1, 2, 2, 1, 1, 1};
-  std::vector<int64_t> const_dim = {2, 3}; //error shape， paddings 的shape应该是{3, 2} 对应 {inputDimNum ,2}
+  std::vector<int64_t> const_dim = {2, 3}; // error shape， paddings 的shape应该是{3, 2} 对应 {inputDimNum ,2}
   auto const0 = EsCreateConstInt32(graph_, const_data0.data(), const_dim.data(), const_dim.size());
 
   auto data1 = EsCreateGraphInputWithDetails(graph_, 0, "data_1", nullptr);
@@ -876,10 +875,9 @@ REG_OP(SplitD)
     .OP_END_FACTORY_REG(SplitD)
 
 TEST_F(SymbolicShapeInferenceST, test_splitd) {
-  //INPUT
-  //ATTR split_dim
-  //ATTR num_split
-  dlog_setlevel(0, 0, 0);
+  // INPUT
+  // ATTR split_dim
+  // ATTR num_split
   auto splitd = OP_CFG("SplitD").InCnt(1).OutCnt(2)
                                 .Attr("split_dim", 0)
                                 .Attr("num_split", 2).Build("splitd1");
@@ -907,7 +905,6 @@ TEST_F(SymbolicShapeInferenceST, test_splitd) {
   auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr1, nullptr);
   EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0")/Symbol(2), Symbol("s1")}));
-  dlog_setlevel(0, 3, 0);
 }
 
 REG_OP(SplitVD)
@@ -919,11 +916,10 @@ REG_OP(SplitVD)
     .OP_END_FACTORY_REG(SplitVD)
 
 TEST_F(SymbolicShapeInferenceST, test_splitvd) {
-  //INPUT
-  //ATTR size_splits
-  //ATTR split_dim
-  //ATTR num_split
-  dlog_setlevel(0, 0, 0);
+  // INPUT
+  // ATTR size_splits
+  // ATTR split_dim
+  // ATTR num_split
   vector<int64_t> vec = {1, -1, 2};
   auto splitvd = OP_CFG("SplitVD").InCnt(1).OutCnt(3)
                                   .Attr("size_splits", vec)
@@ -957,7 +953,6 @@ TEST_F(SymbolicShapeInferenceST, test_splitvd) {
   auto attr2 = op_desc->GetOutputDesc(2).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr2, nullptr);
   EXPECT_EQ(attr2->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol("s0"), Symbol(2)}));
-  dlog_setlevel(0, 3, 0);
 }
 
 REG_OP(PadD)
@@ -967,7 +962,6 @@ REG_OP(PadD)
     .OP_END_FACTORY_REG(PadD)
 
 TEST_F(SymbolicShapeInferenceST, test_padd) {
-  dlog_setlevel(0, 0, 0);
   std::vector<vector<int64_t>> paddings = {{1, 2}, {2, 1}, {3, 3}};
   auto padd = OP_CFG("PadD").InCnt(1).OutCnt(1).Build("PadD");
   DEF_GRAPH(g1) {
@@ -996,7 +990,6 @@ TEST_F(SymbolicShapeInferenceST, test_padd) {
             gert::SymbolShape({ge::Symbol("s0") + ge::Symbol(1) + ge::Symbol(2), Symbol("s1") + ge::Symbol(2) + ge::
               Symbol(1),
               Symbol("s2") + ge::Symbol(3) + ge::Symbol(3)}));
-  dlog_setlevel(0, 3, 0);
 }
 
 REG_OP(LayerNorm)
@@ -1012,16 +1005,15 @@ REG_OP(LayerNorm)
     .OP_END_FACTORY_REG(LayerNorm)
 
 TEST_F(SymbolicShapeInferenceST, test_layernorm) {
-  //input x
-  //input gamma
-  //input beta
-  //output y
-  //output mean
-  //output variance
-  //attr begin_norm_axis
-  //attr begin_params_axis
-  //attr epsilon
-  dlog_setlevel(0,0,0);
+  // input x
+  // input gamma
+  // input beta
+  // output y
+  // output mean
+  // output variance
+  // attr begin_norm_axis
+  // attr begin_params_axis
+  // attr epsilon
   const auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
   ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
 
@@ -1058,7 +1050,6 @@ TEST_F(SymbolicShapeInferenceST, test_layernorm) {
   EXPECT_EQ(attr0->symbolic_tensor.GetOriginSymbolShape(),expect_shape1);
   EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape(),expect_shape2);
   EXPECT_EQ(attr2->symbolic_tensor.GetOriginSymbolShape(),expect_shape2);
-  dlog_setlevel(0,3,0);
 }
 
 TEST_F(SymbolicShapeInferenceST, test_AddN) {
@@ -1134,7 +1125,7 @@ TEST_F(SymbolicShapeInferenceST, test_AddN) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto addn_node = cg->FindFirstNodeMatchType("AddN");
   ASSERT_NE(addn_node, nullptr);
@@ -1221,7 +1212,7 @@ TEST_F(SymbolicShapeInferenceST, test_clipbyvalue) {
   ASSERT_NE(clip_node, nullptr);
   auto op_desc = clip_node->GetOpDesc();
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
@@ -1580,7 +1571,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
@@ -1777,7 +1768,7 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), SUCCESS);
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
@@ -1886,7 +1877,7 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph1) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
   auto data_symbol_attr0 = data_op_desc0->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
@@ -2165,7 +2156,7 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor6));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
@@ -2775,7 +2766,7 @@ TEST_F(SymbolicShapeInferenceST, test_sliced_infer_shape) {
   input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
 
   SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Symbolize(cg, input_vec), ge::SUCCESS);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env_attr, nullptr);
 
