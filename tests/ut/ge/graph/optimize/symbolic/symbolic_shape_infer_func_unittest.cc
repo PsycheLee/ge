@@ -641,6 +641,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReluGrad) {
   TestForBroadCast("relugrad", "ReluGrad");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBitwiseAnd) {
+  TestForBroadCast("bitewiseand", "BitwiseAnd");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
   TestForElementWise("sqrt", "Sqrt");
 }
