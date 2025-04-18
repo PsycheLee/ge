@@ -525,6 +525,290 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_success_unrefresh) {
   MemManager::Instance().Finalize();
 }
 
+TEST_F(ExternalAllocatorGraphTest, host_input_success) {
+  GertRuntimeStub runtime_stub;
+
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace("ge.socVersion", "Ascend910B1");
+  options.emplace("ge.exec.hostInputIndexes", "0");
+
+  Session session(options);
+  dlog_setlevel(0,0,1);
+  auto graph = ShareGraph::BuildSwitchMergeGraph();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindNode("data_1");
+  std::vector<int64_t> shape_vec{10, 32, 4, 4};
+  ge::GeShape shape_desc = ge::GeShape(shape_vec);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(shape_desc);
+  auto switch_node = compute_graph->FindNode("switch_1");
+  switch_node->GetOpDesc()->MutableInputDesc(1)->SetShape(shape_desc);
+
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  rtStream_t stream = (void *)0x10;
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
+
+  {
+    std::vector<ge::Tensor> inputs;
+    std::vector<ge::Tensor> outputs;
+    std::vector<int32_t> input_data_1(10 * 32 * 4 * 4, 0);
+    TensorDesc desc_1(Shape({10, 32, 4, 4}));
+    desc_1.SetPlacement(kPlacementHost);
+    ge::Tensor input_tensor_1{desc_1};
+    input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+    inputs.emplace_back(input_tensor_1);
+
+    std::vector<int32_t> input_data_2(1, 0);
+    TensorDesc desc_2(Shape({1}));
+    desc_2.SetPlacement(kPlacementDevice);
+    ge::Tensor input_tensor_2{desc_2};
+    input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(bool));
+    inputs.emplace_back(input_tensor_2);
+
+    std::vector<uint8_t> output_data_1(96, 0xff);
+    TensorDesc output_desc_1(Shape({1, 2, 3, 4}));
+    output_desc_1.SetPlacement(kPlacementDevice);
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+
+    ge::diagnoseSwitch::DisableDumper();
+    runtime_stub.Clear();
+    setenv("GE_DAVINCI_MODEL_PROFILING", "2", true);
+    runtime_stub.Clear();
+    EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+    EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+    EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+
+    EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+    EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  }
+
+  unsetenv("GE_DAVINCI_MODEL_PROFILING");
+  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  dlog_setlevel(0,3,1);
+  EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
+
+  MemManager::Instance().Finalize();
+}
+
+
+TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_success) {
+  GertRuntimeStub runtime_stub;
+
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace("ge.socVersion", "Ascend910B1");
+  options.emplace("ge.exec.hostInputIndexes", "0");
+
+  Session session(options);
+  dlog_setlevel(0,0,1);
+  auto graph = ShareGraph::BuildSwitchMergeGraph();
+
+  // 构造校大的host内存，走非pice流程
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data_node = compute_graph->FindNode("data_1");
+  std::vector<int64_t> shape_vec{10, 32, 4, 4};
+  ge::GeShape shape_desc = ge::GeShape(shape_vec);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(shape_desc);
+  auto switch_node = compute_graph->FindNode("switch_1");
+  switch_node->GetOpDesc()->MutableInputDesc(1)->SetShape(shape_desc);
+
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+  char ld_library_path_env[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv("LD_LIBRARY_PATH", &(ld_library_path_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  std::string new_ld_library_path(ld_library_path_env);
+  new_ld_library_path = new_ld_library_path + ":" + "runtime/lib64";
+  char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
+  (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
+  std::string base_path = "runtime/lib64";
+  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+  ge::Graph graph_to_file = ToGeGraph(g1);
+  graph_to_file.SaveToFile(save_path.c_str());
+
+  rtStream_t stream = (void *)0x10;
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
+
+  {
+    std::vector<ge::Tensor> inputs;
+    std::vector<ge::Tensor> outputs;
+    std::vector<int32_t> input_data_1(10 * 32 * 4 * 4, 0);
+    TensorDesc desc_1(Shape({10, 32, 4, 4}));
+    desc_1.SetPlacement(kPlacementHost);
+    ge::Tensor input_tensor_1{desc_1};
+    input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+    inputs.emplace_back(input_tensor_1);
+
+    std::vector<int32_t> input_data_2(1, 0);
+    TensorDesc desc_2(Shape({1}));
+    desc_2.SetPlacement(kPlacementDevice);
+    ge::Tensor input_tensor_2{desc_2};
+    input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(bool));
+    inputs.emplace_back(input_tensor_2);
+
+    std::vector<uint8_t> output_data_1(96, 0xff);
+    TensorDesc output_desc_1(Shape({1, 2, 3, 4}));
+    output_desc_1.SetPlacement(kPlacementDevice);
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+
+    ge::diagnoseSwitch::DisableDumper();
+    runtime_stub.Clear();
+    setenv("GE_DAVINCI_MODEL_PROFILING", "2", true);
+    runtime_stub.Clear();
+    EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+    EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+    EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+
+    EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+    EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  }
+
+  unsetenv("GE_DAVINCI_MODEL_PROFILING");
+  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  dlog_setlevel(0,3,1);
+  EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
+  remove(save_path.c_str());
+  MemManager::Instance().Finalize();
+}
+
+
+TEST_F(ExternalAllocatorGraphTest, host_input_with_kernel_bin_pcie_success) {
+  GertRuntimeStub runtime_stub;
+
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  options.emplace("ge.socVersion", "Ascend910B1");
+  options.emplace("ge.exec.hostInputIndexes", "1");
+
+  Session session(options);
+  dlog_setlevel(0,0,1);
+  auto graph = ShareGraph::BuildSwitchMergeGraph();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+  char ld_library_path_env[MMPA_MAX_PATH] = {};
+  (void)mmGetEnv("LD_LIBRARY_PATH", &(ld_library_path_env[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  std::string new_ld_library_path(ld_library_path_env);
+  new_ld_library_path = new_ld_library_path + ":" + "runtime/lib64";
+  char_t *kEnvAutoUseUcMemory = "LD_LIBRARY_PATH";
+  (void)mmSetEnv(kEnvAutoUseUcMemory, new_ld_library_path.c_str(), 1);
+  std::string base_path = "runtime/lib64";
+  std::string save_path = base_path + "/UpdateModelParam_ascend910B.o";
+  DEF_GRAPH(g1) {
+      CHAIN(NODE("cons1", "Const")->NODE("add1", "Add")->NODE("NetOutput", "NetOutput"));
+    };
+  ge::Graph graph_to_file = ToGeGraph(g1);
+  graph_to_file.SaveToFile(save_path.c_str());
+
+  rtStream_t stream = (void *)0x10;
+  std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
+  EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
+
+  {
+    std::vector<ge::Tensor> inputs;
+    std::vector<ge::Tensor> outputs;
+    std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 0);
+    TensorDesc desc_1(Shape({1, 2, 3, 4}));
+    desc_1.SetPlacement(kPlacementDevice);
+    ge::Tensor input_tensor_1{desc_1};
+    input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+    inputs.emplace_back(input_tensor_1);
+
+    std::vector<int32_t> input_data_2(1, 0);
+    TensorDesc desc_2(Shape({1}));
+    desc_2.SetPlacement(kPlacementHost);
+    ge::Tensor input_tensor_2{desc_2};
+    input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(bool));
+    inputs.emplace_back(input_tensor_2);
+
+    std::vector<uint8_t> output_data_1(96, 0xff);
+    TensorDesc output_desc_1(Shape({1, 2, 3, 4}));
+    output_desc_1.SetPlacement(kPlacementDevice);
+    ge::Tensor output_tensor_1{output_desc_1};
+    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
+    outputs.emplace_back(output_tensor_1);
+
+    ge::diagnoseSwitch::DisableDumper();
+    runtime_stub.Clear();
+    setenv("GE_DAVINCI_MODEL_PROFILING", "2", true);
+    runtime_stub.Clear();
+    EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+    EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+    EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+
+    EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
+    EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  }
+
+  {
+    std::vector<gert::Tensor> gert_inputs;
+    std::vector<gert::Tensor> gert_outputs;
+    gert_inputs.resize(2);
+    gert_outputs.resize(1);
+    std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+    gert_inputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                              {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                              gert::kOnDeviceHbm,                                // placement
+                              ge::DT_INT32,                              // data type
+                              (void *) input_data_1.data()};
+
+    std::vector<int32_t> input_data_2(1, 666);
+    gert_inputs[1] = {{{1}, {1}},                // shape
+                              {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                              gert::kOnHost,                                // placement
+                              ge::DT_BOOL,                              // data type
+                              (void *) input_data_2.data()};
+
+    std::vector<int32_t> output_data(1 * 2 * 3 * 4, 666);
+    gert_outputs[0] = {{{1,2,3,4}, {1,2,3,4}},                // shape
+                          {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                          gert::kOnDeviceHbm,                                // placement
+                          ge::DT_INT32,                              // data type
+                          nullptr};
+    gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(
+        gert::BuiltInSubscriberUtil::BuildEnableFlags<gert::ProfilingType>(
+            {gert::ProfilingType::kTaskTime, gert::ProfilingType::kDevice}));
+    EXPECT_EQ(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, stream, gert_inputs, gert_outputs));
+  }
+
+  unsetenv("GE_DAVINCI_MODEL_PROFILING");
+  gert::GlobalProfilingWrapper::GetInstance()->SetEnableFlags(0);
+  EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
+  EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
+  dlog_setlevel(0,3,1);
+  EXPECT_EQ(SUCCESS, session.RemoveGraph(graph_id));
+  EXPECT_EQ(SUCCESS, session.UnregisterExternalAllocator(stream));
+  remove(save_path.c_str());
+  MemManager::Instance().Finalize();
+}
+
 TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_unrefresh) {
   GertRuntimeStub runtime_stub;
 
@@ -580,7 +864,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
-  
+
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);
 
@@ -676,7 +960,7 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_addr_refresh_op_success_
   rtStream_t stream = (void *)0x10;
   std::shared_ptr<Allocator> external_allocator = MakeShared<ExternalAllocatorUtStub>();
   EXPECT_EQ(SUCCESS, session.RegisterExternalAllocator(stream, external_allocator));
-  
+
   EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, stream, inputs, outputs));
   EXPECT_NE(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocCnt(), 0);
   EXPECT_EQ(dynamic_cast<ExternalAllocatorUtStub *>(external_allocator.get())->GetMallocAdviseCnt(), 0);

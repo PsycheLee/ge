@@ -7819,4 +7819,498 @@ TEST_F(UtestDavinciModel, test_device_id) {
   (void)mem_allocator->MallocMemory("", logical_memorys, mem_size, 0);
   EXPECT_EQ(mem_allocator->expandable_memory_allocator_.device_id_, 2);
 }
+
+TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.Clear();
+
+  const char * const kEnvRecordPath = "RT_MEMORY_HBM";
+  char record_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&record_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.exec.hostInputIndexes"] = "1;2";
+  GetThreadLocalContext().SetGraphOption(options_map);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 16384);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data0", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({5000}); // 支持零拷贝
+    op_desc->SetOutputOffset({6000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({7000}); // 支持零拷贝
+    op_desc->SetOutputOffset({8000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({9000}); // 支持零拷贝
+    op_desc->SetOutputOffset({10000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy0", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy0" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  EXPECT_EQ(model.Init(), SUCCESS);
+
+  // 获取model args manager 地址
+  auto &model_update_data = model.args_manager_.update_policies_to_model_data_[1];
+  EXPECT_NE(model_update_data, nullptr);
+  EXPECT_EQ(model_update_data->h2d_copy_datas.size(), 1);
+  uint64_t host_input_device_addr = model_update_data->h2d_copy_datas[0].device_addr;
+  void *host_input_host_addr = model_update_data->h2d_copy_datas[0].host_addr;
+  uint64_t host_input_len = model_update_data->h2d_copy_datas[0].len;
+  EXPECT_EQ(host_input_host_addr != nullptr, true);
+  EXPECT_GE(host_input_len, 1024);
+
+  // io段的active地址已经更新为model args mnanager的物理地址
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[3], host_input_device_addr + 512);
+
+  rtStream_t stream = nullptr;
+  InputData input_buffer;
+  input_buffer.index = 0U;
+  input_buffer.model_id = 0;
+  OutputData output_buffer;
+  output_buffer.index = 0U;
+  output_buffer.model_id = 0;
+
+  std::vector<GeTensor> input_tensor;
+  GeTensor ge_tensor_i_0;
+  GeTensorDesc tensor_desc_i_0(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_i_0.SetTensorDesc(tensor_desc_i_0);
+  std::vector<int32_t> input_data_0(1 * 4 * 4 * 8, 0);
+  ge_tensor_i_0.SetData(reinterpret_cast<uint8_t *>(input_data_0.data()), input_data_0.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_0);
+
+  GeTensor ge_tensor_i_1;
+  GeTensorDesc tensor_desc_i_1(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_1.SetPlacement(kPlacementHost);
+  ge_tensor_i_1.SetTensorDesc(tensor_desc_i_1);
+  std::vector<int32_t> input_data_1(1 * 4 * 4 * 8, 1);
+  ge_tensor_i_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_1);
+
+  GeTensor ge_tensor_i_2;
+  GeTensorDesc tensor_desc_i_2(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_1.SetPlacement(kPlacementHost);
+  ge_tensor_i_2.SetTensorDesc(tensor_desc_i_2);
+  std::vector<int32_t> input_data_2(1 * 4 * 4 * 8, 2);
+  ge_tensor_i_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_2);
+
+  std::vector<GeTensor> output_tensor;
+  GeTensor ge_tensor_o;
+  GeTensorDesc tensor_desc_o(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_o.SetTensorDesc(tensor_desc_o);
+  std::vector<int32_t> output_data(1 * 4 * 4 * 8, 0);
+  ge_tensor_o.SetData(reinterpret_cast<uint8_t *>(output_data.data()), output_data.size() * sizeof(int32_t));
+  output_tensor.push_back(ge_tensor_o);
+
+  EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
+
+  // 判断model args manger host地址是否被刷新
+  for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
+    uint64_t dst_address = PtrToValue(args.dst_address);
+    void *input1_addr = const_cast<void*>(args.src_address);
+    void *input2_addr = (void*)(static_cast<uint8_t *>(const_cast<void *>(args.src_address)) + 512);
+    if (dst_address == host_input_device_addr) {
+      EXPECT_EQ(std::memcmp(input1_addr, (void*)input_data_1.data(), 512), 0);
+      EXPECT_EQ(std::memcmp(input2_addr, (void*)input_data_2.data(), 512), 0);
+    }
+  }
+
+  options_map.clear();
+  GetThreadLocalContext().SetGraphOption(options_map);
+  mmSetEnv(kEnvRecordPath, "", 1);
+  runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
+TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.Clear();
+
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  const char * const kEnvRecordPath = "RT_MEMORY_HBM";
+  char record_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&record_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.exec.hostInputIndexes"] = "1;2";
+  GetThreadLocalContext().SetGraphOption(options_map);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 16384);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data0", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({5000}); // 支持零拷贝
+    op_desc->SetOutputOffset({6000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({7000}); // 支持零拷贝
+    op_desc->SetOutputOffset({8000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({9000}); // 支持零拷贝
+    op_desc->SetOutputOffset({10000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy0", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy0" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  model.args_manager_.SetStubFunc((void*)100);
+  EXPECT_EQ(model.Init(), SUCCESS);
+
+
+  // 获取model args manager 地址
+  uint64_t host_input_device_addr = model.args_manager_.activate_mem_base_device_addrs_dev_.Get() + 64; // 64：原来的active membase长度
+
+  // io段的active地址已经更新为model args mnanager的物理地址
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[3], host_input_device_addr + 512);
+
+  rtStream_t stream = nullptr;
+  InputData input_buffer;
+  input_buffer.index = 0U;
+  input_buffer.model_id = 0;
+  OutputData output_buffer;
+  output_buffer.index = 0U;
+  output_buffer.model_id = 0;
+
+  std::vector<GeTensor> input_tensor;
+  GeTensor ge_tensor_i_0;
+  GeTensorDesc tensor_desc_i_0(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_i_0.SetTensorDesc(tensor_desc_i_0);
+  std::vector<int32_t> input_data_0(1 * 4 * 4 * 8, 0);
+  ge_tensor_i_0.SetData(reinterpret_cast<uint8_t *>(input_data_0.data()), input_data_0.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_0);
+
+  GeTensor ge_tensor_i_1;
+  GeTensorDesc tensor_desc_i_1(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_1.SetPlacement(kPlacementHost);
+  ge_tensor_i_1.SetTensorDesc(tensor_desc_i_1);
+  std::vector<int32_t> input_data_1(1 * 4 * 4 * 8, 0);
+  ge_tensor_i_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_1);
+
+  GeTensor ge_tensor_i_2;
+  GeTensorDesc tensor_desc_i_2(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_1.SetPlacement(kPlacementHost);
+  ge_tensor_i_2.SetTensorDesc(tensor_desc_i_2);
+  std::vector<int32_t> input_data_2(1 * 4 * 4 * 8, 0);
+  ge_tensor_i_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_2);
+
+  std::vector<GeTensor> output_tensor;
+  GeTensor ge_tensor_o;
+  GeTensorDesc tensor_desc_o(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_o.SetTensorDesc(tensor_desc_o);
+  std::vector<int32_t> output_data(1 * 4 * 4 * 8, 0);
+  ge_tensor_o.SetData(reinterpret_cast<uint8_t *>(output_data.data()), output_data.size() * sizeof(int32_t));
+  output_tensor.push_back(ge_tensor_o);
+
+  EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
+
+  // active mem base 是否跟新
+  for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
+    uint64_t dst_address = PtrToValue(args.dst_address);
+    void *input1_addr = const_cast<void*>(args.src_address);
+    void *input2_addr = (void*)(static_cast<uint8_t *>(const_cast<void *>(args.src_address)) + 512);
+    if (dst_address == host_input_device_addr) {
+      EXPECT_EQ(std::memcmp(input1_addr, (void*)input_data_1.data(), 512), 0);
+      EXPECT_EQ(std::memcmp(input2_addr, (void*)input_data_2.data(), 512), 0);
+    }
+  }
+
+  options_map.clear();
+  GetThreadLocalContext().SetGraphOption(options_map);
+  mmSetEnv(kEnvRecordPath, "", 1);
+  runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
+
+TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+
+  const char * const kEnvRecordPath = "RT_MEMORY_HBM";
+  char record_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&record_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.exec.hostInputIndexes"] = "1;2";
+  GetThreadLocalContext().SetGraphOption(options_map);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 16384);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data0", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({5000}); // 支持零拷贝
+    op_desc->SetOutputOffset({6000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    GeTensorDesc tensor(GeShape({1,4,4,1}), FORMAT_NCHW, DT_FLOAT);
+    TensorUtils::SetSize(tensor, 128);
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({8000}); // 支持零拷贝
+    op_desc->SetOutputOffset({9000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    GeTensorDesc tensor(GeShape({1,4,4,1}), FORMAT_NCHW, DT_FLOAT);
+    TensorUtils::SetSize(tensor, 128);
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({10000}); // 支持零拷贝
+    op_desc->SetOutputOffset({11000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy0", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy0" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  model.args_manager_.SetStubFunc((void*)100);
+  EXPECT_EQ(model.Init(), SUCCESS);
+
+  // 获取model args manager 地址
+  auto &model_update_data = model.args_manager_.update_policies_to_model_data_[1];
+  EXPECT_NE(model_update_data, nullptr);
+  EXPECT_EQ(model_update_data->h2d_copy_datas.size(), 1);
+  uint64_t host_input_device_addr = model_update_data->h2d_copy_datas[0].device_addr;
+  void *host_input_host_addr = model_update_data->h2d_copy_datas[0].host_addr;
+  uint64_t host_input_len = model_update_data->h2d_copy_datas[0].len;
+  EXPECT_EQ(host_input_host_addr != nullptr, true);
+  EXPECT_GE(host_input_len, 192);
+
+  // io段的active地址已经更新为model args mnanager的物理地址
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[3], host_input_device_addr + 64);
+
+  // 检测launch args
+  EXPECT_EQ(model.args_manager_.addr_update_op_args_.argsSize, 272); // sizeof(KernelLaunchOpArgs) 80, active_mem_base_addr_len_align32b 64  host_input_size_ 192
+  // tiling检查待补充
+
+  // 判断model index和offset是否正确
+  for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpySyncRecords()) {
+    uint64_t dst_address = PtrToValue(args.dst_address);
+    void *src_address = const_cast<void*>(args.src_address);
+    std::cout << "src_address " <<src_address << "dst_address" << dst_address << endl;
+    if (dst_address == model.args_manager_.model_args_device_offset_.Get()) {
+      uint64_t *offset_ptr = (uint64_t *)dst_address;
+      for (size_t i = 8 ; i < 16; i ++) {
+        EXPECT_EQ(*(offset_ptr + i), 0);
+      }
+    } else if (dst_address == model.args_manager_.model_args_device_index_.Get()) {
+      uint32_t *index_ptr = (uint32_t *)dst_address;
+      for (size_t i = 8 ; i < 16; i ++) {
+        EXPECT_EQ(*(index_ptr + i * 2), i * 2 * sizeof(uint32_t));
+        EXPECT_EQ(*(index_ptr + i * 2 + 1), (i * 2 + 1) * sizeof(uint32_t));
+      }
+    }
+  }
+
+  rtStream_t stream = nullptr;
+  InputData input_buffer;
+  input_buffer.index = 0U;
+  input_buffer.model_id = 0;
+  OutputData output_buffer;
+  output_buffer.index = 0U;
+  output_buffer.model_id = 0;
+
+  std::vector<GeTensor> input_tensor;
+  GeTensor ge_tensor_i_0;
+  GeTensorDesc tensor_desc_i_0(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_i_0.SetTensorDesc(tensor_desc_i_0);
+  std::vector<int32_t> input_data_0(1 * 4 * 4 * 8, 0);
+  ge_tensor_i_0.SetData(reinterpret_cast<uint8_t *>(input_data_0.data()), input_data_0.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_0);
+
+  GeTensor ge_tensor_i_1;
+  GeTensorDesc tensor_desc_i_1(GeShape({1,4,4,1}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_1.SetPlacement(kPlacementHost);
+  ge_tensor_i_1.SetTensorDesc(tensor_desc_i_1);
+  std::vector<int32_t> input_data_1(1 * 4 * 4 * 1, 1);
+  ge_tensor_i_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_1);
+
+  GeTensor ge_tensor_i_2;
+  GeTensorDesc tensor_desc_i_2(GeShape({1,4,4,1}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_1.SetPlacement(kPlacementHost);
+  ge_tensor_i_2.SetTensorDesc(tensor_desc_i_2);
+  std::vector<int32_t> input_data_2(1 * 4 * 4 * 1, 2);
+  ge_tensor_i_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int32_t));
+  input_tensor.push_back(ge_tensor_i_2);
+
+  std::vector<GeTensor> output_tensor;
+  GeTensor ge_tensor_o;
+  GeTensorDesc tensor_desc_o(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  ge_tensor_o.SetTensorDesc(tensor_desc_o);
+  std::vector<int32_t> output_data(1 * 4 * 4 * 8, 0);
+  ge_tensor_o.SetData(reinterpret_cast<uint8_t *>(output_data.data()), output_data.size() * sizeof(int32_t));
+  output_tensor.push_back(ge_tensor_o);
+
+  EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
+
+  // active membase是否被更新
+  void *input1_addr =   static_cast<uint8_t *>(model.args_manager_.launched_args_unique_ptr_.get()) + sizeof(ge::ModelArgsManager::KernelLaunchOpArgs) + 64;
+  void *input2_addr = static_cast<void *>(static_cast<uint8_t *>(input1_addr) + 64);
+  EXPECT_EQ(std::memcmp(input1_addr, (void*)input_data_1.data(), 64), 0);
+  EXPECT_EQ(std::memcmp(input2_addr, (void*)input_data_2.data(), 64), 0);
+
+  options_map.clear();
+  GetThreadLocalContext().SetGraphOption(options_map);
+  mmSetEnv(kEnvRecordPath, "", 1);
+  runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
 }  // namespace ge

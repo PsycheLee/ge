@@ -91,10 +91,11 @@ class ModelArgsManager {
   enum UpdatePolicy : int32_t {
     // add new policy definitions here
     kNoNeedUpdate = 0,
-    kUpdateModelIo = 1,       // 仅更新model io
-    kUpdateFmAndModelIo = 2,  // 更新fm与model io
-    kInitOneTime = 3,         // 全量更新
-    kUpdatePolicyEnd = 4,
+    KUpdateHostInput = 1,     // 仅更新host input
+    kUpdateModelIo = 2,       // 仅更新model io
+    kUpdateFmAndModelIo = 3,  // 更新fm与model io
+    kInitOneTime = 4,         // 全量更新
+    kUpdatePolicyEnd = 5,
   };
   struct UpdateHostArgsArg {  // for UpdateHostArgs
     size_t task_index;
@@ -209,29 +210,34 @@ class ModelArgsManager {
   }
 
   // KernelLaunchOpArgs | activemembase | host input size
-Status AllocKernelLaunchArgsHostMem(uint64_t active_mem_base_addr_len) {
-  uint32_t active_mem_base_addr_len_align32b =
-    (active_mem_base_addr_len + sizeof(uint32_t) - 1U) / sizeof(uint32_t) * sizeof(uint32_t);
-  
-  launched_args_unique_ptr_ = ge::MakeUnique<uint8_t[]>(sizeof(KernelLaunchOpArgs) +
-    active_mem_base_addr_len_align32b * sizeof(uint64_t));
-  GE_ASSERT_NOTNULL(launched_args_unique_ptr_);
-  
-  kernel_launch_args_ptr_ =
-    reinterpret_cast<KernelLaunchOpArgs*>(static_cast<void*>(launched_args_unique_ptr_.get()));
-  *(reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
-    + sizeof(KernelLaunchOpArgs)/sizeof(uint64_t) + active_mem_base_addr_len - 1U) = 0xFFFFFFFFFFFFFFFFUL;
-  return SUCCESS;
-}
-  
-uint64_t *GetActivateMemBaseAddrs() {
-  if (launched_args_unique_ptr_ == nullptr) {
-    return nullptr;
+  Status AllocKernelLaunchArgsHostMem(uint64_t active_mem_base_addr_len, uint64_t append_size = 0U) {
+    uint32_t active_mem_base_addr_len_align32b =
+      (active_mem_base_addr_len + sizeof(uint32_t) - 1U) / sizeof(uint32_t) * sizeof(uint32_t);
+
+    launched_args_unique_ptr_ = ge::MakeUnique<uint8_t[]>(sizeof(KernelLaunchOpArgs) +
+      active_mem_base_addr_len_align32b * sizeof(uint64_t) + append_size);
+    GE_ASSERT_NOTNULL(launched_args_unique_ptr_);
+
+    kernel_launch_args_ptr_ =
+      reinterpret_cast<KernelLaunchOpArgs*>(static_cast<void*>(launched_args_unique_ptr_.get()));
+    *(reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
+      + sizeof(KernelLaunchOpArgs)/sizeof(uint64_t) + active_mem_base_addr_len - 1U) = 0xFFFFFFFFFFFFFFFFUL;
+
+    host_input_size_ = append_size;
+    host_input_host_ptr_ = static_cast<uint8_t *>(launched_args_unique_ptr_.get()) + sizeof(KernelLaunchOpArgs) +
+      active_mem_base_addr_len_align32b * sizeof(uint64_t);
+
+    return SUCCESS;
   }
-  
-  return  reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
-    + sizeof(KernelLaunchOpArgs)/sizeof(uint64_t);
-}
+
+  uint64_t *GetActivateMemBaseAddrs() {
+    if (launched_args_unique_ptr_ == nullptr) {
+      return nullptr;
+    }
+
+    return  reinterpret_cast<uint64_t*>(static_cast<void*>(launched_args_unique_ptr_.get()))
+      + sizeof(KernelLaunchOpArgs)/sizeof(uint64_t);
+  }
 
   void SetStubFunc(void* stub_func) {
     stub_func_ = stub_func;
@@ -239,6 +245,8 @@ uint64_t *GetActivateMemBaseAddrs() {
 
   Status CalculateUpdateModelParamTiling(uint32_t active_base_len, uint32_t index_len,
     uint32_t &block_dim, UpdateModelParamTilingData &tiling) const;
+  Status GetHostInputMem(uint64_t &host_addr, uint64_t &device_addr, uint64_t &len);
+
   void InitDfx(bool enable_flag, std::string graph_name, uint32_t graph_id, uint32_t model_id, bool refreshable,
                bool known, bool get_model_args_device_table_flag) {
     dfx_info_.enable_flag = enable_flag;
@@ -268,7 +276,7 @@ uint64_t *GetActivateMemBaseAddrs() {
   void ChangeMemcpyTaskTypeToAddrIfNeed(domi::TaskDef *const task_def) const;
   Status AllocModelArgs(const ModelArgsLayoutPlannedResult &layout,
                         std::vector<ModelArgs> &model_args, std::vector<uint64_t> &model_args_len,
-                        ArgsPlacement &pls) const;
+                        ArgsPlacement &pls);
   Status ConstructUpdateData(const TaskNodeMap &task_node_map, const ModelArgsLayoutPlannedResult &layout,
                              const std::vector<TaskRunParam> &task_indexes_to_param,
                              std::vector<PisToArgs> &task_indexes_to_args);
@@ -341,6 +349,10 @@ uint64_t *GetActivateMemBaseAddrs() {
   rtArgsEx_t addr_update_op_args_{};
   std::unique_ptr<uint8_t[]> launched_args_unique_ptr_;
   KernelLaunchOpArgs* kernel_launch_args_ptr_{nullptr};
+  uint64_t host_input_size_{0U};
+  uint8_t *host_input_host_ptr_{nullptr};
+  uint64_t host_input_device_ptr_{0U};
+  uint64_t host_input_partition_len_{0U};
   int8_t logLevel_ {DLOG_DEBUG};
   uint32_t block_dim_{0};
   void* stub_func_{nullptr};
@@ -361,6 +373,7 @@ uint64_t *GetActivateMemBaseAddrs() {
   //  要刷新地址的device addr的device表
   DeviceMemoryPtr activate_mem_base_device_addrs_dev_;
   DeviceMemoryPtr workspace_addr_device_;
+  bool is_pcie_bar_copy_{false};
 };
 
 rtMemType_t GetRtsMemoryType(const ArgsPlacement placement, const int64_t size);
