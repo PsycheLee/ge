@@ -51,6 +51,11 @@ std::map<ge::DataType, ge::proto::DataType> g_dump_data_type_map = {
     {ge::DT_HIFLOAT8, ge::proto::DT_HIFLOAT8},
     {ge::DT_FLOAT8_E5M2, ge::proto::DT_FLOAT8_E5M2},
     {ge::DT_FLOAT8_E4M3FN, ge::proto::DT_FLOAT8_E4M3FN},
+    {ge::DT_FLOAT8_E8M0, ge::proto::DT_FLOAT8_E8M0},
+    {ge::DT_FLOAT6_E3M2, ge::proto::DT_FLOAT6_E3M2},
+    {ge::DT_FLOAT6_E2M3, ge::proto::DT_FLOAT6_E2M3},
+    {ge::DT_FLOAT4_E2M1, ge::proto::DT_FLOAT4_E2M1},
+    {ge::DT_FLOAT4_E1M2, ge::proto::DT_FLOAT4_E1M2},
 };
 }  // namespace
 

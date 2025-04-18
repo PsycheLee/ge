@@ -178,6 +178,45 @@ TEST_F(UtestMemLayoutConflictUtil, IsConnectToNoPaddingContinuousInputNode_Succe
       b->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
   (void)continuous_input_node;
 }
+
+/*
+ *    a    b   c
+ *    |___|___|
+ *        |
+ *    d  pc1  f
+ *    |___|___|
+ *        |
+ *       pc2
+ */
+TEST_F(UtestMemLayoutConflictUtil, IsConnectToNoPaddingContinuousInputNode_Cascaded_Success) {
+  auto graph = MemConflictShareGraph::BuildNoPaddingContinuousInCascadedGraph();
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  InDataAnchor *continuous_input_node = nullptr;
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      a->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
+
+  ASSERT_NE(continuous_input_node, nullptr);
+  EXPECT_EQ(continuous_input_node->GetOwnerNode()->GetName(), "pc2");
+
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      b->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
+  EXPECT_EQ(continuous_input_node->GetOwnerNode()->GetName(), "pc1");
+
+  auto c = graph->FindNode("c");
+  ASSERT_NE(c, nullptr);
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      c->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
+  EXPECT_EQ(continuous_input_node->GetOwnerNode()->GetName(), "pc1");
+
+  auto d = graph->FindNode("d");
+  ASSERT_NE(d, nullptr);
+  EXPECT_TRUE(MemLayoutConflictUtil::IsContinuousInputThroughRefNode(
+      d->GetAllOutDataAnchorsPtr().at(0)->GetPeerInDataAnchors().at(0).get(), true, continuous_input_node));
+  EXPECT_EQ(continuous_input_node->GetOwnerNode()->GetName(), "pc2");
+}
 /*
  *    a
  *    |

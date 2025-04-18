@@ -2303,6 +2303,132 @@ ComputeGraphPtr BuildPhonyConcatWithRefNodeInputs() {
 }
 
 /*
+               a
+              /   \
+      ref_node1<--ref_node2
+             \     /  \
+               pc       b
+                |
+                c
+                |
+             netoutput
+ 用例关注点：
+ 1 a的同一个输出给到了两个ref_node，并且这两个ref_node的输出又给到了同一个pc
+ 2 ref_node2上带有input offset，表示从a的某个偏移上读取数据
+*/
+ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {2, 1, 48, 448});
+  const auto &pc = builder.AddNode("pc", "PhonyConcat", 2, 1, 1, {1, 2, 48, 448});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 48, 448});
+
+  const auto &ref_node1 = builder.AddNode("ref_node1", "ADD", 1, 1, 1, {1, 1, 48, 448});
+  const auto &ref_node2 = builder.AddNode("ref_node2", ADD, 1, 2, 1, {1, 1, 48, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 48, 448});
+
+  AttrUtils::SetBool(ref_node1->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node1->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}};
+  ref_node1->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}};
+  AttrUtils::SetBool(ref_node2->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node2->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}};
+  ref_node2->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}, {"y", 1}};
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*ref_node1->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size -= 32;
+
+  ref_node2->GetOpDescBarePtr()->SetInputOffset({mem_size});
+  ge::AttrUtils::SetListInt(ref_node2->GetOpDescBarePtr(), ATTR_NAME_INPUT_MEM_TYPE_LIST, {2});
+
+  TensorUtils::SetSize(*pc->GetOpDescBarePtr()->MutableOutputDesc(0), 2 * mem_size);
+
+  builder.AddDataEdge(a, 0, ref_node1, 0);
+  builder.AddDataEdge(a, 0, ref_node2, 0);
+  builder.AddDataEdge(ref_node1, 0, pc, 0);
+  builder.AddDataEdge(ref_node2, 0, pc, 1);
+  builder.AddDataEdge(ref_node2, 1, b, 0);
+
+  builder.AddDataEdge(pc, 0, c, 0);
+  builder.AddDataEdge(c, 0, netoutput, 0);
+
+  // 反向刷新时，ref_node2上设置了input offset, 所以代码中要保证ref_node1和ref_node2给a刷新的offset都是正确的
+  builder.AddControlEdge(ref_node2, ref_node1);
+
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
+               a
+              /   \
+      ref_node1--> ref_node2
+             \     /  \
+               pc       b
+                |
+                c
+                |
+             netoutput
+ 与上面的用例区别在与ref_node1和ref_node2的拓扑序。反向刷新时，ref_node1和ref_node2谁前进栈都得保证给a刷新的offset时正确的
+*/
+ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode2() {
+  auto builder = block_mem_ut::GraphBuilder("root_graph");
+  const auto &a = builder.AddNode("a", ADD, 0, 1, 1, {2, 1, 48, 448});
+  const auto &pc = builder.AddNode("pc", "PhonyConcat", 2, 1, 1, {1, 2, 48, 448});
+  const auto &c = builder.AddNode("c", ADD, 1, 1, 1, {1, 1, 48, 448});
+  const auto &b = builder.AddNode("b", ADD, 1, 1, 1, {1, 1, 48, 448});
+
+  const auto &ref_node1 = builder.AddNode("ref_node1", "ADD", 1, 1, 1, {1, 1, 48, 448});
+  const auto &ref_node2 = builder.AddNode("ref_node2", ADD, 1, 2, 1, {1, 1, 48, 448});
+  const auto &netoutput = builder.AddNode("partitioncall_0_netoutput", NETOUTPUT, 1, 0, 1, {1, 1, 48, 448});
+
+  AttrUtils::SetBool(ref_node1->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node1->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}};
+  ref_node1->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}};
+  AttrUtils::SetBool(ref_node2->GetOpDescBarePtr(), ATTR_NAME_REFERENCE, true);
+  ref_node2->GetOpDescBarePtr()->MutableAllInputName() = {{"x", 0}};
+  ref_node2->GetOpDescBarePtr()->MutableAllOutputName() = {{"x", 0}, {"y", 1}};
+
+  int64_t mem_size = 0;
+  BlockMemAssigner::GetTensorSize(*ref_node1->GetOpDescBarePtr()->MutableOutputDesc(0), mem_size);
+  mem_size -= 32;
+
+  ref_node2->GetOpDescBarePtr()->SetInputOffset({mem_size});
+  ge::AttrUtils::SetListInt(ref_node2->GetOpDescBarePtr(), ATTR_NAME_INPUT_MEM_TYPE_LIST, {2});
+
+  TensorUtils::SetSize(*pc->GetOpDescBarePtr()->MutableOutputDesc(0), 2 * mem_size);
+
+  builder.AddDataEdge(a, 0, ref_node1, 0);
+  builder.AddDataEdge(a, 0, ref_node2, 0);
+  builder.AddDataEdge(ref_node1, 0, pc, 0);
+  builder.AddDataEdge(ref_node2, 0, pc, 1);
+  builder.AddDataEdge(ref_node2, 1, b, 0);
+
+  builder.AddDataEdge(pc, 0, c, 0);
+  builder.AddDataEdge(c, 0, netoutput, 0);
+
+  // 反向刷新时，ref_node2上设置了input offset, 所以代码中要保证ref_node1和ref_node2给a刷新的offset都是正确的
+  builder.AddControlEdge(ref_node1, ref_node2);
+
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_OUTPUT_REUSE_INPUT, true);
+  (void)AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOTASK, true);
+  (void)ge::AttrUtils::SetInt(pc->GetOpDesc(), ATTR_NAME_REUSE_INPUT_ON_DIM_INDEX, 0);
+
+  const auto &root_graph = builder.GetGraph();
+
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
+
+/*
  *         data       mem_set
  *          |        /  /(ctrl)
  *     a scatter_nd    /

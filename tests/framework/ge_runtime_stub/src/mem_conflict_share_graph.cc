@@ -3042,6 +3042,33 @@ ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInAndNoPaddingCon
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
 }
+
+/*
+ *    a    b   c
+ *    |___|___|
+ *        |
+ *    d  pc1  f
+ *    |___|___|
+ *        |
+ *       pc2
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildNoPaddingContinuousInCascadedGraph() {
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("a", RELU)->EDGE(0, 0)->NODE("pc1", PHONYCONCAT));
+                  CHAIN(NODE("b", RELU)->EDGE(0, 1)->NODE("pc1", PHONYCONCAT));
+                  CHAIN(NODE("c", RELU)->EDGE(0, 2)->NODE("pc1", PHONYCONCAT));
+                  CHAIN(NODE("d", RELU)->EDGE(0, 0)->NODE("pc2", PHONYCONCAT));
+                  CHAIN(NODE("pc1", RELU)->EDGE(0, 1)->NODE("pc2", PHONYCONCAT));
+                  CHAIN(NODE("f", RELU)->EDGE(0, 2)->NODE("pc2", PHONYCONCAT));
+                };
+  auto graph = ToComputeGraph(g1);
+
+  SetNoPaddingContinuousInput(graph, "pc1");
+  SetNoPaddingContinuousInput(graph, "pc2");
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
 /*
  *     a b c d      c d
  *     | | | |      | |

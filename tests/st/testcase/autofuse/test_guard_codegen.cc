@@ -39,6 +39,7 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "operator_reg.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 
 namespace ge {
 namespace {
@@ -192,6 +193,7 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest) {
   auto compute_graph = graph_->BuildComputeGraph();
   auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
   auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
   auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
   auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
