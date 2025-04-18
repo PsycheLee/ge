@@ -700,12 +700,10 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedAllAxis) {
   ASSERT_NE(reduce, nullptr);
 
   for (auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "ReduceSum") {
-      ASSERT_NE(LoweringManager::Lowering(node), GRAPH_SUCCESS);
-    } else {
-      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
-    }
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
   }
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_EQ(asc_kernel.IsExternKernel(), true);
 }
 
 TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
@@ -1225,16 +1223,16 @@ TEST_F(LoopNodeLoweringUT, LoweringConfusionSoftmaxGrad) {
             "tmp8 = ops.Store(\"ConfusionSoftmaxGrad_0:0\", tmp7)\n");
 }
 
-TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2) {
+TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2Neg) {
   [this]() {
     auto dy = es_graph_->CreateInput(0, "dy", nullptr);
     dy.SetSymbolShape({"s0", "s1", "s2"});
     auto res_for_gamma = es_graph_->CreateInput(1, "res_for_gamma", nullptr);
     res_for_gamma.SetSymbolShape({"s0", "s1", "s2"});
-    vector<int64_t> shape_gamma = {2, 2};
+    vector<int64_t> shape_gamma = {-1, 0, -1};
     auto tmp = es::LayerNormBetaGammaBackpropV2(dy, res_for_gamma, shape_gamma);
-    tmp.pd_gamma.SetSymbolShape({"s0", "s1"});
-    tmp.pd_beta.SetSymbolShape({"s0", "s1"});
+    tmp.pd_gamma.SetSymbolShape({"s1"});
+    tmp.pd_beta.SetSymbolShape({"s1"});
     es_graph_->SetOutput(tmp.pd_gamma, 0);
     es_graph_->SetOutput(tmp.pd_beta, 1);
   }();
@@ -1251,13 +1249,48 @@ TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2) {
             "tmp0 = ops.Load(\"dy:0\")\n"
             "tmp1 = ops.Load(\"res_for_gamma:0\")\n"
             "tmp2 = ops.Mul(tmp0, tmp1)\n"
-            "tmp3 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:0\", ops.Sum(tmp2, \"[d0, d1, d2]->[d0, d1]\"))\n");
+            "tmp3 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:0\", ops.Sum(tmp2, \"[d0, d1, d2]->[d1]\"))\n");
 
   auto kernel1 = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(1));
   ASSERT_FALSE(kernel1.IsExternKernel());
   EXPECT_EQ(kernel1.Readable(),
             "tmp0 = ops.Load(\"dy:0\")\n"
-            "tmp1 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:1\", ops.Sum(tmp0, \"[d0, d1, d2]->[d0, d1]\"))\n");
+            "tmp1 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:1\", ops.Sum(tmp0, \"[d0, d1, d2]->[d1]\"))\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringLayerNormBetaGammaBackpropV2) {
+  [this]() {
+    auto dy = es_graph_->CreateInput(0, "dy", nullptr);
+    dy.SetSymbolShape({"s0", "s1", "s2"});
+    auto res_for_gamma = es_graph_->CreateInput(1, "res_for_gamma", nullptr);
+    res_for_gamma.SetSymbolShape({"s0", "s1", "s2"});
+    vector<int64_t> shape_gamma = {2, 2};
+    auto tmp = es::LayerNormBetaGammaBackpropV2(dy, res_for_gamma, shape_gamma);
+    tmp.pd_gamma.SetSymbolShape({"s2"});
+    tmp.pd_beta.SetSymbolShape({"s2"});
+    es_graph_->SetOutput(tmp.pd_gamma, 0);
+    es_graph_->SetOutput(tmp.pd_beta, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tmp = cg->FindNode("LayerNormBetaGammaBackpropV2_0");
+  ASSERT_NE(tmp, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"dy:0\")\n"
+            "tmp1 = ops.Load(\"res_for_gamma:0\")\n"
+            "tmp2 = ops.Mul(tmp0, tmp1)\n"
+            "tmp3 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:0\", ops.Sum(tmp2, \"[d0, d1, d2]->[d2]\"))\n");
+
+  auto kernel1 = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(1));
+  ASSERT_FALSE(kernel1.IsExternKernel());
+  EXPECT_EQ(kernel1.Readable(),
+            "tmp0 = ops.Load(\"dy:0\")\n"
+            "tmp1 = ops.StoreReduction(\"LayerNormBetaGammaBackpropV2_0:1\", ops.Sum(tmp0, \"[d0, d1, d2]->[d2]\"))\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringReluGrad) {

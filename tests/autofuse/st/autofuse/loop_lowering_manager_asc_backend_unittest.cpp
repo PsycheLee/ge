@@ -1793,13 +1793,13 @@ tmp12 = ascir.Output(Output_0, [tmp11])
 TEST_F(LoopLoweringToAscBackendUT, SimpleLayerNormBetaGammaBackpropV2) {
   [this]() {
     auto dy = es_graph_->CreateInput(0, "dy", nullptr);
-    dy.SetSymbolShape({"s0", "s1", "s2"});
+    dy.SetSymbolShape({"1024", "1024"});
     auto res_for_gamma = es_graph_->CreateInput(1, "res_for_gamma", nullptr);
-    res_for_gamma.SetSymbolShape({"s0", "s1", "s2"});
-    vector<int64_t> shape_gamma = {2, 2};
+    res_for_gamma.SetSymbolShape({"1024", "1024"});
+    vector<int64_t> shape_gamma = {1024};
     auto tmp = es::LayerNormBetaGammaBackpropV2(dy, res_for_gamma, shape_gamma);
-    tmp.pd_gamma.SetSymbolShape({"s0", "s1"});
-    tmp.pd_beta.SetSymbolShape({"s0", "s1"});
+    tmp.pd_gamma.SetSymbolShape({"1024"});
+    tmp.pd_beta.SetSymbolShape({"1024"});
     es_graph_->SetOutput(tmp.pd_gamma, 0);
     es_graph_->SetOutput(tmp.pd_beta, 1);
   }();
@@ -1813,35 +1813,35 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleLayerNormBetaGammaBackpropV2) {
   auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph, nullptr);
 
-  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:1024, 1:1024])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [1024, 1024], strides = [1024, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [1024, 1024], strides = [1024, 1]}
 tmp2 = ascir.Data(Data_1, [])
-tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2.attr = {axis = [0, 1], repeats = [1024, 1024], strides = [1024, 1]}
 tmp3 = ascir.Load(Load_1, [tmp2])
-tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp3.attr = {axis = [0, 1], repeats = [1024, 1024], strides = [1024, 1]}
 tmp4 = ascir.Mul(Mul_0, [tmp1, tmp3])
 tmp5 = ascir.Sum(Sum_0, [tmp4])
-tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, 1], strides = [s1, 1, 0]}
+tmp5.attr = {axis = [0, 1], repeats = [1, 1024], strides = [0, 1]}
 tmp6 = ascir.Store(Store_0, [tmp5])
-tmp6.attr = {axis = [0, 1, 2], repeats = [s0, s1, 1], strides = [s1, 1, 0]}
+tmp6.attr = {axis = [0, 1], repeats = [1, 1024], strides = [0, 1]}
 tmp7 = ascir.Output(Output_0, [tmp6])
 )");
 
   loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
   auto asc_graph1 = asc_kernel1.Realize<loop::AscOverrides>("graph");
   ASSERT_NE(asc_graph1, nullptr);
-  EXPECT_EQ(ReadableAscGraph(asc_graph1->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+  EXPECT_EQ(ReadableAscGraph(asc_graph1->Graph()), R"(AscGraph(graph, axis=[0:1024, 1:1024])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1], repeats = [1024, 1024], strides = [1024, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1], repeats = [1024, 1024], strides = [1024, 1]}
 tmp2 = ascir.Sum(Sum_0, [tmp1])
-tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, 1], strides = [s1, 1, 0]}
+tmp2.attr = {axis = [0, 1], repeats = [1, 1024], strides = [0, 1]}
 tmp3 = ascir.Store(Store_0, [tmp2])
-tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, 1], strides = [s1, 1, 0]}
+tmp3.attr = {axis = [0, 1], repeats = [1, 1024], strides = [0, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
@@ -3377,6 +3377,72 @@ tmp3 = ascir.Output(Output_0, [tmp2])
   }
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleBitwiseAndFloat) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::BitwiseAnd(data0, data1);
+    rst.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("BitwiseAnd_0");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleBitwiseAndInt64) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0, s1, s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0, s1, s2"});
+    auto rst = es::BitwiseAnd(data0, data1);
+    rst.SetSymbolShape({"s0, s1, s2"});
+    es_graph_->SetOutput(rst, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("BitwiseAnd_0");
+  auto nodeptr1 = cg->FindNode("data0");
+  auto nodeptr2 = cg->FindNode("data1");
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  auto tmp_desc1 = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(DT_INT64);
+  tmp_desc1->SetOriginDataType(DT_INT64);
+  auto tmp_desc2 = nodeptr2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(DT_INT64);
+  tmp_desc2->SetOriginDataType(DT_INT64);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0], repeats = [s0], strides = [1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0], repeats = [s0], strides = [1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0], repeats = [s0], strides = [1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0], repeats = [s0], strides = [1]}
+tmp4 = ascir.BitwiseAnd(BitwiseAnd_0, [tmp1, tmp3])
+tmp5 = ascir.Store(Store_0, [tmp4])
+tmp5.attr = {axis = [0], repeats = [s0], strides = [1]}
+tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
@@ -3682,7 +3748,6 @@ TEST_F_NOTIMPLEMENT_INST1(Tan, Tan)
 TEST_F_NOTIMPLEMENT_INST1(Trunc, Trunc)
 
 TEST_F_NOTIMPLEMENT_INST2(Atan2, Atan2)
-TEST_F_NOTIMPLEMENT_INST2(BitwiseAnd, BitwiseAnd)
 TEST_F_NOTIMPLEMENT_INST2(BitwiseOr, BitwiseOr)
 TEST_F_NOTIMPLEMENT_INST2(BitwiseXor, BitwiseXor)
 TEST_F_NOTIMPLEMENT_INST2(FloorDiv, FloorDiv)

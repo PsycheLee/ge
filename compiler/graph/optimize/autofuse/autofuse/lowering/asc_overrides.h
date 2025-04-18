@@ -522,7 +522,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar BitwiseAnd(const CseVar &x1, const CseVar &x2) override {
-    GE_WARN_ASSERT(false, "BitwiseAnd %s", CseKey<UnimplementOp>(x1, x2).c_str());
+    return AscOp<ascir_op::BitwiseAnd>(x1, x2);
   }
 
   CseVar BitwiseLeftshift(const CseVar &x1, const CseVar &x2) override {

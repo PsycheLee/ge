@@ -700,12 +700,10 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedAllAxis) {
   ASSERT_NE(reduce, nullptr);
 
   for (auto &node : cg->GetAllNodes()) {
-    if (node->GetType() == "ReduceSum") {
-      ASSERT_NE(LoweringManager::Lowering(node), GRAPH_SUCCESS);
-    } else {
-      ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
-    }
+    ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
   }
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
+  ASSERT_EQ(asc_kernel.IsExternKernel(), true);
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringUnsqueeze) {

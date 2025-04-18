@@ -988,7 +988,13 @@ graphStatus CheckReduceAxesAllOne(const std:: vector<Expression> &src_dims, std:
 
 graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   std::vector<int64_t> reduce_axes;
-  GE_WARN_ASSERT(GetReduceDims(node, reduce_axes) == GRAPH_SUCCESS);
+  string input = "axes";
+  if (node->GetAllInDataAnchorsSize() == 2U) {
+    auto op_desc = node->GetOpDesc();
+    GE_ASSERT(op_desc != nullptr);
+    input = op_desc->GetInputNameByIndex(1U);
+  }
+  GE_WARN_ASSERT(GetReduceDims(node, reduce_axes, input) == GRAPH_SUCCESS);
   const auto reduce_anchor = node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(reduce_anchor);
   std::vector<Expression> src_dims;
@@ -1000,13 +1006,6 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, dst_dims), "Skip lowering %s as output %s no sym shape",
                                node->GetName().c_str(), loop::BufferName(out_anchor).c_str());
   bool all_one = true;
-  for (auto dst_dim : dst_dims) {
-    if (dst_dim != Symbol(1)) {
-      all_one = false;
-      break;
-    }
-  }
-  GE_WARN_ASSERT(!all_one, "Reduce is not supported on all axes now");
   const bool keep_dim = src_dims.size() == dst_dims.size();
 
   // reduce的所有轴都为1，可由squeeze进行减轴
@@ -1138,6 +1137,7 @@ graphStatus LowerSplit(const NodePtr &node) {
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
+REGISTER_POINTWISE_LOWER(BitwiseAnd, loop::BitwiseAnd);
 REGISTER_POINTWISE_LOWER(ClipByValue, loop::ClipByValue);
 REGISTER_POINTWISE_LOWER(Div, loop::Div);
 REGISTER_POINTWISE_LOWER(Equal, loop::Eq);
@@ -1451,7 +1451,6 @@ REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
   auto src_res_for_gamma = node->GetInDataAnchor(1)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src_res_for_gamma);
   GE_WARN_ASSERT(loop::GetBufferShape(src_res_for_gamma, res_for_gamma_dims) == GRAPH_SUCCESS);
-
   indices.emplace_back(dy_dims);
   indices.emplace_back(res_for_gamma_dims);
   loop::Index mul_shape;
@@ -1461,19 +1460,18 @@ REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
   // reduce_axis[2]
   std::vector<size_t> reduce_axis;
   std::vector<Expression> output_dims;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetOutDataAnchor(0), output_dims));
-  vector<bool> check_reduce(mul_shape.size(), false);
-  for (size_t i = 0U; i < mul_shape.size(); i++) {
-    for (const auto &dim : output_dims) {
-      if (dim == mul_shape[i] && !check_reduce[i]) {
-        check_reduce[i] = true;
-        break;
-      }
-    }
-  }
-  for (size_t i = 0U; i < check_reduce.size(); i++) {
-    if (!check_reduce[i]) {
+  vector<int64_t> shape_gamma;
+  AttrUtils::GetListInt(node->GetOpDesc(), "shape_gamma", shape_gamma);
+  auto it = find(shape_gamma.begin(), shape_gamma.end(), -1);
+  if (it == shape_gamma.end()) {
+    for (size_t i= 0; i < shape_gamma.size(); i++) {
       reduce_axis.emplace_back(i);
+    }
+  } else {
+    for (size_t i = 0; i < shape_gamma.size(); i++) {
+      if (shape_gamma[i] == -1) {
+        reduce_axis.emplace_back(i);
+      }
     }
   }
 
