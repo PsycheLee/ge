@@ -192,5 +192,10 @@ REG_ASC_IR_START_NODE(TbufData);
 
 REG_ASC_IR_2I1O(MatMul).UseFirstInputDataType();
 
+REG_ASC_IR(Gather).Input("x1", "T1").Input("x2", "T2").Output("y", "T1")
+    .DataType("T1", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .DataType("T2", TensorType{DT_INT32, DT_INT64})
+    .Attr<int64_t>("axis");
+
 }  // namespace ascir
 }

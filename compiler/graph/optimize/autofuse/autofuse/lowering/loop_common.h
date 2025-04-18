@@ -208,6 +208,7 @@ enum class FuseType : int32_t {
   kReduction,
   kConcat,
   kSliceSplit,
+  kGather,
   kExtern
 };
 
