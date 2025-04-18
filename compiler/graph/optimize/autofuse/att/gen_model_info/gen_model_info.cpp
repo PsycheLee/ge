@@ -29,7 +29,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
-#include "gen_model_info/expr_gen/arg_list_reorder_manager.h"
+#include "gen_model_info/expr_gen/arg_list_reorder.h"
 
 namespace att {
 constexpr uint32_t kPathMax = 4096U;
@@ -247,7 +247,8 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     GetThreadLocalContext().SetOption(options);
     GE_ASSERT_SUCCESS(GenerateModelInfo(graph, model_info, tuning_space, tiling_key), "General model info failed.");
     if (options.find(kGenConfigType) != options.end() && (options.at(kGenConfigType) == "AxesReorder")) {
-      ArgListReorderManager(tuning_space).ReorderArgList(model_info.arg_list);
+      ArgListReorder arg_list_reorder(tuning_space);
+      GE_ASSERT_SUCCESS(arg_list_reorder.SortArgList(model_info.arg_list), "Sort arg list failed.");
     }
     if (options.find(kDumpDebugInfo) != options.end()) {
       SketchGenerator sketch_gen(graph, tuning_space);
