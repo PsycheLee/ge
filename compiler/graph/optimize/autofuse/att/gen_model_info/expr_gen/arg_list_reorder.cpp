@@ -127,25 +127,25 @@ void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
 
 // from_axes里的每根轴连边到to_axes里的每根轴
 // 举例，假设from_axes里的轴都是reduce轴，to_axes里的轴都是非reduce轴，那么连边表示reduce轴优先级高于非reduce轴
-Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes,
-                                     const std::vector<std::string> &to_axes) {
-  for (auto &from : from_axes) {
-    if (axis_name_2_id_map_.find(from) == axis_name_2_id_map_.end()) {
-      GELOGE(FAILED, "from axis cannot be found in arg[%s]", from.c_str());
+Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes_group,
+                                     const std::vector<std::string> &to_axes_group) {
+  for (const auto &from_axis : from_axes_group) {
+    if (axis_name_2_id_map_.find(from_axis) == axis_name_2_id_map_.end()) {
+      GELOGE(FAILED, "from axis cannot be found in arg[%s]", from_axis.c_str());
       return FAILED;
     }
-    size_t from_axis_id = axis_name_2_id_map_[from];
-    for (auto &to : to_axes) {
-      if (axis_name_2_id_map_.find(to) == axis_name_2_id_map_.end()) {
-        GELOGE(FAILED, "to axis cannot be found in arg[%s]", to.c_str());
+    size_t from_axis_id = axis_name_2_id_map_[from_axis];
+    for (const auto &to_axis : to_axes_group) {
+      if (axis_name_2_id_map_.find(to_axis) == axis_name_2_id_map_.end()) {
+        GELOGE(FAILED, "to axis cannot be found in arg[%s]", to_axis.c_str());
         return FAILED;
       }
-      size_t to_axis_id = axis_name_2_id_map_[to];
+      size_t to_axis_id = axis_name_2_id_map_[to_axis];
       if (!graph_->AddEdge(from_axis_id + 1, to_axis_id + 1)) {
-        GELOGE(FAILED, "add edge from axis[%s] to axis[%s] failed", from.c_str(), to.c_str());
+        GELOGE(FAILED, "add edge from axis[%s] to axis[%s] failed", from_axis.c_str(), to_axis.c_str());
         return FAILED;
       }
-      GELOGI("add edge from axis[%s] to axis[%s] successfully", from.c_str(), to.c_str());
+      GELOGI("add edge from axis[%s] to axis[%s] successfully", from_axis.c_str(), to_axis.c_str());
     }
   }
   return SUCCESS;

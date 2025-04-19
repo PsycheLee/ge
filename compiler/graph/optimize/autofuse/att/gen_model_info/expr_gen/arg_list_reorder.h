@@ -181,7 +181,7 @@ class ArgListReorder {
   bool CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride,
                       const std::vector<TensorPtr> &output_tensors);
   void FindSpecialArgs(const vector<AttAxisPtr> &arg_list);
-  Status AddEdgeGroups(const std::vector<std::string> &from_axes, const std::vector<std::string> &to_axes);
+  Status AddEdgeGroups(const std::vector<std::string> &from_axes_group, const std::vector<std::string> &to_axes_group);
 };
 }  // namespace att
 #endif
