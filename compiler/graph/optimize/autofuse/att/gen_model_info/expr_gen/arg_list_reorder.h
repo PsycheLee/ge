@@ -177,12 +177,12 @@ class ArgListReorder {
 
  private:
   // 构建ArgList优先级连边图，核心函数
-  Status BuildArgListPriorityGraph(vector<AttAxisPtr> &arg_list);
-  Status InitArgListPriorityGraph(vector<AttAxisPtr> &arg_list);
-  bool CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors);
-  bool CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors);
-  void FindSpecialArgs(vector<AttAxisPtr> &arg_list);
-  Status AddEdgeGroups(std::vector<std::string> from_axes, std::vector<std::string> to_axes);
+  Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
+  Status InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
+  bool CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors);
+  bool CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors);
+  void FindSpecialArgs(const vector<AttAxisPtr> &arg_list);
+  Status AddEdgeGroups(const std::vector<std::string> &from_axes, const std::vector<std::string> &to_axes);
   std::map<std::string, size_t> axis_name_2_id_map_;
   std::map<std::string, bool> reduce_map_;
   std::map<std::string, bool> broadcast_map_;

@@ -24,7 +24,7 @@ const std::vector<std::string> node_white_list = {"Data", "Output", "Constant", 
 // z0t->z0tt, z0t是z0tt的父轴，存在约束z0tt<=z0t，如果子轴优先级高于父轴，
 // 轴排序算法可能会求解失败(子轴过大导致父轴无切分空间，容易超UB)
 // 因此这是一个功能性的问题，即使子轴是reduce/broadcast/innermost轴，其优先级依然不能高于父轴(elementwise)
-Status ArgListReorder::InitArgListPriorityGraph(vector<AttAxisPtr> &arg_list) {
+Status ArgListReorder::InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
   for (size_t i = 0; i < arg_list.size(); i++) {
     auto arg = arg_list[i];
     for (const auto &from_axis : arg->from_axis) {
@@ -46,7 +46,7 @@ Status ArgListReorder::InitArgListPriorityGraph(vector<AttAxisPtr> &arg_list) {
 // 判断是否是reduce轴(不存在keep_dims=false(输出吞轴)，schedule会补轴)，规则如下：
 // 1.node的输入tensor中某根轴的repeat不为1，输出tensor对应轴的repeat为1，那么该轴为reduce轴
 // 2.node的输入tensor中某根轴的stride不为0，输出tensor对应轴的stride为0，那么该轴为reduce轴
-bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
+bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors) {
   for (const auto &tensor : output_tensors) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       auto dim_info = tensor->dim_info[i];
@@ -66,7 +66,7 @@ bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::
 // 判断是否是broadcast轴(不存在隐式broadcast(输入吞轴)，schedule会补轴)，规则如下：
 // 1.node的输出tensor中某根轴的repeat不为1，输入tensor对应轴的repeat为1，那么该轴为broadcast轴
 // 2.node的输出tensor中某根轴的stride不为0，输入tensor对应轴的stride为0，那么该轴为broadcast轴
-bool ArgListReorder::CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
+bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors) {
   for (const auto &tensor : output_tensors) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       auto dim_info = tensor->dim_info[i];
@@ -84,7 +84,7 @@ bool ArgListReorder::CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, st
 }
 
 // 查找特殊轴，目前仅支持reduce/broadcast和最内轴，后续如果有其余特殊轴在这里扩展
-void ArgListReorder::FindSpecialArgs(vector<AttAxisPtr> &arg_list) {
+void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
   for (const auto &node : tuning_space_->node_infos) {
     if (std::find(node_white_list.begin(), node_white_list.end(), node.node_type) != node_white_list.end()) {
       continue;
@@ -115,7 +115,7 @@ void ArgListReorder::FindSpecialArgs(vector<AttAxisPtr> &arg_list) {
 
 // from_axes里的每根轴连边到to_axes里的每根轴
 // 举例，假设from_axes里的轴都是reduce轴，to_axes里的轴都是非reduce轴，那么连边表示reduce轴优先级高于非reduce轴
-Status ArgListReorder::AddEdgeGroups(std::vector<std::string> from_axes, std::vector<std::string> to_axes) {
+Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes, const std::vector<std::string> &to_axes) {
   for (auto &from : from_axes) {
     if (axis_name_2_id_map_.find(from) == axis_name_2_id_map_.end()) {
       GELOGE(FAILED, "from axis cannot be found in arg[%s]", from.c_str());
@@ -159,7 +159,7 @@ Status ArgListReorder::AddEdgeGroups(std::vector<std::string> from_axes, std::ve
 // 这里有一个冲突点，z0z1t是reduce轴，z2t是非reduce轴以及最内轴，但是连边的时候优先连的是reduce轴
 // 即z0z1t->z2t, 在连最内轴的group到非最内轴的group的时候，会尝试将z2t->z0z1t，这里似乎冲突，但是图数据结构中
 // 连边操作会判环，如果z0z1t->z2t, z2t->z0z1t会成环，因此不会连z2t->z0z1t，这样也是遵循reduce轴优先级高于最内轴这条原则
-Status ArgListReorder::BuildArgListPriorityGraph(vector<AttAxisPtr> &arg_list) {
+Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
   // 父轴优先连，体现规则1
   GE_ASSERT_SUCCESS(InitArgListPriorityGraph(arg_list), "init arg list graph failed");
   FindSpecialArgs(arg_list);
