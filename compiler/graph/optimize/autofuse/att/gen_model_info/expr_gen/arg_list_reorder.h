@@ -27,6 +27,7 @@
 #include "axes_priority_reg/axes_priority_reg.h"
 
 namespace att {
+// 表征轴优先级的图结构， a->b表示a的优先级高于b
 class ArgPriorityGraph {
  public:
   // 构造函数初始化
@@ -47,7 +48,7 @@ class ArgPriorityGraph {
       bfsQueue.pop();
 
       for (size_t neighbor : adjList[current]) {
-        if (neighbor == from) return true;  // 发现环[6,7](@ref)
+        if (neighbor == from) return true;  // 发现环
         if (!visited[neighbor]) {
           visited[neighbor] = true;
           bfsQueue.push(neighbor);
@@ -59,8 +60,8 @@ class ArgPriorityGraph {
 
   // 添加有向边
   bool addEdge(size_t from, size_t to) {
-    // 参数检查（原有逻辑）
-    if (from <= 0 || from > vertexCount || to <= 0 || to > vertexCount) {
+    // 参数检查
+    if (from == 0u || from > vertexCount || to == 0u || to > vertexCount) {
       GELOGE(FAILED, "node id invalid");
       return false;
     }
@@ -68,7 +69,7 @@ class ArgPriorityGraph {
     // 检查边是否已存在
     auto &edges = adjList[from];
     if (std::find(edges.begin(), edges.end(), to) != edges.end()) {
-      return true;  // 边已存在，直接返回[1,3](@ref)
+      return true;  // 边已存在，直接返回
     }
 
     // 成环检测
@@ -111,7 +112,7 @@ class ArgPriorityGraph {
       zeroInDegreeQueue.pop();
       result.push_back(current);
 
-      // 处理邻接顶点[1,3](@ref)
+      // 处理邻接顶点
       for (size_t neighbor : adjList[current]) {
         if (--tempInDegree[neighbor] == 0) {
           zeroInDegreeQueue.push(neighbor);
@@ -119,7 +120,7 @@ class ArgPriorityGraph {
       }
     }
 
-    // 环检测[3](@ref)
+    // 环检测
     if (result.size() != vertexCount) {
       GELOGE(FAILED, "has cycle, failed to toposort");
       return {};
@@ -142,11 +143,15 @@ class ArgPriorityGraph {
     return result;
   }
 
-  // DFS递归辅助函数[3,5](@ref)
-  bool hasCycleDFS(size_t node, std::vector<bool> &visited, std::vector<bool> &recursionStack, std::vector<size_t> &result) {
-    if (recursionStack[node]) return true;  // 发现环
-    if (visited[node]) return false;
-
+  // DFS递归辅助函数
+  bool hasCycleDFS(size_t node, std::vector<bool> &visited, std::vector<bool> &recursionStack,
+                   std::vector<size_t> &result) {
+    if (recursionStack[node]) {
+      return true;  // 发现环
+    }
+    if (visited[node]) {
+      return false;
+    }
     visited[node] = true;
     recursionStack[node] = true;
 
@@ -167,14 +172,17 @@ class ArgListReorder {
  public:
   explicit ArgListReorder(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~ArgListReorder() = default;
+  // 排序ArgList入口函数
   Status SortArgList(vector<AttAxisPtr> &arg_list);
 
  private:
-  Status BuildArgListGraph(vector<AttAxisPtr> &arg_list);
-  Status InitArgListGraph(vector<AttAxisPtr> &arg_list);
+  // 构建ArgList优先级连边图，核心函数
+  Status BuildArgListPriorityGraph(vector<AttAxisPtr> &arg_list);
+  Status InitArgListPriorityGraph(vector<AttAxisPtr> &arg_list);
   bool CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors);
   bool CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors);
-  void FindReduceArgs(vector<AttAxisPtr> &arg_list);
+  void FindSpecialArgs(vector<AttAxisPtr> &arg_list);
+  Status AddEdgeGroups(std::vector<std::string> from_axes, std::vector<std::string> to_axes);
   std::map<std::string, size_t> axis_name_2_id_map_;
   std::map<std::string, bool> reduce_map_;
   std::map<std::string, bool> broadcast_map_;

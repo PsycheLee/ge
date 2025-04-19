@@ -16,9 +16,16 @@
 
 #include "arg_list_reorder.h"
 namespace att {
+// node白名单，白名单内的节点不参与arglist重排序
 const std::vector<std::string> node_white_list = {"Data", "Output", "Constant", "Workspace", "TbufData"};
-Status ArgListReorder::InitArgListGraph(vector<AttAxisPtr> &arg_list) {
-  for (size_t i=0; i < arg_list.size(); i++) {
+
+// 初始化arglist的优先级连边图
+// 初始化排序原则：父轴的优先级必须大于子轴，举例说明:
+// z0t->z0tt, z0t是z0tt的父轴，存在约束z0tt<=z0t，如果子轴优先级高于父轴，
+// 轴排序算法可能会求解失败(子轴过大导致父轴无切分空间，容易超UB)
+// 因此这是一个功能性的问题，即使子轴是reduce/broadcast/innermost轴，其优先级依然不能高于父轴(elementwise)
+Status ArgListReorder::InitArgListPriorityGraph(vector<AttAxisPtr> &arg_list) {
+  for (size_t i = 0; i < arg_list.size(); i++) {
     auto arg = arg_list[i];
     for (const auto &from_axis : arg->from_axis) {
       if (axis_name_2_id_map_.find(from_axis->name) == axis_name_2_id_map_.end()) {
@@ -36,6 +43,10 @@ Status ArgListReorder::InitArgListGraph(vector<AttAxisPtr> &arg_list) {
   return SUCCESS;
 }
 
+// 判断是否是reduce轴(不存在keep_dims=false(输出吞轴)，schedule会补轴)
+// 规则如下：
+// 1.node的输入tensor中某根轴的repeat不为1，输出tensor对应轴的repeat为1，那么该轴为reduce轴
+// 2.node的输入tensor中某根轴的stride不为0，输出tensor对应轴的stride为0，那么该轴为reduce轴
 bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
   for (const auto &tensor : output_tensors) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
@@ -43,8 +54,8 @@ bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::
       auto output_repeat = tensor->repeat[i];
       auto output_stride = tensor->stride[i];
       if (dim_info->name == dim->name) {
-        if ((repeat != ge::sym::kSymbolOne && output_repeat == ge::sym::kSymbolOne) || 
-          (stride != ge::sym::kSymbolZero && output_stride == ge::sym::kSymbolZero)) {
+        if ((repeat != ge::sym::kSymbolOne && output_repeat == ge::sym::kSymbolOne) ||
+            (stride != ge::sym::kSymbolZero && output_stride == ge::sym::kSymbolZero)) {
           return true;
         }
       }
@@ -53,24 +64,29 @@ bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::
   return false;
 }
 
+// 判断是否是broadcast轴(不存在隐式broadcast(输入吞轴)，schedule会补轴)
+// 规则如下：
+// 1.node的输出tensor中某根轴的repeat不为1，输入tensor对应轴的repeat为1，那么该轴为broadcast轴
+// 2.node的输出tensor中某根轴的stride不为0，输入tensor对应轴的stride为0，那么该轴为broadcast轴
 bool ArgListReorder::CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
-    for (const auto &tensor : output_tensors) {
-      for (size_t i = 0; i < tensor->dim_info.size(); i++) {
-        auto dim_info = tensor->dim_info[i];
-        auto output_repeat = tensor->repeat[i];
-        auto output_stride = tensor->stride[i];
-        if (dim_info->name == dim->name) {
-          if ((output_repeat != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) || 
+  for (const auto &tensor : output_tensors) {
+    for (size_t i = 0; i < tensor->dim_info.size(); i++) {
+      auto dim_info = tensor->dim_info[i];
+      auto output_repeat = tensor->repeat[i];
+      auto output_stride = tensor->stride[i];
+      if (dim_info->name == dim->name) {
+        if ((output_repeat != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) ||
             (output_stride != ge::sym::kSymbolZero && stride == ge::sym::kSymbolZero)) {
-            return true;
-          }
+          return true;
         }
       }
     }
-    return false;
   }
+  return false;
+}
 
-void ArgListReorder::FindReduceArgs(vector<AttAxisPtr> &arg_list) {
+// 查找特殊轴，目前仅支持reduce/broadcast和最内轴，后续如果有其余特殊轴在这里扩展
+void ArgListReorder::FindSpecialArgs(vector<AttAxisPtr> &arg_list) {
   for (const auto &node : tuning_space_->node_infos) {
     if (std::find(node_white_list.begin(), node_white_list.end(), node.node_type) != node_white_list.end()) {
       continue;
@@ -99,18 +115,60 @@ void ArgListReorder::FindReduceArgs(vector<AttAxisPtr> &arg_list) {
   }
 }
 
-// 构建ArgList的连边图
-Status ArgListReorder::BuildArgListGraph(vector<AttAxisPtr> &arg_list) {
-  GELOGI("enter build arg list graph");
-  GE_ASSERT_SUCCESS(InitArgListGraph(arg_list), "init arg list graph failed");
-  FindReduceArgs(arg_list);
+// from_axes里的每根轴连边到to_axes里的每根轴
+// 举例，假设from_axes里的轴都是reduce轴，to_axes里的轴都是非reduce轴，那么连边表示reduce轴优先级高于非reduce轴
+Status ArgListReorder::AddEdgeGroups(std::vector<std::string> from_axes, std::vector<std::string> to_axes) {
+  for (auto &from : from_axes) {
+    if (axis_name_2_id_map_.find(from) == axis_name_2_id_map_.end()) {
+      GELOGE(FAILED, "from axis cannot be found in arg[%s]", from.c_str());
+      return FAILED;
+    }
+    size_t from_axis_id = axis_name_2_id_map_[from];
+    for (auto &to : to_axes) {
+      if (axis_name_2_id_map_.find(to) == axis_name_2_id_map_.end()) {
+        GELOGE(FAILED, "to axis cannot be found in arg[%s]", to.c_str());
+        return FAILED;
+      }
+      size_t to_axis_id = axis_name_2_id_map_[to];
+      if (!graph_->addEdge(from_axis_id + 1, to_axis_id + 1)) {
+        GELOGE(FAILED, "add edge from axis[%s] to axis[%s] failed", from.c_str(), to.c_str());
+        return FAILED;
+      }
+      GELOGI("add edge from axis[%s] to axis[%s] successfully", from.c_str(), to.c_str());
+    }
+  }
+  return SUCCESS;
+}
 
+// 构建ArgList的优先级的连边图
+// 优先级遵循的原则（依次排序）
+// 1.父轴高于子轴
+// 2.reduce轴高于非reduce轴
+// 3.broadcast轴高于非broadcast轴（和reduce轴优先级孰高孰低可能存在争议，暂定reduce更高）
+// 4.最内轴高于非最内轴
+// 举例说明
+// 假设[z0,z1].merge-> z0z1, z0z1.split->[z0z1T, z0z1t], z2.split->[z2T, z2t]
+// 其中z0z1t是reduce轴，且z2t是最内轴，优先级图如下：
+// z0  z1
+//  \  /
+//  z0z1
+//   |
+//  z0z1t  z2
+//   \     /
+//     z2t
+// 拓扑排序结果为[z0, z1, z0z1, z0z1t, z2, z2t]
+// 满足规则1,2,3,4
+// 这里有一个冲突点，z0z1t是reduce轴，z2t是非reduce轴以及最内轴，但是连边的时候优先连的是reduce轴
+// 即z0z1t->z2t, 在连最内轴的group到非最内轴的group的时候，会尝试将z2t->z0z1t，这里似乎冲突，但是图数据结构中
+// 连边操作会判环，如果z0z1t->z2t, z2t->z0z1t会成环，因此不会连z2t->z0z1t，这样也是遵循reduce轴优先级高于最内轴这条原则
+Status ArgListReorder::BuildArgListPriorityGraph(vector<AttAxisPtr> &arg_list) {
+  // 父轴优先连，体现规则1
+  GE_ASSERT_SUCCESS(InitArgListPriorityGraph(arg_list), "init arg list graph failed");
+  FindSpecialArgs(arg_list);
   std::vector<std::string> reduce_arg_names;
   std::vector<std::string> non_reduce_arg_names;
-
   std::vector<std::string> innermost_dim_arg_names;
   std::vector<std::string> non_innermost_dim_arg_names;
-
   std::vector<std::string> broadcast_arg_names;
   std::vector<std::string> non_broadcast_arg_names;
   for (const auto &arg : arg_list) {
@@ -124,61 +182,39 @@ Status ArgListReorder::BuildArgListGraph(vector<AttAxisPtr> &arg_list) {
     } else {
       non_broadcast_arg_names.push_back(arg->name);
     }
-    if (innermost_dim_map_.find(arg->name)!= innermost_dim_map_.end()) {
+    if (innermost_dim_map_.find(arg->name) != innermost_dim_map_.end()) {
       innermost_dim_arg_names.push_back(arg->name);
     } else {
       non_innermost_dim_arg_names.push_back(arg->name);
     }
   }
-  for (auto &reduce_arg : reduce_arg_names) {
-    auto reduce_arg_id = axis_name_2_id_map_[reduce_arg];
-    for (auto &non_reduce_arg : non_reduce_arg_names) {
-      auto non_reduce_arg_id = axis_name_2_id_map_[non_reduce_arg];
-      if (!graph_->addEdge(reduce_arg_id + 1, non_reduce_arg_id + 1)) {
-        GELOGE(FAILED, "add edge from reduce arg[%s] to non reduce arg[%s] failed", reduce_arg.c_str(), non_reduce_arg.c_str());
-        return FAILED;
-      }
-      GELOGI("add edge from reduce arg[%s] to non reduce arg[%s] successfully", reduce_arg.c_str(), non_reduce_arg.c_str());
-    }
-  }
-  for (auto &broadcast_arg : broadcast_arg_names) {
-    auto broadcast_arg_id = axis_name_2_id_map_[broadcast_arg];
-    for (auto &non_broadcast_arg : non_broadcast_arg_names) {
-      auto non_broadcast_arg_id = axis_name_2_id_map_[non_broadcast_arg];
-      if (!graph_->addEdge(broadcast_arg_id + 1, non_broadcast_arg_id + 1)) {
-        GELOGE(FAILED, "add edge from broadcast arg[%s] to non broadcast arg[%s] failed", broadcast_arg.c_str(), non_broadcast_arg.c_str());
-        return FAILED;
-      }
-      GELOGI("add edge from broadcast arg[%s] to non broadcast arg[%s] successfully", broadcast_arg.c_str(), non_broadcast_arg.c_str());
-    }
-  }
-  for (auto &innermost_dim_arg : innermost_dim_arg_names) {
-    auto innermost_dim_arg_id = axis_name_2_id_map_[innermost_dim_arg];
-    for (auto &non_innermost_dim_arg : non_innermost_dim_arg_names) {
-      auto non_innermost_dim_arg_id = axis_name_2_id_map_[non_innermost_dim_arg];
-      if (!graph_->addEdge(innermost_dim_arg_id + 1, non_innermost_dim_arg_id + 1)) {
-        GELOGE(FAILED, "add edge from innermost dim arg[%s] to non innermost dim arg[%s] failed", innermost_dim_arg.c_str(), non_innermost_dim_arg.c_str());
-        return FAILED;
-      }
-      GELOGI("add edge from innermost dim arg[%s] to non innermost dim arg[%s] successfully", innermost_dim_arg.c_str(), non_innermost_dim_arg.c_str());
-    }
-  }
+  // reduce>broadcast>innermost_dim，体现规则2，3，4
+  GE_ASSERT_SUCCESS(AddEdgeGroups(reduce_arg_names, non_reduce_arg_names), 
+                    "add edge from reduce to non reduce failed");
+  GE_ASSERT_SUCCESS(AddEdgeGroups(broadcast_arg_names, non_broadcast_arg_names),
+                    "add edge from broadcast to non broadcast failed");
+  GE_ASSERT_SUCCESS(AddEdgeGroups(innermost_dim_arg_names, non_innermost_dim_arg_names),
+                    "add edge from innermost dim to non innermost dim failed");
   return SUCCESS;
 }
-//入口函数
+
+// 排序的入口函数
 Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
-  GELOGI("Before reorder ArgList:");
+  // arg_list为空非法
   if (arg_list.empty()) {
     GELOGE(FAILED, "arg list is empty");
     return FAILED;
   }
   graph_ = std::make_shared<ArgPriorityGraph>(arg_list.size());
-  for (size_t i=0; i < arg_list.size(); i++) {
+  GELOGI("Before reorder ArgList:");
+  for (size_t i = 0; i < arg_list.size(); i++) {
     auto &arg = arg_list[i];
     axis_name_2_id_map_[arg->name] = i;
     GELOGI("arg[%s], id is [%d]", arg->name.c_str(), i);
   }
-  GE_ASSERT_SUCCESS(BuildArgListGraph(arg_list), "build arg list graph failed");
+  // 构建最终优先级连边图
+  GE_ASSERT_SUCCESS(BuildArgListPriorityGraph(arg_list), "build arg list graph failed");
+  // 拓扑排序返回排序后的结果
   auto topo_order = graph_->topologicalSort();
   std::vector<AttAxisPtr> new_arg_list;
   for (auto &arg_id : topo_order) {
@@ -192,10 +228,10 @@ Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
   }
   arg_list = new_arg_list;
   GELOGI("After reorder ArgList:, Arglist size is [%zu]", new_arg_list.size());
-  for (size_t i=0; i < arg_list.size(); i++) {
+  for (size_t i = 0; i < arg_list.size(); i++) {
     auto &arg = arg_list[i];
     GELOGI("arg[%s], id is [%d]", arg->name.c_str(), i);
   }
   return SUCCESS;
 }
-} // namespace att
+}  // namespace att
