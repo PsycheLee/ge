@@ -17,7 +17,7 @@
 #ifndef ASCGEN_DEV_BASE_COMMON_SCHEDULE_RESULT_H_
 #define ASCGEN_DEV_BASE_COMMON_SCHEDULE_RESULT_H_
 
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace ascir {
 struct ScheduleGroup {

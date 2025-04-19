@@ -1,7 +1,7 @@
 #ifndef __TEST_E2E_LOAD_ZEROSLIKE_STORE_H__
 #define __TEST_E2E_LOAD_ZEROSLIKE_STORE_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void LoadZerosLikeStore_BeforeAutofuse(ge::AscGraph &graph);
 void LoadZerosLikeStore_AfterInferOutput(ge::AscGraph &graph);

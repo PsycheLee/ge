@@ -11,8 +11,8 @@
 #define __INC_AUTOSCHEDULE_AXIS_GROUP_H__
 
 #include <vector>
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir_def.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
 
 namespace optimize::autoschedule {
 struct AxisGroup {

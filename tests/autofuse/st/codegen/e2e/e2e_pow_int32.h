@@ -16,7 +16,7 @@
 #ifndef __TEST__E2E_POW_INT32_H__
 #define __TEST__E2E_POW_INT32_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void PowInt32_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void PowInt32_AfterInferOutput(ge::AscGraph &graph, ge::DataType data_type);

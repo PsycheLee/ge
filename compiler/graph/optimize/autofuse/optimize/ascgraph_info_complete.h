@@ -10,7 +10,7 @@
 #ifndef HINT_GRAPH_INFO_COMPLETE_H
 #define HINT_GRAPH_INFO_COMPLETE_H
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascgen_log.h"
 
 namespace optimize {

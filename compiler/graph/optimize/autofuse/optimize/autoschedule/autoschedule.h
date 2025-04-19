@@ -12,7 +12,7 @@
 
 #include "ascir.h"
 #include "tiling_group.h"
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "schedule_result.h"
 #include "ascgen_log.h"
 

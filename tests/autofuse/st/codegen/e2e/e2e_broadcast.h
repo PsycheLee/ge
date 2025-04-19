@@ -1,7 +1,7 @@
 #ifndef __E2E_BROADCAST_H__
 #define __E2E_BROADCAST_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void LoadBroadcastStore_BeforeAutofuse(ge::AscGraph &graph, int broad_axis, ge::DataType data_type);
 void LoadBroadcastStore_AfterAutofuse(ge::AscGraph &graph, int broad_axis, ge::DataType data_type);

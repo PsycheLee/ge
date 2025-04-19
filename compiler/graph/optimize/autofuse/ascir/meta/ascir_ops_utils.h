@@ -16,7 +16,7 @@
 
 #ifndef AUTOFUSE_ASCIR_OPS_UTILS_H
 #define AUTOFUSE_ASCIR_OPS_UTILS_H
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 namespace ge {
 namespace ops {
 static ge::Expression Zero = ge::Symbol(0);

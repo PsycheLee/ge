@@ -9,8 +9,8 @@
 
 #include "gtest/gtest.h"
 
-#include "ascend_ir.h"
-#include "ascend_ir_def.h"
+#include "ascendc_ir.h"
+#include "ascendc_ir_def.h"
 #include "ascir_ops.h"
 #define private public
 #include "optimize.h"
@@ -18,7 +18,7 @@
 #undef private
 #include "ascir_utils.h"
 #include "ascir_ops_utils.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "graph/node.h"
 #include "graph/utils/graph_utils.h"

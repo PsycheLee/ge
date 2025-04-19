@@ -10,7 +10,7 @@
 #ifndef __OPTIMIZE_FUSED_GRAPH_FUSED_GRAPH_UNFOLDER_H__
 #define __OPTIMIZE_FUSED_GRAPH_FUSED_GRAPH_UNFOLDER_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascgen_log.h"
 #include "node.h"
 namespace optimize {

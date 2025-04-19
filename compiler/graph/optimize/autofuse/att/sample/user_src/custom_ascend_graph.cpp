@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "custom_ascend_graph.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;
 // 负责数据流图的构建

@@ -1,5 +1,5 @@
 set(METADEF_DIR ${CODE_ROOT_DIR}/base/metadef)
-include(${METADEF_DIR}/graph/ascend_ir/generator/generator.cmake)
+include(${METADEF_DIR}/graph/ascendc_ir/generator/generator.cmake)
 
 add_library(ascir_custom_ops SHARED ascir_builtin_ops.cpp)
 target_link_options(ascir_custom_ops PRIVATE
@@ -12,9 +12,9 @@ target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascend_ir
+        ${METADEF_DIR}/inc/graph/ascendc_ir
         ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph/ascend_ir/generator
+        ${METADEF_DIR}/graph/ascendc_ir/generator
         )
 
 set(custom_ops_header_dir ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops)

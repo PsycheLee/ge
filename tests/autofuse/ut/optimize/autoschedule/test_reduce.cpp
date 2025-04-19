@@ -8,14 +8,14 @@
  * ===================================================================================================================*/
 
 
-#include <ascend_ir.h>
+#include <ascendc_ir.h>
 #include <ascir_ops.h>
 #include <ascir_utils.h>
 #include <iostream>
 
 #include "gtest/gtest.h"
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 

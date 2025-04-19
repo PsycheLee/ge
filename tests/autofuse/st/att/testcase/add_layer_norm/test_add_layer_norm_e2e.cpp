@@ -26,7 +26,7 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/mem_utils.h"
-#include "graph/ascend_ir/ascendir_dump_utils.h"
+#include "graph/ascendc_ir/ascendc_ir_dump_utils.h"
 #include "gen_tiling_impl.h"
 
 using namespace ge::ascir_op;

@@ -19,7 +19,7 @@
 #include <cstdio>
 #include <vector>
 #include <string>
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "common/checker.h"
 #include "depends/common/error_code.h"
 namespace att {

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ascend_ir/ascir_register.h"
+#include "ascendc_ir/ascir_register.h"
 namespace ge {
 namespace ascir {
 REG_ASC_IR(VfCall1).Inputs({"x1", "x2", "x3", "x4"}).Outputs({"y1", "y2"}).UseFirstInputDataType().UseFirstInputView();

@@ -1,7 +1,7 @@
 #ifndef E2E_RMIN_H
 #define E2E_RMIN_H
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void LoadRminStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadRminStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);

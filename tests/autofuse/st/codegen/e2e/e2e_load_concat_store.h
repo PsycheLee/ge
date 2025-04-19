@@ -1,6 +1,6 @@
 #ifndef AUTOFUSE_E2E_LOAD_CONCAT_STORE_H
 #define AUTOFUSE_E2E_LOAD_CONCAT_STORE_H
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void LoadConcatStore_BeforeAutofuse(ge::AscGraph &graph);
 void LoadConcatStore_AfterInferOutput(ge::AscGraph &graph);

@@ -19,7 +19,7 @@
 
 #include "node_utils_ex.h"
 #include "graph_utils_ex.h"
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 using namespace ge::ascir_op;
 using namespace ge::ascir;
 using namespace att;

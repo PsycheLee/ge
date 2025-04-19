@@ -14,7 +14,7 @@
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "autoschedule/axis_group.h"
 
 namespace ge {

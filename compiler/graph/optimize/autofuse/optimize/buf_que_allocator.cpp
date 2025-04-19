@@ -13,7 +13,7 @@
 #include "ascgen_log.h"
 #include "ascir_ops_utils.h"
 #include "schedule_utils.h"
-#include "graph/ascend_ir/utils/asc_tensor_utils.h"
+#include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph_utils.h"
 
 using namespace ge::ascir_op;

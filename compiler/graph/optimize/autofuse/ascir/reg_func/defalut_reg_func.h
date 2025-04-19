@@ -17,7 +17,7 @@
 #ifndef __ASCIR_REG_FUNC_DEFAULT_REG_FUNC_H__
 #define __ASCIR_REG_FUNC_DEFAULT_REG_FUNC_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 namespace ge {
 namespace ascir {

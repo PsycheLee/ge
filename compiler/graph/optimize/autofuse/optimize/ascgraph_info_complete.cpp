@@ -10,7 +10,7 @@
 #include "ascgraph_info_complete.h"
 #include <map>
 #include "ascir_ops.h"
-#include "ascend_ir_def.h"
+#include "ascendc_ir_def.h"
 #include "symbolic.h"
 #include "inc/graph/attribute_group/attr_group_shape_env.h"
 

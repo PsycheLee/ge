@@ -16,7 +16,7 @@
 #ifndef __TEST__E2E_LOAD_COMPARE_TENSOR_EQ_STORE_H__
 #define __TEST__E2E_LOAD_COMPARE_TENSOR_EQ_STORE_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void LoadCompareTensorEqStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadCompareTensorEqStore_AfterInferOutput(ge::AscGraph &graph, ge::DataType data_type);

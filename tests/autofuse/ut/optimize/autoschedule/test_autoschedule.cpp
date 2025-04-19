@@ -7,14 +7,14 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <ascend_ir.h>
+#include <ascendc_ir.h>
 #include <ascir_ops.h>
 #include <ascir_utils.h>
 #include <iostream>
 
 #include "gtest/gtest.h"
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 

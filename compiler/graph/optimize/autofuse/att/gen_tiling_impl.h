@@ -18,7 +18,7 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "../common/schedule_result.h"
 
 namespace att {

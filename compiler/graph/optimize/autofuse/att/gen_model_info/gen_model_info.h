@@ -25,7 +25,7 @@
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "parser/tuning_space.h"
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
 Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,

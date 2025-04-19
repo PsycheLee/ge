@@ -114,16 +114,16 @@ target_include_directories(ascir_custom_ops PRIVATE
         ${METADEF_DIR}/graph
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascend_ir
+        ${METADEF_DIR}/inc/graph/ascendc_ir
         ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph/ascend_ir
-        ${METADEF_DIR}/graph/ascend_ir/generator
+        ${METADEF_DIR}/graph/ascendc_ir
+        ${METADEF_DIR}/graph/ascendc_ir/generator
         ${ASCEND_INSTALL_PATH}/include
         )
 
 set(custom_ops_header_dir ${CMAKE_BINARY_DIR})
 set(ops_header_dir ${TOP_DIR}/build/ascir_builtin_ops)
-include(${METADEF_DIR}/graph/ascend_ir/generator/external_generator.cmake)
+include(${METADEF_DIR}/graph/ascendc_ir/generator/external_generator.cmake)
 ascir_generate(ascir_custom_ops ${ops_header_dir} ${CMAKE_BINARY_DIR}/libascir_custom_ops.so ${custom_ops_header_dir}/ascir_custom_ops.h)
 
 add_custom_target(ascir_custom_ops_header ALL DEPENDS ${custom_ops_header_dir}/ascir_custom_ops.h)
@@ -147,11 +147,11 @@ target_include_directories(code_gen PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascend_ir
+        ${METADEF_DIR}/inc/graph/ascendc_ir
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/graph/
         ${METADEF_DIR}/graph/debug
-        ${METADEF_DIR}/graph/ascend_ir
+        ${METADEF_DIR}/graph/ascendc_ir
         ${ATT_PROJECT_PATH}
         ${ATT_PROJECT_PATH}/gen_model_info/api_perf_register/
         ${ASCEND_INSTALL_PATH}/include

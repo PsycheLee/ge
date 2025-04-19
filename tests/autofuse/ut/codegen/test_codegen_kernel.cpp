@@ -3,11 +3,11 @@
 #include "node_utils_ex.h"
 #include "graph_utils.h"
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "codegen_kernel.h"
-#include "graph/ascend_ir/utils/asc_tensor_utils.h"
+#include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 
 using namespace ge;
 using namespace ge::ops;

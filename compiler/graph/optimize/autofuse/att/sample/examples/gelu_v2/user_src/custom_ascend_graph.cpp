@@ -15,8 +15,8 @@
  */
 #include "custom_ascend_graph.h"
 #include "ascir_custom_ops.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "graph/ascend_ir/utils/ascendir_dump_utils.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "graph/ascendc_ir/utils/ascendc_ir_dump_utils.h"
 #include "base/att_const_values.h"
 #include "ascir_ops.h"
 using namespace ge::ascir_op;

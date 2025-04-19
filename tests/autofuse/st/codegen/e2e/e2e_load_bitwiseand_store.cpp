@@ -1,4 +1,4 @@
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 

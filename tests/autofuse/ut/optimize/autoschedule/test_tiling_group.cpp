@@ -7,15 +7,15 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include <ascend_ir.h>
+#include <ascendc_ir.h>
 #include <ascir_ops.h>
 #include <ascir_utils.h>
 #include <iostream>
 
 #include "gtest/gtest.h"
 
-#include "ascend_ir.h"
-#include "ascend_ir_def.h"
+#include "ascendc_ir.h"
+#include "ascendc_ir_def.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 
@@ -27,7 +27,7 @@
 #include "ascir_ops_utils.h"
 #include "ascir_utils.h"
 #include "autoschedule/tiling_group.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "schedule_utils.h"
 
 using namespace std;

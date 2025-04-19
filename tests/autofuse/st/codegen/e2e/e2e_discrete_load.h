@@ -1,7 +1,7 @@
 #ifndef __TEST_E2E_DISCRETE_LOAD_H__
 #define __TEST_E2E_DISCRETE_LOAD_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void LoadAbsStore_BeforeAutofuse_DiscreteLoad(ge::AscGraph &graph);
 void LoadAbsStore_AfterInferOutput_DiscreteLoad(ge::AscGraph &graph);

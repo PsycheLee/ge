@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 #include "utils/autofuse_attrs.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 
 namespace optimize::autoschedule {
 std::string optimize::autoschedule::AxisGroup::ToString() const {

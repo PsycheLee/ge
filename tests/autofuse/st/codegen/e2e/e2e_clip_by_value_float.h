@@ -16,7 +16,7 @@
 #ifndef __TEST__E2E_CLIP_BY_VALUE_FLOAT_H__
 #define __TEST__E2E_CLIP_BY_VALUE_FLOAT_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void ClipByValueFloat_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void ClipByValueFloat_AfterInferOutput(ge::AscGraph &graph, ge::DataType data_type);

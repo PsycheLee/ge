@@ -71,7 +71,7 @@ target_include_directories(tiling_func PRIVATE
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/external
         ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascend_ir
+        ${METADEF_DIR}/inc/graph/ascendc_ir
         ${METADEF_DIR}/inc/graph/utils
         ${METADEF_DIR}/graph
         ${ASCEND_INSTALL_PATH}/include

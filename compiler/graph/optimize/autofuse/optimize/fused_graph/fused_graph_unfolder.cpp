@@ -11,9 +11,9 @@
 
 #include <cstdint>
 #include <map>
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
-#include "ascend_ir/ascend_ir_core/ascend_ir_def.h"
-#include "ascend_ir/utils/asc_graph_utils.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir_def.h"
+#include "ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/debug/ge_op_types.h"
 #include "external/graph/gnode.h"
 #include "graph/utils/graph_utils.h"

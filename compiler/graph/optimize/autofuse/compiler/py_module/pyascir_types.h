@@ -4,7 +4,7 @@
 #include <Python.h>
 #include <structmember.h>
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "graph/symbolic.h"
 #include "schedule_result.h"
 

@@ -20,7 +20,7 @@
 #include "graph/node.h"
 #include "graph/graph.h"
 #include "graph/utils/type_utils.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "base/base_types.h"
 #include "common/checker.h"
 namespace att {

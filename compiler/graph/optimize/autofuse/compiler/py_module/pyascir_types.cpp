@@ -2,7 +2,7 @@
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "ascgen_log.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "pyascir_types.h"
 
 /** SizeExpr */

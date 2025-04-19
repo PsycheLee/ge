@@ -17,7 +17,7 @@
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 

@@ -20,7 +20,7 @@
 #include <string>
 #include <map>
 #include "error_code.h"
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
 class ApiTilingMgr {

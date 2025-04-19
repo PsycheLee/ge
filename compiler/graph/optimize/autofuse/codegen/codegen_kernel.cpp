@@ -5,7 +5,7 @@
 #include "ascir_ops.h"
 #include "common_utils.h"
 #include "common/ge_common/debug/log.h"
-#include "graph/ascend_ir/utils/asc_tensor_utils.h"
+#include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
 
 using namespace std;

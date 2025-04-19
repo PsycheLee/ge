@@ -11,11 +11,11 @@
 #define AUTOFUSE_POST_PROCESS_UTIL_H
 #include "common/checker.h"
 #include "graph/utils/node_utils.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_utils.h"
 #include "utils/autofuse_attrs.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "ascir_ops.h"
 

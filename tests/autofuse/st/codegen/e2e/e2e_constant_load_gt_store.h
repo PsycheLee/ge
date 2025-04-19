@@ -16,7 +16,7 @@
 #ifndef __TEST__E2E_CONSTANT_LOAD_GT_STORE_H__
 #define __TEST__E2E_CONSTANT_LOAD_GT_STORE_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void ConstantLoadGtStore_BeforeAutofuse(ge::AscGraph &graph);
 void ConstantLoadGtStore_AfterInferOutput(ge::AscGraph &graph);

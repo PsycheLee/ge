@@ -1,7 +1,7 @@
 #include "gtest/gtest.h"
 
-#include "ascend_ir.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "ascendc_ir.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "ascir_ops.h"
 
 #include "pyascir.h"

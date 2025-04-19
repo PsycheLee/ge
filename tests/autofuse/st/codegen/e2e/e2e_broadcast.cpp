@@ -1,6 +1,6 @@
 #include "e2e_broadcast.h"
 #include "ascgraph_info_complete.h"
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
 #include "optimize.h"

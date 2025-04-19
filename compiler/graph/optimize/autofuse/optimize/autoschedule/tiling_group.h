@@ -10,7 +10,7 @@
 #ifndef __OPTIMIZE_AUTOSCHEDULE_TILING_GROUP_H__
 #define __OPTIMIZE_AUTOSCHEDULE_TILING_GROUP_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir.h"
 #include "ascgen_log.h"
 #include "autoschedule/axis_group.h"

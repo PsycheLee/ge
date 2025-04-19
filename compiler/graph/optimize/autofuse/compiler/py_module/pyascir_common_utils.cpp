@@ -17,7 +17,7 @@
 #include <google/protobuf/text_format.h>
 #include "proto/ge_ir.pb.h"
 #include "nlohmann/json.hpp"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "common/ge_common/debug/log.h"
 

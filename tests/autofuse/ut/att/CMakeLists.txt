@@ -52,7 +52,7 @@ target_include_directories(att_ut PRIVATE
         ${TOP_DIR}/base/metadef/inc
         ${TOP_DIR}/base/metadef/inc/graph
         ${TOP_DIR}/base/metadef/inc/external
-        ${TOP_DIR}/base/metadef/inc/graph/ascend_ir
+        ${TOP_DIR}/base/metadef/inc/graph/ascendc_ir
         ${TOP_DIR}/base/metadef/inc/graph/utils
         ${ATT_DIR}/util
         ${ATT_DIR}/dtree

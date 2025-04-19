@@ -17,7 +17,7 @@
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/autofuse_utils.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 
 using namespace std;

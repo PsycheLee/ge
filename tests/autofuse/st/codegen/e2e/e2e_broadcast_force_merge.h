@@ -1,7 +1,7 @@
 #ifndef __E2E_BROADCAST_FORCE_MERGE_H__
 #define __E2E_BROADCAST_FORCE_MERGE_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void BroadcastLoadStore_BeforeAutofuse(ge::AscGraph &graph);
 void BroadcastLoadStore_AfterInferOutput(ge::AscGraph &graph);

@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 namespace ge {
 namespace ascir {

@@ -15,7 +15,7 @@
  */
 #include "e2e_constant_load_gt_store.h"
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
 #include "ascir_ops_utils.h"

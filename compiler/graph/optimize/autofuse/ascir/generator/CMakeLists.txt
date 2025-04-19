@@ -1,4 +1,4 @@
-include(${METADEF_DIR}/graph/ascend_ir/generator/generator.cmake)
+include(${METADEF_DIR}/graph/ascendc_ir/generator/generator.cmake)
 
 add_library(ascir_builtin_ops SHARED
         ascir_builtin_ops.cpp
@@ -38,10 +38,10 @@ target_include_directories(ascir_builtin_ops PRIVATE
         ${METADEF_DIR}
         ${METADEF_DIR}/inc
         ${METADEF_DIR}/inc/graph
-        ${METADEF_DIR}/inc/graph/ascend_ir
+        ${METADEF_DIR}/inc/graph/ascendc_ir
         ${METADEF_DIR}/inc/external
-        ${METADEF_DIR}/graph/ascend_ir/generator
-        #${METADEF_DIR}/graph/ascend_ir/utils
+        ${METADEF_DIR}/graph/ascendc_ir/generator
+        #${METADEF_DIR}/graph/ascendc_ir/utils
         )
 
 set(ops_header_dir ${CMAKE_BINARY_DIR}/ascir_builtin_ops)
@@ -84,7 +84,7 @@ target_include_directories(aihac_codegen PRIVATE
     ${METADEF_DIR}
     ${METADEF_DIR}/inc
     ${METADEF_DIR}/inc/graph
-    ${METADEF_DIR}/inc/graph/ascend_ir
+    ${METADEF_DIR}/inc/graph/ascendc_ir
     ${METADEF_DIR}/inc/external
-    ${METADEF_DIR}/graph/ascend_ir/generator
+    ${METADEF_DIR}/graph/ascendc_ir/generator
 )

@@ -11,7 +11,7 @@
 #ifndef __TEST_AUTOFUSE_ASCGRAPH_H__
 #define __TEST_AUTOFUSE_ASCGRAPH_H__
 
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void AscGraph_BeforeAutofuse(ge::AscGraph &graph);
 

@@ -9,13 +9,13 @@
 
 #include "schedule_utils.h"
 #include <unordered_map>
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
 
 #include <stack>
 
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 
 namespace optimize {
 using NodePtr = std::shared_ptr<ge::Node>;

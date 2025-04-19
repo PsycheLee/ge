@@ -6,8 +6,8 @@
 #include "graph/utils/type_utils.h"
 #include "graph_utils.h"
 #include "mmpa/mmpa_api.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
-#include "ascend_ir/utils/ascend_graph_code_dumper.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "ascendc_ir/utils/ascend_graph_code_dumper.h"
 #include "file_utils.h"
 #include "graph/ge_context.h"
 
@@ -298,7 +298,7 @@ static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph 
   // Node ir attrs
   auto &ir_attr = node->GetOpDesc()->GetAttrsGroup<ge::AscNodeAttr>()->ir_attr;
   if (ir_attr != nullptr) {
-    ascend_ir::proto::AscIrAttrDef asc_ir_attr_def;
+    ascendc_ir::proto::AscIrAttrDef asc_ir_attr_def;
     (void)ir_attr->Serialize(asc_ir_attr_def);
     const auto &attr_map = asc_ir_attr_def.attr();
     ss << "    .ir_attr =  {";

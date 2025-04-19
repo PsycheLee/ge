@@ -24,7 +24,7 @@
 #include "common/util/mem_utils.h"
 #include "att_const_values.h"
 #include "util/thread_local_context.h"
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
 const std::string kInputNamePrefix = "_input_";

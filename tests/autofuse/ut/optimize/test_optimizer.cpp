@@ -9,10 +9,10 @@
 
 #include "gtest/gtest.h"
 
-#include <ascend_ir.h>
+#include <ascendc_ir.h>
 #include <ascir_ops.h>
 #include <ascir_utils.h>
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/debug/ge_attr_define.h"
 #define private public
 #include "optimize.h"

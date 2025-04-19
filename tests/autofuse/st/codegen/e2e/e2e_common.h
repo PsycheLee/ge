@@ -1,5 +1,5 @@
 #include "schedule_result.h"
-#include "ascend_ir.h"
+#include "ascendc_ir.h"
 
 void InitScheduleResultsByImplGraphs(const std::vector<ge::AscGraph> &impl_graphs,
                                      std::vector<ascir::ScheduleResult> &schedule_results) {

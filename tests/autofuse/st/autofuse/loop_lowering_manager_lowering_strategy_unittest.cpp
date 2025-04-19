@@ -11,7 +11,7 @@
 #include <gtest/gtest.h>
 
 #include "graph/debug/ge_op_types.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/debug/ge_attr_define.h"
 #include "all_ops_cpp.h"

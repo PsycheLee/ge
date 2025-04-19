@@ -6,14 +6,14 @@
 #include "proto/ge_ir.pb.h"
 
 #include "graph/operator.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/detail/model_serialize_imp.h"
 #include "graph/utils/graph_utils.h"
 #include "autofuse/utils/autofuse_attrs.h"
 #include "autofuse/can_fuse/backend/backend_utils.h"
 
-#include "ascend_ir.h"
-#include "ascend_ir_def.h"
+#include "ascendc_ir.h"
+#include "ascendc_ir_def.h"
 #include "ascend_reg_ops.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"

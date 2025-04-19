@@ -81,7 +81,7 @@ target_include_directories(att PRIVATE
         ${ATT_DIR}/dtree
         # ${TOP_DIR}/base/metadef/inc/external
         # ${TOP_DIR}/base/metadef/inc/graph
-        # ${TOP_DIR}/base/metadef/inc/graph/ascend_ir
+        # ${TOP_DIR}/base/metadef/inc/graph/ascendc_ir
         # ${TOP_DIR}/base/metadef/inc
         # ${TOP_DIR}/base/metadef/inc/graph/utils
         # ${TOP_DIR}/base/metadef/graph

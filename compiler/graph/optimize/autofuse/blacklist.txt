@@ -1,3 +1,11 @@
 ascir/generator/ascir_builtin_ops.cpp
 tests/depends/slog/src/slog_stub.cc
 att/ascir/generator/ascir_builtin_ops.cpp
+att/sample/user_src/custom_ascend_graph.cpp
+att/sample/examples/gelu/user_src/custom_ascir.cpp
+att/sample/examples/gelu_v2/user_src/custom_ascend_graph.cpp
+att/sample/examples/gelu/user_src/custom_ascend_graph.cpp
+att/sample/gen_code_st/utils/gen_exec_tiling_utils.cpp
+att/sample/user_src/custom_ascir.cpp
+att/sample/examples/gelu_v2/user_src/custom_ascir.cpp
+att/sample/examples/flash_attention/user_src/custom_ascend_graph.cpp

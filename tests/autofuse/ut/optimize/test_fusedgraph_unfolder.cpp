@@ -21,7 +21,7 @@
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "graph_dump_utils.h"
 #include "fused_graph/fused_graph_unfolder.h"
-#include "graph/ascend_ir/utils/asc_graph_utils.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph_utils.h"
 #include "ascir_utils.h"
 #include "graph/debug/ge_attr_define.h"
