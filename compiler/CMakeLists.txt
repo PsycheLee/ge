@@ -19,7 +19,7 @@ set(GRAPHENGINE_PROTO_LIST
     "${METADEF_DIR}/proto/task.proto"
     "${METADEF_DIR}/proto/insert_op.proto"
     "${METADEF_DIR}/proto/ge_ir.proto"
-    "${METADEF_DIR}/proto/ascend_ir.proto"
+    "${METADEF_DIR}/proto/ascendc_ir.proto"
     "${METADEF_DIR}/proto/ge_api.proto"
     "${METADEF_DIR}/proto/fusion_model.proto"
     "${METADEF_DIR}/proto/optimizer_priority.proto"

@@ -9,7 +9,7 @@
 
 #include <gtest/gtest.h>
 #include "external/ge/ge_api.h"
-#include "ascend_ir/utils/asc_graph_utils.h"
+#include "ascendc_ir/utils/asc_graph_utils.h"
 #include "ascir_ops.h"
 #include "graph_utils_ex.h"
 #include "ge_graph_dsl/assert/graph_assert.h"
@@ -580,8 +580,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_red_vertical_fusion_1) {
     std::map<std::string, size_t> node_types_to_count0;
     node_types_to_count0.emplace("Data", 1);
     node_types_to_count0.emplace("Const", 2);
-    node_types_to_count0.emplace("ReduceMax", 1);
-    node_types_to_count0.emplace("ReduceSum", 1);
+    node_types_to_count0.emplace("AscBackend", 2);
     node_types_to_count0.emplace("NetOutput", 1);
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0), "success");
   };
