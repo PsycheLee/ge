@@ -38,6 +38,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/generator/decision_tree/cache_gen/*.cpp
     ${ATT_DIR}/generator/generator_utils/*.cpp
     ${ATT_DIR}/generator/tiling_data_gen/*.cpp
+    ${ATT_DIR}/generator/tiling_option_generator/*.cpp
     ${ATT_DIR}/generator/decision_tree/*.cpp
     ${ATT_DIR}/../common/*.cpp
     ${ATT_DIR}/../common/autofuse_config/*.cc
@@ -92,6 +93,7 @@ target_include_directories(att PRIVATE
 add_definitions(-DFORMULAS_PERF)
 
 target_compile_options(att PRIVATE
+        -g --coverage -fprofile-arcs -ftest-coverage
         -fPIC
         -fno-common
         -Wextra
@@ -153,6 +155,7 @@ target_include_directories(codegen PUBLIC
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(codegen PUBLIC
+        -lgcov
         graph
         ascir
         ascgen_common
@@ -185,6 +188,7 @@ add_library(ascgen_common SHARED
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(ascgen_common PUBLIC
+        -lgcov
         mmpa
         c_sec
         slog
@@ -219,6 +223,7 @@ target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloa
 
 if (ENABLE_OPEN_SRC)
     target_link_libraries(optimize PUBLIC
+            -lgcov
             ascir
             ascgen_common
             graph
@@ -234,4 +239,10 @@ else ()
             graph_base
             c_sec
     )
+endif ()
+if (ENABLE_OPEN_SRC)
+    target_compile_options(att PRIVATE -g --coverage -fprofile-arcs -ftest-coverage)
+    target_compile_options(optimize PRIVATE -g --coverage -fprofile-arcs -ftest-coverage)
+    target_compile_options(ascgen_common PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
+    target_compile_options(codegen PUBLIC -g --coverage -fprofile-arcs -ftest-coverage)
 endif ()

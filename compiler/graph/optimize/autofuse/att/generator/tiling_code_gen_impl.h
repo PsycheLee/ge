@@ -60,7 +60,7 @@ class TilingCodeGenImpl {
   Status GenGetTilingForAllInitLines();
   Status GenGetResultSummary(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
-  // 生成sche group的tiling函数
+  // 生成sche group的tiling函数，不支持工具场景
   Status GenGetTilingForAll();
   void GenGetScoreFuncs(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   void GenGetScoreFuncsCalling(
@@ -73,10 +73,11 @@ class TilingCodeGenImpl {
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
-  Status GenGetTilingWithCaseId();
-  // 生成GetTiling的PGO接口函数
+  // 生成TilingCaseNum获取接口函数
   Status GenGetTilingOptionRange();
+  // 生成GetTiling的PGO接口函数
   Status GenGetTilingWithOption();
+  Status GenGetTilingWithCaseId();
 
   // 构造公用的check函数
   Status GenPublicCheck();
@@ -192,6 +193,7 @@ class TilingCodeGenImpl {
   Status GenCommonFrameWork();
   // 生成公共框架结构体定义，不同类型求解均需要使用
   Status GenCommonStruct();
+  Status GenUsedTilingOption();
   // 由tilingcontext获取硬件参数
   Status GenGetPlatformInfo();
 
