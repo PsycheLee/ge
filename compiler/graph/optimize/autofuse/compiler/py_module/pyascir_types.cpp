@@ -7,18 +7,18 @@
 
 /** SizeExpr */
 namespace pyascir {
-// 生成 InferDtypeFuncs 映射
+// 生成推导dtype的映射
 using InferDtypeFunc = Status (*)(const std::vector<ge::DataType> &input_dtypes,
                                   std::vector<ge::DataType> &expect_output_dtypes);
-std::map<std::string, pyascir::InferDtypeFunc> InferDtypeFuncs = {
+std::map<std::string, pyascir::InferDtypeFunc> kInferDtypeFuncs = {
 #define OP(NAME) {#NAME, ge::ascir_op::NAME::InferDataType},
     REGISTERED_OPS
 #undef OP
 };
 namespace {
 InferDtypeFunc GetInferDtypeFunc(const std::string &node_type) {
-  auto iter = InferDtypeFuncs.find(node_type);
-  PY_ASSERT(iter != InferDtypeFuncs.end(), "%s has no infer dtype func", node_type.c_str());
+  auto iter = kInferDtypeFuncs.find(node_type);
+  PY_ASSERT(iter != kInferDtypeFuncs.end(), "%s has no infer dtype func", node_type.c_str());
   PY_ASSERT_NOTNULL(iter->second, "%s has invalid dtype func", node_type.c_str());
   return iter->second;
 }
@@ -44,13 +44,28 @@ bool ProcessDynamicInput(const ge::AscNodePtr &node, size_t index, size_t count,
   return true;
 }
 
+bool CollectInputDtypesForOutput(const ge::AscNodePtr &node, std::vector<ge::DataType> &input_dtypes) {
+  std::set<ge::DataType> unique_dtypes;
+  for (const auto input : node->inputs()) {
+    unique_dtypes.insert(input->attr.dtype);
+  }
+  PY_ASSERT(unique_dtypes.size() == 1U, "%s %s should have uniform dtypes", node->GetNamePtr(), node->GetTypePtr());
+  input_dtypes.push_back(*unique_dtypes.begin());
+  return true;
+}
+
 bool CollectInputDtypes(const ge::AscNodePtr &node, std::vector<ge::DataType> &input_dtypes) {
+  if (node->GetType() == ge::ascir_op::Output::Type) {
+    // Output因为前面做了一个可变ir的操作，即ir是必选输入，但是实际行为支持是动态输入或者必选两种，因此特殊处理一下
+    return CollectInputDtypesForOutput(node, input_dtypes);
+  }
   const auto op_desc = node->GetOpDesc();
   PY_ASSERT_NOTNULL(op_desc, "Inner error!");
 
   const auto &ir_inputs = op_desc->GetIrInputs();
   std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
-  PY_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrInputRawDescRange(op_desc, ir_input_2_range));
+  PY_ASSERT_GRAPH_SUCCESS(ge::OpDescUtils::GetIrInputRawDescRange(op_desc, ir_input_2_range),
+                          "op %s %s has invalid ir desc", op_desc->GetNamePtr(), op_desc->GetTypePtr());
 
   size_t index = 0;
   for (size_t ir_input_index = 0; ir_input_index < ir_inputs.size(); ++ir_input_index) {
@@ -193,7 +208,6 @@ const ge::Expression SizeExpr::AsSizeExpr(PyObject *obj) {
   if (PyLong_Check(obj)) {
     return ge::Symbol(PyLong_AsLong(obj));
   } else if (PyObject_IsInstance(obj, reinterpret_cast<PyObject *>(&SizeExpr::type)) == kPythonSuccess) {
-    ge::Expression size_expr;
     auto size = (SizeExpr::Object *)obj;
     return ge::Expression(*size->expression);
   }
@@ -396,6 +410,9 @@ int HintGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   self->name = PyUnicode_FromString(graph_name);
   self->graph = new (std::nothrow) ge::AscGraph(graph_name);
+  if (self->graph == nullptr) {
+    return -1;
+  }
   return 0;
 }
 
@@ -562,6 +579,7 @@ PyObject *HintGraph::InferDtype(PyObject *self_pyobject) {
   auto ascgraph = self->graph;
   PY_ASSERT_NOTNULL(ascgraph, "graph is not ready");
   for (const auto &node : ascgraph->GetAllNodes()) {
+    PY_ASSERT_NOTNULL(node, "node is invalid");
     // ProcessSingleNode内部已经写了py error信息，外部再次调用PY_ASSERT会覆盖
     GE_ASSERT(ProcessSingleNode(node));
   }
@@ -713,6 +731,47 @@ PyTypeObject HintComputeGraph::type = {
 };
 }  // namespace pyascir
 
+
+/** FusedGraph */
+namespace pyascir {
+void FusedGraph::Dealloc(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<FusedGraph::Object *>(self_pyobject);
+  Py_XDECREF(self);
+  Py_TYPE(self_pyobject)->tp_free(self_pyobject);
+}
+
+PyObject *FusedGraph::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+  (void)args;
+  (void)kwargs;
+  auto self = reinterpret_cast<FusedGraph::Object *>(type->tp_alloc(type, 0));
+  PY_ASSERT_NOTNULL(self);
+  self->graph = nullptr;
+  return reinterpret_cast<PyObject *>(self);
+}
+
+int FusedGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
+  (void)kwargs;
+  const char *graph_name = "fused_graph";
+  if ((args != nullptr) && (!PyArg_ParseTuple(args, "|s", &graph_name))) {
+    return -1;
+  }
+  auto self = reinterpret_cast<FusedGraph::Object *>(self_pyobject);
+  self->graph = ge::ComGraphMakeShared<ge::ComputeGraph>(graph_name);
+  if (self->graph == nullptr) {
+    return -1;
+  }
+  return 0;
+}
+
+PyMemberDef FusedGraph::members[] = {{nullptr}};
+PyMethodDef FusedGraph::methods[] = {
+    {nullptr}};
+
+PyTypeObject FusedGraph::type = {
+    PyVarObject_HEAD_INIT(NULL, 0)
+};
+}  // namespace pyascir
+
 /** ShapeInfo */
 namespace pyascir {
 void ShapeInfo::Dealloc(PyObject *self_pyobject) {
@@ -833,9 +892,48 @@ PyObject *ScheduleResult::_get_schedule_groups(PyObject *self_pyobject) {
   return list_schedule_group;
 }
 }  // namespace pyascir
+namespace {
+void pyascir_graph_types_type_init() {
+  using namespace pyascir;
+  // FusedGraph::type
+  FusedGraph::type.tp_name = "FusedGraph";
+  FusedGraph::type.tp_basicsize = sizeof(FusedGraph::Object);
+  FusedGraph::type.tp_itemsize = 0;
+  FusedGraph::type.tp_dealloc = FusedGraph::Dealloc;
+  FusedGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  FusedGraph::type.tp_doc = "FusedGraph object";
+  FusedGraph::type.tp_methods = FusedGraph::methods;
+  FusedGraph::type.tp_members = FusedGraph::members;
+  FusedGraph::type.tp_init = FusedGraph::Init;
+  FusedGraph::type.tp_new = FusedGraph::New;
+  // HintGraph::type
+  HintGraph::type.tp_name = "HintGraph";
+  HintGraph::type.tp_basicsize = sizeof(HintGraph::Object);
+  HintGraph::type.tp_itemsize = 0;
+  HintGraph::type.tp_dealloc = HintGraph::Dealloc;
+  HintGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  HintGraph::type.tp_doc = "HintGraph object";
+  HintGraph::type.tp_methods = HintGraph::methods;
+  HintGraph::type.tp_members = HintGraph::members;
+  HintGraph::type.tp_init = HintGraph::Init;
+  HintGraph::type.tp_new = HintGraph::New;
+  // HintComputeGraph::type
+  HintComputeGraph::type.tp_name = "HintComputeGraph";
+  HintComputeGraph::type.tp_basicsize = sizeof(HintComputeGraph::Object);
+  HintComputeGraph::type.tp_itemsize = 0;
+  HintComputeGraph::type.tp_dealloc = HintComputeGraph::Dealloc;
+  HintComputeGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
+  HintComputeGraph::type.tp_doc = "HintComputeGraph object";
+  HintComputeGraph::type.tp_methods = HintComputeGraph::methods;
+  HintComputeGraph::type.tp_members = HintComputeGraph::members;
+  HintComputeGraph::type.tp_init = HintComputeGraph::Init;
+  HintComputeGraph::type.tp_new = HintComputeGraph::New;
+}
+}  // namespace
 
 void pyascir_types_type_init() {
   using namespace pyascir;
+  pyascir_graph_types_type_init();
   // SizeExpr::NumberMethods
   SizeExpr::NumberMethods.nb_add = SizeExpr::Add;
   SizeExpr::NumberMethods.nb_multiply = SizeExpr::Mul;
@@ -876,28 +974,6 @@ void pyascir_types_type_init() {
   Operator::type.tp_members = Operator::members;
   Operator::type.tp_init = Operator::Init;
   Operator::type.tp_new = Operator::New;
-  // HintGraph::type
-  HintGraph::type.tp_name = "HintGraph";
-  HintGraph::type.tp_basicsize = sizeof(HintGraph::Object);
-  HintGraph::type.tp_itemsize = 0;
-  HintGraph::type.tp_dealloc = HintGraph::Dealloc;
-  HintGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  HintGraph::type.tp_doc = "HintGraph object";
-  HintGraph::type.tp_methods = HintGraph::methods;
-  HintGraph::type.tp_members = HintGraph::members;
-  HintGraph::type.tp_init = HintGraph::Init;
-  HintGraph::type.tp_new = HintGraph::New;
-  // HintComputeGraph::type
-  HintComputeGraph::type.tp_name = "HintComputeGraph";
-  HintComputeGraph::type.tp_basicsize = sizeof(HintComputeGraph::Object);
-  HintComputeGraph::type.tp_itemsize = 0;
-  HintComputeGraph::type.tp_dealloc = HintComputeGraph::Dealloc;
-  HintComputeGraph::type.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_BASETYPE;
-  HintComputeGraph::type.tp_doc = "HintComputeGraph object";
-  HintComputeGraph::type.tp_methods = HintComputeGraph::methods;
-  HintComputeGraph::type.tp_members = HintComputeGraph::members;
-  HintComputeGraph::type.tp_init = HintComputeGraph::Init;
-  HintComputeGraph::type.tp_new = HintComputeGraph::New;
   // ShapeInfo::type
   ShapeInfo::type.tp_name = "ShapeInfo";
   ShapeInfo::type.tp_basicsize = sizeof(ShapeInfo::Object);

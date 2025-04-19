@@ -123,6 +123,22 @@ class HintComputeGraph {
   static PyObject* GetName(PyObject *self_pyobject);
 };
 
+class FusedGraph {
+ public:
+  struct Object {
+    PyObject_HEAD
+    ge::ComputeGraphPtr graph;
+  };
+
+  static PyTypeObject type;
+  static PyMemberDef members[];
+  static PyMethodDef methods[];
+
+  static void Dealloc(PyObject* self_pyobject);
+  static PyObject* New(PyTypeObject* type, PyObject* args, PyObject* kwargs);
+  static int Init(PyObject* self_pyobject, PyObject* args, PyObject* kwargs);
+};
+
 class ShapeInfo {
  public:
   struct Object {

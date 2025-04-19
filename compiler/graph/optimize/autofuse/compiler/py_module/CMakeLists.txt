@@ -9,6 +9,7 @@ target_include_directories(pyautofuse PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/../../
         ${CMAKE_CURRENT_SOURCE_DIR}/../../optimize
         ${CMAKE_CURRENT_SOURCE_DIR}/../../codegen
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../autofuse
 )
 
 target_compile_definitions(pyautofuse PRIVATE
@@ -18,6 +19,7 @@ target_compile_definitions(pyautofuse PRIVATE
 if (ENABLE_OPEN_SRC)
     target_link_libraries(pyautofuse PUBLIC
         aihac_codegen
+        aihac_autofusion
         aihac_ir
         ascend_protobuf
         json
@@ -28,6 +30,7 @@ if (ENABLE_OPEN_SRC)
 else ()
     target_link_libraries(pyautofuse PRIVATE
         aihac_codegen
+        aihac_autofusion
         aihac_ir
         ascend_protobuf
         json

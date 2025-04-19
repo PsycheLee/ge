@@ -1394,3 +1394,168 @@ class TestHintGraph():
 
         asc_graph.set_name("test_graph")
         assert asc_graph.get_name() == "".join(["test_graph"])
+
+
+class TestFusedGraph():
+    @staticmethod
+    def construct_add_ascgraph(name: str) -> ascir.HintGraph:
+        NpuKernel0Graph = ascir.HintGraph(name)
+        s0 = NpuKernel0Graph.create_size("s0")
+        s1 = NpuKernel0Graph.create_size("s1")
+        z0 = NpuKernel0Graph.create_axis("z0", s0)
+        z1 = NpuKernel0Graph.create_axis("z1", s1)
+        sub_data0 = ascir.ops.Data('sub_data0', NpuKernel0Graph)
+        sub_data0.y.dtype = ascir.dtypes.float16
+        sub_data0.attr.ir_attr.index = 0
+        load0 = ascir.ops.Load('load')
+        load0.attr.ir_attr.offset = 0
+        load0.attr.sched.axis = [z0, z1]
+        load0.x = sub_data0.y
+        load0.y.axis = [z0, z1]
+        load0.y.strides = [s1, ascir.SizeExpr(1)]
+        load0.y.size = [s0, s1]
+        sub_data1 = ascir.ops.Data('sub_data1', NpuKernel0Graph)
+        sub_data1.y.dtype = ascir.dtypes.float16
+        sub_data1.attr.ir_attr.index = 1
+        load1 = ascir.ops.Load('load')
+        load1.attr.ir_attr.offset = ascir.SizeExpr(0)
+        load1.attr.sched.axis = [z0, z1]
+        load1.x = sub_data1.y
+        load1.y.axis = [z0, z1]
+        load1.y.strides = [s1, ascir.SizeExpr(1)]
+        load1.y.size = [s0, s1]
+
+        add0 = ascir.ops.Add('add')
+        add0.attr.sched.axis = [z0, z1]
+        add0.x1 = load0.y
+        add0.x2 = load1.y
+        add0.y.axis = [z0, z1]
+        add0.y.strides = [s1 + s1, ascir.SizeExpr(1)]
+        add0.y.size = [s0, s1 * 2]
+
+        store0 = ascir.ops.Store('store')
+        store0.attr.ir_attr.offset = ascir.SizeExpr(0)
+        store0.attr.sched.axis = [z0, z1]
+        store0.x = add0.y
+        store0.y.axis = [z0, z1]
+        store0.y.strides = [s1 ** 2, ascir.SizeExpr(1)]
+        store0.y.size = [s0, s1 * 2]
+
+        store1 = ascir.ops.Store('store')
+        store1.attr.ir_attr.offset = ascir.SizeExpr(10)
+        store1.attr.sched.axis = [z0, z1]
+        store1.x = add0.y
+        store1.y.axis = [z0, z1]
+        store1.y.strides = [s1 * 2, ascir.SizeExpr(1)]
+        store1.y.size = [s0, s1 * 2]
+        buf0 = ascir.ops.Output('buf0')
+        buf0.attr.ir_attr.index = 0
+        # store0, strore1 写到同一个output上，偏移不同
+        buf0.x = [store0.y, store1]
+        buf0.y.dtype = ascir.dtypes.float16
+        buf1 = ascir.ops.Output('buf1')
+        buf1.attr.ir_attr.index = 1
+        buf1.x = store1.y
+        NpuKernel0Graph.infer_dtypes()
+        ascir.utils.dump(NpuKernel0Graph)
+        return NpuKernel0Graph
+    @staticmethod
+    def construct_add_ascgraph_without_data(name: str) -> ascir.HintGraph:
+        NpuKernel0Graph = ascir.HintGraph(name)
+        s0 = NpuKernel0Graph.create_size("s0")
+        s1 = NpuKernel0Graph.create_size("s1")
+        z0 = NpuKernel0Graph.create_axis("z0", s0)
+        z1 = NpuKernel0Graph.create_axis("z1", s1)
+        sub_data0 = ascir.ops.Scalar('sub_data0', NpuKernel0Graph)
+        sub_data0.y.dtype = ascir.dtypes.float16
+        load0 = ascir.ops.Load('load')
+        load0.attr.ir_attr.offset = 0
+        load0.attr.sched.axis = [z0, z1]
+        load0.x = sub_data0.y
+        load0.y.axis = [z0, z1]
+        load0.y.strides = [s1, ascir.SizeExpr(1)]
+        load0.y.size = [s0, s1]
+        sub_data1 = ascir.ops.Scalar('sub_data1', NpuKernel0Graph)
+        sub_data1.y.dtype = ascir.dtypes.float16
+        load1 = ascir.ops.Load('load')
+        load1.attr.ir_attr.offset = ascir.SizeExpr(0)
+        load1.attr.sched.axis = [z0, z1]
+        load1.x = sub_data1.y
+        load1.y.axis = [z0, z1]
+        load1.y.strides = [s1, ascir.SizeExpr(1)]
+        load1.y.size = [s0, s1]
+
+        add0 = ascir.ops.Add('add')
+        add0.attr.sched.axis = [z0, z1]
+        add0.x1 = load0.y
+        add0.x2 = load1.y
+        add0.y.axis = [z0, z1]
+        add0.y.strides = [s1 + s1, ascir.SizeExpr(1)]
+        add0.y.size = [s0, s1 * 2]
+
+        store0 = ascir.ops.Store('store')
+        store0.attr.ir_attr.offset = ascir.SizeExpr(0)
+        store0.attr.sched.axis = [z0, z1]
+        store0.x = add0.y
+        store0.y.axis = [z0, z1]
+        store0.y.strides = [s1 ** 2, ascir.SizeExpr(1)]
+        store0.y.size = [s0, s1 * 2]
+
+        store1 = ascir.ops.Store('store')
+        store1.attr.ir_attr.offset = ascir.SizeExpr(10)
+        store1.attr.sched.axis = [z0, z1]
+        store1.x = add0.y
+        store1.y.axis = [z0, z1]
+        store1.y.strides = [s1 * 2, ascir.SizeExpr(1)]
+        store1.y.size = [s0, s1 * 2]
+        buf0 = ascir.ops.Output('buf0')
+        buf0.attr.ir_attr.index = 0
+        # store0, strore1 写到同一个output上，偏移不同
+        buf0.x = [store0.y, store1]
+        buf0.y.dtype = ascir.dtypes.float16
+        buf1 = ascir.ops.Output('buf1')
+        buf1.attr.ir_attr.index = 1
+        buf1.x = store1.y
+        NpuKernel0Graph.infer_dtypes()
+        ascir.utils.dump(NpuKernel0Graph)
+        return NpuKernel0Graph
+
+    def test_fused_graph_construct_and_dump_with_ascbackend_node(self):
+        FusedGraph = ascir.FusedGraph('fused_graph')
+        data0 = ascir.ops.Data('data0', FusedGraph)
+        data0.attr.ir_attr.index = 0
+        data1 = ascir.ops.Data('data1', FusedGraph)
+        data1.attr.ir_attr.index = 0
+        ascgraph_node0 = ascir.ops.AscBackend("ascgraph_node0", self.construct_add_ascgraph_without_data("ascgraph0"), FusedGraph)
+        ascgraph_node1 = ascir.ops.AscBackend("ascgraph_node1", self.construct_add_ascgraph("ascgraph1"), FusedGraph)
+        ascgraph_node1.x = [data0.y, data1.y]
+        ascgraph_node2 = ascir.ops.AscBackend("ascgraph_node2", self.construct_add_ascgraph("ascgraph2"), FusedGraph)
+        ascgraph_node2.x = [ascgraph_node0.y[0], ascgraph_node1.y[1]]
+        output = ascir.ops.Output('output', FusedGraph)
+        output.x = ascgraph_node2.y[1]
+        ascir.utils.dump(FusedGraph)
+
+    def test_fused_graph_construct_and_dump_with_ascgraph_node(self):
+        FusedGraph = ascir.FusedGraph('fused_graph')
+        data0 = ascir.ops.Data('data0', FusedGraph)
+        data0.attr.ir_attr.index = 0
+        data1 = ascir.ops.Data('data1', FusedGraph)
+        data1.attr.ir_attr.index = 0
+        ascgraph_node0 = ascir.ops.AscGraph("ascgraph_node0", self.construct_add_ascgraph("ascgraph0"), FusedGraph)
+        ascgraph_node0.x = [data0.y, data1.y]
+        ascgraph_node1 = ascir.ops.AscGraph("ascgraph_node1", self.construct_add_ascgraph("ascgraph1"), FusedGraph)
+        ascgraph_node1.x = [data0.y, data1.y]
+        ascgraph_node2 = ascir.ops.AscGraph("ascgraph_node2", self.construct_add_ascgraph("ascgraph2"), FusedGraph)
+        ascgraph_node2.x = [ascgraph_node0.y[0], ascgraph_node1.y[0]]
+        output = ascir.ops.Output('output', FusedGraph)
+        output.x = ascgraph_node2.y[0]
+        try:
+            ascgraph_node2.x = [ascgraph_node0.y[0].dtype, ascgraph_node1.y[0]]
+        except TypeError as e:
+            assert e.args[0] == "Input Type is invalid."
+
+        ascir.utils.dump(FusedGraph)
+        try:
+            ascir.utils.dump(data0)
+        except TypeError as e:
+            assert e.args[0] == "Argument must be a HintGraph or FusedGraph object, got Data"
