@@ -12,9 +12,13 @@
 
 namespace ge {
 Status AscBackendPostProcessor::Do(const ComputeGraphPtr &graph) const {
+  const auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(adapter_.DoBeforePass(graph));
   GE_ASSERT_SUCCESS(pass_.Run(graph));
   GE_ASSERT_SUCCESS(adapter_.DoAfterPass(graph));
+  const auto end = std::chrono::high_resolution_clock::now();
+  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [PostProcess] in [CanFuse] is [%lu] micro seconds.",
+          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
   return SUCCESS;
 }
 }  // namespace ge

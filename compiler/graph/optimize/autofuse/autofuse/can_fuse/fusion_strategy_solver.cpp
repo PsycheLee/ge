@@ -302,9 +302,14 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
   const auto statistics_before_fusion = GetFusionStatisticsByGraph(graph);
 
   // 原图融合
+  auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(FuseGraph(graph, config.max_fuse_rounds, ""));
+  auto end = std::chrono::high_resolution_clock::now();
+  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [OriginGraphFuse] in [CanFuse] is [%lu] micro seconds.",
+          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
 
   // 融合后的fusedAscBc graph再次尝试loop融合
+  start = std::chrono::high_resolution_clock::now();
   for (const auto &fused_ascbc_node : graph->GetAllNodesPtr()) {
     GE_ASSERT_NOTNULL(fused_ascbc_node);
     const auto op_desc = fused_ascbc_node->GetOpDescBarePtr();
@@ -320,6 +325,9 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
     GE_ASSERT_SUCCESS(FuseGraph(attr->GetFuseComputeGraph(), 1U, "_" + fused_ascbc_node->GetName()));
   }
+  end = std::chrono::high_resolution_clock::now();
+  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [FusedAscBackendGraphLoopMerge] in [CanFuse] is [%lu] micro seconds.",
+          std::chrono::duration_cast<std::chrono::microseconds>(end - start).count());
 
   const auto statistics_after_fusion = GetFusionStatisticsByGraph(graph);
   PrintFusionStatistics(statistics_before_fusion, statistics_after_fusion);
