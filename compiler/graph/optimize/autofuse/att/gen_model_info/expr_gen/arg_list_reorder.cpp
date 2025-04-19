@@ -33,7 +33,7 @@ Status ArgListReorder::InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_li
         return FAILED;
       }
       size_t from_axis_id = axis_name_2_id_map_[from_axis->name];
-      if (!graph_->addEdge(from_axis_id + 1, i + 1)) {
+      if (!graph_->AddEdge(from_axis_id + 1, i + 1)) {
         GELOGE(FAILED, "add edge from axis[%s] to arg[%s] failed", from_axis->name.c_str(), arg->name.c_str());
         return FAILED;
       }
@@ -46,7 +46,8 @@ Status ArgListReorder::InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_li
 // 判断是否是reduce轴(不存在keep_dims=false(输出吞轴)，schedule会补轴)，规则如下：
 // 1.node的输入tensor中某根轴的repeat不为1，输出tensor对应轴的repeat为1，那么该轴为reduce轴
 // 2.node的输入tensor中某根轴的stride不为0，输出tensor对应轴的stride为0，那么该轴为reduce轴
-bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors) {
+bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                                 const std::vector<TensorPtr> &output_tensors) {
   for (const auto &tensor : output_tensors) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       auto dim_info = tensor->dim_info[i];
@@ -55,7 +56,7 @@ bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const E
       if (dim_info->name == dim->name) {
         if ((repeat != ge::sym::kSymbolOne && output_repeat == ge::sym::kSymbolOne) ||
             (stride != ge::sym::kSymbolZero && output_stride == ge::sym::kSymbolZero)) {
-          if (!(output_repeat == ge::sym::kSymbolOne && output_stride== ge::sym::kSymbolZero)) {
+          if (!(output_repeat == ge::sym::kSymbolOne && output_stride == ge::sym::kSymbolZero)) {
             GELOGE(FAILED, "reduce axis %s's repeat and stride do not match", dim->name.c_str());
           } else {
             reduce_map_.insert({dim->name, true});
@@ -71,7 +72,8 @@ bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const E
 // 判断是否是broadcast轴(不存在隐式broadcast(输入吞轴)，schedule会补轴)，规则如下：
 // 1.node的输出tensor中某根轴的repeat不为1，输入tensor对应轴的repeat为1，那么该轴为broadcast轴
 // 2.node的输出tensor中某根轴的stride不为0，输入tensor对应轴的stride为0，那么该轴为broadcast轴
-bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors) {
+bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                                    const std::vector<TensorPtr> &output_tensors) {
   for (const auto &tensor : output_tensors) {
     for (size_t i = 0; i < tensor->dim_info.size(); i++) {
       auto dim_info = tensor->dim_info[i];
@@ -125,7 +127,8 @@ void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
 
 // from_axes里的每根轴连边到to_axes里的每根轴
 // 举例，假设from_axes里的轴都是reduce轴，to_axes里的轴都是非reduce轴，那么连边表示reduce轴优先级高于非reduce轴
-Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes, const std::vector<std::string> &to_axes) {
+Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes,
+                                     const std::vector<std::string> &to_axes) {
   for (auto &from : from_axes) {
     if (axis_name_2_id_map_.find(from) == axis_name_2_id_map_.end()) {
       GELOGE(FAILED, "from axis cannot be found in arg[%s]", from.c_str());
@@ -138,7 +141,7 @@ Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes, 
         return FAILED;
       }
       size_t to_axis_id = axis_name_2_id_map_[to];
-      if (!graph_->addEdge(from_axis_id + 1, to_axis_id + 1)) {
+      if (!graph_->AddEdge(from_axis_id + 1, to_axis_id + 1)) {
         GELOGE(FAILED, "add edge from axis[%s] to axis[%s] failed", from.c_str(), to.c_str());
         return FAILED;
       }
@@ -197,8 +200,7 @@ Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_l
     }
   }
   // reduce>broadcast>innermost_dim，体现规则2，3，4
-  GE_ASSERT_SUCCESS(AddEdgeGroups(reduce_arg_names, non_reduce_arg_names), 
-                    "add edge from reduce to non reduce failed");
+  GE_ASSERT_SUCCESS(AddEdgeGroups(reduce_arg_names, non_reduce_arg_names), "add edge from reduce to non reduce failed");
   GE_ASSERT_SUCCESS(AddEdgeGroups(broadcast_arg_names, non_broadcast_arg_names),
                     "add edge from broadcast to non broadcast failed");
   GE_ASSERT_SUCCESS(AddEdgeGroups(innermost_dim_arg_names, non_innermost_dim_arg_names),
@@ -223,7 +225,7 @@ Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
   // 构建最终优先级连边图
   GE_ASSERT_SUCCESS(BuildArgListPriorityGraph(arg_list), "build arg list graph failed");
   // 拓扑排序返回排序后的结果
-  auto topo_order = graph_->topologicalSort();
+  auto topo_order = graph_->TopologicalSort();
   std::vector<AttAxisPtr> new_arg_list;
   for (auto &arg_id : topo_order) {
     if ((arg_id >= 1) && (arg_id <= arg_list.size())) {

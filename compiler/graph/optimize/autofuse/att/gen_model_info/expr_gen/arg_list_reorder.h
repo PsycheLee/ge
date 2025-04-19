@@ -1,18 +1,3 @@
-/**
- * Copyright (c) Huawei Technologies Co., Ltd. 2025 All rights reserved.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 #ifndef ARG_LIST_REORDER_H_
 #define ARG_LIST_REORDER_H_
 
@@ -33,25 +18,28 @@ class ArgPriorityGraph {
   // 构造函数初始化
   explicit ArgPriorityGraph() = default;
   explicit ArgPriorityGraph(size_t n)
-      : vertexCount(n),
-        adjList(n + 1),  // 顶点编号从1开始
-        inDegree(n + 1, 0) {}
+      : vertex_count_(n),
+        adj_list_(n + 1),  // 顶点编号从1开始
+        in_degree_(n + 1, 0) {}
+
   // 检查是否会创建环（模拟添加边后检查）
-  bool willCreateCycle(size_t from, size_t to) {
-    std::vector<bool> visited(vertexCount + 1, false);
-    std::queue<size_t> bfsQueue;
+  bool WillCreateCycle(size_t from, size_t to) {
+    std::vector<bool> visited(vertex_count_ + 1, false);
+    std::queue<size_t> bfs_queue;
 
     // 模拟添加边后的状态，从to出发检测是否能回到from
-    bfsQueue.push(to);
-    while (!bfsQueue.empty()) {
-      size_t current = bfsQueue.front();
-      bfsQueue.pop();
+    bfs_queue.push(to);
+    while (!bfs_queue.empty()) {
+      size_t current = bfs_queue.front();
+      bfs_queue.pop();
 
-      for (size_t neighbor : adjList[current]) {
-        if (neighbor == from) return true;  // 发现环
+      for (size_t neighbor : adj_list_[current]) {
+        if (neighbor == from) {
+          return true;  // 发现环
+        }
         if (!visited[neighbor]) {
           visited[neighbor] = true;
-          bfsQueue.push(neighbor);
+          bfs_queue.push(neighbor);
         }
       }
     }
@@ -59,82 +47,79 @@ class ArgPriorityGraph {
   }
 
   // 添加有向边
-  bool addEdge(size_t from, size_t to) {
+  bool AddEdge(size_t from, size_t to) {
     // 参数检查
-    if (from == 0u || from > vertexCount || to == 0u || to > vertexCount) {
+    if (from == 0u || from > vertex_count_ || to == 0u || to > vertex_count_) {
       GELOGE(FAILED, "node id invalid");
       return false;
     }
 
     // 检查边是否已存在
-    auto &edges = adjList[from];
+    auto &edges = adj_list_[from];
     if (std::find(edges.begin(), edges.end(), to) != edges.end()) {
       return true;  // 边已存在，直接返回
     }
 
     // 成环检测
-    if (willCreateCycle(from, to)) {
+    if (WillCreateCycle(from, to)) {
       GELOGI("Create Cycle from %zu to %zu, refuse to add edge", from, to);
       return true;  // 添加会导致环，拒绝操作
     }
 
     // 执行添加
     edges.push_back(to);
-    inDegree[to]++;
+    in_degree_[to]++;
     return true;
   }
 
   // 拓扑排序主入口
-  std::vector<size_t> topologicalSort(bool useBFS = true) {
-    return useBFS ? kahnAlgorithm() : dfsPostOrder();
+  std::vector<size_t> TopologicalSort(bool use_bfs = true) {
+    return use_bfs ? KahnAlgorithm() : DfsPostOrder();
   }
 
  private:
-  size_t vertexCount;                      // 顶点总数
-  std::vector<std::list<size_t>> adjList;  // 邻接表
-  std::vector<size_t> inDegree;            // 顶点入度统计
-
   // BFS拓扑排序（时间复杂度O(V+E)）
-  std::vector<size_t> kahnAlgorithm() {
+  std::vector<size_t> KahnAlgorithm() {
     std::vector<size_t> result;
-    std::queue<size_t> zeroInDegreeQueue;
-    auto tempInDegree = inDegree;  // 临时副本避免修改原数据
+    std::queue<size_t> zero_in_degree_queue_;
+    auto temp_in_degree_ = in_degree_;  // 临时副本避免修改原数据
 
     // 初始化入度为0的队列
-    for (size_t i = 1; i <= vertexCount; ++i) {
-      if (tempInDegree[i] == 0) {
-        zeroInDegreeQueue.push(i);
+    for (size_t i = 1; i <= vertex_count_; ++i) {
+      if (temp_in_degree_[i] == 0) {
+        zero_in_degree_queue_.push(i);
       }
     }
 
-    while (!zeroInDegreeQueue.empty()) {
-      size_t current = zeroInDegreeQueue.front();
-      zeroInDegreeQueue.pop();
+    while (!zero_in_degree_queue_.empty()) {
+      size_t current = zero_in_degree_queue_.front();
+      zero_in_degree_queue_.pop();
       result.push_back(current);
 
       // 处理邻接顶点
-      for (size_t neighbor : adjList[current]) {
-        if (--tempInDegree[neighbor] == 0) {
-          zeroInDegreeQueue.push(neighbor);
+      for (size_t neighbor : adj_list_[current]) {
+        if (--temp_in_degree_[neighbor] == 0) {
+          zero_in_degree_queue_.push(neighbor);
         }
       }
     }
 
     // 环检测
-    if (result.size() != vertexCount) {
+    if (result.size() != vertex_count_) {
       GELOGE(FAILED, "has cycle, failed to toposort");
       return {};
     }
     return result;
   }
-  // DFS拓扑排序（时间复杂度O(V+E)）
-  std::vector<size_t> dfsPostOrder() {
-    std::vector<size_t> result;
-    std::vector<bool> visited(vertexCount + 1, false);
-    std::vector<bool> recursionStack(vertexCount + 1, false);
 
-    for (size_t i = 1; i <= vertexCount; ++i) {
-      if (!visited[i] && hasCycleDFS(i, visited, recursionStack, result)) {
+  // DFS拓扑排序（时间复杂度O(V+E)）
+  std::vector<size_t> DfsPostOrder() {
+    std::vector<size_t> result;
+    std::vector<bool> visited(vertex_count_ + 1, false);
+    std::vector<bool> recursion_stack_(vertex_count_ + 1, false);
+
+    for (size_t i = 1; i <= vertex_count_; ++i) {
+      if (!visited[i] && HasCycleDfs(i, visited, recursion_stack_, result)) {
         GELOGE(FAILED, "has cycle, failed to toposort");
         return {};
       }
@@ -144,26 +129,27 @@ class ArgPriorityGraph {
   }
 
   // DFS递归辅助函数
-  bool hasCycleDFS(size_t node, std::vector<bool> &visited, std::vector<bool> &recursionStack,
+  bool HasCycleDfs(size_t node, std::vector<bool> &visited, std::vector<bool> &recursion_stack_,
                    std::vector<size_t> &result) {
-    if (recursionStack[node]) {
-      return true;  // 发现环
-    }
-    if (visited[node]) {
-      return false;
-    }
-    visited[node] = true;
-    recursionStack[node] = true;
+    if (recursion_stack_[node]) return true;  // 发现环
+    if (visited[node]) return false;
 
-    for (size_t neighbor : adjList[node]) {
-      if (hasCycleDFS(neighbor, visited, recursionStack, result)) {
+    visited[node] = true;
+    recursion_stack_[node] = true;
+
+    for (size_t neighbor : adj_list_[node]) {
+      if (HasCycleDfs(neighbor, visited, recursion_stack_, result)) {
         return true;
       }
     }
-    recursionStack[node] = false;
+    recursion_stack_[node] = false;
     result.push_back(node);  // 后序位置记录节点
     return false;
   }
+
+  size_t vertex_count_;                      // 顶点总数
+  std::vector<std::list<size_t>> adj_list_;  // 邻接表
+  std::vector<size_t> in_degree_;            // 顶点入度统计
 };
 
 using ArgPriorityGraphPtr = std::shared_ptr<ArgPriorityGraph>;
@@ -172,23 +158,30 @@ class ArgListReorder {
  public:
   explicit ArgListReorder(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~ArgListReorder() = default;
+
   // 排序ArgList入口函数
   Status SortArgList(vector<AttAxisPtr> &arg_list);
 
  private:
-  // 构建ArgList优先级连边图，核心函数
+  // 核心函数保持原名
   Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
   Status InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
-  bool CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors);
-  bool CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride, const std::vector<TensorPtr> &output_tensors);
-  void FindSpecialArgs(const vector<AttAxisPtr> &arg_list);
-  Status AddEdgeGroups(const std::vector<std::string> &from_axes, const std::vector<std::string> &to_axes);
+
+  // 变量名改为下划线
   std::map<std::string, size_t> axis_name_2_id_map_;
   std::map<std::string, bool> reduce_map_;
   std::map<std::string, bool> broadcast_map_;
   std::map<std::string, bool> innermost_dim_map_;
   TuningSpacePtr tuning_space_;
   ArgPriorityGraphPtr graph_;
+
+  // 成员函数保持原名
+  bool CheckReduce(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                   const std::vector<TensorPtr> &output_tensors);
+  bool CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride,
+                      const std::vector<TensorPtr> &output_tensors);
+  void FindSpecialArgs(const vector<AttAxisPtr> &arg_list);
+  Status AddEdgeGroups(const std::vector<std::string> &from_axes, const std::vector<std::string> &to_axes);
 };
 }  // namespace att
 #endif
