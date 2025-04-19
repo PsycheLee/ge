@@ -23,7 +23,7 @@
 #include "graph/ge_context.h"
 #include "test_memory_shared_graph.h"
 #include "framework/memory/memory_assigner.h"
-
+#include "common/mem_conflict_share_graph.h"
 using namespace std;
 using namespace testing;
 
@@ -1451,7 +1451,6 @@ TEST_F(UtestBlockMemAssigner, NoPaddingContinuousInput_MultiInputDiffStream) {
   std::vector<int64_t> ranges;
   BinaryBlockMemAssigner assigner(mem_assist_info);
   assigner.SetReuseStrategy(ReuseStrategy{false, false, false, true});
-  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   assigner.GetMemoryRanges(ranges);
   assigner.AssignMemoryWithReuse(ranges);
   const auto blocks = assigner.GetMemoryBlocks();
@@ -1572,5 +1571,214 @@ TEST_F(UtestBlockMemAssigner, GetRealStreamIdForParentNode_NestingAndDiffStream)
     }
   }
   EXPECT_TRUE(has_checked);
+}
+
+/*
+               a
+              /   \
+      ref_node1<--ref_node2
+             \     /  \
+               pc       b
+                |
+                c
+                |
+             netoutput
+ 用例关注点：
+ 1 a的同一个输出给到了两个ref_node，并且这两个ref_node的输出又给到了同一个pc
+ 2 ref_node2上带有input offset，表示从a的某个偏移上读取数据
+*/
+TEST_F(UtestBlockMemAssigner, GetNoNeedAssignMemoryFlag_AsFirstAndSecondInput) {
+  auto graph = block_mem_ut::BuildPhonyConcatWithSameInputThrougRefNode();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+
+  bool no_need_assign_memory_flag = false;
+
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(a, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_FALSE(no_need_assign_memory_flag);
+}
+
+/*
+ *(stream 1)a(0)   b(1)
+ *          |     / \
+ *          |  ctrl  |
+ *          | /      /
+ *          c(2)    /
+ *          |      /
+ *          d(3)  /
+ *           \  /
+ *         PhonyConcat(4)
+ *            |
+ *            g(5)
+ *  topo id: b is smaller than c
+ *  size: a/PhonyConcat 8M, b/d 4M, others 2k
+ */
+TEST_F(UtestBlockMemAssigner, GetNoNeedAssignMemoryFlag_PhonyConcat) {
+  auto graph = BuildNoPaddingContinuousAndMultiStreamGraph();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+
+  bool no_need_assign_memory_flag = false;
+
+  auto d = graph->FindNode("d");
+  ASSERT_NE(d, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(d, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_FALSE(no_need_assign_memory_flag);
+
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(b, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
+}
+
+/*
+ *     a            b
+ *     |            |
+ *  PhonyConcat     |
+ *           \      |
+ *         hcombroadcast
+ *              ||
+ *               c
+ */
+TEST_F(UtestBlockMemAssigner, GetNoNeedAssignMemoryFlag_Hcom_WithoutLxFusion) {
+  auto graph = BuildSingleNoPaddingContinuousConnectContinuousInputNode();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+
+  bool no_need_assign_memory_flag = false;
+
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(a, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_FALSE(no_need_assign_memory_flag);
+
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(b, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_FALSE(no_need_assign_memory_flag);
+}
+
+/*
+ *     a            b
+ *     |            |
+ *  PhonyConcat     |
+ *           \      |
+ *         hcombroadcast
+ *              ||
+ *               c
+ */
+TEST_F(UtestBlockMemAssigner, GetNoNeedAssignMemoryFlag_Hcom_WithLxFusion) {
+  auto graph = BuildSingleNoPaddingContinuousConnectContinuousInputNode();
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  std::vector<int64_t> offsets_for_fusion = {};
+  AttrUtils::SetListInt(b->GetOpDesc(), ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_for_fusion);
+
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+
+  bool no_need_assign_memory_flag = false;
+
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(a, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_FALSE(no_need_assign_memory_flag);
+
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(b, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
+}
+
+/*
+ *    a    b   c
+ *    |___|___|
+ *        |
+ *    d  pc1  f
+ *    |___|___|
+ *        |
+ *       pc2
+ */
+TEST_F(UtestBlockMemAssigner, GetNoNeedAssignMemoryFlag_Cascaded_Success) {
+  auto graph = MemConflictShareGraph::BuildNoPaddingContinuousInCascadedGraph();
+  MemAssistInfo mem_assist_info;
+  mem_assist_info.compute_graph = graph;
+  auto ret = GraphUtils::GetRefMapping(graph, mem_assist_info.symbol_to_anchors,
+                                       mem_assist_info.anchor_to_symbol);
+  EXPECT_EQ(ret, SUCCESS);
+  BlockMemAssigner::PreparationForAssign(mem_assist_info);
+
+  std::vector<int64_t> ranges;
+  BinaryBlockMemAssigner assigner(mem_assist_info);
+  assigner.SetReuseStrategy(ReuseStrategy{false, true, false, true});
+  assigner.GetMemoryRanges(ranges);
+
+  bool no_need_assign_memory_flag = false;
+
+  auto a = graph->FindNode("a");
+  ASSERT_NE(a, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(a, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
+
+  auto b = graph->FindNode("b");
+  ASSERT_NE(b, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(b, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
+
+  auto c = graph->FindNode("c");
+  ASSERT_NE(c, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(c, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
+
+  auto d = graph->FindNode("d");
+  ASSERT_NE(d, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(d, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_FALSE(no_need_assign_memory_flag);
+
+  auto f = graph->FindNode("f");
+  ASSERT_NE(f, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(f, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
+
+  auto pc1 = graph->FindNode("pc1");
+  ASSERT_NE(pc1, nullptr);
+  ASSERT_EQ(assigner.GetNoNeedAssignMemoryFlag(pc1, 0, no_need_assign_memory_flag), SUCCESS);
+  EXPECT_TRUE(no_need_assign_memory_flag);
 }
 } // namespace ge

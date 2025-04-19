@@ -2200,7 +2200,7 @@ TEST_F(UtestModelManagerModelManager, MallocWeightsMem) {
   auto mem1 = ModelManager::MallocWeightsMem(weights_mem_id, dev_id, mem_size);
   auto mem2 = ModelManager::MallocWeightsMem(weights_mem_id, dev_id, mem_size);
   EXPECT_NE(mem1, nullptr);
-  EXPECT_EQ(mem1, mem2);
+  EXPECT_TRUE(mem1 == mem2);
   auto iter1 = ModelManager::weights_mem_ids_to_addr_info_.find(weights_mem_id);
   EXPECT_NE(iter1, ModelManager::weights_mem_ids_to_addr_info_.end());
 

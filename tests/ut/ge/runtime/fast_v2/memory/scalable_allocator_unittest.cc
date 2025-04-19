@@ -2368,6 +2368,6 @@ TEST_F(ScaleAllocatorTest, multithread_allocator_recycle) {
     thread.join();
   }
 
-  EXPECT_EQ(allocator.all_caching_mem_allocators_.size(), old_object_size);
+  EXPECT_TRUE(allocator.all_caching_mem_allocators_.size() == old_object_size);
   ge::RuntimeStub::Reset();
 }

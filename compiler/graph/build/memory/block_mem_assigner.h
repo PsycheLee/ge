@@ -821,8 +821,8 @@ class BlockMemAssigner : public MemAssigner {
   bool IsZeroCopyBlock(const NodePtr &node, uint32_t output_index, bool continuous, size_t output_size = 0) const;
 
   bool IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
-                                   uint32_t &peer_input_index, bool &no_need_assign_memory,
-                                   bool &is_reuse_zero_copy, std::set<int64_t> &streams);
+                                   uint32_t &peer_input_index, bool &is_reuse_zero_copy, std::set<int64_t> &streams);
+  Status GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t out_index, bool &no_need_assign_memory) const;
 
   bool IsContinuousMemoryReuse(const Node *const n, const Node *const peer_node, uint32_t out_index,
                                std::set<int64_t> &streams);
@@ -859,13 +859,6 @@ class BlockMemAssigner : public MemAssigner {
   static void SetRealStreamIdForDataNode(const Node *const node);
 
   void GetDiffStreamEdgeLife(const NodePtr &node, const std::set<int64_t> &exclude_merge_streams);
-
-  /// @ingroup GE
-  /// @brief In the cascade memory scenario, if it is not the first node of continuous input memory,
-  /// @brief there is no need to allocate memory
-  /// @return void
-  /// @author
-  void GetCascadeContinuousNodeAssignMemoryFlag(const Node *const n, bool &no_need_assign_memory, uint32_t depth) const;
 
   /// @ingroup GE
   /// @brief Cascade memory scenarios to obtain the actual life time begin of continuous input memory

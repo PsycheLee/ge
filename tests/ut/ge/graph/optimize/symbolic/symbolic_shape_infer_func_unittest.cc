@@ -24,6 +24,7 @@
 #include "external/register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 #include <common_error_codes.h>
 #include <graph/optimize/symbolic/shape_env_guarder.h>
 
@@ -168,7 +169,7 @@ public:
     }                                                                                                             \
 }
 
-#define RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, exp_status)                           \
+#define EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, exp_status)             \
   {                                                                                                      \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                        \
     auto op_descPtr = builder.GetOrCreateOpDescPtr();                                                    \
@@ -221,7 +222,7 @@ public:
     }                                                                                              \
   }
 
-#define RUN_CONCAT_TEST(input_shapes, attr_value, output_shapes, exp_status)                             \
+#define EXPECT_RUN_CONCAT_TEST(input_shapes, attr_value, output_shapes, exp_status)                      \
   {                                                                                                      \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                        \
     auto op_descPtr = builder.GetOrCreateOpDescPtr();                                                    \
@@ -290,7 +291,7 @@ public:
     }                                                                                              \
   }
 
-#define RUN_UNPACK_TEST(input_shapes, attr_value, output_shapes, exp_status)                             \
+#define EXPECT_RUN_UNPACK_TEST(input_shapes, attr_value, output_shapes, exp_status)                      \
   {                                                                                                      \
     InferSymbolShapeContextTestBuilder builder(op_type, op_name);                                        \
     auto op_descPtr = builder.GetOrCreateOpDescPtr();                                                    \
@@ -318,6 +319,7 @@ public:
 
 static void TestForSoftmax(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -349,6 +351,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForSoftmaxbig(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -380,6 +383,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForSoftmax2(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -408,6 +412,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForSoftmax2big(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -436,6 +441,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto input_shape0 = gert::SymbolShape({s0, s1});
@@ -524,6 +530,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGradExt) {
 }
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -640,6 +647,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
 
 static void TestForReduce(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -764,6 +772,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   builder.Destroy();
 
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
@@ -858,6 +867,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   op_desc->AppendIrAttrName("num_split");
   AttrUtils::SetInt(op_desc, "num_split", -1);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
@@ -978,6 +988,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFill) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   Symbol s0 = shape_env.CreateSymbol(8, InputSource(0, 0));
   Symbol s1 = shape_env.CreateSymbol(6, InputSource(0, 1));
   auto unkown = Symbol(-1);
@@ -995,50 +1006,50 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   vector input_shapes = {gert::SymbolShape({s0, s1})};
   vector data_depends = {gert::SymbolTensor({k2}, {k0, k0}), gert::SymbolTensor({k2}, {k1, k2})};
   vector output_shapes = {gert::SymbolShape({k1, k2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景2：size有-1 -> 结果为 input - offset
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k1, k2}), gert::SymbolTensor({k2}, {k1, unkown})};
   output_shapes = {gert::SymbolShape({k1, s1 - k2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景3：size全是-1 -> 结果为 input - offset
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k1, k2}), gert::SymbolTensor({k2}, {unkown, unkown})};
   output_shapes = {gert::SymbolShape({s0 - k1, s1 - k2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景4：offset有-1 -> 参数无效，不支持
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k1, unkown}), gert::SymbolTensor({k2}, {unkown, unkown})};
   output_shapes = {gert::SymbolShape({s0 - k1, s1 - k2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 
   // 场景5：size.dim != input.dim -> 参数无效，不支持
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k0, k0}), gert::SymbolTensor({}, {})};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 
   // 场景6：offset.dim != input.dim-> 参数无效，不支持
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({}, {}), gert::SymbolTensor({k2}, {k36, k37})};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 
   // test no symbol value case 1
   input_shapes = {gert::SymbolShape({s0, s1})};
   auto tensorx = gert::SymbolTensor();
   data_depends = {gert::SymbolTensor(), gert::SymbolTensor()};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 
   // test no symbol value case 2
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k2}, {k36, k37}), gert::SymbolTensor()};
   output_shapes = {gert::SymbolShape({unkown, unkown})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
@@ -1049,6 +1060,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
   vector<SymbolTensor> data_depends;
   vector<SymbolShape> output_shapes;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
 
@@ -1058,7 +1070,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
                   SymbolTensor({k1}, {Symbol(10)}), // end
                   SymbolTensor({k1}, {Symbol(1)})}; // 步长
   output_shapes = {SymbolShape({Symbol(9)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景2：都非空，范围整数，步长小数，start < end -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
@@ -1083,7 +1095,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
                   SymbolTensor({k1}, {Symbol(10)}), // end
                   SymbolTensor({k1}, {Symbol(1)})}; // 步长
   output_shapes = {SymbolShape({Symbol(11)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景6：都非空，范围整数，步长小数，start < end，且start为负数 -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(-1)}),   // start
@@ -1096,81 +1108,82 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
                   SymbolTensor({k1}, {Symbol(-2)}),  // end
                   SymbolTensor({k1}, {Symbol(2)})};  // 步长
   output_shapes = {SymbolShape({Symbol(4)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景8：都非空，范围整数，步长小数，start < end，且都为负数 -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(-10)}),  // start
                   SymbolTensor({k1}, {Symbol(-2)}),   // end
                   SymbolTensor({k1}, {Symbol(0.7)})}; // 步长
   output_shapes = {SymbolShape({Symbol(12)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景9：都非空，范围小数，步长整数，start < end，且都为负数 -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(-10.7)}), // start
                   SymbolTensor({k1}, {Symbol(-2.8)}),  // end
                   SymbolTensor({k1}, {Symbol(2)})};    // 步长
   output_shapes = {SymbolShape({Symbol(4)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景10：都非空，范围小数，步长小数，start < end，且都为负数 -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(-10.7)}), // start
                   SymbolTensor({k1}, {Symbol(-2.8)}),  // end
                   SymbolTensor({k1}, {Symbol(0.3)})};  // 步长
   output_shapes = {SymbolShape({Symbol(27)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景11：步长为空(默认值为1) -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}), // start
                   SymbolTensor({k1}, {Symbol(3)}), // end
                   SymbolTensor()};                 // 步长
   output_shapes = {SymbolShape({Symbol(2)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景12：end为空(默认值为start) -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
                   SymbolTensor(),                   // end
                   SymbolTensor({k1}, {Symbol(3)})}; // 步长
   output_shapes = {SymbolShape({Symbol(0)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景13：start为空(默认值为0) -> 正常
   data_depends = {SymbolTensor(),                     // start
                   SymbolTensor({k1}, {Symbol(1)}),    // end
                   SymbolTensor({k1}, {Symbol(0.3)})}; // 步长
   output_shapes = {SymbolShape({Symbol(4)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景14：都为空 -> 正常
   data_depends = {SymbolTensor(),  // start
                   SymbolTensor(),  // end
                   SymbolTensor()}; // 步长
   output_shapes = {SymbolShape({Symbol(0)})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景15：都非空，范围符号，步长整数，start < end -> 正常
   data_depends = {SymbolTensor({k1}, {s0}), // start
                   SymbolTensor({k1}, {s1}), // end
                   SymbolTensor({k1}, {Symbol(1)})};   // 步长
   output_shapes = {SymbolShape({sym::Ceiling(sym::Abs(s1 - s0))})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景16：都非空，范围整数，步长为0 -> 异常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
                   SymbolTensor({k1}, {Symbol(3)}),  // end
                   SymbolTensor({k1}, {Symbol(0)})}; // 步长
   output_shapes = {SymbolShape()};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 
   // 场景17：缺少输入 -> 异常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
                   SymbolTensor({k1}, {Symbol(3)})}; // end
   output_shapes = {SymbolShape()};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -1188,81 +1201,82 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
   // 场景1：多轴，多输入，只有拼接轴dim不同，拼接轴非首尾 且 正 -> 正常
   input_shapes = {SymbolShape({s0, s2, s1}), SymbolShape({s0, s3, s1}), SymbolShape({s0, s4, s1})};
   output_shapes = {SymbolShape({s0, s2 + s3 + s4, s1})};
-  RUN_CONCAT_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
 
   // 场景2：多轴，多输入，只有拼接轴dim不同，拼接轴为尾 且 负 -> 正常
   input_shapes = {SymbolShape({s0, s1, s2}), SymbolShape({s0, s1, s3}), SymbolShape({s0, s1, s4})};
   output_shapes = {SymbolShape({s0, s1, s2 + s3 + s4})};
-  RUN_CONCAT_TEST(input_shapes, -1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -1, output_shapes, GRAPH_SUCCESS);
 
   // 场景3：多轴，多输入，只有拼接轴dim不同，拼接轴为首 且 负 -> 正常
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
   output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, -3, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -3, output_shapes, GRAPH_SUCCESS);
 
   // 场景4：多轴，多输入，只有拼接轴dim不同，拼接轴为正 但 越界 -> 异常
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
   output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, 5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 5, output_shapes, PARAM_INVALID);
 
   // 场景5：多轴，多输入，只有拼接轴dim不同，拼接轴为负 但 越界 -> 异常
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
   output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
 
   // 场景6：多轴，多输入，只有拼接轴dim不同，拼接轴为负 但 越界 -> 异常
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
   output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
 
   // 场景7：多轴，多输入，多个轴dim不同，拼接轴正常 -> 异常
   input_shapes = {SymbolShape({s2, s1, s2}), SymbolShape({s3, s1, s0}), SymbolShape({s4, s1, s0})};
   output_shapes = {SymbolShape({s2 + s3 + s4, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, 0, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 0, output_shapes, PARAM_INVALID);
 
   // 场景8：多轴，单输入，拼接轴正常 -> 正常
   input_shapes = {SymbolShape({s2, s1, s0})};
   output_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
 
   // 场景9：多轴，单输入，拼接轴异常 -> 正常
   input_shapes = {SymbolShape({s2, s1, s0})};
   output_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, -10, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -10, output_shapes, GRAPH_SUCCESS);
 
   // 场景10：单轴，多输入，拼接轴正常 -> 正常
   input_shapes = {SymbolShape({s2}), SymbolShape({s3}), SymbolShape({s4})};
   output_shapes = {SymbolShape({s2 + s3 + s4})};
-  RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
 
   // 场景11：单轴，多输入，拼接轴异常 -> 异常
   input_shapes = {SymbolShape({s2}), SymbolShape({s3}), SymbolShape({s4})};
   output_shapes = {SymbolShape({s2 + s3 + s4})};
-  RUN_CONCAT_TEST(input_shapes, -2, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -2, output_shapes, PARAM_INVALID);
 
   // 场景12：标量，多输入，拼接轴正常 -> 正常
   input_shapes = {SymbolShape(), SymbolShape(), SymbolShape()};
   output_shapes = {SymbolShape({k3})};
-  RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
 
   // 场景13：标量，多输入，拼接轴异常 -> 异常
   input_shapes = {SymbolShape(), SymbolShape(), SymbolShape()};
   output_shapes = {SymbolShape({k3})};
-  RUN_CONCAT_TEST(input_shapes, -3, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -3, output_shapes, PARAM_INVALID);
 
   // 场景14：标量，单输入，拼接轴正常 -> 正常
   input_shapes = {SymbolShape()};
   output_shapes = {SymbolShape()};
-  RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
 
   // 场景15：标量，单输入，拼接轴异常 -> 正常
   input_shapes = {SymbolShape()};
   output_shapes = {SymbolShape()};
-  RUN_CONCAT_TEST(input_shapes, -3, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -3, output_shapes, GRAPH_SUCCESS);
 }
 
 static void TestForReduceD(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -1334,6 +1348,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReduceAnyD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
   auto func = GetInferFunc("Select");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+
+  auto condition = gert::SymbolShape({s0, s1});
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder("Select", "select");
   {
     // 全相等
@@ -1454,6 +1476,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
   auto func = GetInferFunc("Tile");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -1517,6 +1540,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
   auto func = GetInferFunc("TileD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1574,6 +1598,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   auto func = GetInferFunc("Transpose");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1656,6 +1681,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
   auto func = GetInferFunc("TransposeD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1700,6 +1726,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   ASSERT_TRUE(func.first != nullptr);
   InferSymbolShapeContextTestBuilder builder("Reshape", "reshape");
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1808,6 +1835,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   // input_shape={s0, 1, s1, 1}  axis={}
   // 期望out_shape={s0, s1}
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
@@ -1849,6 +1877,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
 
   InferSymbolShapeContextTestBuilder builder("UnSqueeze", "unSqueeze");
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1889,9 +1918,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   ASSERT_EQ(func.first(infer_context), PARAM_INVALID);
 }
 
-static void GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus status = GRAPH_SUCCESS,
-                               const gert::SymbolShape &indices_shape = gert::SymbolShape(),
-                               const std::vector<ge::Expression> &indices_symbol_value = {}, DataType dt = DT_INT32, bool add_axis = true) {
+static void EXPECT_GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus status = GRAPH_SUCCESS,
+                                      const gert::SymbolShape &indices_shape = gert::SymbolShape(),
+                                      const std::vector<ge::Expression> &indices_symbol_value = {}, DataType dt = DT_INT32, bool add_axis = true) {
   auto func = GetInferFunc("GatherV2");
   ASSERT_TRUE(func.first != nullptr);
   InferSymbolShapeContextTestBuilder builder("GatherV2", "gatherv2");
@@ -1908,6 +1937,7 @@ static void GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus sta
   op_desc->AddInputDesc(GeTensorDesc());
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, dt));
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1983,10 +2013,11 @@ static void GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphStatus sta
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
   // 异常情况
   // axis超过x的范围
-  GatherV2CommonTest(4, 0, PARAM_INVALID);
+  EXPECT_GatherV2CommonTest(4, 0, PARAM_INVALID);
   // batch_dims超过indices的范围
-  GatherV2CommonTest(1, 1, PARAM_INVALID);
+  EXPECT_GatherV2CommonTest(1, 1, PARAM_INVALID);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -1994,29 +2025,30 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
 
   // batch_dims大于axis
   auto indices_shape = gert::SymbolShape({s0, s1});
-  GatherV2CommonTest(0, 1, PARAM_INVALID, indices_shape);
+  EXPECT_GatherV2CommonTest(0, 1, PARAM_INVALID, indices_shape);
   // batch_dims大于x的维度
   indices_shape = gert::SymbolShape({s0, s1, s2, s3});
-  GatherV2CommonTest(0, 3, PARAM_INVALID, indices_shape);
+  EXPECT_GatherV2CommonTest(0, 3, PARAM_INVALID, indices_shape);
 
   // 正常情况
   // indices为标量
-  GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape(), {Symbol(1)});
+  EXPECT_GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape(), {Symbol(1)});
   // indices为标量,且Dtype为int64
-  GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape(), {Symbol(1)}, DT_INT64);
+  EXPECT_GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape(), {Symbol(1)}, DT_INT64);
   // indices为向量
-  GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape({s0}));
+  EXPECT_GatherV2CommonTest(1, 0, GRAPH_SUCCESS, gert::SymbolShape({s0}));
   // indices为张量
-  GatherV2CommonTest(1, 1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
+  EXPECT_GatherV2CommonTest(1, 1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
   // axis、 batch_dims为负
-  GatherV2CommonTest(-1, -1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
+  EXPECT_GatherV2CommonTest(-1, -1, GRAPH_SUCCESS, gert::SymbolShape({s0, s1, s2}));
 
-  GatherV2CommonTest(0, 0, UNSUPPORTED, gert::SymbolShape({s0, s1, s2}), {}, DT_INT32, false);
+  EXPECT_GatherV2CommonTest(0, 0, UNSUPPORTED, gert::SymbolShape({s0, s1, s2}), {}, DT_INT32, false);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   Symbol s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
@@ -2034,42 +2066,43 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
   // 正常场景1: axis = 1 ,n=3, input shapes dims=3
   input_shapes = {SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1})};
   output_shapes = {SymbolShape({s0, k3, s2, s1})};
-  RUN_CONCAT_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
 
   // 正常场景2：axis = -1 ,n=3, input shapes dims=3
   input_shapes = {SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1})};
   output_shapes = {SymbolShape({s0, s2, s1, k3})};
-  RUN_CONCAT_TEST(input_shapes, -1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -1, output_shapes, GRAPH_SUCCESS);
 
   // 正常场景3：axis = 1 ,n=1, input shapes dims=1
   input_shapes = {SymbolShape({s2, s1, s0})};
   output_shapes = {SymbolShape({s2, k1, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
 
   // 正常场景4：axis = 0 ,n=2, input shapes dims=0 标量场景
   input_shapes = {SymbolShape({}), SymbolShape({}), SymbolShape({})};
   output_shapes = {SymbolShape({k3})};
-  RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
 
   // 异常场景1：输入axis超过dims范围  axis = 5 ,n=3, input shapes dims=3
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0})};
   output_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, 5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 5, output_shapes, PARAM_INVALID);
 
   // 异常场景2：输入axis超过dims范围负数越界  axis = -5 ,n=3, input shapes dims=3
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0})};
   output_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
 
   // 异常场景3：输入shape之间dims不相同  axis = 1 ,n=3, input shapes dims=3
   input_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s2, s3, s0}), SymbolShape({s2, s1, s0})};
   output_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_CONCAT_TEST(input_shapes, 1, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_CONCAT_TEST(input_shapes, 1, output_shapes, PARAM_INVALID);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2087,36 +2120,37 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
   // 正常场景1: axis = 1 ,n=3, input shapes dims=4
   output_shapes = {SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1})};
   input_shapes = {SymbolShape({s0, k3, s2, s1})};
-  RUN_UNPACK_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_UNPACK_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
 
   // 正常场景2：axis = -1 ,n=3, input shapes dims=4
   output_shapes = {SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1}), SymbolShape({s0, s2, s1})};
   input_shapes = {SymbolShape({s0, s2, s1, k3})};
-  RUN_UNPACK_TEST(input_shapes, -1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_UNPACK_TEST(input_shapes, -1, output_shapes, GRAPH_SUCCESS);
 
   // 正常场景3：axis = 1 ,n=1, input shapes dims=4
   output_shapes = {SymbolShape({s2, s1, s0})};
   input_shapes = {SymbolShape({s2, k1, s1, s0})};
-  RUN_UNPACK_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_UNPACK_TEST(input_shapes, 1, output_shapes, GRAPH_SUCCESS);
 
   // 正常场景4：axis = 0 ,n=2, input shapes dims=1 拆分成标量场景
   output_shapes = {SymbolShape({}), SymbolShape({}), SymbolShape({})};
   input_shapes = {SymbolShape({k3})};
-  RUN_UNPACK_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
+  EXPECT_RUN_UNPACK_TEST(input_shapes, 0, output_shapes, GRAPH_SUCCESS);
 
   // 异常场景1：输入axis超过dims范围  axis = 5 ,n=3, input shapes dims=3
   output_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0})};
   input_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_UNPACK_TEST(input_shapes, 5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_UNPACK_TEST(input_shapes, 5, output_shapes, PARAM_INVALID);
 
   // 异常场景2：输入axis超过dims范围负数越界  axis = -5 ,n=3, input shapes dims=3
   output_shapes = {SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0}), SymbolShape({s2, s1, s0})};
   input_shapes = {SymbolShape({s2, s1, s0})};
-  RUN_UNPACK_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
+  EXPECT_RUN_UNPACK_TEST(input_shapes, -5, output_shapes, PARAM_INVALID);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForExpandDims) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2136,37 +2170,37 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForExpandDims) {
   vector input_shapes = {gert::SymbolShape({k3, k2})};
   vector data_depends = {gert::SymbolTensor({k1}, {k0})};
   vector output_shapes = {gert::SymbolShape({k1, k3, k2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS); // 设置范围满足，复用已有SLICE_TEST宏定义
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS); // 设置范围满足，复用已有SLICE_TEST宏定义
 
   // 正常场景2: axis = -1 ,input shape={s0,s1,s2},output shape={s0,s1,s2,1}
   input_shapes = {gert::SymbolShape({s0, s1, s2})};
   data_depends = {gert::SymbolTensor({k1}, {kNeg1})};
   output_shapes = {gert::SymbolShape({s0, s1, s2, k1})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 正常场景3: 边界场景axis = -4 ,input shape={s0,s1,s2},output shape={1，s0,s1,s2}
   input_shapes = {gert::SymbolShape({s0, s1, s2})};
   data_depends = {gert::SymbolTensor({k1}, {kNeg4})};
   output_shapes = {gert::SymbolShape({k1, s0, s1, s2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 异常场景1: axis数量超过一个 axis = {1,2} ,input shape={s0,s1,s2},output shape={s0,s1,s2,1}
   input_shapes = {gert::SymbolShape({s0, s1, s2})};
   data_depends = {gert::SymbolTensor({k2}, {k0, k1})};
   output_shapes = {gert::SymbolShape({s0, s1, s2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_FAILED);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_FAILED);
 
   // 异常场景2: axis值超过范围 axis = {3} ,input shape={s0,s1,s2},output shape={s0,s1,s2,1}
   input_shapes = {gert::SymbolShape({s0, s1})};
   data_depends = {gert::SymbolTensor({k1}, {k3})};
   output_shapes = {gert::SymbolShape({s0, s1})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_FAILED);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_FAILED);
 
   // test no symbol value
   input_shapes = {gert::SymbolShape({k3, k2})};
   data_depends = {gert::SymbolTensor({k1})};
   output_shapes = {gert::SymbolShape({k1, k3, k2})};
-  RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
@@ -2175,6 +2209,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
 
   InferSymbolShapeContextTestBuilder builder("Pad", "pad");
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2266,6 +2301,14 @@ static void BuildStridedSliceInferContext(InferSymbolShapeContextTestBuilder &bu
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   auto func = GetInferFunc("StridedSlice");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
   auto c2 = Symbol(2);
@@ -2571,8 +2614,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   }
 }
 
-void BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShape &x2, bool adj_x1, bool adj_x2,
-                             const gert::SymbolShape &expect_out, graphStatus expect_status) {
+void EXPECT_BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShape &x2, bool adj_x1, bool adj_x2,
+                                    const gert::SymbolShape &expect_out, graphStatus expect_status) {
   auto func = GetInferFunc("BatchMatMulV2");
   ASSERT_TRUE(func.first != nullptr);
 
@@ -2595,6 +2638,7 @@ void BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShap
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2603,22 +2647,22 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
 
   auto c1 = Symbol(1);
   // x1, x2仅有1维
-  BatchMatMulV2TestCommon(gert::SymbolShape({s0}), gert::SymbolShape({s0}), false, false, gert::SymbolShape({c1, c1}),
-                          GRAPH_SUCCESS);
+  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0}), gert::SymbolShape({s0}), false, false, gert::SymbolShape({c1, c1}),
+                                 GRAPH_SUCCESS);
 
   // 两个张量维度不同
-  BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), false, false,
-                          gert::SymbolShape({s0, s1, s2, s3, s3}), GRAPH_SUCCESS);
+  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), false, false,
+                                 gert::SymbolShape({s0, s1, s2, s3, s3}), GRAPH_SUCCESS);
 
-  BatchMatMulV2TestCommon(gert::SymbolShape({s2, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false, false,
-                          gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s2, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false, false,
+                                 gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
 
-  BatchMatMulV2TestCommon(gert::SymbolShape({c1, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false, false,
-                          gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({c1, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false, false,
+                                 gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
 
   // adj为true
-  BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), true, true,
-                          gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), true, true,
+                                 gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeTestCommon) {
@@ -2641,6 +2685,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
   AttrUtils::SetBool(op_desc, "transpose_x1", true);
   AttrUtils::SetBool(op_desc, "transpose_x2", true);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2662,6 +2707,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
   Symbol s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
@@ -2789,6 +2835,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadD) {
   const auto func = GetInferFunc("PadD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -2845,6 +2892,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   ASSERT_TRUE(func.first != nullptr);
   // 1. input_shape是null
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
 
@@ -2939,6 +2987,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   auto func = GetInferFunc("SplitVD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
 
@@ -3016,6 +3065,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNorm) {
   const auto func = GetInferFunc("LayerNorm");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -3082,6 +3132,14 @@ static void BuildStridedSliceDInferContext(InferSymbolShapeContextTestBuilder &b
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   auto func = GetInferFunc("StridedSliceD");
   ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(5, InputSource(0, 1));
+  auto s1 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
+  auto s3 = shape_env.CreateSymbol(8, InputSource(0, 4));
+  auto s4 = shape_env.CreateSymbol(9, InputSource(0, 5));
+
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
   auto c2 = Symbol(2);
@@ -3360,6 +3418,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
   using namespace gert;
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
@@ -3457,6 +3516,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
@@ -3489,6 +3549,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto input_shape = gert::SymbolShape({s0});
@@ -3509,6 +3570,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConfusionSoftmaxGrad) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackpropV2) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
@@ -3547,6 +3609,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackprop
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
@@ -3574,6 +3637,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV3) {
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto input_shape0 = gert::SymbolShape({s0, s1});
@@ -3599,6 +3663,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
   auto func = GetInferFunc("Conv2DBackpropInputD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
@@ -3642,6 +3707,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropFilterD) {
   auto func = GetInferFunc("Conv2DBackpropFilterD");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
   auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
   auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
@@ -3685,6 +3751,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSquareSumV1) {
   auto func = GetInferFunc("SquareSumV1");
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
   auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
   auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
   auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));

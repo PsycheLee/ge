@@ -27,10 +27,11 @@
 #include "op_impl/less_important_op_impl.h"
 #include "faker/ge_model_builder.h"
 #include "stub/gert_runtime_stub.h"
-#include "faker/aicore_taskdef_faker.h"
+#include "faker/aicore_taskdef_faker.h" 
 #include "register/op_impl_registry.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "common/env_path.h"
 
 #include <graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h>
@@ -621,6 +622,7 @@ TEST_F(UtestHybridModelAsyncExecutor, Test_execute_by_runGraph_with_rtv2_with_gu
   netoutput->GetOpDesc()->SetSrcIndex({0});
   auto attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
   auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
   auto symbol1 = attr->CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
   auto symbol2 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
