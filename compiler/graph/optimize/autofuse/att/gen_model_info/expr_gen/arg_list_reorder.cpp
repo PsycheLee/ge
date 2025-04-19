@@ -53,6 +53,23 @@ bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::
   return false;
 }
 
+bool ArgListReorder::CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
+    for (const auto &tensor : output_tensors) {
+      for (size_t i = 0; i < tensor->dim_info.size(); i++) {
+        auto dim_info = tensor->dim_info[i];
+        auto output_repeat = tensor->repeat[i];
+        auto output_stride = tensor->stride[i];
+        if (dim_info->name == dim->name) {
+          if ((output_repeat != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) || 
+            (output_stride != ge::sym::kSymbolZero && stride == ge::sym::kSymbolZero)) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
 void ArgListReorder::FindReduceArgs(vector<AttAxisPtr> &arg_list) {
   for (const auto &node : tuning_space_->node_infos) {
     if (std::find(node_white_list.begin(), node_white_list.end(), node.node_type) != node_white_list.end()) {
@@ -68,6 +85,10 @@ void ArgListReorder::FindReduceArgs(vector<AttAxisPtr> &arg_list) {
         if (CheckReduce(dim, repeat, stride, output_tensors)) {
           GELOGI("find reduce axis %s from node %s", dim->name.c_str(), node.name.c_str());
           reduce_map_.insert({dim->name, true});
+        }
+        if (CheckBroadcast(dim, repeat, stride, output_tensors)) {
+          GELOGI("find broadcast axis %s from node %s", dim->name.c_str(), node.name.c_str());
+          broadcast_map_.insert({dim->name, true});
         }
         if (dim->is_node_innerest_dim) {
           GELOGI("find innermost dim axis %s from node %s", dim->name.c_str(), node.name.c_str());

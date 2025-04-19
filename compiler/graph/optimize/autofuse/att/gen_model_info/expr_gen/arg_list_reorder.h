@@ -173,8 +173,8 @@ class ArgListReorder {
   Status BuildArgListGraph(vector<AttAxisPtr> &arg_list);
   Status InitArgListGraph(vector<AttAxisPtr> &arg_list);
   bool CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors);
+  bool CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors);
   void FindReduceArgs(vector<AttAxisPtr> &arg_list);
-
   std::map<std::string, size_t> axis_name_2_id_map_;
   std::map<std::string, bool> reduce_map_;
   std::map<std::string, bool> broadcast_map_;
