@@ -100,7 +100,7 @@ class ArgPriorityGraph {
     std::queue<size_t> zeroInDegreeQueue;
     auto tempInDegree = inDegree;  // 临时副本避免修改原数据
 
-    // 初始化入度为0的队列[1,3](@ref)
+    // 初始化入度为0的队列
     for (size_t i = 1; i <= vertexCount; ++i) {
       if (tempInDegree[i] == 0) {
         zeroInDegreeQueue.push(i);

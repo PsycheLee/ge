@@ -43,8 +43,7 @@ Status ArgListReorder::InitArgListPriorityGraph(vector<AttAxisPtr> &arg_list) {
   return SUCCESS;
 }
 
-// 判断是否是reduce轴(不存在keep_dims=false(输出吞轴)，schedule会补轴)
-// 规则如下：
+// 判断是否是reduce轴(不存在keep_dims=false(输出吞轴)，schedule会补轴)，规则如下：
 // 1.node的输入tensor中某根轴的repeat不为1，输出tensor对应轴的repeat为1，那么该轴为reduce轴
 // 2.node的输入tensor中某根轴的stride不为0，输出tensor对应轴的stride为0，那么该轴为reduce轴
 bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
@@ -64,8 +63,7 @@ bool ArgListReorder::CheckReduce(SubAxis *dim, Expr &repeat, Expr &stride, std::
   return false;
 }
 
-// 判断是否是broadcast轴(不存在隐式broadcast(输入吞轴)，schedule会补轴)
-// 规则如下：
+// 判断是否是broadcast轴(不存在隐式broadcast(输入吞轴)，schedule会补轴)，规则如下：
 // 1.node的输出tensor中某根轴的repeat不为1，输入tensor对应轴的repeat为1，那么该轴为broadcast轴
 // 2.node的输出tensor中某根轴的stride不为0，输入tensor对应轴的stride为0，那么该轴为broadcast轴
 bool ArgListReorder::CheckBroadcast(SubAxis *dim, Expr &repeat, Expr &stride, std::vector<TensorPtr> output_tensors) {
