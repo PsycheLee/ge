@@ -56,12 +56,8 @@ bool ArgListReorder::CheckReduce(const SubAxis *dim, const Expr &repeat, const E
       if (dim_info->name == dim->name) {
         if ((repeat != ge::sym::kSymbolOne && output_repeat == ge::sym::kSymbolOne) ||
             (stride != ge::sym::kSymbolZero && output_stride == ge::sym::kSymbolZero)) {
-          if (!(output_repeat == ge::sym::kSymbolOne && output_stride == ge::sym::kSymbolZero)) {
-            GELOGE(FAILED, "reduce axis %s's repeat and stride do not match", dim->name.c_str());
-          } else {
-            reduce_map_.insert({dim->name, true});
-            return true;
-          }
+          reduce_map_.insert({dim->name, true});
+          return true;
         }
       }
     }
@@ -82,12 +78,8 @@ bool ArgListReorder::CheckBroadcast(const SubAxis *dim, const Expr &repeat, cons
       if (dim_info->name == dim->name) {
         if ((output_repeat != ge::sym::kSymbolOne && repeat == ge::sym::kSymbolOne) ||
             (output_stride != ge::sym::kSymbolZero && stride == ge::sym::kSymbolZero)) {
-          if (!(repeat == ge::sym::kSymbolOne && stride == ge::sym::kSymbolZero)) {
-            GELOGE(FAILED, "broadcast axis %s's repeat and stride do not match", dim->name.c_str());
-          } else {
-            broadcast_map_.insert({dim->name, true});
-            return true;
-          }
+          broadcast_map_.insert({dim->name, true});
+          return true;
         }
       }
     }

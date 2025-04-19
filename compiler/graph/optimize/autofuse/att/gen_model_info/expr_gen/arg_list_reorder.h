@@ -147,9 +147,12 @@ class ArgPriorityGraph {
   // DFS递归辅助函数
   bool HasCycleDfs(size_t node, std::vector<bool> &visited, std::vector<bool> &recursion_stack_,
                    std::vector<size_t> &result) {
-    if (recursion_stack_[node]) return true;  // 发现环
-    if (visited[node]) return false;
-
+    if (recursion_stack_[node]) {
+      return true;  // 发现环
+    }
+    if (visited[node]) {
+      return false;
+    }
     visited[node] = true;
     recursion_stack_[node] = true;
 
