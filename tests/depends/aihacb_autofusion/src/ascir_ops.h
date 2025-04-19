@@ -2397,6 +2397,49 @@ struct All : public ge::Operator {
 }
 
 namespace ge {
+namespace ascir_op {
+struct BitwiseAnd : public ge::Operator {
+  static constexpr const char *Type = "BitwiseAnd";
+  AscNodeAttr &attr;
+  AscOpInput<0> x1;
+  AscOpInput<1> x2;
+  AscOpOutput y;
+  inline BitwiseAnd(const char *name) : ge::Operator(name, Type), attr(AscNodeAttr::Create(*this)),
+    x1(this),
+    x2(this),
+    y(this, 0) {
+    this->InputRegister("x1");
+    this->InputRegister("x2");
+    this->OutputRegister("y");
+    y.TryInitTensorAttr();
+  }
+  inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
+                                     std::vector<DataType>& expect_output_dtypes) {
+    // 校验入参容器的元素个数是否合法
+    GE_ASSERT_EQ(input_dtypes.size(), 2U);
+    GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
+
+    // 校验同sym的输入的dtype是否在注册范围内并且一致
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_INT64};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
+
+    // 输出外部不指定的时候，生成推导的代码
+    if (expect_output_dtypes.empty()) {
+      expect_output_dtypes.push_back(input_dtypes[0]);
+      return SUCCESS;
+    }
+    // 输出外部指定，生成校验的代码
+    GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
+    return SUCCESS;
+  };
+};
+}
+}
+
+
+
+namespace ge {
 namespace ascir {
 namespace cg {
 inline AscOpOutput Data(const char* name, ge::AscGraph &graph, const int64_t &index) {
