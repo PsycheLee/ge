@@ -1841,6 +1841,9 @@ void TilingCodeGenImpl::GenScheduleResultGetTilingCalling(const std::string &ind
                        "](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, best_perf, "
                        "cur_block_dim)) {");
   tiling_func_.AddLine(ident + "    GetResultSummary(best_perf, tiling_data);");
+  GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, ident + "    ");
+  GenDurationPrintCode(ident + "    ");
+  GenDurationClearCode(ident + "    ");
   tiling_func_.AddLine(ident + "    return true;");
   tiling_func_.AddLine(ident + "  }");
 }
