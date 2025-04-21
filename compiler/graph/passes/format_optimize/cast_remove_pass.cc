@@ -143,6 +143,7 @@ NodePtr CastRemovePass::GetTheEndNode(NodePtr begin_node, std::vector<NodePtr> &
     auto out_node = begin_node->GetOutDataNodes().at(0);
     GE_ASSERT_NOTNULL(begin_node->GetOutDataAnchor(0));
     auto peer_in_anchor = begin_node->GetOutDataAnchor(0)->GetFirstPeerAnchor();
+    GE_ASSERT_NOTNULL(peer_in_anchor);
     if (!TransOpUtil::IsTransOp(out_node) ||
         !(TransOpUtil::GetTransOpDataIndex(out_node) == peer_in_anchor->GetIdx())) {
       return begin_node;  // when seen not trans op
