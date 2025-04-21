@@ -111,12 +111,12 @@ GE支持源码编译，在源码编译前，请根据如下步骤完成相关环
 ## 源码下载
 开发者可通过如下命令下载本仓源码：
 ```bash
-git clone -b ${tag_version} https://gitee.com/ascend/cann-graph-engine.git
+git clone -b ${tag_version} https://gitee.com/ascend/cann-graph-engine-dev.git
 cd cann-graph-engine
-git submodule init && git submodule update
+git submodule update --init --recursive
 ```
 - ${tag_version}请替换为具体的标签名称，本源码仓与CANN版本的配套关系可参见"[开放项目与CANN版本配套表](https://gitee.com/ascend/cann-community/blob/master/README.md#cannversionmap)"。
-- GE源码编译依赖[ascgen-dev](https://gitee.com/ascend/ascgen-dev)开放仓中源码，`git submodule init && git submodule update`命令会将ascgen-dev仓中的源码自动下载到base/ascgen-dev目录下。
+- GE源码编译依赖[ascgen-dev](https://gitee.com/ascend/ascgen-dev)和[metadef](https://gitee.com/ascend/metadef)开放仓中源码，`git submodule update --init --recursive`命令会将ascgen-dev仓中的源码自动下载到base/ascgen-dev目录下，同时也会下载metadef仓中的源码到base/ascgen-dev/base/metadef目录下。
 
 ## 配置环境变量<a name="env_set"></a>
 
