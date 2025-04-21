@@ -83,6 +83,39 @@ std::vector<std::vector<int64_t>> MergeContinuousPairs(const std::vector<std::pa
   return continuous_ids;
 }
 
+enum class TraversalDirection : int32_t {
+  OUTPUT_PATH = 0,
+  INPUT_PATH,
+};
+
+void FindAllNodesInPath(ge::Node *node, std::unordered_set<ge::Node *> &result, TraversalDirection direct) {
+  std::queue<ge::Node *> node_queue;
+  std::unordered_set<ge::Node *> visited;
+  node_queue.push(node);
+  while (!node_queue.empty()) {
+    auto current = node_queue.front();
+    node_queue.pop();
+    if (visited.find(current) != visited.end()) {
+      continue;
+    }
+    visited.insert(current);
+    result.insert(current);
+    if (direct == TraversalDirection::INPUT_PATH) {
+      for (const auto &output : current->GetInAllNodes()) {
+        if (visited.find(output.get()) == visited.end()) {
+          node_queue.push(output.get());
+        }
+      }
+    } else {
+      for (const auto &output : current->GetOutDataNodes()) {
+        if (visited.find(output.get()) == visited.end()) {
+          node_queue.push(output.get());
+        }
+      }
+    }
+  }
+}
+
 Status StoreLoadCancellation(ascir::ImplGraph &owner_graph) {
   for (auto node : owner_graph.GetAllNodes()) {
     if (!IsOps<Store>(node)) {
@@ -191,64 +224,6 @@ Status SetAxisInfoForScalar(ascir::ImplGraph &owner_graph) {
       output_attr->attr.repeats = repeat_stride;
       output_attr->attr.strides = repeat_stride;
     }
-  }
-  return ge::SUCCESS;
-}
-
-Status GetContinuousZeroStrideAxes(ge::AscGraph &impl_graph, std::set<int64_t> &all_zero_strides_ids) {
-  std::set<int64_t> real_non_continuous_ids;
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-    if (ScheduleUtils::IsReduce(node)) {
-      const std::vector<ge::Expression> &src_strides = node->inputs[0].attr.strides;
-      const std::vector<ge::Expression> &dst_strides = node->outputs[0].attr.strides;
-      auto &axis = node->outputs[0].attr.axis;
-      GE_ASSERT_TRUE(src_strides.size() == axis.size(),
-                     "Node [%s]'s input strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     src_strides.size(), axis.size());
-      GE_ASSERT_TRUE(dst_strides.size() == axis.size(),
-                     "Node [%s]'s output strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     dst_strides.size(), axis.size());
-      for (size_t i = 0UL; i < src_strides.size(); ++i) {
-        if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
-          real_non_continuous_ids.insert(axis[i]);
-        }
-      }
-      continue;
-    }
-    if (ScheduleUtils::IsBroadcast(node)) {
-      const std::vector<ge::Expression> &src_strides = node->inputs[0].attr.strides;
-      const std::vector<ge::Expression> &dst_strides = node->outputs[0].attr.strides;
-      auto &axis = node->outputs[0].attr.axis;
-      GE_ASSERT_TRUE(src_strides.size() == axis.size(),
-                     "Node [%s]'s input strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     src_strides.size(), axis.size());
-      GE_ASSERT_TRUE(dst_strides.size() == axis.size(),
-                     "Node [%s]'s output strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     dst_strides.size(), axis.size());
-      for (size_t i = 0UL; i < src_strides.size(); ++i) {
-        if (src_strides[i] != dst_strides[i] && src_strides[i] == 0) {
-          real_non_continuous_ids.insert(axis[i]);
-        }
-      }
-      continue;
-    }
-    for (const auto &output : node->outputs()) {
-      const auto &axis = output->attr.axis;
-      const auto &strides = output->attr.strides;
-      GE_ASSERT_TRUE(axis.size() == strides.size());
-      for (size_t i = 0UL; i < axis.size(); ++i) {
-        if (strides[i] == ge::sym::kSymbolZero) {
-          all_zero_strides_ids.emplace(axis[i]);
-        }
-      }
-    }
-  }
-
-  for (int64_t real_non_continuous_id : real_non_continuous_ids) {
-    all_zero_strides_ids.erase(real_non_continuous_id);
   }
   return ge::SUCCESS;
 }
@@ -554,32 +529,34 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
 }
 
 Status Optimizer::ChangeZeroStrideAxesContinuous(ge::AscGraph &impl_graph) const {
-  std::set<int64_t> all_zero_strides_ids;
-  GE_ASSERT_SUCCESS(GetContinuousZeroStrideAxes(impl_graph, all_zero_strides_ids));
-  if (all_zero_strides_ids.empty()) {
-    return ge::SUCCESS;
-  }
+  std::unordered_set<ge::Node *> needs_strides_nodes;
+
   for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
+    if (ScheduleUtils::IsReduce(node)) {
+      FindAllNodesInPath(node.get(), needs_strides_nodes, TraversalDirection::OUTPUT_PATH);
+    }
+    if (ScheduleUtils::IsBroadcast(node)) {
+      FindAllNodesInPath(node.get(), needs_strides_nodes, TraversalDirection::INPUT_PATH);
+    }
+  }
+
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node) || needs_strides_nodes.count(node.get()) > 0UL) {
       continue;
     }
     for (const auto &output : node->outputs()) {
-      const auto &axis = output->attr.axis;
       auto &strides = output->attr.strides;
       const auto &repeats = output->attr.repeats;
-      GE_ASSERT_TRUE(axis.size() == strides.size());
-      GE_ASSERT_TRUE(axis.size() == repeats.size());
+      GE_ASSERT_TRUE(strides.size() == repeats.size());
 
-      for (auto it = all_zero_strides_ids.rbegin(); it != all_zero_strides_ids.rend(); ++it) {
-        auto iter = std::find(axis.begin(), axis.end(), *it);
-        if (iter == axis.end()) {
+      for (auto i = static_cast<int64_t>(strides.size() - 1); i >= 0; --i) {
+        if (strides[i] != ge::sym::kSymbolZero) {
           continue;
         }
-        size_t cur_idx = static_cast<size_t>(iter - axis.begin());
-        if (cur_idx == axis.size() - 1UL) {
-          strides[cur_idx] = ge::sym::kSymbolOne;
+        if (i == static_cast<int64_t>(strides.size() - 1)) {
+          strides[i] = ge::sym::kSymbolOne;
         } else {
-          strides[cur_idx] = repeats[cur_idx + 1UL] * strides[cur_idx + 1UL];
+          strides[i] = repeats[i + 1] * strides[i + 1];
         }
       }
     }
