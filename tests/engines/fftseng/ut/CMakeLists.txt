@@ -106,6 +106,7 @@ add_executable(ffts_ut
         ${CMAKE_CURRENT_LIST_DIR}/testcase/engine/fftsplus_engine_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/graph_optimizer/fftsplus_graph_optimizer_unittest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/main.cc
+        ${CMAKE_CURRENT_LIST_DIR}/testcase/param_calculator/ffts_param_calculator_unittest.cc
         )
 
 target_include_directories(ffts_ut PRIVATE

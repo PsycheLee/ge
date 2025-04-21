@@ -100,6 +100,7 @@ add_executable(ffts_st
         ${CMAKE_CURRENT_LIST_DIR}/testcase/task_builder/fftsplus_dynamic_task_builder_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/common/common_stest.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/common/ffts_configuration_stest.cc
+        ${CMAKE_CURRENT_LIST_DIR}/testcase/param_calculator/ffts_param_calculator_stest.cc
         )
 
 target_include_directories(ffts_st PRIVATE

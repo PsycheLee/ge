@@ -38,7 +38,7 @@ using namespace fe;
 using namespace ffts;
 using namespace ge;
 
-class AiCoreCalcOpRunningParamTest : public testing::Test
+class STEST_AiCoreCalcOpRunningParamTest : public testing::Test
 {
 protected:
 	void SetUp()
@@ -126,7 +126,7 @@ public:
   std::shared_ptr<fe::AICoreOpsKernelBuilder> aicore_ops_kernel_builder_ptr_{ nullptr };
 };
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamSuccess)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamSuccess)
 {
   Status ret = aicore_ops_kernel_builder_ptr_->CalcOpRunningParam(*node_);
 	EXPECT_EQ(ffts::SUCCESS, ret);
@@ -141,7 +141,7 @@ TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamSuccess)
   }
 }
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamManualMode)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamManualMode)
 {
   slice_info_ptr_->thread_mode = 0;
   Status ret = aicore_ops_kernel_builder_ptr_->CalcOpRunningParam(*node_);
@@ -159,7 +159,7 @@ TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamManualMode)
   slice_info_ptr_->thread_mode = 1;
 }
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamDynamicShape)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamDynamicShape)
 {
   Status ret = aicore_ops_kernel_builder_ptr_->CalcOpRunningParam(*nodedy_);
 	EXPECT_EQ(ffts::SUCCESS, ret);
@@ -174,7 +174,7 @@ TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamDynamicShape)
   }
 }
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamSliceNumIs0Fail)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamSliceNumIs0Fail)
 {
   slice_info_ptr_->slice_instance_num = 0;
   Status ret = aicore_ops_kernel_builder_ptr_->CalcOpRunningParam(*node_);
@@ -182,7 +182,7 @@ TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamSliceNumIs0Fail)
   slice_info_ptr_->slice_instance_num = 2;
 }
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamSliceNullptrSuccess)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamSliceNullptrSuccess)
 {
   ffts::ThreadSliceMapPtr slice_info_ptr = nullptr;
 	node_->GetOpDesc()->SetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
@@ -192,7 +192,7 @@ TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamSliceNullptrSuccess)
   node_->GetOpDesc()->SetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr_);
 }
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamCalcOutputFail)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamCalcOutputFail)
 {
   slice_info_ptr_->output_tensor_slice.clear();
   Status ret = aicore_ops_kernel_builder_ptr_->CalcOpRunningParam(*node_);
@@ -207,10 +207,9 @@ TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamCalcOutputFail)
   }
 }
 
-TEST_F(AiCoreCalcOpRunningParamTest, CalcOpRunningParamCalcInputFail)
+TEST_F(STEST_AiCoreCalcOpRunningParamTest, CalcOpRunningParamCalcInputFail)
 {
   slice_info_ptr_->input_tensor_slice.clear();
   Status ret = aicore_ops_kernel_builder_ptr_->CalcOpRunningParam(*node_);
 	EXPECT_EQ(ffts::SUCCESS, ret);
 }
-
