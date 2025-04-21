@@ -4712,8 +4712,10 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
     return SUCCESS;
   }
   PassManager graph_pass_for_autofuse;
+  GE_TIMESTAMP_START(Symbolize);
   GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
                           compute_graph->GetName().c_str());
+  GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
   GuardCodegen guard_codegen{};

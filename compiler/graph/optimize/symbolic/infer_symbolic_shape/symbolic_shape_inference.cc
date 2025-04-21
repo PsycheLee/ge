@@ -113,22 +113,6 @@ graphStatus CreateExpression(const ge::DataType dtype, const uint8_t *ptr, size_
   return ge::GRAPH_SUCCESS;
 }
 
-void GetInputNodesInfo(const ge::NodePtr &node, const GeTensorDescPtr &desc_ptr, std::string &name, int32_t &idx) {
-  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
-    const auto in_data_anchor_idx = in_anchor->GetIdx();
-    const auto input_desc = node->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(in_data_anchor_idx));
-    GE_IF_BOOL_EXEC(input_desc == nullptr, continue);
-    GE_IF_BOOL_EXEC(input_desc != desc_ptr, continue);
-    const auto peer_out_data_anchor = in_anchor->GetPeerOutAnchor();
-    GE_IF_BOOL_EXEC(peer_out_data_anchor == nullptr, continue);
-    const auto peer_out_data_node = peer_out_data_anchor->GetOwnerNode();
-    GE_IF_BOOL_EXEC(peer_out_data_node == nullptr, continue);
-    idx = peer_out_data_anchor->GetIdx();
-    name = peer_out_data_node->GetName();
-    break;
-  }
-}
-
 OpDescPtr CreateTensorShape(const GeTensorDesc &data_tensor) {
   GeTensorPtr tensor = MakeShared<GeTensor>();
   GE_ASSERT_NOTNULL(tensor, "New GeTensor failed");
@@ -155,7 +139,7 @@ OpDescPtr CreateTensorShape(const GeTensorDesc &data_tensor) {
   return OpDescUtils::CreateConstOp(tensor);
 }
 
-Status RecoverAbnormalReshape(const ComputeGraphPtr compute_graph, const NodePtr &reshape_node) {
+Status RecoverAbnormalReshape(const NodePtr &reshape_node) {
   GE_ASSERT_NOTNULL(reshape_node);
   if (reshape_node->GetType() != RESHAPE || reshape_node->GetAllInDataAnchorsSize() == 2U) {
     return ge::SUCCESS;
@@ -170,12 +154,16 @@ Status RecoverAbnormalReshape(const ComputeGraphPtr compute_graph, const NodePtr
   auto shape_op_desc = CreateTensorShape(*output_desc);
   GE_ASSERT_NOTNULL(shape_op_desc, "[Create][TensorShape] Failed to add shape for reshape");
 
+  auto compute_graph = reshape_node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(compute_graph);
+
   auto shape_node = compute_graph->AddNode(shape_op_desc);
   GE_ASSERT_NOTNULL(shape_node, "Add node:%s(%s) to graph:%s failed", shape_op_desc->GetNamePtr(),
                     shape_op_desc->GetTypePtr(), compute_graph->GetName().c_str());
   GE_ASSERT_SUCCESS(reshape_node->AddLinkFrom(shape_node));
-  GELOGD("[Reshape][Const]Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:1) success.",
-         shape_node->GetNamePtr(), shape_node->GetTypePtr(), reshape_node->GetNamePtr(), RESHAPE);
+  GELOGD("[Reshape][Const] In %s Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:1) success.",
+         compute_graph->GetName().c_str(), shape_node->GetNamePtr(), shape_node->GetTypePtr(),
+         reshape_node->GetNamePtr(), RESHAPE);
   return ge::SUCCESS;
 }
 
@@ -394,6 +382,8 @@ Status UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSymbolCompu
 }
 
 bool IsSameSymbolicTensor(const ge::GeTensorDescPtr &src, const ge::GeTensorDescPtr &dst) {
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(dst);
   auto src_attr = src->GetAttrsGroup<SymbolicDescAttr>();
   auto dst_attr = dst->GetAttrsGroup<SymbolicDescAttr>();
   if (src_attr == nullptr || dst_attr == nullptr) {
@@ -405,25 +395,26 @@ bool IsSameSymbolicTensor(const ge::GeTensorDescPtr &src, const ge::GeTensorDesc
 
 // 无需做infer symbol或decompose的场景：
 // 输入上存在SymbolicDescAttr为空
-bool NoNeedSymbolicShapeInfer(const ge::NodePtr &node) {
+bool NeedSymbolicShapeInfer(const ge::NodePtr &node) {
   if (OpTypeUtils::IsVariableNode(node->GetType()) || OpTypeUtils::IsConstNode(node->GetType()) ||
       (OpTypeUtils::IsDataNode(node->GetType()))) {
-    auto strType = node->GetType();
-    return false;
-      }
+    return true;
+  }
   auto op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
-  for (const auto &input_desc : op_desc->GetAllInputsDescPtr()) {
-    if (input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
-      std::string name;
-      int32_t idx = -1;
-      GetInputNodesInfo(node, input_desc, name, idx);
-      GELOGI("No symbolic desc attr for input of node %s(%s). input node: %s, idx %d", op_desc->GetType().c_str(),
-             op_desc->GetName().c_str(), name.c_str(), idx);
-      return true;
+  for (const auto &in_anchor : node->GetAllInDataAnchors()) {
+    const auto in_data_anchor_idx = in_anchor->GetIdx();
+    const auto input_desc = node->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(in_data_anchor_idx));
+    if (input_desc != nullptr && input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
+      auto peer_anchor = in_anchor->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(peer_anchor);
+      GELOGI("No symbolic desc attr for input of node %s(%s), idx %d, input node: %s(%s)", node->GetNamePtr(),
+             node->GetTypePtr(), in_data_anchor_idx, peer_anchor->GetOwnerNode()->GetName().c_str(),
+             peer_anchor->GetOwnerNode()->GetType().c_str());
+      return false;
     }
   }
-  return false;
+  return true;
 }
 }  // namespace
 
@@ -469,7 +460,7 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
   // 设置context
   ShapeEnvGuarder guarder(root_graph->GetAttrsGroup<ShapeEnvAttr>());
   for (auto &node : graph->GetAllNodes()) {
-    if (NoNeedSymbolicShapeInfer(node)) {
+    if (!NeedSymbolicShapeInfer(node)) {
       GELOGI("no need infer symbolic shape for node %s[%s]", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
@@ -482,7 +473,7 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
     }
 
     // 1. 在FE的融合阶段，一些融合pass会产生非标的reshape算子，reshape算子只有一个输入一个输出，输出是静态，恢复一下该非标reshape
-    GE_ASSERT_SUCCESS(RecoverAbnormalReshape(graph, node));
+    GE_ASSERT_SUCCESS(RecoverAbnormalReshape(node));
     const auto ret = InferOneNode(node);
     GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[InferOneNode] failed,name[%s]", node->GetName().c_str());
     if (ret == UNSUPPORTED) {
@@ -506,6 +497,7 @@ Status SymbolicShapeInference::UseStaticShapeIfWeCan(OpDescPtr &op_desc) const {
     }
     auto attr = output_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(attr);
+    attr->symbolic_tensor = gert::SymbolTensor();
     for (const auto &dim : output_desc->GetOriginShape().GetDims()) {
       attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims().push_back(ge::Symbol(dim));
     }
@@ -653,6 +645,7 @@ graphStatus SymbolicShapeInference::UpdateSymbolShapeAndDtypeToPeerInputs(const 
   GE_ASSERT_NOTNULL(op_desc);
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     auto output_tensor_desc = op_desc->MutableOutputDesc(out_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(output_tensor_desc);
     for (const auto &peer_anchor : out_anchor->GetPeerInDataAnchors()) {
       auto peer_anchor_opdesc = peer_anchor->GetOwnerNode()->GetOpDesc();
       if (peer_anchor_opdesc == nullptr) {
