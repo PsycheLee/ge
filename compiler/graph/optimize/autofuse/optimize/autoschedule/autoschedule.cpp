@@ -25,8 +25,101 @@
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
+
+bool IsRedundantBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &brc_node,
+                          const ge::AscNodePtr &pre_node, const uint32_t pre_node_out_index) {
+  auto &brc_in_strides = pre_node->outputs[pre_node_out_index].attr.vectorized_strides;
+  auto &brc_out_strides = brc_node->outputs[0].attr.vectorized_strides;
+
+  if (brc_out_strides.size() != brc_in_strides.size()) {
+    GELOGD("Graph [%s] Broadcast [%s] output vector strides.size(%zu) != in vector strides.size(%zu), skip it",
+           impl_graph.GetName().c_str(), brc_node->GetNamePtr(), brc_out_strides.size(), brc_in_strides.size());
+    return false;
+  }
+  return brc_out_strides == brc_in_strides;
 }
 
+/**
+ *    pre_pre_node
+ *        |
+ *    pre_node(broadcast)
+ *       |
+ *    brc_node(broadcast)
+ */
+bool IsContinuesBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &brc_node,
+                          const ge::AscNodePtr &pre_node) {
+  if (!optimize::ScheduleUtils::IsBroadcast(pre_node) || pre_node->GetOutNodesSize() != 1UL ||
+      pre_node->GetInNodesSize() != 1UL) {
+    return false;
+  }
+  auto &in_vec_axis = pre_node->inputs[0].attr.vectorized_axis;
+  auto &out_vec_axis = brc_node->outputs[0].attr.vectorized_axis;
+  if (in_vec_axis.size() != out_vec_axis.size() || in_vec_axis.size() <= 1UL) {
+    return false;
+  }
+
+  std::vector<ge::Expression> in_vec_repeats;
+  if (optimize::ScheduleUtils::GetNodeInputVectorRepeats(pre_node, in_vec_repeats) != ge::SUCCESS) {
+    GELOGD("Graph [%s], get [%s] input vector repeats failed.", impl_graph.GetName().c_str(), pre_node->GetNamePtr());
+    return false;
+  }
+  std::vector<ge::Expression> out_vec_repeats;
+  if (optimize::ScheduleUtils::GetNodeOutVectorRepeats(brc_node, out_vec_repeats) != ge::SUCCESS) {
+    GELOGD("Graph [%s], get [%s] output vector repeats failed.", impl_graph.GetName().c_str(), brc_node->GetNamePtr());
+    return false;
+  }
+
+  std::vector<bool> brc_axes(in_vec_repeats.size(), false);
+  for (size_t i = 0UL; i < in_vec_repeats.size(); i++) {
+    brc_axes[i] = in_vec_repeats[i] != out_vec_repeats[i];
+    GELOGD("Graph [%s], Node [%s] and [%s], index: %zu, in_repeat: %s, out_repeat: %s, is brc: %d",
+           impl_graph.GetName().c_str(), brc_node->GetNamePtr(), pre_node->GetNamePtr(), i,
+           in_vec_repeats[i].Serialize().get(), out_vec_repeats[i].Serialize().get(), static_cast<bool>(brc_axes[i]));
+  }
+
+  auto pattern = [&in_vec_repeats](std::vector<size_t> indices) {
+    std::vector<bool> pattern_axes(in_vec_repeats.size(), false);
+    for (const size_t index : indices) {
+      pattern_axes[index] = true;
+    }
+    return pattern_axes;
+  };
+
+  // 场景1: 右侧连续2个广播轴
+  auto right_two_continues = pattern({in_vec_repeats.size() - 1UL, in_vec_repeats.size() - 2UL});
+  if (right_two_continues == brc_axes) {
+    GELOGD("Graph [%s], [%s] and [%s], find two continues brc axes starting from right.", impl_graph.GetName().c_str(),
+           brc_node->GetNamePtr(), pre_node->GetNamePtr());
+    return true;
+  }
+
+  // 场景2: 左侧连续2个广播轴
+  auto left_two_continues = pattern({0UL, 1UL});
+  if (left_two_continues == brc_axes) {
+    GELOGD("Graph [%s], [%s] and [%s], find two continues brc axes starting from left.", impl_graph.GetName().c_str(),
+           brc_node->GetNamePtr(), pre_node->GetNamePtr());
+    return true;
+  }
+
+  return false;
+}
+
+Status RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
+                  const ge::OutDataAnchorPtr &pre_out_anchor) {
+  for (auto &out_anchor : node->GetAllOutDataAnchors()) {
+    GE_CHECK_NOTNULL(out_anchor);
+    for (auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_CHECK_NOTNULL(next_in_anchor);
+      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, next_in_anchor, pre_out_anchor));
+    }
+  }
+  ge::NodeUtils::UnlinkAll(*node);
+  GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
+  ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
+  return ge::SUCCESS;
+}
+
+}  // namespace
 namespace optimize::autoschedule {
 // Ensure the axes order starts from 0 and increments sequentially.
 static void NormalizeAxisOrder(AxisGroup &axes_group) {
@@ -236,6 +329,7 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
 }
 
 Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph) {
+  ascir::utils::DumpGraph(impl_graph, "BeforeRemoveRedundantBroadcastNode");
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (!ScheduleUtils::IsBroadcast(node) || node->inputs.Size() != 1) {
       continue;
@@ -254,30 +348,21 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
                            pre_node->GetTypePtr(), pre_node->GetNamePtr(), pre_node->GetAllOutDataAnchorsSize(),
                            pre_node_out_index);
 
-    auto &brc_out_strides = node->outputs[0].attr.vectorized_strides;
-    auto &brc_in_strides = pre_node->outputs[pre_node_out_index].attr.vectorized_strides;
-
-    if (brc_out_strides.size() != brc_in_strides.size()) {
-      GELOGD("Graph [%s] Broadcast [%s] output vector strides.size(%zu) != in vector strides.size(%zu), skip it",
-             impl_graph.GetName().c_str(), node->GetNamePtr(), brc_out_strides.size(), brc_in_strides.size());
-      continue;
+    if (IsRedundantBroadcast(impl_graph, node, pre_node, pre_node_out_index)) {
+      GELOGD("Graph [%s] Broadcast [%s] is redundant, remove it.", impl_graph.GetName().c_str(), node->GetNamePtr());
+      GE_ASSERT_SUCCESS(RemoveNode(impl_graph, node, pre_node_out_anchor));
+    } else if (IsContinuesBroadcast(impl_graph, node, pre_node)) {
+      GELOGD("Graph [%s] Broadcast [%s] is continues, remove it.", impl_graph.GetName().c_str(),
+             pre_node->GetNamePtr());
+      node->inputs[0].attr = pre_node->inputs[0].attr;
+      GE_CHECK_NOTNULL(pre_node->GetInDataAnchor(0));
+      auto pre_pre_node_out_anchor = pre_node->GetInDataAnchor(0)->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(pre_pre_node_out_anchor);
+      GE_ASSERT_SUCCESS(RemoveNode(impl_graph, pre_node, pre_pre_node_out_anchor));
     }
-    if (brc_out_strides != brc_in_strides) {
-      GELOGD("Graph [%s] Broadcast [%s] is not redundant, skip it", impl_graph.GetName().c_str(), node->GetNamePtr());
-      continue;
-    }
-    GELOGD("Graph [%s] Broadcast [%s] is redundant, remove it.", impl_graph.GetName().c_str(), node->GetNamePtr());
-    for (auto &brc_out_anchor : node->GetAllOutDataAnchors()) {
-      GE_CHECK_NOTNULL(brc_out_anchor);
-      for (auto &next_in_anchor : brc_out_anchor->GetPeerInDataAnchors()) {
-        GE_CHECK_NOTNULL(next_in_anchor);
-        GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(brc_out_anchor, next_in_anchor, pre_node_out_anchor));
-      }
-    }
-    ge::NodeUtils::UnlinkAll(*node);
-    GE_CHECK_NOTNULL(ge::AscGraphUtils::GetComputeGraph(impl_graph));
-    ge::GraphUtils::RemoveNodeWithoutRelink(ge::AscGraphUtils::GetComputeGraph(impl_graph), node);
+    GELOGD("Graph [%s] Broadcast [%s] is not redundant, skip it.", impl_graph.GetName().c_str(), node->GetNamePtr());
   }
+  ascir::utils::DumpGraph(impl_graph, "AfterRemoveRedundantBroadcastNode");
   return ge::SUCCESS;
 }
 

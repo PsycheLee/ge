@@ -187,6 +187,38 @@ static void ReplaceAxisId(const std::unordered_map<int64_t, int64_t> &old_id_to_
   }
 }
 
+Status ScheduleUtils::GetVectorRepeats(const std::vector<ge::Expression> &repeats, const std::vector<int64_t> &axis,
+                                       const std::vector<int64_t> &vector_axis,
+                                       std::vector<ge::Expression> &vector_repeats) {
+  GE_ASSERT_EQ(repeats.size(), axis.size());
+  GE_ASSERT_TRUE(vector_axis.size() <= axis.size());
+  GE_ASSERT_TRUE(!vector_axis.empty());
+
+  std::map<int64_t, ge::Expression> id_2_repeat_map;
+  for (size_t i = 0UL; i < repeats.size(); ++i) {
+    id_2_repeat_map[axis[i]] = repeats[i];
+  }
+  vector_repeats.clear();
+  for (const auto &v_axis : vector_axis) {
+    GE_ASSERT_TRUE(id_2_repeat_map.find(v_axis) != id_2_repeat_map.end());
+    vector_repeats.push_back(id_2_repeat_map.at(v_axis));
+  }
+  return ge::SUCCESS;
+}
+
+Status ScheduleUtils::GetNodeInputVectorRepeats(const ascir::NodeView &node,
+                                                std::vector<ge::Expression> &vector_repeats) {
+  GE_ASSERT_NOTNULL(node);
+  const auto &attr = node->inputs[0].attr;
+  return GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vector_repeats);
+}
+
+Status ScheduleUtils::GetNodeOutVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats) {
+  GE_ASSERT_NOTNULL(node);
+  const auto &attr = node->outputs[0].attr;
+  return GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vec_repeats);
+}
+
 void ScheduleUtils::NormalizeAxisIds(const ge::AscGraph &graph) {
   auto all_axis = graph.GetAllAxis();
   std::unordered_map<int64_t, int64_t> origin_id_to_new_id;

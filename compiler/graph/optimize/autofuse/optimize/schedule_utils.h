@@ -246,6 +246,11 @@ class ScheduleUtils {
 
   static void NormalizeAxisIds(const ge::AscGraph &graph);
 
+  static Status GetVectorRepeats(const std::vector<ge::Expression> &repeats, const std::vector<int64_t> &axis,
+                                 const std::vector<int64_t> &vector_axis, std::vector<ge::Expression> &vec_repeats);
+  static Status GetNodeInputVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
+  static Status GetNodeOutVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
+
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
   static bool IsNormStruct(const ascir::ImplGraph &implGraph);
   static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
