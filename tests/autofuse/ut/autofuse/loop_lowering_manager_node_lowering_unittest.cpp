@@ -1488,6 +1488,30 @@ TEST_F(LoopNodeLoweringUT, LoweringUnsqueeze) {
             "tmp3 = ops.Store(\"Unsqueeze_0:0\", tmp2)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, LoweringSqueeze) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "1", "2", "1"});
+    auto squeeze = es::Squeeze(data0, {1, 3});
+    squeeze.SetSymbolShape({"s0", "2"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto squeeze = cg->FindFirstNodeMatchType("Squeeze");
+  ASSERT_NE(squeeze, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(squeeze->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Squeeze(tmp0, 1)\n"
+            "tmp2 = ops.Squeeze(tmp1, 2)\n"
+            "tmp3 = ops.Store(\"Squeeze_0:0\", tmp2)\n");
+}
+
 TEST_F(LoopNodeLoweringUT, LoweringDivNoNan) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

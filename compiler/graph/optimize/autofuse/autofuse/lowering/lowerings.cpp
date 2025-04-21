@@ -1583,6 +1583,18 @@ REGISTER_LOWERING(Unsqueeze) {
   return GRAPH_SUCCESS;
 }
 
+REGISTER_LOWERING(Squeeze) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  int32_t data_type = 0;
+  std::vector<int64_t> vec_axes;
+  GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axis", vec_axes));
+  for (size_t i = 0; i < vec_axes.size(); i++) {
+    x = loop::Squeeze(x, vec_axes[i] - static_cast<int64_t>(i));
+  }
+  loop::Store(node->GetOutDataAnchor(0), x);
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_LOWERING(DivNoNan) {
   auto x1 = loop::Load(node->GetInDataAnchor(0));
   auto x2 = loop::Load(node->GetInDataAnchor(1));
@@ -1795,8 +1807,8 @@ REGISTER_LOWERING(Reshape) {
   const auto &op_desc = node->GetOpDesc();
   int64_t axis = 0;
   int64_t num_axes = -1L;
-  GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "axis", axis), "Failed to get attr axis");
-  GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, "num_axes", num_axes), "Failed to get attr num_axes");
+  GE_WARN_ASSERT(AttrUtils::GetInt(op_desc, "axis", axis), "Failed to get attr axis");
+  GE_WARN_ASSERT(AttrUtils::GetInt(op_desc, "num_axes", num_axes), "Failed to get attr num_axes");
   GE_WARN_ASSERT(axis == 0 && num_axes == -1L, "Attr axis must be 0 and num_axes must be -1");
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);

@@ -41,14 +41,22 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_DUMP(graph, "AutoFuser_AfterPatternFusion");
 
   ge::AscIrLowerer lowerer;
+  auto start_lowering = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
+  auto end_lowering = std::chrono::high_resolution_clock::now();
+  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [Lowering] is [%lu] micro seconds.",
+          std::chrono::duration_cast<std::chrono::microseconds>(end_lowering - start_lowering).count());
   GE_DUMP(graph, "AutoFuser_AfterLowering");
 
   ge::FusionStrategySolver fusion_strategy_solver;
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
   GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
 
+  auto start_lifting = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(lowerer.Lifting(graph));
+  auto end_lifting = std::chrono::high_resolution_clock::now();
+  GEEVENT("[AUTOFUSE_PERFTRACE] The time cost of [Lifting] is [%lu] micro seconds.",
+          std::chrono::duration_cast<std::chrono::microseconds>(end_lifting - start_lifting).count());
   GE_DUMP(graph, "AutoFuser_AfterLifting");
 
   AscBackendPostProcessor post_processor;
