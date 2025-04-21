@@ -19,7 +19,7 @@
 #include "inc/graph/ge_local_context.h"
 #include "toolchain/slog.h"
 #include "framework/ge_runtime_stub/include/common/env_path.h"
-#include "graph/ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "tests/framework/ge_runtime_stub/include/common/topo_checker.h"
 #include "tests/framework/ge_runtime_stub/include/common/summary_checker.h"
 #include "tests/depends/faker/space_registry_faker.h"

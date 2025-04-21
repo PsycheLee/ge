@@ -41,7 +41,7 @@ set(PROTO_LIST
     "${METADEF_DIR}/proto/dflow.proto"
     "${METADEF_DIR}/proto/flow_model.proto"
     "${METADEF_DIR}/proto/attr_group_base.proto"
-    "${METADEF_DIR}/proto/ascend_ir.proto"
+    "${METADEF_DIR}/proto/ascendc_ir.proto"
     "${AIR_CODE_DIR}/base/pne/data_flow/proto/udf_attr.proto"
     "${AIR_CODE_DIR}/base/pne/data_flow/proto/udf_def.proto"
 )
@@ -61,7 +61,7 @@ file(GLOB_RECURSE METADEF_SRCS CONFIGURE_DEPENDS
 )
 
 file(GLOB_RECURSE ASCIR_EXCLUDE_SOURCE CONFIGURE_DEPENDS
-        "${METADEF_DIR}/graph/ascend_ir/utils/mem_utils.cc"
+        "${METADEF_DIR}/graph/ascendc_ir/utils/mem_utils.cc"
         )
 
 list(REMOVE_ITEM METADEF_SRCS ${ASCIR_EXCLUDE_SOURCE})
