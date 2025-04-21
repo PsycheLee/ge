@@ -5,6 +5,7 @@ import tempfile
 import argparse
 import subprocess
 from typing import List
+from tbe.common.platform.platform_info import get_soc_spec
 
 class ExtractError(Exception):
     """Extract host stub base exception."""
@@ -19,7 +20,7 @@ def generate_cmake_lists(args: argparse.Namespace):
     source += "set(CMAKE_CXX_STANDARD 17)\n"
     source += "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
 
-    source += f"set(SOC_VERSION {args.soc_version} CACHE STRING \"system on chip type\")\n"
+    source += f"set(SOC_VERSION {get_soc_spec("SHORT_SOC_VERSION")} CACHE STRING \"system on chip type\")\n"
 
     # 获取特定环境变量的值
     home_dir = os.environ.get('ASCEND_OPP_PATH')
@@ -85,7 +86,6 @@ def generate_cmake_lists(args: argparse.Namespace):
 
 def parse_compile_args(argv: List[str]):
     parser = argparse.ArgumentParser()
-    parser.add_argument('-v', '--soc_version', type=str, default='ascend910b1', help='Target soc version.')
     parser.add_argument('--lib_type', default='SHARED', type=str, help='Generate lib type.')
     parser.add_argument('--host_files', type=str, required=True, help='Host file name.')
     parser.add_argument('--device_files', type=str, required=True, help='Device file name.')
@@ -100,7 +100,7 @@ def main(argv: List[str], temp_dir):
     # 解析编译的参数
     print(argv)
     args = parse_compile_args(argv)
-    args.lib_type = str.upper(args.lib_type)
+    args.lib_type = str.upper(args.lib_type);
 
     # 生成CmakeList.txt
     source = generate_cmake_lists(args)
