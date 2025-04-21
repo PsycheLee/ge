@@ -26,6 +26,7 @@
 #include "graph/operator_reg.h"
 #include "register/op_impl_register_v2_impl.h"
 #include <common_error_codes.h>
+#include "graph/optimize/symbolic/shape_env_guarder.h"
 
 namespace ge {
 REG_OP(Pow)
@@ -2433,7 +2434,9 @@ TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_and_repeat_infer) {
   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(graph, {tensor0, tensor1, tensor2, tensor3, tensor4}), ge::SUCCESS);
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
-
+  auto attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
   auto repeat1_node = graph->FindNode("repeat1");
   ASSERT_NE(repeat1_node, nullptr);
   auto op_desc1 = repeat1_node->GetOpDesc();

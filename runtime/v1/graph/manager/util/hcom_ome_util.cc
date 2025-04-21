@@ -32,7 +32,10 @@ const std::map<int64_t, HcclDataType> kConstOpHcclDataType = {
     {ge::DT_UINT16, HCCL_DATA_TYPE_UINT16},
     {ge::DT_UINT32, HCCL_DATA_TYPE_UINT32},
     {ge::DT_UINT64, HCCL_DATA_TYPE_UINT64},
-    {ge::DT_BF16, HCCL_DATA_TYPE_BFP16}
+    {ge::DT_BF16, HCCL_DATA_TYPE_BFP16},
+    {ge::DT_HIFLOAT8, HCCL_DATA_TYPE_HIF8},
+    {ge::DT_FLOAT8_E5M2, HCCL_DATA_TYPE_FP8E5M2},
+    {ge::DT_FLOAT8_E4M3FN, HCCL_DATA_TYPE_FP8E4M3},
 };
 
 static std::map<HcclDataType, int32_t> kConstOpHcclDataTypeSize = {
@@ -47,7 +50,10 @@ static std::map<HcclDataType, int32_t> kConstOpHcclDataTypeSize = {
     {HCCL_DATA_TYPE_UINT16, sizeof(uint16_t)},
     {HCCL_DATA_TYPE_UINT32, sizeof(uint32_t)},
     {HCCL_DATA_TYPE_UINT64, sizeof(uint64_t)},
-    {HCCL_DATA_TYPE_BFP16, sizeof(float) / 2U}
+    {HCCL_DATA_TYPE_BFP16, sizeof(float) / 2U},
+    {HCCL_DATA_TYPE_HIF8, sizeof(uint8_t)},
+    {HCCL_DATA_TYPE_FP8E5M2, sizeof(uint8_t)},
+    {HCCL_DATA_TYPE_FP8E4M3, sizeof(uint8_t)},
 };
 
 static std::map<HorovodReduceOp, HcclReduceOp> kHorovodRedOpToHcclRedOp = {

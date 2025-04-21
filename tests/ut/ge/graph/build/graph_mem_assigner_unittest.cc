@@ -938,6 +938,48 @@ TEST_F(UtestGraphMemAssigner, PhonyConcatWithRefNodeInputs_AssignSuccess) {
   EXPECT_EQ(b->GetOpDesc()->GetOutputOffset().at(0), ref_node2->GetOpDesc()->GetOutputOffset().at(0));
 }
 
+/*
+               a
+              /   \
+      ref_node1<--ref_node2
+             \     /  \
+               pc       b
+                |
+                c
+                |
+             netoutput
+ 用例关注点：
+ 1 a的同一个输出给到了两个ref_node，并且这两个ref_node的输出又给到了同一个pc
+ 2 ref_node2上带有input offset，表示从a的某个偏移上读取数据
+*/
+TEST_F(UtestGraphMemAssigner, PhonyConcatWithSameInputThrougRefNode_AssignSuccess) {
+  auto root_graph = block_mem_ut::BuildPhonyConcatWithSameInputThrougRefNode();
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+}
+
+/*
+               a
+              /   \
+      ref_node1--> ref_node2
+             \     /  \
+               pc       b
+                |
+                c
+                |
+             netoutput
+ 与上面的用例区别在与ref_node1和ref_node2的拓扑序。反向刷新时，ref_node1和ref_node2谁前进栈都得保证给a刷新的offset时正确的
+*/
+TEST_F(UtestGraphMemAssigner, PhonyConcatWithSameInputThrougRefNode_AssignSuccess2) {
+  auto root_graph = block_mem_ut::BuildPhonyConcatWithSameInputThrougRefNode2();
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+}
+
 TEST_F(UtestGraphMemAssigner, AssignContinuousInputMemoryWithAtomicProcess) {
   DEF_GRAPH(graph) {
      auto atomic_memset = OP_CFG(MEMSET)

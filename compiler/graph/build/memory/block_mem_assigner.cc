@@ -2129,50 +2129,6 @@ void BlockMemAssigner::GetRefContinuousInputNodeAndFixedAddrPriorFlag(const std:
   }
 }
 
-///          a    b   c
-///          |___|___|
-///              |
-///          d   e   f
-///          |___|___|
-///              |
-///              g
-/// e and g are nopading continuous input, no need to alloc a's memory
-void BlockMemAssigner::GetCascadeContinuousNodeAssignMemoryFlag(const Node *const n, bool &no_need_assign_memory,
-                                                                uint32_t depth) const {
-  ++depth;
-  // n has been checked, only process one output
-  if ((n->GetAllOutDataAnchorsSize() != 1U) || (depth > kMaxDepthNum)) {
-    return;
-  }
-
-  const auto &out_anchor = n->GetOutDataAnchor(0U);
-  GE_CHECK_NOTNULL_EXEC(out_anchor, return);
-  for (auto const peer_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
-    GE_CHECK_NOTNULL_EXEC(peer_in_anchor, return);
-    const auto peer_node = peer_in_anchor->GetOwnerNodeBarePtr();
-    GE_CHECK_NOTNULL_EXEC(peer_node, return);
-
-    // Get the continuous input type of the node, default is false
-    bool is_input_continuous = false;
-    const auto peer_in_node_desc = peer_node->GetOpDescBarePtr();
-    GE_CHECK_NOTNULL_EXEC(peer_in_node_desc, return);
-
-    // If GetBool fail, is_input_continuous is false.
-    (void) ge::AttrUtils::GetBool(peer_in_node_desc, ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, is_input_continuous);
-    // not first node, no need alloc memory
-    if (is_input_continuous) {
-      if (peer_in_anchor->GetIdx() != 0) {
-        no_need_assign_memory = true;
-        GELOGI("CascadeContinuousNode[%s] no_need_assign_memory, it is node[%s]'s %d input.", n->GetNamePtr(),
-               peer_node->GetNamePtr(), peer_in_anchor->GetIdx() + 1);
-      } else {
-        GetCascadeContinuousNodeAssignMemoryFlag(peer_node, no_need_assign_memory, depth);
-      }
-    }
-  }
-  return;
-}
-
 ///          a   b   c
 ///          |   |   |
 ///          d   e   f
@@ -2304,8 +2260,8 @@ Status GetSrcNodeThroughRefNode(const Node *const node, const int32_t input_inde
 }
 
 bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t out_index, std::string &peer_name,
-                                                   uint32_t &peer_input_index, bool &no_need_assign_memory,
-                                                   bool &is_reuse_zero_copy, std::set<int64_t> &streams) {
+                                                   uint32_t &peer_input_index, bool &is_reuse_zero_copy,
+                                                   std::set<int64_t> &streams) {
   if (out_index >= n->GetAllOutDataAnchorsSize()) {
     return false;
   }
@@ -2345,9 +2301,8 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(new_peer);
     if (CheckIsZeroMemNodeType(new_peer->GetTypePtr()) ||
         ((has_lx_fusion_attr || is_separate_clean_continuous_input) && (new_peer_in_anchor->GetIdx() != 0))) {
-      GELOGI("Node[%s] output[%u] no_need_assign_memory, peer node[%s] type[%s] input[%u].", n->GetNamePtr(), out_index,
+      GELOGI("Node[%s] output[%u] peer node[%s] type[%s] input[%u].", n->GetNamePtr(), out_index,
              new_peer->GetNamePtr(), new_peer->GetTypePtr(), new_peer_in_anchor->GetIdx());
-      no_need_assign_memory = true;
       return false;
     }
 
@@ -2364,7 +2319,6 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
       is_reuse_zero_copy = false;
       bool_attr_.emplace_back(new_peer->GetOpDescBarePtr(), new_peer->GetOpDescBarePtr(),
                               0, ATTR_NAME_CONTINUOUS_INPUT_ALLOC, true);
-      GetCascadeContinuousNodeAssignMemoryFlag(new_peer, no_need_assign_memory, 0U);
       // lx fusion case assign max size for first block, so reuse as none continuous
       // In CleanSeparately policy, need to calculate the size of the input application memory of index 0 through
       // is_out_node_continuous_input
@@ -2382,6 +2336,69 @@ bool BlockMemAssigner::IsOutNodeSetContinuousInput(const NodePtr &n, uint32_t ou
     is_out_node_continuous_input = true;
   }
   return is_out_node_continuous_input;
+}
+/*
+ * 直连或经过RefNode间接连接连续输入节点的，有些情况只给第0个输入分配内存，大小是所有输入的总大小，其他输入不分配内存。
+ * 1. NoPadding连续输入只给第0个输入分配内存
+ * 2. 带Padding连续输入，一般情况下每个输入都分配内存，以下两个特殊情况下，只给第0个输入分配内存
+ * 2.1 输入上带有lx fusion（ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION）属性的
+ * 2.2 连续输入需要对输入做单独清零的（有need_gentask_atomic/ATOMIC_ATTR_INPUT_INDEX属性）
+ * 3. NoPadding连续输入级联场景，只给最后一个PhonyConcat的第0个输入分配内存
+ * 4. 既作为第0个输入，又作为其他输入的，需要分配内存。
+ */
+Status BlockMemAssigner::GetNoNeedAssignMemoryFlag(const NodePtr &n, uint32_t out_index,
+                                                   bool &no_need_assign_memory) const {
+  no_need_assign_memory = false;
+  auto node_desc = n->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(node_desc);
+  auto out_anchor = n->GetOutDataAnchor(out_index);
+  GE_ASSERT_NOTNULL(out_anchor);
+  std::vector<int64_t> offsets_for_fusion = {};
+  const auto has_lx_fusion_attr =
+      AttrUtils::GetListInt(node_desc, ATTR_NAME_OUTPUT_OFFSET_FOR_BUFFER_FUSION, offsets_for_fusion);
+
+  for (auto const peer_in_anchor : out_anchor->GetPeerInDataAnchorsPtr()) {
+    InDataAnchor *new_peer_in_anchor = nullptr;
+    const auto nopadding_continuous = MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in_anchor, true,
+                                                                                             new_peer_in_anchor);
+    bool continuous = false;
+    if (!nopadding_continuous) {
+      continuous = MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in_anchor, false,
+                                                                          new_peer_in_anchor);
+    }
+    if (!(continuous || nopadding_continuous)) {
+      continue;  // peer node does not need continuous memory
+    }
+    /*
+     * 判断输出节点是不是连续内存节点，不能只看直连的输出，而且也要看经过RefNode连接的节点
+     * new_peer不一定是n的直连输出，也可能是n经过一个或多个RefNod连接的输出节点
+     */
+    GE_ASSERT_NOTNULL(new_peer_in_anchor);
+    const auto new_peer = new_peer_in_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(new_peer);
+
+    if (new_peer_in_anchor->GetIdx() == 0) {
+      no_need_assign_memory = false;
+      break;
+    }
+    if (continuous) {
+      // lx_fusion memory only assign first input, broadcast's input some are variable some are not, reassign later
+      // In CleanSeparately policy, padding continuous input only allocate index 0 input
+      const bool is_separate_clean_continuous_input = IsSeparateCleanContinuousInputNode(new_peer);
+      if (!(has_lx_fusion_attr || is_separate_clean_continuous_input)) {
+        continue;
+      }
+    }
+    no_need_assign_memory = true;
+    GELOGI("%s name[%s] output[%u] peer[%s] input[%d] need continuous, input size[%u], nopadding_continuous[%d], "
+        "continuous[%d], has_lx_fusion_attr[%d]",
+        n->GetOwnerComputeGraphBarePtr()->GetName().c_str(), n->GetNamePtr(), out_index,
+        new_peer->GetNamePtr(), new_peer_in_anchor->GetIdx(),
+        new_peer->GetAllInDataAnchorsSize(), nopadding_continuous, continuous, has_lx_fusion_attr);
+  }
+  GELOGI("%s name[%s] output[%u] no_need_assign_memory:%d.",
+         n->GetOwnerComputeGraphBarePtr()->GetName().c_str(), n->GetNamePtr(), out_index, no_need_assign_memory);
+  return SUCCESS;
 }
 
 Status BlockMemAssigner::CalNodeAsContinuousInputMaxLife(const Node *const n, uint32_t out_index,
@@ -4043,8 +4060,8 @@ Status BlockMemAssigner::AssignOutputMemoryWithReuse(const NodePtr &node, std::v
     std::set<int64_t> streams;
     if (!no_need_assign_memory) {
       out_node_set_continuous_input =
-          IsOutNodeSetContinuousInput(node, i, peer_name, peer_input_index,
-                                      no_need_assign_memory, is_reuse_zero_copy, streams);
+          IsOutNodeSetContinuousInput(node, i, peer_name, peer_input_index, is_reuse_zero_copy, streams);
+      GE_ASSERT_SUCCESS(GetNoNeedAssignMemoryFlag(node, i, no_need_assign_memory));
       no_need_assign_memory = (no_need_assign_memory ||
                                IsAtomicOutputMemory(node, i, is_atomic, out_node_set_continuous_input) ||
                                IsNoNeedAssignMemory(node, node_index_io, i));
