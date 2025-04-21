@@ -1227,7 +1227,7 @@ class TestCodeGenLoadAbsStore():
 class TestComputeGraphInput():
     @staticmethod
     def construct_compute_graph():
-        test_graph = os.path.join(PYF_PATH, "test_seri_asc_graph.txt")
+        test_graph = os.path.join(PYF_PATH, "test_graph.txt")
         with open(test_graph, 'r', encoding='utf-8') as file:
             content = file.read()
         compute_graph = ascir.utils.deserialize("compute_graph", content)
@@ -1254,7 +1254,6 @@ class TestComputeGraphInput():
         except RuntimeError as e:
             pass
 
-    @pytest.mark.skip
     def test_computegraph_codegen(self):
         scheduler = Schedule()
         codegen = CodeGen(tiling_lib_path="./test", tiling_lib_codegen_symbol="test")

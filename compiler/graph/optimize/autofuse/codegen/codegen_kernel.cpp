@@ -144,6 +144,7 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
         ("global_" + to_string(tensor.attr.mem.tensor_id)) : ("local_" + to_string(tensor.attr.mem.tensor_id))
       ),
       id(tensor.attr.mem.tensor_id),
+      reuse_id(tensor.attr.mem.reuse_id),
       dtype(tensor.attr.dtype),
       alloc_type(tensor.attr.mem.alloc_type),
       position(tensor.attr.mem.position),
@@ -493,22 +494,14 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
   return ss.str();
 }
 
-std::string Tiler::ShareTensorVectorizedSize(const Tensor &tensor) const {
-  stringstream ss;
-  if (tensor.alloc_type == ge::AllocType::kAllocTypeQueue && tensor.share_pre_size != "0") {
-    std::string blk_align;
-    (void)KernelUtils::BlkAlign(tensor.dtype, blk_align);
-    ss << blk_align << "(" << tensor.share_pre_size << ") + ";
-  }
-  ss << this->TensorVectorizedSize(tensor);
-  return ss.str();
-}
-
 std::string Tiler::TensorVectorizedSize(const Tensor &tensor) const {
   if (tensor.vectorized_axis.size() == 0) {
     return "1";
   }
   stringstream ss;
+  std::string blk_align;
+  (void)KernelUtils::BlkAlign(tensor.dtype, blk_align);
+  ss << blk_align << "(";
   int64_t count = 0;
   for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
     auto &axis = this->GetAxis(tensor.vectorized_axis[i]);
@@ -526,7 +519,7 @@ std::string Tiler::TensorVectorizedSize(const Tensor &tensor) const {
     count++;
   }
 
-  ss << " + 1";
+  ss << " + 1)";
   return ss.str();
 }
 
@@ -780,6 +773,7 @@ Status TPipe::AddTensor(const Tensor& tensor) {
     } else {
         que->not_merge_tensors.insert(t.id);
     }
+    que->share_group[t.reuse_id].push_back(t.id);
   } else if (t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
     if (t.buf_id == ge::kIdNone) {
         GELOGE(ge::FAILED, "Codegen tensor[%ld,%s] buffer is none", t.id, t.name.c_str());
@@ -956,7 +950,7 @@ std::string TPipe::TensorSizeCalc() const {
 
   for (auto& [id, t] : this->tensors) {
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue) {
-      ss << t.size.DefineConst(this->tiler.ShareTensorVectorizedSize(t)) << std::endl;
+      ss << t.size.DefineConst(this->tiler.TensorVectorizedSize(t)) << std::endl;
       ss << t.que_buf_num.DefineConst(to_string(t.que_buf_num_value)) << std::endl;
     } else if (t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       ss << t.size.DefineConst(this->tiler.TensorVectorizedSize(t)) << std::endl;
@@ -1090,6 +1084,29 @@ Status TPipe::LocalTQueAlloc(std::string &result) const {
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
       tensor_depth_max << tensor->second.que_depth;
       tensor_bufnum_max << tensor->second.que_buf_num;
+    }
+
+    for (auto share_tensors : que.share_group) {
+      if (share_tensors.second.size() <= 1) {   // 仅有1个tensor 不需要合并计算
+        continue;
+      }
+      // 此处肯定不是第一个size
+      tensor_size_max << ", ";
+      // 多个tensor在一个que中且reuse id相同，需要计算reuse id相同这一组所有tensor size的综合
+      bool is_first_share = true;
+      for (auto tid : share_tensors.second) {
+        auto tensor = this->tensors.find(tid);
+        GE_ASSERT_TRUE(tensor != this->tensors.end(), "Codegen share tensor not found:%ld", tid);
+        if (is_first_share) {
+          is_first_share = false;
+        } else {
+          tensor_size_max << " + ";
+        }
+        std::string dtype_name;
+        GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
+          static_cast<int32_t>(tensor->second.dtype));
+        tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
+      }
     }
 
     tensor_size_max << ")";
@@ -2943,9 +2960,7 @@ bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const 
     if (!IsFirstShare(out)) {
       auto prev_tensor = tpipe.GetTensor(out.share_prev->id);
       auto size = ge::GetSizeByDataType(prev_tensor.dtype);
-      std::string blk_align;
-      (void)KernelUtils::BlkAlign(prev_tensor.dtype, blk_align);
-      relative_offset = blk_align + "(" + prev_tensor.size.name + ") * " + std::to_string(size);
+      relative_offset = t.que_share_offset.name + " + " +  prev_tensor.size.name + " * " + std::to_string(size);
       ss << t.que_share_offset.Assign(relative_offset);
       ss << std::endl;
     }

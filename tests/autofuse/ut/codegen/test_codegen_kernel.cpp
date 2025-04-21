@@ -124,7 +124,7 @@ TEST(CodegenKernel, Tiler_TensorVectorizedSize) {
   std::string dtype_name;
   codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
   EXPECT_EQ(tiler.TensorVectorizedSize(codegen::Tensor(tensor, dtype_name)), std::string{
-    "(t.s1 - 1) * t.s2 + (t.s2 - 1) + 1"});
+    "KernelUtils::BlkAlign<float>((t.s1 - 1) * t.s2 + (t.s2 - 1) + 1)"});
 }
 
 TEST(CodegenKernel, Tiler_TensorVectorizedSize_WhenNotVectorized) {
@@ -508,7 +508,7 @@ TEST(CodegenKernel, TPipe_TensorSizeCalc_AllocFromBuf) {
   tpipe.AddTensor(tensor);
 
   EXPECT_EQ(tpipe.TensorSizeCalc(), std::string{
-      "const uint32_t local_1_size = (t.s1 - 1) * t.s2 + (t.s2 - 1) + 1;\n"
+      "const uint32_t local_1_size = KernelUtils::BlkAlign<float>((t.s1 - 1) * t.s2 + (t.s2 - 1) + 1);\n"
   });
 }
 
@@ -553,7 +553,7 @@ TEST(CodegenKernel, TPipe_TensorSizeCalc_AllocFromQue) {
   tpipe.AddTensor(tensor);
 
   EXPECT_EQ(tpipe.TensorSizeCalc(), std::string{
-      "const uint32_t local_1_size = (t.s1 - 1) * t.s2 + (t.s2 - 1) + 1;\n"
+      "const uint32_t local_1_size = KernelUtils::BlkAlign<float>((t.s1 - 1) * t.s2 + (t.s2 - 1) + 1);\n"
       "const uint32_t local_1_que_buf_num = 4;\n"
   });
 }
@@ -712,6 +712,7 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
   tensor.attr.mem.tensor_id = 0;
   tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   tensor.attr.que.id = 1;
+  tensor.attr.mem.reuse_id = 1;
   tensor.attr.opt.merge_scope = 1;
   tpipe.AddTensor(tensor);
 
@@ -719,6 +720,7 @@ TEST(CodegenKernel, TPipe_LocalTQueAlloc) {
   tensor.attr.mem.tensor_id = 1;
   tensor.attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   tensor.attr.que.id = 1;
+  tensor.attr.mem.reuse_id = 2;
   tensor.attr.opt.merge_scope = ge::kIdNone;
   tpipe.AddTensor(tensor);
 
@@ -1440,7 +1442,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1_ShareLoad2Enq_DeqVec) {
     "LocalTensor<half> local_1;\n"
     "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n\n"
-    "q1_reuse1_offset = KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "q1_reuse1_offset = q1_reuse1_offset + local_1_size * 2;\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
     "local_2 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -1474,7 +1476,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1_ShareLoad2Enq_DeqVec_Load3ReuseLoad2) 
     "LocalTensor<half> local_1;\n"
     "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
     "load1();\n\n"
-    "q1_reuse1_offset = KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "q1_reuse1_offset = q1_reuse1_offset + local_1_size * 2;\n"
     "const uint32_t local_2_actual_size = 1;\n"
     "LocalTensor<half> local_2;\n"
     "local_2 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -1529,7 +1531,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1Enq_DeqVec1_AllocLoad2_ShareLoad3Enq_De
     "LocalTensor<half> local_2;\n"
     "local_2 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
     "load2();\n\n"
-    "q1_reuse2_offset = KernelUtils::BlkAlign<half>(local_2_size) * 2;\n"
+    "q1_reuse2_offset = q1_reuse2_offset + local_2_size * 2;\n"
     "const uint32_t local_3_actual_size = 1;\n"
     "LocalTensor<half> local_3;\n"
     "local_3 = q1_buf[q1_reuse2_offset].template ReinterpretCast<half>();\n"
@@ -1568,7 +1570,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1_AllocLoad2Enq_ShareLoad3Enq_DeqVec1_De
     "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
     "load2();\n"
     "q2.EnQue(q2_buf);\n\n"
-    "q1_reuse1_offset = KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "q1_reuse1_offset = q1_reuse1_offset + local_1_size * 2;\n"
     "const uint32_t local_3_actual_size = 1;\n"
     "LocalTensor<half> local_3;\n"
     "local_3 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -1609,7 +1611,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1_AllocLoad2Enq_ShareLoad3Enq_DeqDeqVec)
     "local_2 = q2_buf[q2_reuse2_offset].template ReinterpretCast<half>();\n"
     "load2();\n"
     "q2.EnQue(q2_buf);\n\n"
-    "q1_reuse1_offset = KernelUtils::BlkAlign<half>(local_1_size) * 2;\n"
+    "q1_reuse1_offset = q1_reuse1_offset + local_1_size * 2;\n"
     "const uint32_t local_3_actual_size = 1;\n"
     "LocalTensor<half> local_3;\n"
     "local_3 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
@@ -2402,7 +2404,7 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t local_1_size = (t.s0 - 1) + 1;\n"
+    "const uint32_t local_1_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_1_que_buf_num = 2;\n\n\n"
     "const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(half));\n"
     "const uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
@@ -2438,7 +2440,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
 
   load1_op.x = x1_op.y;
   load2_op.x = x2_op.y;
-  load1_op.y.dtype = ge::DT_FLOAT16;
+  load1_op.y.dtype = ge::DT_UINT8;
   load2_op.y.dtype = ge::DT_FLOAT16;
   load3_op.y.dtype = ge::DT_FLOAT16;
   add_op.x1 = load1_op.y;
@@ -2522,13 +2524,13 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
     "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
-    "const uint32_t local_3_size = (t.s0 - 1) + 1;\n"
+    "const uint32_t local_3_size = KernelUtils::BlkAlign<uint8_t>((t.s0 - 1) + 1);\n"
     "const uint32_t local_3_que_buf_num = 2;\n"
-    "const uint32_t local_4_size = KernelUtils::BlkAlign<half>(local_3_size) + (t.s0 - 1) + 1;\n"
+    "const uint32_t local_4_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_4_que_buf_num = 2;\n"
-    "const uint32_t local_5_size = (t.s0 - 1) + 1;\n"
+    "const uint32_t local_5_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_5_que_buf_num = 2;\n\n\n"
-    "const uint32_t q0_size = KernelUtils::Max(local_3_size * sizeof(half), local_4_size * sizeof(half), local_5_size * sizeof(half));\n"
+    "const uint32_t q0_size = KernelUtils::Max(local_3_size * sizeof(uint8_t), local_4_size * sizeof(half), local_5_size * sizeof(half), local_3_size * sizeof(uint8_t) + local_4_size * sizeof(half));\n"
     "const uint32_t q0_buf_num = KernelUtils::Max(local_3_que_buf_num, local_4_que_buf_num, local_5_que_buf_num);\n"
     "TQue<TPosition::VECIN, 1> q0;\n"
     "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"

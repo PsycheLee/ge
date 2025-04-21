@@ -82,6 +82,7 @@ class Tensor : public Variable {
   static const Type LocalTensorTypes(std::string &dtype_name);
 
   ascir::TensorId id;
+  ascir::ReuseId reuse_id;
   ge::DataType dtype;
   ge::AllocType alloc_type;
   ascir::Position position;
@@ -161,6 +162,7 @@ class TQue : public Variable {
   ascir::Position position;
   std::set<ascir::MergeScopeId> merge_scopes;
   std::set<ascir::TensorId> not_merge_tensors;
+  std::map<ascir::ReuseId, std::vector<ascir::TensorId>> share_group;
 
   Uint32 size;
   Uint32 depth;

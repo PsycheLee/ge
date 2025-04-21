@@ -477,14 +477,15 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
   }
 
   std::string tiling_data, kernel;
+  ge::Status ret = ge::FAILED;
   try {
     tiling_data = self->codegen->GenerateTilingData(*(hint_graph->graph), schedule_results);
-    if (self->codegen->GenerateKernel(*(hint_graph->graph), schedule_results, kernel) != ge::SUCCESS) {
-      GELOGE(ge::FAILED, "Codegen generate kernel failed");
-    }
+    ret = self->codegen->GenerateKernel(*(hint_graph->graph), schedule_results, kernel);
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret != ge::SUCCESS, PyErr_Format(PyExc_ValueError, "codegen generate kernel fail"),
+                                 "codegen generate kernel fail");
 
   return Py_BuildValue("ss", tiling_data.c_str(), kernel.c_str());
 }
@@ -529,6 +530,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   if (!pyascir::OutputSymbolShapeDeserialize(output_shape_obj, output_shape)) {
     return PyErr_Format(PyExc_ValueError, "output_symbol_shape parse fail"); 
   }
+  ge::Status ret = ge::FAILED;
   try {
     std::map<std::string, std::string> symbol_source_info;
     if (shape_info_obj != Py_None) {
@@ -537,9 +539,12 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
     tiling = self->codegen->GenerateTiling(*(hint_graph->graph), schedule_results, symbol_source_info);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
     get_kernel = self->codegen->GenGetKernelAndJson(kernel_path, json_path);
+    ret = ge::SUCCESS;
   } catch (const std::runtime_error &e) {
     GELOGE(ge::FAILED, "Caught a runtime_error: %s", e.what());
   }
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(ret != ge::SUCCESS, PyErr_Format(PyExc_ValueError, "codegen generate host fail"),
+                                 "codegen generate host fail");
 
   return Py_BuildValue("sss", tiling.c_str(), infer_shape.c_str(), get_kernel.c_str());
 }
