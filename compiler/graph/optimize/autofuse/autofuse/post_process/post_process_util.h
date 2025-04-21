@@ -183,6 +183,28 @@ inline void RemoveDuplicates(Container &container) {
   container.erase(write, container.end());
 }
 
+// 条件去重函数模板
+template <typename Container, typename Compare>
+void RemoveDuplicatesConditional(Container &container, Compare compare) {
+  std::unordered_set<typename Container::value_type> seen;
+  auto write = container.begin();
+  for (auto read = container.begin(); read != container.end(); ++read) {
+    bool is_unique = true;
+    for (const auto &elem : seen) {
+      if (compare(*read, elem)) {
+        is_unique = false;
+        break;
+      }
+    }
+    if (is_unique) {
+      *write = *read;
+      seen.insert(*read);
+      ++write;
+    }
+  }
+  container.erase(write, container.end());
+}
+
 // 更新子图的fused_subgraph_outputs属性，保证cse融合后的节点输出和ascgraph的输出节点对应，简化对子图输出的管理
 inline Status UpdateSubgraphOutputAttr(const std::unordered_set<NodePtr> &removed_output_nodes,
                                        const NodePtr &node) {

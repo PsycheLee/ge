@@ -41,80 +41,45 @@ inline Status SetOutputIndex(const NodePtr &output_node, int64_t index) {
   return SUCCESS;
 }
 
-inline Status UpdateFusedAscBackendInputIndex(const ComputeGraphPtr &fused_compute_graph) {
-  /**
-   * update input data node index in FusedAscBackend:
-   * step 1: find input data node link to AscBackends
-   * step 2: update AscGraph data node index by anchor i
-   */
-  for (const auto &input_node : fused_compute_graph->GetInputNodes()) {
-    for (const auto &out_data_anchor : input_node->GetAllOutDataAnchors()) {
-      GE_ASSERT_NOTNULL(out_data_anchor);
-      for (const auto &peer_in_data_anchor : out_data_anchor->GetPeerInDataAnchors()) {
-        GE_ASSERT_NOTNULL(peer_in_data_anchor);
-        int32_t node_index = peer_in_data_anchor->GetIdx();
-        const auto &asc_node = peer_in_data_anchor->GetOwnerNode();
-        GE_ASSERT_NOTNULL(asc_node);
-        GE_ASSERT_TRUE(asc_node->GetType() == kAscBackendType,
-                       "peer out node:%s(%s) of input node:%s(%s) on FusedAscBackend subgraph is not AscBackend node",
-                       asc_node->GetNamePtr(), asc_node->GetType().c_str(), input_node->GetNamePtr(),
-                       input_node->GetType().c_str());
-        const auto *sub_auto_fuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
-        GE_ASSERT_NOTNULL(sub_auto_fuse_attr);
-        auto &sub_asc_graph = sub_auto_fuse_attr->GetAscGraph();
-        GE_ASSERT_NOTNULL(sub_asc_graph);
-        GE_ASSERT_TRUE((node_index >= 0) && (static_cast<size_t>(node_index) <
-                                             AscGraphUtils::GetComputeGraph(*(sub_asc_graph))->GetInputNodes().size()),
-                       "peer_in_data_anchor idx=%d is over peer_in_data_anchors size %d", node_index,
-                       out_data_anchor->GetPeerInDataAnchors().size());
-        auto sub_data_node = AscGraphUtils::GetComputeGraph(*(sub_asc_graph))->GetInputNodes().at(node_index);
-        int64_t index = -1;
-        AttrUtils::GetInt(input_node->GetOpDesc(), ATTR_NAME_PARENT_NODE_INDEX, index);
-        GE_ASSERT_SUCCESS(SetDataIndex(sub_data_node, index));
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-inline Status UpdateFusedAscBackendOutputIndex(const ComputeGraphPtr &fused_compute_graph) {
-  /**
-   * update output node index in FusedAscBackend:
-   * step 1: find netoutput node in anchor index link to AscBackend
-   * step 2: find out anchor through in anchor and eliminating duplicates
-   * step 3: update AscGraph output node index by anchor id
-   */
+inline Status UpdateFusedAscBackendNetOutput(const ComputeGraphPtr &fused_compute_graph) {
   const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netoutput);
-  std::vector<OutDataAnchorPtr> out_data_anchors;
+  std::vector<InDataAnchorPtr> in_data_anchors;
   for (const auto &netoutput_in_anchor : netoutput->GetAllInDataAnchors()) {
     GE_ASSERT_NOTNULL(netoutput_in_anchor);
-    const auto &netoutput_peer_out_anchor = netoutput_in_anchor->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(netoutput_peer_out_anchor);
-    out_data_anchors.push_back(netoutput_peer_out_anchor);
+    in_data_anchors.push_back(netoutput_in_anchor);
   }
 
   // Eliminate Duplicates
-  RemoveDuplicates(out_data_anchors);
+  RemoveDuplicatesConditional(in_data_anchors, [](const InDataAnchorPtr &a, const InDataAnchorPtr &b) {
+    return a->GetPeerOutAnchor() == b->GetPeerOutAnchor();
+  });
+  std::vector<int32_t> in_data_anchor_indexes;
+  for (const auto &in_data_anchor : in_data_anchors) {
+    GE_ASSERT_NOTNULL(in_data_anchor);
+    in_data_anchor_indexes.push_back(in_data_anchor->GetIdx());
+  }
 
-  // set index
-  int64_t index = -1;
-  for (const auto &out_anchor : out_data_anchors) {
-    GE_ASSERT_NOTNULL(out_anchor);
-    auto asc_node = out_anchor->GetOwnerNode();
-    GE_ASSERT_NOTNULL(asc_node);
-    auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
-    GE_ASSERT_NOTNULL(autofuse_attr);
-    auto outputs = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+  // 创建新的NetOutput, 把去重后原来NetOutput的输入anchor移过来
+  const auto net_output_node = BackendUtils::CreateNetOutput(fused_compute_graph, in_data_anchors.size());
+  GE_ASSERT_NOTNULL(net_output_node);
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(net_output_node, netoutput, in_data_anchor_indexes, {}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(fused_compute_graph, netoutput));
+  NodeUtils::UnlinkAll(*netoutput);
+  return SUCCESS;
+}
 
-    // Eliminate Duplicates
-    RemoveDuplicates(outputs);
-    GELOGD("out anchor owner node: %s(%s), outputs size after eliminate duplicates is %zu", asc_node->GetNamePtr(),
-           asc_node->GetType().c_str(), outputs.size());
-    auto idx = out_anchor->GetIdx();
-    GE_ASSERT_TRUE((idx >= 0) && (static_cast<size_t>(idx) < outputs.size()),
-                   "netoutput_peer_out_anchor idx=%d is over fused_subgraph_outputs size %zu", idx, outputs.size());
-    GE_ASSERT_SUCCESS(SetOutputIndex(outputs[idx], ++index));
+inline Status UpdateIndexForFusedAscBackendNode(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
+  for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
+    if (node->GetType() != kFusedAscBackendType) {
+      continue;
+    }
+    GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
+    const auto *attr = BackendUtils::GetNodeAutoFuseAttr(node);
+    GE_ASSERT_NOTNULL(attr);
+    auto &fused_compute_graph = attr->GetFuseComputeGraph();
+    GE_ASSERT_NOTNULL(fused_compute_graph);
+    GE_ASSERT_SUCCESS(UpdateFusedAscBackendNetOutput(fused_compute_graph));
   }
   return SUCCESS;
 }
@@ -149,24 +114,11 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   return SUCCESS;
 }
 
-inline Status UpdateIndexForFusedAscBackendNode(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
-  for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
-    if (node->GetType() != kFusedAscBackendType) {
-      continue;
-    }
-    GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
-    const auto *attr = BackendUtils::GetNodeAutoFuseAttr(node);
-    GE_ASSERT_NOTNULL(attr);
-    auto &fused_compute_graph = attr->GetFuseComputeGraph();
-    GE_ASSERT_NOTNULL(fused_compute_graph);
-    GE_ASSERT_SUCCESS(UpdateFusedAscBackendInputIndex(fused_compute_graph));
-    GE_ASSERT_SUCCESS(UpdateFusedAscBackendOutputIndex(fused_compute_graph));
-  }
-  return SUCCESS;
-}
-
 inline Status CompleteIndexAttrForAscGraph(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, CompleteAscIoIndex, "complete_asc_io_index"));
+
+  // 针对FusedAscBackendNode节点，删除其NetOutput节点上的冗余的in_anchors
+  GE_ASSERT_SUCCESS(UpdateIndexForFusedAscBackendNode(ge_or_fused_asc_backend_graph));
   return SUCCESS;
 }
 }  // namespace asc_adapt

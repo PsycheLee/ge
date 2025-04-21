@@ -231,7 +231,7 @@ ComputeGraphPtr BuildGraph5(const std::string node_type = "") {
   auto shape1 = builder.AddNode("shape1", "ShapeNo", 1, 1);
   auto shape2 = builder.AddNode("shape2", "ShapeNo", 1, 1);
   auto add1 = builder.AddNode("add1", "Add", 2, 1);
-  auto netoutput1 = builder.AddNode("netoutput", "NetOutput", 2, 0);
+  auto netoutput1 = builder.AddNode("netoutput", "NetOutput", 3, 0);
 
   builder.AddDataEdge(const1, 0, huberLoss1, 0);
   builder.AddDataEdge(const2, 0, huberLoss1, 1);
@@ -2199,7 +2199,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
   }
 }
 
-TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputIndexMulRefsFusedComputeGraph_Ok) {
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRefsFusedComputeGraph_Ok) {
   MockFusedAscBackendFusionDecider decider;
   ComputeGraphPtr compute_graph = BuildGraph5("AscBackend");
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
@@ -2249,27 +2249,12 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
-  // 校验data节点加上index
-  int64_t index = -1;
-  int64_t res_index = -1;
-  for (const auto &input_node : fused_attr->GetAscGraph()->GetInputNodes()) {
-    const auto &attr = input_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-    ASSERT_NE(attr, nullptr);
-    attr->ir_attr->GetAttrValue("index", res_index);
-    ASSERT_EQ(res_index, ++index);
-  }
-
-  // 校验output节点加上index
-  res_index = -1;
-  std::vector<int64_t> res_indexs({0, 0, 1, 0});  // 用例构造融合结果已知，直接按照结果白盒校验
-  auto output_nodes = GetInterAttrs(fused_attr).fused_subgraph_outputs;
-  ASSERT_EQ(output_nodes.size(), 4);
-  for (size_t output_index = 0; output_index < output_nodes.size(); output_index++) {
-    const auto &output_node = output_nodes[output_index];
-    const auto &attr = output_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-    ASSERT_NE(attr, nullptr);
-    attr->ir_attr->GetAttrValue("index", res_index);
-    ASSERT_EQ(res_index, res_indexs[output_index]);
-  }
+  auto &fused_compute_graph = fused_attr->GetFuseComputeGraph();
+  ASSERT_NE(fused_compute_graph, nullptr);
+  auto output_size = fused_node->GetAllOutDataAnchorsSize();
+  const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
+  ASSERT_NE(netoutput, nullptr);
+  auto netoutput_in_anchor_size = netoutput->GetAllInDataAnchorsSize();
+  EXPECT_EQ(output_size, netoutput_in_anchor_size);
 }
 }  // namespace ge
