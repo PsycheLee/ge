@@ -741,7 +741,7 @@ Status TilingCodeGenImpl::GenCommonStruct() {
   tiling_func_.AddLine("  int32_t tiling_case_id{-1};");
   tiling_func_.AddLine("  int32_t algorithm_index{0};");
   tiling_func_.AddLine("};");
-  tiling_func_.AddLine("static TilingOption tiling_option_default;");
+  tiling_func_.AddLine("static TilingOption tiling_option_default{};");
   return SUCCESS;
 }
 
@@ -1998,6 +1998,9 @@ Status TilingCodeGenImpl::GenGetSummary() {
   tiling_func_.AddLine("void GetSummary(" + config_.tiling_data_type_name + 
     " &tiling_data) {");
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tiling_data.get_tiling_key(), tiling_data.get_block_dim());");
+  tiling_func_.AddLine("  if (tilingCaseImplPtr == nullptr) {");
+  tiling_func_.AddLine("    return;");
+  tiling_func_.AddLine("  }");
   if (hardware_has_ub_) {
     tiling_func_.AddLine("  double ub_radio;");
     tiling_func_.AddLine("  tilingCaseImplPtr->TilingSummary(tiling_data, ub_radio);");

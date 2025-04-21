@@ -297,18 +297,24 @@ void Add_Layer_Norm_Normal_BeforeAutofuseConstInput(ascir::HintGraph &graph) {
 }
 
 
-void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph) {
+void Add_Layer_Norm_Normal_BeforeAutofuse(ascir::HintGraph &graph, const std::string &ident = "") {
   auto ONE = ge::sym::kSymbolOne;
   auto ZERO = ge::sym::kSymbolZero;
   // 定义轴的大小
-  auto A = ge::Symbol("A");
-  auto R = ge::Symbol("R");
-  auto BL = ge::Symbol(8, "BL");
+  std::string axis_name1("A");
+  axis_name1.append(ident);
+  std::string axis_name2("R");
+  axis_name2.append(ident);
+  std::string axis_name3("BL");
+  axis_name3.append(ident);
+  auto A = ge::Symbol(axis_name1.c_str());
+  auto R = ge::Symbol(axis_name2.c_str());
+  auto BL = ge::Symbol(8, axis_name3.c_str());
 
   // 定义轴
-  auto a = graph.CreateAxis("A", A);
-  auto r = graph.CreateAxis("R", R);
-  auto bl = graph.CreateAxis("BL", BL);
+  auto a = graph.CreateAxis(axis_name1, A);
+  auto r = graph.CreateAxis(axis_name2, R);
+  auto bl = graph.CreateAxis(axis_name3, BL);
 
   // 定义节点
   int exec_order = 0;
@@ -540,13 +546,13 @@ for aBO
         Store y
 */
 
-void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph) {
+void Add_Layer_Norm_Normal_AfterScheduler(ascir::HintGraph &graph, const std::string &ident = "") {
   auto a = graph.FindAxis(0)->id;
   auto r = graph.FindAxis(1)->id;
   auto bl = graph.FindAxis(2)->id;
 
-  auto [aBO, aBI] = graph.BlockSplit(a, "nbi", "nbo");   // AB Ab
-  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii", "nio");  // AbT Abt
+  auto [aBO, aBI] = graph.BlockSplit(a, "nbi" + ident, "nbo" + ident);   // AB Ab
+  auto [aBIO, aBII] = graph.TileSplit(aBI->id, "nii" + ident, "nio" + ident);  // AbT Abt
   // graph.UpdateAxisAlign(aBI.id, 1u);
   // graph.UpdateAxisAlign(aBII.id, 8u);
   auto x1 = graph.FindNode("x1");
@@ -2226,6 +2232,86 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
 
   ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
   EXPECT_EQ(ret, 0);
+}
+
+TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solver)
+{
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleResult schedule_result1;
+  ascir::ScheduleResult schedule_result2;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  Add_Layer_Norm_Normal_BeforeAutofuse(graph_normal);
+  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
+  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
+  schedule_group1.impl_graphs.emplace_back(graph_normal);
+
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
+  Add_Layer_Norm_Normal_BeforeAutofuse(graph_slice, "_slice");
+  Add_Layer_Norm_Normal_AfterScheduler(graph_slice, "_slice");
+  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_slice);
+  schedule_group2.impl_graphs.emplace_back(graph_slice);
+
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result1.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_result2.score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 2;}";
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+
+  std::map<std::string, std::string> options;
+  std::string tiling_func;
+  std::string op_name = "AddLayerNorm";
+  options.emplace(kGenConfigType, "AxesReorder");
+  options.emplace("enable_score_func", "1");
+
+  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  std::ofstream oss;
+  oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
+  oss << "#include \"AddLayerNorm_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  GetModelInfoMap(schedule_results, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
+  oss << tiling_res["graph_normalTilingData"];
+  oss.close();
+
+  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_add_layer_norm_reuse_solver.cpp ./ -f").c_str());
+  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("g++ -g -O0 tiling_func_main_add_layer_norm_reuse_solver.cpp add_layer_norm_autofuse_tiling_func.cpp -o tiling_func_main_add_layer_norm_autofuse -I ./");
+  EXPECT_EQ(ret, 0);
+
+  ret = std::system("./tiling_func_main_add_layer_norm_autofuse > ./info.log");
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(IsFileContainsString("./info.log", "get_tiling_key = 1"), true);
 }
 
 TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_funcs)

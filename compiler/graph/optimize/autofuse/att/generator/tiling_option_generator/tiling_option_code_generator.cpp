@@ -60,6 +60,7 @@ ge::Status TilingOptionCodeGenerator::GenFunctionDefine() {
       "*option_range) {\n");
   GE_ASSERT_SUCCESS(GenInputChecker());
   GE_ASSERT_SUCCESS(GenOptionRangeFiling());
+  function_define_.append("  return true;\n");
   function_define_.append("}\n");
   return ge::SUCCESS;
 }
@@ -96,8 +97,8 @@ ge::Status TilingOptionCodeGenerator::GenOptionRangeFiling() {
       function_define_.append("      *(option_range + " + ToString(i) + ") = " + ToString(vals[i]) + ";\n");
     }
     function_define_.append("    }\n");
+    function_define_.append("    return true;\n");
     function_define_.append("  }\n");
-    function_define_.append("  return true;\n");
   }
   return ge::SUCCESS;
 }
