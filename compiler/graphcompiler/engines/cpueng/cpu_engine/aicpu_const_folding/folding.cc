@@ -221,7 +221,7 @@ int32_t AddListListIntAttrToNodeDef(const ge::Operator &op, const char *name,
   }
 
   array->clear_list_list_i();
-  for (const std::vector<int64_t> i : list_i) {
+  for (const std::vector<int64_t> &i : list_i) {
     const auto list_i = array->add_list_list_i();
     for (const int64_t val : i) {
       list_i->add_list_i(val);
