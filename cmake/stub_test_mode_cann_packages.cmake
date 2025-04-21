@@ -35,8 +35,8 @@ if (GE_DT)
             ${METADEF_DIR}/graph/debug
             ${METADEF_DIR}/register
             ${METADEF_DIR}/register/op_tiling
-            ${METADEF_DIR}/inc/graph/ascend_ir/
-            ${METADEF_DIR}/inc/graph/ascend_ir/ascend_ir_core
+            ${METADEF_DIR}/inc/graph/ascendc_ir/
+            ${METADEF_DIR}/inc/graph/ascendc_ir/ascendc_ir_core
             ${METADEF_DIR}/inc/external/graph/
         )
     endif ()
