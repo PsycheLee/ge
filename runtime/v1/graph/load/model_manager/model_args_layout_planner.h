@@ -19,6 +19,7 @@ enum class UpdateTriggerType : int32_t {
   kNoNeedUpdate,      // 不需要被刷新
   kTriggerByFm,       // fm地址变化时，需要被刷新
   kTriggerByFmAndIo,  // fm、输入输出变化时，需要被刷新
+  KTriggerByHostInput, // 存在host输入随路拷贝时，需要被刷新
   kEnd
 };
 
@@ -63,7 +64,8 @@ class ModelArgsLayoutPlanner {
  public:
   ModelArgsLayoutPlanner(
       const std::vector<TaskArgsRefreshTypeClassifier::TaskRefreshType> &task_indexes_to_refresh_type,
-      const std::vector<TaskRunParam> &task_indexes_to_param);
+      const std::vector<TaskRunParam> &task_indexes_to_param,
+      uint64_t host_input_size = 0UL);
   Status Plan(ModelArgsLayoutPlannedResult &ret, const AddrUseFor &addr_use_for = AddrUseFor::kAddrUseForArgs) const;
 
  private:
@@ -103,6 +105,7 @@ class ModelArgsLayoutPlanner {
   bool need_debug_log_;
   const std::vector<TaskArgsRefreshTypeClassifier::TaskRefreshType> &task_indexes_to_refresh_type_;
   const std::vector<TaskRunParam> &task_indexes_to_param_;
+  uint64_t host_input_size_{0U};
 };
 }  // namespace ge
 

@@ -147,6 +147,14 @@ struct DavinciModelProf {
   std::map<uint32_t, uint64_t> task_type_to_distribute_num;
 };
 
+struct CopyHostInputInfo {
+  int32_t input_index;
+  void *host_addr;
+  uint64_t device_addr;
+  uint64_t tensor_size;
+  CopyHostInputInfo() :input_index(0), host_addr(nullptr), device_addr(0u), tensor_size(0U) {}
+};
+
 // comments
 class DavinciModel {
  public:
@@ -1282,6 +1290,7 @@ class DavinciModel {
 
   uint32_t GetGraphId() const;
   std::string GetWeightsMemId() const;
+  Status ParseHostInputIndexOption(const size_t input_num);
 
   bool is_weight_mem_has_inited_{false};
   bool is_feature_map_mem_has_inited_{false};
@@ -1584,6 +1593,7 @@ class DavinciModel {
   void SaveProfilingInfoByPartitionCall(const domi::FftsPlusTaskDef &ffts_plus_task_def,
                                         const OpDescPtr &sgt_node, const TaskProfInfo &prof_api);
   Status MallocPhysicalMemory();
+  Status InitCopyHostInputInfos();
   size_t fm_mem_allocations_start_id_{0U};
   bool has_hccl_task_ = false;
 
@@ -1614,6 +1624,9 @@ class DavinciModel {
   ModelDevMemStatistic dev_mem_statistic_{};
   bool support_extend_memory_full_{false};
   std::chrono::time_point<std::chrono::system_clock> davinci_model_stage_time_[kStageEnd]{};
+  std::unordered_set<uint32_t> copy_host_input_indexes_;
+  std::vector<CopyHostInputInfo> copy_host_input_infos_;
+  uint64_t host_input_size_{0UL};
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

@@ -34,10 +34,11 @@ const char_t *GetAddrUseForStr(AddrUseFor addr_use_for) {
 
 ModelArgsLayoutPlanner::ModelArgsLayoutPlanner(
     const vector<TaskArgsRefreshTypeClassifier::TaskRefreshType> &task_indexes_to_refresh_type,
-    const vector<TaskRunParam> &task_indexes_to_param)
+    const vector<TaskRunParam> &task_indexes_to_param, uint64_t host_input_size)
     : need_debug_log_(IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)),
       task_indexes_to_refresh_type_(task_indexes_to_refresh_type),
-      task_indexes_to_param_(task_indexes_to_param) {}
+      task_indexes_to_param_(task_indexes_to_param),
+      host_input_size_(host_input_size) {}
 Status ModelArgsLayoutPlanner::Plan(ModelArgsLayoutPlannedResult &ret, const AddrUseFor &addr_use_for) const {
   GE_ASSERT_SUCCESS(PlanPartitions(ret.placements_to_partitions_to_len, addr_use_for));
   if (need_debug_log_) {
@@ -84,6 +85,12 @@ Status ModelArgsLayoutPlanner::PlanPartitions(PlacementsToPartitionsToLenType &p
       GE_ASSERT_TRUE(!AddOverflow(placements_to_partitions_to_len[pi][tti], args_desc.args_len,
                                   placements_to_partitions_to_len[pi][tti]));
     }
+  }
+
+  // 添加随路拷贝的partition
+  if (host_input_size_ > 0) {
+    placements_to_partitions_to_len[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)][static_cast<size_t>(UpdateTriggerType::KTriggerByHostInput)] =
+      host_input_size_;
   }
   return SUCCESS;
 }
@@ -177,6 +184,13 @@ Status ModelArgsLayoutPlanner::PlanTasks(
 
       GE_ASSERT_TRUE(!AddOverflow(offset, args_desc.args_len, offset));
     }
+  }
+
+  // offset 增加随路拷贝的长度
+  if (host_input_size_ > 0) {
+    auto &offset =
+      placements_to_partitions_to_offset[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)][static_cast<size_t>(UpdateTriggerType::KTriggerByHostInput)];
+    GE_ASSERT_TRUE(!AddOverflow(offset, host_input_size_, offset));
   }
 
   // 校验，确保没有意外的踩踏
