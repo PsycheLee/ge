@@ -14,37 +14,6 @@
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.h"
 
 namespace ge {
-namespace {
-/*
- *    var  const
- *     \    /
- *     assign (输出引用输入)
- *       |
- *   hcombroadcast (输出引用输入，连续输出)
- *       / \
- *      a   b
- *      |   |
- *     netoutput
- *
- *  done: true 表示已经处理完成，后续不需要继续处理
- */
-Status IsAssignConnectToContinuousNode(CheckFuncContext &context, bool &done) {
-  auto continuous_node = context.node_b;
-  if (MemLayoutConflictUtil::IsContainTargetType(context.type_b, ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT)) {
-    continuous_node = context.node_a;
-  }
-  std::vector<NodeIndexIO> in_anchors;
-  MemLayoutConflictUtil::IsVarLinkAssignLinkRefNode(context, continuous_node, in_anchors);
-  for (const auto &node_index_io : in_anchors) {
-    auto in_data_anchor = node_index_io.node_->GetInDataAnchor(node_index_io.index_);
-    context.result.insert(in_data_anchor);
-    GE_MEM_LAYOUT_CONFLICT_LOGI(context, node_index_io);
-    done = true;
-  }
-  return SUCCESS;
-}
-}
-
 /*
  *    var (need to insert identity before hcom)
  *     |
@@ -56,7 +25,8 @@ Status IsAssignConnectToContinuousNode(CheckFuncContext &context, bool &done) {
  */
 Status ImmutableOutputAndContinuousOutputChecker(CheckFuncContext &context) {
   bool done = false;
-  GE_ASSERT_SUCCESS(IsAssignConnectToContinuousNode(context, done));
+  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::AssignVarInsertIdentity(context,
+                                                                   ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT, done));
   if (done) {
     return SUCCESS;
   }

@@ -367,6 +367,131 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInAndRtsSpecialInGraph() {
   return graph;
 }
 /*
+ *   refdata const
+ *       \   /
+ *      assign
+ *       |
+ *      op1 need p2p input
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserInRefDataAndRtsSpecialInGraph() {
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
+  GeTensorPtr const_tensor1 =
+      std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
+  auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
+  const auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("refdata", REFDATA)->NODE("assign", assign)
+              ->NODE("op1", RELU)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("const", constant)->NODE("assign", assign));
+  };
+  auto graph = ToComputeGraph(g1);
+  SetRefSrcVarName(graph, "assign", "refdata");
+
+  std::vector<int64_t> in_mem_type {RT_MEMORY_P2P_DDR};
+  auto op1 = graph->FindNode("op1");
+  (void)ge::AttrUtils::SetListInt(op1->GetOpDescBarePtr(), ATTR_NAME_INPUT_MEM_TYPE_LIST,
+                                  in_mem_type);
+
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+
+  return graph;
+}
+
+/*
+ *   refdata const
+ *       \   /
+ *      assign
+ *       |
+ *      hcom need p2p output
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserInRefDataAndRtsSpecialOutGraph() {
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
+  GeTensorPtr const_tensor1 =
+      std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
+  auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
+  const auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("refdata", REFDATA)->NODE("assign", assign)
+              ->NODE("hcom", HCOMBROADCAST)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("const", constant)->NODE("assign", assign));
+  };
+  auto graph = ToComputeGraph(g1);
+  SetRefSrcVarName(graph, "assign", "refdata");
+
+  std::vector<int64_t> out_mem_type {RT_MEMORY_P2P_DDR};
+  SetOutReuseInput(graph, "hcom");
+  auto op1 = graph->FindNode("hcom");
+  (void)ge::AttrUtils::SetListInt(op1->GetOpDescBarePtr(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST,
+                                  out_mem_type);
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+
+  return graph;
+}
+/*
+ *   refdata const
+ *       \   /
+ *      assign
+ *       |
+ *      swt
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserInRefDataAndNotSupportRefreshInGraph() {
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
+  GeTensorPtr const_tensor1 =
+      std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
+  auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
+  const auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("refdata", REFDATA)->NODE("assign", assign)
+              ->NODE("swt", STREAMSWITCH)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("const", constant)->NODE("assign", assign));
+  };
+  auto graph = ToComputeGraph(g1);
+  SetRefSrcVarName(graph, "assign", "refdata");
+
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+
+  return graph;
+}
+/*
+ *   refdata const
+ *       \   /
+ *      assign
+ *       |
+ *      swt
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserInRefDataAndNotSupportRefreshOutGraph() {
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
+  GeTensorPtr const_tensor1 =
+      std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
+  auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
+  const auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("refdata", REFDATA)->NODE("assign", assign)
+              ->NODE("swt", STREAMSWITCH)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("const", constant)->NODE("assign", assign));
+  };
+  auto graph = ToComputeGraph(g1);
+  SetRefSrcVarName(graph, "assign", "refdata");
+
+  SetOutReuseInput(graph, "swt");
+
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+
+  return graph;
+}
+/*
  *      data
  *       |
  *      hcom (输出引用输入，输出需要p2p类型内存)
@@ -813,6 +938,41 @@ ComputeGraphPtr MemConflictShareGraph::BuildUserInOutConnectNoPaddingContinuousI
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
   return graph;
 }
+/*
+ *   refdata  const
+ *     \    /
+ *     assign   a
+ *        \    /
+ *          pc
+ *           |
+ *           b
+ *           |
+ *       netoutput
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildUserInAndNoPaddingContinuousInByAssignOutput() {
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
+  GeTensorPtr const_tensor1 =
+      std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
+  auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
+  auto pc = OP_CFG(PHONYCONCAT);
+  const auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("refdata", REFDATA)->NODE("assign", assign)->NODE("pc", pc)
+              ->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("const", constant)->NODE("assign", assign));
+    CHAIN(NODE("a", RELU)->NODE("pc", pc)->NODE("netoutput", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+  SetRefSrcVarName(graph, "assign", "refdata");
+  SetNoPaddingContinuousInput(graph, "pc");
+
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
+
 
 /*
  * constant---netoutput
@@ -1232,6 +1392,40 @@ ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndContinuousByAssignOut
   auto graph = ToComputeGraph(g1);
   SetRefSrcVarName(graph, "assign", "var");
   SetContinuousOutput(graph, "hcombroadcast");
+
+  // 如果不设置，会被设置为动态shape图
+  AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);
+  return graph;
+}
+/*
+ *    var  const
+ *     \    /
+ *     assign   a
+ *        \    /
+ *          pc
+ *           |
+ *           b
+ *           |
+ *       netoutput
+ */
+ComputeGraphPtr MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousInByAssignOutput() {
+  vector<int64_t> perm1(1 * 1 * 224 * 224, 0);
+  GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{1, 1, 224, 224}));
+  GeTensorPtr const_tensor1 =
+      std::make_shared<GeTensor>(tensor_desc1, reinterpret_cast<uint8_t *>(perm1.data()) , sizeof(int64_t)*perm1.size());
+  auto constant = OP_CFG(CONSTANT).Weight(const_tensor1);
+  auto pc = OP_CFG(PHONYCONCAT);
+  const auto assign = OP_CFG(ASSIGN).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+
+  DEF_GRAPH(g1) {
+                  CHAIN(NODE("var", VARIABLE)->NODE("assign", assign)->NODE("pc", pc)
+                            ->NODE("b", RELU)->NODE("netoutput", NETOUTPUT));
+                  CHAIN(NODE("const", constant)->NODE("assign", assign));
+                  CHAIN(NODE("a", RELU)->NODE("pc", pc)->NODE("netoutput", NETOUTPUT));
+                };
+  auto graph = ToComputeGraph(g1);
+  SetRefSrcVarName(graph, "assign", "var");
+  SetNoPaddingContinuousInput(graph, "pc");
 
   // 如果不设置，会被设置为动态shape图
   AttrUtils::SetBool(graph, ATTR_NAME_NO_NEED_DYNAMIC_SHAPE_PARTITION, true);

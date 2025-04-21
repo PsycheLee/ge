@@ -24,12 +24,16 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildUserInAndNormalInWithSubGraph();
   static ComputeGraphPtr BuildUserInAndNormalOutWithSubGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshInGraph();
+  static ComputeGraphPtr BuildUserInRefDataAndNotSupportRefreshInGraph();
+  static ComputeGraphPtr BuildUserInRefDataAndNotSupportRefreshOutGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByRefGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByRefWithHcomGraph();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByRefGraph2();
   static ComputeGraphPtr BuildUserInAndNotSupportRefreshOutByContinuousInGraph();
   static ComputeGraphPtr BuildUserInAndRtsSpecialInGraph();
+  static ComputeGraphPtr BuildUserInRefDataAndRtsSpecialInGraph();
   static ComputeGraphPtr BuildUserInAndRtsSpecialOutGraph();
+  static ComputeGraphPtr BuildUserInRefDataAndRtsSpecialOutGraph();
   static ComputeGraphPtr BuildUserInAndOtherConflictTypeGraph();
   static ComputeGraphPtr BuildUserInAndUserIO();
   static ComputeGraphPtr BuildUserInAndUnRefreshableInputAndConstInput();
@@ -40,6 +44,7 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildUserInConnectNoPaddingContinuousOutputGraph();
   static ComputeGraphPtr BuildUserInOutConnectContinuousInAndOutGraph();
   static ComputeGraphPtr BuildUserInOutConnectNoPaddingContinuousInAndOutGraph();
+  static ComputeGraphPtr BuildUserInAndNoPaddingContinuousInByAssignOutput();
 
   static ComputeGraphPtr BuildUserOutAndUserOutGraph();
   static ComputeGraphPtr BuildUserOutAndUserOutGraphWithSubGraph();
@@ -85,6 +90,7 @@ struct MemConflictShareGraph {
   static ComputeGraphPtr BuildImmutableOutAndNoPaddingContinuousInputInFftsSubgraph();
   static ComputeGraphPtr BuildImmutableOutAndContinuousOutput();
   static ComputeGraphPtr BuildImmutableOutAndContinuousByAssignOutput();
+  static ComputeGraphPtr BuildImmutableOutAndNoPaddingContinuousInByAssignOutput();
   static ComputeGraphPtr BuildImmutableOutAndNoPaddingAndContinuousByRefOutput();
 
   static ComputeGraphPtr BuildNotSupportRefreshInAndRtsSpecialInGraph();

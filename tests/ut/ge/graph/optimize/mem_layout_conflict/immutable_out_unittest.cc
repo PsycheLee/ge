@@ -251,5 +251,27 @@ TEST_F(UtestMemLayoutConflictImmutableOutput,
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"hcombroadcast", 0}}), GRAPH_SUCCESS);
 }
 
+/*
+ *    var  const       var  const
+ *     \    /           \    /
+ *     assign   a       assign
+ *        \    /           \
+ *          pc           identity a
+ *           |     ==>       \   /
+ *           b                 pc
+ *           |                  |
+ *       netoutput              b
+ *                              |
+ *                           netoutput
+ */
+TEST_F(UtestMemLayoutConflictImmutableOutput,
+       ImmutableOutAndNoPaddingContinuousInByAssign_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildImmutableOutAndNoPaddingContinuousInByAssignOutput();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1U), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"pc", 0}}), GRAPH_SUCCESS);
+}
+
 
 } // namespace ge
