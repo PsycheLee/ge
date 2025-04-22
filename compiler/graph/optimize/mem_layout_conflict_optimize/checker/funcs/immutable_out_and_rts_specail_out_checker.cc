@@ -15,40 +15,10 @@
 
 
 namespace ge {
-namespace {
-/*
- *    var  const
- *     \    /
- *     assign (输出引用输入)
- *       |
- *   hcombroadcast (输出引用输入，p2p output memory type)
- *       / \
- *      a   b
- *      |   |
- *     netoutput
- *
- *  done: true 表示已经处理完成，后续不需要继续处理
- */
-Status IsAssignConnectToRtsSpecialNode(CheckFuncContext &context, bool &done) {
-  auto specail_node = context.node_b;
-  if (MemLayoutConflictUtil::IsContainTargetType(context.type_b, ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT)) {
-    specail_node = context.node_a;
-  }
-  std::vector<NodeIndexIO> in_anchors;
-  MemLayoutConflictUtil::IsVarLinkAssignLinkRefNode(context, specail_node, in_anchors);
-  for (const auto &node_index_io : in_anchors) {
-    auto in_data_anchor = node_index_io.node_->GetInDataAnchor(node_index_io.index_);
-    context.result.insert(in_data_anchor);
-    GE_MEM_LAYOUT_CONFLICT_LOGI(context, node_index_io);
-    done = true;
-  }
-  return SUCCESS;
-}
-}
-
 Status ImmutableOutputAndRtsSpecailOutputChecker(CheckFuncContext &context) {
   bool done = false;
-  GE_ASSERT_SUCCESS(IsAssignConnectToRtsSpecialNode(context, done));
+  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::AssignVarInsertIdentity(context,
+                                                                   ANCHOR_ATTR_IMMUTABLE_ADDRESS_OUTPUT, done));
   if (done) {
     return SUCCESS;
   }

@@ -11,9 +11,16 @@
 #include "graph/optimize/mem_layout_conflict_optimize/checker/check_register.h"
 #include "graph/optimize/mem_layout_conflict_optimize/checker/checker_log.h"
 #include "graph/utils/op_type_utils.h"
+#include "common/checker.h"
 
 namespace ge {
 Status UserInputAndNotRtsSpecailOutputChecker(CheckFuncContext &context) {
+  bool done = false;
+  GE_ASSERT_SUCCESS(MemLayoutConflictUtil::AssignVarInsertIdentity(context,
+                                                                   ANCHOR_ATTR_USER_MEMORY_INPUT, done));
+  if (done) {
+    return SUCCESS;
+  }
   auto user_in_node_index_io = context.node_b;
   if (MemLayoutConflictUtil::IsContainTargetType(context.type_a, ANCHOR_ATTR_USER_MEMORY_INPUT)) {
     user_in_node_index_io = context.node_a;

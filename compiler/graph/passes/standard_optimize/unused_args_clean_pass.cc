@@ -163,6 +163,7 @@ Status UnusedArgsCleanPass::UpdateInputTensor(const std::map<ComputeGraphPtr, st
   const auto &old_anchor = func_node->GetInDataAnchor(parent_index);
   GE_ASSERT_NOTNULL(old_anchor);
   const auto &out_anchor = old_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(out_anchor);
   const auto &out_node = out_anchor->GetOwnerNode();
 
   const auto &func_desc = func_node->GetOpDesc();

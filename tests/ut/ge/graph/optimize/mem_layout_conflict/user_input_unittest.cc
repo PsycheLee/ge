@@ -530,4 +530,90 @@ TEST_F(UtestMemLayoutConflictUserInput, UserInAndNoPaddingContinuousOutput_NotIn
   ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
   EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 0U), GRAPH_SUCCESS);
 }
+
+/*
+ *   refdata  const        refdata  const
+ *     \    /                \    /
+ *     assign   a            assign
+ *        \    /                \
+ *          pc    ==>       identity a
+ *           |                     \ /
+ *           b                     pc
+ *           |                     |
+ *       netoutput                 b
+ *                                 |
+ *                              netoutput
+ */
+TEST_F(UtestMemLayoutConflictUserInput, RefdataAndNoPaddingContinuousOutput_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInAndNoPaddingContinuousInByAssignOutput();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1U), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"pc", 0}}), GRAPH_SUCCESS);
+}
+
+/*
+ *   refdata const            refdata const
+ *       \   /                    \   /
+ *      assign       ==>        assign
+ *       |                         |
+ *      op1 need p2p input       identity
+ *                                  |
+ *                                 op1 need p2p input
+ */
+TEST_F(UtestMemLayoutConflictUserInput, RefdataAndRtsSpecialIn_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInRefDataAndRtsSpecialInGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 1U), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"op1", 0}}), GRAPH_SUCCESS);
+}
+/*
+ *   refdata const            refdata const
+ *       \   /                    \   /
+ *      assign       ==>        assign
+ *       |                         |
+ *      hcom need p2p output       identity
+ *                                  |
+ *                                 hcom need p2p output
+ */
+TEST_F(UtestMemLayoutConflictUserInput, RefdataAndRtsSpecialOut_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInRefDataAndRtsSpecialOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"hcom", 0}, {"netoutput", 0}}), GRAPH_SUCCESS);
+}
+/*
+ *   refdata const            refdata const
+ *       \   /                    \   /
+ *      assign       ==>        assign
+ *       |                         |
+ *      swt                      identity
+ *                                  |
+ *                                 swt
+ */
+TEST_F(UtestMemLayoutConflictUserInput, RefdataAndNotRefreshIn_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInRefDataAndNotSupportRefreshInGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt", 0}, {"netoutput", 0}}), GRAPH_SUCCESS);
+}
+/*
+ *   refdata const            refdata const
+ *       \   /                    \   /
+ *      assign       ==>        assign
+ *       |                         |
+ *      swt                      identity
+ *                                  |
+ *                                 swt
+ */
+TEST_F(UtestMemLayoutConflictUserInput, RefdataAndNotRefreshOut_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInRefDataAndNotSupportRefreshOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityNum(graph, 2U), GRAPH_SUCCESS);
+  EXPECT_EQ(mem_check::ResultChecker::CheckIdentityBefore(graph, {{"swt", 0}, {"netoutput", 0}}), GRAPH_SUCCESS);
+}
 } // namespace ge

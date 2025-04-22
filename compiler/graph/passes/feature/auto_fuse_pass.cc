@@ -24,6 +24,7 @@
 #include "common/ge_types.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -46,7 +47,9 @@ Status MarkEngineAttrForAutofuseNode(const ComputeGraphPtr &graph) {
 }  // namespace
 Status AutoFusePass::Run(ComputeGraphPtr graph) {
   SymbolicShapeInference symbolic_shape_inference;
+  GE_TIMESTAMP_START(Infer);
   GE_ASSERT_SUCCESS(symbolic_shape_inference.Infer(graph));
+  GE_TIMESTAMP_EVENT_END(Infer, (std::string("SymbolicShapeInference::Infer::") + graph->GetName()).c_str());
 
   auto root_graph = ge::GraphUtils::FindRootGraph(graph);
   GE_ASSERT_NOTNULL(root_graph);

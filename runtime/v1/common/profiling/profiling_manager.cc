@@ -114,6 +114,20 @@ void BuildTensorData(const ge::TaskDescInfo &task, const size_t index, MsprofGeT
     BuildTensor(kOutput, task.output_format, task.output_data_type, task.output_shape, index - input_size);
   }
 }
+
+template <typename T>
+void SetAlternativeValue(const int32_t property_len, const std::string &value, T &property) {
+  if (value.size() < static_cast<size_t>(property_len)) {
+    property.type = static_cast<uint8_t>(MSPROF_MIX_DATA_STRING);
+    const auto ret = strncpy_s(property.data.dataStr, static_cast<size_t>(property_len), value.c_str(), value.size());
+    if (ret != 0) {
+      GELOGW("[Profiling] strncpy_s value [%s] error!", value.c_str());
+    }
+  } else {
+    property.type = static_cast<uint8_t>(MSPROF_MIX_DATA_HASH_ID);
+    property.data.hashId = MsprofGetHashId(value.c_str(), value.length());
+  }
+}
 }  // namespace
 
 
@@ -226,7 +240,7 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
     }
   }
 
-  GELOGD("Profiling Step Info TraceTask execute async start, index_id = %lu, model_id = %u, tag_id = %u",
+  GELOGD("[Profiling] TraceTask execute async start, index_id = %lu, model_id = %u, tag_id = %u",
          index_id, model_id, static_cast<uint32_t>(tag_id));
   rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
   if (rt_ret != RT_ERROR_NONE) {
@@ -234,8 +248,8 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
     REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-  GELOGD("Profiling Step Info TraceTask execute async success, index_id = %lu, model_id = %u, tag_id = %u",
-         index_id, model_id, static_cast<uint32_t>(tag_id));
+  GELOGD("[Profiling] TraceTask execute async success.");
+
   uint32_t task_id = 0U;
   uint32_t stream_id = 0U;
   rt_ret = rtGetTaskIdAndStreamID(&task_id, &stream_id);
@@ -244,7 +258,7 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
     REPORT_CALL_ERROR("E19999", "Get task_id and stream_id failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-  GELOGD("Get profiling args, task_id[%u], stream_id[%u]", task_id, stream_id);
+  GELOGD("[Profiling] Get args, task_id[%u], stream_id[%u]", task_id, stream_id);
   MsprofGeProfStepData step_info{};
   step_info.modelId = model_id;
   step_info.curIterNum = index_id;
@@ -261,8 +275,7 @@ Status ProfilingManager::ProfileStepInfo(const uint64_t index_id, const uint32_t
 }
 
 void ProfilingManager::Record(const uint64_t element, const uint64_t event, const int64_t start, const int64_t end) {
-  GELOGI("Record task profiler element hash[%lu], event hash[%lu], start[%lu], end[%lu]",
-         element, event, start, end);
+  GELOGI("Record task element hash[%lu], event hash[%lu], start[%lu], end[%lu]", element, event, start, end);
   const int32_t tid = mmGetTid();
   struct MsprofGeProfHostSchData host_sch_data;
   int32_t device_id = 0;
@@ -311,10 +324,9 @@ void ProfilingManager::ReportProfilingData(const uint32_t model_id, const std::v
     REPORT_CALL_ERROR("E19999", "Get logic device id failed, ret %d", rt_ret);
     return;
   }
-  GELOGD("current logic_device_id:%d", logic_device_id);
-  GELOGD("start ProfilingTaskDescInfo, task desc info size is %zu", task_desc_info.size());
+  GELOGD("Report profiling data device_id: %d, task desc info size: %zu", logic_device_id, task_desc_info.size());
   ProfilingTaskDescInfo(model_id, logic_device_id, task_desc_info);
-  GELOGD("Report profiling data for GE end.");
+  GELOGD("Report profiling data success.");
 }
 
 Status ProfilingManager::CheckInitForSubscribe(const uint64_t module, const uint32_t device, const uint32_t model_id) {
@@ -394,7 +406,7 @@ Status ProfilingManager::ProfFinalize() {
   ProfilingProperties::Instance().ClearProperties();
 
   // profiling plugin uninit
-  GELOGI("Prof begin to finalize. Report uinit to msprof");
+  GELOGI("Report uinit to msprof");
   PluginUnInit();
 
   ProfilingProperties::Instance().CleanSubscribeInfo();
@@ -498,57 +510,51 @@ Status ProfilingManager::ProfStartProfiling(const uint64_t module,
                                             const std::map<std::string, std::string> &config_para,
                                             const uint32_t cache_flag) {
   const std::lock_guard<std::mutex> lock(mutex_);
-  uint64_t mask = module & static_cast<uint64_t>(PROF_MODEL_LOAD_MASK);
+  auto IsEnabled = [&module](uint64_t prof_type) { return (module & prof_type) == prof_type; };
 
-  if (mask == static_cast<uint64_t>(PROF_MODEL_LOAD_MASK)) {
+  if (IsEnabled(PROF_MODEL_LOAD_MASK)) {
     ProfilingProperties::Instance().SetLoadProfiling(true);
     GELOGI("Prof init: model load profiling on.");
   }
 
-  mask = module & static_cast<uint64_t>(PROF_TASK_TIME);
-  if (mask == static_cast<uint64_t>(PROF_TASK_TIME)) {
+  if (IsEnabled(PROF_TASK_TIME)) {
     diagnoseSwitch::EnableTaskTimeProfiling();
     GELOGI("Prof init: task time profiling on.");
   }
 
-  mask = module & static_cast<uint64_t>(PROF_TASK_TIME_L1);
-  if (mask == static_cast<uint64_t>(PROF_TASK_TIME_L1)) {
+  if (IsEnabled(PROF_TASK_TIME_L1)) {
     diagnoseSwitch::EnableDeviceProfiling();
     GELOGI("Prof init: task time l1 profiling on.");
   }
 
-  mask = module & static_cast<uint64_t>(PROF_TASK_MEMORY_MASK);
-  if (mask == static_cast<uint64_t>(PROF_TASK_MEMORY_MASK)) {
+  if (IsEnabled(PROF_TASK_MEMORY_MASK)) {
     diagnoseSwitch::EnableMemoryProfiling();
     GELOGI("Prof init: task memory profiling on.");
   }
 
-  const uint64_t training_trace_mask = module & static_cast<uint64_t>(PROF_TRAINING_TRACE);
-  if (training_trace_mask == static_cast<uint64_t>(PROF_TRAINING_TRACE)) {
+  if (IsEnabled(PROF_TRAINING_TRACE)) {
     ProfilingProperties::Instance().SetTrainingTrace(true);
     diagnoseSwitch::EnableTrainingTrace();
     GELOGI("Prof init: training trace profiling on.");
   }
+
   // profiling op detail on
   ProfOpDetailProfiling(module, cache_flag);
   gert::GlobalProfilingWrapper::GetInstance()->IncreaseProfCount();
 
-  const uint64_t task_event_mask = module & (static_cast<uint64_t>(PROF_TASK_FRAMEWORK_MASK));
-  if (task_event_mask == static_cast<uint64_t>(PROF_TASK_FRAMEWORK_MASK)) {
+  if (IsEnabled(PROF_TASK_FRAMEWORK_MASK)) {
     ProfilingProperties::Instance().SetTaskEventProfiling(true);
     diagnoseSwitch::EnableCannHostProfiling();
     profiling::ProfilingContext::GetInstance().UpdateElementHashId();
     GELOGI("Prof init: fwk schedule l0 profiling on.");
   }
 
-  mask = module & (static_cast<uint64_t>(PROF_FWK_SCHEDULE_L0_MASK));
-  if (mask == static_cast<uint64_t>(PROF_FWK_SCHEDULE_L0_MASK)) {
+  if (IsEnabled(PROF_FWK_SCHEDULE_L0_MASK)) {
     diagnoseSwitch::EnableCannHostProfiling();
     GELOGI("Prof init: fwk schedule l0 profiling on.");
   }
 
-  mask = module & (static_cast<uint64_t>(PROF_FWK_SCHEDULE_L1_MASK));
-  if (mask == static_cast<uint64_t>(PROF_FWK_SCHEDULE_L1_MASK)) {
+  if (IsEnabled(PROF_FWK_SCHEDULE_L1_MASK)) {
     diagnoseSwitch::EnableProfiling({gert::ProfilingType::kCannHost, gert::ProfilingType::kCannHostL1});
     GELOGI("Prof init: fwk schedule l1 profiling on.");
   }
@@ -563,7 +569,7 @@ Status ProfilingManager::ProfStartProfiling(const uint64_t module,
     return FAILED;
   }
 
-  if ((module & static_cast<uint64_t>(PROF_MODEL_EXECUTE_MASK)) == static_cast<uint64_t>(PROF_MODEL_EXECUTE_MASK)) {
+  if (IsEnabled(PROF_MODEL_EXECUTE_MASK)) {
     for (size_t i = 0U; i < static_cast<size_t>(device_num); i++) {
       if (std::find(device_id_.begin(), device_id_.end(), device_list[i]) == device_id_.end()) {
         device_id_.push_back(device_list[i]);
@@ -571,12 +577,14 @@ Status ProfilingManager::ProfStartProfiling(const uint64_t module,
     }
     GELOGI("Prof start: ge execute model start profiling.");
   }
-  if ((module & static_cast<uint64_t>(PROF_MODEL_LOAD_MASK)) == static_cast<uint64_t>(PROF_MODEL_LOAD_MASK)) {
+
+  if (IsEnabled(PROF_MODEL_LOAD_MASK)) {
     GELOGW("Prof start: load model module is invalid.");
   }
+
   GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::GetInstance()->RegisterProfType());
   ProfilingProperties::Instance().UpdateDeviceIdModuleMap(kProfStart, module, device_list);
-  GELOGI("Prof start profiling success.");
+  GELOGI("Prof start success, module=%lu", module);
   return SUCCESS;
 }
 
@@ -619,13 +627,12 @@ Status ProfilingManager::ProfStopProfiling(const uint64_t module,
   }
 
   ProfilingProperties::Instance().UpdateDeviceIdModuleMap(kProfStop, module, device_list);
-  GELOGI("Prof stop profiling success.");
 
   if (device_id_.empty()) {
     ProfilingProperties::Instance().ClearProperties();
     GELOGI("Prof stop profiling clear properties success.");
   }
-
+  GELOGI("Prof stop success.");
   return SUCCESS;
 }
 

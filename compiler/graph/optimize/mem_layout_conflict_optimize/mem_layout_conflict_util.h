@@ -82,6 +82,7 @@ struct MemLayoutConflictUtil {
   static Status IsLinkAssignLinkVar(const NodeIndexIO &in_anchor, bool &flag);
   static Status IsVarLinkAssignLinkRefNode(const CheckFuncContext &context, const NodeIndexIO &ref_node_out_anchor,
                                            std::vector<NodeIndexIO> &in_anchors);
+  static Status AssignVarInsertIdentity(CheckFuncContext &context, const AnchorAttribute &var_type, bool &done);
   static Status IsContinuousNodeConflict(const CheckFuncContext &context, bool &has_conflict);
   static bool IsRefFromVar(const OutDataAnchorPtr &out_anchor, NodePtr &src_node,
                            const SymbolToAnchors &symbol_to_anchors,

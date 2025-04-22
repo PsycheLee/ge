@@ -155,20 +155,6 @@ class ProfilingManager {
   void ProfilingTaskDescInfo(const uint32_t model_id, const int32_t device_id,
                              const std::vector<TaskDescInfo> &task_desc_info);
 
-  template <typename T>
-  void SetAlternativeValue(const int32_t property_len, const std::string &value, T &property) const {
-    if (value.size() < static_cast<size_t>(property_len)) {
-      property.type = static_cast<uint8_t>(MSPROF_MIX_DATA_STRING);
-      const auto ret = strncpy_s(property.data.dataStr, static_cast<size_t>(property_len), value.c_str(), value.size());
-      if (ret != 0) {
-        GELOGE(FAILED, "[Profiling] Strcpy value [%s] error!", value.c_str());
-        return;
-      }
-    } else {
-      property.type = static_cast<uint8_t>(MSPROF_MIX_DATA_HASH_ID);
-      property.data.hashId = MsprofGetHashId(value.c_str(), value.length());
-    }
-  }
  private:
   Status ProfParseParam(const std::map<std::string, std::string> &config_para, int32_t &device_num,
                         std::vector<int32_t> &device_list) const;

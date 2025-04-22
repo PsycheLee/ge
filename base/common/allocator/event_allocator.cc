@@ -21,7 +21,7 @@ EventAllocator::~EventAllocator() {
   }
 }
 
-TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(size_t event_num) {
+TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(const size_t event_num) const {
   auto events = Events();
   for (size_t i = events->GetSize(); i < event_num; ++i) {
     rtEvent_t event = nullptr;
@@ -32,7 +32,7 @@ TypedContinuousVector<rtEvent_t> *EventAllocator::AcquireEvents(size_t event_num
   return events;
 }
 
-TypedContinuousVector<rtEvent_t> *EventAllocator::Events() {
+TypedContinuousVector<rtEvent_t> *EventAllocator::Events() const {
   return reinterpret_cast<TypedContinuousVector<rtEvent_t> *>(events_holder_.get());
 }
 }  // namespace gert

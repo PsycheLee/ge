@@ -616,6 +616,34 @@ Status MemLayoutConflictUtil::IsVarLinkAssignLinkRefNode(const CheckFuncContext 
 }
 
 /*
+ *  refdata  const （refdata还可以是variable）
+ *     \    /
+ *     assign  a
+ *       \   /
+ *        xxx (可以是PhonyConcat, 可以是Hcom，可以是需要特殊内存类型的节点)
+ *
+ *  done: true 表示已经处理完成，后续不需要继续处理
+ *
+ *  refdata被认为是用户输入，不认为是不可变地址输入。但是如果发生冲突，需要插在assign后面
+ */
+Status MemLayoutConflictUtil::AssignVarInsertIdentity(CheckFuncContext &context,
+                                                      const AnchorAttribute &var_type, bool &done) {
+  auto ref_node = context.node_b;
+  if (MemLayoutConflictUtil::IsContainTargetType(context.type_b, var_type)) {
+    ref_node = context.node_a;
+  }
+  std::vector<NodeIndexIO> in_anchors;
+  MemLayoutConflictUtil::IsVarLinkAssignLinkRefNode(context, ref_node, in_anchors);
+  for (const auto &node_index_io : in_anchors) {
+    auto in_data_anchor = node_index_io.node_->GetInDataAnchor(node_index_io.index_);
+    context.result.insert(in_data_anchor);
+    GE_MEM_LAYOUT_CONFLICT_LOGI(context, node_index_io);
+    done = true;
+  }
+  return SUCCESS;
+}
+
+/*
  * 1 anchor1, anchor2, anchorN代表任意节点的anchor，结尾数字相同表示是同一个anchor。
  * 2 node_a和node_b都需要NoPadding连续输入内存
  * 3 node_a和node_b输入anchor的对端如果有重合（也就是有的节点一个输出同时给到node_a,node_b作为输入），
