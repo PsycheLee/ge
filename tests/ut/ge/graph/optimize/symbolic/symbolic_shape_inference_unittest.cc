@@ -1747,9 +1747,13 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForRangeWithGuard) {
   auto range_symbol_shape = range_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(range_symbol_shape.GetDimNum(), 1);
   EXPECT_EQ(std::string(range_symbol_shape.GetDim(0).Serialize().get()), "Ceiling((6 / (s0)))");
-  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(guard_infos.size(), 1);
-  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(0 < s0)");
+  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+  ASSERT_EQ(assert_infos.size(), 2);
+  const std::set<std::string> assert_guard = {
+    "(0 != s0)","(0 < s0)"};
+  for (auto &iter : assert_infos) {
+    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+  }
 }
 
 /**

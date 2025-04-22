@@ -1063,11 +1063,6 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
   vector<SymbolShape> input_shapes;
   vector<SymbolTensor> data_depends;
   vector<SymbolShape> output_shapes;
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-
   auto k1 = Symbol(1);
   // 场景1：都非空，范围整数，步长整数，start < end -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
@@ -1081,19 +1076,21 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
                   SymbolTensor({k1}, {Symbol(2)}),    // end
                   SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
   output_shapes = {SymbolShape({Symbol(3)})};
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
   // 场景3：都非空，范围整数，步长小数，start = end -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
                   SymbolTensor({k1}, {Symbol(1)}),    // end
                   SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
   output_shapes = {SymbolShape({Symbol(0)})};
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
-  // 场景4：都非空，范围整数，步长小数，start > end -> 正常
-  data_depends = {SymbolTensor({k1}, {Symbol(1)}),    // start
-                  SymbolTensor({k1}, {Symbol(0)}),    // end
-                  SymbolTensor({k1}, {Symbol(0.4)})}; // 步长
+  // 场景4：都非空，范围整数，步长小数，start > end，且步长为正数 -> 异常
+  data_depends = {SymbolTensor({}, {Symbol(1)}),    // start
+                  SymbolTensor({}, {Symbol(0)}),    // end
+                  SymbolTensor({}, {Symbol(0.4)})}; // 步长
   output_shapes = {SymbolShape({Symbol(0)})};
-
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
   // 场景5：都非空，范围整数，步长整数，start < end，且start为负数 -> 正常
   data_depends = {SymbolTensor({k1}, {Symbol(-1)}), // start
                   SymbolTensor({k1}, {Symbol(10)}), // end
@@ -1142,33 +1139,47 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
   output_shapes = {SymbolShape({Symbol(2)})};
   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
 
-  // 场景12：end为空(默认值为start) -> 正常
+  // 场景12：end为空(默认值为start) -> 异常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
                   SymbolTensor(),                   // end
                   SymbolTensor({k1}, {Symbol(3)})}; // 步长
   output_shapes = {SymbolShape({Symbol(0)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 
-  // 场景13：start为空(默认值为0) -> 正常
+  // 场景13：start为空(默认值为0) -> 异常
   data_depends = {SymbolTensor(),                     // start
                   SymbolTensor({k1}, {Symbol(1)}),    // end
                   SymbolTensor({k1}, {Symbol(0.3)})}; // 步长
   output_shapes = {SymbolShape({Symbol(4)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 
-  // 场景14：都为空 -> 正常
+  // 场景14：都为空 -> 异常
   data_depends = {SymbolTensor(),  // start
                   SymbolTensor(),  // end
                   SymbolTensor()}; // 步长
   output_shapes = {SymbolShape({Symbol(0)})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, UNSUPPORTED);
 
-  // 场景15：都非空，范围符号，步长整数，start < end -> 正常
-  data_depends = {SymbolTensor({k1}, {s0}), // start
-                  SymbolTensor({k1}, {s1}), // end
-                  SymbolTensor({k1}, {Symbol(1)})};   // 步长
-  output_shapes = {SymbolShape({sym::Ceiling(sym::Abs(s1 - s0))})};
-  EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+  {
+    // 场景15：都非空，范围符号，步长整数，start < end -> 正常
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    data_depends = {SymbolTensor({k1}, {s0}), // start
+                    SymbolTensor({k1}, {s1}), // end
+                    SymbolTensor({k1}, {Symbol(1)})};   // 步长
+    output_shapes = {SymbolShape({sym::Ceiling(s1 - s0)})};
+    EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 1);
+    const std::set<std::string> expect_guard = {"(s0 < s1)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_infos.size(), 0);
+  }
 
   // 场景16：都非空，范围整数，步长为0 -> 异常
   data_depends = {SymbolTensor({k1}, {Symbol(1)}),  // start
@@ -1182,6 +1193,47 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
                   SymbolTensor({k1}, {Symbol(3)})}; // end
   output_shapes = {SymbolShape()};
   EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, PARAM_INVALID);
+
+  {
+    // 场景18：有且仅有第一个输入 -> 正常
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(3, InputSource(0, 1));
+    data_depends = {SymbolTensor({}, {s0}), SymbolTensor(), SymbolTensor()};
+    output_shapes = {SymbolShape({sym::Ceiling(s0)})};
+    EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 1);
+    const std::set<std::string> expect_guard = {"(0 < s0)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_infos.size(), 0);
+  }
+  {
+    // 场景19：start>end, delta为负数  -> 异常
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(10, InputSource(0, 0));
+    auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+    auto s2 = shape_env.CreateSymbol(-1, InputSource(0, 2));
+    data_depends = {SymbolTensor({}, {s0}), SymbolTensor({}, {s1}), SymbolTensor({}, {s2})};
+    output_shapes = {SymbolShape({sym::Ceiling((s1 - s0) / s2)})};
+    EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 2);
+    const std::set<std::string> expect_guard = {"(s1 < s0)", "(s1 <= s0)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_infos.size(), 2);
+    const std::set<std::string> assert_guard = {"(0 != s2)", "(s2 < 0)"};
+    for (auto &iter : assert_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
