@@ -136,6 +136,8 @@ TEST(WhereApiCallTest, WhereApiCall) {
     tiler.AddSizeVar(ge::SizeVar(s0));
     tiler.AddSizeVar(ge::SizeVar(s1));
     tiler.AddSizeVar(ge::SizeVar(s2));
+    std::vector<ge::AxisId> current_axis;
+    current_axis.push_back(z0.id);
   
     codegen::ApiTensor x1;
     x1.id = load1->outputs[0].attr.mem.tensor_id;
@@ -149,7 +151,7 @@ TEST(WhereApiCallTest, WhereApiCall) {
     call.inputs.push_back(&x3);
   
     std::string result;
-    call.Generate(tpipe, vector<ge::AxisId>{}, result);
+    call.Generate(tpipe, current_axis, result);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
       "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nWhere(local_3[outer_for_0 * t.s2], local_0[outer_for_0 * t.s2], local_1[outer_for_0 * (2 * t.s2)], local_0[outer_for_0 * t.s2], t.s2, tmp_buf);\n\n}\n"
@@ -275,6 +277,8 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     tiler.AddSizeVar(ge::SizeVar(s0));
     tiler.AddSizeVar(ge::SizeVar(s1));
     tiler.AddSizeVar(ge::SizeVar(s2));
+    std::vector<ge::AxisId> current_axis;
+    current_axis.push_back(z0.id);
   
     codegen::ApiTensor x1;
     x1.id = load1->outputs[0].attr.mem.tensor_id;
@@ -288,7 +292,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     call.inputs.push_back(&x3);
   
     std::string result;
-    call.Generate(tpipe, vector<ge::AxisId>{}, result);
+    call.Generate(tpipe, current_axis, result);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
       "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nWhere(local_3[outer_for_0 * t.s2], local_0[outer_for_0 * t.s2], (float)local_1, local_2[outer_for_0 * (2 * t.s2)], t.s2, tmp_buf);\n\n}\n"

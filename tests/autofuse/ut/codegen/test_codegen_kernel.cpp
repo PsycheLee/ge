@@ -2089,6 +2089,8 @@ TEST(CodegenKernel, CastApiCall) {
   tiler.AddAxis(z1);
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
+  std::vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
@@ -2096,7 +2098,7 @@ TEST(CodegenKernel, CastApiCall) {
   call.inputs.push_back(&x1);
 
   std::string result;
-  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
     "CastExtend(local_1[0], local_0[0], local_0_actual_size, tmp_buf);\n"
   });
@@ -2249,6 +2251,8 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   tiler.AddSizeVar(ge::SizeVar(s0));
   tiler.AddSizeVar(ge::SizeVar(s1));
   tiler.AddSizeVar(ge::SizeVar(s2));
+  std::vector<ge::AxisId> current_axis;
+  current_axis.push_back(z0.id);
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
@@ -2256,7 +2260,7 @@ TEST(CodegenKernel, CastApiCall_Offset) {
   call.inputs.push_back(&x1);
 
   std::string result;
-  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  call.Generate(tpipe, current_axis, result);
   EXPECT_EQ(result, std::string{
     "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nCastExtend(local_1[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], local_0[outer_for_0 * ((uint32_t)(int32_t)(16 * Ceiling((Rational(1 , 16) * t.s2))))], t.s2, tmp_buf);\n\n}\n"
   });

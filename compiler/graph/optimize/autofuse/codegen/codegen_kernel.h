@@ -397,7 +397,7 @@ struct MergeInfo {
 };
 
 struct ApiLoopParams {
-  std::vector<ascir::SizeExpr> outer_repeats;
+  std::vector<std::string> outer_repeats;
   std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
   ascir::SizeExpr cal_count = ge::ops::One;
@@ -410,6 +410,7 @@ struct VectorizedAixsLoopStatus {
 };
 
 struct VectorizedAixsLoopMergeStatus {
+  std::vector<std::string> merge_repeats_str;
   std::vector<ascir::SizeExpr> merge_repeats;
   std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;

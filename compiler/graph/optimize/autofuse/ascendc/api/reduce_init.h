@@ -79,7 +79,7 @@ __aicore__ inline void ReduceInit(const LocalTensor<T>& dst, const uint64_t dim_
           }
           if (dim_a_reminder != 0) {
             for (int64_t i = 0; i < dim_a_reminder; i++) {
-              Duplicate(dst[dim_a_loop_times * kMaxRepeatTimes * dim_r + dim_r_current], pad_value, dim_r_diff);
+              Duplicate(dst[(dim_a_loop_times * kMaxRepeatTimes + i) * dim_r + dim_r_current], pad_value, dim_r_diff);
             }
           }
           return;
