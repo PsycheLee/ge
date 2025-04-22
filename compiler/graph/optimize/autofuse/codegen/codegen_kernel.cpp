@@ -2530,8 +2530,9 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
       }
       brd_axis.push_back(i);
     }
-    GE_ASSERT_TRUE((brd_axis.size() <= kTwoDims), "not spport brc axis num(%zu) greater %zu once", 
-                   brd_axis.size(), kTwoDims);
+    GE_ASSERT_TRUE((brd_axis.size() <= kTwoDims),
+      "The broadcast axis number (%zu) is too large. The maximum allowed value is %zu", 
+      brd_axis.size(), kTwoDims);
 
     std::stringstream ss;
     if (brd_axis.size() == 0) {
@@ -2859,7 +2860,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
   auto &[api_name, func] = it->second;
   std::string local_result;
   GE_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, this->api_attr, local_result),
-                    "Codegen generate API call failed");
+                    "Codegen generate API call failed, api_name: %s", api_name.c_str());
 
   ss << local_result;
   result = ss.str();
@@ -3433,7 +3434,8 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         GE_CHK_STATUS_RET(call->AllocOutputs(tpipe, ss), "Codegen alloc outputs failed");
         used_calls.insert(call);
       }
-      GE_CHK_STATUS_RET(body.loop->GenerateLoop(tiler, tpipe, current_axis, ss));
+      GE_CHK_STATUS_RET(body.loop->GenerateLoop(tiler, tpipe, current_axis, ss),
+        "Generate loop for body failed");
       for (auto call : target_calls) {
         call->SyncOutputs(tpipe, ss);
       }
@@ -3564,7 +3566,8 @@ uint32_t Loop::GetReducePattern() {
 Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<ascir::AxisId> &current_axis,
                      std::stringstream &ss) {
   if (this->axis_id == ge::kIdNone) {
-   GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss));
+   GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
+     "Codegen generate body failed when axis id is none");
    return ge::SUCCESS;
   }
 
@@ -3573,7 +3576,8 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
 
   if (axis.type == Axis::Type::kAxisTypeBlockOuter) {
     ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id, this->axis_id);
-    GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss));
+    GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
+    "Codegen generate body failed when axis type is block outer");
   } else {
     if (IsReduceAxisNeedDivideSum(tpipe)) {
       /* 整尾块for循环处理 */
@@ -3623,7 +3627,8 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
 
       /* 尾块处理 */
       ss << "{" << std::endl;
-      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss, true));
+      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss, true),
+        "Codegen generate body for the last tail of reduce failed");
       ss << "DataCopy(" << "tempTensor, " << reduce_src_tensor << ", " << KernelUtils::SizeAlign() << "("
          << reduce_src_tensor.actual_size << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
 
@@ -3651,7 +3656,8 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
 
       /* 整块处理 */
       ss << "{" << std::endl;
-      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss, true));
+      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss, true),
+        "Codegen generate body for main block of reduce failed");
       if (is_ar) {
         ss << "ReduceInit<" << dtype_name << ", " << std::to_string(type_value) << ", " << is_tail_last_str << ">("
            << reduce_src_tensor << ", " << first_str << ", " << last_str << ", " << last_actual_str << ", "
@@ -3698,7 +3704,8 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       GetReduceMergedSize(tpipe, ss, reduce_src_tensor, reduce_dst_tensor);
       ss << "cacheTensor = tmp_buf_0[first * last * sizeof(" << dtype_name << ")].ReinterpretCast<" << dtype_name
          << ">();" << std::endl;
-      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss, true));
+      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss, true),
+        "Codegen generate body failed for reduce afrer merging");
       if (is_ar) {
         ss << "ReduceInit<" << dtype_name << ", " << std::to_string(type_value) << ", " << is_tail_last_str << ">("
            << reduce_src_tensor << ", " << first_str << ", " << last_str << ", " << last_actual_str << ", "
@@ -3769,7 +3776,8 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         }
       }
 
-      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss));
+      GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
+        "Codegen generate body failed for normal loop");
       ss << "}" << std::endl;
     }
   }
@@ -3817,7 +3825,8 @@ void Loop::GenerateEnCacheCondition(
 Status Loop::Generate(const Tiler& tiler, const TPipe& tpipe, std::string &result) {
   std::vector<ascir::AxisId> current_axis;
   stringstream ss;
-  GE_CHK_STATUS_RET(this->GenerateLoop(tiler, tpipe, current_axis, ss));
+  GE_CHK_STATUS_RET(this->GenerateLoop(tiler, tpipe, current_axis, ss),
+    "Generate loop failed");
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -4127,7 +4136,7 @@ Status Kernel::Generate(const std::string &impl_graph_name, const std::string &t
   GE_CHK_STATUS_RET(this->LocalTensorQueBufAlloc(tmp, graph), "Codegen alloc loacl tensor que buf failed");
   ss << tmp;
  
-  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp), "Codegen loop Generate failed");
+  GE_CHK_STATUS_RET(this->root_loop.Generate(this->tiler, this->tpipe, tmp), "Codegen root loop Generate failed");
   ss << tmp;
 
   ss << "}" << std::endl;
