@@ -639,7 +639,7 @@ std::string codegen::Tiler::CalcFromAxis(const ascir::AxisId id, bool is_define)
     ss << (is_define ? from.AsArg() : from.Str()) << " = "
         << peer.Str() << " * " << this->Size(axis.size)
         << " + " << axis.Str() << ";" << std::endl;
-    ss << this->CalcFromAxis(from.id);
+    ss << this->CalcFromAxis(from.id, is_define);
   } else if (axis.type == Axis::Type::kAxisTypeMerged) {
     for (size_t i = 0; i < axis.from.size(); i++) {
       auto& from = this->GetAxis(axis.from[i]);
@@ -653,7 +653,7 @@ std::string codegen::Tiler::CalcFromAxis(const ascir::AxisId id, bool is_define)
       ss << " % " << this->GetAxis(axis.from[i]).loop_size << ";" << std::endl;
     }
     for (auto from: axis.from) {
-      ss << this->CalcFromAxis(from);
+      ss << this->CalcFromAxis(from, is_define);
     }
   }
 
@@ -3722,18 +3722,21 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       if (GetReduceType() == "Mean") {
         std::set<ascir::AxisId> r_from_axis;
         for (size_t i = 0; i < reduce_dst_tensor.axis_strides.size(); i++) {
-          if (reduce_dst_tensor.axis_strides[i] == 0) {
-            auto axis_id = reduce_dst_tensor.axis[i];
-            auto axis = tiler.GetAxis(reduce_dst_tensor.axis[i]);
-            if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
-              r_from_axis.insert(axis_id);
-            } else {
-              for (auto from_axis_id : axis.from) {
-                if (tiler.GetAxis(from_axis_id).type == ascir::Axis::Type::kAxisTypeOriginal) {
-                   r_from_axis.insert(from_axis_id);
+          if (reduce_dst_tensor.axis_strides[i] == 0) {  // 如果目标张量的轴步长为0
+            auto axis_id = reduce_dst_tensor.axis[i];  // 获取当前轴ID 
+            // 定义递归函数用于收集原始轴
+            std::function<void(int)> collect_original_axes = [&](int current_axis_id) {
+              auto axis = tiler.GetAxis(current_axis_id);  // 获取当前轴对象
+              if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
+                r_from_axis.insert(current_axis_id);  // 如果是原始轴则加入集合
+              } else {
+                // 否则递归处理所有来源轴
+                for (auto from_axis_id : axis.from) {
+                  collect_original_axes(from_axis_id);
                 }
               }
-            }
+            };
+            collect_original_axes(axis_id);  // 从当前轴开始递归收集
           }
         }
         ss << "const float dimr_recip = 1.0f / (";

@@ -3447,6 +3447,209 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
   EXPECT_EQ(status, ge::SUCCESS);
 }
 
+TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  Data x_("x");
+  graph.AddNode(x_);
+  x_.y.dtype = ge::DT_FLOAT;
+
+  Load load_("load");
+  graph.AddNode(load_);
+  load_.x = x_.y;
+  load_.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load_.y.repeats = {s0, s1, s2, s3};
+  *load_.y.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  ge::ascir_op::Mean rmean_("rmean");
+  graph.AddNode(rmean_);
+  rmean_.x = load_.y;
+  rmean_.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *rmean_.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *rmean_.y.repeats = {One, One, One, s3};
+  *rmean_.y.strides = {Zero, Zero, Zero, One};
+
+  Store store_("store");
+  graph.AddNode(store_);
+  store_.x = rmean_.y;
+  store_.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store_.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store_.y.repeats = {One, One, One, s3};
+  *store_.y.strides = {Zero, Zero, Zero, One};
+
+  Output y_("y");
+  graph.AddNode(y_);
+  y_.x = store_.y;
+  y_.y.dtype = ge::DT_FLOAT;
+
+  auto x = graph.FindNode("x");
+  x->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x->attr.api.type = ApiType::kAPITypeBuffer;
+  x->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.dtype = ge::DT_FLOAT;
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
+  load->attr.api.type = ApiType::kAPITypeCompute;
+  load->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto rmean = graph.FindNode("rmean");
+  rmean->attr.api.compute_type = ComputeType::kComputeReduce;
+  rmean->outputs[0].attr.dtype = ge::DT_FLOAT;
+  rmean->attr.api.type = ApiType::kAPITypeCompute;
+  rmean->attr.api.unit = ComputeUnit::kUnitVector;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = ge::DT_FLOAT;
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto z0_id = load->attr.sched.axis[0];
+  auto z1_id = load->attr.sched.axis[1];
+  auto z2_id = load->attr.sched.axis[2];
+  auto z3_id = load->attr.sched.axis[3];
+
+  auto [z2T, z2t] = graph.TileSplit(z2_id);
+  auto [z3T, z3t] = graph.TileSplit(z3_id);
+  auto [z3TB, z3Tb] = graph.BlockSplit(z3T->id);
+  auto z0z1 = graph.MergeAxis({z0_id, z1_id});
+  auto z0z1z2T = graph.MergeAxis({z0z1->id, z2T->id});
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+    graph.ApplySplit(node, z2T->id, z2t->id);
+    graph.ApplySplit(node, z3T->id, z3t->id);
+    graph.ApplySplit(node, z3TB->id, z3Tb->id);
+    graph.ApplyMerge(node, z0z1->id);
+    graph.ApplyMerge(node, z0z1z2T->id);
+    graph.ApplyReorder(node, {z0z1z2T->id, z3TB->id, z3Tb->id, z2t->id, z3t->id});
+  }
+
+  // Vectorized/Loop axis
+  vector<ge::Expression> vectorized_strides{One, One};
+  load->attr.sched.loop_axis = z3Tb->id;
+  load->outputs[0].attr.vectorized_axis = {z2t->id, z3t->id};
+  auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
+  vectorized_strides[0] = ge::sym::Align(graph.FindAxis(z2t->id)->size, 32 / size);
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  rmean->attr.sched.loop_axis = z3Tb->id;
+  rmean->outputs[0].attr.vectorized_axis = {z2t->id, z3t->id};
+  rmean->outputs[0].attr.vectorized_strides = {Zero, One};
+
+  store->attr.sched.loop_axis = z3Tb->id;
+  store->outputs[0].attr.vectorized_axis = {z2t->id, z3t->id};
+  store->outputs[0].attr.vectorized_strides = {Zero, One};
+
+  // Que/Buf alloc
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x->outputs[0].attr.mem.position = Position::kPositionGM;
+  x->outputs[0].attr.buf.id = ge::kIdNone;
+  x->outputs[0].attr.que.id = ge::kIdNone;
+  x->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = ge::kIdNone;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  rmean->outputs[0].attr.mem.tensor_id = 2;
+  rmean->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  rmean->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  rmean->outputs[0].attr.mem.position = Position::kPositionVecOut;
+  rmean->outputs[0].attr.buf.id = ge::kIdNone;
+  rmean->outputs[0].attr.que.id = 1;
+  rmean->outputs[0].attr.mem.reuse_id = 1;
+  rmean->outputs[0].attr.que.depth = 2;
+  rmean->outputs[0].attr.que.buf_num = 2;
+  rmean->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  rmean->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rmean);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rmean->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
+
+  store->outputs[0].attr.mem.tensor_id = 3;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
+
+  ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.schedule_groups.push_back(schedule_result0_group0);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  schedule_results.push_back(schedule_result0);
+  for (uint32_t i = 0; i < schedule_results.size(); i++) {
+    for (auto schedule_group : schedule_results[i].schedule_groups) {
+      for (auto impl_graph : schedule_group.impl_graphs) {
+        impl_graph.CopyFrom(graph);
+        for (auto node : impl_graph.GetAllNodes()) {
+          if (node->GetType() == "Data") {
+            int64_t index = -1;
+            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+              attr.SetIndex(static_cast<int64_t>(schedule_results[0].input_nodes.size()));
+            }
+            schedule_results[i].input_nodes.emplace_back(node);
+          } else if (node->GetType() == "Output") {
+            int64_t index = -1;
+            if (node->attr.ir_attr->GetAttrValue("index", index) == ge::GRAPH_FAILED) {
+              auto &attr = reinterpret_cast<ge::AscDataIrAttrDef &>(*node->attr.ir_attr);
+              attr.SetIndex(static_cast<int64_t>(schedule_results[0].output_nodes.size()));
+            }
+            schedule_results[i].output_nodes.emplace_back(node);
+          }
+        }
+      }
+    }
+  }
+
+  std::stringstream ss;
+  std::string string;
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+
+  EXPECT_EQ(status, ge::SUCCESS);
+}
+
 TEST(CodegenKernel, GetReducePattern_Test) {
   ge::AscGraph graph("test");
   auto s0 = graph.CreateSizeVar("s0");
