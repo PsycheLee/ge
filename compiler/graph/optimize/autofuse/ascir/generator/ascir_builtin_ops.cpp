@@ -163,6 +163,8 @@ REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufS
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
 
+// todo:: Muls需要删除. 前端不会融合产生muls, codegen内部目前也没有实现Muls的apicall
+// 当前暂时无法删除, 因为之一pyascir.h中有使用Muls
 REG_ASC_IR_1IO(Muls).UseFirstInputDataType().UseFirstInputView();
 
 REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T").CalcTmpBufSize("CalcConcatTmpSize")

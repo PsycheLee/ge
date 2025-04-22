@@ -111,11 +111,17 @@ class Tensor : public Variable {
 
   ascir::MergeScopeId merge_scope;
   bool is_constant{false};
+  bool is_ub_scalar{false};
+  bool need_gen_get_value_of_ub_scalar{false};
+  std::string ub_scalar_name;
   bool isAr{false};
 
+  Status InitUbScalar(std::string &result) const;
+  Status DefineUbScalar(std::string &result) const;
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name = "");
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& tensor_name = "");
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const float value, const std::string& tensor_name = "");
+  Status Init();
 
   // For GlobalTensor
   Status SetGlobalBuffer(GM_ADDR global, const std::string& offset, std::string &result) const;
@@ -126,18 +132,6 @@ class Tensor : public Variable {
       size_expr = ge::sym::Mul(size_expr, axis_size[i]);
     }
     return size_expr;
-  }
-  Status Init() {
-    for (auto vec_axis : this->vectorized_axis) {
-      auto pos = std::find(this->axis.begin(), this->axis.end(), vec_axis);
-      if (pos == this->axis.end()) {
-        GELOGE(ge::FAILED, "Codegen vectorized axis[%ld] not found", vec_axis);
-        return ge::FAILED;
-      }
-
-      this->vectorized_axis_pos.push_back(pos - this->axis.begin());
-    }
-    return ge::SUCCESS;
   }
 };
 
@@ -327,6 +321,11 @@ struct ApiCall {
   bool enable_cache { false };
 
   explicit ApiCall(const ascir::NodeView &node);
+  Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+  Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+    const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
+
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
@@ -444,6 +443,7 @@ class Kernel {
   std::vector<GM_ADDR> outputs;
   std::vector<ascir::TensorId> output_tensors;
   std::vector<ascir::TensorId> constant_tensors;
+  std::vector<ascir::TensorId> ub_scalar_tensors;
   std::vector<GM_ADDR> workspaces;
   std::vector<ascir::TensorId> workspace_tensors;
 
@@ -473,7 +473,8 @@ class Kernel {
                                          std::stringstream &ss, std::string &result,
                                          bool use_list_tensor = false);
   void SetUseListTensor(bool use_list_tensor);
-
+  Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
+  Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;
  private:
   std::string GetInvokeArgName(const GM_ADDR &gm_addr, bool input_or_output) const;
   static std::vector<std::string> GenPackingFunctions(std::stringstream &ss_define,

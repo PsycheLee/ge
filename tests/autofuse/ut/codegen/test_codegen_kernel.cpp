@@ -244,6 +244,211 @@ TEST(CodegenKernel, Tiler_TensorOffset_WhenLocalTensor_VectorizedOnCurrentAxis) 
   EXPECT_EQ(tiler.TensorVectorizedOffset({z0.id, z1.id, z2.id}, codegen::Tensor(tensor, dtype_name)), "z1 * t.s2 + z2");
 }
 
+TEST(CodegenKernel, Tensor_ubScalarVrInitTest) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(s2);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  ge::AscGraph graph("test");
+  //ge::ascir_op::Load x("load", graph);
+  Load load("load");
+  graph.AddNode(load);
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {One, One, One};
+  tensor.attr.strides = {One, One, One};
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.mem.tensor_id = 1;
+
+  vector<ge::Expression> vectorized_strides{One, One};
+  tensor.attr.vectorized_strides = vectorized_strides;
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+  // 校验bool ub_scalar
+  EXPECT_EQ(t.is_ub_scalar, true);
+  
+  // 定义ub_scalar变量
+  std::string result1;
+  EXPECT_EQ(t.DefineUbScalar(result1), 0);
+  EXPECT_EQ(result1, "float global_1_ub_scalar;\n");
+  // 生成ub scalar的赋值
+  std::string result2;
+  EXPECT_EQ(t.InitUbScalar(result2), 0);
+  EXPECT_EQ(result2, "global_1_ub_scalar = global_1.GetValue(0);\n");
+}
+
+TEST(CodegenKernel, OutputTensorIsUbScalar_test) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  //ge::ascir_op::Load x("load", graph);
+  Load load("load");
+  graph.AddNode(load);
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {s0, s1, s2};
+  tensor.attr.strides = {s1*s2, s2, One};
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.mem.tensor_id = 1;
+
+  vector<ge::Expression> vectorized_strides{s2, One};
+  tensor.attr.vectorized_strides = vectorized_strides;
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+  EXPECT_EQ(t.is_ub_scalar, false);
+
+  codegen::Kernel kernel("test");
+  EXPECT_EQ(kernel.tpipe.AddTensor(t), 0);
+  bool is_ub_scalar = true;
+  EXPECT_EQ(kernel.OutputTensorIsUbScalar(node, is_ub_scalar), 0);
+  EXPECT_EQ(is_ub_scalar, false);
+}
+
+TEST(CodegenKernel, ApiCallPreProcessTest) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  ge::AscGraph graph("test");
+  //ge::ascir_op::Load x("load", graph);
+  Load load("load");
+  graph.AddNode(load);
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {One, One, One};
+  tensor.attr.strides = {One, One, One};
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.mem.tensor_id = 1;
+
+  vector<ge::Expression> vectorized_strides{One, One};
+  tensor.attr.vectorized_strides = vectorized_strides;
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+
+  // 定义api all
+  codegen::ApiCall call(node);
+  //1
+  std::string result1, result2;
+  //2
+  std::vector<std::reference_wrapper<const codegen::Tensor>> output_tensors;
+  t.need_gen_get_value_of_ub_scalar = true;
+  output_tensors.emplace_back(t);
+  //3
+  std::vector<::ascir::AxisId> current_axis = {z0.id};
+  //4
+  codegen::TPipe tpipe("tpipe", tiler);
+
+  EXPECT_EQ(call.PreProcess(tpipe, current_axis, output_tensors, result1), 0);
+  EXPECT_EQ(result1, "if (z0 < 1) {\n");
+
+  EXPECT_EQ(call.PostProcess(tpipe, current_axis, output_tensors, result2), 0);
+  EXPECT_EQ(result2, std::string{
+    "event_t eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_S));\n"
+    "SetFlag<HardEvent::MTE2_S>(eventID);\n"
+    "WaitFlag<HardEvent::MTE2_S>(eventID);\n"
+    "global_1_ub_scalar = global_1.GetValue(0);\n"
+    "}\n"});
+}
+
+TEST(CodegenKernel, kernelUbScalarVarDef) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(s2);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  ge::AscGraph graph("test");
+  //ge::ascir_op::Load x("load", graph);
+  Load load("load");
+  graph.AddNode(load);
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {One, One, One};
+  tensor.attr.strides = {One, One, One};
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.mem.tensor_id = 1;
+
+  vector<ge::Expression> vectorized_strides{One, One};
+  tensor.attr.vectorized_strides = vectorized_strides;
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+  t.need_gen_get_value_of_ub_scalar = true;
+  codegen::Kernel kernel("test");
+  EXPECT_EQ(kernel.tpipe.AddTensor(t), 0);
+  kernel.ub_scalar_tensors.emplace_back(1);
+  std::string result;
+  EXPECT_EQ(kernel.GlobalTensorInit(result), 0);
+  EXPECT_EQ(result, "float global_1_ub_scalar;\n");
+}
+
 TEST(CodegenKernel, Tiler_TensorOffset_WhenLocalTensor_VectorizedNestCurrentAxis) {
     GTEST_SKIP();
 }
@@ -1710,6 +1915,115 @@ TEST(CodegenKernel, Reciprocal_divs) {
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
     "ScalarDiv(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+  });
+}
+
+TEST(CodegenKernel, addsApicallWithSecondInputIsUbScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  Load load_op2("load2");
+  ge::ascir_op::Add add_op("add");
+  Scalar constant_op("constant");
+  constant_op.ir_attr.SetValue("1.0");
+  graph.AddNode(load_op);
+  graph.AddNode(load_op2);
+  graph.AddNode(add_op);
+  graph.AddNode(constant_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+
+  load_op2.x = x_op.y;
+  load_op2.attr.sched.axis = {z0.id, z1.id};
+  *load_op2.y.axis = {z0.id, z1.id};
+  *load_op2.y.repeats = {s0, s1};
+  *load_op2.y.strides = {s1, One};
+
+  add_op.x1 = load_op.y;
+  add_op.x2 = load_op2.y;
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto load2 = graph.FindNode("load2");
+  load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load2->attr.sched.loop_axis = z0.id;
+  load2->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.tensor_id = 2;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.que.id = 2;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto add = graph.FindNode("add");
+  add->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  add->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  add->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  add->outputs[0].attr.mem.tensor_id = 3;
+  add->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  add->outputs[0].attr.que.id = 3;
+  add->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  // add load1 tensor
+  EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
+
+  // add load2 tensor // 构造load2是ub scalar的输入
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(load2->outputs[0].attr.dtype, dtype_name);
+  codegen::Tensor t(load2->outputs[0], dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+  t.need_gen_get_value_of_ub_scalar = true;
+  t.is_ub_scalar = true;
+  EXPECT_EQ(tpipe.AddTensor(t), 0);
+
+  // add add tensor
+  EXPECT_EQ(tpipe.AddTensor(add->outputs[0]), 0);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = load2->outputs[0].attr.mem.tensor_id;
+
+  codegen::ApiCall call(add);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
+  EXPECT_EQ(result, std::string{
+    "Adds(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size);\n"
   });
 }
 

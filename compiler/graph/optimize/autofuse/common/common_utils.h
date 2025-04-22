@@ -18,6 +18,7 @@
 #define __COMMON_UTILS_H__
 
 #include <string>
+#include "graph/symbolic.h"
 #include "external/ge_common/ge_api_types.h"
 
 namespace ascgen_utils {
@@ -25,6 +26,23 @@ namespace ascgen_utils {
   std::string SubStringReplace(std::string& ori, const std::string& from, const std::string& to);
   std::string GenValidName(const std::string& t_name);
   bool GetRealPath(const std::string& file_path, std::string& real_file_path);
+
+  template <typename T>
+  static std::string VectorToStr(const std::vector<T> &vec) {
+    std::string result = "[";
+    for (size_t i = 0; i < vec.size(); ++i) {
+      if constexpr (std::is_same<T, ge::Expression>::value) {
+        result += (vec[i].Str().get());
+      } else {
+        result += std::to_string(vec[i]);
+      }
+      if (i < vec.size() - 1) {
+        result += ", ";
+      }
+    }
+    result += "]";
+    return result;
+  }
 };
 
 #endif

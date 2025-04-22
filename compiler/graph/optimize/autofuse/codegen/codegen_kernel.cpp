@@ -159,6 +159,7 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
       actual_size(this->name + "_actual_size"),
       que_depth(this->name + "_que_depth"),
       que_buf_num(this->name + "_que_buf_num"),
+      ub_scalar_name(this->name + "_ub_scalar"),
       que_share_offset("q" + std::to_string(tensor.attr.que.id) +
                        "_reuse" + std::to_string(tensor.attr.mem.reuse_id) + "_offset"),
       const_value(0),
@@ -168,7 +169,7 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
       merge_scope(tensor.attr.opt.merge_scope),
       is_constant(ge::ascir::AscTensorUtils::IsConstTensor(tensor)) {
       (void)tensor_name;
-}
+  }
 
 Tensor::Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& tensor_name)
     : Tensor(tensor, dtype_name, tensor_name) {
@@ -180,6 +181,51 @@ Tensor::Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const f
     : Tensor(tensor, dtype_name, tensor_name) {
   this->const_value = value;
   this->is_constant = true;
+}
+
+Status Tensor::Init() {
+  for (auto vec_axis : this->vectorized_axis) {
+    auto pos = std::find(this->axis.begin(), this->axis.end(), vec_axis);
+    GE_ASSERT_TRUE((pos != this->axis.end()), "Codegen vectorized axis[%ld] not found", vec_axis);
+    this->vectorized_axis_pos.push_back(pos - this->axis.begin());
+  }
+
+  is_ub_scalar = true;
+  for (auto vec_axis_pos : this->vectorized_axis_pos) {
+    if (axis_size[vec_axis_pos] != One) {
+      is_ub_scalar = false;
+      break;
+    }
+  }
+
+  GELOGD("t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s, is_ub_scalar:%d", 
+    name.c_str(),
+    VectorToStr(this->axis).c_str(), VectorToStr(this->axis_size).c_str(), VectorToStr(this->axis_strides).c_str(),
+    VectorToStr(this->vectorized_axis).c_str(), VectorToStr(this->vectorized_axis_pos).c_str(), 
+    VectorToStr(this->vectorized_strides).c_str(), static_cast<int32_t>(is_ub_scalar));
+
+  return ge::SUCCESS;
+}
+
+Status Tensor::InitUbScalar(std::string &result) const {
+  std::stringstream ss;
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(this->dtype, dtype_name),
+                    "data type:%d failed", static_cast<int32_t>(this->dtype));
+  ss << ub_scalar_name << " = ";
+  ss << name << ".GetValue(0);" << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status Tensor::DefineUbScalar(std::string &result) const {
+  std::stringstream ss;
+  std::string dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(this->dtype, dtype_name),
+                    "data type:%d failed", static_cast<int32_t>(this->dtype));
+  ss << dtype_name << " " << ub_scalar_name << ";" << std::endl;
+  result = ss.str();
+  return ge::SUCCESS;
 }
 
 Status Tensor::SetGlobalBuffer(GM_ADDR global, const std::string &offset, std::string &result) const {
@@ -490,7 +536,7 @@ std::string Tiler::TensorActualSize(const Tensor &tensor) const {
     count++;
   }
 
-  ss << " + 1";
+  ss << ((ss.str().size() == 0u)? "1" : " + 1");
   return ss.str();
 }
 
@@ -519,7 +565,7 @@ std::string Tiler::TensorVectorizedSize(const Tensor &tensor) const {
     count++;
   }
 
-  ss << " + 1)";
+  ss << ((ss.str().size() == 0u)? "1" : " + 1)"); // stride全为0的ub_scalar场景, size返回1
   return ss.str();
 }
 
@@ -839,6 +885,67 @@ Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeE
   Tensor tensor(tensor_attr, dtype_name, const_value, tensor_val_name);
   GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
   GE_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
+
+  return ge::SUCCESS;
+}
+
+Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const {
+  is_ub_scalar = true;
+  auto desc = node->GetOpDesc();
+  for (auto output : node->outputs()) {
+    auto output_index = ge::ascir::AscTensorUtils::Index(*output);
+    auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
+  
+    auto tensor_val_name = GenValidName(tensor_name);
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(output->attr.dtype, dtype_name), "Codegen get data type:%d failed",
+      static_cast<int32_t>(output->attr.dtype));
+    Tensor tensor(*output, dtype_name, tensor_val_name);
+    GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
+
+    if (!tensor.is_ub_scalar) {
+      is_ub_scalar = false;
+      break;
+    }
+  }
+
+  GELOGI("node:%s, output tensor is_ub_scalar:%d", node->GetNamePtr(), static_cast<int32_t>(is_ub_scalar));
+
+  return ge::SUCCESS;
+}
+
+Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id) {
+  auto &t = this->tpipe.GetTensor(id);
+  // 遍历下游节点不是白名单, 则返回, 下游节点是白名单
+  GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d", node->GetNamePtr(), 
+          static_cast<int32_t>(id), static_cast<int32_t>(t.is_ub_scalar));
+  if (t.is_ub_scalar) {
+    // 下游节点有其中之一输出tensor不是ub_scalar, 则本tensor需要生成get value
+    bool a_tenor_of_next_node_is_not_ub_scalar = false;
+    for (auto &out : node->outputs()) {
+      if (out == nullptr) {
+        continue;
+      }
+      for (auto &peer_input : out->anchor.GetPeerInDataAnchors()) {
+        auto next_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+        bool is_ub_scalar;
+        GE_CHK_STATUS_RET(OutputTensorIsUbScalar(next_node, is_ub_scalar));
+        if (!is_ub_scalar) {
+          a_tenor_of_next_node_is_not_ub_scalar = true;
+          break;
+        }
+      }
+      if (a_tenor_of_next_node_is_not_ub_scalar) {
+        this->ub_scalar_tensors.emplace_back(id);
+        break;
+      }
+    }
+
+    t.need_gen_get_value_of_ub_scalar = a_tenor_of_next_node_is_not_ub_scalar;
+    GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+      node->GetNamePtr(), static_cast<int32_t>(id), static_cast<int32_t>(t.is_ub_scalar), 
+      static_cast<int32_t>(t.need_gen_get_value_of_ub_scalar));
+  }
 
   return ge::SUCCESS;
 }
@@ -1641,13 +1748,21 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
     const auto& x1 = inputs[x1_idx].get();
     const auto& x2 = inputs[x2_idx].get();
 
-    bool is_scalar = (x2.is_constant);
+    const bool is_scalar = (x2.is_constant);
     const auto& y = outputs[0].get();
     stringstream ss;
-    if (is_scalar) {
-      std::string dtype_name;
-      GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
-        static_cast<int32_t>(x1.dtype));
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
+      static_cast<int32_t>(x1.dtype));
+    if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
+      ss << binaryname << "s(";
+      ss << y << "[";
+      ss << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
+      ss << x1 << "[";
+      ss << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";
+      ss << "(" << dtype_name << ")" << x2.ub_scalar_name << ", ";
+      ss << x1.actual_size << ");" << std::endl;
+    } else if (is_scalar) {
       if (binaryname == "Div" && switch_scalar) {
         ss << "ScalarDiv(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
           << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
@@ -2217,7 +2332,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
   const auto& ub = outputs[0].get();
   DataCopyParams param;
   (void)CalculateDmaParams(tpipe, ub, true, param);
-  std::string gm_offset = tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
+  std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
   if (param.outer_repeats.size() == 0) {
     ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << "], "
        << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
@@ -2232,6 +2347,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
        << param.dst_stride << ");" << std::endl;
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
+
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -2780,6 +2896,60 @@ Status ClipByValueApiCall(std::string binaryname, const TPipe &tpipe, const std:
   return ge::SUCCESS;
 }
 
+Status ApiCall::PreProcess(const TPipe &tpipe, 
+                           const std::vector<ascir::AxisId> &current_axis,
+                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
+                           std::string &result) const {
+  stringstream ss;
+  GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
+  const auto& ub = outputs[0].get();
+  if (ub.is_ub_scalar && !current_axis.empty()) {
+    const auto loop_axis = tpipe.tiler.GetAxis(current_axis.back());
+    GELOGD("t_name:%s, loop_axis_name:%s", ub.Str().c_str(), loop_axis.Str().c_str());
+    ss << "if (" << loop_axis << " < 1) {" << std::endl;
+  }
+
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
+Status ApiCall::PostProcess(const TPipe &tpipe, 
+                            const std::vector<ascir::AxisId> &current_axis,
+                            const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
+                            std::string &result) const {
+  stringstream ss;
+  GE_ASSERT_TRUE((outputs.size() == 1U), "ub_scalar support one output, actual %zu output", outputs.size());
+  const auto& ub = outputs[0].get();
+  if (ub.is_ub_scalar && !current_axis.empty()) {
+    GELOGD("t_name:%s, need_gen_get_value_of_ub_scalar:%d",
+      ub.Str().c_str(), static_cast<int32_t>(ub.need_gen_get_value_of_ub_scalar));
+    // 生成ub_scalar的变量初始化定义
+    if (ub.need_gen_get_value_of_ub_scalar) {
+      std::string sync_type = (this->type == Load::Type)? "MTE2_S" : "V_S";
+      ss << "event_t eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::";
+      ss << sync_type;
+      ss << "));" << std::endl;
+
+      ss << "SetFlag<HardEvent::";
+      ss << sync_type;
+      ss << ">(eventID);" << std::endl;
+
+      ss << "WaitFlag<HardEvent::";
+      ss << sync_type;
+      ss << ">(eventID);" << std::endl;
+
+      std::string tmp;
+      GE_CHK_STATUS_RET(ub.InitUbScalar(tmp));
+      ss << tmp;
+    }
+
+    ss << "}" << std::endl;
+  }
+
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
   using Funcptr = std::function<int32_t(std::string, const TPipe&, const std::vector<ascir::AxisId>&,
                                             const std::vector<std::reference_wrapper<const Tensor>>&,
@@ -2857,12 +3027,24 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       return ge::FAILED;
   }
 
+  // apicall pre process
+  std::string pre_result;
+  GE_CHK_STATUS_RET(PreProcess(tpipe, current_axis, output_tensors, pre_result),
+    "Codegen generate API call pre_p failed");
+  ss << pre_result;
+
   auto &[api_name, func] = it->second;
   std::string local_result;
   GE_CHK_STATUS_RET(func(api_name, tpipe, current_axis, input_tensors, output_tensors, this->api_attr, local_result),
                     "Codegen generate API call failed, api_name: %s", api_name.c_str());
-
   ss << local_result;
+
+  // apicall post precess
+  std::string post_result;
+  GE_CHK_STATUS_RET(PostProcess(tpipe, current_axis, output_tensors, post_result),
+    "Codegen generate API call post_p failed");
+  ss << post_result;
+
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -3909,6 +4091,17 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
     GELOGI("Define ss value: %s", ss.str().c_str());
   }
 
+  for (std::size_t i = 0; i < this->ub_scalar_tensors.size(); i++) {
+    auto tensor = this->tpipe.tensors.find(this->ub_scalar_tensors[i]);
+    GE_ASSERT_TRUE((tensor != this->tpipe.tensors.end()), 
+      "Codegen ub_scalar tensor id[%ld] not found", this->ub_scalar_tensors[i]);
+
+    std::string def_ub_scalar;
+    GE_CHK_STATUS_RET(tensor->second.DefineUbScalar(def_ub_scalar));
+    ss << def_ub_scalar;
+    GELOGI("Define ub_scalar var:", def_ub_scalar.c_str());
+  }
+
   std::stringstream offset_ss;
   offset_ss << "0";
   for (size_t i = 0UL; i < this->workspaces.size(); i++) {
@@ -4094,7 +4287,8 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         }
       } else {
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
-	  }
+        GE_CHK_STATUS_RET(kernel.ParseOptimizeInfo(node, output->attr.mem.tensor_id));
+	    }
     }
   }
 
