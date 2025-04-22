@@ -44,7 +44,8 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source += ")\n\n"
 
     source += f"target_compile_options({kernel_name} PRIVATE\n"
-    source += "    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP\n"
+    source += ("    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP"
+               " -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
     source += ")\n\n"
     source += f"message(STATUS \"Using environment variable ASCEND_INSTALL_PATH: {ASCEND_PATH}\")\n"
     source += f"target_link_libraries({kernel_name} PRIVATE  c_sec ascendalog platform tiling_api)\n"
