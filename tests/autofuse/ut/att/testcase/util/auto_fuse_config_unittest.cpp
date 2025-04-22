@@ -29,21 +29,21 @@ public:
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmToAxesReorder) {
   setenv(kExperimentalAutofusionAttTilingAlgorithm, "AxesReorder", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
   unsetenv(kExperimentalAutofusionAttTilingAlgorithm);
 }
 
 TEST_F(AutoFuseConfigTest, SetTilingAlgorithmDefault) {
   setenv(kExperimentalAutofusionAttTilingAlgorithm, "xxx", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "HighPerf");
   unsetenv(kExperimentalAutofusionAttTilingAlgorithm);
 }
 
 TEST_F(AutoFuseConfigTest, SetMaxIterNumValid) {
   setenv(kExperimentalAutofusionAttMaxIterNum, "1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   constexpr int64_t kExpectMaxIterNum = 1000;
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
   unsetenv(kExperimentalAutofusionAttMaxIterNum);
@@ -51,7 +51,7 @@ TEST_F(AutoFuseConfigTest, SetMaxIterNumValid) {
 
 TEST_F(AutoFuseConfigTest, SetMaxIterNumInvalidDefault) {
   setenv(kExperimentalAutofusionAttMaxIterNum, "-1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   // default is 100
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, 100);
   unsetenv(kExperimentalAutofusionAttMaxIterNum);
@@ -59,14 +59,14 @@ TEST_F(AutoFuseConfigTest, SetMaxIterNumInvalidDefault) {
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelValid) {
   setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "1", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
   unsetenv(kExperimentalAutofusionAttSolutionAccuracyLevel);
 }
 
 TEST_F(AutoFuseConfigTest, SetSolutionAccuracyLevelInvalidDefault) {
   setenv(kExperimentalAutofusionAttSolutionAccuracyLevel, "-1000", 1);
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), ge::SUCCESS);
   // default is 100
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 0);
   unsetenv(kExperimentalAutofusionAttSolutionAccuracyLevel);
@@ -83,7 +83,7 @@ TEST_F(AutoFuseConfigTest, SetIniValid) {
   } else {
     std::cerr << "Unable to open file." << std::endl;
   }
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
   constexpr int64_t kExpectMaxIterNum = 20;
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
@@ -101,7 +101,7 @@ TEST_F(AutoFuseConfigTest, SetIniInValid) {
   } else {
     std::cerr << "Unable to open file." << std::endl;
   }
-  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), SUCCESS);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init("config.txt"), ge::SUCCESS);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.tiling_algorithm, "AxesReorder");
   constexpr int64_t kExpectMaxIterNum = 100;
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);

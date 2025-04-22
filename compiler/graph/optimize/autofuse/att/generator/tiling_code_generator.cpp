@@ -37,19 +37,14 @@ bool IsUniqueGroups(const TilingModelInfo &all_model_infos) {
 }
 }
 
-Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
                                           const TilingCodeGenConfig &config) {
   std::map<std::string, std::string> tiling_res;
-  if (GenTilingCode(op_type, model_infos, config, tiling_res) != SUCCESS) {
-    GELOGE(FAILED, "Gen tiling impl code failed.");
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(GenTilingCode(op_type, model_infos, config, tiling_res), "Gen tiling impl code failed.");
   ge::CodePrinter tiling_dumper;
   if (config.gen_tiling_data) {
-    if (tiling_res.find(config.tiling_data_type_name) == tiling_res.end()) {
-      GELOGE(FAILED, "Generate tiling data [%s] failed.", config.tiling_data_type_name.c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(tiling_res.find(config.tiling_data_type_name) != tiling_res.end(),
+                  "Generate tiling data [%s] failed.", config.tiling_data_type_name.c_str());
     tiling_dumper.AddLine(tiling_res.at(config.tiling_data_type_name));
     if (!config.path.empty()) {
       tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingDataFileName);
@@ -60,10 +55,10 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const Tili
   if (!config.path.empty()) {
     tiling_dumper.SaveToFile(EnsureTrailingSlash(config.path) + op_type + "_" + kDefaultTilingFuncFileName);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
+ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
                                           const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res) {
   GELOGI("Start to gen tiling code.");
@@ -76,7 +71,7 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const Tili
   GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res), "Gen tiling tail impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
   GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Generate tiling func failed.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::string &op_name,
@@ -98,7 +93,7 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
   return impl;
 }
 
-Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
+ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
                                           const std::map<std::size_t, ParsedScheduleResult> &model_infos,
                                           const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res) {
@@ -129,10 +124,10 @@ Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
     }
   }
   GenTilingTail(op_type, all_model_infos, config, schedule_result_score_func, tiling_res);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status TilingCodeGenerator::GenTilingHead(const std::string &op_type,
+ge::Status TilingCodeGenerator::GenTilingHead(const std::string &op_type,
                                           const TilingModelInfo &all_model_infos,
                                           const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res) {
@@ -142,10 +137,10 @@ Status TilingCodeGenerator::GenTilingHead(const std::string &op_type,
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingHead(tiling_res), "Gen tiling head impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status TilingCodeGenerator::GenTilingBody(const std::string &op_type, const TilingModelInfo &all_model_infos,
+ge::Status TilingCodeGenerator::GenTilingBody(const std::string &op_type, const TilingModelInfo &all_model_infos,
                                           const bool is_uniq_group, const TilingCodeGenConfig &config,
                                           std::map<std::string, std::string> &tiling_res) {
   GELOGI("Start to gen tiling body.");
@@ -153,10 +148,10 @@ Status TilingCodeGenerator::GenTilingBody(const std::string &op_type, const Tili
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTiling(tiling_res), "Gen tiling body impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status TilingCodeGenerator::GenTilingTail(const std::string &op_type, const TilingModelInfo &all_model_infos,
+ge::Status TilingCodeGenerator::GenTilingTail(const std::string &op_type, const TilingModelInfo &all_model_infos,
                                           const TilingCodeGenConfig &config,
                                           const ScoreFuncs &score_funcs,
                                           std::map<std::string, std::string> &tiling_res) {
@@ -166,6 +161,6 @@ Status TilingCodeGenerator::GenTilingTail(const std::string &op_type, const Tili
   GE_ASSERT_NOTNULL(impl, "Create tiling code gen impl failed, type[%d].", static_cast<int32_t>(config.type));
   GE_ASSERT_SUCCESS(impl->GenTilingTail(tiling_res), "Gen tiling tail impl failed, type[%d].",
                     static_cast<int32_t>(config.type));
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

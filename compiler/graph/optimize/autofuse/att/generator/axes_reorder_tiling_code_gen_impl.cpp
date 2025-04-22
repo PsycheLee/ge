@@ -20,20 +20,20 @@
 #include "common/checker.h"
 
 namespace att {
-Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
+ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
   std::string basic_solvers = SolverPassManager::GenAxesReorderBaseClasses();
   tiling_func_.AddLine(basic_solvers);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
+ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
   tiling_func_.AddLine(solver_pass_manager.GenAxesReorderClass());
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
+ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
   GenGetSetTilingImpl(model_info);
@@ -47,10 +47,10 @@ Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
+ge::Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenToolFuncs(), "GenToolFuncs failed!");
   tiling_func_.AddLine("inline int32_t CeilDiv(int32_t a, int32_t b)");
   tiling_func_.AddLine("{");
@@ -58,14 +58,14 @@ Status AxesReorderTilingCodeGenImpl::GenToolFuncs() {
   tiling_func_.AddLine("    return (res * b == a) ? res : (res + 1);");
   tiling_func_.AddLine("}");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
+ge::Status AxesReorderTilingCodeGenImpl::GenTilingImplPublicFunc() {
   std::string data_type = config_.tiling_data_type_name;
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
   tiling_func_.AddLine("  virtual void SetTilingData(" + data_type + " &from_tiling, TilingDataCopy &to_tiling) {};");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }

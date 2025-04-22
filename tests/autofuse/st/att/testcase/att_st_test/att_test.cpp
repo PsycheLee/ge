@@ -44,7 +44,7 @@ TEST_F(TestAtt, test_generator)
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
@@ -73,7 +73,7 @@ TEST_F(TestAtt, test_generator_with_tiling_ctx)
   config.with_tiling_ctx= true;
   config.tiling_data_type_name = "MMTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
 }
 
 TEST_F(TestAtt, test_ceiling_generator)
@@ -88,7 +88,7 @@ TEST_F(TestAtt, test_ceiling_generator)
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "CeilingTilingData";
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, modelInfos, config), ge::SUCCESS);
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ceiling.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());

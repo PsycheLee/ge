@@ -146,7 +146,7 @@ void SketchGenerator::GenInputOutputInfo(std::string &input_output_info) {
   input_output_info = ss.str();
 }
 
-Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop) {
+ge::Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop) {
   std::stringstream ss;
   uint32_t depth=0u;
   for (auto &axis_id : node->attr.sched.axis) {
@@ -171,10 +171,10 @@ Status SketchGenerator::GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t
     ss << "  ";
   }
   for_loop = ss.str();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info_str) {
+ge::Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info_str) {
   std::stringstream ss;
   GE_ASSERT_TRUE(node_info_map_.find(node->GetName()) != node_info_map_.end(), "node name [%s] is not valid",
                  node->GetName().c_str());
@@ -210,10 +210,10 @@ Status SketchGenerator::GenNodeInfo(ge::AscNodePtr &node, std::string &node_info
     }
   }
   node_info_str = ss.str();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &input_info) {
+ge::Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &input_info) {
   std::stringstream ss;
   ss << " = " << node->GetName() << "(";
   for (size_t in_id = 0U; in_id < node->inputs.Size(); in_id++) {
@@ -239,7 +239,7 @@ Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &input_in
   ss << ")";
   ss << "\n";
   input_info = ss.str();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 /*
 for bngs1TB
@@ -255,7 +255,7 @@ for bngs1TB
         bmm1_output_0 [s1t, s2t] : t2_gm,
       } 
 */
-Status SketchGenerator::GenSketch(std::string &sketch, std::string sketch_path) {
+ge::Status SketchGenerator::GenSketch(std::string &sketch, std::string sketch_path) {
   PreProcess();
   std::stringstream ss;
   std::vector<int64_t> dumped_axes;
@@ -273,26 +273,20 @@ Status SketchGenerator::GenSketch(std::string &sketch, std::string sketch_path) 
       continue;
     }
     std::string for_loop;
-    if (GenNodeForLoop(node, dumped_axes, for_loop) == FAILED) {
-      return FAILED;
-    }
+    GE_ASSERT_SUCCESS(GenNodeForLoop(node, dumped_axes, for_loop));
     ss << for_loop;
     
     std::string node_info_str;
-    if (GenNodeInfo(node, node_info_str) == FAILED) {
-      return FAILED;
-    }
+    GE_ASSERT_SUCCESS(GenNodeInfo(node, node_info_str));
     ss << node_info_str;
     
     std::string node_input_info;
-    if (GenInputInfo(node, node_input_info) == FAILED) {
-      return FAILED;
-    }
+    GE_ASSERT_SUCCESS(GenInputInfo(node, node_input_info));
     ss << node_input_info;
   }
   sketch = ss.str();
   sketch_printer_.AddLine(sketch);
   sketch_printer_.SaveToFile(sketch_path);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }

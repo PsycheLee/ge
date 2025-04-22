@@ -48,8 +48,8 @@ int main(int32_t argc, char *argv[]) {
     PrintTilingData(tmpTiling);
     std::cout << "Tiling func execute success, tiling_key=" << ctx->GetTilingKey() << std::endl;
   } else {
-    ATTLOGE(FAILED, "Error:failed to get tiling!");
-    return FAILED;
+    ATTLOGE(ge::FAILED, "Error:failed to get tiling!");
+    return -1;
   }
-  return SUCCESS;
+  return 0;
 }

@@ -114,7 +114,7 @@ int32_t main() {
   code_printer.AddLine(GenInputOutputLength(short_outputs, short_outputs));
   code_printer.AddLine(got_code);
   code_printer.AddLine(main_code);
-  ASSERT_EQ(code_printer.SaveToFile("cache_gen.cpp"), SUCCESS);
+  ASSERT_EQ(code_printer.SaveToFile("cache_gen.cpp"), ge::SUCCESS);
   ASSERT_EQ(system("g++ cache_gen.cpp -O0 -g -o gen_output.out"), 0);
   std::array<uint64_t, 12> short_outputs = {3, 0, 38, 0, 2393, 58, 2, 33, 1, 1, 1, 15};
   ASSERT_EQ(system(("./gen_output.out > " + std::string(kOutputShapeFileName)).c_str()), 0);
@@ -151,7 +151,7 @@ int32_t main() {
   code_printer.AddLine(GenInputOutputLength(short_outputs, short_outputs));
   code_printer.AddLine(got_code);
   code_printer.AddLine(main_code);
-  ASSERT_EQ(code_printer.SaveToFile("cache_gen.cpp"), SUCCESS);
+  ASSERT_EQ(code_printer.SaveToFile("cache_gen.cpp"), ge::SUCCESS);
   ASSERT_EQ(system("g++ cache_gen.cpp -O0 -g -o gen_output.out"), 0);
   std::array<uint64_t, 12> short_outputs = {11, 0, 38, 1, 3775, 82, 32, 28, 3, 1, 1, 30};
   ASSERT_EQ(system(("./gen_output.out > " + std::string(kOutputShapeFileName)).c_str()), 0);

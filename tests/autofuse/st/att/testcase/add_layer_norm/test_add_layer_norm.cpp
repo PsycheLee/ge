@@ -2136,7 +2136,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder)
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
@@ -2216,7 +2216,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_uniq_group)
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
@@ -2295,7 +2295,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_reuse_solve
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
@@ -2385,7 +2385,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
@@ -2466,7 +2466,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
@@ -2560,7 +2560,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2)
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();
@@ -2693,7 +2693,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_golden)
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = true;
   generator_config.gen_extra_infos = true;
-  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
   oss.open("AddLayerNorm_tiling_data.h", std::ios::out);
   oss << tiling_res["graph_normalTilingData"];
   oss.close();

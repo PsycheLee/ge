@@ -23,7 +23,6 @@
 #include <queue>
 #include <stdexcept>
 #include "parser/tuning_space.h"
-#include "error_code.h"
 #include "base/model_info.h"
 #include "axes_priority_reg/axes_priority_reg.h"
 
@@ -66,7 +65,7 @@ class ArgPriorityGraph {
   bool AddEdge(size_t from, size_t to) {
     // 参数检查
     if (from == 0u || from > vertex_count_ || to == 0u || to > vertex_count_) {
-      GELOGE(FAILED, "node id invalid");
+      GELOGE(ge::FAILED, "node id invalid");
       return false;
     }
 
@@ -122,7 +121,7 @@ class ArgPriorityGraph {
 
     // 环检测
     if (result.size() != vertex_count_) {
-      GELOGE(FAILED, "has cycle, failed to toposort");
+      GELOGE(ge::FAILED, "has cycle, failed to toposort");
       return {};
     }
     return result;
@@ -136,7 +135,7 @@ class ArgPriorityGraph {
 
     for (size_t i = 1; i <= vertex_count_; ++i) {
       if (!visited[i] && HasCycleDfs(i, visited, recursion_stack_, result)) {
-        GELOGE(FAILED, "has cycle, failed to toposort");
+        GELOGE(ge::FAILED, "has cycle, failed to toposort");
         return {};
       }
     }
@@ -179,12 +178,12 @@ class ArgListReorder {
   ~ArgListReorder() = default;
 
   // 排序ArgList入口函数
-  Status SortArgList(vector<AttAxisPtr> &arg_list);
+  ge::Status SortArgList(vector<AttAxisPtr> &arg_list);
 
  private:
   // 核心函数保持原名
-  Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
-  Status InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
+  ge::Status BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
+  ge::Status InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list);
 
   // 变量名改为下划线
   std::map<std::string, size_t> axis_name_2_id_map_;
@@ -200,7 +199,7 @@ class ArgListReorder {
   bool CheckBroadcast(const SubAxis *dim, const Expr &repeat, const Expr &stride,
                       const std::vector<TensorPtr> &output_tensors);
   void FindSpecialArgs(const vector<AttAxisPtr> &arg_list);
-  Status AddEdgeGroups(const std::vector<std::string> &from_axes_group, const std::vector<std::string> &to_axes_group);
+  ge::Status AddEdgeGroups(const std::vector<std::string> &from_axes_group, const std::vector<std::string> &to_axes_group);
 };
 }  // namespace att
 #endif

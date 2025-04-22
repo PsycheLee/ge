@@ -51,7 +51,7 @@ TEST_F(TestAscendGraphParser, case1)
   att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
-  EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), att::SUCCESS);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph1), ge::SUCCESS);
 }
 
 extern AxisPosition ConvertAxisType(const ge::Axis::Type &type);
@@ -100,8 +100,8 @@ TEST_F(TestAscendGraphParser, BasicSubAxisInfoCreation)
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  att::Status status = parser.CreateSubAxisInfo(*graph);
-  EXPECT_EQ(status, SUCCESS);
+  ge::Status status = parser.CreateSubAxisInfo(*graph);
+  EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(parser.sub_axes_info_.size(), 18);
   EXPECT_EQ(parser.parent_axes_info_.size(), 11);
 }
@@ -309,8 +309,8 @@ TEST_F(TestAscendGraphParser, ConvertToTuningSpace)
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser parser(tuning_space);
 
-  Status status = parser.ConvertToTuningSpace(*graph);
-  EXPECT_EQ(status, SUCCESS);
+  ge::Status status = parser.ConvertToTuningSpace(*graph);
+  EXPECT_EQ(status, ge::SUCCESS);
   ASSERT_EQ(parser.tuning_space_->sub_axes.size(), 0);
   //ASSERT_EQ(parser.tuning_space_->graph_input_infos.optional_atts.size(), 1);
   ASSERT_EQ(parser.tuning_space_->block_dims.size(), 0);
@@ -324,6 +324,6 @@ TEST_F(TestAscendGraphParser, case_global_container)
   ge::AscTensorAttr ascir_tensor_info;
   ascir_tensor_info.mem.hardware == ge::MemHardware::kMemHardwareGM;
   ascir_tensor_info.mem.reuse_id = 0;
-  EXPECT_EQ(ascend_graph_parser.ConstructGlobalContainer(ascir_tensor_info), att::SUCCESS);
+  EXPECT_EQ(ascend_graph_parser.ConstructGlobalContainer(ascir_tensor_info), ge::SUCCESS);
 }
 }

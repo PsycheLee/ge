@@ -20,7 +20,6 @@
 #include <unordered_map>
 #include <vector>
 #include "parser/tuning_space.h"
-#include "error_code.h"
 #include "base/base_types.h"
 
 namespace att {
@@ -34,16 +33,16 @@ public:
   }
 
   // 按照目标名保存表达式
-  Status SetArgExpr(const std::string &name, const Expr &expr)
+  ge::Status SetArgExpr(const std::string &name, const Expr &expr)
   {
     if (arg_list_map_.find(name) == arg_list_map_.end()) {
       arg_list_map_[name] = expr;
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
   // 添加表达式
-  Status AddArgExpr(const std::string &name, const Expr &size)
+  ge::Status AddArgExpr(const std::string &name, const Expr &size)
   {
     return SetArgExpr(name, size);
   }
@@ -81,25 +80,25 @@ public:
     }
   }
 
-  Status GetArgList(const std::vector<std::string> &names, std::vector<Expr> &arg_list)
+  ge::Status GetArgList(const std::vector<std::string> &names, std::vector<Expr> &arg_list)
   {
     arg_list.clear();
     for (const auto &name : names) {
       if (arg_list_map_.find(name) == arg_list_map_.end()) {
-        GELOGE(FAILED, "Variable [%s] has no expr.", name.c_str());
-        return FAILED;
+        GELOGE(ge::FAILED, "Variable [%s] has no expr.", name.c_str());
+        return ge::FAILED;
       }
       arg_list.emplace_back(arg_list_map_[name]);
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
   // 设置轴、buffer、queue、tensor size表达式
-  Status LoadArgList(const TuningSpacePtr &tuning_space);
+  ge::Status LoadArgList(const TuningSpacePtr &tuning_space);
 
 private:
   // 设置tensor大小的表达式
-  Status SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors);
+  ge::Status SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors);
 
 private:
   ArgListManager() = default;

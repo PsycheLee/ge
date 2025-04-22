@@ -9,7 +9,7 @@ ModelInfo CreateModelInfo(const ge::ExprType expr_type)
   if (expr_type == ge::ExprType::kExprConstantRation) {
     default_expr = ge::Symbol(8, "tmp") / ge::Symbol(3, "tmp");
   } else if (expr_type == ge::ExprType::kExprConstantInteger) {
-    default_expr = ge::Symbol(2, "tmp");
+    default_expr = ge::Symbol(16, "tmp");
   } else if (expr_type == ge::ExprType::kExprVariable) {
     is_const = false;
   }

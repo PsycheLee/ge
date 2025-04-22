@@ -22,7 +22,6 @@
 #include <algorithm>
 #include "common/checker.h"
 #include "dtree.h"
-#include "error_code.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "base/att_const_values.h"
@@ -44,7 +43,7 @@ class DecisionTreeEvaluator {
         tiling_func_path_(tiling_func_path) {}
   ~DecisionTreeEvaluator() = default;
   // main entrance
-  Status Evaluate();
+  ge::Status Evaluate();
 
  private:
   // evaluate

@@ -80,7 +80,7 @@ TEST(DecisionTreeRegressorTest, SerializeToFileNormal) {
   tree.children_.push_back(new DecisionTreeRegressor());
   tree.children_.push_back(new DecisionTreeRegressor());
 
-  EXPECT_EQ(DecisionTreeRegressor::SerializeToFile<double>(tree, features, file), SUCCESS);
+  EXPECT_EQ(DecisionTreeRegressor::SerializeToFile<double>(tree, features, file), ge::SUCCESS);
 }
 
 TEST(DecisionTreeRegressorTest, SerializeToFileException) {
@@ -88,7 +88,7 @@ TEST(DecisionTreeRegressorTest, SerializeToFileException) {
   std::vector<std::string> features = {"feature1", "feature2"};
   std::string invalid_file = "/invalid/path/test_output.cpp";
 
-  EXPECT_EQ(DecisionTreeRegressor::SerializeToFile<double>(tree, features, invalid_file), FAILED);
+  EXPECT_EQ(DecisionTreeRegressor::SerializeToFile<double>(tree, features, invalid_file), ge::FAILED);
 }
 
 // 测试 CalculateChoiceDirection 函数

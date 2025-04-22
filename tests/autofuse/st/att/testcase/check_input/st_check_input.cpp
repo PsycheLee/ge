@@ -51,7 +51,7 @@ TEST_F(CheckInputST, st_test_check_input) {
   config.tiling_data_type_name = "TilingData";
 
   auto ret = generator.GenTilingCode(op_name, model_info_list, config);
-  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(ret, ge::SUCCESS);
 }
 
 TEST_F(CheckInputST, st_pass_tiling_key) {
@@ -72,8 +72,8 @@ TEST_F(CheckInputST, st_pass_tiling_key) {
   graphs.emplace_back(graph1);
   graphs.emplace_back(graph2);
 
-  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), FAILED);
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), ge::FAILED);
   graph2.SetTilingKey(5);
   graphs[1] = graph2;
-  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), SUCCESS);
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), ge::SUCCESS);
 }

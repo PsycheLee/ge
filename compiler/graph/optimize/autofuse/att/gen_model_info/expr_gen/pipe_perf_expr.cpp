@@ -205,7 +205,7 @@ const SubAxis *FindCoParent(const SubAxis *emit_axis, const std::set<const SubAx
 
 // 同一个原始轴切分出来的指令发射轴范围必须要是tensor axis内，否则报错
 // 这里tensor Axis是还原切分前状态的，比如s1->(s1T, s1t), tensor axis = {s1T, s1t} -还原-> tensor axis = {s1}
-Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::vector<const SubAxis *> &tensor_axis,
+ge::Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::vector<const SubAxis *> &tensor_axis,
                     std::vector<const SubAxis *> &co_sub_axis) {
   std::set<const SubAxis *> tensor_axis_set(tensor_axis.begin(), tensor_axis.end());
   for (const auto &emit_axis : sched_axis) {
@@ -213,10 +213,10 @@ Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::v
     GE_ASSERT_NOTNULL(co_axis, "Emit loop axis[%s] is not in tensor axis.", emit_axis->name.c_str());
     co_sub_axis.emplace_back(emit_axis);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &in_loop_axis,
+ge::Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &in_loop_axis,
                     const TensorPtr &tensor, std::vector<std::vector<const SubAxis *>> &co_sub_axis_groups) {
   auto in_loop_axis_group = GetAxisGroup(in_loop_axis);
   auto tenosr_axis_group = MergeTensorSubAxis(axis_trees, tensor);
@@ -229,7 +229,7 @@ Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *>
     GE_ASSERT_SUCCESS(ret, "Get co sub axis failed. tensor[%s]", tensor->ToString().c_str());
     co_sub_axis_groups.emplace_back(co_sub_axis);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void GetContinusAxis(const std::map<SubAxis *, Expr> &axis_stride,
@@ -292,7 +292,7 @@ void GetAxisOrders(const std::vector<std::vector<const SubAxis *>> &valid_axis,
   axis_orders.insert(axis_orders.end(), special_axis_group.begin(), special_axis_group.end());
 }
 
-Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
+ge::Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
                           const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
   std::vector<std::vector<const SubAxis *>> co_sub_axis_groups;
   GE_ASSERT_SUCCESS(GetCoSubAxis(axis_trees, sched_axis, tensor, co_sub_axis_groups),
@@ -312,10 +312,10 @@ Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubA
   tensor_shape_info.data_type = tensor->data_type;
   tensor_shape_info.loc = tensor->loc;
   tensor_shape_info.data_type_size = tensor->data_type_size;
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
+ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
                                      std::vector<TensorShapeInfo> &output_dims) {
   for (const auto &tensor : node.inputs) {
     TensorShapeInfo tensor_shape_info;
@@ -329,10 +329,10 @@ Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorSha
                        "Get node [%s] out tensor shape[%s] failed.", node.name.c_str(), tensor->name.c_str());
     output_dims.emplace_back(tensor_shape_info);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf) {
+ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf) {
   const auto &node_type = node.node_type;
   const auto &node_unit = node.node_unit;
   std::vector<TensorShapeInfo> inputs;
@@ -345,10 +345,10 @@ Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> 
   }
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
   node_perf = perf_func(node_type, inputs, outputs, left_space);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                                        std::map<uint32_t, HardwareDef> &buffer_map) {
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
@@ -367,7 +367,7 @@ Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, 
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
   std::map<HardwareDef, Expr> left_space;
   node_perf = perf_func(node_type, inputs, outputs, left_space);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 // 如果node类型是data且输入tensor是gm，此时如果tensor有stride==0情况就认为数据来源是L2, broadcast场景
@@ -379,14 +379,14 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<
   return false;
 }
 
-Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const {
+ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const {
   exe_time = CreateExpr(1U);
   for (auto &loop_axis : node.loop_axes) {
     exe_time = ge::sym::Mul(exe_time, loop_axis->repeat);
   }
   GE_ASSERT_TRUE(IsValid(exe_time), "Get node exe times expr failed.");
   ArgListManager::GetInstance().SetArgExpr(node.name, exe_time);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &name) const {
@@ -402,7 +402,7 @@ void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &nam
   GELOGD("%s", ss.str().c_str());
 }
 
-Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
+ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
   GetAxisTrees();
   std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeWorkspaceWithInput, kNodeOutput,
                                                      kNodeTbufData, kScalar};
@@ -415,7 +415,7 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
     std::map<uint32_t, uint32_t> tensor_ids; // stride==0的index
     bool is_input_from_l2 = CheckInputL2ApiNodes(node, l2_inputs, tensor_ids);
     if (is_input_from_l2) {
-      return SUCCESS;
+      return ge::SUCCESS;
     } else {
       Expr node_exe_times;
       GE_ASSERT_SUCCESS(GetNodeExeTime(node, node_exe_times),
@@ -448,6 +448,6 @@ Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
   if (iter != pipe_costs.end()) {
     iter->second = ge::sym::Add(iter->second, kVecheadcost);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

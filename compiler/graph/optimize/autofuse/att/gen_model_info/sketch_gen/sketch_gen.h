@@ -21,7 +21,6 @@
 #include "graph/compute_graph.h"
 #include "graph/node.h"
 #include "base/base_types.h"
-#include "error_code.h"
 
 
 #include "parser/tuning_space.h"
@@ -34,16 +33,16 @@ class SketchGenerator {
 public:
   SketchGenerator(const ge::AscGraph &graph, TuningSpacePtr &tuning_space) : graph_(graph), tuning_space_(tuning_space) {}
   SketchGenerator() = default;
-  Status GenSketch(std::string &sketch, std::string sketch_path);
+  ge::Status GenSketch(std::string &sketch, std::string sketch_path);
 
 private:
   void PreProcess();
   void GenBufAllocInfo(std::string &buf_alloc);
   void GenAxisRelations(std::string &axis_relation);
   void GenInputOutputInfo(std::string &input_output_info);
-  Status GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop);
-  Status GenNodeInfo(ge::AscNodePtr &node, std::string &node_info);
-  Status GenInputInfo(ge::AscNodePtr &node, std::string &input_info);
+  ge::Status GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop);
+  ge::Status GenNodeInfo(ge::AscNodePtr &node, std::string &node_info);
+  ge::Status GenInputInfo(ge::AscNodePtr &node, std::string &input_info);
   ge::AscGraph graph_;
   std::map<int64_t, ge::AxisPtr> axes_info_;
   std::map<size_t, ge::AscNodePtr> topo_order_node_;

@@ -17,7 +17,6 @@
 #include <map>
 #include <regex>
 #include <unordered_set>
-#include "common_utils/error_code.h"
 #include "common/checker.h"
 
 namespace att {

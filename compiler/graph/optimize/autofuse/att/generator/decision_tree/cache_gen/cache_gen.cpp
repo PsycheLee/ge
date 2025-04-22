@@ -18,7 +18,6 @@
 #include <algorithm>
 #include <numeric>
 #include <map>
-#include "error_code.h"
 #include "ge_common/debug/log.h"
 #include "common/checker.h"
 namespace att {
@@ -271,17 +270,17 @@ std::string CacheGen::GenAttCacheFunction() const {
       .append("}\n");
 }
 
-Status CacheGen::Init() {
+ge::Status CacheGen::Init() {
   GELOGD("Gen input encoder:\n%s.", bit_mask_encoder_in_.Debug().c_str());
   GELOGD("Gen output encoder:\n%s.", bit_mask_encoder_out_.Debug().c_str());
   const auto &cache_in_encoded = bit_mask_encoder_in_.GetEncodedShapes();
   if ((bit_mask_encoder_in_.DecodeShapes() != inputs_) || (bit_mask_encoder_out_.DecodeShapes() != outputs_)) {
     GELOGE(
-        FAILED,
+        ge::FAILED,
         "Decode mask encoder failed, decoded in size[%zu], inputs size[%zu], decoded out size[%zu], inputs size[%zu].",
         bit_mask_encoder_in_.DecodeShapes().size(), inputs_.size(), bit_mask_encoder_out_.DecodeShapes().size(),
         outputs_.size());
-    return FAILED;
+    return ge::FAILED;
   }
   const auto &cache_out_encoded = bit_mask_encoder_out_.GetEncodedShapes();
   GE_ASSERT_TRUE(cache_in_encoded.size() == cache_out_encoded.size(),
@@ -290,7 +289,7 @@ Status CacheGen::Init() {
   bit_needed_ = std::max(
       std::accumulate(bit_mask_encoder_in_.GetBitNeeded().cbegin(), bit_mask_encoder_in_.GetBitNeeded().cend(), 0),
       std::accumulate(bit_mask_encoder_out_.GetBitNeeded().cbegin(), bit_mask_encoder_out_.GetBitNeeded().cend(), 0));
-  GE_CHK_BOOL_RET_SPECIAL_STATUS(bit_needed_ > kU64MaxBitWidth, SUCCESS, "Bit need[%u] is over %u, can not support.",
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(bit_needed_ > kU64MaxBitWidth, ge::SUCCESS, "Bit need[%u] is over %u, can not support.",
                                  bit_needed_, kU64MaxBitWidth);
   // generate cache val list
   std::vector<std::pair<uint64_t, uint64_t>> cache_vals_list;
@@ -314,7 +313,7 @@ Status CacheGen::Init() {
   for (const auto &cache_val : cache_vals_list) {
     cache_u64_.emplace_back(cache_val.first, out_vals_to_pos[cache_val.second]);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 std::string CacheGen::GenCode() const {

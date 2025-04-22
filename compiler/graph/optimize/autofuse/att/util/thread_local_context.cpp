@@ -8,7 +8,6 @@
  * ===================================================================================================================*/
 
 #include "thread_local_context.h"
-#include "common_utils/error_code.h"
 
 namespace att {
 ThreadLocalContext &GetThreadLocalContext() {
@@ -16,13 +15,13 @@ ThreadLocalContext &GetThreadLocalContext() {
   return thread_context;
 }
 
-Status ThreadLocalContext::GetOption(const std::string &key, std::string &option) {
+ge::Status ThreadLocalContext::GetOption(const std::string &key, std::string &option) {
   const std::map<std::string, std::string>::const_iterator global_iter = all_options_.find(key);
   if (global_iter != all_options_.end()) {
     option = global_iter->second;
-    return SUCCESS;
+    return ge::SUCCESS;
   }
-  return INPUT_PARAM_NULL;
+  return ge::FAILED;
 }
 
 void ThreadLocalContext::SetOption(const std::map<std::string, std::string> &options_map) {

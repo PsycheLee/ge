@@ -16,7 +16,6 @@
 
 #include "pass/pass_mgr.h"
 #include "nlohmann/json.hpp"
-#include "error_code.h"
 
 namespace att {
 const std::string kLoadToL1 = "loadTcsm";

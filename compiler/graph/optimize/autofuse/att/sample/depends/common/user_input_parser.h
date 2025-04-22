@@ -18,7 +18,6 @@
 #include <vector>
 #include <string>
 #include "common/checker.h"
-#include "error_code.h"
 namespace att {
 struct InputShape {
   uint32_t tiling_key;
@@ -30,9 +29,9 @@ struct UserInput {
 class UserInputParser {
  public:
   static std::string ToJson(const InputShape &input_shape, const int32_t indent = 4);
-  static Status FromJson(const std::string &json_str, InputShape &input_shape);
+  static ge::Status FromJson(const std::string &json_str, InputShape &input_shape);
   static std::string ToJson(const UserInput &user_input, const int32_t indent = 4);
-  static Status FromJson(const std::string &json_str, UserInput &user_input);
+  static ge::Status FromJson(const std::string &json_str, UserInput &user_input);
   static bool CheckInputValid(const std::string &input_file);
   static std::string ReadFileToString(const std::string& file_path);
 };

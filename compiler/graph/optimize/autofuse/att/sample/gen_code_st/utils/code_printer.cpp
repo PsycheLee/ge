@@ -58,15 +58,12 @@ void CodePrinter::AddLine(const std::string &input_string) {
   output_ << input_string << std::endl;
 }
 
-Status CodePrinter::SaveToFile(const std::string &output_file_path) {
+ge::Status CodePrinter::SaveToFile(const std::string &output_file_path) {
   std::ofstream out_file(output_file_path);
-  if (out_file.is_open()) {
-    out_file << output_.str();
-    out_file.close();
-    return SUCCESS;
-  }
-  GELOGE(FAILED, "Open [%s] failed.", output_file_path.c_str());
-  return FAILED;
+  GE_ASSERT_TRUE(out_file.is_open(), "Open [%s] failed.", output_file_path.c_str());
+  out_file << output_.str();
+  out_file.close();
+  return ge::SUCCESS;
 }
 
 std::string CodePrinter::GetOutputStr() const {

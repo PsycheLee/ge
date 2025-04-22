@@ -18,7 +18,6 @@
 #include <string>
 #include <sstream>
 #include "common/checker.h"
-#include "depends/common/error_code.h"
 namespace att {
 class CodePrinter {
  public:
@@ -36,7 +35,7 @@ class CodePrinter {
   /**
    * 将拼接好的字符串写入文件
    */
-  Status SaveToFile(const std::string &output_file_path);
+  ge::Status SaveToFile(const std::string &output_file_path);
   /**
    * 添加一行，自动换行
    */

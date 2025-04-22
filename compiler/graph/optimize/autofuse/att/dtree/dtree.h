@@ -32,7 +32,7 @@ namespace att {
  * @return Status 函数执行的状态，可能的返回值包括 `SUCCESS` 和 `FAILED`
  */
 template <typename T>
-Status CalculateMean(const std::vector<T> &vec1, const std::vector<T> &vec2, double &result) {
+ge::Status CalculateMean(const std::vector<T> &vec1, const std::vector<T> &vec2, double &result) {
   // 校验两个向量长度是否一致
   GE_ASSERT_TRUE(vec1.size() == vec2.size(), "vec1 size = %zu, vec2 size = %zu not same.", vec1.size(), vec2.size());
   GE_ASSERT_TRUE(vec1.size() != 0U, "input size can't be 0.");
@@ -43,7 +43,7 @@ Status CalculateMean(const std::vector<T> &vec1, const std::vector<T> &vec2, dou
   }
 
   result = sum / vec1.size();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att
 #endif

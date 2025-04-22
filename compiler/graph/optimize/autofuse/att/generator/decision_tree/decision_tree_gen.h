@@ -21,8 +21,6 @@
 #include <string>
 #include <algorithm>
 #include "nlohmann/json.hpp"
-#include "error_code.h"
-#include "common_utils/error_code.h"
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "base/att_const_values.h"
@@ -43,7 +41,7 @@ class DecisionTreeGenerator {
         config_path_(config_path) {}
   ~DecisionTreeGenerator() = default;
   // main entrance
-  Status GenDecisionTree();
+  ge::Status GenDecisionTree();
 
  private:
   // sample shape by index
@@ -54,21 +52,21 @@ class DecisionTreeGenerator {
                         uint64_t cur_idx, std::vector<std::vector<uint64_t>> &train_shapes,
                         std::vector<uint64_t> tmp_shape);
   // infer tiling labels for trainset/testset
-  Status InferTiling(GetTilingT &get_tiling,
+  ge::Status InferTiling(GetTilingT &get_tiling,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_inputs_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &train_tilings_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_inputs_map,
                      std::map<uint64_t, std::vector<std::vector<uint64_t>>> &test_tilings_map);
   // sample shapes for trainset
-  Status SampleDataSet();
+  ge::Status SampleDataSet();
   // dump include files
-  Status DumpDependencyFiles();
+  ge::Status DumpDependencyFiles();
   // training entrance
-  Status StartTrainingProcess();
+  ge::Status StartTrainingProcess();
   // dump input shapes(only for debug)
   void DumpShapes();
-  Status AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range);
-  Status UpdateRange(ArgsManager &args_manager, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range);
+  ge::Status AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range);
+  ge::Status UpdateRange(ArgsManager &args_manager, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range);
   std::vector<ModelInfo> model_info_list_;
   std::string op_name_;
   std::string tiling_func_path_;
@@ -83,9 +81,9 @@ void TrainTestSplit(const std::vector<std::vector<uint64_t>> &train_inputs, cons
   std::pair<std::vector<std::vector<uint64_t>>, std::vector<std::vector<uint64_t>>> &test_set, double split_ratio);
 void GetKnownDimSize(std::pair<int64_t, int64_t> &range, uint64_t &dim_size, uint64_t &min_val, uint64_t &max_val,
   uint32_t align);
-Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range, uint64_t &upper_bound);
-Status ReadConfigJson(json &config_json, const std::string &config_path);
-Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range,
+ge::Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range, uint64_t &upper_bound);
+ge::Status ReadConfigJson(json &config_json, const std::string &config_path);
+ge::Status GenTrainShapeRange(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &input_vars_range,
   uint64_t upper_bound, uint64_t &shape_range_size, std::vector<std::tuple<uint64_t, uint64_t, uint64_t>> &train_shapes_range);
 }  // namespace att
 #endif  // ATT_DECISION_TREE_GENERATOR_H_

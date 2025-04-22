@@ -51,7 +51,7 @@ TEST_F(TestGenModelInfo, case0)
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
 
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
@@ -102,7 +102,7 @@ TEST_F(TestGenModelInfo, case1)
   FaBeforeAutoFuse(graph);
   FaAfterScheduler(graph);
   FaAfterQueBufAlloc(graph);
-  EXPECT_EQ(GetApiTilingInfo(graph, "TilingData"), SUCCESS);
+  EXPECT_EQ(GetApiTilingInfo(graph, "TilingData"), ge::SUCCESS);
   for (auto node_tiling : ApiTilingMgr::Instance().GetApiTilingFunc(0u)) {
     std::cout  << node_tiling.first << " " << node_tiling.second << std::endl;
   }
@@ -132,7 +132,7 @@ TEST_F(TestGenModelInfo, case2_axes_tiling_data_gen)
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_fa.cpp ./ -f").c_str());
   ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
   EXPECT_EQ(ret, 0);
@@ -160,7 +160,7 @@ TEST_F(TestGenModelInfo, test_with_ctx)
   config.gen_extra_infos = true;
   config.with_tiling_ctx= true;
   TilingCodeGenerator generator;
-  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), SUCCESS);
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_info_list, config), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, test_sketch_gen)
@@ -177,7 +177,7 @@ TEST_F(TestGenModelInfo, test_sketch_gen)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
   options[kDumpDebugInfo] = "./";
-  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, input_check_01)
@@ -220,7 +220,7 @@ TEST_F(TestGenModelInfo, input_check_01)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
 
-  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_EQ(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, input_check_02)
@@ -264,7 +264,7 @@ TEST_F(TestGenModelInfo, input_check_02)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
 
-  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, input_check_03)
@@ -308,7 +308,7 @@ TEST_F(TestGenModelInfo, input_check_03)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
 
-  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, input_check_04)
@@ -352,7 +352,7 @@ TEST_F(TestGenModelInfo, input_check_04)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
 
-  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, input_check_05)
@@ -400,7 +400,7 @@ TEST_F(TestGenModelInfo, input_check_05)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
 
-  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, input_check_06)
@@ -446,7 +446,7 @@ TEST_F(TestGenModelInfo, input_check_06)
   graphs.emplace_back(graph);
   std::map<std::string, std::string> options;
 
-  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), SUCCESS);
+  EXPECT_NE(att::GenerateModelInfo(graphs, model_info_list, options), ge::SUCCESS);
 }
 
 TEST_F(TestGenModelInfo, OptionTest01) {

@@ -48,8 +48,8 @@ TEST_F(TestArgListManager, case0)
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
   EXPECT_NE(tuning_space, nullptr);
   att::AscendGraphParser ascend_graph_parser(tuning_space);
-  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);
-  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), SUCCESS);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
+  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
 }
 
 }

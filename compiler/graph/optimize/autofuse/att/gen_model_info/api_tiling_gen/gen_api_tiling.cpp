@@ -110,7 +110,7 @@ ge::graphStatus GetNodeInputTensorView(const ge::AscNodePtr &node, const ge::Asc
   const auto node_view = graph.FindNode(peer_out_node->GetName().c_str());
   GE_ASSERT_NOTNULL(node_view, "Node [%s] can't find.", node->GetName().c_str());
   tensor_attr = node_view->outputs[peer_out_idx].attr;
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 std::vector<std::vector<Expr>> GetAxisGroup(const std::map<int64_t, ge::AxisPtr> &axes,
@@ -547,7 +547,7 @@ std::string GetApiTilingFuncCode(const ge::AscGraph &graph, const ge::AscNodePtr
   return code;
 }
 
-Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_type, uint32_t tiling_key)
+ge::Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_type, uint32_t tiling_key)
 {
   ApiTilingMgr::Instance().Reset();
   // 遍历图上的节点，判断节点是否需要tiling
@@ -566,6 +566,6 @@ Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_typ
       }
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

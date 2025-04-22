@@ -18,7 +18,6 @@
 #define DTREE_MSE_GAIN_H_
 #include "base/base_types.h"
 #include "common/checker.h"
-#include "error_code.h"
 
 namespace att {
 constexpr float kSquareExponent = 2.0;
@@ -167,7 +166,7 @@ class MSEGain {
    * @param sum 存储计算结果的变量
    */
   template <typename T>
-  static Status Sum(const std::vector<T> &values, const size_t begin, const size_t end, double &sum) {
+  static ge::Status Sum(const std::vector<T> &values, const size_t begin, const size_t end, double &sum) {
     // 初始化四个临时变量用于存储部分和
     double total[4] = {0.0, 0.0, 0.0, 0.0};
     GE_ASSERT_TRUE(begin <= end, "begin = %zu > end = %zu.", begin, end);
@@ -193,7 +192,7 @@ class MSEGain {
     }
     total[0] += total[1] + total[2] + total[3];
     sum = total[0];
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
  private:

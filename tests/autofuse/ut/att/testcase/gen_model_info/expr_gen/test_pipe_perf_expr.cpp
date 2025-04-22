@@ -43,8 +43,8 @@ class TestPipePerfExpr : public ::testing::Test {
 
     EXPECT_NE(tuning_space, nullptr);
     att::AscendGraphParser ascend_graph_parser(tuning_space);
-    EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);
-    EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), SUCCESS);
+    EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
+    EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   }
   void TearDown() override
   {
@@ -55,7 +55,7 @@ TEST_F(TestPipePerfExpr, case0)
 {
   PipePerfExpr pipe_perf(tuning_space);
   std::map<PipeType, Expr> pipe_costs;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), SUCCESS);
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), ge::SUCCESS);
 }
 
 TEST_F(TestPipePerfExpr, case1)

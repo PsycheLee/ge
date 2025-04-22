@@ -32,7 +32,7 @@ class GoldenTilingCodeGenImpl : public HighPerfTilingCodeGenImpl {
       : HighPerfTilingCodeGenImpl(op_name, config, model_infos, score_funcs, is_uniq_group) {}
 
  protected:
-  Status GenDoTiling(const ModelInfo &model_info) override;
+  ge::Status GenDoTiling(const ModelInfo &model_info) override;
 };
 }  // namespace att
 #endif

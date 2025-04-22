@@ -78,7 +78,7 @@ TEST_F(CacheGenUnittest, case1_gen_cache_success) {
   code_printer.AddLine(GenInclude());
   code_printer.AddLine(GenInputOutputLength(short_inputs, short_outputs));
   code_printer.AddLine(got_code);
-  ASSERT_EQ(code_printer.SaveToFile("att_cache_gen.cc"), SUCCESS);
+  ASSERT_EQ(code_printer.SaveToFile("att_cache_gen.cc"), ge::SUCCESS);
   ASSERT_EQ(system("g++ -c att_cache_gen.cc -o att_cache_gen.o"), 0);
 }
 
@@ -90,7 +90,7 @@ TEST_F(CacheGenUnittest, case2_gen_cache_success) {
   code_printer.AddLine(GenInclude());
   code_printer.AddLine(GenInputOutputLength(short_inputs, short_outputs));
   code_printer.AddLine(got_code);
-  ASSERT_EQ(code_printer.SaveToFile("att_cache_gen.cc"), SUCCESS);
+  ASSERT_EQ(code_printer.SaveToFile("att_cache_gen.cc"), ge::SUCCESS);
   ASSERT_EQ(system("g++ -c att_cache_gen.cc -o att_cache_gen.o"), 0);
 }
 }

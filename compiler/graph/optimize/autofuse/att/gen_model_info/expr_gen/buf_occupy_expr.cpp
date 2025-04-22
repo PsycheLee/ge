@@ -38,7 +38,7 @@ void BufOccupyExpr::SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &cu
   }
 }
 
-Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const {
+ge::Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const {
   for (const auto &tensors : co_tensors) {
     Expr total_size;
     for (const auto &tensor : tensors) {
@@ -56,10 +56,10 @@ Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<TensorPt
       expr = ge::sym::Max(expr, total_size);
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) {
+ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) {
   std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
   for (const auto &tensors : container->GetCoTensors()) {
     for (const auto &tensor : tensors) {
@@ -74,10 +74,7 @@ Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &contain
     }
     // 对于单个container内的占用，取max
     Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(tensor->name);
-    if (!IsValid(tensor_size_expr)) {
-      GELOGE(FAILED, "Tensor [%s] has no expr.", tensor->name.c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(IsValid(tensor_size_expr), "Tensor [%s] has no expr.", tensor->name.c_str());
     if (IsValid(container_occup_expr)) {
       container_occup_expr = ge::sym::Max(container_occup_expr, tensor_size_expr);
     } else {
@@ -93,10 +90,10 @@ Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &contain
   if (IsValid(container->align) && !(container->align == 1)) {
     container_occup_expr = ge::sym::Mul(ge::sym::Ceiling(ge::sym::Div(container_occup_expr, container->align)), container->align);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
                                                 std::map<std::string, Expr> &container_exprs) {
   for (auto &container : tuning_space_->containers) {
     Expr container_occup_expr;
@@ -111,10 +108,10 @@ Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareDef, 
   container_exprs[kKernelInitBuffer] = tmp_buffer_expr;
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, tmp_buffer_expr);
   GELOGD("Add temp buffer[%s] occupy for UB", tmp_buffer_expr.Str().get());
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
+ge::Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
   Expr container_occup_expr;
   for (auto &container : tuning_space_->global_containers) {
     GE_ASSERT_SUCCESS(GetOccupInContainer(container, container_occup_expr), "Get container occupy failed.");
@@ -125,10 +122,10 @@ Status BufOccupyExpr::GetTotalGlobalOccup(Expr &global_occup_expr) {
       global_occup_expr = container_occup_expr;
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+ge::Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
                                           std::map<std::string, Expr> &container_exprs) {
   // 获取queue的buffer占用
   GetBufferOccupInContainer(buffer_occup, container_exprs);
@@ -139,7 +136,7 @@ Status BufOccupyExpr::GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> 
     }
     ArgListManager::GetInstance().SetArgExpr(scope_iter->second, buffer_occup_item.second);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 }  // namespace att

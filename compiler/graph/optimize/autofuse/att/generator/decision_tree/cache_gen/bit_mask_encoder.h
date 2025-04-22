@@ -20,7 +20,6 @@
 #include <vector>
 #include <cstdint>
 #include <string>
-#include "error_code.h"
 namespace att {
 class BitMaskEncoder {
  public:

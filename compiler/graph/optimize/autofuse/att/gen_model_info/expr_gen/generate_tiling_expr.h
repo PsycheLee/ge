@@ -22,7 +22,6 @@
 #include <map>
 #include "base/base_types.h"
 #include "gen_model_info.h"
-#include "error_code.h"
 #include "parser/tuning_space.h"
 
 namespace att {
@@ -31,30 +30,30 @@ public:
   explicit GenerateTilingExpr(TuningSpacePtr tuning_space) : tuning_space_(tuning_space) {}
   virtual ~GenerateTilingExpr() = default;
 
-  Status Generate(ModelInfo &model_info);
+  ge::Status Generate(ModelInfo &model_info);
 private:
   // 获取tensor内存占用表达式
-  Status GetTensorExpr(std::map<std::string, Expr> &tensor_exprs);
+  ge::Status GetTensorExpr(std::map<std::string, Expr> &tensor_exprs);
 
   // 获取workSpace占用信息
-  Status GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons);
+  ge::Status GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons);
 
   // 获取内存相关的约束
-  Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
+  ge::Status GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                           std::map<std::string, Expr> &container_exprs);
 
   // 获取算子流水约束
-  Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object);
+  ge::Status GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object);
 
   // 获取block dim约束
-  Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
+  ge::Status GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons);
 
   // 创建一个model info的轴
-  Status MakeArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
+  ge::Status MakeArg(const SubAxis *sub_axis, std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
                  AttAxisPtr &arg_info) const;
 
   // 获取所有轴信息
-  Status GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists);
+  ge::Status GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists);
 
   // 获取轴和父轴约束
   void GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,

@@ -51,7 +51,7 @@ std::string DecisionTreeEvaluator::DoEvaluating(
   return ss.str();
 }
 
-Status DecisionTreeEvaluator::Evaluate() {
+ge::Status DecisionTreeEvaluator::Evaluate() {
   std::stringstream ss;
   ss << "start evaluating train set\n";
   ss << DoEvaluating(train_shapes_map_, train_tiling_map_);
@@ -61,6 +61,6 @@ Status DecisionTreeEvaluator::Evaluate() {
   GE_ASSERT_TRUE(!out_file.is_open(), "failed to open file");
   out_file << ss.str();
   out_file.close();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

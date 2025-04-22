@@ -34,10 +34,10 @@ namespace att
 TEST_F(ThreadLocalContextUnitTest, SetAndGetOptionSuccess) {
   constexpr char current_dir[] = "./";
   std::string got_option;
-  EXPECT_TRUE(GetThreadLocalContext().GetOption(kDumpDebugInfo, got_option) == INPUT_PARAM_NULL);
+  EXPECT_TRUE(GetThreadLocalContext().GetOption(kDumpDebugInfo, got_option) == ge::FAILED);
   ASSERT_TRUE(got_option.empty());
   GetThreadLocalContext().SetOption({{kDumpDebugInfo, current_dir}});
-  EXPECT_TRUE(GetThreadLocalContext().GetOption(kDumpDebugInfo, got_option) == SUCCESS);
+  EXPECT_TRUE(GetThreadLocalContext().GetOption(kDumpDebugInfo, got_option) == ge::SUCCESS);
   EXPECT_TRUE(got_option == current_dir);
 }
 

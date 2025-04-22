@@ -43,8 +43,8 @@ class TestGenerateTilingExpr : public ::testing::Test {
 
     EXPECT_NE(tuning_space, nullptr);
     att::AscendGraphParser ascend_graph_parser(tuning_space);
-    EXPECT_EQ(ascend_graph_parser.GraphParser(graph), SUCCESS);
-    EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), SUCCESS);
+    EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
+    EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   }
   void TearDown() override
   {
@@ -55,14 +55,14 @@ TEST_F(TestGenerateTilingExpr, case1)
 {
   std::map<HardwareDef, Expr> hardware_cons;
   GenerateTilingExpr generate_expr(tuning_space);
-  EXPECT_EQ(generate_expr.GetCoreConstraint(hardware_cons), SUCCESS);
+  EXPECT_EQ(generate_expr.GetCoreConstraint(hardware_cons), ge::SUCCESS);
 }
 
 TEST_F(TestGenerateTilingExpr, case2)
 {
   std::vector<AttAxisPtr> arg_lists;
   GenerateTilingExpr generate_expr(tuning_space);
-  EXPECT_EQ(generate_expr.GetSubAxisArgs(arg_lists), SUCCESS);
+  EXPECT_EQ(generate_expr.GetSubAxisArgs(arg_lists), ge::SUCCESS);
 }
 
 TEST_F(TestGenerateTilingExpr, case3)
@@ -80,7 +80,14 @@ TEST_F(TestGenerateTilingExpr, case4)
   std::map<HardwareDef, Expr> hardware_cons;
   Expr workspaceSize;
   GenerateTilingExpr generate_expr(tuning_space);
-  EXPECT_EQ(generate_expr.GetCoreConstraint(hardware_cons), SUCCESS);
-  EXPECT_EQ(generate_expr.GetWorkSpaceSize(workspaceSize, hardware_cons), SUCCESS);
+  EXPECT_EQ(generate_expr.GetCoreConstraint(hardware_cons), ge::SUCCESS);
+  EXPECT_NE(generate_expr.GetWorkSpaceSize(workspaceSize, hardware_cons), ge::SUCCESS);
+}
+
+TEST_F(TestGenerateTilingExpr, case5)
+{
+  std::map<std::string, Expr> tensor_exprs;
+  GenerateTilingExpr generate_expr(tuning_space);
+  EXPECT_EQ(generate_expr.GetTensorExpr(tensor_exprs), ge::SUCCESS);
 }
 }

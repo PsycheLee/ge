@@ -31,7 +31,7 @@ TEST_F(CheckGenCheckUT, GetDimCheckCode) {
   map_B[1] = {1, -3};
   map_B[2] = {0, -3};
   axis_map["B"] = map_B;
-  EXPECT_EQ(GenDimMap(axis_map, max_dim, min_dim), SUCCESS);
+  EXPECT_EQ(GenDimMap(axis_map, max_dim, min_dim), ge::SUCCESS);
   EXPECT_FALSE(max_dim.size() == 0);
 }
 

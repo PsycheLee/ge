@@ -58,24 +58,16 @@ void DecisionTreeTrainer::BuildDT(const std::vector<std::vector<uint64_t>> &inpu
     idx++;
   }
 }
-Status DecisionTreeTrainer::DoTraining() {
+ge::Status DecisionTreeTrainer::DoTraining() {
   GenCommCode();
   for (auto &item : train_inputs_map_) {
     auto &tiling_case_id = item.first;
     auto &input_shapes = item.second;
-    if (train_tilings_map_.find(tiling_case_id) == train_tilings_map_.end()) {
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(train_tilings_map_.find(tiling_case_id) != train_tilings_map_.end());
     auto &output_tilings = train_tilings_map_[tiling_case_id];
     std::vector<std::string> dt_strs;
-    if (input_shapes.empty()) {
-      GELOGE(FAILED, "input shapes is empty.");
-      return FAILED;
-    }
-    if (output_tilings.empty()) {
-      GELOGE(FAILED, "output tilings is empty.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(!input_shapes.empty(), "input shapes is empty.");
+    GE_ASSERT_TRUE(!output_tilings.empty(), "output tilings is empty.");
     std::vector<DecisionTreeRegressor *> trees;
     BuildDT(input_shapes, output_tilings, tiling_case_id, dt_strs, trees);
     dtrees_.emplace(tiling_case_id, trees);
@@ -84,7 +76,7 @@ Status DecisionTreeTrainer::DoTraining() {
   if (debug_mode_) {
     DecisionTreeEvaluator eval(dtrees_, train_inputs_map_, train_tilings_map_, test_inputs_map_, test_tilings_map_,
                                tiling_func_path_);
-    if (eval.Evaluate() != SUCCESS) {
+    if (eval.Evaluate() != ge::SUCCESS) {
       GELOGW("Eval decision tree failed");
     }
   }
@@ -95,9 +87,9 @@ Status DecisionTreeTrainer::DoTraining() {
     out_file.close();
   } else {
     GELOGW("failed to open file");
-    return FAILED;
+    return ge::FAILED;
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 void DecisionTreeTrainer::GenCommCode() {
   ss_ << "#pragma once\n";

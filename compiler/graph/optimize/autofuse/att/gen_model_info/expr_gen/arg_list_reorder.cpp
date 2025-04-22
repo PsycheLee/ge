@@ -24,23 +24,17 @@ const std::vector<std::string> node_white_list = {"Data", "Output", "Constant", 
 // z0t->z0tt, z0t是z0tt的父轴，存在约束z0tt<=z0t，如果子轴优先级高于父轴，
 // 轴排序算法可能会求解失败(子轴过大导致父轴无切分空间，容易超UB)
 // 因此这是一个功能性的问题，即使子轴是reduce/broadcast/innermost轴，其优先级依然不能高于父轴(elementwise)
-Status ArgListReorder::InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
+ge::Status ArgListReorder::InitArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
   for (size_t i = 0; i < arg_list.size(); i++) {
     auto arg = arg_list[i];
     for (const auto &from_axis : arg->from_axis) {
-      if (axis_name_2_id_map_.find(from_axis->name) == axis_name_2_id_map_.end()) {
-        GELOGE(FAILED, "from axis cannot be found in arg[%s]", arg->name);
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(axis_name_2_id_map_.find(from_axis->name) != axis_name_2_id_map_.end(), "from axis cannot be found in arg[%s]", arg->name);
       size_t from_axis_id = axis_name_2_id_map_[from_axis->name];
-      if (!graph_->AddEdge(from_axis_id + 1, i + 1)) {
-        GELOGE(FAILED, "add edge from axis[%s] to arg[%s] failed", from_axis->name.c_str(), arg->name.c_str());
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(graph_->AddEdge(from_axis_id + 1, i + 1), "add edge from axis[%s] to arg[%s] failed", from_axis->name.c_str(), arg->name.c_str());
       GELOGI("add edge from axis[%s] to arg[%s] successfully", from_axis->name.c_str(), arg->name.c_str());
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 // 判断是否是reduce轴(不存在keep_dims=false(输出吞轴)，schedule会补轴)，规则如下：
@@ -119,28 +113,19 @@ void ArgListReorder::FindSpecialArgs(const vector<AttAxisPtr> &arg_list) {
 
 // from_axes里的每根轴连边到to_axes里的每根轴
 // 举例，假设from_axes里的轴都是reduce轴，to_axes里的轴都是非reduce轴，那么连边表示reduce轴优先级高于非reduce轴
-Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes_group,
+ge::Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes_group,
                                      const std::vector<std::string> &to_axes_group) {
   for (const auto &from_axis : from_axes_group) {
-    if (axis_name_2_id_map_.find(from_axis) == axis_name_2_id_map_.end()) {
-      GELOGE(FAILED, "from axis cannot be found in arg[%s]", from_axis.c_str());
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(axis_name_2_id_map_.find(from_axis) != axis_name_2_id_map_.end(), "from axis cannot be found in arg[%s]", from_axis.c_str());
     size_t from_axis_id = axis_name_2_id_map_[from_axis];
     for (const auto &to_axis : to_axes_group) {
-      if (axis_name_2_id_map_.find(to_axis) == axis_name_2_id_map_.end()) {
-        GELOGE(FAILED, "to axis cannot be found in arg[%s]", to_axis.c_str());
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(axis_name_2_id_map_.find(to_axis) != axis_name_2_id_map_.end(), "to axis cannot be found in arg[%s]", to_axis.c_str());
       size_t to_axis_id = axis_name_2_id_map_[to_axis];
-      if (!graph_->AddEdge(from_axis_id + 1, to_axis_id + 1)) {
-        GELOGE(FAILED, "add edge from axis[%s] to axis[%s] failed", from_axis.c_str(), to_axis.c_str());
-        return FAILED;
-      }
+      GE_ASSERT_TRUE(graph_->AddEdge(from_axis_id + 1, to_axis_id + 1), "add edge from axis[%s] to axis[%s] failed", from_axis.c_str(), to_axis.c_str());
       GELOGI("add edge from axis[%s] to axis[%s] successfully", from_axis.c_str(), to_axis.c_str());
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 // 构建ArgList的优先级的连边图
@@ -164,7 +149,7 @@ Status ArgListReorder::AddEdgeGroups(const std::vector<std::string> &from_axes_g
 // 这里有一个冲突点，z0z1t是reduce轴，z2t是非reduce轴以及最内轴，但是连边的时候优先连的是reduce轴
 // 即z0z1t->z2t, 在连最内轴的group到非最内轴的group的时候，会尝试将z2t->z0z1t，这里似乎冲突，但是图数据结构中
 // 连边操作会判环，如果z0z1t->z2t, z2t->z0z1t会成环，因此不会连z2t->z0z1t，这样也是遵循reduce轴优先级高于最内轴这条原则
-Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
+ge::Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_list) {
   // 父轴优先连，体现规则1
   GE_ASSERT_SUCCESS(InitArgListPriorityGraph(arg_list), "init arg list graph failed");
   FindSpecialArgs(arg_list);
@@ -197,16 +182,13 @@ Status ArgListReorder::BuildArgListPriorityGraph(const vector<AttAxisPtr> &arg_l
                     "add edge from broadcast to non broadcast failed");
   GE_ASSERT_SUCCESS(AddEdgeGroups(innermost_dim_arg_names, non_innermost_dim_arg_names),
                     "add edge from innermost dim to non innermost dim failed");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 // 排序的入口函数
-Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
+ge::Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
   // arg_list为空非法
-  if (arg_list.empty()) {
-    GELOGE(FAILED, "arg list is empty");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(!arg_list.empty(), "arg list is empty");
   graph_ = std::make_shared<ArgPriorityGraph>(arg_list.size());
   GELOGI("Before reorder ArgList:");
   for (size_t i = 0; i < arg_list.size(); i++) {
@@ -224,16 +206,13 @@ Status ArgListReorder::SortArgList(vector<AttAxisPtr> &arg_list) {
       new_arg_list.emplace_back(arg_list[arg_id - 1]);
     }
   }
-  if (new_arg_list.size() != arg_list.size()) {
-    GELOGE(FAILED, "arg list size is not equal after reorder");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(new_arg_list.size() == arg_list.size(), "arg list size is not equal after reorder");
   arg_list = new_arg_list;
   GELOGI("After reorder ArgList:, Arglist size is [%zu]", new_arg_list.size());
   for (size_t i = 0; i < arg_list.size(); i++) {
     auto &arg = arg_list[i];
     GELOGI("arg[%s], id is [%d]", arg->name.c_str(), i);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

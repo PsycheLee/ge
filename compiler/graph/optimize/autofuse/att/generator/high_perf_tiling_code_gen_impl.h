@@ -33,16 +33,16 @@ class HighPerfTilingCodeGenImpl : public TilingCodeGenImpl {
   ~HighPerfTilingCodeGenImpl() override = default;
 
  protected:
-  Status GenExternFuncDef() override;
-  Status GenTilingImplPublicFunc() override;
-  Status GenToolFuncs() override;
-  Status GenSolverBaseClass() override;
-  Status GenSolverTiling(const ModelInfo &model_info) override;
-  Status GenDoTiling(const ModelInfo &model_info) override;
-  Status GenGetTilingKey() override;
-  Status GenDoDtTiling(const ModelInfo &model_info);
+  ge::Status GenExternFuncDef() override;
+  ge::Status GenTilingImplPublicFunc() override;
+  ge::Status GenToolFuncs() override;
+  ge::Status GenSolverBaseClass() override;
+  ge::Status GenSolverTiling(const ModelInfo &model_info) override;
+  ge::Status GenDoTiling(const ModelInfo &model_info) override;
+  ge::Status GenGetTilingKey() override;
+  ge::Status GenDoDtTiling(const ModelInfo &model_info);
  private:
-  Status GenGetDtTiling();
+  ge::Status GenGetDtTiling();
 };
 }  // namespace att
 #endif

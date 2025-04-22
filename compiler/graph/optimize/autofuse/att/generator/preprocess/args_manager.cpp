@@ -22,7 +22,6 @@
 #include <fstream>
 #include <iostream>
 
-#include "common_utils/error_code.h"
 #include "common/checker.h"
 #include "util/base_types_printer.h"
 #include "base/att_const_values.h"
@@ -164,7 +163,7 @@ VarInfo ArgsManager::GetNaiveVarInfo(const AttAxis *arg_axis) {
     info = SetInitSize(info, arg_axis->is_last);
     info.value_range = size_const_info->value_range;
   } else {
-    GELOGE(FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
+    GELOGE(ge::FAILED, "Arg [%s] size type is not defined.", arg_axis->name.c_str());
   }
   info.is_node_innerest_dim_size = arg_axis->is_node_innerest_dim;
   for (const auto &from_axis : arg_axis->from_axis) {
@@ -525,7 +524,7 @@ Expr ArgsManager::GetDefaultInitValue(const Expr &var) const {
 
 uint32_t ArgsManager::GetVarAlignValue(const Expr &var) const {
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    GELOGE(ge::FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
     return 0u;
   }
   return vars_infos_.at(var).align;
@@ -533,7 +532,7 @@ uint32_t ArgsManager::GetVarAlignValue(const Expr &var) const {
 
 uint32_t ArgsManager::GetVarPromptAlignValue(const Expr &var) const {
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    GELOGE(ge::FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
     return 0u;
   }
   return vars_infos_.at(var).prompt_align;
@@ -541,7 +540,7 @@ uint32_t ArgsManager::GetVarPromptAlignValue(const Expr &var) const {
 
 bool ArgsManager::IsConcatOuterDim(const Expr &var) const {
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    GELOGE(ge::FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
     return false;
   }
   return vars_infos_.at(var).is_concat_outer_dim;
@@ -549,7 +548,7 @@ bool ArgsManager::IsConcatOuterDim(const Expr &var) const {
 
 bool ArgsManager::IsConcatInnerDim(const Expr &var) const {
   if (vars_infos_.find(var) == vars_infos_.end()) {
-    GELOGE(FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
+    GELOGE(ge::FAILED, "CreateExpr : [%s] is not defined", var.Str().get());
     return false;
   }
   return vars_infos_.at(var).is_concat_inner_dim;

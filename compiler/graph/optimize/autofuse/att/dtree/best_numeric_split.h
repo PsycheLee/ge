@@ -19,7 +19,6 @@
 
 
 #include "base/base_types.h"
-#include "error_code.h"
 #include "mat_data.h"
 
 inline bool IsEqual(double a, double b)

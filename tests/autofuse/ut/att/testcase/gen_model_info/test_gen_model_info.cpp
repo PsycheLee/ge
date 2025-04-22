@@ -146,3 +146,16 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFunc) {
   EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }
+
+TEST_F(TestGenModelInfo, ModelInfoParser) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+  graphs.emplace_back(graph);
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), ge::SUCCESS);
+  EXPECT_EQ(MakeJson(model_info_list, json_info), ge::SUCCESS);
+}

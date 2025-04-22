@@ -19,7 +19,6 @@
 #include <set>
 #include <vector>
 #include <string>
-#include "error_code.h"
 #include "common/checker.h"
 #include "base/base_types.h"
 #include "base/model_info.h"
@@ -39,38 +38,38 @@ class ExtraInfoGenerator {
    * @param type_name_to_definition_map tilingdata字段的类型名--tilingdata定义 例如 LoopNumData -- "struct LoopNumData
    * {... }"
    */
-  Status GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition_map);
+  ge::Status GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition_map);
   /**
    * @brief 获取tilingdata字段
    * @param const uint32_t tiling_key 一个modelinfo
    * @param tiling_vars 变量名
    */
-  Status GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars);
+  ge::Status GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars);
 
   // 用于校验ctx是否满足要求
-  Status GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  ge::Status GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
 
   // 用于获取input shape和attr
-  Status GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  ge::Status GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
   
   // 用于校验tiling data的数据
-  Status GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code);
+  ge::Status GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code);
 
   // 用于获取buf等额外的tiling数据
-  Status GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code);
+  ge::Status GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code);
 
   // 用于获取workspace数据
-  Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
+  ge::Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
  
-  Status WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func);
  private:
-  Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  Status WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code);
+  ge::Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code);
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
                                  std::set<std::string> &tiling_data_vars);
   const ModelInfo *GetModelInfo(const uint32_t tiling_key) const;
@@ -78,7 +77,7 @@ class ExtraInfoGenerator {
   const std::vector<ModelInfo> &model_info_list_;
   const TilingDataGenerator &tiling_data_generator_;
 };
-Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, 
+ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, 
     std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim);
 void UpdateMinDim(std::map<uint32_t, uint32_t> &min_dim, uint32_t idx, int32_t value);
 void UpdateDim(std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim, uint32_t idx, int32_t value, bool update_max);

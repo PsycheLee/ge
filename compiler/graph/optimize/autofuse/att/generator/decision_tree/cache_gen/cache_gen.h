@@ -21,6 +21,7 @@
 #include <vector>
 #include <bitset>
 #include "bit_mask_encoder.h"
+#include "ge_common/ge_api_error_codes.h"
 
 namespace att {
 constexpr uint16_t kU64MaxBitWidth = 64U;
@@ -37,7 +38,7 @@ class CacheGen {
   std::string GenCacheData() const;
   std::string GenCacheUtilities() const;
   // call by construction
-  Status Init();
+  ge::Status Init();
   // for GenEncoderInput
   std::string GenMinValsIn() const;
   std::string GenMaxValsIn() const;

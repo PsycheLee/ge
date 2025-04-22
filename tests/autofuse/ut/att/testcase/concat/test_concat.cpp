@@ -420,6 +420,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   auto concat = graph.FindNode("concat");
   graph.ApplySplit(concat,aBO->id, aBI->id);
   graph.ApplySplit(concat,aBIO->id, aBII->id);
+  concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
   concat->attr.sched.loop_axis = aBIO->id;
   concat->outputs[0].attr.vectorized_axis = {aBII->id, r};
 
@@ -665,6 +666,7 @@ TEST_F(TestGenConcat, case_axes_reorder)
 
   std::map<std::string, std::string> options;
   options["output_file_path"] = "./";
+  options["dump_debug_info"] = "./";
   options["gen_extra_info"] = "1";
   options["duration_level"] = "1";
   options["solver_type"] = "AxesReorder";

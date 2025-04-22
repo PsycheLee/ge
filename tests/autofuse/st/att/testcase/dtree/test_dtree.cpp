@@ -246,25 +246,25 @@ TEST_F(TestDtree, IndexOperatorOutOfBounds) {
 
 TEST_F(TestDtree, SwapRowsInvalidIndices) {
   MatData<int> mat(2, 2);
-  EXPECT_EQ(mat.SwapRows(2, 1), FAILED);
-  EXPECT_EQ(mat.SwapRows(1, 2), FAILED);
-  EXPECT_EQ(mat.SwapRows(2, 2), FAILED);
+  EXPECT_EQ(mat.SwapRows(2, 1), ge::FAILED);
+  EXPECT_EQ(mat.SwapRows(1, 2), ge::FAILED);
+  EXPECT_EQ(mat.SwapRows(2, 2), ge::FAILED);
 }
 
 TEST_F(TestDtree, RowsInvalidIndices) {
   MatData<int> mat(2, 2);
   MatData<int> row_mat;
-  EXPECT_EQ(mat.Rows(2, 1, row_mat), FAILED);
+  EXPECT_EQ(mat.Rows(2, 1, row_mat), ge::FAILED);
 }
 
 TEST_F(TestDtree, ColInvalidIndices) {
   MatData<int> mat(2, 2);
   std::vector<int> col_data;
-  EXPECT_EQ(mat.Col(2, col_data), FAILED);
+  EXPECT_EQ(mat.Col(2, col_data), ge::FAILED);
 }
 
 TEST_F(TestDtree, RowInvalidIndices) {
   MatData<int> mat(2, 2);
   std::vector<int> row_data;
-  EXPECT_EQ(mat.Row(2, row_data), FAILED);
+  EXPECT_EQ(mat.Row(2, row_data), ge::FAILED);
 }

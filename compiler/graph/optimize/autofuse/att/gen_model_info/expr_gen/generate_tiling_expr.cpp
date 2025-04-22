@@ -23,7 +23,7 @@
 namespace att {
 const uint32_t kUBAlignValue = 32u;
 const uint32_t kConcatOuterDimAlign = 16u;
-Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
+ge::Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardware_cons,
                                             std::map<std::string, Expr> &container_exprs) {
   std::unordered_map<HardwareDef, Expr> buffer_occupy;
   BufOccupEvaluatorExprPtr buf_evaluator = ge::MakeShared<BufOccupyExpr>(tuning_space_);
@@ -33,36 +33,33 @@ Status GenerateTilingExpr::GetBufConstraint(std::map<HardwareDef, Expr> &hardwar
   for (const auto &buff : buffer_occupy) {
     hardware_cons[buff.first] = buff.second;
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons) {
+ge::Status GenerateTilingExpr::GetWorkSpaceSize(Expr &workspace_size, std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim;
   auto iter = hardware_cons.find(HardwareDef::CORENUM);
   if (iter != hardware_cons.end()) {
     block_dim = iter->second;
   }
-  if (!IsValid(block_dim)) {
-    GELOGE(FAILED, "Get block dim failed while calc workspace.");
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(IsValid(block_dim), "Get block dim failed while calc workspace.");
   BufOccupEvaluatorExprPtr buf_evaluator = ge::MakeShared<BufOccupyExpr>(tuning_space_);
   GE_ASSERT_NOTNULL(buf_evaluator, "Create buff evaluator expr failed.");
   GE_ASSERT_SUCCESS(buf_evaluator->GetTotalGlobalOccup(workspace_size), "Collect buf constraints failed.");
   if (!IsValid(workspace_size)) {
-    return SUCCESS;
+    return ge::SUCCESS;
   }
   workspace_size = ge::sym::Mul(block_dim, workspace_size);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object) {
+ge::Status GenerateTilingExpr::GetPipePerformance(std::map<PipeType, Expr> &pipe_perf_object) {
   PipePerfExpr pipe_perf(tuning_space_);
   GE_ASSERT_SUCCESS(pipe_perf.GetPerfExpr(pipe_perf_object), "Get tiling performance failed.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
+ge::Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardware_cons) {
   Expr block_dim_max_expr = CreateExpr(0U);
   // 所有block dim取最大值
   for (auto &core_info : tuning_space_->block_dims) {
@@ -78,10 +75,10 @@ Status GenerateTilingExpr::GetCoreConstraint(std::map<HardwareDef, Expr> &hardwa
     block_dim_max_expr = ge::sym::Max(block_dim_expr, block_dim_max_expr);
   }
   hardware_cons[HardwareDef::CORENUM] = block_dim_max_expr;
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
+ge::Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
                                    std::map<const SubAxis *, std::set<HardwareDef>> related_scopes,
                                    AttAxisPtr &arg_info) const {
   arg_info->name = sub_axis->name;
@@ -124,10 +121,10 @@ Status GenerateTilingExpr::MakeArg(const SubAxis *sub_axis,
     }
     arg_info->size = size;
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
+ge::Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
   std::map<SubAxis *, AttAxisPtr> relation;
   for (const auto &sub_axis : tuning_space_->sub_axes) {
     auto arg_info = ge::MakeShared<AttAxis>();
@@ -152,7 +149,7 @@ Status GenerateTilingExpr::GetSubAxisArgs(std::vector<AttAxisPtr> &arg_lists) {
     }
   }
 
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void GenerateTilingExpr::GetAxisConstraints(std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs,
@@ -186,7 +183,7 @@ void GenerateTilingExpr::GetOutputSize(uint32_t &output_size) {
   output_size = tmp_output_size;
 }
 
-Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exprs) {
+ge::Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exprs) {
   for (const auto &node : tuning_space_->node_infos) {
     for (const auto &input : node.inputs) {
       Expr tensor_size_expr = ArgListManager::GetInstance().GetArgExpr(input->name);
@@ -201,10 +198,10 @@ Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor_exp
       }
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
+ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
   GELOGD("Get tuning args success.");
 
@@ -230,7 +227,7 @@ Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GELOGD("Get constraints success.");
 
   model_info.graph_input_infos = tuning_space_->graph_input_infos;
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 }  // namespace att

@@ -19,7 +19,7 @@
 
 namespace att {
 const int32_t kContainerSizeSearch = -1;
-Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
+ge::Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
   // 每次加载清除历史信息
   arg_list_map_.clear();
   // 添加轴size表达式
@@ -45,10 +45,10 @@ Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
     GE_ASSERT_SUCCESS(SetTensorSizeExpr(container->allocated_tensors), "Set [%s]'s tensor expr failed.",
                       container->name.c_str());
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors) {
+ge::Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated_tensors) {
   for (const auto &tensor : allocated_tensors) {
     // 这里校验tensor的axis repeat stride的size是不是大小一致
     auto axis_size = tensor->dim_info.size();
@@ -68,6 +68,6 @@ Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &allocated
     GE_ASSERT_SUCCESS(SetArgExpr(tensor->name, tensor_occu_expr), "Add tensor[%s] expr failed.", tensor->name.c_str());
     GELOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

@@ -30,11 +30,11 @@ class AxesReorderTilingCodeGenImpl : public TilingCodeGenImpl {
   ~AxesReorderTilingCodeGenImpl() override = default;
 
  protected:
-  Status GenSolverBaseClass() override;
-  Status GenTilingImplPublicFunc() override;
-  Status GenSolverTiling(const ModelInfo &model_info) override;
-  Status GenDoTiling(const ModelInfo &model_info) override;
-  Status GenToolFuncs() override;
+  ge::Status GenSolverBaseClass() override;
+  ge::Status GenTilingImplPublicFunc() override;
+  ge::Status GenSolverTiling(const ModelInfo &model_info) override;
+  ge::Status GenDoTiling(const ModelInfo &model_info) override;
+  ge::Status GenToolFuncs() override;
 };
 }
 #endif

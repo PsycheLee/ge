@@ -733,7 +733,7 @@ class TilingCase0Impl : public TilingCaseImpl {
   }
 
   void TilingSummary(TilingData &tiling_data) {
-    OP_LOGI(OP_NAME, "Set the tiling key to %u.", tiling_data.get_tiling_key());
+    OP_LOGI(OP_NAME, "Set the tiling case id to %u.", tiling_data.get_tiling_key());
     OP_LOGI(OP_NAME, "Set bngs1Tb_size to %u.", tiling_data.get_bngs1Tb_size());
     OP_LOGI(OP_NAME, "Set s1t_size to %u.", tiling_data.get_s1t_size());
     OP_LOGI(OP_NAME, "Set s1tt2_size to %u.", tiling_data.get_s1tt2_size());

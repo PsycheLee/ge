@@ -100,7 +100,7 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
 }
 
 // 调用Ascir构图/构造调度信息/添加内存信息，并添加AscGraph返回
-Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
+ge::Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
   /* 以下仅作为示例参考代码 */
   std::map<std::string, std::string> options;
   ge::AscGraph graph("graph");
@@ -111,7 +111,7 @@ Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
   // to set graphs
   (void)graphs;
   /* 以上仅作为示例参考代码 */
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 // 配置Option

@@ -18,7 +18,6 @@
 #define DTREE_MAT_DATA_H_
 #include "base/base_types.h"
 #include "common/checker.h"
-#include "error_code.h"
 
 namespace att {
 // 矩阵数据类，提供了矩阵的基本操作，包括构造、析构、拷贝、移动、赋值
@@ -29,7 +28,7 @@ class MatData {
   MatData(size_t r, size_t c) : rows_(r), cols_(c) {
     data_ = new (std::nothrow) T *[rows_];
     if (data_ == nullptr) {
-      GELOGE(MEM_ALLOC_FAILED, "data alloc failed.");
+      GELOGE(ge::MEMALLOC_FAILED, "data alloc failed.");
       throw std::invalid_argument("alloc failed.");
       return;
     }
@@ -37,7 +36,7 @@ class MatData {
     if (real_data_ == nullptr) {
       delete[] data_;
       data_ = nullptr;
-      GELOGE(MEM_ALLOC_FAILED, "real_data_ alloc failed.");
+      GELOGE(ge::MEMALLOC_FAILED, "real_data_ alloc failed.");
       throw std::invalid_argument("alloc failed.");
       return;
     }
@@ -125,31 +124,31 @@ class MatData {
   }
 
   // 交换矩阵行数据
-  Status SwapRows(const size_t row1, const size_t row2) {
+  ge::Status SwapRows(const size_t row1, const size_t row2) {
     // 处理无效列索引或相同列索引的情况
     if ((row1 >= rows_) || (row2 >= rows_)) {
-      GELOGE(PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
-      return FAILED;
+      GELOGE(ge::PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
+      return ge::FAILED;
     }
     if (row1 == row2) {
-      return SUCCESS;
+      return ge::SUCCESS;
     }
 
     for (size_t i = 0U; i < cols_; ++i) {
       std::swap(data_[row1][i], data_[row2][i]);
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
   // 获取连续行子矩阵
-  Status Rows(const size_t row1, const size_t row2, MatData &mat) {
+  ge::Status Rows(const size_t row1, const size_t row2, MatData &mat) {
     mat.rows_ = 0U;
     mat.data_ = 0U;
     mat.real_data_ = nullptr;
     mat.data_ = nullptr;
     if ((row1 >= rows_) || (row2 >= rows_)) {
-      GELOGE(PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
-      return FAILED;
+      GELOGE(ge::PARAM_INVALID, "Invalid row1 indices = %zu or identical row2 indices = %zu.", row1, row2);
+      return ge::FAILED;
     }
     size_t begin = 0U;
     size_t end = 0U;
@@ -164,34 +163,34 @@ class MatData {
     mat.rows_ = end - begin + 1U;
     mat.data_ = data_ + begin;
     mat.real_data_ = nullptr;
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
-  Status Col(const size_t col, std::vector<T> &col_data) {
+  ge::Status Col(const size_t col, std::vector<T> &col_data) {
     if (col >= cols_) {
-      GELOGE(PARAM_INVALID, "Invalid col indices = %zu.", col);
-      return FAILED;
+      GELOGE(ge::PARAM_INVALID, "Invalid col indices = %zu.", col);
+      return ge::FAILED;
     }
     for (size_t i = 0U; i < rows_; ++i) {
       col_data.push_back(data_[i][col]);
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
-  Status Row(const size_t row, std::vector<T> &row_data) {
+  ge::Status Row(const size_t row, std::vector<T> &row_data) {
     if (row >= rows_) {
-      GELOGE(PARAM_INVALID, "Invalid row indices = %zu.", row);
-      return FAILED;
+      GELOGE(ge::PARAM_INVALID, "Invalid row indices = %zu.", row);
+      return ge::FAILED;
     }
     for (size_t i = 0U; i < cols_; ++i) {
       row_data.push_back(data_[row][i]);
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
   void PrintMat() const {
     if (data_ == nullptr || real_data_ == nullptr) {
-      GELOGE(PARAM_INVALID, "matrix data is not initialized.");
+      GELOGE(ge::PARAM_INVALID, "matrix data is not initialized.");
       return;
     }
 
@@ -208,13 +207,13 @@ class MatData {
 
   void PrintMatToFile(const std::string &file_path) const {
     if (data_ == nullptr || real_data_ == nullptr) {
-      GELOGE(PARAM_INVALID, "matrix data is not initialized.");
+      GELOGE(ge::PARAM_INVALID, "matrix data is not initialized.");
       return;
     }
 
     std::ofstream out_file(file_path);
     if (!out_file.is_open()) {
-      GELOGE(FAILED, "failed to open file: %s", file_path.c_str());
+      GELOGE(ge::FAILED, "failed to open file: %s", file_path.c_str());
       return;
     }
 
@@ -266,11 +265,11 @@ class MatData {
    * @param mat_data 存储解析结果的矩阵数据结构
    * @return 操作状态，成功返回SUCCESS，失败返回FAILED
    */
-  static Status ParseCSV(const std::string &file_name, MatData<T> &mat_data) {
+  static ge::Status ParseCSV(const std::string &file_name, MatData<T> &mat_data) {
     std::ifstream file(file_name);
     if (!file.is_open()) {
-      GELOGE(PARAM_INVALID, "open file = %s failed.", file_name.c_str());
-      return FAILED;
+      GELOGE(ge::PARAM_INVALID, "open file = %s failed.", file_name.c_str());
+      return ge::FAILED;
     }
 
     std::string line;
@@ -301,7 +300,7 @@ class MatData {
     }
     mat_data = std::move(data);
     file.close();
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
  private:
@@ -320,7 +319,7 @@ class MatData {
 
   void MatDataDepthCopy(const MatData &other) {
     if ((other.data_ == nullptr) || (other.real_data_ == nullptr)) {
-      GELOGE(MEM_ALLOC_FAILED, "invalid mat data info.");
+      GELOGE(ge::MEMALLOC_FAILED, "invalid mat data info.");
       throw std::invalid_argument("no data copy.");
     }
     rows_ = other.rows_;
@@ -328,14 +327,14 @@ class MatData {
 
     data_ = new (std::nothrow) T *[rows_];
     if (data_ == nullptr) {
-      GELOGE(MEM_ALLOC_FAILED, "data alloc failed.");
+      GELOGE(ge::MEMALLOC_FAILED, "data alloc failed.");
       throw std::invalid_argument("new failed.");
     }
     real_data_ = new (std::nothrow) T[rows_ * cols_];
     if (real_data_ == nullptr) {
       delete[] data_;
       data_ = nullptr;
-      GELOGE(MEM_ALLOC_FAILED, "real_data_ alloc failed.");
+      GELOGE(ge::MEMALLOC_FAILED, "real_data_ alloc failed.");
       throw std::invalid_argument("new failed.");
     }
     for (size_t i = 0U; i < rows_; ++i) {
@@ -344,7 +343,7 @@ class MatData {
     auto size = rows_ * cols_ * sizeof(T);
     const auto ret = memcpy_s(real_data_, size, other.real_data_, size);
     if (ret != EOK) {
-      GELOGE(FAILED, "mem copy failed, ret = %d.", ret);
+      GELOGE(ge::FAILED, "mem copy failed, ret = %d.", ret);
       FreeData();
       throw std::invalid_argument("copy data failed.");
     }
@@ -352,12 +351,12 @@ class MatData {
 
   void MatDataPreCheck(const size_t row, const size_t col) const {
     if ((row >= rows_) || (col >= cols_)) {
-      GELOGE(PARAM_INVALID, "input index err, row = %zu, col = %zu.", row, col);
+      GELOGE(ge::PARAM_INVALID, "input index err, row = %zu, col = %zu.", row, col);
       throw std::invalid_argument("error input, row: " + std::to_string(row) + " > " + std::to_string(rows_) +
                                   "or col: " + std::to_string(col) + " > " + std::to_string(cols_));
     }
     if (data_ == nullptr) {
-      GELOGE(PARAM_INVALID, "data alloc failed.");
+      GELOGE(ge::PARAM_INVALID, "data alloc failed.");
       throw std::invalid_argument("no created data.");
     }
   }

@@ -20,9 +20,9 @@
 #include <unordered_map>
 #include <vector>
 #include "base/model_info.h"
-#include "error_code.h"
 #include "base/base_types.h"
 #include "extra_info_gen/extra_info_config.h"
+#include "ge_common/ge_api_error_codes.h"
 
 namespace att {
 enum class TilingDataGenType {
@@ -40,7 +40,7 @@ class TilingDataGenBase {
   explicit TilingDataGenBase(const TilingDataGenType tiling_data_gen_type, const ModelInfo &model_info)
       : tiling_data_gen_type_(tiling_data_gen_type), model_info_(model_info){};
   virtual ~TilingDataGenBase() = default;
-  virtual Status Init() = 0;
+  virtual ge::Status Init() = 0;
   virtual std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation() const;
   virtual std::vector<std::string> GetTilingFuncImpl(const std::string &tiling_type) const {
     (void)tiling_type;
@@ -69,7 +69,7 @@ class AxesTilingDataGen : public TilingDataGenBase {
       : TilingDataGenBase(TilingDataGenType::AXES_TILING_DATA_GEN, model_info){};
   virtual ~AxesTilingDataGen() = default;
   // gen model info
-  Status Init() override;
+  ge::Status Init() override;
   bool IsInitialized() const {
     return is_initialized_;
   }
@@ -80,12 +80,12 @@ class AxesTilingDataGen : public TilingDataGenBase {
 
  private:
   // 添加轴size对齐表达式
-  Status AddAxesAlignedSize();
+  ge::Status AddAxesAlignedSize();
   // 添加轴的tail_size和loop_num表达式
-  Status AddAxesTailSizeAndLoopNum();
+  ge::Status AddAxesTailSizeAndLoopNum();
   // 添加尾块的tail_size和尾块的loop_num表达式
-  Status AddSplitOuterAxisTailArgs();
-  Status SetAxisArgExpr(const std::string &axis_name, const AxisTilingData &axis_tiling_data);
+  ge::Status AddSplitOuterAxisTailArgs();
+  ge::Status SetAxisArgExpr(const std::string &axis_name, const AxisTilingData &axis_tiling_data);
   std::vector<AxisTilingData> GetAxisTilingData(const std::string &axis_name) const;
   std::pair<std::string, std::string> GetAxisTilingData(const std::string &axis_name,
                                                         const TilingDataType arg_type) const;
@@ -108,12 +108,12 @@ class BlockDimTilingDataGen : public TilingDataGenBase {
       : TilingDataGenBase(TilingDataGenType::GENERAL_TILING_DATA_GEN, model_info),
         axes_tiling_data_gen_(axes_tiling_data_gen){};
   virtual ~BlockDimTilingDataGen() = default;
-  Status Init() override;
+  ge::Status Init() override;
   std::vector<std::string> GetTilingFuncImpl(const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke() const override;
 
  private:
-  Status AddUsedCoreNum();
+  ge::Status AddUsedCoreNum();
 
   const std::shared_ptr<const AxesTilingDataGen> axes_tiling_data_gen_;
 };
@@ -123,7 +123,7 @@ class MemoryTilingDataGen : public TilingDataGenBase {
   explicit MemoryTilingDataGen(const ModelInfo &model_info)
       : TilingDataGenBase(TilingDataGenType::MEMORY_TILING_DATA_GEN, model_info){};
   virtual ~MemoryTilingDataGen() = default;
-  Status Init() override;
+  ge::Status Init() override;
   std::vector<std::string> GetTilingFuncImpl(const std::string &tiling_type) const override;
   std::string GetTilingFuncInvoke() const override;
 
@@ -138,7 +138,7 @@ class AttrTilingDataGen : public TilingDataGenBase {
   explicit AttrTilingDataGen(const ModelInfo &model_info)
       : TilingDataGenBase(TilingDataGenType::ATTR_TILING_DATA_GEN, model_info){};
   virtual ~AttrTilingDataGen() = default;
-  Status Init() override;
+  ge::Status Init() override;
 
  private:
 };
@@ -150,7 +150,7 @@ class TilingDataGenerator {
       : model_info_list_(model_info_list), extra_info_config_(extra_info_config){};
   virtual ~TilingDataGenerator() = default;
   // gen model info
-  Status Init();
+  ge::Status Init();
   // gen code
   std::vector<std::pair<std::string, std::string>> GetTilingDataWithAnnotation(
       const uint32_t tiling_key, const TilingDataGenType tiling_data_gen_type) const;
@@ -162,7 +162,7 @@ class TilingDataGenerator {
   TilingDataGenerator(const TilingDataGenerator &) = delete;
   TilingDataGenerator &operator=(const TilingDataGenerator &) = delete;
   std::vector<TilingDataGenPtr> GetTilingDataGens(const uint32_t tiling_key) const;
-  Status GenTilingData(const ModelInfo &model_info);
+  ge::Status GenTilingData(const ModelInfo &model_info);
 
   // key: tiling_key
   std::unordered_map<uint32_t, std::vector<TilingDataGenPtr>> graphs_tiling_data_gens_;

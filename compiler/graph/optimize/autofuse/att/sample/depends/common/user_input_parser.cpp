@@ -16,25 +16,24 @@
 #include "user_input_parser.h"
 #include <fstream>
 #include "common/checker.h"
-#include "error_code.h"
 #include "nlohmann/json.hpp"
 namespace att {
 #define USED_BY_JSON __attribute__((unused)) static
 using Json = nlohmann::json;
-Status StringToJson(const std::string &json_str, Json &json) {
+ge::Status StringToJson(const std::string &json_str, Json &json) {
   std::stringstream ss;
   ss << json_str;
   try {
     ss >> json;
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
-    return PARAM_INVALID;
+    GELOGE(ge::PARAM_INVALID, "Failed to init json object, err = %s, json_str = %s", e.what(), json_str.c_str());
+    return ge::PARAM_INVALID;
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 template <typename T>
-Status ParseFromJson(const std::string &type, const std::string &json_str, T &value) {
+ge::Status ParseFromJson(const std::string &type, const std::string &json_str, T &value) {
   Json json;
   const auto ret = StringToJson(json_str, json);
   if (ret != 0) {
@@ -43,11 +42,11 @@ Status ParseFromJson(const std::string &type, const std::string &json_str, T &va
   try {
     value = json.get<T>();
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(PARAM_INVALID, "Failed to parse json object, type = %s, err = %s, json_str = %s", type.c_str(), e.what(),
+    GELOGE(ge::PARAM_INVALID, "Failed to parse json object, type = %s, err = %s, json_str = %s", type.c_str(), e.what(),
             json_str.c_str());
-    return PARAM_INVALID;
+    return ge::PARAM_INVALID;
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 template <typename T>
@@ -56,7 +55,7 @@ std::string ToJsonString(const T &obj, const int32_t indent) {
     const Json j = obj;
     return j.dump(indent);
   } catch (const nlohmann::json::exception &e) {
-    GELOGE(FAILED, "Failed to dump object, err = %s", e.what());
+    GELOGE(ge::FAILED, "Failed to dump object, err = %s", e.what());
     return "";
   }
 }
@@ -90,7 +89,7 @@ std::string UserInputParser::ToJson(const InputShape &input_shape, const int32_t
   return ToJsonString(input_shape, indent);
 }
 
-Status UserInputParser::FromJson(const std::string &json_str, InputShape &input_shape) {
+ge::Status UserInputParser::FromJson(const std::string &json_str, InputShape &input_shape) {
   return ParseFromJson("InputShape", json_str, input_shape);
 }
 
@@ -98,7 +97,7 @@ std::string UserInputParser::ToJson(const UserInput &user_input, const int32_t i
   return ToJsonString(user_input, indent);
 }
 
-Status UserInputParser::FromJson(const std::string &json_str, UserInput &user_input) {
+ge::Status UserInputParser::FromJson(const std::string &json_str, UserInput &user_input) {
   return ParseFromJson("UserInput", json_str, user_input);
 }
 

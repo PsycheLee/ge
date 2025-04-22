@@ -305,14 +305,14 @@ void AddBuffInfoToGraph(ge::AscGraph &graph) {
   store_vf_call_res->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
 }
 
-Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
+ge::Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
   ge::AscGraph graph("graph");
   BuildOriginGraph(graph);
   AddScheInfoToGraph(graph);
   AddBuffInfoToGraph(graph);
   graph.SetTilingKey(0);
   graphs.emplace_back(graph);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void GeneratorAttOptions(std::map<std::string, std::string> &options) {

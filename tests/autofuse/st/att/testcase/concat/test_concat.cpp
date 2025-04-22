@@ -421,6 +421,7 @@ void Concat_Normal_AfterScheduler(ascir::HintGraph &graph) {
   auto concat = graph.FindNode("concat");
   graph.ApplySplit(concat,aBO->id, aBI->id);
   graph.ApplySplit(concat,aBIO->id, aBII->id);
+  concat->attr.api.unit = ge::ComputeUnit::kUnitVector;
   concat->attr.sched.loop_axis = aBIO->id;
   concat->outputs[0].attr.vectorized_axis = {aBII->id, r};
 

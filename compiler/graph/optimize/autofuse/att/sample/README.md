@@ -175,8 +175,8 @@ if (optiling::GetTiling(tiling_data, input_shape.tiling_key)) {
             tiling_data.get_s1tt2_size());
     GELOGI("Get tiling data info of tiling key[%u]", input_shape.tiling_key);
   } else {
-    GELOGE(FAILED, "Error:failed to get tiling, tiling_key[%u]!", input_shape.tiling_key);
-    return FAILED;
+    GELOGE(ge::FAILED, "Error:failed to get tiling, tiling_key[%u]!", input_shape.tiling_key);
+    return ge::FAILED;
   }
 }
 ```

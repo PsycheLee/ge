@@ -40,7 +40,7 @@ constexpr uint32_t kVarType = 2U;
 constexpr uint32_t kDefaultAlignValue = 1U;
 const std::string kModelInfoFilePath = "./";
 
-Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
+ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
                          const uint32_t tiling_case_id) {
   DURATION_GUARD(DurationType::DURATION_GEN_MODEL_INFO);
   model_info.tiling_case_id = tiling_case_id;
@@ -58,10 +58,7 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
   for (auto &pass_func : pass_funcs) {
     GE_ASSERT_NOTNULL(pass_func, "Get pass func failed.");
     std::map<std::string, std::string> config_str;
-    if (!pass_func(tuning_space, config_str)) {
-      GELOGE(FAILED, "Run pass failed.");
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(pass_func(tuning_space, config_str), "Run pass failed.");
     for (auto &config : config_str) {
       GELOGD("Exe pass: config[%s], value[%s].", config.first.c_str(), config.second.c_str());
     }
@@ -71,10 +68,10 @@ Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, Tunin
     }
   }
   GELOGD("Exe passes success.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
+ge::Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
   if (graph_list.size() > 0) {
     bool has_set_key = (graph_list[0].GetTilingKey() >= 0);
     for (auto &graph : graph_list) {
@@ -82,13 +79,11 @@ Status CheckKeyValid(const std::vector<ge::AscGraph> &graph_list) {
                      "If the user has set tiling_case_id for a graph, the tiling_case_id of all graphs must be set.");
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list) {
-  if (CheckKeyValid(graph_list) != SUCCESS) {
-    return FAILED;
-  }
+ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list) {
+  GE_ASSERT_SUCCESS(CheckKeyValid(graph_list));
   uint32_t tiling_key = 0U;
   for (auto &graph : graph_list) {
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
@@ -100,7 +95,7 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     tiling_key++;
   }
   GE_ASSERT_TRUE(!model_info_list.empty(), "No graph need convert.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void to_json(nlohmann::json &j, const SymInfoPtr &arg) {
@@ -232,11 +227,9 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
   }
 }
 
-Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
+ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                          const std::map<std::string, std::string> &options) {
-  if (CheckKeyValid(graph_list) != SUCCESS) {
-    return FAILED;
-  }
+  GE_ASSERT_SUCCESS(CheckKeyValid(graph_list));
   uint32_t tiling_key = 0U;
   for (auto &graph : graph_list) {
     tiling_key = graph.GetTilingKey() >= 0 ? graph.GetTilingKey() : tiling_key;
@@ -271,20 +264,20 @@ Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vecto
     DumpModelInfo(model_info_list, options.at(kDumpDebugInfo).back() == '/' ? options.at(kDumpDebugInfo)
                                                                             : options.at(kDumpDebugInfo) + "/");
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &json_info) {
+ge::Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::string &json_info) {
   nlohmann::json j = nlohmann::json{
       {"model_info", model_info_list},
   };
   json_info = j.dump();
   DumpModelInfo(model_info_list);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info) {
+ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info) {
   GE_ASSERT_SUCCESS(MakeJsonIner(model_info_list, json_info), "Make json failed.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

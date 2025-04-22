@@ -21,7 +21,6 @@
 #include "parser/tuning_space.h"
 #include "set_operation.h"
 #include "api_perf_register/ascendc_api_perf.h"
-#include "error_code.h"
 
 namespace att {
 using ParentChildsMap = std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>>;
@@ -30,33 +29,33 @@ class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~PipePerfExpr() = default;
-  Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs);
+  ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs);
 
 private:
   // 把tensor信息转换为tensor shape
-  Status GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
+  ge::Status GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
                          std::vector<TensorShapeInfo> &output_dims);
 
   // 获取node 性能计算表达式
-  Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);
+  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);
   
   // 获取node loop times
-  Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const;
+  ge::Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const;
 
   void GetAxisTrees();
 
   // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式
-  Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+  ge::Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
                            std::map<uint32_t, HardwareDef> &buffer_map);
 
   // 判断node是否涉及L2， broadcast场景
   bool CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<TensorPtr> &l2_inputs,
                             const std::map<uint32_t, uint32_t> &tensor_ids) const;
-  Status GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
+                            ge::Status GetTensorRange(std::vector<std::unordered_map<uint32_t, TensorRange>> &input_tensor_range,
                         const NodeInfo &node, std::vector<TensorPtr> &l2_inputs);
 
-  Status GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const NodeInfo &node,
+  ge::Status GetL2PerfExpr(std::map<PipeType, Expr> &pipe_costs, const NodeInfo &node,
                        std::vector<TensorPtr> &l2_inputs, std::map<uint32_t, uint32_t> &tensor_ids);
                                   
   // tensor信息打印
@@ -75,11 +74,11 @@ const SubAxis *GetAxisTreeRoot(const ParentChildsMap &parent_childs);
 void MergeSubAxis(const SubAxis *root,
   const std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>> &parent_to_childs,
   const std::set<const SubAxis *> &nodes, std::vector<const SubAxis *> &visited_orders);
-Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
+ge::Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
   const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info);
-Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::vector<const SubAxis *> &tensor_axis,
+ge::Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::vector<const SubAxis *> &tensor_axis,
   std::vector<const SubAxis *> &co_sub_axis);
-Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &in_loop_axis,
+ge::Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &in_loop_axis,
   const TensorPtr &tensor, std::vector<std::vector<const SubAxis *>> &co_sub_axis_groups);
 const SubAxis *FindCoParent(const SubAxis *emit_axis, const std::set<const SubAxis *> &cond_parents);
 void GetAxisOrders(const std::vector<std::vector<const SubAxis *>> &valid_axis,

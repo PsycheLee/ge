@@ -18,7 +18,6 @@
 #define DTREE_DECISION_TREE_REGRESSOR_H_
 #include "common/checker.h"
 #include "base/base_types.h"
-#include "error_code.h"
 #include "mat_data.h"
 #include "best_numeric_split.h"
 #include "mse_gain.h"
@@ -117,10 +116,10 @@ class DecisionTreeRegressor {
    * @param predictions 预测结果向量
    */
   template <typename T>
-  Status Predict(MatData<T> &data, std::vector<T> &predictions) {
+  ge::Status Predict(MatData<T> &data, std::vector<T> &predictions) {
     if (children_.size() == 0U) {
       predictions.resize(data.GetRows(), prediction_);
-      return SUCCESS;
+      return ge::SUCCESS;
     }
 
     predictions.resize(data.GetRows());
@@ -129,7 +128,7 @@ class DecisionTreeRegressor {
       GE_ASSERT_SUCCESS(data.Row(i, row));
       predictions[i] = (double)Predict(row);
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
   /**
@@ -197,7 +196,7 @@ class DecisionTreeRegressor {
 
   const DecisionTreeRegressor &Child(const size_t index) const {
     if (index >= children_.size()) {
-      GELOGE(PARAM_INVALID, "Invalid child index = %zu.", index);
+      GELOGE(ge::PARAM_INVALID, "Invalid child index = %zu.", index);
       throw std::invalid_argument("error input, index: " + std::to_string(index));
       return *this;
     }
@@ -206,7 +205,7 @@ class DecisionTreeRegressor {
 
   DecisionTreeRegressor &Child(const size_t index) {
     if (index >= children_.size()) {
-      GELOGE(PARAM_INVALID, "Invalid child index = %zu.", index);
+      GELOGE(ge::PARAM_INVALID, "Invalid child index = %zu.", index);
       throw std::invalid_argument("error input, index: " + std::to_string(index));
       return *this;
     }
@@ -232,7 +231,7 @@ class DecisionTreeRegressor {
    * @return 序列化状态
    */
   template <typename T>
-  static Status SerializeToFile(DecisionTreeRegressor &node, std::vector<std::string> &features,
+  static ge::Status SerializeToFile(DecisionTreeRegressor &node, std::vector<std::string> &features,
                                 const std::string &file) {
     std::ofstream out_file(file);
     if (out_file.is_open()) {
@@ -250,10 +249,10 @@ class DecisionTreeRegressor {
       output << "}";
       out_file << output.str();
       out_file.close();
-      return SUCCESS;
+      return ge::SUCCESS;
     } else {
-      GELOGE(FAILED, "open file = %s faied.", file.c_str());
-      return FAILED;
+      GELOGE(ge::FAILED, "open file = %s faied.", file.c_str());
+      return ge::FAILED;
     }
   }
 
@@ -350,7 +349,7 @@ class DecisionTreeRegressor {
   }
 
   template <typename T>
-  Status TrainSubTree(MatData<T> &data, const size_t begin, const size_t count, MatData<T> &labels,
+  ge::Status TrainSubTree(MatData<T> &data, const size_t begin, const size_t count, MatData<T> &labels,
                       const size_t max_depth, MSEGain &gain_function, const size_t best_feature, double &best_gain) {
     split_feature_ = best_feature;
     size_t num_children = 0U;
@@ -393,7 +392,7 @@ class DecisionTreeRegressor {
       best_gain += double(child_counts->at(i)) / double(count) * (-child_gain);
       children_.push_back(child);
     }
-    return SUCCESS;
+    return ge::SUCCESS;
   }
 
   void ClearTree() {

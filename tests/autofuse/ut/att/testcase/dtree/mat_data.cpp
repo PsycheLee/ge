@@ -81,27 +81,27 @@ TEST(MatDataTest, IndexOperatorOutOfBounds) {
 
 TEST(MatDataTest, SwapRowsInvalidIndices) {
   MatData<int> mat(2, 2);
-  EXPECT_EQ(mat.SwapRows(2, 1), FAILED);
-  EXPECT_EQ(mat.SwapRows(1, 2), FAILED);
-  EXPECT_EQ(mat.SwapRows(2, 2), FAILED);
+  EXPECT_EQ(mat.SwapRows(2, 1), ge::FAILED);
+  EXPECT_EQ(mat.SwapRows(1, 2), ge::FAILED);
+  EXPECT_EQ(mat.SwapRows(2, 2), ge::FAILED);
 }
 
 TEST(MatDataTest, RowsInvalidIndices) {
   MatData<int> mat(2, 2);
   MatData<int> row_mat;
-  EXPECT_EQ(mat.Rows(2, 1, row_mat), FAILED);
+  EXPECT_EQ(mat.Rows(2, 1, row_mat), ge::FAILED);
 }
 
 TEST(MatDataTest, ColInvalidIndices) {
   MatData<int> mat(2, 2);
   std::vector<int> col_data;
-  EXPECT_EQ(mat.Col(2, col_data), FAILED);
+  EXPECT_EQ(mat.Col(2, col_data), ge::FAILED);
 }
 
 TEST(MatDataTest, RowInvalidIndices) {
   MatData<int> mat(2, 2);
   std::vector<int> row_data;
-  EXPECT_EQ(mat.Row(2, row_data), FAILED);
+  EXPECT_EQ(mat.Row(2, row_data), ge::FAILED);
 }
 
 TEST(MatDataTest, PrintMatUninitialized) {
@@ -325,8 +325,8 @@ TEST(MatDataTest, ParseCSVNormalCase) {
   temp_file.close();
 
   MatData<double> mat_data;
-  Status status = MatData<double>::ParseCSV("test_normal.csv", mat_data);
-  EXPECT_EQ(status, SUCCESS);
+  ge::Status status = MatData<double>::ParseCSV("test_normal.csv", mat_data);
+  EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(mat_data.GetRows(), 3);
   EXPECT_EQ(mat_data.GetCols(), 3);
   EXPECT_EQ(mat_data(0, 0), 1);
@@ -345,8 +345,8 @@ TEST(MatDataTest, ParseCSVNormalCase) {
 
 TEST(MatDataTest, ParseCSVFileNotFound) {
   MatData<double> mat_data;
-  Status status = MatData<double>::ParseCSV("non_existent_file.csv", mat_data);
-  EXPECT_EQ(status, FAILED);
+  ge::Status status = MatData<double>::ParseCSV("non_existent_file.csv", mat_data);
+  EXPECT_EQ(status, ge::FAILED);
 }
 
 TEST(MatDataTest, ParseCSVEmptyFile) {
@@ -355,8 +355,8 @@ TEST(MatDataTest, ParseCSVEmptyFile) {
   temp_file.close();
 
   MatData<double> mat_data;
-  Status status = MatData<double>::ParseCSV("test_empty.csv", mat_data);
-  EXPECT_EQ(status, SUCCESS);
+  ge::Status status = MatData<double>::ParseCSV("test_empty.csv", mat_data);
+  EXPECT_EQ(status, ge::SUCCESS);
   EXPECT_EQ(mat_data.GetRows(), 0);
   EXPECT_EQ(mat_data.GetCols(), 0);
 

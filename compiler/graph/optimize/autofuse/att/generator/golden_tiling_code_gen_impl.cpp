@@ -21,7 +21,7 @@
 #include "util/duration.h"
 
 namespace att {
-Status GoldenTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
+ge::Status GoldenTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager,
                                         args_manager.GetTilingCaseId(),
@@ -38,6 +38,6 @@ Status GoldenTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

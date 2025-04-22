@@ -20,7 +20,6 @@
 #include <unordered_map>
 #include "parser/tuning_space.h"
 #include "base/base_types.h"
-#include "error_code.h"
 
 namespace att {
 class BufOccupyExpr {
@@ -28,23 +27,23 @@ public:
   explicit BufOccupyExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~BufOccupyExpr() = default;
   // 按照hardware类型获取需要内存值总和，MAX(tensor_size) * buff_num
-  Status GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+  ge::Status GetTotalBufferOccup(std::unordered_map<HardwareDef, Expr> &buffer_occup,
                              std::map<std::string, Expr> &container_exprs);
   // GetTotalGlobalOccup具体实现
-  Status GetTotalGlobalOccup(Expr &global_occup_expr);
+  ge::Status GetTotalGlobalOccup(Expr &global_occup_expr);
 private:
   // 按照scope汇聚buffer size
   void SummaryBufferOccup(std::unordered_map<HardwareDef, Expr> &current_occup,
                           const HardwareDef scope, Expr &new_occup) const;
 
   // 共存tensor的size
-  Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const;
+  ge::Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const;
 
   // 获取container的占用size信息
-  Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr);
+  ge::Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr);
 
   // GetTotalBufferOccup具体实现
-  Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
+  ge::Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,
                                    std::map<std::string, Expr> &container_exprs);
 
   TuningSpacePtr tuning_space_;

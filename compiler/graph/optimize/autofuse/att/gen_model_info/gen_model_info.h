@@ -21,20 +21,19 @@
 #include <vector>
 #include <map>
 
-#include "error_code.h"
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "parser/tuning_space.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
-Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
+ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
                          const uint32_t tiling_case_id = 0U);
-Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list);
-Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
+ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list);
+ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
                          const std::map<std::string, std::string> &options);
-Status MakeJson(ModelInfo &model_info, std::string &json_info);
-Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info);
+ge::Status MakeJson(ModelInfo &model_info, std::string &json_info);
+ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info);
 } // namespace att
 
 #endif // GEN_MODEL_INFO_H_

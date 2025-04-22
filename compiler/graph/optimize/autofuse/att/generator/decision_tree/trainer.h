@@ -23,8 +23,6 @@
 #include <fstream>
 #include "dtree.h"
 #include "common/checker.h"
-#include "error_code.h"
-#include "common_utils/error_code.h"
 
 namespace att {
 class DecisionTreeTrainer {
@@ -53,7 +51,7 @@ class DecisionTreeTrainer {
     }
   };
   // main entrance
-  Status DoTraining();
+  ge::Status DoTraining();
 
  private:
   // generate framework

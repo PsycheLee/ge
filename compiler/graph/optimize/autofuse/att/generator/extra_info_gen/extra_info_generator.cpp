@@ -218,14 +218,14 @@ bool IsValidVariableName(const std::string& name) {
   return std::regex_match(name, pattern);
 }
 
-Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   uint32_t var_num = args_manager.GetInputAtts().size();
   std::string input_num = "   input_num_ = " + std::to_string(var_num) + ";\n";
   def_func.emplace_back(input_num);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   const auto &input_atts = args_manager.GetInputAtts();
   std::string input_dtype;
   for (const auto &input_att : input_atts) {
@@ -233,10 +233,10 @@ Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_manager,
                    "] = " + std::to_string(input_att.second.data_type) + ";\n";
   }
   def_func.emplace_back(input_dtype);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   const auto &input_atts = args_manager.GetInputAtts();
   std::string input_format;
   for (const auto &input_att : input_atts) {
@@ -244,7 +244,7 @@ Status ExtraInfoGenerator::WriteInputFormatParam(const ArgsManager &args_manager
                     "] = " + std::to_string(input_att.second.format) + ";\n";
   }
   def_func.emplace_back(input_format);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void UpdateMinDim(std::map<uint32_t, uint32_t> &min_dim, uint32_t idx, int32_t value) {
@@ -272,7 +272,7 @@ void UpdateDim(std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_
   }
 }
 
-Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim) {
+ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int64_t>>> axis_map, std::map<uint32_t, uint32_t> &max_dim, std::map<uint32_t, uint32_t> &min_dim) {
   uint32_t cur_val;
   std::map<uint32_t, std::vector<std::pair<int32_t, int32_t>>> idx_map;
   for (const auto pair : axis_map) {
@@ -297,10 +297,10 @@ Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<int6
       }
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   std::string var_str;
   std::string input_dim;
   std::map<uint32_t, uint32_t> max_dim;
@@ -313,10 +313,10 @@ Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_manag
     input_dim += "   min_dim_[" + std::to_string(i) + "] = " + var_str + ";\n";
   }
   def_func.emplace_back(input_dim);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   uint32_t idx = 0u;
   std::string str_idx;
   std::string attr_info;
@@ -334,10 +334,10 @@ Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::str
     }
   }
   def_func.emplace_back(attr_info);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   auto axis_map = args_manager.GetAxisMap();
   ge::CodePrinter printer;
   std::string var_name;
@@ -375,10 +375,10 @@ Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, 
   printer.AddLine("    return true;");
   printer.AddLine("  }");
   def_func.emplace_back(printer.GetOutputStr());
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
   auto axis_map = args_manager.GetAxisContinousMap();
   ge::CodePrinter printer;
   std::string impl_func;
@@ -412,10 +412,10 @@ Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, 
     printer.AddLine(func_code);
     def_func.emplace_back(printer.GetOutputStr());
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code) {
+ge::Status ExtraInfoGenerator::GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code) {
   ge::CodePrinter printer;
   printer.AddLine("  bool CheckIsCapable(" + config_.tiling_data_type_name +
                        " &tiling_data) {");
@@ -432,10 +432,10 @@ Status ExtraInfoGenerator::GenCheckFunc(const ArgsManager &args_manager, std::st
   printer.AddLine("    return true;");
   printer.AddLine("  }");
   impl_code = printer.GetOutputStr();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code) {
+ge::Status ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code) {
   std::string add_log = "\n";
   ge::CodePrinter printer;
   // 获取输入数据有效值
@@ -472,7 +472,7 @@ Status ExtraInfoGenerator::WriteAssignAttAndOutputSize(const ModelInfo &model_in
     printer.AddLine("  }");
   }
   impl_code = printer.GetOutputStr();
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 //  --------------------------------以下为tilingdata定义---------------------------
@@ -499,7 +499,7 @@ std::string GenApiTilingParam(const uint32_t tiling_case_id, std::set<std::strin
   return TilingDataGenUtils::WriteTilingDataElement(tiling_data_vars, api_tiling_data);
 }
 
-Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition) {
+ge::Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition) {
   std::set<std::string> tiling_data_vars;
   for (const auto &model_info : model_info_list_) {
     // 轴对应的TilingData相关参数
@@ -513,10 +513,10 @@ Status ExtraInfoGenerator::GetExtraTilingDataDef(std::map<std::string, std::stri
       type_name_to_definition["ApiParams"] += GenApiTilingParam(model_info.tiling_case_id, tiling_data_vars);
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars) {
+ge::Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars) {
   const auto model_info = GetModelInfo(tiling_key);
   GE_ASSERT_NOTNULL(model_info);
   // 轴对应的TilingData相关参数
@@ -526,16 +526,16 @@ Status ExtraInfoGenerator::GetExtraTilingVars(const uint32_t tiling_key, std::se
   if (config_.do_api_tiling) {
     GenApiTilingParam(model_info->tiling_case_id, tiling_vars);
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code) {
+ge::Status ExtraInfoGenerator::GenExtraTilingData(const ArgsManager &args_manager, std::string &impl_code) {
   const auto model_info = GetModelInfo(args_manager.GetTilingCaseId());
   GE_ASSERT_NOTNULL(model_info);
   if (config_.do_buf_use_calc) {
     GE_ASSERT_SUCCESS(WriteAssignAttAndOutputSize(*model_info, impl_code), "Gen assign attr failed.");
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) const {
@@ -546,16 +546,16 @@ const ModelInfo *ExtraInfoGenerator::GetModelInfo(const uint32_t tiling_key) con
   }
   return nullptr;
 }
-Status ExtraInfoGenerator::GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
+ge::Status ExtraInfoGenerator::GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   if (config_.with_tiling_ctx) {
     ge::CodePrinter printer;
     GE_ASSERT_SUCCESS(WriteCheckShapeFunc(args_manager, impl_codes), "Gen check shape failed.");
     GE_ASSERT_SUCCESS(WriteCheckCoverFunc(args_manager, impl_codes), "Gen check cover failed.");
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
+ge::Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_codes) {
   auto axis_map = args_manager.GetAxisMap();
   ge::CodePrinter printer;
   std::string used_code;
@@ -602,10 +602,10 @@ Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, std:
   printer.AddLine("    return true;");
   printer.AddLine("  }");
   impl_codes.emplace_back(printer.GetOutputStr());
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status ExtraInfoGenerator::GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code) {
+ge::Status ExtraInfoGenerator::GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code) {
   Expr workspace_size = model_info.workspace_size;
   std::set<std::string> arg_names;
   std::string tiling_case_id = std::to_string(model_info.tiling_case_id);
@@ -625,6 +625,6 @@ Status ExtraInfoGenerator::GenWorkSpacePass(const ModelInfo &model_info, std::st
   impl_code += "    tiling_data.set_workspaceSize(static_cast<uint32_t>(" + Str(workspace_size) + "));\n";
   impl_code += "    OP_LOGD(OP_NAME, \"Setting workspace to %u for case " + tiling_case_id + ".\", tiling_data.get_workspaceSize());\n";
   impl_code += "  }\n";
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att

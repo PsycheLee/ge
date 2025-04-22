@@ -34,7 +34,7 @@ TEST(GeneratorST, Normal) {
   // config.path = "./";
   // config.type = TilingImplType::HIGH_PERF;
   // TilingCodeGenerator generator;
-  // EXPECT_EQ(generator.GenTilingCode(modelInfos, config), SUCCESS);
+  // EXPECT_EQ(generator.GenTilingCode(modelInfos, config), ge::SUCCESS);
   
   // auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main.cpp ./ -f").c_str());
   // EXPECT_EQ(ret, 0);
@@ -59,7 +59,7 @@ TEST(GeneratorST, InvalidConfig) {
   // config.path = "./";
   // config.type = TilingImplType::MAX;
   // TilingCodeGenerator generator;
-  // EXPECT_EQ(generator.GenTilingCode(modelInfos, config), FAILED);
+  // EXPECT_EQ(generator.GenTilingCode(modelInfos, config), ge::FAILED);
   EXPECT_TRUE(true);
 }
 }

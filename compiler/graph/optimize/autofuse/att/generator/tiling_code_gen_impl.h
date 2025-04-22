@@ -21,7 +21,6 @@
 #include <set>
 #include <memory>
 #include "code_printer.h"
-#include "error_code.h"
 #include "base/model_info.h"
 #include "generator_config.h"
 #include "tiling_data_gen/tiling_data_generator.h"
@@ -38,30 +37,30 @@ class TilingCodeGenImpl {
                     const bool is_uniq_group);
   virtual ~TilingCodeGenImpl() = default;
   
-  Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
-  Status GenTilingTail(std::map<std::string, std::string> &tiling_res);
-  Status GenTiling(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTilingTail(std::map<std::string, std::string> &tiling_res);
+  ge::Status GenTiling(std::map<std::string, std::string> &tiling_res);
 
  protected:
   // 用于判断求解器是否有效
-  Status CheckImplPtr(const std::string &indent);
+  ge::Status CheckImplPtr(const std::string &indent);
   // 用于构造一个用于复制的结构体
-  Status GenStructCopyDef();
+  ge::Status GenStructCopyDef();
 
   // 用于生成duration相关的代码段
-  Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
-  Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
+  ge::Status GenDurationBeginCode(const TilingFuncDurationType type, const std::string &indent);
+  ge::Status GenDurationEndCode(const TilingFuncDurationType type, const std::string &indent);
 
   // schedule group相关
-  Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
+  ge::Status ObtainInnerParams(std::map<std::string, std::set<std::string>> &hardware_map, 
     std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
-  Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  ge::Status GenSetSummary(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的tiling函数初始化部分
-  Status GenGetTilingForAllInitLines();
-  Status GenGetResultSummary(
+  ge::Status GenGetTilingForAllInitLines();
+  ge::Status GenGetResultSummary(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成sche group的tiling函数，不支持工具场景
-  Status GenGetTilingForAll();
+  ge::Status GenGetTilingForAll();
   void GenGetScoreFuncs(const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   void GenGetScoreFuncsCalling(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
@@ -74,74 +73,74 @@ class TilingCodeGenImpl {
   void GenGetAllSchedulesResults(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   // 生成TilingCaseNum获取接口函数
-  Status GenGetTilingOptionRange();
+  ge::Status GenGetTilingOptionRange();
   // 生成GetTiling的PGO接口函数
-  Status GenGetTilingWithOption();
-  Status GenGetTilingWithCaseId();
+  ge::Status GenGetTilingWithOption();
+  ge::Status GenGetTilingWithCaseId();
 
   // 构造公用的check函数
-  Status GenPublicCheck();
+  ge::Status GenPublicCheck();
   // 对tiling context作校验
-  Status GenCheckInputVars();
+  ge::Status GenCheckInputVars();
   // 由tiling context生成tiling data信息
-  Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
+  ge::Status GenGetShapeAttrsInfo(const ModelInfo &model_info);
   // 生成输入判断合法性的逻辑
-  Status GenCheckIsCapable(const ModelInfo &model_info);
+  ge::Status GenCheckIsCapable(const ModelInfo &model_info);
   // 生成硬件信息的日志语句
-  Status GenHardwareSummary(const ModelInfo &model_info);
+  ge::Status GenHardwareSummary(const ModelInfo &model_info);
   // 生成硬件信息的判断语句
-  Status GenHardwareJudge(const ModelInfo &model_info);
+  ge::Status GenHardwareJudge(const ModelInfo &model_info);
   // 生成输入信息的日志语句
-  Status GenInputSummary(const ModelInfo &model_info);
+  ge::Status GenInputSummary(const ModelInfo &model_info);
   // 生成目标函数
-  Status GenGetObj(const ModelInfo &model_info);
+  ge::Status GenGetObj(const ModelInfo &model_info);
   // 生成求解器的基类
-  virtual Status GenSolverBaseClass() = 0;
+  virtual ge::Status GenSolverBaseClass() = 0;
   // 生成由solver_pass_gen构造的求解器子类
-  virtual Status GenSolverTiling(const ModelInfo &model_info) = 0;
+  virtual ge::Status GenSolverTiling(const ModelInfo &model_info) = 0;
   // 调用求解器的函数
-  virtual Status GenDoTiling(const ModelInfo &model_info) = 0;
+  virtual ge::Status GenDoTiling(const ModelInfo &model_info) = 0;
   // 更新最优模板
-  virtual Status GenUpdateBetterTiling();
+  virtual ge::Status GenUpdateBetterTiling();
   // 根据目标表达式和ub占用率选择更好的模板
-  virtual Status GenSelectBetterTilingBasedOnObjAndUbRatio();
+  virtual ge::Status GenSelectBetterTilingBasedOnObjAndUbRatio();
   // 寻找最优模板
-  virtual Status GenFindPerfBetterTilingbyCaseId();
+  virtual ge::Status GenFindPerfBetterTilingbyCaseId();
   // 多模板情况下算法的模板选择逻辑
-  virtual Status GenGetTilingKey();
+  virtual ge::Status GenGetTilingKey();
   // 保存模板数
-  Status GenSaveCaseNumInfo(uint32_t case_num);
+  ge::Status GenSaveCaseNumInfo(uint32_t case_num);
   // 根据caseid生成选择逻辑
-  virtual Status GenGetTilingbyCaseId();
+  virtual ge::Status GenGetTilingbyCaseId();
   //该函数用于构造tiling data的set与get内容
-  virtual Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
-  virtual Status GenGetSetTilingImpl(const ModelInfo &model_info);
+  virtual ge::Status GenExtraParamCode(const ModelInfo &model_info, std::string &pass_code);
+  virtual ge::Status GenGetSetTilingImpl(const ModelInfo &model_info);
   // 在tiling data头文件中生成外部函数的定义
-  virtual Status GenExternFuncDef();
+  virtual ge::Status GenExternFuncDef();
   // 生成宏函数与include信息
-  virtual Status GenMacroInclude();
+  virtual ge::Status GenMacroInclude();
   // 生成工具函数
-  virtual Status GenToolFuncs();
+  virtual ge::Status GenToolFuncs();
   // 生成tilingimpl的基类public函数
-  virtual Status GenTilingImplPublicFunc();
+  virtual ge::Status GenTilingImplPublicFunc();
   // 生成求解器子类
-  virtual Status GenTilingCaseImpl(const ModelInfo &model_info);
+  virtual ge::Status GenTilingCaseImpl(const ModelInfo &model_info);
   // 生成预处理函数
-  virtual Status GenPreTiling(const ModelInfo &model_info);
+  virtual ge::Status GenPreTiling(const ModelInfo &model_info);
   // 生成高阶api的tiling
-  virtual Status GenDoApiTiling(const ModelInfo &model_info);
+  virtual ge::Status GenDoApiTiling(const ModelInfo &model_info);
   // 提供tiling data的额外性能评估函数
-  virtual Status GenExtraEvalFunc(const ModelInfo &model_info);
+  virtual ge::Status GenExtraEvalFunc(const ModelInfo &model_info);
   // 生成基于基本tiling参数计算其他参数的逻辑，如外轴大小等
-  virtual Status GenExtraTilingData(const ModelInfo &model_info);
+  virtual ge::Status GenExtraTilingData(const ModelInfo &model_info);
   // 生成tiling评估打印
-  virtual Status GenExtraSummaryInfo(const ArgsManager &args_manager);
+  virtual ge::Status GenExtraSummaryInfo(const ArgsManager &args_manager);
   // 生成不同pipe的obj
-  virtual Status GenPipeTypeObj(const ModelInfo &model_info);
+  virtual ge::Status GenPipeTypeObj(const ModelInfo &model_info);
   //该函数用于生成extra tiling的相关参数
-  virtual Status GenOptionParamCode(const ModelInfo &model_info);
-  virtual Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
-  virtual Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
+  virtual ge::Status GenOptionParamCode(const ModelInfo &model_info);
+  virtual ge::Status GenExtraTilingFuncImpl(const ModelInfo &model_info);
+  virtual ge::Status GenExtraTilingFuncInvoke(const ModelInfo &model_info);
 
   ge::CodePrinter tiling_data_;
   ge::CodePrinter tiling_func_;
@@ -157,74 +156,75 @@ class TilingCodeGenImpl {
   std::map<kModelInfoLevel, std::map<size_t, std::string>> score_funcs_;
  private:
   // 用于获取不同硬件信息的获取代码
-  Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
+  ge::Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
 
   // 用于生成duration相关的代码段
-  Status GenDurationCommonCode();
-  Status GenDurationPrintCode(const std::string &indent);
-  Status GenDurationClearCode(const std::string &indent);
+  ge::Status GenDurationCommonCode();
+  ge::Status GenDurationPrintCode(const std::string &indent);
+  ge::Status GenDurationClearCode(const std::string &indent);
   
   // -----------------------以下函数生成tilingdata------------------------
-  Status GenProtectedVars();
-  Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
-  Status GenHeaderCodesHead();
-  Status GenHeaderCodesTail();
-  Status GenHeaderCodesBody();
-  Status GenHeaderCodesSummaryBody();
-  Status GenHeaderInclude();
-  Status GenHeaderVarsDef();
-  Status GenScheduleGroupTilingHead();
-  Status GenScheduleGroupTilingTail();
+  ge::Status GenProtectedVars();
+  ge::Status GenBaseTilingData(std::map<std::string, std::string> &type_name_to_definition);
+  ge::Status GenHeaderCodesHead();
+  ge::Status GenHeaderCodesTail();
+  ge::Status GenHeaderCodesBody();
+  ge::Status GenHeaderCodesSummaryBody();
+  ge::Status GenHeaderInclude();
+  ge::Status GenHeaderVarsDef();
+  ge::Status GenScheduleGroupTilingHead();
+  ge::Status GenScheduleGroupTilingTail();
 
   // -----------------------以下函数生成tilingimpl的基类------------------------
-  Status GenGetTiling();
-  Status GenTilingImplBaseClass();
+  ge::Status GenGetTiling();
+  ge::Status GenTilingImplBaseClass();
 
   //  -----------------------以下函数生成固定的check函数------------------------
-  Status UpdateAttInfo(std::map<uint32_t, std::string> &dtype_map);
-  Status GenCheckNumFunc();
-  Status GenCheckDtypeFunc();
-  Status GenCheckFormatFunc();
-  Status GenCheckShapeDimFunc();
-  Status GenCheckAttr();
-  Status GenCheckParams(const ModelInfo &model_info);
+  ge::Status UpdateAttInfo(std::map<uint32_t, std::string> &dtype_map);
+  ge::Status GenCheckNumFunc();
+  ge::Status GenCheckDtypeFunc();
+  ge::Status GenCheckFormatFunc();
+  ge::Status GenCheckShapeDimFunc();
+  ge::Status GenCheckAttr();
+  ge::Status GenCheckParams(const ModelInfo &model_info);
   
   // 生成公共框架代码，不同类型的求解器可以自行构建基类及求解器信息
-  Status GenCommonFrameWork();
+  ge::Status GenCommonFrameWork();
   // 生成公共框架结构体定义，不同类型求解均需要使用
-  Status GenCommonStruct();
-  Status GenUsedTilingOption();
+  ge::Status GenCommonStruct();
+  ge::Status GenUsedTilingOption();
   // 由tilingcontext获取硬件参数
-  Status GenGetPlatformInfo();
+  ge::Status GenGetPlatformInfo();
 
   // 生成硬件只占用的评估函数
-  Status GenHardwareCons(const ModelInfo &model_info);
+  ge::Status GenHardwareCons(const ModelInfo &model_info);
   // 生成workspace的大小回填
-  Status GenGetWorkspaceSize(const ModelInfo &model_info);
+  ge::Status GenGetWorkspaceSize(const ModelInfo &model_info);
   // 生成性能评估函数
-  Status GenEvalFunc(const ModelInfo &model_info);
+  ge::Status GenEvalFunc(const ModelInfo &model_info);
   // 生成TilingSummary函数
-  Status GenTilingSummary(const ModelInfo &model_info);
+  ge::Status GenTilingSummary(const ModelInfo &model_info);
   // 生成后处理函数
-  Status GenPostTiling(const ModelInfo &model_info);
+  ge::Status GenPostTiling(const ModelInfo &model_info);
 
   // 由tilingkey获取对应的tilingimpl的指针
-  Status GenImplPtr();
+  ge::Status GenImplPtr();
   // 由tilingkey获取对应的性能公式
-  Status GenGetPerf();
+  ge::Status GenGetPerf();
   // 由tilingkey获取对应的日志信息
-  Status GenGetSummary();
+  ge::Status GenGetSummary();
 
   // -----------------------生成固定的入口函数---------------------------
-  Status GenGetTilingImpl();
-  Status GenCtxGetTilingImpl();
-  Status GenPostTilingImpl();
-  Status GenParseInfo();
-  Status GenTilingFuncCallEntrance();
-  Status GenGeneralTiling(const ModelInfo &model_info);
+  ge::Status GenGetTilingHeadImpl();
+  ge::Status GenGetTilingImpl();
+  ge::Status GenCtxGetTilingImpl();
+  ge::Status GenPostTilingImpl();
+  ge::Status GenParseInfo();
+  ge::Status GenTilingFuncCallEntrance();
+  ge::Status GenGeneralTiling(const ModelInfo &model_info);
 
-  Status GenOpLog(const std::string &indent, const std::string &log);
-  Status GenOpLog(const std::string &indent, const std::string &uniq_log, const std::string &sched_log);
+  ge::Status GenOpLog(const std::string &indent, const std::string &log);
+  ge::Status GenOpLog(const std::string &indent, const std::string &uniq_log, const std::string &sched_log);
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;

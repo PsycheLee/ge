@@ -19,7 +19,6 @@
 
 #include <string>
 #include <map>
-#include "error_code.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
@@ -72,7 +71,7 @@ private:
 };
 
 
-Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_name, uint32_t tiling_key = 0u);
+ge::Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_name, uint32_t tiling_key = 0u);
 } // namespace att
 
 #endif // GEN_API_TILING_H_

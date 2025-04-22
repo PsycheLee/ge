@@ -51,12 +51,12 @@ void BuildAscendGraph(ge::AscGraph &graph) {
 }
 }
 
-Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
+ge::Status GenerateAscGraphs(std::vector<ge::AscGraph> &graphs) {
   ge::AscGraph graph("graph");
   ge::ascir::cg::BuildAscendGraph(graph);
   graph.SetTilingKey(0);
   graphs.emplace_back(graph);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
 void GeneratorAttOptions(std::map<std::string, std::string> &options) {

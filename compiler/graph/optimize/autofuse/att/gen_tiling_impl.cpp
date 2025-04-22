@@ -16,7 +16,6 @@
 #include "gen_tiling_impl.h"
 #include "base/att_const_values.h"
 #include "common/checker.h"
-#include "common_utils/error_code.h"
 #include "util/duration.h"
 #include "gen_model_info/gen_model_info.h"
 #include "tiling_code_generator.h"
@@ -98,7 +97,7 @@ void InitializeConfig(TilingCodeGenConfig &generator_config, std::map<std::strin
   }
 }
 
-Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_results,
+ge::Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_results,
                            std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs) {
   bool has_none_graph = true;
   for (const auto &schedule_result : schedule_results) {
@@ -113,10 +112,10 @@ Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_re
     all_graphs.emplace_back(cur_graph);
   }
   GE_ASSERT_TRUE(!has_none_graph);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
+ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
                        const std::map<std::string, std::string> &options,
                        std::map<size_t, ParsedScheduleResult> &all_model_infos) {
   std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists;
@@ -144,7 +143,7 @@ Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_result
       }
     }
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }
 
@@ -154,8 +153,8 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
   std::string config_path = options[kDTConfigPath];
   DecisionTreeGenerator dt_gen(model_info_list, op_name, generator_config.path, generator_config.debug_mode,
                                generator_config.high_precision, config_path);
-  if (dt_gen.GenDecisionTree() == FAILED) {
-    GELOGE(FAILED, "Gen decision tree failed. Turn to original version.");
+  if (dt_gen.GenDecisionTree() == ge::FAILED) {
+    GELOGE(ge::FAILED, "Gen decision tree failed. Turn to original version.");
     generator_config.open_dt = false;
   } else {
     generator_config.open_dt = true;
@@ -163,7 +162,7 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
   }
   generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue) ? true : false;
   generator_config.gen_extra_infos = (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue) ? true : false;
-  return generator.GenTilingCode(op_name, model_info_list, generator_config) == SUCCESS;
+  return generator.GenTilingCode(op_name, model_info_list, generator_config) == ge::SUCCESS;
 }
 
 bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
@@ -185,18 +184,12 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     const auto duration_level = GetDurationLevel(inner_options);
     DurationInitGuard duration_init_guard(duration_level);
     std::vector<ModelInfo> model_info_list;
-    if (GenerateModelInfo(graphs, model_info_list, inner_options) != SUCCESS) {
-      GELOGE(FAILED, "Get model info failed.");
-      return false;
-    }
+    GE_ASSERT_SUCCESS(GenerateModelInfo(graphs, model_info_list, inner_options), "Get model info failed.");
     TilingCodeGenConfig generator_config;
     InitializeConfig(generator_config, inner_options);
     InitializeConfigByEnvOrIni(generator_config);
     TilingCodeGenerator generator;
-    if (generator.GenTilingCode(op_name, model_info_list, generator_config) != SUCCESS) {
-      GELOGE(FAILED, "Get tiling func failed.");
-      return false;
-    }
+    GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, model_info_list, generator_config), "Get tiling func failed.");
     if (generator_config.open_dt && generator_config.training_phase) {
       if (!GenDecisionTree(model_info_list, generator, generator_config, op_name, inner_options)) {
         return false;
@@ -204,7 +197,7 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     }
     return true;
   } catch (const ge::AscIRException &e) {
-    GELOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
+    GELOGE(ge::FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
     return false;
   }
 }
@@ -238,15 +231,12 @@ bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::Asc
     InitializeConfigByEnvOrIni(generator_config);
     std::map<std::string, std::string> tiling_res;
     TilingCodeGenerator generator;
-    if ((generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res) != SUCCESS) ||
-        (tiling_res.find(kTilingFuncIdentify) == tiling_res.end())) {
-      GELOGE(FAILED, "Get tiling func failed.");
-      return false;
-    }
+    GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res), "Get tiling func failed.");
+    GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.end());
     tiling_func = tiling_res[kTilingFuncIdentify];
     return true;
   } catch (const ge::AscIRException &e) {
-    GELOGE(FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
+    GELOGE(ge::FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
     return false;
   }
 }

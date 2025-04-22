@@ -27,16 +27,16 @@ namespace {
 constexpr ge::char_t kDefaultConfigMaxIterHeader[] = "cfg_iterations = ";
 constexpr ge::char_t kDefaultConfigMaxIterValue[] = "100";
 }
-Status HighPerfTilingCodeGenImpl::GenExternFuncDef() {
+ge::Status HighPerfTilingCodeGenImpl::GenExternFuncDef() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenExternFuncDef(), "Generate extern func definition failed.");
   if (config_.open_dt && config_.training_phase) {
     tiling_data_.AddLine("extern \"C\" bool GetTiling(std::vector<uint64_t> input_features, "
                     "std::vector<uint64_t> &output_tilings, uint64_t tiling_case_id);");
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
+ge::Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
   std::string data_type = config_.tiling_data_type_name;
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenTilingImplPublicFunc(), "Generate tiling public func failed.");
   tiling_func_.AddLine("  virtual void GetTilingData(TilingDataCopy &from_tiling, " + data_type + " &to_tiling) {};");
@@ -45,16 +45,16 @@ Status HighPerfTilingCodeGenImpl::GenTilingImplPublicFunc() {
     tiling_func_.AddLine("  virtual bool GetDtTiling(std::vector<uint64_t> input_features, "
                     "std::vector<uint64_t> &output_tilings) = 0;");
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenToolFuncs() {
+ge::Status HighPerfTilingCodeGenImpl::GenToolFuncs() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenToolFuncs(), "Generate tool funcs.");
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenStructCopyDef(), "Generate struct copy.");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
+ge::Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
   std::vector<ArgsManager> total_models;
   for (const auto &model_info : tiling_model_info_) {
     ArgsManager args_manager(model_info);
@@ -73,17 +73,17 @@ Status HighPerfTilingCodeGenImpl::GenSolverBaseClass() {
       basic_solvers, pattern,
       kDefaultConfigMaxIterHeader + std::to_string(ge::AutoFuseConfig::GetAttStrategyConfig().max_iter_num));
   tiling_func_.AddLine(result);
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
+ge::Status HighPerfTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
   tiling_func_.AddLine(solver_pass_manager.GenClassPass());
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
+ge::Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
   GenGetSetTilingImpl(model_info);
@@ -100,18 +100,18 @@ Status HighPerfTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
     GE_ASSERT_SUCCESS(GenDoDtTiling(model_info), "Generate do dt tiling failed.");
   }
   tiling_func_.AddLine("");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenGetTilingKey() {
+ge::Status HighPerfTilingCodeGenImpl::GenGetTilingKey() {
   GE_ASSERT_SUCCESS(TilingCodeGenImpl::GenGetTilingKey(), "Gen GetTilingKey failed.");
   if (config_.open_dt && config_.training_phase) {
     GE_ASSERT_SUCCESS(GenGetDtTiling(), "Gen Get dt tiling failed.");
   }
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
+ge::Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
   uint32_t input_id = 0u;
   ArgsManager args_manager(model_info);
   args_manager.Process(false);
@@ -131,37 +131,29 @@ Status HighPerfTilingCodeGenImpl::GenDoDtTiling(const ModelInfo &model_info) {
   for (auto scope : hardware_cons) {
     std::string scope_name = BaseTypeUtils::DumpHardware(scope.first);
     auto soc_iter = kHardwareDefaultSizeMap.find(config_.soc_version);
-    if (soc_iter == kHardwareDefaultSizeMap.end()) {
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(soc_iter != kHardwareDefaultSizeMap.end());
     auto iter = soc_iter->second.find(scope_name);
-    if (iter == soc_iter->second.end()) {
-      return FAILED;
-    }
+    GE_ASSERT_TRUE(iter != soc_iter->second.end());
     tiling_func_.AddLine("    tiling_data.set_" + scope_name + "(" + std::to_string(iter->second) + ");");
   }
   tiling_func_.AddLine(codes.second);
   tiling_func_.AddLine("    return true;");
   tiling_func_.AddLine("  }");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 
-Status HighPerfTilingCodeGenImpl::GenGetDtTiling() {
+ge::Status HighPerfTilingCodeGenImpl::GenGetDtTiling() {
   tiling_func_.AddLine("extern \"C\" bool GetTiling(std::vector<uint64_t> input_features, "
                 "std::vector<uint64_t> &output_tilings, uint64_t tiling_case_id) {");
   auto soc_iter = kHardwareDefaultSizeMap.find(config_.soc_version);
-  if (soc_iter == kHardwareDefaultSizeMap.end()) {
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(soc_iter != kHardwareDefaultSizeMap.end());
   auto iter = soc_iter->second.find("block_dim");
-  if (iter == soc_iter->second.end()) {
-    return FAILED;
-  }
+  GE_ASSERT_TRUE(iter != soc_iter->second.end());
   tiling_func_.AddLine("  TilingCaseImplPtr tilingCaseImplPtr = GetTilingImplPtr(tiling_case_id, " + std::to_string(iter->second) + ");");
   GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
   tiling_func_.AddLine("  return tilingCaseImplPtr->GetDtTiling(input_features, output_tilings);");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
-  return SUCCESS;
+  return ge::SUCCESS;
 }
 }  // namespace att
