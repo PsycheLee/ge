@@ -210,6 +210,7 @@ class RuntimeStub {
     return RT_ERROR_NONE;
   }
   virtual rtError_t rtModelCreate(rtModel_t *model, uint32_t flag);
+  virtual rtError_t rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag);
   virtual rtError_t rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id);
 
   virtual rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag){
@@ -282,6 +283,8 @@ class RuntimeStub {
   static std::shared_ptr<RuntimeStub> instance_;
   static thread_local RuntimeStub *fake_instance_;
   size_t reserve_mem_size_ = 200UL * 1024UL * 1024UL;
+  std::mutex mtx_;
+  std::vector<rtStream_t> model_bind_streams_;
 };
 
 class EnvGuard {

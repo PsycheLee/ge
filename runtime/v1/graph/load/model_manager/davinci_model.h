@@ -1343,6 +1343,7 @@ class DavinciModel {
   bool is_outer_allocator_{false};
   ReusableStreamAllocator *reusable_stream_allocator_{nullptr};
   std::unordered_map<uint32_t, int32_t> stream_task_num_;
+  std::map<uint32_t, uint32_t> stream_to_first_task_id_;
   int32_t priority_;
 
   std::vector<rtStream_t> stream_list_;
