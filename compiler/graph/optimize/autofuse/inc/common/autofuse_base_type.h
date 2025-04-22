@@ -17,6 +17,12 @@ enum class AutoFuseConfigType : int32_t {
   ENV_CONFIG,
   INVALID_CONFIG_TYPE,
 };
+
+enum class AutoFuseFwkType : int32_t {
+  kDefault = 0,
+  kGe,
+  kTorch
+};
 }
 
 #endif  // ATT_CXX_AUTOFUSE_BASE_TYPE_H

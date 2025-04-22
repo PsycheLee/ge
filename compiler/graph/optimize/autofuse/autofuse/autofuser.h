@@ -11,17 +11,27 @@
 #ifndef AUTOFUSE_AUTOFUSER_H
 #define AUTOFUSE_AUTOFUSER_H
 
-#include "lowering/asc_ir_lowerer.h"
-#include "can_fuse/fusion_strategy_solver.h"
-#include "post_process/asc_backend_post_processor.h"
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
-#include "pattern_fusion/pattern_fusion.h"
+#include "ascir.h"
+#include "common/autofuse_base_type.h"
 
 namespace ge {
+struct AutofuserOptions {
+  AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
+};
+
 class Autofuser {
  public:
+  // 调用侧是非const类型
+  explicit Autofuser(AutofuserOptions &options);
+  explicit Autofuser(const AutofuserOptions &options) = delete;
+  Autofuser() = delete;
   ge::Status Fuse(const ge::ComputeGraphPtr &graph) const;
+  ge::Status FuseLite(const ge::ComputeGraphPtr &graph) const;
+
+ private:
+  AutofuserOptions options_;
 };
 }  // namespace ge
 

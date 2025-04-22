@@ -17,6 +17,7 @@
 #include "autofuser.h"
 #include "operator_factory.h"
 #include "utils/autofuse_utils.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 class AutofuserTest : public testing::Test {
@@ -118,14 +119,21 @@ TEST_F(AutofuserTest, CreateOperatorOk) {
 
 TEST_F(AutofuserTest, EleAndEleAutofuse) {
   auto cg = CreateGraphEleAndEle();
-  Autofuser autofuser;
+  AutofuserOptions options;
+  Autofuser autofuser(options);
   ASSERT_EQ(autofuser.Fuse(cg), SUCCESS);
 }
 
 TEST_F(AutofuserTest, EleAndReduceAutofuse) {
   auto cg = CreateGraphEleAndRed();
-  Autofuser autofuser;
+  AutofuserOptions options;
+  Autofuser autofuser(options);
   ASSERT_EQ(autofuser.Fuse(cg), SUCCESS);
+}
+
+TEST_F(AutofuserTest, EleAndReduceAutofuse1) {
+  auto cg = CreateGraphEleAndRed();
+  ASSERT_EQ(LoweringAndCanFuse(cg), SUCCESS);
 }
 
 TEST_F(AutofuserTest, SubGraphOk) {
@@ -134,7 +142,8 @@ TEST_F(AutofuserTest, SubGraphOk) {
   cg->SetAllSubgraphs({sub_cg});
   sub_cg->SetParentGraph(cg);
   ASSERT_EQ(cg->GetAllSubgraphs().size(), 1);
-  Autofuser autofuser;
+  AutofuserOptions options;
+  Autofuser autofuser(options);
   ASSERT_EQ(autofuser.Fuse(cg), SUCCESS);
   for (const auto &subgraph : cg->GetAllSubgraphs()) {
     ASSERT_EQ(autofuser.Fuse(subgraph), SUCCESS);

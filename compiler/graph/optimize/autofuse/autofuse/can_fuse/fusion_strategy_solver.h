@@ -66,9 +66,7 @@ class MemoryBuffer {
   MemoryBuffer(const Anchor *const b, const Expression &s)
       : buffer(b), size(s) {}
 
-  bool operator<(const MemoryBuffer &other) const {
-    return buffer < other.buffer;
-  }
+  bool operator<(const MemoryBuffer &other) const;
 
   const Anchor *Buffer() const {
     return buffer;

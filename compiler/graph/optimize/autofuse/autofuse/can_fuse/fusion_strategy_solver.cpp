@@ -144,6 +144,23 @@ ge::Status CheckCycle(const ge::NodePtr &node) {
 }
 
 namespace ge {
+// 内存大小符号比较结果不稳定，这里用name保证顺序稳定
+bool MemoryBuffer::operator<(const MemoryBuffer &other) const {
+  if (buffer == other.buffer) {
+    return false;
+  }
+  GE_ASSERT_NOTNULL(buffer);
+  GE_ASSERT_NOTNULL(other.buffer);
+  const auto node_this = buffer->GetOwnerNodeBarePtr();
+  const auto node_other = other.buffer->GetOwnerNodeBarePtr();
+  GE_ASSERT_NOTNULL(node_this);
+  GE_ASSERT_NOTNULL(node_other);
+  if (node_this == node_other) {
+    return buffer->GetIdx() < other.buffer->GetIdx();
+  }
+  return node_this->GetName() < node_other->GetName();
+}
+
 FusingNode::FusingNode(const NodePtr &node)
     : min_order_(0),
       max_order_(0),
@@ -623,7 +640,7 @@ const std::unique_ptr<FusionDecider>& FusionStrategySolver::GetBackEnd(const Com
       return GetInterAttrs(attr).decider;
     }
   }
-  return FusionDeciderRegistry::Instance().Get();
+  return FusionDeciderRegistry::Instance().Get(AutoFuseConfig::Config().GetFusionStrategySolver().fwk_type);
 }
 
 Status FusionStrategySolver::GetNodes(const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes) const {

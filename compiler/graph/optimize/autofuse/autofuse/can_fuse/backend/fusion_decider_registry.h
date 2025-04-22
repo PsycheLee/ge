@@ -12,18 +12,15 @@
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
 #include "fusion_decider.h"
+#include "common/autofuse_base_type.h"
 
 namespace ge {
 class FusionDeciderRegistry {
  public:
   static FusionDeciderRegistry &Instance();
 
-  void Register(std::unique_ptr<FusionDecider> decider) {
-    decider_ = std::move(decider);
-  }
-  const std::unique_ptr<FusionDecider> &Get() const {
-    return decider_;
-  }
+  void Register(std::unique_ptr<FusionDecider> decider, AutoFuseFwkType type = AutoFuseFwkType::kGe);
+  const std::unique_ptr<FusionDecider> &Get(AutoFuseFwkType type) const;
 
  private:
   FusionDeciderRegistry() = default;
@@ -31,16 +28,17 @@ class FusionDeciderRegistry {
   FusionDeciderRegistry(const FusionDeciderRegistry &) = delete;
   FusionDeciderRegistry &operator=(const FusionDeciderRegistry &) = delete;
 
-  std::unique_ptr<FusionDecider> decider_;
+  std::unique_ptr<FusionDecider> default_decider_;
+  std::map<AutoFuseFwkType, std::unique_ptr<FusionDecider>> decider_;
 };
 
-#define REGISTER_FUSION_DECIDER(class_name)                                                         \
+#define REGISTER_FUSION_DECIDER(class_name, type)                                                   \
   class class_name##Registry {                                                                      \
    public:                                                                                          \
     class_name##Registry() {                                                                        \
-      FusionDeciderRegistry::Instance().Register(ComGraphMakeUnique<class_name>());                 \
+      FusionDeciderRegistry::Instance().Register(ComGraphMakeUnique<class_name>(), type);           \
     }                                                                                               \
   };                                                                                                \
-  static class_name##Registry class_name##_registry_instance;
+  __attribute__((used))  static class_name##Registry class_name##_registry_instance
 }  // namespace ge
 #endif  // AUTOFUSE_CAN_FUSE_BACKEND_FUSION_DECIDER_REGISTRY_H_

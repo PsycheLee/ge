@@ -14,6 +14,12 @@
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
 #include "operator_reg.h"
+#include "pattern_fusion/pattern_fusion.h"
+#include "lowering/asc_ir_lowerer.h"
+#include "can_fuse/fusion_strategy_solver.h"
+#include "post_process/asc_backend_post_processor.h"
+#include "utils/autofuse_utils.h"
+#include "utils/auto_fuse_config.h"
 
 namespace ge {
 REG_OP(AscBackend)
@@ -30,12 +36,24 @@ REG_OP(AscGraph)
     .ATTR(ascgraph, String, "")
     .OP_END_FACTORY_REG(AscGraph);
 
+Autofuser::Autofuser(AutofuserOptions &options) {
+  options_ = options;
+}
+
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_ASSERT_NOTNULL(graph);
   if (graph->GetParentGraph() != nullptr) {
     // 对整个根图进行融合，子图场景直接返回Success
     return ge::SUCCESS;
   }
+
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = options_.fwk_type;
+  GELOGI("Framework type:%d", AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type);
+
+  if (options_.fwk_type == AutoFuseFwkType::kTorch) {
+    return FuseLite(graph);
+  }
+
   ge::PatternFusion patter_fusion;
   GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
   GE_DUMP(graph, "AutoFuser_AfterPatternFusion");
@@ -65,9 +83,22 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   return ge::SUCCESS;
 }
 
+ge::Status Autofuser::FuseLite(const ge::ComputeGraphPtr &graph) const {
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 1U;
+  ge::FusionStrategySolver fusion_strategy_solver;
+  GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
+  GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
+
+  AscBackendPostProcessor post_processor;
+  GE_ASSERT_SUCCESS(post_processor.Do(graph));
+  GE_DUMP(graph, "AutoFuser_AscBackendPostProcess");
+  return ge::SUCCESS;
+}
+
 extern "C" {
 ge::Status LoweringAndCanFuse(const ge::ComputeGraphPtr &graph) {
-  Autofuser autofuser;
+  AutofuserOptions options;
+  Autofuser autofuser(options);
   return autofuser.Fuse(graph);
 }
 }

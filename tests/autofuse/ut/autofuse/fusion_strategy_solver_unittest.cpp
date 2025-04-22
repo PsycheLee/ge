@@ -23,6 +23,7 @@
 #include "graph/utils/node_utils.h"
 #include "utils/auto_fuse_config.h"
 #include "ascgen_log.h"
+#include "autofuser.h"
 
 using namespace std;
 using namespace testing;
@@ -1375,5 +1376,55 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
   expect_nodes[0].insert("Gather");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
+}
+
+TEST_F(UtestFusionStrategySolver, FuseTorch) {
+  class AllMockFusionDecider : public MockFusionDecider {
+    uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) {
+      return 0;
+    }
+    bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
+      if ((node1->GetName() == "A") && (node2->GetName() == "E")) {
+        return true;
+      } else if ((node1->GetName() == "C") && (node2->GetName() == "D")) {
+        return true;
+      } else if ((node1->GetType() == "FusedAscBackend") && (node2->GetType() == "FusedAscBackend")) {
+        return true;
+      } else {
+        return false;
+      }
+    }
+    bool CanFuseHorizontal(const NodePtr &node1, const NodePtr &node2) {
+      return (CanFuseVertical(node1, node2));
+    }
+  };
+
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("E");
+
+  DEF_GRAPH(g1) {
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
+      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d));
+      CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  ASSERT_EQ(FusionDeciderRegistry::Instance().Get(AutoFuseFwkType::kTorch), nullptr);
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
+      AutoFuseFwkType::kTorch);
+
+  AutofuserOptions options;
+  options.fwk_type = AutoFuseFwkType::kTorch;
+  Autofuser autofuser(options);
+  auto ret = autofuser.Fuse(graph);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  ASSERT_EQ(ret, SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
 }
 } // namespace ge

@@ -3,6 +3,7 @@
 #include "optimize.h"
 #include "codegen.h"
 #include "pyascir_common_utils.h"
+#include "autofuser.h"
 
 #include "pyascir.h"
 #include "pyascir_types.h"
@@ -31,6 +32,7 @@ public:
   struct Object {
     PyObject_HEAD
 
+    ge::AutofuserOptions* autofuser;
     optimize::OptimizerOptions* optimizer;
     codegen::CodegenOptions* codegen;
   };
@@ -63,6 +65,7 @@ PyObject *AutofuserOptions::New(PyTypeObject *type, PyObject *args, PyObject *kw
     return nullptr;
   }
 
+  self->autofuser = nullptr;
   self->optimizer = nullptr;
   self->codegen = nullptr;
 
@@ -75,17 +78,9 @@ int AutofuserOptions::Init(PyObject *self, PyObject *args, PyObject *kwds)
   auto self_ = (AutofuserOptions::Object*)self;
 
   self_->optimizer = new optimize::OptimizerOptions();
-  if (self_->optimizer == nullptr) {
-    PyErr_SetString(PyExc_MemoryError, "Failed to allocate memory for optimizer options");
-    return -1;
-  }
-
   self_->codegen = new codegen::CodegenOptions();
-  if (self_->codegen == nullptr) {
-    delete self_->optimizer;
-    PyErr_SetString(PyExc_MemoryError, "Failed to allocate memory for codegen options");
-    return -1;
-  }
+  self_->autofuser = new ge::AutofuserOptions();
+  self_->autofuser->fwk_type = ge::AutoFuseFwkType::kTorch;
 
   if (kwds != nullptr) {
     PyObject *tiling_lib_path_kwarg = PyDict_GetItemString(kwds, "tiling_lib_path");
@@ -113,6 +108,7 @@ class Autofuser {
   struct Object {
     PyObject_HEAD
 
+    ge::Autofuser* autofuser;
     optimize::Optimizer* optimizer;
     codegen::Codegen* codegen;
   };
@@ -155,6 +151,7 @@ PyObject *Autofuser::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
     return nullptr;
   }
 
+  self->autofuser = nullptr;
   self->optimizer = nullptr;
   self->codegen = nullptr;
 
@@ -171,16 +168,8 @@ int Autofuser::Init(PyObject *self, PyObject *args, PyObject *kwds) {
   }
 
   self_->optimizer = new optimize::Optimizer(*options->optimizer);
-  if (self_->optimizer == nullptr) {
-    return -1;
-  }
-
   self_->codegen = new codegen::Codegen(*options->codegen);
-  if (self_->codegen == nullptr) {
-    delete self_->optimizer;
-    return -1;
-  };
-
+  self_->autofuser = new ge::Autofuser(*options->autofuser);
   return 0;
 }
 
@@ -303,10 +292,6 @@ int Schedule::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   auto self = (Schedule::Object *)self_pyobject;
   auto options = new optimize::OptimizerOptions();
   self->optimizer = new optimize::Optimizer(*options);
-  if (self->optimizer == nullptr) {
-    return -1;
-  }
-
   return 0;
 }
 
@@ -445,10 +430,6 @@ int CodeGen::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   }
 
   self->codegen = new codegen::Codegen(*options);
-  if (self->codegen == nullptr) {
-    return -1;
-  };
-
   return 0;
 }
 

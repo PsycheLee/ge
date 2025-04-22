@@ -913,5 +913,5 @@ Status AscBackendFusionDecider::GetPossibleFuseNodePairFromSubgraph(
   return SUCCESS;
 }
 
-REGISTER_FUSION_DECIDER(AscBackendFusionDecider)
+REGISTER_FUSION_DECIDER(AscBackendFusionDecider, AutoFuseFwkType::kGe);
 }  // namespace ge

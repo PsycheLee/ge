@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <string>
 
+#include "common/autofuse_base_type.h"
+
 namespace ge {
 inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
   const char *env_value = std::getenv(env_name);
@@ -29,6 +31,7 @@ class AutoFuseConfig {
     int64_t max_proximity = 64;      // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
     uint64_t max_fusion_size = 64U;    // 融合节点里原始节点最大个数
     uint32_t max_input_nums_after_fuse = 8U;  // 融合后节点的最大输入个数
+    AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
   };
 
   struct LoweringStrategyConfig {
@@ -71,7 +74,6 @@ class AutoFuseConfig {
   LoweringStrategyConfig lowering_strategy_config_;
   FusionStrategySolverConfig fusion_strategy_solver_;
 };
-
 }  // namespace ge
 
 #endif  // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_UTILS_AUTO_FUSE_CONFIG_H_
