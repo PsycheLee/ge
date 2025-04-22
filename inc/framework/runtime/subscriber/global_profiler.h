@@ -196,7 +196,7 @@ class VISIBILITY_EXPORT GlobalProfilingWrapper {
   static ge::Status ReportGraphIdMap(const uint64_t prof_time, const uint32_t tid,
                                      const std::pair<uint32_t, uint32_t> graph_id_and_model_id, const bool is_aging,
                                      const size_t model_name = 0UL);
-  static ge::Status ProfileStepTrace(const uint64_t index_id, const uint32_t model_id, const uint16_t tag_id,
+  static ge::Status ProfileStepTrace(const uint64_t step_id, const uint32_t model_id, const uint16_t tag_id,
                                      const rtStream_t stream);
   static void BuildSingleProfTensorInfo(const uint32_t tid, const ge::TaskDescInfo &task_desc_info, const size_t index,
                                         const uint32_t tensor_num, MsprofAdditionalInfo &tensor_info);
@@ -402,9 +402,9 @@ class ProfLaunchTypeRegistry {
     }                                                                                                       \
   } while (false)
 
-#define CANN_PROFILING_STEP_TRACE(item_id, request_id, tag_id, stream)                         \
-  do {                                                                                         \
-    (void)gert::GlobalProfilingWrapper::ProfileStepTrace(request_id, item_id, tag_id, stream); \
+#define CANN_PROFILING_STEP_TRACE(model_id, step_id, tag_id, stream)                         \
+  do {                                                                                       \
+    (void)gert::GlobalProfilingWrapper::ProfileStepTrace(step_id, model_id, tag_id, stream); \
   } while (false)
 #define REGISTER_PROF_TYPE(type) const gert::ProfLaunchTypeRegistry type##prof_type_registry(#type, true)
 #define REGISTER_PROF_NON_LAUNCH_TYPE(type) const gert::ProfLaunchTypeRegistry type##prof_type_registry(#type, false)

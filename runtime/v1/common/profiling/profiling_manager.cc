@@ -821,17 +821,17 @@ bool ProfilingManager::ProfilingSubscribeOn() const {
 }
 
 ProfilerCollector::ProfilerCollector(const uint32_t model_id, const uint32_t graph_id)
-    : model_id_(model_id), graph_id_(graph_id), index_id_{1U} {}
+    : model_id_(model_id), graph_id_(graph_id), step_id_{1U} {}
 
 ge::Status ProfilerCollector::RecordStart(const rtStream_t stream) const {
   if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {
     MsprofEvent model_execute_info{};
     GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportEvent(
-        static_cast<uint64_t>(model_id_), index_id_, gert::GeProfInfoType::kModelExecute, model_execute_info));
+        static_cast<uint64_t>(model_id_), step_id_, gert::GeProfInfoType::kModelExecute, model_execute_info));
   }
   if (!host_cpu_flag_) {
     GE_ASSERT_SUCCESS(
-        gert::GlobalProfilingWrapper::ProfileStepTrace(static_cast<uint64_t>(index_id_),
+        gert::GlobalProfilingWrapper::ProfileStepTrace(static_cast<uint64_t>(step_id_),
                                                        model_id_, kStartTag, stream));
   }
   return ge::SUCCESS;
@@ -840,16 +840,16 @@ ge::Status ProfilerCollector::RecordStart(const rtStream_t stream) const {
 ge::Status ProfilerCollector::RecordEnd(const rtStream_t stream) {
   if (!host_cpu_flag_) {
     GE_ASSERT_SUCCESS(
-        gert::GlobalProfilingWrapper::ProfileStepTrace(static_cast<uint64_t>(index_id_), model_id_, kEndTag, stream));
+        gert::GlobalProfilingWrapper::ProfileStepTrace(static_cast<uint64_t>(step_id_), model_id_, kEndTag, stream));
   }
   if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {
     MsprofEvent model_execute_info{};
     GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportEvent(
-        static_cast<uint64_t>(model_id_), index_id_, gert::GeProfInfoType::kModelExecute, model_execute_info));
+        static_cast<uint64_t>(model_id_), step_id_, gert::GeProfInfoType::kModelExecute, model_execute_info));
     GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportGraphIdMap(
         model_execute_info.timeStamp, model_execute_info.threadId, {graph_id_, model_id_}, true));
   }
-  ++index_id_;
+  ++step_id_;
   return ge::SUCCESS;
 }
 }  // namespace ge

@@ -168,7 +168,7 @@ rtError_t ExecuteCommand(const ProfCommandHandleType type,
   command.cmd_type = it->second;
   command.cmd_params = prof_params;
   command.cache_flag = prof_command_handle.cacheFlag;
-  
+
   if (type != ProfCommandHandleType::kProfCommandHandleFinalize) {
     command.module_index = prof_command_handle.profSwitch;
   }
@@ -259,12 +259,12 @@ rtError_t HandleCtrlSetStepInfo(const ProfStepInfoCmd_t &prof_set_stepinfo) {
   }
 
   auto &prof_mgr = ge::ProfilingManager::Instance();
-  const uint64_t index_id = prof_set_stepinfo.index_id;
+  const uint64_t step_id = prof_set_stepinfo.index_id;
   const uint16_t tag_id = prof_set_stepinfo.tag_id;
-  GELOGI("[Cann Profiling] set step info, index id is %lu, tag id is %u", index_id, static_cast<uint32_t>(tag_id));
-  prof_mgr.SetStepInfoIndex(static_cast<int64_t>(index_id));
+  GELOGI("[Cann Profiling] set step info, step id is %lu, tag id is %u", step_id, static_cast<uint32_t>(tag_id));
+  prof_mgr.SetStepInfoIndex(static_cast<int64_t>(step_id));
   const Status ret =
-      gert::GlobalProfilingWrapper::ProfileStepTrace(index_id, ge::kInvalidModelId, tag_id, prof_set_stepinfo.stream);
+      gert::GlobalProfilingWrapper::ProfileStepTrace(step_id, ge::kInvalidModelId, tag_id, prof_set_stepinfo.stream);
   return ret == SUCCESS ? RT_ERROR_NONE : RT_ERROR;
 }
 } // namespace

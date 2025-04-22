@@ -547,7 +547,7 @@ ge::Status GlobalProfilingWrapper::ReportGraphIdMap(const uint64_t prof_time, co
   return ge::SUCCESS;
 }
 
-ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t index_id, const uint32_t model_id,
+ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t step_id, const uint32_t model_id,
                                                     const uint16_t tag_id, const rtStream_t stream) {
   {
     const auto subscribe_graph_id = ge::ProfilingProperties::Instance().GetSubscribeGraphId();
@@ -559,10 +559,10 @@ ge::Status GlobalProfilingWrapper::ProfileStepTrace(const uint64_t index_id, con
       return ge::SUCCESS;
     }
   }
-  GELOGD("Profiling Step Info TraceTask execute async start, index_id = %lu, model_id = %u, tag_id = %u", index_id,
+  GELOGD("Profiling Step Info TraceTask execute async start, step_id = %lu, model_id = %u, tag_id = %u", step_id,
          model_id, static_cast<uint32_t>(tag_id));
   const auto begin_time = MsprofSysCycleTime();
-  const rtError_t rt_ret = rtProfilerTraceEx(index_id, static_cast<uint64_t>(model_id), tag_id, stream);
+  const rtError_t rt_ret = rtProfilerTraceEx(step_id, static_cast<uint64_t>(model_id), tag_id, stream);
   const auto end_time = MsprofSysCycleTime();
   if (rt_ret != RT_ERROR_NONE) {
     GELOGE(ge::RT_FAILED, "[Call][rtProfilerTraceEx]Failed, ret %d", rt_ret);
