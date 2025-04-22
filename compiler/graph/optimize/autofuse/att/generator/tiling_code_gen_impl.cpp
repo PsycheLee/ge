@@ -29,6 +29,7 @@
 
 namespace att {
 namespace {
+constexpr size_t kLogLength = 200;
 constexpr ge::char_t kLogLevelStr[] = "ASCEND_GLOBAL_LOG_LEVEL";
 constexpr ge::char_t kEventEnableStr[] = "ASCEND_GLOBAL_EVENT_ENABLE";
 constexpr ge::char_t kInlineStr[] = "inline ";
@@ -109,15 +110,24 @@ void GenLogDefine(ge::CodePrinter &print) {
   print.AddLine(event_log_define);
 }
 
+std::string GenParsePrint(const std::string &log_info,
+                          const int32_t log_level) {
+  std::string output;
+  std::string log_level_str = (log_level == DLOG_ERROR) ? "E" : "I";
+  for (size_t i = 0; i < log_info.size(); i += kLogLength) {
+    output += "    OP_LOG" + log_level_str + "(OP_NAME, \"" + log_info.substr(i, kLogLength) + "\");\n";
+  }
+  return output;
+}
+
 std::string GenConsExprPrint(const ArgsManager &args_manager,
                                 const std::string &group_prefix,
                                 const int32_t log_level) {
   std::string output;
-  std::string log_level_str = (log_level == DLOG_ERROR) ? "E" : "I";
+  std::string cur_log;
   for (const auto &pair : args_manager.GetTotalHardwareCons()) {
-    output += "    OP_LOG" + log_level_str + "(OP_NAME, \"[PROF]Set "
-          + BaseTypeUtils::DumpHardware(pair.first) + " for tiling case " + std::to_string(args_manager.GetTilingCaseId())
-          + " of " + group_prefix + " to " + Str(pair.second) + "\");\n";
+    cur_log = "[PROF]Set " + BaseTypeUtils::DumpHardware(pair.first) + " for tiling case " + std::to_string(args_manager.GetTilingCaseId()) + " of " + group_prefix + " to " + Str(pair.second);
+    output += GenParsePrint(cur_log, log_level);
   }
   return output;
 }
@@ -1203,6 +1213,21 @@ ge::Status TilingCodeGenImpl::GenToolFuncs() {
   tiling_func_.AddLine("{");
   tiling_func_.AddLine("    T value = static_cast<T>(static_cast<int64_t>(a));");
   tiling_func_.AddLine("    return (IsEqual(value, a)) ? value : (value + 1);");
+  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("template<typename T>");
+  tiling_func_.AddLine("inline T Floor(T a)");
+  tiling_func_.AddLine("{");
+  tiling_func_.AddLine("    return static_cast<T>(static_cast<int64_t>(a));");
+  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("template<typename T1, typename T2>");
+  tiling_func_.AddLine("inline auto Mod(T1 a, T2 b)->decltype(a % b)");
+  tiling_func_.AddLine("{");
+  tiling_func_.AddLine("    return a % b;");
+  tiling_func_.AddLine("}");
+  tiling_func_.AddLine("template<typename T1, typename T2>");
+  tiling_func_.AddLine("inline auto Mod(T1 a, T2 b)->typename std::enable_if<std::is_floating_point<T1>::value || std::is_floating_point<T2>::value, decltype(std::fmod(a, b))>::type");
+  tiling_func_.AddLine("{");
+  tiling_func_.AddLine("    return std::fmod(a, b);");
   tiling_func_.AddLine("}");
   tiling_func_.AddLine("");
   return ge::SUCCESS;

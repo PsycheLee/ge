@@ -202,45 +202,6 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
   }
 }
 
-bool GenTilingImplAutoFuse(const std::string &op_name, const std::vector<ge::AscGraph> &graphs,
-                           std::map<std::string, std::string> &options, std::string &tiling_func) {
-  try {
-    GELOGI("Gen tiling for total [%zu] graphs.", graphs.size());
-    if (graphs.empty()) {
-      return false;
-    }
-    for (const auto &graph : graphs) {
-      if (!graph.CheckValid()) {
-        return false;
-      }
-    }
-    const auto duration_level = GetDurationLevel(options);
-    DurationInitGuard duration_init_guard(duration_level);
-    if (options.find(kTilingDataTypeName) == options.end()) {
-      std::string graph_name = graphs[0].GetName();
-      options[kTilingDataTypeName] = graph_name + "TilingData";
-    }
-    std::vector<ModelInfo> model_info_list;
-    GE_ASSERT_SUCCESS(GenerateModelInfo(graphs, model_info_list, options), "Get model info failed.");
-    TilingCodeGenConfig generator_config;
-    generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
-    generator_config.scenario_type = TilingScenarioType::CANN_AUTOFUSED;
-    generator_config.tiling_data_type_name = options[kTilingDataTypeName];
-    generator_config.gen_tiling_data = false;
-    generator_config.gen_extra_infos = false;
-    InitializeConfigByEnvOrIni(generator_config);
-    std::map<std::string, std::string> tiling_res;
-    TilingCodeGenerator generator;
-    GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, model_info_list, generator_config, tiling_res), "Get tiling func failed.");
-    GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.end());
-    tiling_func = tiling_res[kTilingFuncIdentify];
-    return true;
-  } catch (const ge::AscIRException &e) {
-    GELOGE(ge::FAILED, "Gen tiling failed, exception:%d", static_cast<int32_t>(e.GetInfo().error_code));
-    return false;
-  }
-}
-
 bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir::ScheduleResult> &schedule_results,
                              std::map<std::string, std::string> &options, std::string &tiling_func) {
   GELOGI("Gen tiling for total [%zu] schedules for op [%s].", schedule_results.size(), op_name.c_str());

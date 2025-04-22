@@ -248,45 +248,6 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
   store->outputs[0].attr.buf.id = addBuf;
 }
 
-TEST_F(TestAutoFuse, case0)
-{
-  std::vector<ge::AscGraph> graphs;
-  std::vector<att::ModelInfo> model_info_list;
-
-  ge::AscGraph graph("graph");
-  AutoFuseBeforeAutoFuse(graph);
-  AutoFuseAfterScheduler(graph);
-  AutoFuseAfterQueBufAlloc(graph);
-
-  graphs.emplace_back(graph);
-  std::map<std::string, std::string> options;
-  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
-  options.emplace(kOutputFilePath, kDefaultFilePath);
-  options.emplace(kDurationLevelName, "1");
-  options.emplace(kGenConfigType, "HighPerf");
-  std::string tiling_func;
-  std::string op_name = "OpTest";
-  auto res = GenTilingImplAutoFuse(op_name, graphs, options, tiling_func);
-  std::ofstream oss;
-  oss.open("autofuse_tiling_func.cpp", std::ios::out);
-  oss << tiling_func;
-  oss.close();
-  EXPECT_EQ(res, true);
-  options.emplace(kGenTilingDataDef, "1");
-  res = GenTilingImpl(op_name, graphs, options);
-  EXPECT_EQ(res, true);
-  auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_main_auto_fuse.cpp ./ -f").c_str());
-  ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/tiling ./ -f").c_str());
-  ret = std::system(std::string("cp -r ").append(ST_DIR).append("/testcase/stub/register ./ -f").c_str());
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("g++ tiling_func_main_auto_fuse.cpp OpTest_tiling_func.cpp -I ./ -o tiling_func_main_autofuse -g");
-  EXPECT_EQ(ret, 0);
-
-  ret = std::system("./tiling_func_main_autofuse");
-}
-
 TEST_F(TestAutoFuse, casev2)
 {
   ascir::ScheduleGroup schedule_group;
