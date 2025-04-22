@@ -252,9 +252,14 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   auto input_size = extend_context->GetInputNum();
   auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);
   auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
-  auto aiv_num = ascendc_platform.GetCoreNumAiv();
-  uint64_t ub_size = (184 * 1024);
-  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  static bool not_init = true;
+  static uint32_t aiv_num = 0;
+  static uint64_t ub_size = (184 * 1024);
+  if (not_init) {
+    not_init = false;
+    aiv_num = ascendc_platform.GetCoreNumAiv();
+    ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
+  }
   auto s0 = [&]() -> int64_t {
     auto *tensor = context->GetGraphInputTensor(0);
     if (tensor == nullptr) {

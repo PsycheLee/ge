@@ -192,10 +192,14 @@ namespace gert {
   ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
   ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
   ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
-  ss << "  auto aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
-  ss << "  uint64_t ub_size = (184 * 1024);" << std::endl;
-  ss << "  ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
-
+  ss << "  static bool not_init = true;" << std::endl;
+  ss << "  static uint32_t aiv_num = 0;" << std::endl;
+  ss << "  static uint64_t ub_size = (184 * 1024);" << std::endl;
+  ss << "  if (not_init) {" << std::endl;
+  ss << "    not_init = false;" << std::endl;
+  ss << "    aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
+  ss << "    ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);" << std::endl;
+  ss << "  }" << std::endl;
   ss << shape_dim_def.str();
   ss << "  auto tiling_data =  context->GetTilingData<" << tiling << ">();" << std::endl;
   ss << "  uint32_t workspace_size;" << std::endl;
