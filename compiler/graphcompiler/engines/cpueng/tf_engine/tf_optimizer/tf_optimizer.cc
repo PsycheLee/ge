@@ -587,7 +587,7 @@ ge::Status TfOptimizer::CheckSubGraphSupportFuse(
   std::vector<ge::InDataAnchorPtr> in_data_anchors = sub_graph_info.in_data_anchors;
   std::vector<ge::OutDataAnchorPtr> out_data_anchors = sub_graph_info.out_data_anchors;
 
-  for (const auto input_anchor : in_data_anchors) {
+  for (const auto &input_anchor : in_data_anchors) {
     ge::NodePtr in_node;
     ge::OpDescPtr in_op_desc;
     uint32_t input_anchor_idx;
@@ -614,7 +614,7 @@ ge::Status TfOptimizer::CheckSubGraphSupportFuse(
     }
   }
 
-  for (const auto output_anchor : out_data_anchors) {
+  for (const auto &output_anchor : out_data_anchors) {
     ge::NodePtr out_node;
     ge::OpDescPtr out_op_desc;
     uint32_t output_anchor_idx;

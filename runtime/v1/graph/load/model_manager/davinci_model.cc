@@ -80,11 +80,13 @@ const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
+constexpr const char_t *kHostInputIndexes = "ge.exec.hostInputIndexes";
+
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
 constexpr int64_t kOverflowUserSize = INT64_MAX - kDataMemAlignSizeCompare;
 constexpr uint32_t kTilingSinkBlockDim = 0xFFFFFFFF;
-constexpr uint32_t kUpdatePolicyAllOneTime = 3U;
+constexpr uint32_t kUpdatePolicyAllOneTime = 4U;
 constexpr uint32_t kModelLoadStage = 0;
 const std::set<std::string> kIoNodeTypes { QUEUE_DATA, NETOUTPUT };
 
@@ -656,6 +658,8 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     GELOGI("Update cpu model args, model_id:%u", model_id_);
     args_manager_.InitDfxStage1Begin();
     ConstructActiveMemBaseAddrs();
+    // 此时已经确定了执行时是否走算子化刷新，使用正确的device地址来 更新对应io的device地址
+    GE_ASSERT_SUCCESS(InitCopyHostInputInfos());
     rtStream_t stream = nullptr;
     GE_CHK_RT_RET(rtStreamCreate(&stream, 0));
     GE_MAKE_GUARD_RTSTREAM(stream);
@@ -669,6 +673,8 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
     GELOGI("Update static model args, model_id: %u", model_id_);
     args_manager_.InitDfxStage1Begin();
     ConstructActiveMemBaseAddrs();
+    // 此时已经确定了执行时是否走算子化刷新，使用正确的device地址来 更新对应io的device地址
+    GE_ASSERT_SUCCESS(InitCopyHostInputInfos());
     // 加载阶段同老流程走全量model args h2d拷贝
     GE_ASSERT_SUCCESS(args_manager_.UpdateForExecute(ret_up, rt_model_stream_, kModelLoadStage));
     args_manager_.InitDfxStatsticsEnd();
@@ -701,7 +707,39 @@ Status DavinciModel::CreateHcclGroupOrderedEvent() {
     GELOGI("hccl group ordered stream:%d, ordered event:%u", stream_id, event_id);
     ++i;
   }
+  return SUCCESS;
+}
 
+Status DavinciModel::InitCopyHostInputInfos() {
+  if (host_input_size_ == 0U) {
+    return SUCCESS;
+  }
+
+  uint64_t host_addr = 0U;
+  uint64_t device_addr = 0U;
+  uint64_t len = 0U;
+  GE_ASSERT_SUCCESS(args_manager_.GetHostInputMem(host_addr, device_addr, len));
+  std::vector<uint32_t> copy_host_input_indexes_vec(copy_host_input_indexes_.begin(), copy_host_input_indexes_.end());
+  std::sort(copy_host_input_indexes_vec.begin(), copy_host_input_indexes_vec.end());
+  for (const auto &index : copy_host_input_indexes_vec) {
+    auto &copy_info = copy_host_input_infos_.at(index);
+    GE_ASSERT(len >= copy_info.tensor_size,
+      "host input index:%u, tensro size:%lu, len:%lu", index, copy_info.tensor_size, len);
+    copy_info.host_addr = ValueToPtr(host_addr);
+    copy_info.device_addr = device_addr;
+    // 更新io 段的基地址
+    GE_ASSERT(index < input_index_to_allocation_ids_.size());
+    uint32_t allcation_id = input_index_to_allocation_ids_[index];
+    allocation_ids_to_active_base_addr_[allcation_id] = copy_info.device_addr;
+    GELOGI(
+      "[ActiveMemBase], host input index:%u, model_id:%u, id:%zu, active mem base:0x%lx, host mem base:0x%lx, len:%lu",
+      index, model_id_, allcation_id, allocation_ids_to_active_base_addr_[allcation_id], host_addr,
+      copy_info.tensor_size);
+
+    host_addr += copy_info.tensor_size;
+    device_addr += copy_info.tensor_size;
+    len -= copy_info.tensor_size;
+  }
   return SUCCESS;
 }
 
@@ -1035,7 +1073,7 @@ void DavinciModel::InitModelExecuteProf() {
   if (!mdl_prof_.enable_flag) {
     return;
   }
-  
+
   mdl_prof_.stage_to_timestamp.clear();
   mdl_prof_.execute_begin = ge::GetCurrentTimestamp();
 }
@@ -1105,18 +1143,18 @@ void DavinciModel::PrintfModelProfOfModelExecute() {
   mdl_prof_.execute_end = ge::GetCurrentTimestamp();
 
   uint64_t nnexecute_t = mdl_prof_.execute_end - mdl_prof_.execute_begin;
-  
+
   std::stringstream ss;
   for (auto &it : mdl_prof_.stage_to_timestamp) {
     ss << GetModelProfStageStr(it.first) << "_time[" << it.second << "]us,";
   }
-  
+
   std::stringstream ss_args_update;
   args_manager_.CalculateDfxTime(ss_args_update);
   GEEVENT("[GEPERFTRACE] graph_name:%s, graph_id:%u, model_id:%u, nnexecute_time[%lu]us, %s %s",
     name_.c_str(), runtime_param_.graph_id, model_id_, nnexecute_t,
     ss.str().c_str(), ss_args_update.str().c_str());
-  
+
   // args manager 单独打印
   args_manager_.PrintDfxStatistics();
 }
@@ -1800,8 +1838,11 @@ void DavinciModel::ConstructFixedFmActiveMemBase() {
 }
 
 Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> &index_to_data) {
-  uint32_t input_index = 0U;
+  ParseHostInputIndexOption(index_to_data.size());
+  copy_host_input_infos_.clear();
+  copy_host_input_infos_.resize(index_to_data.size());
 
+  uint32_t input_index = 0U;
   input_index_to_allocation_ids_.resize(index_to_data.size(), UINT32_MAX);
   for (const auto &item : index_to_data) {
     std::vector<uint64_t> mem_types;
@@ -1832,6 +1873,12 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
       GE_ASSERT_TRUE((item.second->GetType() != REFDATA),
           "model_id %u, input_index %u, op_name %s op_type %s not support zero copy",
           model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
+
+      // host input index随路拷贝只支持零拷贝场景
+      GE_ASSERT_TRUE((copy_host_input_indexes_.count(input_index) == 0U),
+          "model_id %u, host input_index %u, op_name %s op_type %s not support zero copy",
+          model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
+
       input_index++;
       continue;
     }
@@ -1856,7 +1903,20 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
     logical_mem_allocations_.emplace_back(mem_allocation);
     input_index_to_allocation_ids_[input_index] = mem_allocation.id;
     zero_copy_input_indexes_.push_back(input_index);
+    // 保存随路拷贝的io的索引以及长度，预留保存device地址的成员，只有支持零拷贝的走该流程
+    if (copy_host_input_indexes_.count(input_index) > 0U) {
+      CopyHostInputInfo copy_host_input = {};
+      copy_host_input.input_index = input_index;
+      copy_host_input.tensor_size = tensor_size;
+      copy_host_input_infos_[input_index] = std::move(copy_host_input);
+      host_input_size_ += tensor_size;
+    }
+
     input_index++;
+  }
+
+  if (host_input_size_ > 0U) {
+    host_input_size_ = ge::MemSizeAlign(host_input_size_, kAlign32B); // 后续可能会通过算子计算方式刷新，此处先做32字节对齐
   }
 
   InitModelInputsMergeCopyHostMem();
@@ -2018,7 +2078,10 @@ Status DavinciModel::GenMemAllocations(const std::map<uint32_t, OpDescPtr> &inde
   logical_mem_allocations_.emplace_back(not_change_mem_item);
   input_index_to_active_mem_base_addrs_.resize(input_index_to_allocation_ids_.size(), 0UL);
   output_index_to_active_mem_base_addrs_.resize(output_index_to_allocation_ids_.size(), 0UL);
-  GE_ASSERT_SUCCESS(args_manager_.AllocKernelLaunchArgsHostMem(logical_mem_allocations_.size()));
+
+  // active mem base的内存归一到args里
+  GE_ASSERT_SUCCESS(args_manager_.AllocKernelLaunchArgsHostMem(
+    logical_mem_allocations_.size(), host_input_size_));
   allocation_ids_to_active_base_addr_ = args_manager_.GetActivateMemBaseAddrs();
   GE_CHECK_NOTNULL(allocation_ids_to_active_base_addr_);
   ConstructFixedFmActiveMemBase();
@@ -5898,8 +5961,11 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
 
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(static_cast<size_t>(io_idx)).length :
         tensors.at(io_idx).GetData().size();
+
     uint32_t pls = !isBlobsEmpty ? blobs[io_idx].placement :
-        static_cast<uint32_t>(Placement::kPlacementDevice);
+        (host_input_size_ > 0U ? static_cast<uint32_t>(tensors[io_idx].GetTensorDesc().GetPlacement()):
+        static_cast<uint32_t>(Placement::kPlacementDevice));
+
     void *data = !isBlobsEmpty ? ValueToPtr(PtrToValue(blobs.at(static_cast<size_t>(io_idx)).data)) :
         ValueToPtr(PtrToValue(tensors[io_idx].GetData().data()));
 
@@ -5910,18 +5976,28 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
                    "Check %s size failed, index %u, user size %llu, op size %llu.", (is_input ? "input" : "output"),
                    io_idx, buffer_length, logical_mem_allocations_[id].data_size);
     if (pls == kPlaceHostData) {
-      // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
-      GE_ASSERT_TRUE((mem_base_size_ >= TotalMemSize()), "[Check][Memory] No enough memory for zero copy, mem_size:%u"
-                     " while required total_size:%u", mem_base_size_, TotalMemSize());
-      if (is_input) {
-        host_pls_input_indexes_to_copy_info_[io_idx] = {id, 0U, logical_mem_allocations_[id].data_size};
+      // 如果是随路拷贝的内存，做h2h的拷贝, 并设置更新策略
+      // 随路拷贝不会更新args table表中input地址，不会触发io段的更新
+      if (copy_host_input_indexes_.count(io_idx) > 0) {
+        GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
+        GE_ASSERT_EOK(
+          memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
+            data, buffer_length));
+        ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
       } else {
-        host_pls_output_indexes_to_copy_info_[io_idx] = {id, 0U, output_indexes_to_tensor_size_[io_idx]};
-      }
+        // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
+        GE_ASSERT_TRUE((mem_base_size_ >= TotalMemSize()), "[Check][Memory] No enough memory for zero copy, mem_size:%u"
+                      " while required total_size:%u", mem_base_size_, TotalMemSize());
+        if (is_input) {
+          host_pls_input_indexes_to_copy_info_[io_idx] = {id, 0U, logical_mem_allocations_[id].data_size};
+        } else {
+          host_pls_output_indexes_to_copy_info_[io_idx] = {id, 0U, output_indexes_to_tensor_size_[io_idx]};
+        }
 
-      if (allocation_ids_to_active_base_addr_[id] != logical_mem_allocations_[id].logical_addr) {
-        allocation_ids_to_active_base_addr_[id] = logical_mem_allocations_[id].logical_addr;
-        ret_up = std::max(ret_up, id_to_plicy[id]);
+        if (allocation_ids_to_active_base_addr_[id] != logical_mem_allocations_[id].logical_addr) {
+          allocation_ids_to_active_base_addr_[id] = logical_mem_allocations_[id].logical_addr;
+          ret_up = std::max(ret_up, id_to_plicy[id]);
+        }
       }
     } else {
       if (allocation_ids_to_active_base_addr_[id] != ge::PtrToValue(data)) {
@@ -5969,17 +6045,27 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
                    io_idx, buffer_length, logical_mem_allocations_[id].data_size);
 
     if (pls == kPlaceHostData) {
-      // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
-      GE_ASSERT_TRUE((mem_base_size_ >= TotalMemSize()), "[Check][Memory] No enough memory for zero copy, mem_size:%u"
-                     " while required total_size:%u", mem_base_size_, TotalMemSize());
-      if (is_input) {
-        host_pls_input_indexes_to_copy_info_[io_idx] = {id, 0U, logical_mem_allocations_[id].data_size};
+      // 如果时随路拷贝的内存，做h2h的拷贝, 并设置更新策略
+      // 随路拷贝不会更新args table表中input地址，不会触发io段的更新
+      if (copy_host_input_indexes_.count(io_idx) > 0) {
+        GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
+        GE_ASSERT_EOK(
+          memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
+            data, buffer_length));
+        ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
       } else {
-        host_pls_output_indexes_to_copy_info_[io_idx] = {id, 0U, output_indexes_to_tensor_size_[io_idx]};
-      }
-      if (allocation_ids_to_active_base_addr_[id] != logical_mem_allocations_[id].logical_addr) {
-        allocation_ids_to_active_base_addr_[id] = logical_mem_allocations_[id].logical_addr;
-        ret_up = std::max(ret_up, id_to_plicy[id]);
+        // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
+        GE_ASSERT_TRUE((mem_base_size_ >= TotalMemSize()), "[Check][Memory] No enough memory for zero copy, mem_size:%u"
+                      " while required total_size:%u", mem_base_size_, TotalMemSize());
+        if (is_input) {
+          host_pls_input_indexes_to_copy_info_[io_idx] = {id, 0U, logical_mem_allocations_[id].data_size};
+        } else {
+          host_pls_output_indexes_to_copy_info_[io_idx] = {id, 0U, output_indexes_to_tensor_size_[io_idx]};
+        }
+        if (allocation_ids_to_active_base_addr_[id] != logical_mem_allocations_[id].logical_addr) {
+          allocation_ids_to_active_base_addr_[id] = logical_mem_allocations_[id].logical_addr;
+          ret_up = std::max(ret_up, id_to_plicy[id]);
+        }
       }
     } else {
       if (allocation_ids_to_active_base_addr_[id] != ge::PtrToValue(data)) {
@@ -6636,7 +6722,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
   GE_IF_BOOL_EXEC(is_prof_enabled, SetProfileTime(ModelProcStage::MODEL_PRE_PROC_START));
   GE_IF_BOOL_EXEC(is_dump_to_std_enable_, davinci_model_stage_time_[kStageBeforeH2D] = std::chrono::system_clock::now());
-  
+
   GetStageTimestampStart(kCopyMdlData);
   Status ret = CopyModelData(input_tensor, output_tensor);
   GetStageTimestampEnd(kCopyMdlData);
@@ -6710,6 +6796,8 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
          model_id_, input_data.index, static_cast<int32_t>(is_async_mode_));
   }
   GE_CHK_STATUS_RET(InitModelStream(stream), "[Init][ModelStream] failed, model_id:%u.", model_id_);
+  GE_ASSERT_TRUE(!(is_forbidden_stream_ && host_input_size_ != 0U),
+    "forbidden stream no support host input tensor option");
   is_dynamic_ = ((input_data.is_dynamic_batch) || (is_online_infer_dynamic_));
 
   const bool is_prof_enabled = gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime);
@@ -8039,4 +8127,26 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
   return SUCCESS;
 }
 
+Status DavinciModel::ParseHostInputIndexOption(const size_t input_num) {
+  copy_host_input_indexes_.clear();
+  string copy_host_inputs;
+  (void)ge::GetContext().GetOption(kHostInputIndexes, copy_host_inputs);
+  if (copy_host_inputs.empty()) {
+    GELOGI("host input indexes is empty.");
+    return SUCCESS;
+  }
+
+  // copy host input indexes: ids(1;2;4;5)
+  std::vector<std::string> copy_host_input_vec = StringUtils::Split(copy_host_inputs, ';');
+  for (auto &input : copy_host_input_vec) {
+    int32_t input_index;
+    GE_ASSERT_SUCCESS(ConvertToInt32(input, input_index));
+    GE_ASSERT_TRUE((input_index >= 0) && static_cast<uint32_t>(input_index) < input_num,
+      "host input index:%d no less than input num:%uz", input_index, input_num);
+    GELOGI("model:%u, host input index:%d", model_id_, input_index);
+    (void)copy_host_input_indexes_.insert(input_index);
+  }
+
+  return SUCCESS;
+}
 }  // namespace ge

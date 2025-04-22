@@ -3,9 +3,9 @@
 #ifndef ASCIR_OPS_ASCIR_OPS_H_
 #define ASCIR_OPS_ASCIR_OPS_H_
 
-#include "ascend_ir/ascend_ir_core/ascend_ir.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
-#include "ascend_ir/ascend_reg_ops.h"
+#include "ascendc_ir/ascend_reg_ops.h"
 
 #include "utils/cg_utils.h"
 

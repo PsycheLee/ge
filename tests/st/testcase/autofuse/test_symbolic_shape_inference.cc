@@ -2995,4 +2995,103 @@ TEST_F(SymbolicShapeInferenceST, test_select_host_compute) {
   EXPECT_EQ(symbolic_tensor.GetOriginSymbolShape().GetDims(), expect_shape);
   EXPECT_EQ(*(symbolic_tensor.GetSymbolicValue()), expect_values);
 }
+/**
+ *      Data0     Data1
+ *         \     /
+ *       BitwiseAnd
+ *            |
+ *            |
+ *       NetOutput
+ */
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForBroadCastGraphWithGuard) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+
+  auto add = EsBitwiseAnd(data0, data1);
+  ASSERT_EQ(EsSetGraphOutput(add, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, 3, 1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, 3, 1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, 3, 1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, 3, 1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({-1, 1, -1, -1}));
+  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({-1, 1, -1, -1}));
+  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({-1, 1, -1, -1}));
+  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, 1, -1, -1}));
+  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {3, 2, 3, 1};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {3, 1, 3, 4};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+
+  auto data_symbol_attr0 = data_op_desc0->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 4);
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(0).Serialize().get()), "s0");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(1).Serialize().get()), "s1");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(2).Serialize().get()), "3");
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(3).Serialize().get()), "1");
+
+  auto data_symbol_attr1 = data_op_desc1->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr1, nullptr);
+  auto symbol_shape1 = data_symbol_attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape1.GetDimNum(), 4);
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(0).Serialize().get()), "s2");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(1).Serialize().get()), "1");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(2).Serialize().get()), "s3");
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(3).Serialize().get()), "s4");
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto add_node = cg->FindFirstNodeMatchType("BitwiseAnd");
+  ASSERT_NE(add_node, nullptr);
+  auto add_op_desc = add_node->GetOpDesc();
+  ASSERT_NE(add_op_desc, nullptr);
+  auto add_attr = add_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(add_attr, nullptr);
+  auto add_symbol_shape = add_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(add_symbol_shape.GetDimNum(), 4);
+  EXPECT_EQ(std::string(add_symbol_shape.GetDim(0).Serialize().get()), "s2");
+  EXPECT_EQ(std::string(add_symbol_shape.GetDim(1).Serialize().get()), "s1");
+  EXPECT_EQ(std::string(add_symbol_shape.GetDim(2).Serialize().get()), "3");
+  EXPECT_EQ(std::string(add_symbol_shape.GetDim(3).Serialize().get()), "s4");
+  const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
+  const std::set<std::string> expect_guard = {"(1 != s4)", "(3 == s3)", "(s0 == s2)", "(1 != s1)"};
+  ASSERT_EQ(guard_infos.size(), 4);
+  for (auto &iter : guard_infos) {
+    EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+  }
+}
 }  // namespace ge
