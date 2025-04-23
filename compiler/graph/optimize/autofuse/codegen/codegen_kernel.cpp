@@ -1435,6 +1435,23 @@ ApiCall::ApiCall(const ascir::NodeView& node) : unit(node->attr.api.unit), type(
   }
 }
 
+Status ApiCall::Init(const ascir::NodeView& node) {
+  GE_CHK_STATUS_RET(ParseAttr(node));
+  return ge::SUCCESS;
+}
+
+Status ApiCall::ParseAttr(const ascir::NodeView& node) {
+  if (IsOps<LeakyRelu>(node)) {
+    // 解析 negative_slope属性
+    GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("negative_slope", api_attr.negative_slope),
+        "Failed to get LeakyRelu negative_slope attr, node = %s", node->GetNamePtr());
+    // 打印解析的属性内容
+    GELOGI("name:%s, negative_slope:%f", node->GetNamePtr(), api_attr.negative_slope);
+  }
+
+  return ge::SUCCESS;
+}
+
 Status NopApicall(std::string func, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -2950,6 +2967,26 @@ Status ApiCall::PostProcess(const TPipe &tpipe,
   result = ss.str();
   return ge::SUCCESS;
 }
+Status LeakyReluApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
+    auto x = inputs[0].get();
+    auto y = outputs[0].get();
+
+    std::string x_dtype;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
+
+    stringstream ss;
+    ss << binaryname << "(" 
+    << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " 
+    << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " 
+    << "(" << x_dtype << ")" << std::to_string(api_attr.negative_slope) << ", "
+    << x.actual_size << ");" << std::endl;
+    result = ss.str();
+
+    return ge::SUCCESS;
+}
+
 
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
   using Funcptr = std::function<int32_t(std::string, const TPipe&, const std::vector<ascir::AxisId>&,
@@ -3007,6 +3044,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
+      {LeakyRelu::Type, {"LeakyRelu", LeakyReluApiCall}},
       {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}},
       {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}}
   };
@@ -3468,6 +3506,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
 
     // Add call
     auto call = new ApiCall(node);
+    GE_CHK_STATUS_RET(call->Init(node));
     current_loop->AddCall(call);
     call->api_attr.offset = Zero;
     call->enable_cache = (IsNodeSplitB(node, tiler) && (!IsReduceOpInGraph(nodes)));

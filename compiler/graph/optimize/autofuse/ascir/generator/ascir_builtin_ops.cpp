@@ -180,6 +180,10 @@ REG_ASC_IR(Where).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output("
 REG_ASC_IR(Ub2ub).Input("x", "T").Output("y", "T")
 .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
+REG_ASC_IR(LeakyRelu).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT})
+    .Attr<float>("negative_slope");
+
 REG_ASC_IR(BitwiseAnd).Input("x1", "T").Input("x2", "T").Output("y", "T").CalcTmpBufSize("CalcDefaultTmpSize")
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_INT64, DT_UINT8});
 

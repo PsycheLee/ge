@@ -308,6 +308,7 @@ struct ApiAttr {
   ge::Expression offset;
   bool isNumericReduce = false;
   bool isTailBlock = false;
+  float negative_slope = 0.0;
 };
 
 struct ApiCall {
@@ -321,6 +322,7 @@ struct ApiCall {
   bool enable_cache { false };
 
   explicit ApiCall(const ascir::NodeView &node);
+  Status Init(const ascir::NodeView &node);
   Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
   Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -328,6 +330,7 @@ struct ApiCall {
 
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
+  Status ParseAttr(const ascir::NodeView &node);
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
   bool WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
   bool AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;
