@@ -354,4 +354,36 @@ bool PassUtils::IsOptimizationDisabled(const std::set<std::string> &disabled_opt
   (void)PassOptionUtils::CheckIsPassEnabled(raw_name, is_enabled);
   return !is_enabled;
 }
+
+bool PassUtils::GetPerm(const NodePtr &node, const uint32_t kTransposeInputPerm, std::vector<int64_t> &perm) {
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+
+  // Type TransposeD
+  if (node->GetType() == TRANSPOSED) {
+    return AttrUtils::GetListInt(op_desc, PERMUTE_ATTR_PERM, perm);
+  }
+  // Type Transpose
+  const GeTensor *perm_tensor =
+      OpDescUtils::GetInputConstData(OpDescUtils::CreateOperatorFromNode(node), kTransposeInputPerm);
+  GE_ASSERT_NOTNULL(perm_tensor);
+  const auto &tensor_desc = perm_tensor->GetTensorDesc();
+  const auto shape_size = tensor_desc.GetShape().GetShapeSize();
+  if (tensor_desc.GetDataType() == DT_INT32) {
+    const auto *perm_data = reinterpret_cast<const int32_t *>(perm_tensor->GetData().data());
+    for (int64_t i = 0L; i < shape_size; ++i) {
+      perm.emplace_back(static_cast<int64_t>(perm_data[i]));
+    }
+    return true;
+  }
+  if (tensor_desc.GetDataType() == DT_INT64) {
+    const auto *perm_data = reinterpret_cast<const int64_t *>(perm_tensor->GetData().data());
+    for (int64_t i = 0L; i < shape_size; ++i) {
+      perm.emplace_back(perm_data[i]);
+    }
+    return true;
+  }
+  GELOGW("The data type of perm should be DT_INT32 or DT_INT64");
+  return false;
+}
 }  // namespace ge

@@ -49,27 +49,8 @@ Status UnchangedTransposeRemovePass::Run(NodePtr &node) {
 }
 
 bool UnchangedTransposeRemovePass::IsUnchangedTranspose(const NodePtr &node, const OpDescPtr &op_desc) {
-  const GeTensor *perm_tensor = OpDescUtils::GetInputConstData(OpDescUtils::CreateOperatorFromNode(node),
-                                                               kTransposeInputPerm);
-  if (perm_tensor == nullptr) {
-    GELOGW("Node:%s has no const perm input, no need to remove", node->GetName().c_str());
-    return false;
-  }
-  const auto &tensor_desc = perm_tensor->GetTensorDesc();
-  const auto shape_size = tensor_desc.GetShape().GetShapeSize();
   std::vector<int64_t> perm;
-  if (tensor_desc.GetDataType() == DT_INT32) {
-    const auto *perm_data = reinterpret_cast<const int32_t *>(perm_tensor->GetData().data());
-    for (int64_t i = 0L; i < shape_size; ++i) {
-      perm.emplace_back(static_cast<int64_t>(perm_data[i]));
-    }
-  } else if (tensor_desc.GetDataType() == DT_INT64) {
-    const auto *perm_data = reinterpret_cast<const int64_t *>(perm_tensor->GetData().data());
-    for (int64_t i = 0L; i < shape_size; ++i) {
-      perm.emplace_back(perm_data[i]);
-    }
-  } else {
-    GELOGW("The data type of perm should be DT_INT32 or DT_INT64");
+  if (!PassUtils::GetPerm(node, kTransposeInputPerm, perm)) {
     return false;
   }
 

@@ -872,6 +872,31 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     model.Assign(ge_model);
     model.SetAiCpuCustFlag(true);
     EXPECT_EQ(model.Init(), SUCCESS);
+    const auto model_bind_streams = RuntimeStub::GetInstance()->model_bind_streams_;
+    EXPECT_EQ(model_bind_streams.size(), model.stream_to_first_task_id_.size());
+    ASSERT_TRUE(model_bind_streams.size() > 0U);
+    auto pre_stream = model_bind_streams[0];
+    int32_t pre_stream_id = -1;
+    for (size_t i = 0U; i < model.stream_list_.size(); i++) {
+      if (model.stream_list_[i] == pre_stream) {
+        pre_stream_id = static_cast<int32_t>(i);
+      }
+    }
+    ASSERT_TRUE(model.stream_to_first_task_id_.find(pre_stream_id) != model.stream_to_first_task_id_.end());
+    auto pre_stream_first_task_id = model.stream_to_first_task_id_[pre_stream_id];
+    for (size_t i = 1U; i < model_bind_streams.size(); i++) {
+      auto cur_stream = model_bind_streams[i];
+      int32_t cur_stream_id = -1;
+      for (size_t j = 0U; j < model.stream_list_.size(); j++) {
+        if (model.stream_list_[j] == cur_stream) {
+          cur_stream_id = static_cast<int32_t>(j);
+        }
+      }
+      ASSERT_TRUE(model.stream_to_first_task_id_.find(cur_stream_id) != model.stream_to_first_task_id_.end());
+      auto cur_stream_first_task_id = model.stream_to_first_task_id_[cur_stream_id];
+      ASSERT_TRUE(pre_stream_first_task_id < cur_stream_first_task_id);
+      pre_stream_first_task_id = cur_stream_first_task_id;
+    }
     EXPECT_EQ(model.GetAiCpuCustFlag(), true);
     model.SetAiCpuCustFlag(false);
 

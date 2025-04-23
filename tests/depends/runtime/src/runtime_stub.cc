@@ -395,6 +395,12 @@ rtError_t RuntimeStub::rtModelCreate(rtModel_t *model, uint32_t flag) {
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStub::rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag) {
+  const std::lock_guard<std::mutex> lock(mtx_);
+  model_bind_streams_.emplace_back(stream);
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStub::rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id) {
   return RT_ERROR_NONE;
 }
@@ -1069,7 +1075,7 @@ rtError_t rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag) {
     return -1;
   }
 
-  return RT_ERROR_NONE;
+  return ge::RuntimeStub::GetInstance()->rtModelBindStream(model, stream, flag);
 }
 
 rtError_t rtModelUnbindStream(rtModel_t model, rtStream_t stream) { return RT_ERROR_NONE; }
