@@ -19,6 +19,7 @@
 namespace ge {
 const Expression kSymbolZero{Symbol(0)};
 const Expression kSymbolOne{Symbol(1)};
+const Expression kSymbolTwo{Symbol(2)};
 class SymbolicInfoUtils {
  public:
   static std::string VectorExpressionToStr(const std::vector<ge::Expression> &vec) {
