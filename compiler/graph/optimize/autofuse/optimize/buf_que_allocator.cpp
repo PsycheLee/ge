@@ -57,9 +57,10 @@ int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) 
   return reuse_id;
 }
 
-int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, int64_t &cur_id) {
+int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, int64_t &cur_id, const bool reusable) {
   int64_t reuse_id;
-  if (free_budget.size() >= kVecOutReuseThreshold || (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold)) {
+  if (reusable && (free_budget.size() >= kVecOutReuseThreshold || 
+     (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold))) {
     reuse_id = free_budget.front();
     free_budget.pop();
     return reuse_id;
@@ -390,9 +391,10 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
         vecin_total.emplace(used_que_id);
       } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
         // vecout复用vecout
-        const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id);
+        int64_t buf_num = (ScheduleUtils::IsBroadcast(node) && !sch_attr.reusable) ? 1 : 2; 
+        const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id, sch_attr.reusable);
         vecout_occupied.emplace(used_que_id);
-        output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = 2};
+        output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = buf_num};
       } else {
         // vec复用vec
         output->attr.buf.id = sch_attr.reusable ? SetReuseIdByPriority(vec_free[group], cur_buf_id) : cur_buf_id++;
