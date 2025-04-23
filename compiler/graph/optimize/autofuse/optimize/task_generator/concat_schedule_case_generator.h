@@ -47,7 +47,7 @@ class ConcatFusionCaseGenerator : public FusionCaseGenerator {
                                              size_t concat_dim,
                                              std::string &score_func);
 
-  std::vector<std::string> offsets_;
+  std::vector<ge::Expression> offsets_;
   std::vector<ge::AscNodePtr> new_store_nodes_;
   ge::AscNodePtr ori_store_node_;
   ge::AscNodePtr ori_output_node_;

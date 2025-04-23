@@ -2504,9 +2504,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringStaticSuccess) {
   ASSERT_NE(attr, nullptr);
   auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
   ASSERT_NE(load_attr, nullptr);
-  string load_offset;
+  Expression load_offset;
   ASSERT_EQ(load_attr->GetOffset(load_offset), 0);
-  EXPECT_EQ(load_offset, "1");
+  EXPECT_EQ(load_offset, Symbol(1));
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:9])
 tmp0 = ascir.Data(Data_0, [])

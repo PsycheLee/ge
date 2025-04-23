@@ -54,6 +54,20 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
   return SUCCESS;
 }
 
+inline Status CalculateStrides(AscTensorAttr *tensor_attr, const std::vector<size_t>& axis_idx_to_complete) {
+  const auto axis_size = tensor_attr->strides.size();
+  GE_ASSERT_TRUE(axis_size > 0);
+  tensor_attr->strides[axis_size - 1] =
+      tensor_attr->strides[axis_size - 1] == kSymbolZero ? kSymbolOne : tensor_attr->strides[axis_size - 1];
+  for (size_t i = axis_size - 1; i > 0; i--) {
+    tensor_attr->strides[i - 1] = tensor_attr->strides[i] * tensor_attr->repeats[i];
+  }
+  for (const auto i : axis_idx_to_complete) {
+    tensor_attr->strides[i] = kSymbolZero;
+  }
+  return SUCCESS;
+}
+
 inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> &axis,
                                 const std::vector<Expression> &repeats) {
   // 获取node属性
@@ -100,17 +114,10 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
         axis_idx_to_complete.push_back(i);
       }
     }
-
-    const auto axis_size = tensor_attr->strides.size();
-    GE_ASSERT_TRUE(axis_size > 0);
-    tensor_attr->strides[axis_size - 1] =
-        tensor_attr->strides[axis_size - 1] == kSymbolZero ? kSymbolOne : tensor_attr->strides[axis_size - 1];
-    for (size_t i = axis_size - 1; i > 0; i--) {
-      tensor_attr->strides[i - 1] = tensor_attr->strides[i] * tensor_attr->repeats[i];
+    if (node->GetType() == kLoadType) {
+      continue;
     }
-    for (const auto i : axis_idx_to_complete) {
-      tensor_attr->strides[i] = kSymbolZero;
-    }
+    GE_ASSERT_SUCCESS(CalculateStrides(tensor_attr, axis_idx_to_complete));
     GELOGD("after complete attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
            AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),

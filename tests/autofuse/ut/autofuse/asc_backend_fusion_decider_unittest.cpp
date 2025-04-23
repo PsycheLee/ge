@@ -1221,7 +1221,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge2_Ok)
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
@@ -1231,7 +1231,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge2_Ok)
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   AscBackendPostProcessor post_processor;
@@ -1305,7 +1305,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
@@ -1315,7 +1315,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_Ok) {
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   AscBackendPostProcessor post_processor;
@@ -1407,7 +1407,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_Ok) {
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
@@ -1417,7 +1417,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_Ok) {
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   AscBackendPostProcessor post_processor;
@@ -1514,7 +1514,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_Ok) {
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
@@ -1524,7 +1524,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_Ok) {
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   AscBackendPostProcessor post_processor;
@@ -1620,7 +1620,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_2_Ok)
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
@@ -1630,7 +1630,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_2_Ok)
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   AscBackendPostProcessor post_processor;
@@ -1832,7 +1832,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
@@ -1842,7 +1842,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
       ASSERT_NE(attr, nullptr);
       auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
       ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset("load_offset"), SUCCESS);
+      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
     }
   }
   AscBackendPostProcessor post_processor;

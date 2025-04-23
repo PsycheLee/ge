@@ -318,7 +318,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   x1.y.dtype = ge::DT_INT8;
 
   ge::ascir_op::Load x1Local("sub1_load0");
-  x1Local.ir_attr.SetOffset("0");
+  x1Local.ir_attr.SetOffset(Symbol(0));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -333,7 +333,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   *x2.y.strides = {s1, ONE};
 
   ge::ascir_op::Load x2Local("sub1_load1");
-  x2Local.ir_attr.SetOffset("0");
+  x2Local.ir_attr.SetOffset(Symbol(0));
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {z0.id, z1.id};
   *x2Local.y.axis = {z0.id, z1.id};
@@ -378,7 +378,7 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   *x1.y.strides = {ONE};
 
   ge::ascir_op::Load x1Local("sub1_load0");
-  x1Local.ir_attr.SetOffset("0");
+  x1Local.ir_attr.SetOffset(Symbol(0));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z1.id};
   *x1Local.y.axis = {z1.id};
@@ -393,7 +393,7 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   *x2.y.strides = {ONE};
 
   ge::ascir_op::Load x2Local("sub1_load1");
-  x2Local.ir_attr.SetOffset("0");
+  x2Local.ir_attr.SetOffset(Symbol(0));
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {z1.id};
   *x2Local.y.axis = {z1.id};
@@ -443,7 +443,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x1.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x1Local("sub2_load0");
-  x1Local.ir_attr.SetOffset(load1_offset);
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset.c_str()));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -458,7 +458,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x2.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x2Local("sub2_load1");
-  x2Local.ir_attr.SetOffset("0");
+  x2Local.ir_attr.SetOffset(Symbol(0));
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {z0.id, z1.id};
   *x2Local.y.axis = {z0.id, z1.id};
@@ -515,7 +515,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x1.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x1Local("sub2_load0");
-  x1Local.ir_attr.SetOffset(load1_offset);
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset.c_str()));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -530,7 +530,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x2.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x2Local("sub2_load1");
-  x2Local.ir_attr.SetOffset("0");
+  x2Local.ir_attr.SetOffset(Symbol(0));
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {z0.id, z1.id};
   *x2Local.y.axis = {z0.id, z1.id};
@@ -587,7 +587,7 @@ void CreateAddAscGraph3SameData(ge::AscGraph &graph, const string &load1_offset 
   *x1.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x1Local("sub2_load0");
-  x1Local.ir_attr.SetOffset(load1_offset);
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset.c_str()));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -602,7 +602,7 @@ void CreateAddAscGraph3SameData(ge::AscGraph &graph, const string &load1_offset 
   *x2.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x2Local("sub2_load1");
-  x2Local.ir_attr.SetOffset("0");
+  x2Local.ir_attr.SetOffset(Symbol(0));
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {z0.id, z1.id};
   *x2Local.y.axis = {z0.id, z1.id};
@@ -660,7 +660,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *x1.y.strides = {s1, ONE};
 
   ge::ascir_op::Load x1Local("concat_load0");
-  x1Local.ir_attr.SetOffset("0");
+  x1Local.ir_attr.SetOffset(Symbol(0));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -675,7 +675,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *x2.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x2Local("concat_load1");
-  x2Local.ir_attr.SetOffset("0");
+  x2Local.ir_attr.SetOffset(Symbol(0));
   x2Local.x = x2.y;
   x2Local.attr.sched.axis = {z0.id, z1.id};
   *x2Local.y.axis = {z0.id, z1.id};
@@ -690,7 +690,7 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *concat_data2.y.strides = {s2, ONE};
 
   ge::ascir_op::Load concat_load2("concat_load2");
-  concat_load2.ir_attr.SetOffset("0");
+  concat_load2.ir_attr.SetOffset(Symbol(0));
   concat_load2.x = concat_data2.y;
   concat_load2.attr.sched.axis = {z0.id, z1.id};
   *concat_load2.y.axis = {z0.id, z1.id};

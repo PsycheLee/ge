@@ -41,9 +41,9 @@ Status GetCseKeyOffset(const NodePtr &node, std::stringstream &ss) {
   GE_ASSERT_NOTNULL(attr);
   auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
   GE_ASSERT_NOTNULL(load_attr);
-  string load_offset;
+  Expression  load_offset;
   if (ge::GRAPH_SUCCESS == (load_attr->GetOffset(load_offset))) {
-    ss << "-offset-" << load_offset;
+    ss << "-offset-" << load_offset.Serialize().get();
   } else {
     GELOGW("CseKey offset from node(%s %s) is null", node->GetName().c_str(), node->GetType().c_str());
   }

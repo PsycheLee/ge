@@ -639,20 +639,23 @@ TEST_F(TestOptimizer, ConcatFirstDim) {
   EXPECT_EQ(schedule_results.size(), 1);
   auto &schedule_result = schedule_results[0];
 
-  std::set<std::string> offsets;
+  std::vector<Expression> offsets;
+  std::vector<Expression> expect = {Symbol(0), (s0 * s2)};
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     for (auto &sub_impl_graph : schedule_group.impl_graphs) {
       for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
         if (sub_node->GetType() == "Store") {
-          std::string offset;
+          Expression offset;
           EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-          offsets.emplace(offset);
+          offsets.emplace_back(offset);
         }
       }
     }
   }
 
-  EXPECT_EQ(offsets, (std::set<std::string>{"0", "(s0 * s2)"}));
+  for (size_t i = 0; i < offsets.size(); ++i) {
+    EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
+  }
   EXPECT_EQ(schedule_result.input_nodes.size(), 3);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
@@ -749,7 +752,7 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   *store_op.y.axis = {z0.id, z1.id};
   *store_op.y.repeats = {s0, s1 + s2};
   *store_op.y.strides = {s1 + s2, ge::ops::One};
-  store_op.ir_attr.SetOffset("0");
+  store_op.ir_attr.SetOffset(Symbol(0));
 
   Output y_op("y");
   y_op.x = store_op.y;
@@ -761,18 +764,21 @@ TEST_F(TestOptimizer, ConcatTailDim) {
   ASSERT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
 
-  std::set<std::string> offsets;
+  std::vector<Expression> offsets;
+  std::vector<Expression> expect = {Symbol(0), s1};
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     auto &sub_impl_graph = schedule_group.impl_graphs.front();
     for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
       if (sub_node->GetType() == "Store") {
-        std::string offset;
+        Expression offset;
         EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-        offsets.emplace(offset);
+        offsets.emplace_back(offset);
       }
     }
   }
-  EXPECT_EQ(offsets, (std::set<std::string>{"0", "s1"}));
+  for (size_t i = 0; i < offsets.size(); ++i) {
+    EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
+  }
   EXPECT_EQ(schedule_result.input_nodes.size(), 3);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
@@ -858,7 +864,7 @@ TEST_F(TestOptimizer, ConcatTailDim_OutputOrderReversed) {
   *store_op.y.axis = {z0.id, z1.id};
   *store_op.y.repeats = {s0, s1 + s2};
   *store_op.y.strides = {s1 + s2, ge::ops::One};
-  store_op.ir_attr.SetOffset("0");
+  store_op.ir_attr.SetOffset(Symbol(0));
 
   Output y_op("y");
   y_op.x = store_op.y;
@@ -870,18 +876,21 @@ TEST_F(TestOptimizer, ConcatTailDim_OutputOrderReversed) {
   EXPECT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
 
-  std::vector<std::string> offsets;
+  std::vector<Expression> offsets;
+  std::vector<Expression> expect = {s2, Symbol(0)};
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     auto &sub_impl_graph = schedule_group.impl_graphs.front();
     for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
       if (sub_node->GetType() == "Store") {
-        std::string offset;
+        Expression offset;
         EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
         offsets.emplace_back(offset);
       }
     }
   }
-  EXPECT_EQ(offsets, (std::vector<std::string>{"s2", "0"}));
+  for (size_t i = 0; i < offsets.size(); ++i) {
+    EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
+  }
   EXPECT_EQ(schedule_result.input_nodes.size(), 3);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);
@@ -954,7 +963,7 @@ TEST_F(TestOptimizer, ConcatTailDim_sharing_input) {
   *store_op.y.axis = {z0.id, z1.id};
   *store_op.y.repeats = {s0, s1 + s1};
   *store_op.y.strides = {s1 + s1, ge::ops::One};
-  store_op.ir_attr.SetOffset("0");
+  store_op.ir_attr.SetOffset(Symbol(0));
 
   Output y_op("y");
   y_op.x = store_op.y;
@@ -973,7 +982,8 @@ TEST_F(TestOptimizer, ConcatTailDim_sharing_input) {
   EXPECT_EQ(schedule_results.size(), 2);
   auto &schedule_result = schedule_results[1];
 
-  std::set<std::string> offsets;
+  std::vector<Expression> offsets;
+  std::vector<Expression> expect = {Symbol(0), s1};
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     auto &sub_impl_graph = schedule_group.impl_graphs.front();
     auto res_axis = sub_impl_graph.GetAllAxis();
@@ -982,13 +992,15 @@ TEST_F(TestOptimizer, ConcatTailDim_sharing_input) {
     }
     for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
       if (sub_node->GetType() == "Store") {
-        std::string offset;
+        Expression offset;
         EXPECT_EQ(sub_node->attr.ir_attr->GetAttrValue("offset", offset), 0);
-        offsets.emplace(offset);
+        offsets.emplace_back(offset);
       }
     }
   }
-  EXPECT_EQ(offsets, (std::set<std::string>{"0", "s1"}));
+  for (size_t i = 0; i < offsets.size(); ++i) {
+    EXPECT_SYMBOL_EQ(offsets[i], expect[i]);
+  }
   EXPECT_EQ(schedule_result.input_nodes.size(), 2);
   EXPECT_EQ(schedule_result.output_nodes.size(), 1);
   EXPECT_EQ(schedule_result.workspace_nodes.size(), 0);

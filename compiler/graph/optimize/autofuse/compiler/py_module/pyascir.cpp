@@ -993,10 +993,10 @@ PyObject *OpsOperatorIrAttr<ge::ascir_op::Load, kOffsetAttr>::_getter(PyObject *
   (void)closure;
   auto *attr = GetValidatedIrAttr<ge::ascir_op::Load, ge::ascir_op::Load::AscLoadIrAttrDef>(self, "AscLoadIrAttrDef");
   GE_ASSERT_NOTNULL(attr);
-  std::string v;
+  ge::Expression v;
   // load的ir当前定义是string类型，前端又想要expr类型，因此这里特殊转换一下
   PY_ASSERT_GRAPH_SUCCESS(attr->GetOffset(v));
-  return SizeExpr::FromSizeExpr(ge::Expression::Deserialize(v.c_str()));
+  return SizeExpr::FromSizeExpr(v);
 }
 template <>
 int OpsOperatorIrAttr<ge::ascir_op::Load, kOffsetAttr>::_setter(PyObject *self, PyObject *value, void *closure) {
@@ -1007,7 +1007,7 @@ int OpsOperatorIrAttr<ge::ascir_op::Load, kOffsetAttr>::_setter(PyObject *self, 
   }
   auto *attr = GetValidatedIrAttr<ge::ascir_op::Load, ge::ascir_op::Load::AscLoadIrAttrDef>(self, "AscLoadIrAttrDef");
   GE_ASSERT_NOTNULL(attr);
-  PY_ASSERT_GRAPH_SUCCESS(attr->SetOffset(v.Serialize().get()));
+  PY_ASSERT_GRAPH_SUCCESS(attr->SetOffset(v));
   return 0;
 }
 
@@ -1018,9 +1018,9 @@ PyObject *OpsOperatorIrAttr<ge::ascir_op::Store, kOffsetAttr>::_getter(PyObject 
   auto *attr =
       GetValidatedIrAttr<ge::ascir_op::Store, ge::ascir_op::Store::AscStoreIrAttrDef>(self, "AscStoreIrAttrDef");
   GE_ASSERT_NOTNULL(attr);
-  std::string v;
+  ge::Expression v;
   PY_ASSERT_GRAPH_SUCCESS(attr->GetOffset(v));
-  return SizeExpr::FromSizeExpr(ge::Expression::Deserialize(v.c_str()));
+  return SizeExpr::FromSizeExpr(v);
 }
 template <>
 int OpsOperatorIrAttr<ge::ascir_op::Store, kOffsetAttr>::_setter(PyObject *self, PyObject *value, void *closure) {
@@ -1032,7 +1032,7 @@ int OpsOperatorIrAttr<ge::ascir_op::Store, kOffsetAttr>::_setter(PyObject *self,
   auto *attr =
       GetValidatedIrAttr<ge::ascir_op::Store, ge::ascir_op::Store::AscStoreIrAttrDef>(self, "AscStoreIrAttrDef");
   GE_ASSERT_NOTNULL(attr);
-  PY_ASSERT_GRAPH_SUCCESS(attr->SetOffset(v.Serialize().get()));
+  PY_ASSERT_GRAPH_SUCCESS(attr->SetOffset(v));
   return 0;
 }
 

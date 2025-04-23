@@ -186,7 +186,7 @@ class AscOverrides final : public OpOverrides {
     auto load = MakeAscVar<ascir_op::Load>(data);
     load.SetTensorLoop(asc_axis_, loaded_loop_desc.repeats, loaded_loop_desc.strides);
     GE_WARN_ASSERT(load.Src() != nullptr);
-    GET_IR_ATTR(Load, load.Src())->SetOffset(offset.Serialize().get());
+    GET_IR_ATTR(Load, load.Src())->SetOffset(offset);
     return MakeCse(cse_key, load);
   }
 

@@ -2334,7 +2334,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
   (void)CalculateDmaParams(tpipe, ub, true, param);
   std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
   if (param.outer_repeats.size() == 0) {
-    ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << "], "
+    ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], "
        << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
        << param.src_stride << ", " << param.dst_stride << ");"
        << std::endl;
@@ -2342,7 +2342,8 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
     std::string gm_inner_offset = CalcInnerOffset(tpipe, param.gm_strides);
     std::string ub_inner_offset = CalcInnerOffset(tpipe, param.ub_strides);
     std::stringstream ss1;
-    ss1 << "DataCopyPadExtend(" << ub << "[" << ub_inner_offset << "], " << gm << "[" << gm_offset << " + " << gm_inner_offset << "], " << tpipe.tiler.ActualSize(param.block_count) << ", "
+    ss1 << "DataCopyPadExtend(" << ub << "[" << ub_inner_offset << "], " << gm << "[" << gm_offset << " + "
+       << tpipe.tiler.Size(api_attr.offset) << " + " << gm_inner_offset << "], " << tpipe.tiler.ActualSize(param.block_count) << ", "
        << tpipe.tiler.ActualSize(param.block_len) << ", " << param.src_stride << ", "
        << param.dst_stride << ");" << std::endl;
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
@@ -3472,11 +3473,8 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     call->enable_cache = (IsNodeSplitB(node, tiler) && (!IsReduceOpInGraph(nodes)));
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
-    if (node->GetType() == Store::Type) {
-      std::string offset { "0" };
-      if (node->attr.ir_attr->GetAttrValue("offset", offset) == ge::GRAPH_SUCCESS) {
-        call->api_attr.offset = ge::Expression::Parse(offset.c_str());
-      }
+    if (node->GetType() == Store::Type || node->GetType() == Load::Type) {
+      node->attr.ir_attr->GetAttrValue("offset", call->api_attr.offset);
     }
 
     for (auto in : node->inputs()) {

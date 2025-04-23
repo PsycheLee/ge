@@ -396,7 +396,7 @@ class TestAutofuseLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  load: Load (1)\n",
-            "    .ir_attr =  {.offset = s: \"0\"\n    }\n",
+            "    .ir_attr =  {.offset = expression: \"0\"\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"
@@ -419,7 +419,7 @@ class TestAutofuseLoadAbsStore():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
             "  store: Store (3)\n",
-            "    .ir_attr =  {.offset = s: \"1\"\n    }\n",
+            "    .ir_attr =  {.offset = expression: \"1\"\n    }\n",
             "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
             "    .api:\n"
             "      .compute_type = invalid\n"

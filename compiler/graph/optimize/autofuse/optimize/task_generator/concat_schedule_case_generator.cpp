@@ -129,7 +129,7 @@ Status ConcatFusionCaseGenerator::Prepare(const ge::AscNodePtr &concat_node, siz
   ge::Expression dim_offset = ge::ops::Zero;
   for (const auto &in_anchor : concat_node->GetAllInDataAnchors()) {
     const auto &offset_expr = ori_store_node_->outputs[0].attr.strides[concat_dim] * dim_offset;
-    offsets_.emplace_back(offset_expr.Serialize().get());
+    offsets_.emplace_back(offset_expr);
     dim_offset = dim_offset + concat_node->inputs[static_cast<uint32_t>(in_anchor->GetIdx())].attr.repeats[concat_dim];
   }
   return ge::SUCCESS;
@@ -158,7 +158,8 @@ Status ConcatFusionCaseGenerator::ReplaceNodes(::ascir::ImplGraph &owner_graph, 
   auto &ir_attr = reinterpret_cast<ge::ascir_op::Store::AscStoreIrAttrDef &>(*store_node->attr.ir_attr);
   GE_CHK_STATUS_RET(ir_attr.SetOffset(offsets_[in_index]), "Failed to set offset");
   GELOGI("Store node: %s added, peer_node = %s:%d, offset = %s", store_node->GetName().c_str(),
-         peer_out_anchor->GetOwnerNode()->GetName().c_str(), peer_out_anchor->GetIdx(), offsets_[in_index].c_str());
+         peer_out_anchor->GetOwnerNode()->GetName().c_str(), peer_out_anchor->GetIdx(),
+         offsets_[in_index].Serialize().get());
   GE_CHK_STATUS_RET(ge::GraphUtils::RemoveEdge(peer_out_anchor, concat_in_anchor), "Failed to RemoveEdge");
   GE_CHK_STATUS_RET(ge::GraphUtils::AddEdge(peer_out_anchor, store_node->GetInDataAnchor(0)), "Failed to RemoveEdge");
   auto output_op_name = ori_output_node_->GetName();

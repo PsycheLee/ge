@@ -78,6 +78,7 @@ TEST_F(LoadApiCallTest,LoadApiCall_ThrowOuterFor) {
     // Setup outputs
     Tensor output_tensor(tensor, dtype_name);;
     outputs.push_back(std::ref(output_tensor));
+    api_attr.offset = Zero;
   
     // Call the function
     Status status = LoadApiCall(binaryname, tpipe, current_axis, inputs, outputs, api_attr, result);
