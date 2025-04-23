@@ -136,14 +136,16 @@ private:
 } // namespace
 
 class SymbolicShapeInferFuncUT : public testing::Test {
-public:
-  void SetUp() override {
+ public:
+ protected:
+  static void SetUpTestSuite() {
     gert::LoadDefaultSpaceRegistry();
   }
-
-  void TearDown() override {
+  static void TearDownTestSuite() {
     gert::UnLoadDefaultSpaceRegistry();
   }
+  void SetUp() override {}
+  void TearDown() override {}
 };
 #define RUN_BROADCAST_TEST(input_shape0, input_shape1, expect_output_shape)                                       \
   {                                                                                                               \

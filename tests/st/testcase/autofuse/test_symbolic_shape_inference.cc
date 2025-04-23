@@ -26,20 +26,21 @@
 #include "ge_running_env/op_reg.h"
 namespace ge {
 class SymbolicShapeInferenceST : public testing::Test {
-public:
-protected:
-
-  void SetUp() override {
+ public:
+ protected:
+  static void SetUpTestSuite() {
     gert::LoadDefaultSpaceRegistry();
+  }
+  static void TearDownTestSuite() {
+    gert::UnLoadDefaultSpaceRegistry();
+  }
+  void SetUp() override {
     graph_ = EsCreateGraph("Hello");
   }
-
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
     EsDestroyGraph(graph_);
     graph_ = nullptr;
   }
-
   EsbGraph *graph_{nullptr};
 };
 

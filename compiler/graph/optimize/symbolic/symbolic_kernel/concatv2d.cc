@@ -130,7 +130,7 @@ Status CalOutValue(const std::vector<std::vector<Expression>> &inputs_values,
   std::vector<Expression> out_dims;
   out_dims.reserve(out_size);
   for (int64_t i = 0; i < batch; ++i) {
-    for (size_t j = 0; j < first_dims.size(); ++j) {
+    for (size_t j = 0; j < inputs_dims.size(); ++j) {
       int64_t step = steps[j];
       GE_ASSERT_TRUE(j < inputs_values.size(), "j = %u, inputs_values.size() = %d", j, inputs_values.size());
       auto input_values = inputs_values[j];
