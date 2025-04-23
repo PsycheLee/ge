@@ -35,6 +35,15 @@ using namespace ge::ops;
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
 
+/**
+ * first  param: Node Type
+ * second param: necessary to swap two inputs to ensure the second input is a scalar.
+ */
+const std::map<std::string, bool> kApiScalarInputSupportMap = {
+    {Add::Type, true},  // noqa
+    {Mul::Type, true}   // noqa
+};
+
 bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id, const int64_t post_id) {
   for (auto node : graph.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
@@ -253,6 +262,197 @@ Status GetContinuousZeroStrideAxes(ge::AscGraph &impl_graph, std::set<int64_t> &
   return ge::SUCCESS;
 }
 
+/**
+ *  brc_node(Broadcast)   input.repeats=(1,1,1), output.repeats=(1,1,3)
+ *    |
+ *  next_brc_node(Broadcast)  input.repeats=(1,1,3), output.repeats=(1,2,3)
+ *
+ *  brc_node_input_repeats = brc_node.input.repeats=(1,1,1)
+ *  next_node_output_repeats = next_brc_node.output.repeats=(1,2,3)
+ *
+ *  The index of 1 and 2 are broadcast axes, this is continuous.
+ */
+Status IsContinuousBroadcastNode(const ge::AscNodePtr &brc_node, bool &is_find, ge::AscNodePtr &next_brc_node) {
+  is_find = false;
+  if (brc_node->GetOutDataNodesSize() != 1U || brc_node->GetInDataNodesSize() != 1UL) {
+    GELOGD("Broadcast [%s] optimize only support 1 input and output, actually [%zu] and [%zu].", brc_node->GetNamePtr(),
+           brc_node->GetInNodesSize(), brc_node->GetOutNodesSize());
+    return ge::SUCCESS;
+  }
+  auto &brc_node_input_repeats = brc_node->inputs[0].attr.repeats;
+  auto out_node = brc_node->GetOutDataNodes().at(0UL);
+  GE_ASSERT_NOTNULL(out_node);
+  if (!IsOps<Broadcast>(out_node) || brc_node_input_repeats.empty()) {
+    GELOGD("The repeats size of Broadcast's input is %zu, next node is %s[%s]", brc_node_input_repeats.size(),
+           out_node->GetTypePtr(), out_node->GetNamePtr());
+    return ge::SUCCESS;
+  }
+  next_brc_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
+  GE_ASSERT_NOTNULL(next_brc_node);
+  GE_ASSERT_TRUE(next_brc_node->GetOutDataNodesSize() >= 1U,
+                 "The output size of Broadcast node [%s] is 0, should >= 1.", next_brc_node->GetNamePtr());
+
+  auto next_node_output_repeats = next_brc_node->outputs[0].attr.repeats;
+  GE_ASSERT_EQ(brc_node_input_repeats.size(), next_node_output_repeats.size());
+
+  std::vector<bool> brc_axes(brc_node_input_repeats.size(), false);
+  for (size_t i = 0UL; i < brc_node_input_repeats.size(); i++) {
+    brc_axes[i] = brc_node_input_repeats[i] != next_node_output_repeats[i];
+    GELOGD("Nodes [%s] and [%s], brc axis: %zu", out_node->GetTypePtr(), out_node->GetNamePtr(), i);
+  }
+
+  std::optional<size_t> last_one_index;
+  for (size_t i = 0UL; i < brc_axes.size(); ++i) {
+    if (brc_axes[i]) {
+      if (last_one_index.has_value() && i != *last_one_index + 1) {
+        GELOGD("Nodes [%s] and [%s] have not continuous broadcast axes", brc_node->GetNamePtr(),
+               next_brc_node->GetNamePtr());
+        return ge::SUCCESS;
+      }
+      last_one_index = i;
+    }
+  }
+  is_find = true;
+  GELOGD("Nodes [%s] and [%s] have continuous broadcast axes.", brc_node->GetNamePtr(), next_brc_node->GetNamePtr());
+  return ge::SUCCESS;
+}
+
+bool IsScalarBroadcastNode(const ascir::NodeView &brc_node) {
+  GELOGD("%s[%s] output_size=%u, input_size=%u", brc_node->GetTypePtr(), brc_node->GetNamePtr(),
+         brc_node->GetOutDataNodesSize(), brc_node->GetInDataNodesSize());
+  if (brc_node->GetOutDataNodesSize() != 1UL || brc_node->GetInDataNodesSize() != 1UL ||
+      brc_node->GetInDataAnchor(0) == nullptr || brc_node->GetInDataAnchor(0)->GetPeerOutAnchor() == nullptr ||
+      brc_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode() == nullptr) {
+    return false;
+  }
+  const std::vector<ge::Expression> &src_repeats = brc_node->inputs[0].attr.repeats;
+  // 判断broadcast的输入是否是scalar节点
+  for (size_t i = 0UL; i < src_repeats.size(); i++) {
+    if (src_repeats[i] != ge::sym::kSymbolOne) {
+      GELOGD("%s[%s] repeat[%zu]=%s, is not 1, not scalar.", brc_node->GetTypePtr(), brc_node->GetNamePtr(), i,
+             src_repeats[i].Str().get());
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, std::set<ge::NodePtr> &optimized_scalar_nodes) {
+  if (!IsOps<Broadcast>(brc_node)) {
+    return false;
+  }
+
+  for (const auto &out_node : brc_node->GetOutDataNodes()) {
+    if (out_node != nullptr && kApiScalarInputSupportMap.count(out_node->GetType()) == 0UL) {
+      GELOGD("Next node %s[%s] is not support scalar input.", out_node->GetTypePtr(), out_node->GetNamePtr());
+      return false;
+    }
+    if (optimized_scalar_nodes.count(out_node) != 0UL) {
+      GELOGD("Node %s[%s] has been optimized, skip it.", out_node->GetTypePtr(), out_node->GetNamePtr());
+      return false;
+    }
+    optimized_scalar_nodes.insert(out_node);
+  }
+  return true;
+}
+
+Status FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
+  auto brc_node = node;
+  continues_brc_nodes.push_back(node);
+  while (brc_node != nullptr) {
+    ge::AscNodePtr next_brc_node;
+    bool is_find = false;
+    GE_ASSERT_SUCCESS(IsContinuousBroadcastNode(brc_node, is_find, next_brc_node));
+    if (!is_find || !IsOps<Broadcast>(next_brc_node)) {
+      break;
+    }
+    continues_brc_nodes.push_back(next_brc_node);
+    brc_node = next_brc_node;
+  }
+  return ge::SUCCESS;
+}
+
+Status KeepSecondInputIsScalar(const ascir::NodeView &node, const ge::InDataAnchorPtr &scalar_in_anchor) {
+  auto it = kApiScalarInputSupportMap.find(node->GetType());
+  GE_ASSERT_TRUE(it != kApiScalarInputSupportMap.end());
+  bool need_swap = it->second;
+  //  不需要调换顺序 或者 需要调换但是恰好输入2是scalar，则实际不需要调换，直接返回。
+  if (!need_swap || scalar_in_anchor->GetIdx() == 1) {
+    return ge::SUCCESS;
+  }
+  GELOGD("The first input of Node %s[%s] is scalar, will swap two inputs", node->GetTypePtr(), node->GetNamePtr());
+  GE_ASSERT_EQ(node->GetAllInDataAnchorsSize(), 2U);
+  const auto &first_in_anchor = node->GetInDataAnchor(0);
+  const auto &second_in_anchor = node->GetInDataAnchor(1);
+  GE_ASSERT_NOTNULL(first_in_anchor);
+  GE_ASSERT_NOTNULL(second_in_anchor);
+  const auto &first_out_anchor = first_in_anchor->GetPeerOutAnchor();
+  const auto &second_out_anchor = second_in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(first_out_anchor);
+  GE_ASSERT_NOTNULL(second_out_anchor);
+
+  GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(first_out_anchor, first_in_anchor));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(second_out_anchor, second_in_anchor));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(first_out_anchor, second_in_anchor));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(second_out_anchor, first_in_anchor));
+  return ge::SUCCESS;
+}
+
+Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
+  utils::DumpGraph(owner_graph, "BeforeOptimizeScalarBroadcast");
+  std::set<ge::NodePtr> optimized_scalar_nodes;
+  for (auto node : owner_graph.GetAllNodes()) {
+    GE_CHECK_NOTNULL(node);
+    GELOGD("Check node : %s %s, out size: %d, in size: %d", node->GetTypePtr(), node->GetNamePtr(),
+           node->GetOutDataNodesSize(), node->GetInDataNodesSize());
+    if (!IsOps<Broadcast>(node) || !IsScalarBroadcastNode(node)) {
+      continue;
+    }
+    GELOGD("Find scalar Broadcast node [%s], start to check", node->GetNamePtr());
+
+    // Find more continuous Broadcast nodes.
+    std::vector<ge::AscNodePtr> continues_brc_nodes;
+    GE_ASSERT_SUCCESS(FindContinuesBroadcastNode(node, continues_brc_nodes));
+    if (continues_brc_nodes.empty()) {
+      continue;
+    }
+    const auto &last_brc_node = continues_brc_nodes[continues_brc_nodes.size() - 1UL];
+
+    // Determine whether the next node supports scalar input ?
+    if (!IsNextNodeSupportScalarInput(last_brc_node, optimized_scalar_nodes)) {
+      continues_brc_nodes.clear();
+      continue;
+    }
+
+    // Relink first Broadcast input to last Broadcast input
+    GE_CHECK_NOTNULL(node->GetInDataAnchor(0));
+    auto pre_node_out_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(pre_node_out_anchor);
+    for (const auto &out_anchor : last_brc_node->GetAllOutDataAnchors()) {
+      GE_CHECK_NOTNULL(out_anchor);
+      for (const auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+        GE_CHECK_NOTNULL(next_in_anchor);
+        GE_CHECK_NOTNULL(next_in_anchor->GetOwnerNode());
+        const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
+        next_node->inputs[next_in_anchor->GetIdx()].attr = node->inputs[0].attr;
+        GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, next_in_anchor, pre_node_out_anchor));
+        GE_ASSERT_SUCCESS(KeepSecondInputIsScalar(next_node, next_in_anchor));
+      }
+    }
+
+    // Remove all broadcast nodes.
+    for (size_t i = 0UL; i < continues_brc_nodes.size(); i++) {
+      GELOGD("Scalar Broadcast node [%s] can be optimized, remove it.", continues_brc_nodes[i]->GetNamePtr());
+      ge::NodeUtils::UnlinkAll(*continues_brc_nodes[i]);
+      GE_CHECK_NOTNULL(continues_brc_nodes[i]->GetOwnerComputeGraph());
+      ge::GraphUtils::RemoveNodeWithoutRelink(continues_brc_nodes[i]->GetOwnerComputeGraph(), continues_brc_nodes[i]);
+    }
+  }
+  utils::DumpGraph(owner_graph, "AfterOptimizeScalarBroadcast");
+  return ge::SUCCESS;
+}
+
 using PassFunc = std::function<int32_t(ascir::ImplGraph &owner_graph)>;
 
 template <typename func = PassFunc, typename... PassFuncs>
@@ -423,7 +623,8 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::
 }
 
 Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
-  return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar);
+  return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar,
+                 ScalarBroadcastOptimization);
 }
 
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
