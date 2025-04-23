@@ -434,9 +434,10 @@ bool NeedRollBackToSingleStream(int64_t total_stream_num, int64_t reusable_strea
   return false;
 }
 
-ge::graphStatus ReserveReusableStreamResource(const ModelDesc &model_desc, StreamAllocator *const stream_allocator,
-                                              EventAllocator *const event_allocator,
-                                              NotifyAllocator *const notify_allocator) {
+ge::graphStatus ReserveReusableStreamResource(const ModelDesc &model_desc,
+                                              const StreamAllocator *const stream_allocator,
+                                              const EventAllocator *const event_allocator,
+                                              const NotifyAllocator *const notify_allocator) {
   size_t stream_num = model_desc.GetReusableStreamNum() + model_desc.GetAttachedStreamNum();
   if (stream_num == 1U) {
     GELOGD("Model is single stream, no need acquire reusable stream");

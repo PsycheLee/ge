@@ -52,7 +52,11 @@ static ge::graphStatus CreateBlockMemoryOutput(const ge::FastNode *node, KernelC
   (void)node;
   auto block_memory = context->GetOutput(static_cast<size_t>(OpExecuteOutputIndex::kBlockMemory));
   FE_ASSERT_NOTNULL(block_memory);
-  block_memory->SetWithDefaultDeleter(new (std::nothrow) std::vector<memory::MultiStreamMemBlock *>());
+  auto mem_block_holder = new (std::nothrow) std::vector<memory::MultiStreamMemBlock *>();
+  FE_ASSERT_NOTNULL(mem_block_holder);
+  // 节省MallocWorkspace时vector添加元素时动态扩容的开销
+  mem_block_holder->reserve(1U);
+  block_memory->SetWithDefaultDeleter(mem_block_holder);
   return ge::GRAPH_SUCCESS;
 }
 

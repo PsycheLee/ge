@@ -33,7 +33,7 @@ StreamAllocator::~StreamAllocator() {
   streams->SetSize(0U);
 }
 
-TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(size_t stream_num) {
+TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(const size_t stream_num) const {
   GE_ASSERT_TRUE(stream_num < kMaxStreamNum);
 
   auto streams = Streams();
@@ -46,7 +46,7 @@ TypedContinuousVector<rtStream_t> *StreamAllocator::AcquireStreams(size_t stream
   return streams;
 }
 
-TypedContinuousVector<rtStream_t> *StreamAllocator::Streams() {
+TypedContinuousVector<rtStream_t> *StreamAllocator::Streams() const {
   return reinterpret_cast<TypedContinuousVector<rtStream_t> *>(streams_holder_.get());
 }
 }  // namespace gert

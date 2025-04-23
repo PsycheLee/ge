@@ -2735,4 +2735,19 @@ TEST_F(MemLayoutConflictTest, Inplace_While_Success) {
   (void)TensorUtils::GetReuseInput(graph->FindNode("acast")->GetOpDesc()->GetOutputDesc(0), reuse_flag);
   ASSERT_TRUE(reuse_flag);
 }
+
+/*
+ *   refdata const            refdata const
+ *       \   /                    \   /
+ *      assign       ==>        assign
+ *       |                         |
+ *      hcom need p2p output       identity
+ *                                  |
+ *                                 hcom need p2p output
+ */
+TEST_F(MemLayoutConflictTest, RefdataAndRtsSpecialOut_InsertIdentity_Success) {
+  auto graph = MemConflictShareGraph::BuildUserInRefDataAndRtsSpecialOutGraph();
+  MemLayoutConflictOptimizer mem_check_pass;
+  ASSERT_EQ(mem_check_pass.Run(graph), GRAPH_SUCCESS);
+}
 } // namespace ge

@@ -666,10 +666,10 @@ void DataSliceAdapter::TransAxisInfo(const OpDescPtr &op, std::vector<AxisTypeIn
   for (auto iter = axis_type_vec.begin(); iter != axis_type_vec.end();) {
     AxisType axis_type = GetAxisTypeForTransAxis(*iter);
     if (TransAxisByType(axis_type, op, *iter) == SUCCESS) {
-      iter++;
+      ++iter;
     } else {
       GELOGI("remove one axis type info");
-      axis_type_vec.erase(iter);
+      iter = axis_type_vec.erase(iter);
     }
   }
 }

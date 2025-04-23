@@ -26,10 +26,10 @@ class VISIBILITY_EXPORT EventAllocator {
   EventAllocator &operator=(const EventAllocator &) = delete;
   ~EventAllocator();
 
-  TypedContinuousVector<rtEvent_t> *AcquireEvents(size_t event_num);
+  TypedContinuousVector<rtEvent_t> *AcquireEvents(size_t event_num) const;
 
  private:
-  TypedContinuousVector<rtEvent_t> *Events();
+  TypedContinuousVector<rtEvent_t> *Events() const;
 
  private:
   std::unique_ptr<uint8_t[]> events_holder_;
