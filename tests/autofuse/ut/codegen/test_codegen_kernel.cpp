@@ -244,6 +244,47 @@ TEST(CodegenKernel, Tiler_TensorOffset_WhenLocalTensor_VectorizedOnCurrentAxis) 
   EXPECT_EQ(tiler.TensorVectorizedOffset({z0.id, z1.id, z2.id}, codegen::Tensor(tensor, dtype_name)), "z1 * t.s2 + z2");
 }
 
+TEST(CodegenKernel, ubScalarFalseTestWhenVecRepeateIsOneButNotAllOne) {
+  ge::AscGraph graph("test");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(ge::SizeVar(s2));
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  //ge::ascir_op::Load x("load", graph);
+  Load load("load");
+  graph.AddNode(load);
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+  tensor.attr.axis = {z0.id, z1.id, z2.id};
+  tensor.attr.repeats = {s0, One, One};
+  tensor.attr.strides = {One, One, One};
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.mem.tensor_id = 1;
+
+  vector<ge::Expression> vectorized_strides{One, One};
+  tensor.attr.vectorized_strides = vectorized_strides;
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+  // 校验bool ub_scalar
+  EXPECT_EQ(t.is_ub_scalar, false);
+}
+
 TEST(CodegenKernel, Tensor_ubScalarVrInitTest) {
   ge::SizeVar s0(ge::Symbol("s0"));
   ge::SizeVar s1(ge::Symbol("s1"));

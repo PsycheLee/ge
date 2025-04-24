@@ -191,9 +191,10 @@ Status Tensor::Init() {
     this->vectorized_axis_pos.push_back(pos - this->axis.begin());
   }
 
-  is_ub_scalar = true;
-  for (auto vec_axis_pos : this->vectorized_axis_pos) {
-    if (axis_size[vec_axis_pos] != One) {
+  // repeates 大于0的时候, 先初始化is_ub_scalar为true, 如有有其一repeate不是One, 则赋值为false, 认为不是ub_scalar场景
+  is_ub_scalar = (this->axis_size.size() > 0U);
+  for (auto &repeate : this->axis_size) {
+    if (repeate != One) {
       is_ub_scalar = false;
       break;
     }
