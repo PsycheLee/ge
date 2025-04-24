@@ -40,15 +40,16 @@ class SymbolicShapeComputeUT : public testing::Test {
     dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
     auto work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
-  }
-
-  void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
+  }
+  static void TearDownTestSuite() {
+    gert::UnLoadDefaultSpaceRegistry();
+  }
+  void SetUp() override {
     graph_ = EsCreateGraph("Hello");
   }
 
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
     EsDestroyGraph(graph_);
     graph_ = nullptr;
   }

@@ -40,19 +40,18 @@ class SymbolicShapeComputeST : public testing::Test {
     dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
     auto work_path = EnvPath().GetAirBasePath() + "/output";
     setenv("ASCEND_WORK_PATH", work_path.c_str(), 1);
-  }
-
-  void SetUp() override {
     gert::LoadDefaultSpaceRegistry();
+  }
+  static void TearDownTestSuite() {
+    gert::UnLoadDefaultSpaceRegistry();
+  }
+  void SetUp() override {
     graph_ = EsCreateGraph("Hello");
   }
-
   void TearDown() override {
-    gert::UnLoadDefaultSpaceRegistry();
     EsDestroyGraph(graph_);
     graph_ = nullptr;
   }
-
   EsbGraph *graph_{nullptr};
 };
 
@@ -3005,6 +3004,87 @@ TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute7_concat_dim_not_valid)
 
   SymbolicShapeInference ssi;
   ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
+}
+
+TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute8) {
+  // 仅一维,在0轴拼接
+  auto c1 = Symbol(1);
+  auto c2 = Symbol(2);
+  auto c3 = Symbol(3);
+  std::vector<int64_t> const_data1 = {1, 1};
+  auto data1_shape = GeShape({2});
+  auto data1 = EsCreateConstInt64(graph_, const_data1.data(), data1_shape.GetDims().data(), data1_shape.GetDimNum());
+  std::vector<int64_t> const_data2 = {2};
+  auto data2_shape = GeShape({1});
+  auto data2 = EsCreateConstInt64(graph_, const_data2.data(), data2_shape.GetDims().data(), data2_shape.GetDimNum());
+  std::vector<int64_t> const_data3 = {3};
+  auto data3_shape = GeShape({1});
+  auto data3 = EsCreateConstInt64(graph_, const_data3.data(), data3_shape.GetDims().data(), data3_shape.GetDimNum());
+  std::vector<EsbTensor *> inputs = {data1, data2, data3};
+  int64_t concat_dim = 0L;
+  auto concatv2d = EsConcatV2D(inputs.data(), inputs.size(), concat_dim, inputs.size());
+  ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
+  ASSERT_NE(concatv2d_node, nullptr);
+  auto op_desc = concatv2d_node->GetOpDesc();
+  op_desc->AddRequiredAttr("concat_dim");
+  AttrUtils::SetInt(op_desc, "concat_dim", concat_dim);
+  op_desc->AppendIrAttrName("N");
+  AttrUtils::SetInt(op_desc, "N", static_cast<int64_t>(inputs.size()));
+
+  op_desc->MutableInputDesc(0)->SetShape(data1_shape);
+  op_desc->MutableInputDesc(1)->SetShape(data2_shape);
+  op_desc->MutableInputDesc(2)->SetShape(data3_shape);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(4)}));
+
+  std::vector<Expression> expect_symbolic_value = {c1, c1, c2, c3};
+  EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_symbolic_value);
+}
+
+TEST_F(SymbolicShapeComputeST, test_concatv2d_hostcompute9) {
+  // 仅一维,在0轴拼接
+  auto c1 = Symbol(1);
+  auto c2 = Symbol(2);
+  std::vector<int64_t> const_data1 = {1};
+  auto data1_shape = GeShape({1});
+  auto data1 = EsCreateConstInt64(graph_, const_data1.data(), data1_shape.GetDims().data(), data1_shape.GetDimNum());
+  std::vector<int64_t> const_data2 = {2, 2, 2, 2};
+  auto data2_shape = GeShape({4});
+  auto data2 = EsCreateConstInt64(graph_, const_data2.data(), data2_shape.GetDims().data(), data2_shape.GetDimNum());
+  std::vector<EsbTensor *> inputs = {data1, data2};
+  int64_t concat_dim = 0L;
+  auto concatv2d = EsConcatV2D(inputs.data(), inputs.size(), concat_dim, inputs.size());
+  ASSERT_EQ(EsSetGraphOutput(concatv2d, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto concatv2d_node = cg->FindFirstNodeMatchType("ConcatV2D");
+  ASSERT_NE(concatv2d_node, nullptr);
+  auto op_desc = concatv2d_node->GetOpDesc();
+  op_desc->AddRequiredAttr("concat_dim");
+  AttrUtils::SetInt(op_desc, "concat_dim", concat_dim);
+  op_desc->AppendIrAttrName("N");
+  AttrUtils::SetInt(op_desc, "N", static_cast<int64_t>(inputs.size()));
+
+  op_desc->MutableInputDesc(0)->SetShape(data1_shape);
+  op_desc->MutableInputDesc(1)->SetShape(data2_shape);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(5)}));
+
+  std::vector<Expression> expect_symbolic_value = {c1, c2, c2, c2, c2};
+  EXPECT_EQ(*attr->symbolic_tensor.GetSymbolicValue(), expect_symbolic_value);
 }
 
 TEST_F(SymbolicShapeComputeST, test_concatv2d_GetConstInputDims_failed_n1) {
