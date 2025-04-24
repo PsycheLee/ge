@@ -11,6 +11,7 @@
 #include <string>
 #include <sstream>
 
+ #include "optimize.h"
 
 std::vector<std::string> splitString(const std::string& input, char delimiter) {
   std::vector<std::string> result;
@@ -65,6 +66,48 @@ TEST_F(LoadMaxMinStoreUT, MaxMinCodegen) {
     tiling_data_file << result.tiling_data;
   }
   catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}
+
+TEST_F(LoadMaxMinStoreUT, EnableCacheMax) {
+  bool gen_success = true;
+  ge::AscGraph test_graph("enable_cache_max");
+  Construct_Enable_Cache_Max_Struct(test_graph);
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
+                                                            .tiling_lib_path = ATT_SO_NAME,
+                                                            .tiling_lib_codegen_symbol = "CodegenTiling"});
+    std::vector<::ascir::ScheduleResult> schedule_results;
+    optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+    optimizer.Optimize(test_graph, schedule_results);
+
+    codegen::CodegenResult result;
+    codegen.Generate(test_graph, schedule_results, result);
+  } catch (...) {
+    gen_success = false;
+  }
+
+  EXPECT_EQ(gen_success, true);
+}
+
+TEST_F(LoadMaxMinStoreUT, EnableCacheSum) {
+  bool gen_success = true;
+  ge::AscGraph test_graph("enable_cache_sum");
+  Construct_Enable_Cache_Sum_Struct(test_graph);
+  try {
+    auto codegen = codegen::Codegen(codegen::CodegenOptions{// lib + 用例文件夹名 + _gen_tiling.so
+                                                            .tiling_lib_path = ATT_SO_NAME,
+                                                            .tiling_lib_codegen_symbol = "CodegenTiling"});
+    std::vector<::ascir::ScheduleResult> schedule_results;
+    optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+    optimizer.Optimize(test_graph, schedule_results);
+
+    codegen::CodegenResult result;
+    codegen.Generate(test_graph, schedule_results, result);
+  } catch (...) {
     gen_success = false;
   }
 

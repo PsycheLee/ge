@@ -5,6 +5,7 @@
 
 void LoadMaxMinStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadMaxMinStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
-
+void Construct_Enable_Cache_Max_Struct(ge::AscGraph &graph);
+void Construct_Enable_Cache_Sum_Struct(ge::AscGraph &graph);
 #endif
 

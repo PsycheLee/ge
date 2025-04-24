@@ -320,6 +320,7 @@ struct ApiCall {
   std::vector<ApiTensor> outputs;
   ApiAttr api_attr;
   bool enable_cache { false };
+  std::string enable_cache_with_index;
 
   explicit ApiCall(const ascir::NodeView &node);
   Status Init(const ascir::NodeView &node);
@@ -346,6 +347,8 @@ struct Loop {
   struct Loop* parent;
   std::vector<LoopBody> bodys;
   std::set<const ApiCall *> used_calls = {};
+  bool is_graph_has_reduce_node = false;  // 当前图上是否有reduce节点
+  bool is_ar = false;                     // 如果图上有reduce节点  是否为AR
   explicit Loop(const ascir::AxisId axis);
 
   void AddLoop(Loop *loop);
@@ -367,7 +370,8 @@ struct Loop {
   Status GenerateLoop(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis, std::stringstream& ss);
   Status GenerateBody(const Tiler& tiler, const TPipe& tpipe, std::vector<ascir::AxisId>& current_axis,
                       std::stringstream& ss, bool api_call_mask);
-  void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss) const;
+  void GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, const Axis &axis, std::stringstream &ss,
+                                bool is_need_divide_sum, bool is_redefine_var = false) const;
   bool IsFindInUsedCalls(const ApiCall *call);
   std::string GetReduceType() const;
   std::string GetReduceOpFunc(const TPipe &tpipe) const;
