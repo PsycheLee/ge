@@ -4098,3 +4098,74 @@ TEST(CodegenKernel, GetReducePattern_Test) {
 
   EXPECT_EQ(reduce_pattern, 0);
 }
+
+TEST(CodegenKernel, GenerateTQueBind) {
+  ge::AscGraph graph("test_graph");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto z0 = graph.CreateAxis("z0", s0);
+
+  ge::ascir_op::Data x_op("x", graph);
+  x_op.ir_attr.SetIndex(0);
+  ge::ascir_op::Load load_op("load");
+  ge::ascir_op::Store store_op("store");
+  ge::ascir_op::Output y_op("y");
+  ge::ascir_op::Output y_op_1("y_1");
+  y_op.ir_attr.SetIndex(0);
+  y_op_1.ir_attr.SetIndex(1);
+  graph.AddNode(load_op);
+  graph.AddNode(store_op);
+  graph.AddNode(y_op);
+  graph.AddNode(y_op_1);
+
+  load_op.x = x_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  store_op.x = load_op.y;
+  y_op.x = store_op.y;
+  y_op_1.x = store_op.y;
+
+  auto x = graph.FindNode("x");
+  auto load = graph.FindNode("load");
+  auto store = graph.FindNode("store");
+  auto y = graph.FindNode("y");
+  auto y_1 = graph.FindNode("y_1");
+
+  x->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.tensor_id = 0;
+
+  load->outputs[0].attr.axis = {z0.id};
+  load->outputs[0].attr.vectorized_axis = {z0.id};
+  load->outputs[0].attr.vectorized_strides = {One};
+  load->outputs[0].attr.repeats = {z0.size};
+  load->outputs[0].attr.strides = {One};
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  store->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.tensor_id = 2;
+
+  ::ascir::ScheduleResult schedule_result;
+  schedule_result.input_nodes.push_back(x);
+  schedule_result.output_nodes.push_back(y);
+  schedule_result.output_nodes.push_back(y_1);
+  codegen::Kernel kernel(graph.GetName());
+  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  std::string result;
+  kernel.LocalTensorQueBufAlloc(result, graph);
+  EXPECT_EQ(result, std::string{
+      "TPipe tpipe;\n\n"
+      "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
+      "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+      "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
+      "const uint32_t local_1_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
+      "const uint32_t local_1_que_buf_num = 2;\n\n\n"
+      "const uint32_t q0_size = KernelUtils::Max(local_1_size * sizeof(half));\n"
+      "const uint32_t q0_buf_num = KernelUtils::Max(local_1_que_buf_num);\n"
+      "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
+      "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"
+  });
+}

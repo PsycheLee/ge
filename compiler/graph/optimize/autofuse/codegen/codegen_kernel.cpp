@@ -4431,7 +4431,11 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     }
 
     if (IsOps<Load>(node)) {
-      if ((node->GetOutDataNodesSize() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
+      std::set<std::string> peer_node_types;
+      for (const auto &out_data_node : node->GetOutDataNodes()) {
+        peer_node_types.emplace(out_data_node->GetType());
+      }
+      if ((peer_node_types.size() == 1U) && IsOps<Store>(node->GetOutDataNodes().at(0U))) {
         const auto node_que_id = node->outputs[0].attr.que.id;
         GELOGI("Load node: %s connected to Store, output qid = %ld", node->GetName().c_str(), node_que_id);
         kernel.tpipe.load_store_qids.emplace(node_que_id);
