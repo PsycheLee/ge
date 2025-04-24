@@ -230,8 +230,12 @@ LowerResult LoweringDataNode(const ge::NodePtr &node, const LowerInput &lower_in
   }
   const int64_t logic_stream_id = op_desc->GetStreamId();
 
-  auto allocator = lower_input.global_data->GetOrCreateAllocator(
-      {static_cast<TensorPlacement>(feed_tensor->GetPlacement()), AllocatorUsage::kAllocNodeWorkspace});
+  AllocatorDesc allocator_desc = {static_cast<TensorPlacement>(feed_tensor->GetPlacement()), AllocatorUsage::kAllocNodeWorkspace};
+  auto outputs = FrameSelector::OnInitRoot([&lower_input, &allocator_desc]() -> std::vector<ValueHolderPtr> {
+    auto init_allocator = lower_input.global_data->GetOrCreateAllocator(allocator_desc);
+    return {init_allocator};
+  });
+  auto allocator = outputs[0];
   auto split_outputs = DevMemValueHolder::CreateDataOutput(kernel::kSplitDataTensor, {feed_tensor, allocator},
                                                            static_cast<size_t>(kernel::SplitTensorOutputs::kNum),
                                                            logic_stream_id);
