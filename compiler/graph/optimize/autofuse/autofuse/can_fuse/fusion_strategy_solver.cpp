@@ -145,20 +145,32 @@ ge::Status CheckCycle(const ge::NodePtr &node) {
 
 namespace ge {
 // 内存大小符号比较结果不稳定，这里用name保证顺序稳定
+struct CompareBuffer {
+  bool operator() (const Anchor *const left,  const Anchor *const right) const {
+    if (left == right) {
+      return false;
+    }
+    GE_ASSERT_NOTNULL(left);
+    GE_ASSERT_NOTNULL(right);
+    const auto node_left = left->GetOwnerNodeBarePtr();
+    const auto node_right = right->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(node_left);
+    GE_ASSERT_NOTNULL(node_right);
+    // node相同用index比较
+    if (node_left == node_right) {
+      return left->GetIdx() < right->GetIdx();
+    }
+    // node不同用名字比较
+    return node_left->GetName() < node_right->GetName();
+  }
+};
+
 bool MemoryBuffer::operator<(const MemoryBuffer &other) const {
   if (buffer == other.buffer) {
     return false;
   }
-  GE_ASSERT_NOTNULL(buffer);
-  GE_ASSERT_NOTNULL(other.buffer);
-  const auto node_this = buffer->GetOwnerNodeBarePtr();
-  const auto node_other = other.buffer->GetOwnerNodeBarePtr();
-  GE_ASSERT_NOTNULL(node_this);
-  GE_ASSERT_NOTNULL(node_other);
-  if (node_this == node_other) {
-    return buffer->GetIdx() < other.buffer->GetIdx();
-  }
-  return node_this->GetName() < node_other->GetName();
+  CompareBuffer cmp;
+  return cmp(buffer, other.buffer);
 }
 
 FusingNode::FusingNode(const NodePtr &node)
@@ -511,7 +523,7 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
   };
 
   // 先按照读写相同内存把节点进行分组
-  std::map<const Anchor *, std::vector<FusingNodePtr>> buffer_grouping;
+  std::map<const Anchor *, std::vector<FusingNodePtr>, CompareBuffer> buffer_grouping;
   for (const auto &node : nodes) {
     for (const auto &buf : node->GetReadWrites()) {
       buffer_grouping[buf.Buffer()].emplace_back(node);

@@ -23,6 +23,8 @@
 #include "pyascir_common_utils.h"
 #include "pyascir_types.h"
 #include "ascgen_log.h"
+#include "ascgraph_info_complete.h"
+
 namespace {
 inline constexpr char kIndexAttr[] = "index";
 inline constexpr char kValueAttr[] = "value";
@@ -119,6 +121,26 @@ bool CountInputsOutputs(GraphObj *graph, size_t &input_size, std::set<int64_t> &
 template <typename OpT>
 struct GraphHandler {};
 
+static ge::loop::FuseType InferFuseType(const ge::AscGraph &graph) {
+  static const std::map<ge::ComputeType, ge::loop::FuseType> kComputeTypeToFuseType = {
+      {ge::ComputeType::kComputeElewise, ge::loop::FuseType::kPointwise},
+      {ge::ComputeType::kComputeReduce, ge::loop::FuseType::kReduction},
+      {ge::ComputeType::kComputeConcat, ge::loop::FuseType::kConcat}
+  };
+
+  ge::loop::FuseType fuse_type = ge::loop::FuseType::kExtern;
+  if (optimize::AscGraphInfoComplete::CompleteApiInfo(graph) == ge::SUCCESS) {
+    for (const auto &node : graph.GetAllNodes()) {
+      auto it = kComputeTypeToFuseType.find(node->attr.api.compute_type);
+      if (it != kComputeTypeToFuseType.end()) {
+        fuse_type = it->second;
+        break;
+      }
+    }
+  }
+  return fuse_type;
+}
+
 template <>
 struct GraphHandler<geir_op::AscBackend> {
   static bool Handle(geir_op::AscBackend *op, ge::AscGraph *graph) {
@@ -127,7 +149,7 @@ struct GraphHandler<geir_op::AscBackend> {
     auto auto_fuse_attr = op_desc->GetOrCreateAttrsGroup<ge::AutoFuseAttrs>();
     PY_ASSERT_NOTNULL(auto_fuse_attr);
     std::shared_ptr<ge::AscGraph> asc_graph_ptr(graph, [](ge::AscGraph *) {});
-    auto_fuse_attr->SetAscGraph(asc_graph_ptr);
+    auto_fuse_attr->SetAscGraph(asc_graph_ptr, InferFuseType(*graph));
     return true;
   }
 };
