@@ -13,6 +13,7 @@
 #include "graph/compute_graph.h"
 #include "cse_pass.h"
 #include "cyclic_external_lift_pass.h"
+#include "broadcast_backward_pass.h"
 
 namespace ge {
 class AscGraphPass {
@@ -22,6 +23,7 @@ class AscGraphPass {
  private:
   CsePass cse_pass_;
   CyclicExternalLiftPass cyclic_external_lift_pass_;
+  BroadcastBackwardPass broadcast_backward_pass;
 };
 }  // namespace ge
 

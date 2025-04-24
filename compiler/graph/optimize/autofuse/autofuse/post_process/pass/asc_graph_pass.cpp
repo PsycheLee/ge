@@ -15,6 +15,8 @@ namespace ge {
 Status AscGraphPass::Run(const ComputeGraphPtr &graph) const {
   // 循环外提，把Broadcast移到store前面，在cse前面可以做Broadcast的cse优化
   GE_ASSERT_SUCCESS(cyclic_external_lift_pass_.Run(graph));
+  // Broadcast后移，在cse前面可以做Broadcast的cse优化
+  GE_ASSERT_SUCCESS(broadcast_backward_pass.Run(graph));
   // CSE PASS
   GE_ASSERT_SUCCESS(cse_pass_.Run(graph));
   GELOGI("Graph %s asc graph pass.", graph->GetName().c_str());
