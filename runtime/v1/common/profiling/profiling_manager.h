@@ -189,7 +189,7 @@ class ProfilerCollector {
  private:
   uint32_t model_id_;
   uint32_t graph_id_;
-  uint32_t index_id_;
+  uint32_t step_id_;
 };
 }  // namespace ge
 #endif  // GE_COMMON_PROFILING_PROFILING_MANAGER_H_

@@ -639,12 +639,20 @@ Status DavinciModel::BindModelStream() {
       }
     }
   }
-
-  for (size_t i = 0UL; i < stream_list_.size(); ++i) {
+  std::map<uint32_t, uint32_t> first_task_id_to_stream;
+  GE_ASSERT_TRUE(stream_to_first_task_id_.size() <= stream_list_.size(),
+                 "stream_to_first_node_id size %zu more than stream size %zu", stream_to_first_task_id_.size(),
+                 stream_list_.size());
+  for (const auto &pair : stream_to_first_task_id_) {
+    first_task_id_to_stream[pair.second] = pair.first;
+    GELOGI("stream id %ld, first task id %ld", pair.first, pair.second);
+  }
+  for (const auto &pair : first_task_id_to_stream) {
+    auto stream_id = pair.second;
     const auto bind_flag =
-        (active_stream_indication_.count(static_cast<uint32_t>(i)) == 0U) ? RT_HEAD_STREAM : RT_INVALID_FLAG;
-    GELOGI("rtModelBindStream[%zu] stream: %p, flag: %#x", i, stream_list_[i], static_cast<uint32_t>(bind_flag));
-    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, stream_list_[i], static_cast<uint32_t>(bind_flag)));
+        (active_stream_indication_.count(stream_id) == 0U) ? RT_HEAD_STREAM : RT_INVALID_FLAG;
+    GELOGI("rtModelBindStream[%zu] stream: %p, flag: %#x", stream_id, stream_list_[stream_id], static_cast<uint32_t>(bind_flag));
+    GE_CHK_RT_RET(rtModelBindStream(rt_model_handle_, stream_list_[stream_id], static_cast<uint32_t>(bind_flag)));
   }
   is_stream_list_bind_ = true;
   return SUCCESS;
@@ -1221,6 +1229,10 @@ Status DavinciModel::InitStreamInfoOfTask(const ComputeGraphPtr &compute_graph) 
     int32_t task_num = 0;
     GE_ASSERT_SUCCESS(GetTaskNumOfTaskdef(task_def, task_num, taskdef_task_num));
     stream_task_num_[task_def.stream_id()] += task_num;
+    auto stream_id = task_def.stream_id();
+    if (stream_to_first_task_id_.find(stream_id) == stream_to_first_task_id_.end()) {
+      stream_to_first_task_id_[stream_id] = static_cast<uint32_t>(i);
+    }
   }
   GELOGD("task_size: %d, stream num: %zu.", task_size, stream_task_num_.size());
 
