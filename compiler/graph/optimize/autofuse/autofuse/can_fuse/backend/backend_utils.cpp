@@ -40,6 +40,10 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_
   const auto &input_strides = data_output_attr->strides;
   AscNodeAttr *data_node_attr = data_op_desc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(data_node_attr);
+  if (input_repeats.empty()) {
+    GELOGD("data node %s(%s) no tensor, no view op.", data_node->GetNamePtr(), data_node->GetType().c_str());
+    return true;
+  }
 
   auto op_desc = load_node->GetOpDesc();
   auto output_desc = op_desc->MutableOutputDesc(0);
@@ -53,8 +57,7 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_
 
   GELOGD(
       "data node %s(%s) axis:%s, out repeats:%s, output strides:%s, load node %s(%s) axis:%s, out repeats:%s, output "
-      "strides:%s.",
-      data_node->GetNamePtr(), data_node->GetType().c_str(),
+      "strides:%s.", data_node->GetNamePtr(), data_node->GetType().c_str(),
       AutofuseUtils::VectorToStr(data_node_attr->sched.axis).c_str(), AutofuseUtils::VectorToStr(input_repeats).c_str(),
       AutofuseUtils::VectorToStr(input_strides).c_str(), load_node->GetNamePtr(), load_node->GetType().c_str(),
       AutofuseUtils::VectorToStr(load_node_attr->sched.axis).c_str(),
@@ -744,7 +747,7 @@ bool BackendUtils::IsNetOutputNode(const NodePtr &node) {
 }
 
 bool BackendUtils::IsCanFuseBlackList(const NodePtr &node) {
-  if (IsNetOutputNode(node) || IsInputNode(node)) {
+  if (IsNetOutputNode(node) || IsInputNode(node) || IsOutputNode(node)) {
     GELOGI("node %s(%s) no need fuse.", node->GetNamePtr(), node->GetType().c_str());
     return true;
   }
@@ -891,7 +894,7 @@ Status BackendUtils::CreateNewNodeInputDescAttr(const NodePtr &new_node, const N
     auto node1_op_desc = node1->GetOpDescBarePtr();
     const auto node1_input_desc = node1_op_desc->MutableInputDesc(node1_input_map[input_idx]);
     GE_ASSERT_NOTNULL(node1_input_desc);
-    auto node1_attr = node1_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    auto node1_attr = node1_input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(node1_attr);
 
     input_desc->SetOriginShape(node1_input_desc->GetOriginShape());
@@ -909,7 +912,7 @@ Status BackendUtils::CreateNewNodeInputDescAttr(const NodePtr &new_node, const N
     auto node2_op_desc = node2->GetOpDescBarePtr();
     const auto node2_input_desc = node2_op_desc->MutableInputDesc(node2_input_map[input_idx]);
     GE_ASSERT_NOTNULL(node2_input_desc);
-    auto node2_attr = node2_input_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    auto node2_attr = node2_input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(node2_attr);
 
     input_desc->SetOriginShape(node2_input_desc->GetOriginShape());
@@ -936,7 +939,7 @@ Status BackendUtils::CreateNewNodeOutputDescAttr(const NodePtr &new_node, const 
     auto node1_op_desc = node1->GetOpDescBarePtr();
     auto node1_output_desc = node1_op_desc->MutableOutputDesc(node1_output_map[output_idx]);
     GE_ASSERT_NOTNULL(node1_output_desc);
-    auto node1_attr = node1_output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    auto node1_attr = node1_output_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(node1_attr);
 
     output_desc->SetOriginShape(node1_output_desc->GetOriginShape());
@@ -954,7 +957,7 @@ Status BackendUtils::CreateNewNodeOutputDescAttr(const NodePtr &new_node, const 
     auto node2_op_desc = node2->GetOpDescBarePtr();
     auto node2_output_desc = node2_op_desc->MutableOutputDesc(node2_output_map[output_idx]);
     GE_ASSERT_NOTNULL(node2_output_desc);
-    auto node2_attr = node2_output_desc->GetAttrsGroup<ge::SymbolicDescAttr>();
+    auto node2_attr = node2_output_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(node2_attr);
 
     output_desc->SetOriginShape(node2_output_desc->GetOriginShape());

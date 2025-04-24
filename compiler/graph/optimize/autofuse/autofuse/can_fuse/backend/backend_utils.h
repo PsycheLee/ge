@@ -33,7 +33,7 @@ const std::string kOutputType = "Output";
 const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";
 const std::string kFusedAscBackendType = "FusedAscBackend";
-const std::string kConcatType = "ConcatV2D";
+const std::string kConcatType = "Concat";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
 

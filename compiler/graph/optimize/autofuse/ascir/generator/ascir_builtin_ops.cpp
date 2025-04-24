@@ -203,5 +203,7 @@ REG_ASC_IR(Gather).Input("x1", "T1").Input("x2", "T2").Output("y", "T1")
     .DataType("T2", TensorType{DT_INT32, DT_INT64})
     .Attr<int64_t>("axis");
 
+REG_ASC_IR(Transpose).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 }  // namespace ascir
 }

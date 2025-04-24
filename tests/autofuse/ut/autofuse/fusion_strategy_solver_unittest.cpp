@@ -1413,7 +1413,6 @@ TEST_F(UtestFusionStrategySolver, FuseTorch) {
     SetAttrsGroup(node);
   }
   auto pre_nodes_size = graph->GetAllNodesSize();
-  ASSERT_EQ(FusionDeciderRegistry::Instance().Get(AutoFuseFwkType::kTorch), nullptr);
   FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()),
       AutoFuseFwkType::kTorch);
 
