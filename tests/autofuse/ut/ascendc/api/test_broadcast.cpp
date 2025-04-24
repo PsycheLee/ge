@@ -720,3 +720,549 @@ TEST(TestApiBroadcast, Test_a1_to_ab_stride) {
 
   EXPECT_EQ(diff_count, 0);
 }
+
+TEST(TestApiBroadcast, Test_a1_to_ab_int32) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * 1);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b);
+  int32_t expect[a][b];
+
+  for (uint32_t i = 0; i < a; i++) {
+    x[i] = i;
+    for (uint32_t j = 0; j < b; j++) {
+      expect[i][j] = i;
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * a * 1);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a);
+    GmToUb(l_y, y, a * b);
+
+    Broadcast(l_y, l_x, a, 1, 0, a, b, 0, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (uint32_t)(y[i*b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_1b_to_ab_int32) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * 1 * b);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b);
+  int32_t expect[a][b];
+
+  for (uint32_t j = 0; j < b; j++) {
+    x[j] = j;
+    for (uint32_t i = 0; i < a; i++) {
+      expect[i][j] = j;
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * 1 * b);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, b);
+    GmToUb(l_y, y, a * b);
+
+    Broadcast(l_y, l_x, 1, b, 0, a, b, 0, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (uint32_t)(y[i*b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_1bc_to_abc_int32) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32, c = 8;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * 1 * b * c);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b * c);
+  int32_t expect[a][b][c];
+
+  for (uint32_t j = 0; j < b; j++) {
+    for (uint32_t k = 0; k < c; k++) {
+      x[j * c + k] = j * c + k;
+      for (uint32_t i = 0; i < a; i++) {
+        expect[i][j][k] = j * c + k;
+      }
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int c, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * 1 * b * c);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * a * b * c);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, b * c);
+    GmToUb(l_y, y, a * b * c);
+
+    Broadcast(l_y, l_x, 1, b, c, a, b, c, l_tmp);
+
+    UbToGm(y, l_y, a * b * c);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, c, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      for (int k = 0; k < c; k++) {
+        auto diff = (uint32_t)(y[i * b * c + j * c + k] - expect[i][j][k]);
+        if (diff < -1e-5 || diff > 1e-5) {
+          diff_count++;
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_a1c_to_abc_int32) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32, c = 32;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * 1 * c);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b * c);
+  int32_t expect[a][b][c];
+
+  for (uint32_t i = 0; i < a; i++) {
+    for (uint32_t k = 0; k < c; k++) {
+      x[i * c + k] = i * c + k;
+      for (uint32_t j = 0; j < b; j++) {
+        expect[i][j][k] = i * c + k;
+      }
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int c, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * a * 1 * c);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * a * b * c);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * c);
+    GmToUb(l_y, y, a * b * c);
+
+    Broadcast(l_y, l_x, a, 1, c, a, b, c, l_tmp);
+
+    UbToGm(y, l_y, a * b * c);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, c, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      for (int k = 0; k < c; k++) {
+        auto diff = (uint32_t)(y[i * b * c + j * c + k] - expect[i][j][k]);
+        if (diff < -1e-5 || diff > 1e-5) {
+          diff_count++;
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_11_to_ab_int32) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * 1 * 1);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b);
+  int32_t expect[a][b];
+
+  x[0] = 3;
+  for (uint32_t i = 0; i < a; i++) {
+    for (uint32_t j = 0; j < b; j++) {
+      expect[i][j] = x[0];
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * 1 * 1);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, 1);
+    GmToUb(l_y, y, a * b);
+
+    Broadcast(l_y, l_x, 1, 1, 0, a, b, 0, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (uint32_t)(y[i * b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_a1_to_ab_int16) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32;
+  auto *x = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * 1);
+  auto *y = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * b);
+  int16_t expect[a][b];
+
+  for (uint32_t i = 0; i < a; i++) {
+    x[i] = i;
+    for (uint32_t j = 0; j < b; j++) {
+      expect[i][j] = i;
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int16_t *x, int16_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int16_t) * a * 1);
+    tpipe.InitBuffer(ybuf, sizeof(int16_t) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int16_t>();
+    auto l_y = ybuf.Get<int16_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a);
+    GmToUb(l_y, y, a * b);
+
+    Broadcast(l_y, l_x, a, 1, 0, a, b, 0, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (uint32_t)(y[i*b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_1b_to_ab_int16) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32;
+  auto *x = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * 1 * b);
+  auto *y = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * b);
+  int16_t expect[a][b];
+
+  for (uint32_t j = 0; j < b; j++) {
+    x[j] = j;
+    for (uint32_t i = 0; i < a; i++) {
+      expect[i][j] = j;
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int16_t *x, int16_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int16_t) * 1 * b);
+    tpipe.InitBuffer(ybuf, sizeof(int16_t) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int16_t>();
+    auto l_y = ybuf.Get<int16_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, b);
+    GmToUb(l_y, y, a * b);
+
+    Broadcast(l_y, l_x, 1, b, 0, a, b, 0, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (uint32_t)(y[i*b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_1bc_to_abc_int16) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32, c = 8;
+  auto *x = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * 1 * b * c);
+  auto *y = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * b * c);
+  int16_t expect[a][b][c];
+
+  for (uint32_t j = 0; j < b; j++) {
+    for (uint32_t k = 0; k < c; k++) {
+      x[j * c + k] = j * c + k;
+      for (uint32_t i = 0; i < a; i++) {
+        expect[i][j][k] = j * c + k;
+      }
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int c, int16_t *x, int16_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int16_t) * 1 * b * c);
+    tpipe.InitBuffer(ybuf, sizeof(int16_t) * a * b * c);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int16_t>();
+    auto l_y = ybuf.Get<int16_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, b * c);
+    GmToUb(l_y, y, a * b * c);
+
+    Broadcast(l_y, l_x, 1, b, c, a, b, c, l_tmp);
+
+    UbToGm(y, l_y, a * b * c);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, c, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      for (int k = 0; k < c; k++) {
+        auto diff = (uint32_t)(y[i * b * c + j * c + k] - expect[i][j][k]);
+        if (diff < -1e-5 || diff > 1e-5) {
+          diff_count++;
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_a1c_to_abc_int16) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32, c = 32;
+  auto *x = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * 1 * c);
+  auto *y = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * b * c);
+  int16_t expect[a][b][c];
+
+  for (uint32_t i = 0; i < a; i++) {
+    for (uint32_t k = 0; k < c; k++) {
+      x[i * c + k] = i * c + k;
+      for (uint32_t j = 0; j < b; j++) {
+        expect[i][j][k] = i * c + k;
+      }
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int c, int16_t *x, int16_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int16_t) * a * 1 * c);
+    tpipe.InitBuffer(ybuf, sizeof(int16_t) * a * b * c);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int16_t>();
+    auto l_y = ybuf.Get<int16_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * c);
+    GmToUb(l_y, y, a * b * c);
+
+    Broadcast(l_y, l_x, a, 1, c, a, b, c, l_tmp);
+
+    UbToGm(y, l_y, a * b * c);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, c, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      for (int k = 0; k < c; k++) {
+        auto diff = (uint32_t)(y[i * b * c + j * c + k] - expect[i][j][k]);
+        if (diff < -1e-5 || diff > 1e-5) {
+          diff_count++;
+        }
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiBroadcast, Test_11_to_ab_int16) {
+  // 构造测试输入和预期结果
+  int a = 16, b = 32;
+  auto *x = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * 1 * 1);
+  auto *y = (int16_t*)AscendC::GmAlloc(sizeof(int16_t) * a * b);
+  int16_t expect[a][b];
+
+  x[0] = 3;
+  for (uint32_t i = 0; i < a; i++) {
+    for (uint32_t j = 0; j < b; j++) {
+      expect[i][j] = x[0];
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, int16_t *x, int16_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int16_t) * 1 * 1);
+    tpipe.InitBuffer(ybuf, sizeof(int16_t) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int16_t>();
+    auto l_y = ybuf.Get<int16_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, 1);
+    GmToUb(l_y, y, a * b);
+
+    Broadcast(l_y, l_x, 1, 1, 0, a, b, 0, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (uint32_t)(y[i * b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}

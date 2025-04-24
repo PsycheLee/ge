@@ -264,7 +264,7 @@ inline __aicore__ void BroadcastWithStride(const LocalTensor<T> &dst, const Loca
 }
 
 template <typename T>
-inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
+inline __aicore__ void BroadcastCommon(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
     const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
     const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
   uint32_t inner_offset = src_z == 0 ? 1 : src_z;
@@ -273,7 +273,7 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
     BroadcastFirstDim(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf);
   } else if (src_k == 1 && src_m == dst_m && src_z == dst_z) {
     if (src_z == 0) {  // (A,1) -> (A,B)
-      if (last_dim_stride != 1) {
+      if (last_dim_stride > 1) {
         LocalTensor<T> tmp_t_buf = tmp_buf.template ReinterpretCast<T>();
         AscendC::SetMaskCount();
         BroadcastWithStride(dst, src, src_m, last_dim_stride, src_z, dst_m, dst_k, dst_z, tmp_t_buf);
@@ -309,9 +309,10 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
   }
 }
 
-inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTensor<uint8_t> &src, const uint32_t src_m,
-    const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k, const uint32_t dst_z,
-    LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
+template <typename T>
+inline __aicore__ void BroadcastWithCast(const LocalTensor<T> &dst, const LocalTensor<T> &src,
+  const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
+   const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
@@ -342,31 +343,32 @@ inline __aicore__ void Broadcast(const LocalTensor<uint8_t> &dst, const LocalTen
       uint32_t inner_offset = src_z == 0 ? 1 : src_z;
       uint32_t dst_inner_offset = dst_k * inner_offset;
       for (int i = 0; i < src_m; i++) {
-        AscendC::Broadcast<uint8_t, 2, 0>(dst[i * dst_inner_offset], src[i * inner_offset],
+        AscendC::Broadcast<T, 2, 0>(dst[i * dst_inner_offset], src[i * inner_offset],
           dst_shape, src_shape, tmp_buf);
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B) 
     const uint32_t dst_shape[2] { dst_m, dst_k };
     const uint32_t src_shape[2] { src_m, src_k };
-    AscendC::Broadcast<uint8_t, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
+    AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
 }
 
-inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTensor<int64_t> &src,
-    const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k,
-    const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
+template <typename T>
+inline __aicore__ void BroadcastInt64(const LocalTensor<T> &dst, const LocalTensor<T> &src,
+  const uint32_t src_m, const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m,
+  const uint32_t dst_k, const uint32_t dst_z, LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1) {
   if (src_z != dst_z) {
     ASSERT(false && "Broadcast inner_axis mismatch is not supported.");
   }
-  LocalTensor<int32_t> dst_int32 = dst.ReinterpretCast<int32_t>();
-  LocalTensor<int32_t> src_int32 = src.ReinterpretCast<int32_t>();
+  LocalTensor<int32_t> dst_int32 = dst.template ReinterpretCast<int32_t>();
+  LocalTensor<int32_t> src_int32 = src.template ReinterpretCast<int32_t>();
   const uint32_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int32_t);
   uint32_t inner_offset = src_z == 0 ? 1 : src_z;
   uint32_t dst_inner_offset = dst_k * inner_offset;
-  uint32_t kRatio = sizeof(int64_t) / sizeof(int32_t);
+  uint32_t kRatio = sizeof(T) / sizeof(int32_t);
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     if (src_z == 0) {
       const int32_t scalar = 0.0;
@@ -374,7 +376,7 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
       const uint32_t max_cnt = one_max_rpt_calc_m * dst_inner_offset;
       const uint32_t rpt_loop_num = dst_m / one_max_rpt_calc_m;
       uint32_t dst_offset = 0;
-      uint32_t dst_rpt_stride = (dst_inner_offset * sizeof(int64_t)) / ONE_BLK_SIZE;
+      uint32_t dst_rpt_stride = (dst_inner_offset * sizeof(T)) / ONE_BLK_SIZE;
       if (dst_rpt_stride < 256) {
         AscendC::SetMaskCount();
         AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
@@ -386,7 +388,7 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
         uint32_t tail_cnt = dst_m - rpt_loop_num * one_max_rpt_calc_m;
         AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(tail_cnt * dst_inner_offset * kRatio);
         if (tail_cnt != 0) {
-          uint32_t tail_rpt = (tail_cnt * dst_inner_offset * sizeof(int64_t) + ONE_REPEAT_BYTE_SIZE - 1) /
+          uint32_t tail_rpt = (tail_cnt * dst_inner_offset * sizeof(T) + ONE_REPEAT_BYTE_SIZE - 1) /
             ONE_REPEAT_BYTE_SIZE;
           AscendC::Adds<int32_t, false>(dst_int32[dst_offset],
             src_int32, scalar, MASK_PLACEHOLDER, tail_rpt, {1, 1, (uint8_t)dst_rpt_stride, 0});
@@ -412,7 +414,7 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
       const int32_t scalar = 0.0;
       for (int i = 0; i < src_m; i++) {
         const int32_t scalar = 0.0;
-        uint32_t dst_rpt_stride = (dst_z * sizeof(int64_t)) / ONE_BLK_SIZE;
+        uint32_t dst_rpt_stride = (dst_z * sizeof(T)) / ONE_BLK_SIZE;
         if (dst_rpt_stride >= 256) {
           for (int j = 0; j < dst_k; ++j) {
             AscendC::Adds(dst_int32[(i * dst_inner_offset + inner_offset * j) * kRatio],
@@ -433,7 +435,7 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
           uint32_t tail_cnt = dst_k - rpt_loop_num * one_max_rpt_calc_k;
           AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(tail_cnt * dst_z * kRatio);
           if (tail_cnt != 0) {
-            uint32_t tail_rpt = (tail_cnt * dst_z  * sizeof(int64_t) + ONE_REPEAT_BYTE_SIZE - 1) / ONE_REPEAT_BYTE_SIZE;
+            uint32_t tail_rpt = (tail_cnt * dst_z  * sizeof(T) + ONE_REPEAT_BYTE_SIZE - 1) / ONE_REPEAT_BYTE_SIZE;
             AscendC::Adds<int32_t, false>(dst_int32[dst_offset], src_int32[i * inner_offset * kRatio],
               scalar, MASK_PLACEHOLDER, tail_rpt, {1, 1, (uint8_t)dst_rpt_stride, 0});
           }
@@ -443,11 +445,27 @@ inline __aicore__ void Broadcast(const LocalTensor<int64_t> &dst, const LocalTen
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
-    const int64_t scalarVlue = src.GetValue(0);
+    const T scalarVlue = src.GetValue(0);
     AscendC::PipeBarrier<PIPE_V>();
     Duplicate(dst[0], scalarVlue, dst_m * dst_k, tmp_buf);
   } else {
     ASSERT(false && "Broadcast size not support.");
+  }
+}
+
+template <typename T>
+inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T> &src, const uint32_t src_m,
+  const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k, const uint32_t dst_z,
+  LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1)
+{
+  if constexpr (AscendC::SupportType<T, int64_t>()) {
+    BroadcastInt64(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf, last_dim_stride);
+  } else if constexpr (AscendC::SupportType<T, uint8_t, int8_t>()) {
+    BroadcastWithCast(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf, last_dim_stride);
+  } else if constexpr (AscendC::SupportType<T, int16_t, half, float, int32_t>()) {
+    BroadcastCommon(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf, last_dim_stride);
+  } else {
+    ASSERT(false && "Broadcast type not support.");
   }
 }
 #endif // __ASCEND_API_BROADCAST_H__
