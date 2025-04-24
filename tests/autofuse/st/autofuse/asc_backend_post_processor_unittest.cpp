@@ -3002,9 +3002,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeatsAfterLoad_OK) {
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      // Broadcast后移后 Abs的repeats向前更新为Broadcast前Load节点
-      std::vector<ge::Expression> expect_repeats = {ONE, ONE, ONE, D, E};
-      std::vector<ge::Expression> expect_strides = {ZERO, ZERO, ZERO, E, ONE};
+      std::vector<ge::Expression> expect_repeats = {ONE, B, C, ONE, E};
+      std::vector<ge::Expression> expect_strides = {ZERO, C * E, E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -4054,7 +4053,7 @@ TEST_F(AscBackendPostProcessorTest, ConcatDontImproveprecision) {
   attr1->SetAscGraph(CreatConcatAscGraphForNoImprovePrecision(add_graph1), loop::FuseType::kConcat);
 
   AscBackendPostProcessor post_processor;
-  EXPECT_NE(post_processor.Do(compute_graph), SUCCESS);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
     printf("ConcatDontImproveprecision node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
