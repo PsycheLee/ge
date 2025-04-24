@@ -38,6 +38,25 @@ class AutofuseUtilsTest : public testing::Test {
 };
 
 namespace {
+class GraphInputShapeSourceStub : public Source {
+public:
+  GraphInputShapeSourceStub(int32_t input_data_idx, size_t dim_idx)
+      : input_data_idx_(input_data_idx), dim_idx_(dim_idx) {}
+
+  std::string GetSourceStr() const override {
+    return R"([&]() -> int64_t {
+      const auto *tensor = context->GetGraphInputTensor()" + std::to_string(input_data_idx_) + R"();
+      if (tensor == nullptr) {
+        return -1;
+      }
+      return tensor->GetOriginShape().GetDim()" + std::to_string(dim_idx_) + R"();
+    }())";
+  }
+
+private:
+  int32_t input_data_idx_;  // Data的index，描述symbol来自于graph输入中第几个输入data
+  size_t dim_idx_;          // 描述symbol来自于data中对应shape的第几个dim
+};
 class GraphBuilder {
  public:
   GraphBuilder(const std::string &name) {
@@ -405,7 +424,7 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
   auto attr4 = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(attr4, nullptr);
   // 这里加上symbol_to_source是为了覆盖序列化symbol_info部分代码
-  Symbol s0 = attr4->CreateSymbol(2, std::make_shared<GraphInputShapeSource>(0, 0));
+  Symbol s0 = attr4->CreateSymbol(2, std::make_shared<GraphInputShapeSourceStub>(0, 0));
   std::string output;
   EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(fused_node.get(), output), SUCCESS);
 }
