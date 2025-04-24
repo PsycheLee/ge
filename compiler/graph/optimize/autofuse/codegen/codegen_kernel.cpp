@@ -19,6 +19,7 @@ constexpr size_t kSingleAxisSize = 1U;
 constexpr size_t kDoubleAxisSize = 2U;
 constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
+constexpr size_t kAxisIndex2 = 2U;
 constexpr uint64_t kStrideOne = 1U;
 constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
@@ -2457,239 +2458,8 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
   return ge::SUCCESS;
 }
 
-bool IsAxisNeedActualSize(const TPipe &tpipe, const uint32_t axis_pos, const Tensor &tensor)
-{
-  ascir::AxisId axis_id = *(tensor.axis.begin() + axis_pos);
-  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner) {
-    return true;
-  }
-  if (std::find(tensor.vectorized_axis.begin(), tensor.vectorized_axis.end(), axis_id) ==
-    tensor.vectorized_axis.begin()) {
-    return true;
-  }
-  return false;
-}
-
-Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                             const Tensor &in, const Tensor &out, const vector<size_t> &brd_axis_idx, std::string &result) {
-  std::stringstream ss;
-  auto dtype_size = ge::GetSizeByDataType(out.dtype);
-  if (dtype_size <= 0) {
-    GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
-    return ge::FAILED;
-  }
-  ge::Expression src1(Zero), src2(Zero), src1_align(One), src2_align(One);
-  std::string src0_str = "1";
-  ge::Expression dst1(Zero), dst2(Zero), dst1_align(One), dst2_align(One);
-  std::string dst0_str = "1";
-  constexpr size_t two_dims = 2UL;
-  ge::Expression last_dim_stride(One);
-
-  // 一共两个向量化轴
-  if (in.vectorized_axis.size() == two_dims) {
-    // src0 src1 -> dst0 dst1
-    // A    1    -> A    B
-    // 1    B    -> A    B
-    // A :vectorized_axis_pos[0]
-    // B :vectorized_axis_pos[1]
-
-    // 场景1：首轴轴是广播轴
-    // src0 src1 -> dst0 dst1
-    // 1    B    -> A    B
-
-    // 场景2：尾轴轴是广播轴
-    // src0 src1 -> dst0 dst1
-    // A    1    -> A    B
-    GELOGI("tow axis in all, and broacast axis index is %d", brd_axis_idx[0]);
-    src0_str = tpipe.tiler.ActualSize(in.axis_size[in.vectorized_axis_pos[0]]);  // 对于场景1： 1   对于场景2：  A
-    dst0_str = tpipe.tiler.ActualSize(out.axis_size[out.vectorized_axis_pos[0]]); // A
-    src1 = One;
-    dst1 = One;
-    dst1_align = out.vectorized_strides[0];      // Align B         ==> 取Size 
-    // src1_align 场景1：out.vectorized_strides[0]               // Align B         ==> 取Size
-    // src1_align 场景2：in.axis_size[in.vectorized_axis_pos[1]] // 1               ==> 取Size
-    src1_align = (brd_axis_idx[0] == 0) ? out.vectorized_strides[0] : in.axis_size[in.vectorized_axis_pos[1]];
-    last_dim_stride = in.vectorized_strides[0];
-  } else {
-    if (brd_axis_idx[0] == 0) {
-      GELOGI("great tow axis in all, and broacast axis first axis");
-      // 广播轴是第一个向量化轴，后续非广播轴相同直接合并，相当于(1,B) ->(A,B)
-      src0_str = tpipe.tiler.ActualSize(in.axis_size[in.vectorized_axis_pos[0]]);
-      dst0_str = tpipe.tiler.ActualSize(out.axis_size[out.vectorized_axis_pos[0]]);
-      for (std::size_t i = 1; i < in.vectorized_axis.size(); i++) {
-        if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
-          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
-          continue;
-        }
-        if (src1 == 0 && dst1 == 0) {
-          src1 = One;
-          dst1 = One;
-        }
-        if (i == in.vectorized_axis.size() - 1) {
-          // 要求尾轴对齐, 尾轴的对齐大小, 取相邻外层的stride
-          GE_ASSERT_TRUE(i >= 1);
-          src1_align = out.vectorized_strides[i - 1];
-          dst1_align = out.vectorized_strides[i - 1];
-        } else  {
-          src1 = src1 * in.axis_size[in.vectorized_axis_pos[i]];
-          dst1 = dst1 * out.axis_size[out.vectorized_axis_pos[i]];
-        }
-      }
-    } else {
-      // 广播轴是中间轴或尾轴 
-      for (int i = 0; i < brd_axis_idx[0]; i++) {
-        if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
-          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
-          continue;
-        }
-        if (IsAxisNeedActualSize(tpipe, in.vectorized_axis_pos[i], in)) {
-          src0_str = src0_str + " * " + tpipe.tiler.ActualSize(in.axis_size[in.vectorized_axis_pos[i]]);
-        } else {
-          src0_str = src0_str + " * " + tpipe.tiler.Size(in.axis_size[in.vectorized_axis_pos[i]]);
-        }
-        if (IsAxisNeedActualSize(tpipe, out.vectorized_axis_pos[i], out)) {
-          dst0_str = dst0_str + " * " + tpipe.tiler.ActualSize(out.axis_size[out.vectorized_axis_pos[i]]);
-        } else {
-          dst0_str = dst0_str + " * " + tpipe.tiler.Size(out.axis_size[out.vectorized_axis_pos[i]]);
-        }
-      }
-      src1 = in.axis_size[in.vectorized_axis_pos[brd_axis_idx[0]]];
-      dst1 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[0]]];
-      if (brd_axis_idx[0] + 1 < in.vectorized_axis.size()) {
-        // 广播轴不是最后一个向量化轴
-        for (std::size_t i = brd_axis_idx[0] + 1; i < in.vectorized_axis.size(); i++) {
-          if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {
-            GELOGI("Waring in/out vec axis[%d] stride both zero", i);
-            continue;
-          }
-          if (src2 == 0 && dst2 == 0) {
-            src2 = One;
-            dst2 = One;
-          }
-          if (i == in.vectorized_axis.size() - 1) {
-            // 要求尾轴对齐, 尾轴的对齐大小, 取相邻外层的stride
-            GE_ASSERT_TRUE(i >= 1);
-            src2_align = out.vectorized_strides[i - 1];
-            dst2_align = out.vectorized_strides[i - 1];
-          } else  {
-            src2 = src2 * in.axis_size[in.vectorized_axis_pos[i]];
-            dst2 = dst2 * out.axis_size[out.vectorized_axis_pos[i]];
-          }
-        }
-      } else {
-        GELOGI("great tow axis in all, and broacast axis last axis");
-        // 广播轴是最后一个向量化轴, A和B合并成src0 dst0,
-        // src0 src1 src2 -> dst0 dst1 dst2
-        // A    B    1    -> A    B    C
-        // -------------------------------------------------------------------------------
-        // A :                         B                          C
-        // B :vectorized_axis_pos[0]   vectorized_axis_pos[1]     vectorized_axis_pos[2]
-        GE_ASSERT_TRUE(brd_axis_idx[0] > 1);
-        dst1 = One;
-        dst1_align = out.vectorized_strides[brd_axis_idx[0] - 1];
-        last_dim_stride = in.vectorized_strides[brd_axis_idx[0] - 1];
-      }
-    }
-  }
-  ss << "Broadcast("
-      << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], "
-      << in << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, in) << "], "
-      << src0_str << ", "
-      << tpipe.tiler.ActualSize(src1) << " * " << tpipe.tiler.Size(src1_align) << ", "
-      << tpipe.tiler.ActualSize(src2) << " * " << tpipe.tiler.Size(src2_align) << ", "
-      << dst0_str << ", "
-      << tpipe.tiler.ActualSize(dst1) << " * " << tpipe.tiler.Size(dst1_align) << ", "
-      << tpipe.tiler.ActualSize(dst2) << " * " << tpipe.tiler.Size(dst2_align) << ", "
-      << tpipe.tmp_buf << ", " << tpipe.tiler.Size(last_dim_stride)
-      << ");" << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                             const Tensor &in, const Tensor &out, const vector<size_t> &brd_axis_idx, std::string &result) {
-  std::stringstream ss;
-  auto dtype_size = ge::GetSizeByDataType(out.dtype);
-  if (dtype_size <= 0) {
-    GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
-    return ge::FAILED;
-  }
-  ge::Expression src0(Zero), src1(Zero), src2(Zero);
-  ge::Expression dst0(Zero), dst1(Zero), dst2(Zero);
-  if (brd_axis_idx[0] + 1 == brd_axis_idx[1]) {
-    if (brd_axis_idx[0] == 0) {
-      // 广播轴是前两个向量化轴，后续非广播轴相同直接合并，相当于(1,1,C) ->(A,B,C)
-      src0 = in.axis_size[in.vectorized_axis_pos[0]];
-      dst0 = out.axis_size[out.vectorized_axis_pos[0]];
-      src1 = in.axis_size[in.vectorized_axis_pos[1]];
-      dst1 = out.axis_size[out.vectorized_axis_pos[1]];
-      for (size_t i = 2; i < in.vectorized_axis.size(); i++) {
-        if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
-          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
-          continue;
-        }
-        if (src2 == 0 && dst2 == 0) {
-          src2 = One;
-          dst2 = One;
-        }
-        if (i == in.vectorized_axis.size() - 1) {
-          // 要求尾轴对齐
-          src2 = src2 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
-          dst2 = dst2 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
-        } else  {
-          src2 = src2 * in.axis_size[in.vectorized_axis_pos[i]];
-          dst2 = dst2 * out.axis_size[out.vectorized_axis_pos[i]];
-        }
-      }
-    } else if (brd_axis_idx[1] + 1 == in.vectorized_axis.size()) {
-      // 广播轴是后两个向量化轴，后续非广播轴相同直接合并，相当于(A,1,1) ->(A,B,C)
-      src1 = in.axis_size[in.vectorized_axis_pos[brd_axis_idx[0]]];
-      dst1 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[0]]];
-      src2 = in.axis_size[in.vectorized_axis_pos[brd_axis_idx[1]]];
-      dst2 = ge::sym::Align(out.axis_size[out.vectorized_axis_pos[brd_axis_idx[1]]], UB_ALIGN_SIZE / dtype_size);
-      for (size_t i = 0; i < brd_axis_idx[0]; i++) {
-        if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
-          GELOGI("Waring in/out vec axis[%d] stride both zero", i);
-          continue;
-        }
-        if (src0 == 0 && dst0 == 0) {
-          src0 = One;
-          dst0 = One;
-        }
-        if (i == in.vectorized_axis.size() - 1) {
-          // 要求尾轴对齐
-          src0 = src0 * ge::sym::Align(in.axis_size[in.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
-          dst0 = dst0 * ge::sym::Align(out.axis_size[out.vectorized_axis_pos[i]], UB_ALIGN_SIZE / dtype_size);
-        } else  {
-          src0 = src0 * in.axis_size[in.vectorized_axis_pos[i]];
-          dst0 = dst0 * out.axis_size[out.vectorized_axis_pos[i]];
-        }
-      }
-    } else {
-      GELOGE(ge::FAILED, "Codegen broadcast not support two broadcast axis in middle");
-      return ge::FAILED;
-    }
-  } else {
-    GELOGE(ge::FAILED, "Codegen broadcast not support two broadcast axis");
-    return ge::FAILED;
-  }
-  ss << "Broadcast("
-      << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], "
-      << in << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, in) << "], "
-      << tpipe.tiler.ActualSize(src0) << ", "
-      << tpipe.tiler.ActualSize(src1) << ", "
-      << tpipe.tiler.ActualSize(src2) << ", "
-      << tpipe.tiler.ActualSize(dst0) << ", "
-      << tpipe.tiler.ActualSize(dst1) << ", "
-      << tpipe.tiler.ActualSize(dst2) << ", "
-      << tpipe.tmp_buf
-      << ");" << std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-std::string BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                             const Tensor &in, const Tensor &out) {
+void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                            const Tensor &in, const Tensor &out, std::string &result) {
   std::stringstream ss;
   std::string int64_tmp_buf;
   if (in.dtype == ge::DT_INT64) {
@@ -2702,80 +2472,233 @@ std::string BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId>
     ss << "Duplicate(" << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], " << in << ".GetValue(0), "
        << out.actual_size << int64_tmp_buf << ");" << std::endl;
   }
+  result = ss.str();
+}
+
+void GetOneAxisSize(const TPipe &tpipe, const Tensor &tensor, const uint32_t idx, std::stringstream &ss) {
+  auto axis_pos = tensor.vectorized_axis_pos[idx];
+  ascir::AxisId axis_id = tensor.axis[axis_pos];
+  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner 
+      || tensor.vectorized_axis[0] == axis_id) {
+    ss << tpipe.tiler.ActualSize(tensor.axis_size[axis_pos]);
+    return;
+  }
+  ss << tpipe.tiler.Size(tensor.axis_size[axis_pos]);
+}
+
+// 对每个分组进行合并
+std::string GetFormerMergedSize(const TPipe &tpipe, const Tensor &tensor, 
+                                const std::pair<bool, std::vector<uint32_t>>& merge_group, const bool &is_input) {
+  bool is_brc_group = merge_group.first;
+  if (is_brc_group && is_input) {
+    return "1";
+  }
+  std::stringstream ss;
+  for (size_t i = 0; i < merge_group.second.size(); i++) {
+    GetOneAxisSize(tpipe, tensor, merge_group.second[i], ss);
+    if (i != merge_group.second.size() - 1) {
+      ss << " * ";
+    }
+  }
   return ss.str();
 }
 
+std::string GetLatterMergedSize(const TPipe &tpipe, const Tensor &tensor, 
+                                const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
+                                const bool &is_input) {
+  bool is_brc_group = merge_groups.back().first;
+  if (is_brc_group && is_input) {
+    return "1";
+  }
+  std::vector<uint32_t> last_group = merge_groups.back().second;
+  uint32_t last_group_size = last_group.size();
+  uint32_t idx  = 0;
+  if (last_group_size == 1) {
+    // 最后一个分组只有一根轴，此时需要向前一个分组去借轴
+    if (merge_groups.size() == 1) {
+      return "0";
+    }
+    idx = merge_groups[merge_groups.size() - kAxisIndex2].second.back();
+  } else {
+    idx = last_group[last_group_size - kAxisIndex2];
+  }
+  ascir::SizeExpr last_dim_size = tensor.vectorized_strides[idx];
+
+  std::stringstream ss;
+  for (size_t i = 0; i < last_group_size - 1; i++) {
+    GetOneAxisSize(tpipe, tensor, last_group[i], ss);
+    ss << " * ";
+  }
+  ss << tpipe.tiler.Size(last_dim_size);
+  return ss.str();
+}
+
+void BroadcastAllCommonAxis(const TPipe& tpipe, const std::vector<ascir::AxisId> &current_axis, 
+                            const Tensor &input, const Tensor &output, std::string &result) {
+  std::stringstream ss;
+  std::string dtype_name;
+  Tensor::DtypeName(output.dtype, dtype_name);
+  ss << "DataCopy("
+     << output << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, output) << "], "
+     << input << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, input) << "], "
+     << KernelUtils::SizeAlign() << "(" << output.actual_size << ", 32 / sizeof(" << dtype_name << "))"
+     << ");" << std::endl;
+  result = ss.str();
+}
+
+Status DimensionCollapse(const Tensor &input, const Tensor &output, 
+                         std::vector<std::pair<bool, std::vector<uint32_t>>> &result, uint32_t &broadcast_num) {
+  if (input.vectorized_axis.size() != output.vectorized_axis.size()) {
+    GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] not equal output vec axis size[%zu]",
+                input.vectorized_axis.size(), output.vectorized_axis.size());
+    return ge::FAILED;
+  }
+
+  std::vector<uint32_t> tmp;
+  ascir::SizeExpr prev_input_repeat = Zero;
+  ascir::SizeExpr prev_output_repeat = Zero;
+  size_t pos = 0;
+
+  for (; pos < input.vectorized_axis.size(); pos++) {
+    ascir::SizeExpr input_stride = input.vectorized_strides[pos];
+    ascir::SizeExpr output_stride = output.vectorized_strides[pos];
+    if (input_stride == 0 && output_stride == 0) {
+      continue;
+    }
+    prev_input_repeat = input.axis_size[input.vectorized_axis_pos[pos]];
+    prev_output_repeat = output.axis_size[output.vectorized_axis_pos[pos]];
+    break;
+  }
+
+  if (pos >= input.vectorized_axis.size()) {
+    return ge::FAILED;
+  }
+
+  tmp.push_back(pos);
+  pos++;
+  bool prev_status = prev_input_repeat != prev_output_repeat;
+  for (; pos < input.vectorized_axis.size(); pos++) {
+    ascir::SizeExpr cur_input_stride = input.vectorized_strides[pos];
+    ascir::SizeExpr cur_output_stride = output.vectorized_strides[pos];
+    if (cur_input_stride == 0 && cur_output_stride == 0) {
+      continue;
+    }
+    auto &cur_input_repeat = input.axis_size[input.vectorized_axis_pos[pos]];
+    auto &cur_output_repeat = output.axis_size[output.vectorized_axis_pos[pos]];
+    bool cur_status = cur_input_repeat != cur_output_repeat;
+    if (cur_status != prev_status) {
+      broadcast_num = prev_status ? broadcast_num + 1 : broadcast_num;
+      result.push_back({prev_status, tmp});
+      tmp = {static_cast<uint32_t>(pos)};
+      prev_status = cur_status;
+    } else {
+      tmp.push_back(pos);
+    }
+  }
+  broadcast_num = prev_status ? broadcast_num + 1 : broadcast_num;
+  result.push_back({prev_status, tmp});
+  return ge::SUCCESS;
+}
+
+bool IsBroadcastConstantTensor(const Tensor &tensor) {
+  if (tensor.is_constant) {
+    return true;
+  }
+  bool tensor_constant = true;
+  for (size_t i = 0; i < tensor.vectorized_axis.size(); i++) {
+    auto& src_repeat = tensor.axis_size[tensor.vectorized_axis_pos[i]];
+    if (src_repeat != 1) {
+      tensor_constant = false;
+      break;
+    }
+  }
+  return tensor_constant;
+}
+
+std::string BroadcastGetLastDimStride(const TPipe &tpipe, const Tensor &tensor, 
+                                      const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups) {
+  auto &last_merge_group = merge_groups.back();
+  bool is_brc_group = last_merge_group.first;
+  if (!is_brc_group) {
+    return "1";
+  }
+  if (merge_groups.size() <= 1) {
+    return "1";
+  }
+  auto &last_former_merge_group = merge_groups[merge_groups.size() - kAxisIndex2];
+  uint32_t idx = last_former_merge_group.second.back();
+  ascir::SizeExpr last_dim_stride = tensor.vectorized_strides[idx];
+  return tpipe.tiler.Size(last_dim_stride);                                   
+}
+
+void GetBroadcastSizeParameters(const TPipe &tpipe, const Tensor& tensor, 
+                                const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
+                                const bool &is_input, std::vector<std::string> &repeat_sizes) {
+  for (size_t i = 0; i < merge_groups.size(); i++) {
+    if (i != merge_groups.size() - 1) {
+      repeat_sizes[i] = GetFormerMergedSize(tpipe, tensor, merge_groups[i], is_input);
+    } else {
+      repeat_sizes[i] = GetLatterMergedSize(tpipe, tensor,merge_groups, is_input);
+    }
+  }
+}
+
+void BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
+                      const Tensor &output, const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
+                      std::string &result) {
+  std::vector<std::string> src_size = {"0", "0", "0"};
+  std::vector<std::string> dst_size = {"0", "0", "0"};
+  GetBroadcastSizeParameters(tpipe, output, merge_groups, true, src_size);
+  GetBroadcastSizeParameters(tpipe, output, merge_groups, false, dst_size);
+  std::string last_dim_stride = BroadcastGetLastDimStride(tpipe, input, merge_groups);
+  std::stringstream ss;
+  ss << "Broadcast("
+      << output << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, output) << "], "
+      << input << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, input) << "], "
+      << src_size[kAxisIndex0] << ", " << src_size[kAxisIndex1] << ", " << src_size[kAxisIndex2] << ", "
+      << dst_size[kAxisIndex0] << ", " << dst_size[kAxisIndex1] << ", " << dst_size[kAxisIndex2] << ", "
+      << tpipe.tmp_buf << ", " << last_dim_stride
+      << ");" << std::endl;
+  result = ss.str();
+}
+
 Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                             const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result)
-{
-    (void)api_name;
-    (void)api_attr;
-    constexpr size_t kOneDim = 1;
-    constexpr size_t kTwoDims = 2;
-    const auto& x = inputs[0].get();
-    const auto& y = outputs[0].get();
-    // constant-broadcast scene.
-    bool tensor_constant = true;
-    for (size_t i = 0; i < x.vectorized_axis.size(); i++) {
-      auto& src_repeat = x.axis_size[x.vectorized_axis_pos[i]];
-      if (src_repeat != 1) {
-        tensor_constant = false;
-        break;
-      }
-    }
-    if (x.is_constant || tensor_constant) {
-      result = BroadcastScalar(tpipe, current_axis, x, y);
-      return ge::SUCCESS;
-    }
+                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
+                        const ApiAttr &api_attr, std::string &result) {
+  (void)api_name;
+  (void)api_attr;
+  const auto &x = inputs[0].get();
+  const auto &y = outputs[0].get();
 
-    if (x.vectorized_axis.size() != y.vectorized_axis.size()) {
-      GELOGE(ge::FAILED, "Codegen broadcast input vec axis size[%zu] not equal output vec axis size[%zu]",
-                  x.vectorized_axis.size(), y.vectorized_axis.size());
-      return ge::FAILED;
-    }
-
-    vector<size_t> brd_axis;
-    for (size_t i = 0; i < x.vectorized_axis.size(); i++) {
-      auto& dst_repeat = y.axis_size[y.vectorized_axis_pos[i]];
-      auto& src_repeat = x.axis_size[x.vectorized_axis_pos[i]];
-      if (dst_repeat == src_repeat) {
-        continue;
-      }
-      brd_axis.push_back(i);
-    }
-    GE_ASSERT_TRUE((brd_axis.size() <= kTwoDims),
-      "The broadcast axis number (%zu) is too large. The maximum allowed value is %zu", 
-      brd_axis.size(), kTwoDims);
-
-    std::stringstream ss;
-    if (brd_axis.size() == 0) {
-      // DataCopy 32B align
-      std::string dtype_name;
-      GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
-        static_cast<int32_t>(y.dtype));
-      ss << "DataCopy("
-         << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-         << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-         << KernelUtils::SizeAlign() << "(" << y.actual_size << ", 32 / sizeof(" << dtype_name << "))"
-         << ");" << std::endl;
-      result = ss.str();
-      return ge::SUCCESS;
-    }
-
-    std::string tmp;
-    if (brd_axis.size() == kOneDim) {
-      GE_CHK_STATUS_RET(BroadcastOneAxis(tpipe, current_axis, x, y, brd_axis, tmp),
-        "Codegen broadcast one axis failed");
-      ss << tmp;
-    } else if (brd_axis.size() == kTwoDims) {
-      GE_CHK_STATUS_RET(BroadcastTwoAxis(tpipe, current_axis, x, y, brd_axis, tmp),
-        "Codegen broadcast two axis failed");
-      ss << tmp;
-    }
-
-    result = ss.str();
+  // 处理scalar broadcast场景
+  if (IsBroadcastConstantTensor(x)) {
+    BroadcastScalar(tpipe, current_axis, x, y, result);
     return ge::SUCCESS;
+  }
+
+  std::vector<std::pair<bool, std::vector<uint32_t>>> merge_groups;
+  uint32_t broadcast_num = 0;
+  Status status = DimensionCollapse(x, y, merge_groups, broadcast_num);
+  if (status != ge::SUCCESS) {
+    GELOGE(ge::FAILED, "BroadcastApiCall do dimension collapse failed.");
+    return ge::FAILED;
+  }
+
+  // ub内没有broadcast轴，这种场景下，Schedule会删除无效的broadcast节点
+  // 为了防止异常场景，依然保留这种特殊处理逻辑
+  if (broadcast_num == 0) {
+    BroadcastAllCommonAxis(tpipe, current_axis, x, y, result);
+    return ge::SUCCESS;
+  }
+
+  if (broadcast_num == 1) {
+    BroadcastOneAxis(tpipe, current_axis, x, y, merge_groups, result); 
+    return ge::SUCCESS;
+  } 
+
+  GELOGE(ge::FAILED, "BroadcastApiCall don't support multi discontinuous broadcast axis.");
+  return ge::FAILED;
 }
 
 Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
