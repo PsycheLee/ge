@@ -207,6 +207,22 @@ inline Status InsertViewOpNodes(AscGraph &asc_graph, const NodePtr &data_node, c
   return SUCCESS;
 }
 
+inline Status ClearViewOpAttrInfo(ViewOpAttrInfo &attr_info) {
+  attr_info.broadcast_info.clear();
+  attr_info.transpose_info.clear();
+  attr_info.slice_info.two_slice_node_flag = false;
+  attr_info.slice_info.offset_backend = Symbol("");
+  attr_info.slice_info.pre_load_offsets.clear();
+  attr_info.slice_info.pre_load_strides.clear();
+  attr_info.slice_info.load_offsets.clear();
+  attr_info.slice_info.load_strides.clear();
+  attr_info.slice_info.pre_data_strides_save.clear();
+  attr_info.slice_info.pre_data_repeat_save.clear();
+  attr_info.slice_info.pre_load_strides_save.clear();
+  attr_info.slice_info.backend_strides.clear();
+  return SUCCESS;
+}
+
 inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
   auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
   GE_ASSERT_NOTNULL(autofuse_attr);
@@ -241,9 +257,7 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
              node->GetType().c_str(), asc_graph.GetName().c_str());
       GE_ASSERT_SUCCESS(DelNode(asc_graph, node));
     }
-    attr_info.broadcast_info.clear();
-    attr_info.transpose_info.clear();
-    attr_info.slice_info.clear();
+    GE_ASSERT_SUCCESS(ClearViewOpAttrInfo(attr_info));
   }
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));

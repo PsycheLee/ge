@@ -59,18 +59,32 @@ struct CompareSecond {
   }
 };
 
-  // 定义 反推输出数据结构
-  struct ViewOpAttrInfo {
-    std::vector<int64_t> broadcast_info;                      // 用于 broadcast 的轴信息
-    std::vector<std::pair<int64_t, int64_t>> transpose_info;  // 用于 transpose 的轴对信息
-    std::vector<int64_t> slice_info;                      // 用于 slice 的轴信息
-  };
-  // 定义 反推输入数据结构
-  struct TensorAttrInfo {
-    std::vector<int64_t> axis;
-    std::vector<ge::Expression> repeats;
-    std::vector<ge::Expression> strides;
-  };
+// 定义 反推输出数据结构
+struct SliceViewOpAttrInfo {
+  std::vector<ge::Expression> pre_load_offsets;       //还原到每个维度的offset信息
+  std::vector<ge::Expression> pre_load_strides;       //存储每个维度的原始stride信息
+  std::vector<ge::Expression> load_offsets;           //还原到每个维度的offset信息
+  std::vector<ge::Expression> load_strides;           //存储每个维度的原始stride信息
+  std::vector<ge::Expression> pre_data_strides_save;  //存储每个维度的原始stride信息
+  std::vector<ge::Expression> pre_data_repeat_save;   //存储每个维度的原始stride信息
+  std::vector<ge::Expression> pre_load_strides_save;  //存储每个维度的原始stride信息
+  Expression offset_backend;
+  std::vector<ge::Expression> backend_strides;
+  bool two_slice_node_flag;
+};
+
+// 定义 反推输出数据结构
+struct ViewOpAttrInfo {
+  std::vector<int64_t> broadcast_info;                      // 用于 broadcast 的轴信息
+  std::vector<std::pair<int64_t, int64_t>> transpose_info;  // 用于 transpose 的轴对信息
+  SliceViewOpAttrInfo slice_info;                      // 用于 slice 的轴信息
+};
+// 定义 反推输入数据结构
+struct TensorAttrInfo {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+};
 
 class BackendUtils {
  public:
@@ -430,8 +444,7 @@ class BackendUtils {
    * @param attr_info.slice_info 待扩展开发。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node,
-                                   ViewOpAttrInfo& attr_info);
+  static Status BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info);
 
   /**
    * 该函数用于把一个load的反推结果应用到另一个load上。
@@ -443,7 +456,7 @@ class BackendUtils {
    * @param attr_info.slice_info 待扩展。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status ApplyViewOp(const NodePtr &data_node, ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info);
 
   /**
    * 该函数用于将一个节点的输出 Tensor 信息转移到另一个节点。
@@ -569,17 +582,17 @@ class BackendUtils {
   static Status BackSteppingViewOpTranspose(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                        ViewOpAttrInfo &attr_info);
+                                        const NodePtr &load_node, ViewOpAttrInfo &attr_info);
   static Status ApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                      const ViewOpAttrInfo &attr_info);
   static Status ApplyViewOpTranspose(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                      const ViewOpAttrInfo &attr_info);
-  static Status ApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
-                                 const ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr, const NodePtr &data_node,
+                                 const NodePtr &load_node, ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                      ViewOpAttrInfo &attr_info);
-  static Status ApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
-                               const ViewOpAttrInfo &attr_info);
+                                      const NodePtr &load_node, ViewOpAttrInfo &attr_info);
+  static Status ApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr, const NodePtr &data_node,
+                               const NodePtr &load_node, ViewOpAttrInfo &attr_info);
 };
 }  // namespace ge
 
