@@ -426,7 +426,8 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
 
 // brc缓存场景产生的不可复用内存,当前做的不够精细
 static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<int64_t> &axis_ids,
-                                 std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr) {
+                                 std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
+                                 bool is_reduce_after) {
   if (IsOps<Load>(node) &&
       ScheduleUtils::IsAxisStrideAllZero(node->outputs[0].attr.axis, node->outputs[0].attr.strides, axis_ids)) {
     tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
@@ -439,6 +440,10 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
     if (mem_unique && is_compute) {
       tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
     }
+  }
+
+  if (is_reduce_after && !ScheduleUtils::IsStore(node)) {
+    tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
   }
 }
 
@@ -456,10 +461,14 @@ static void GroupAllNodes(const ge::AscGraph &graph,
   // reduce后broadcast前：2
   // gather和scatter的index：3
 
+  bool is_reduce_after = false;
   auto axis_ids = ScheduleUtils::GetAxisIdByAxisType(graph.GetAllAxis(), ascir::Axis::Type::kAxisTypeTileInner);
   for (const auto &node : graph.GetAllNodes()) {
+    if (ScheduleUtils::IsReduce(node)) {
+      is_reduce_after = true;
+    }
     SetGroupId(node, kDefaultGroup, tensor_attr_to_sch_attr);
-    MarkUnReusableTensor(node, axis_ids, tensor_attr_to_sch_attr);
+    MarkUnReusableTensor(node, axis_ids, tensor_attr_to_sch_attr, is_reduce_after);
   }
 
   for (const auto &node : graph.GetAllNodes()) {

@@ -1568,8 +1568,11 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs,
         continue;
       }
       if (inputs[0].axis_strides[i] == Zero && inputs[0].vectorized_strides[vec_cur_idx] == Zero) {
-        vec_cur_idx--;
-        continue;
+        if (vec_cur_idx == 0 || inputs[0].vectorized_strides[vec_cur_idx - 1] == One ||
+            inputs[0].vectorized_strides[vec_cur_idx - 1] == Zero) {
+          vec_cur_idx--;
+          continue;
+        }
       }
       if (!CheckAxisContinuous(inputs, outputs, axis_info, vec_cur_idx)) {
         SaveApiLoopAxisStatus(inputs, outputs, i, vec_cur_idx, axis_info, merge_info, tpipe);
@@ -2352,9 +2355,13 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &tensor, bool copy_in, 
       if (tensor.axis[i] != tensor.vectorized_axis[vec_cur_idx]) {
         continue;
       }
+      // 如果当前轴gm和ub上对应的stride均为0，如果前序轴的stride不为1并且为copy_in流程，则保留当前轴
       if (tensor.axis_strides[i] == Zero && tensor.vectorized_strides[vec_cur_idx] == Zero) {
-        vec_cur_idx--;
-        continue;
+        if (!copy_in || vec_cur_idx == 0 || tensor.vectorized_strides[vec_cur_idx - 1] == One
+            || tensor.vectorized_strides[vec_cur_idx - 1] == Zero) {
+          vec_cur_idx--;
+          continue;
+        }
       }
       ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
       ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
@@ -2448,6 +2455,19 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
   return ge::SUCCESS;
 }
 
+bool IsAxisNeedActualSize(const TPipe &tpipe, const uint32_t axis_pos, const Tensor &tensor)
+{
+  ascir::AxisId axis_id = *(tensor.axis.begin() + axis_pos);
+  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner) {
+    return true;
+  }
+  if (std::find(tensor.vectorized_axis.begin(), tensor.vectorized_axis.end(), axis_id) ==
+    tensor.vectorized_axis.begin()) {
+    return true;
+  }
+  return false;
+}
+
 Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                              const Tensor &in, const Tensor &out, const vector<size_t> &brd_axis_idx, std::string &result) {
   std::stringstream ss;
@@ -2456,9 +2476,12 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     GELOGE(ge::FAILED, "BroadcastOneAxis error output dtype[%d]", static_cast<int32_t>(out.dtype));
     return ge::FAILED;
   }
-  ge::Expression src0(One), src1(Zero), src2(Zero), src1_align(One), src2_align(One);
-  ge::Expression dst0(One), dst1(Zero), dst2(Zero), dst1_align(One), dst2_align(One);
+  ge::Expression src1(Zero), src2(Zero), src1_align(One), src2_align(One);
+  std::string src0_str = "1";
+  ge::Expression dst1(Zero), dst2(Zero), dst1_align(One), dst2_align(One);
+  std::string dst0_str = "1";
   constexpr size_t two_dims = 2UL;
+  ge::Expression last_dim_stride(One);
 
   // 一共两个向量化轴
   if (in.vectorized_axis.size() == two_dims) {
@@ -2476,20 +2499,21 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
     // src0 src1 -> dst0 dst1
     // A    1    -> A    B
     GELOGI("tow axis in all, and broacast axis index is %d", brd_axis_idx[0]);
-    src0 = in.axis_size[in.vectorized_axis_pos[0]];  // 对于场景1： 1   对于场景2：  A
-    dst0 = out.axis_size[out.vectorized_axis_pos[0]]; // A
+    src0_str = tpipe.tiler.ActualSize(in.axis_size[in.vectorized_axis_pos[0]]);  // 对于场景1： 1   对于场景2：  A
+    dst0_str = tpipe.tiler.ActualSize(out.axis_size[out.vectorized_axis_pos[0]]); // A
     src1 = One;
     dst1 = One;
     dst1_align = out.vectorized_strides[0];      // Align B         ==> 取Size 
     // src1_align 场景1：out.vectorized_strides[0]               // Align B         ==> 取Size
     // src1_align 场景2：in.axis_size[in.vectorized_axis_pos[1]] // 1               ==> 取Size
     src1_align = (brd_axis_idx[0] == 0) ? out.vectorized_strides[0] : in.axis_size[in.vectorized_axis_pos[1]];
+    last_dim_stride = in.vectorized_strides[0];
   } else {
     if (brd_axis_idx[0] == 0) {
       GELOGI("great tow axis in all, and broacast axis first axis");
       // 广播轴是第一个向量化轴，后续非广播轴相同直接合并，相当于(1,B) ->(A,B)
-      src0 = in.axis_size[in.vectorized_axis_pos[0]];
-      dst0 = out.axis_size[out.vectorized_axis_pos[0]];
+      src0_str = tpipe.tiler.ActualSize(in.axis_size[in.vectorized_axis_pos[0]]);
+      dst0_str = tpipe.tiler.ActualSize(out.axis_size[out.vectorized_axis_pos[0]]);
       for (std::size_t i = 1; i < in.vectorized_axis.size(); i++) {
         if (in.vectorized_strides[i] == 0 && out.vectorized_strides[i] == 0) {  // in out均为补轴直接跳过
           GELOGI("Waring in/out vec axis[%d] stride both zero", i);
@@ -2516,8 +2540,16 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
           GELOGI("Waring in/out vec axis[%d] stride both zero", i);
           continue;
         }
-        src0 = src0 * in.axis_size[in.vectorized_axis_pos[i]];
-        dst0 = dst0 * out.axis_size[out.vectorized_axis_pos[i]];
+        if (IsAxisNeedActualSize(tpipe, in.vectorized_axis_pos[i], in)) {
+          src0_str = src0_str + " * " + tpipe.tiler.ActualSize(in.axis_size[in.vectorized_axis_pos[i]]);
+        } else {
+          src0_str = src0_str + " * " + tpipe.tiler.Size(in.axis_size[in.vectorized_axis_pos[i]]);
+        }
+        if (IsAxisNeedActualSize(tpipe, out.vectorized_axis_pos[i], out)) {
+          dst0_str = dst0_str + " * " + tpipe.tiler.ActualSize(out.axis_size[out.vectorized_axis_pos[i]]);
+        } else {
+          dst0_str = dst0_str + " * " + tpipe.tiler.Size(out.axis_size[out.vectorized_axis_pos[i]]);
+        }
       }
       src1 = in.axis_size[in.vectorized_axis_pos[brd_axis_idx[0]]];
       dst1 = out.axis_size[out.vectorized_axis_pos[brd_axis_idx[0]]];
@@ -2553,19 +2585,20 @@ Status BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &cu
         GE_ASSERT_TRUE(brd_axis_idx[0] > 1);
         dst1 = One;
         dst1_align = out.vectorized_strides[brd_axis_idx[0] - 1];
+        last_dim_stride = in.vectorized_strides[brd_axis_idx[0] - 1];
       }
     }
   }
   ss << "Broadcast("
       << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], "
       << in << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, in) << "], "
-      << tpipe.tiler.ActualSize(src0) << ", "
+      << src0_str << ", "
       << tpipe.tiler.ActualSize(src1) << " * " << tpipe.tiler.Size(src1_align) << ", "
       << tpipe.tiler.ActualSize(src2) << " * " << tpipe.tiler.Size(src2_align) << ", "
-      << tpipe.tiler.ActualSize(dst0) << ", "
+      << dst0_str << ", "
       << tpipe.tiler.ActualSize(dst1) << " * " << tpipe.tiler.Size(dst1_align) << ", "
       << tpipe.tiler.ActualSize(dst2) << " * " << tpipe.tiler.Size(dst2_align) << ", "
-      << tpipe.tmp_buf
+      << tpipe.tmp_buf << ", " << tpipe.tiler.Size(last_dim_stride)
       << ");" << std::endl;
   result = ss.str();
   return ge::SUCCESS;

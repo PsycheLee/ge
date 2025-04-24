@@ -215,7 +215,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
   EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, 0);
   auto abs1_result = graph.FindNode(abs1.GetName().c_str());
   auto abs3_result = graph.FindNode(abs3.GetName().c_str());
-  EXPECT_EQ(abs1_result->outputs[0].attr.buf.id, abs3_result->outputs[0].attr.buf.id);  // reuse in group
+  EXPECT_NE(abs1_result->outputs[0].attr.buf.id, abs3_result->outputs[0].attr.buf.id);  // not reuse after reduce
 }
 
 TEST(BufQueAllocatorUT, test_vecout_db_reuse) {
@@ -294,7 +294,7 @@ TEST(BufQueAllocatorUT, test_vecout_db_reuse) {
   EXPECT_EQ(abs2_result->outputs[0].attr.que.id, 2);
   EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, 2);
   auto abs3_result = graph.FindNode(abs3.GetName().c_str());
-  EXPECT_EQ(abs3_result->outputs[0].attr.que.id, 1);
+  EXPECT_NE(abs3_result->outputs[0].attr.que.id, 1);
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 3);
 }
 

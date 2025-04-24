@@ -431,4 +431,13 @@ bool ScheduleUtils::IsReduceArFullLoad(const ascir::ImplGraph& implGraph) {
   }
   return false;
 }
+
+bool ScheduleUtils::HasReduceNode(const ascir::ImplGraph &impl_graph) {
+  for (const auto& node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsReduce(node)) {
+      return true;
+    }
+  }
+  return false;
+}
 }  // namespace optimize

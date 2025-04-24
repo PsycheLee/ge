@@ -807,9 +807,9 @@ TEST_F(OptimizerSt, TestSoftmaxGraph_OptimizeSuccess) {
   EXPECT_EQ(load0->outputs[0].attr.mem.reuse_id, 0);
   EXPECT_EQ(load1->outputs[0].attr.que.id, 1);
   EXPECT_EQ(load1->outputs[0].attr.mem.reuse_id, 1);
-  EXPECT_EQ(load2->outputs[0].attr.que.id, 0);
+  EXPECT_NE(load2->outputs[0].attr.que.id, 0);
   EXPECT_EQ(load2->outputs[0].attr.mem.reuse_id, 3);
-  EXPECT_EQ(load3->outputs[0].attr.que.id, 1);
+  EXPECT_NE(load3->outputs[0].attr.que.id, 1);
   EXPECT_EQ(load3->outputs[0].attr.mem.reuse_id, 4);
 }
 

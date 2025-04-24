@@ -254,6 +254,7 @@ class ScheduleUtils {
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
   static bool IsNormStruct(const ascir::ImplGraph &implGraph);
   static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
+  static bool HasReduceNode(const ascir::ImplGraph &impl_graph);
 };
 }  // namespace optimize
 
