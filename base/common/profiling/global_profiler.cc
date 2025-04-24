@@ -492,12 +492,12 @@ ge::Status GlobalProfilingWrapper::ReportTaskMemoryInfo(const std::string &model
 ge::Status GlobalProfilingWrapper::ReportTensorInfo(const uint32_t tid, const bool is_aging,
                                                     const ge::TaskDescInfo &task_desc_info) {
   const size_t total_num = task_desc_info.input_shape.size() + task_desc_info.output_shape.size();
-  GELOGD("[Cann Profiling]tensor size is %zu", total_num);
+  GELOGD("[Cann Profiling]tensor size is %zu, is_aging %u", total_num, static_cast<uint32_t>(is_aging));
   const size_t index = total_num / static_cast<size_t>(MSPROF_GE_TENSOR_DATA_NUM);
   for (size_t j = 0UL; j < index; ++j) {
     MsprofAdditionalInfo tensor_info{};
     BuildSingleProfTensorInfo(tid, task_desc_info, j, static_cast<uint32_t>(MSPROF_GE_TENSOR_DATA_NUM), tensor_info);
-    GE_ASSERT_MSPROF_OK(MsprofReportAdditionalInfo(static_cast<uint32_t>(true), &tensor_info,
+    GE_ASSERT_MSPROF_OK(MsprofReportAdditionalInfo(static_cast<uint32_t>(is_aging), &tensor_info,
                                                    static_cast<uint32_t>(sizeof(MsprofAdditionalInfo))));
   }
 
