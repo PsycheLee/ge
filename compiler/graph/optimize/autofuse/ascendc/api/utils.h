@@ -187,4 +187,21 @@ inline __aicore__ uint64_t Log(uint64_t value) {
   return KernelUtils::CalLog2(value);
 }
 
+inline __aicore__ float Pow(const int base, int exponent) {
+  float result = 1.0;
+  if (exponent >= 0) {
+    for (int i = 0; i < exponent; ++i) {
+      result *= base;
+    }
+  } else {
+    exponent = -exponent;
+    for (int i = 0; i < exponent; ++i) {
+      result *= base;
+    }
+    result = 1 / result;
+  }
+
+  return result;
+}
+
 #endif // __ASCEND_API_UTILS_H__
