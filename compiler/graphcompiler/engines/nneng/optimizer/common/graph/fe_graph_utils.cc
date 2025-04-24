@@ -446,7 +446,7 @@ bool FeGraphUtils::GetTuneKnowledgeResult(const ge::NodePtr &node, const std::ve
                                           const std::map<std::string, std::string> &search_config,
                                           std::string &kb_result_str) {
   bool kb_hit = false;
-  for (const auto op_unique_key : op_unique_keys) {
+  for (const auto &op_unique_key : op_unique_keys) {
     std::vector<std::map<std::string, std::string>> result;
     CannKb::CANN_KB_STATUS cann_kb_status = CannKb::CannKbSearch(op_unique_key, search_config, result);
     if (cann_kb_status != CannKb::CANN_KB_STATUS::CANN_KB_SUCC) {
