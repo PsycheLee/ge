@@ -129,4 +129,12 @@ Status AscGraphInfoComplete::CompleteSizeVar(ge::AscGraph &graph) {
   }
   return ge::SUCCESS;
 }
+
+void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet &size_vars) {
+  auto axes = graph.GetAllAxis();
+  for (const auto &axis : axes) {
+    std::vector<ge::Expression> expressions = axis->size.FreeSymbols();
+    size_vars.insert(expressions.begin(), expressions.end());
+  }
+}
 }  // namespace optimize

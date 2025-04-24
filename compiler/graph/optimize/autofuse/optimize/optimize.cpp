@@ -480,6 +480,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
   GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
   // deserialize ascgraph on ascgraph node
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
+  SizeVarSet original_var_set;
   for (auto &node : fused_graph->GetDirectNodePtr()) {
     if (node->GetType() == kAscGraphNodeType) {
       std::string serialized_ascgraph;
@@ -489,6 +490,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
+      AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
     }
@@ -505,6 +507,12 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
   } else {
     hint_graph = asc_backend_to_ascgraph.begin()->second;
   }
+
+  // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
+  for (const auto &exp : original_var_set) {
+    hint_graph.CreateSizeVar(exp);
+  }
+
   return Optimize(hint_graph, schedule_results);
 }
 
@@ -724,7 +732,6 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。
-  GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteSizeVar(graph), "CompleteSizeVar failed.");
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph), "CompleteApiInfo failed");
   ascir::ImplGraph optimize_graph(graph.GetName().c_str());
   optimize_graph.CopyFrom(graph);

@@ -260,8 +260,8 @@ void ConcatFusionCaseGenerator::UpdateAxisByPath(::ascir::ImplGraph &owner_graph
     path_nodes.pop();
     visited_nodes.emplace(top.get());
     ::ascir::NodeView input_view = std::dynamic_pointer_cast<ge::AscNode>(top);
-    if (!owner_graph.TryApplyAxisReplace(input_view, concat_axis, new_axis)) {
-      continue;
+    if (!ScheduleUtils::IsBuffer(input_view)) {
+      owner_graph.TryApplyAxisReplace(input_view, concat_axis, new_axis);
     }
     // 向上遍历
     for (size_t idx = 0UL; idx < top->GetInDataNodesSize(); ++idx) {

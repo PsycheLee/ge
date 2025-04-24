@@ -159,9 +159,8 @@ ComputeGraphPtr BuildFusedGraphWithSharedData(const std::string node_type = "") 
 
 void CreateAddAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
-  const Expression s0 = graph.CreateSizeVar("s0");
-  const Expression s1 = graph.CreateSizeVar("s1");
-
+  const auto s0 = Symbol("s0");
+  const auto s1 = Symbol("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
 
@@ -217,8 +216,8 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
 
 void CreatAddAscGraph2(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
-  const Expression s0 = graph.CreateSizeVar("s0");
-  const Expression s2 = graph.CreateSizeVar("s2");
+  const auto s0 = Symbol("s0");
+  const auto s2 = Symbol("s2");
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s2);
@@ -356,9 +355,9 @@ void CreateAddAscGraph3(ge::AscGraph &graph) {
 
 void CreatConcatAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
-  const Expression s0 = graph.CreateSizeVar("s0");
-  const Expression s1 = graph.CreateSizeVar("s1");
-  const Expression s2 = graph.CreateSizeVar("s2");
+  const auto s0 = Symbol("s0");
+  const auto s1 = Symbol("s1");
+  const auto s2 = Symbol("s2");
 
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1 + s2 + s2);
@@ -845,6 +844,13 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   AscGraph res_graph("res");
   std::vector<::ascir::ScheduleResult> schedule_results;
   ASSERT_EQ(optimizer.Optimize(compute_graph, res_graph, schedule_results), 0);
+
+  auto all_axis = res_graph.GetAllSizeVar();
+  ASSERT_EQ(all_axis.size(), 3);
+  EXPECT_EQ(all_axis[0]->expr.ToString(), "s0");
+  EXPECT_EQ(all_axis[1]->expr.ToString(), "s1");
+  EXPECT_EQ(all_axis[2]->expr.ToString(), "s2");
+
   ASSERT_EQ(schedule_results.size(), 2UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);

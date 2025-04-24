@@ -14,6 +14,13 @@
 #include "ascgen_log.h"
 
 namespace optimize {
+struct ExpressionComparator {
+  bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
+    return lhs.ToString() < rhs.ToString();
+  }
+};
+using SizeVarSet = std::set<ge::Expression, ExpressionComparator>;
+
 class AscGraphInfoComplete {
  public:
   /**
@@ -26,6 +33,8 @@ class AscGraphInfoComplete {
    * 前端构图不会带上SizeVar，optimize入口推导原子变量
    */
   static Status CompleteSizeVar(ge::AscGraph &graph);
+
+  static void AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet &size_vars);
 };
 }  // namespace optimize
 
