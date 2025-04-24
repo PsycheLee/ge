@@ -271,6 +271,20 @@ LoopVar ToDtypeBitcast(const LoopVar &x, ge::DataType dst_type, ge::DataType src
   return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.ToDtypeBitcast", std::move(readable)));
 }
 
+LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
+  GE_WARN_ASSERT(x.IsValid());
+  LoopKernel kernel = [negative_slope](const std::vector<CseVar> &vars) -> CseVar {
+    return Ops()->LeakyRelu(vars[0], negative_slope);
+  };
+  PrintKernel readable = [negative_slope](const std::vector<std::string> &var_names) -> std::string {
+    std::stringstream ss;
+    ss << "ops.LeakyRelu(" << var_names[0] << ", " << negative_slope << ")";
+    return ss.str();
+  };
+  std::vector<LoopOpPtr> inputs = {x.Op()};
+  return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LeakyRelu", std::move(readable)));
+}
+
 KernelBox StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
                             const std::vector<Expression> &stride, const std::vector<Expression> &input_dims) {
   if (src->GetPeerOutAnchor() != nullptr) {

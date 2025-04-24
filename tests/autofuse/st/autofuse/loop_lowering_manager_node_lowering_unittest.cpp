@@ -781,13 +781,8 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp3 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Gt(tmp0, tmp2)\n"
-            "tmp5 = ops.Mul(tmp0, tmp3)\n"
-            "tmp6 = ops.Where(tmp4, tmp0, tmp5)\n"
-            "tmp7 = ops.Store(\"LeakyRelu_0:0\", tmp6)\n");
+            "tmp1 = ops.LeakyRelu(tmp0, 0)\n"
+            "tmp2 = ops.Store(\"LeakyRelu_0:0\", tmp1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {

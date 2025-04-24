@@ -70,8 +70,9 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
   if (kernel_box.NumOps() == config.max_loop_ops) {
     return "num loop ops reach limited " + std::to_string(config.max_loop_ops);
   }
-  if (kernel_box.NumLoads() == config.max_loop_loads) {
-    return "num loads reach limited " + std::to_string(config.max_loop_loads);
+  if (kernel_box.NumLoads() >= config.max_loop_loads) {
+    return "num loads " + std::to_string(kernel_box.NumLoads()) + "reach limited " +
+           std::to_string(config.max_loop_loads);
   }
   if (kernel_box.TargetBuffer()->GetPeerInDataNodesSize() > config.max_buffer_readers) {
     return "num readers " + std::to_string(kernel_box.TargetBuffer()->GetPeerInDataNodesSize()) + " exceed limited " +
@@ -400,7 +401,7 @@ bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const Lo
              config.max_loop_ops);
       return true;
     }
-    if (kernel_box.NumLoads() > config.max_loop_loads) {
+    if (kernel_box.NumOps() > 1U && kernel_box.NumLoads() > config.max_loop_loads) {
       GELOGI("Kernel box %s num loads %zu > %zu", kernel_box.Name().c_str(), kernel_box.NumLoads(),
              config.max_loop_loads);
       return true;
@@ -735,6 +736,40 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   return GRAPH_SUCCESS;
 }
 
+bool CheckNormalIgnoreLifting(NodePtr &node, size_t min_compute_nodes, size_t min_onenode_indata) {
+  auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  if (fuse_attrs->GetOriginNodes().size() >= min_compute_nodes) {
+    GELOGD("Skip lifting node %s as num fused nodes num %zu >= %zu", node->GetName().c_str(),
+           fuse_attrs->GetOriginNodes().size(), min_compute_nodes);
+    return true;
+  }
+  if (fuse_attrs->GetOriginOutputBuffers().size() > 1U) {
+    GELOGD("Skip lifting node %s as num origin output anchors %zu > 1", node->GetName().c_str(),
+           fuse_attrs->GetOriginOutputBuffers().size());
+    return true;
+  }
+
+  if (!fuse_attrs->GetOptimizedInputBuffers().empty()) {
+    auto optimized_input_buffers = fuse_attrs->GetOptimizedInputBuffers();
+    for (auto optimized_input_buffer : optimized_input_buffers) {
+      if (optimized_input_buffer->GetOwnerNode()->GetType() != "Const" &&
+          optimized_input_buffer->GetOwnerNode()->GetType() != "Constant") {
+        GELOGD("Skip lifting node %s as it optimize buffer loads %s", node->GetName().c_str(),
+               loop::BufferName(*fuse_attrs->GetOptimizedInputBuffers().begin()).c_str());
+        return true;
+          }
+    }
+  }
+
+  if (fuse_attrs->GetOriginNodes().size() == 1U && node->GetAllInDataAnchorsSize() >= min_onenode_indata) {
+    GELOGD("Skip lifting node %s as it Only one node But Input Size %s", node->GetName().c_str(),
+           node->GetAllInDataAnchorsSize());
+    return true;
+  }
+
+  return false;
+}
+
 graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph) {
   GE_ASSERT_NOTNULL(graph);
   std::map<NodePtr, std::vector<NodePtr>> node_maybe_lifting_outputs;
@@ -748,19 +783,8 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
       continue;
     }
     static constexpr size_t kMinComputeNodes = 2U;
-    if (fuse_attrs->GetOriginNodes().size() >= kMinComputeNodes) {
-      GELOGD("Skip lifting node %s as num fused nodes num %zu >= %zu", node->GetName().c_str(),
-             fuse_attrs->GetOriginNodes().size(), kMinComputeNodes);
-      continue;
-    }
-    if (fuse_attrs->GetOriginOutputBuffers().size() > 1U) {
-      GELOGD("Skip lifting node %s as num origin output anchors %zu > 1", node->GetName().c_str(),
-             fuse_attrs->GetOriginOutputBuffers().size());
-      continue;
-    }
-    if (!fuse_attrs->GetOptimizedInputBuffers().empty()) {
-      GELOGD("Skip lifting node %s as it optimize buffer loads %s", node->GetName().c_str(),
-             loop::BufferName(*fuse_attrs->GetOptimizedInputBuffers().begin()).c_str());
+    static constexpr size_t kMinOneNodeInData = 64U;
+    if (CheckNormalIgnoreLifting(node, kMinComputeNodes, kMinOneNodeInData)) {
       continue;
     }
     auto &origin_output = fuse_attrs->GetOriginOutputBuffers()[0];
@@ -1464,7 +1488,7 @@ REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
   AttrUtils::GetListInt(node->GetOpDesc(), "shape_gamma", shape_gamma);
   auto it = find(shape_gamma.begin(), shape_gamma.end(), -1);
   if (it == shape_gamma.end()) {
-    for (size_t i= 0; i < shape_gamma.size(); i++) {
+    for (size_t i = 0; i < shape_gamma.size(); i++) {
       reduce_axis.emplace_back(i);
     }
   } else {
@@ -1588,6 +1612,17 @@ REGISTER_LOWERING(Squeeze) {
   int32_t data_type = 0;
   std::vector<int64_t> vec_axes;
   GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axis", vec_axes));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  std::vector<ge::Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  for (auto &vec_axe : vec_axes) {
+    if (vec_axe < 0) {
+      vec_axe += static_cast<int64_t>(dims.size());
+      GE_WARN_ASSERT(vec_axe >= 0 && static_cast<size_t>(vec_axe) < dims.size(),
+                     "Squeeze axis %ld must >= 0 and within rank %zu", vec_axe, dims.size());
+    }
+  }
+  sort(vec_axes.begin(), vec_axes.end());
   for (size_t i = 0; i < vec_axes.size(); i++) {
     x = loop::Squeeze(x, vec_axes[i] - static_cast<int64_t>(i));
   }
@@ -1618,34 +1653,11 @@ REGISTER_LOWERING(DivNoNan) {
 }
 
 REGISTER_LOWERING(LeakyRelu) {
-  auto x = loop::Load(node->GetInDataAnchor(0));
   float32_t negative_slope = 0.0;
   GE_ASSERT_TRUE(ge::AttrUtils::GetFloat(node->GetOpDesc(), "negative_slope", negative_slope));
-
-  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
-  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
-  auto dtype = desc->GetDataType();
-  vector<Expression> dims;
-  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
-
-  std::ostringstream oss;
-  oss.precision(7);                     // 设置小数点后位数
-  oss << std::fixed << negative_slope;  // 固定小数格式
-  std::string slope_str = oss.str();
-
-  loop::LoopVar scalar_slopevar = loop::Scalar(slope_str, dtype);
-  loop::LoopVar scalar_zerovar = loop::Scalar("0", dtype);
-  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
-  auto scalar_broslope = loop::Broadcast(scalar_slopevar, status);
-  auto scalar_brozero = loop::Broadcast(scalar_zerovar, status);
-
-  auto is_gtzero = loop::Gt(x, scalar_zerovar);
-  auto mul_result = loop::Mul(x, scalar_broslope);
-  auto result = loop::Where(is_gtzero, x, mul_result);
-  loop::Store(node->GetOutDataAnchor(0), result);
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  auto leakyrelu = loop::LeakyRelu(x, negative_slope);
+  loop::Store(node->GetOutDataAnchor(0), leakyrelu);
   return GRAPH_SUCCESS;
 }
 
@@ -1779,15 +1791,15 @@ bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expressio
     string longDims;
     for (size_t i = dimsIdx; i < long_dims.size(); i++) {
       longDims += " " + long_dims[i].ToString();
-      if (long_dims[i] == short_dim) {
+      if (long_dims[i] == short_dim && !checkExist[i]) {
         isFind = true;
         checkExist[i] = true;
         dimsIdx = i;
         break;
       }
     }
-    GE_WARN_ASSERT(isFind, "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s", short_dim.ToString().c_str(),
-                   longDims.c_str());
+    GE_WARN_ASSERT(isFind, "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s",
+                   short_dim.ToString().c_str(), longDims.c_str());
   }
 
   for (size_t i = 0U; i < checkExist.size(); i++) {
@@ -1834,6 +1846,36 @@ REGISTER_LOWERING(Reshape) {
       x = loop::Unsqueeze(x, new_dim);
     }
   }
+  loop::Store(node->GetOutDataAnchor(0), x);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ExpandDims) {
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor axis_tensor;
+  GE_WARN_ASSERT(op.GetInputConstData("axis", axis_tensor) == ge::SUCCESS,
+                 "Force skip lowering node %s %s as dynamic axes", node->GetNamePtr(), node->GetTypePtr());
+
+  int64_t dim = 0;
+  const std::vector<int64_t> dims = axis_tensor.GetTensorDesc().GetShape().GetDims();
+  GE_WARN_ASSERT(dims.size() <= 1U, "ExpandDims axis must be a scalar or vector");
+  const int64_t num_axes = dims.empty() ? 1 : dims[0];
+  GE_WARN_ASSERT(num_axes > 0, "Number of axes must be positive");
+  GE_WARN_ASSERT(axis_tensor.GetData() != nullptr);
+  ge::DataType tensor_dtype = axis_tensor.GetTensorDesc().GetDataType();
+  for (int64_t i = 0; i < num_axes; i++) {
+    if (tensor_dtype == ge::DT_INT32) {
+      int32_t axis = *reinterpret_cast<const int32_t *>(axis_tensor.GetData() + i * sizeof(int32_t));
+      dim = static_cast<int64_t>(axis);
+    } else if (tensor_dtype == ge::DT_INT64) {
+      dim = *reinterpret_cast<const int64_t *>(axis_tensor.GetData() + i * sizeof(int64_t));
+    } else {
+      GE_WARN_ASSERT(false, "ExpandDims must be int32 or int64");
+    }
+  }
+
+  x = loop::Unsqueeze(x, dim);
   loop::Store(node->GetOutDataAnchor(0), x);
   return GRAPH_SUCCESS;
 }

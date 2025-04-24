@@ -1491,8 +1491,8 @@ TEST_F(LoopNodeLoweringUT, LoweringUnsqueeze) {
 TEST_F(LoopNodeLoweringUT, LoweringSqueeze) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "1", "2", "1"});
-    auto squeeze = es::Squeeze(data0, {1, 3});
+    data0.SetSymbolShape({"s0", "1", "2", "1", "1"});
+    auto squeeze = es::Squeeze(data0, {1, 3, -1});
     squeeze.SetSymbolShape({"s0", "2"});
     es_graph_->SetOutput(squeeze, 0);
   }();
@@ -1509,7 +1509,8 @@ TEST_F(LoopNodeLoweringUT, LoweringSqueeze) {
             "tmp0 = ops.Load(\"data0:0\")\n"
             "tmp1 = ops.Squeeze(tmp0, 1)\n"
             "tmp2 = ops.Squeeze(tmp1, 2)\n"
-            "tmp3 = ops.Store(\"Squeeze_0:0\", tmp2)\n");
+            "tmp3 = ops.Squeeze(tmp2, 2)\n"
+            "tmp4 = ops.Store(\"Squeeze_0:0\", tmp3)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringDivNoNan) {
@@ -1563,13 +1564,8 @@ TEST_F(LoopNodeLoweringUT, LoweringLeakyRelu) {
   ASSERT_FALSE(kernel.IsExternKernel());
   EXPECT_EQ(kernel.Readable(),
             "tmp0 = ops.Load(\"data0:0\")\n"
-            "tmp1 = ops.Scalar(\"DT_FLOAT(0.0000000)\")\n"
-            "tmp2 = ops.Scalar(\"DT_FLOAT(0)\")\n"
-            "tmp3 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
-            "tmp4 = ops.Gt(tmp0, tmp2)\n"
-            "tmp5 = ops.Mul(tmp0, tmp3)\n"
-            "tmp6 = ops.Where(tmp4, tmp0, tmp5)\n"
-            "tmp7 = ops.Store(\"LeakyRelu_0:0\", tmp6)\n");
+            "tmp1 = ops.LeakyRelu(tmp0, 0)\n"
+            "tmp2 = ops.Store(\"LeakyRelu_0:0\", tmp1)\n");
 }
 
 TEST_F(LoopNodeLoweringUT, LoweringLeakyReluGrad) {
@@ -1846,6 +1842,51 @@ TEST_F(LoopNodeLoweringUT, ReshapeLoweringFailure4) {
   ASSERT_NE(reshape, nullptr);
 
   ASSERT_NE(LoweringManager::Lowering(reshape), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringExpandDims) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "2"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{2});
+    auto expanddims = es::ExpandDims(data0, axis);
+    expanddims.SetSymbolShape({"s0", "2", "1"});
+    auto axis1 = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{2});
+    auto expanddims1 = es::ExpandDims(data0, axis1);
+    expanddims1.SetSymbolShape({"s0", "2", "1"});
+    auto axis2 = CreateConst(*es_graph_, ge::DT_INT16, {1}, std::vector<int16_t>{2});
+    auto expanddims2 = es::ExpandDims(data0, axis2);
+    expanddims2.SetSymbolShape({"s0", "2", "1"});
+    es_graph_->SetOutput(expanddims, 0);
+    es_graph_->SetOutput(expanddims1, 1);
+    es_graph_->SetOutput(expanddims2, 2);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto expanddims = cg->FindNode("ExpandDims_1");
+  ASSERT_NE(expanddims, nullptr);
+  auto expanddims1 = cg->FindNode("ExpandDims_3");
+  ASSERT_NE(expanddims1, nullptr);
+  auto expanddims2 = cg->FindNode("ExpandDims_5");
+  ASSERT_NE(expanddims2, nullptr);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(expanddims->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Unsqueeze(tmp0, 2)\n"
+            "tmp2 = ops.Store(\"ExpandDims_1:0\", tmp1)\n");
+
+  auto kernel1 = ge::loop::GetKernelBox(expanddims1->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel1.IsExternKernel());
+  EXPECT_EQ(kernel1.Readable(),
+          "tmp0 = ops.Load(\"data0:0\")\n"
+          "tmp1 = ops.Unsqueeze(tmp0, 2)\n"
+          "tmp2 = ops.Store(\"ExpandDims_3:0\", tmp1)\n");
+
+  auto kernel2 = ge::loop::GetKernelBox(expanddims2->GetOutDataAnchor(0));
+  ASSERT_TRUE(kernel2.IsExternKernel());
 }
 
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \

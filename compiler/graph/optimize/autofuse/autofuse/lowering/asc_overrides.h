@@ -589,6 +589,18 @@ class AscOverrides final : public OpOverrides {
     return AscOp<ascir_op::Le>(x1, x2);
   }
 
+  CseVar LeakyRelu(const CseVar &x, float32_t negative_slope) override {
+    const auto cse_key = CseKey<ascir_op::LeakyRelu>(x, negative_slope);
+    auto cached_var = LookUp(cse_key);
+    if (cached_var.IsValid()) {
+      return cached_var;
+    }
+    auto op = MakeAscVar<ascir_op::LeakyRelu>(x);
+    GE_WARN_ASSERT(op.Src() != nullptr);
+    GET_IR_ATTR(LeakyRelu, op.Src())->SetNegative_slope(negative_slope);
+    return MakeCse(cse_key, op);
+  }
+
   CseVar LogicalAnd(const CseVar &x1, const CseVar &x2) override {
     return AscOp<ascir_op::LogicalAnd>(x1, x2);
   }

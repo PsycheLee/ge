@@ -2306,8 +2306,8 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 TEST_F(LoopLoweringToAscBackendUT, SimpleSqueeze) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "1", "2", "1"});
-    auto squeeze = es::Squeeze(data0, {1, 3});
+    data0.SetSymbolShape({"s0", "1", "2", "1", "1"});
+    auto squeeze = es::Squeeze(data0, {1, 3, -1});
     squeeze.SetSymbolShape({"s0", "2"});
     es_graph_->SetOutput(squeeze, 0);
   }();
@@ -3469,6 +3469,85 @@ tmp4 = ascir.BitwiseAnd(BitwiseAnd_0, [tmp1, tmp3])
 tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0], repeats = [s0], strides = [1]}
 tmp6 = ascir.Output(Output_0, [tmp5])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleLeakyRelu) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto unsqueeze = es::LeakyRelu(data0, 1.5f);
+    unsqueeze.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(unsqueeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("LeakyRelu_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp2 = ascir.LeakyRelu(LeakyRelu_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleExpandDims) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"28", "28"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT32, {1}, std::vector<int32_t>{1});
+    auto axis1 = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{1});
+    auto expanddims = es::ExpandDims(data0, axis);
+    expanddims.SetSymbolShape({"28", "1", "28"});
+    auto expanddims1 = es::ExpandDims(data0, axis1);
+    expanddims1.SetSymbolShape({"28", "1", "28"});
+    es_graph_->SetOutput(expanddims, 0);
+    es_graph_->SetOutput(expanddims1, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto expanddims = cg->FindNode("ExpandDims_2");
+  auto expanddims1 = cg->FindNode("ExpandDims_3");
+  ASSERT_NE(expanddims, nullptr);
+  ASSERT_NE(expanddims1, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(expanddims->GetOutDataAnchor(0));
+  auto asc_graph = kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:28, 1:1, 2:28])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [28, 1, 28], strides = [28, 0, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [28, 1, 28], strides = [28, 0, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [28, 1, 28], strides = [28, 0, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
+)");
+
+  auto kernel1 = ge::loop::GetKernelBox(expanddims1->GetOutDataAnchor(0));
+  auto asc_graph1 = kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph1, nullptr);
+  EXPECT_EQ(ReadableAscGraph(asc_graph1->Graph()), R"(AscGraph(graph, axis=[0:28, 1:1, 2:28])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [28, 1, 28], strides = [28, 0, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [28, 1, 28], strides = [28, 0, 1]}
+tmp2 = ascir.Store(Store_0, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [28, 1, 28], strides = [28, 0, 1]}
+tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 

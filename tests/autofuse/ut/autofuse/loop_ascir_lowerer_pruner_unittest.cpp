@@ -551,4 +551,79 @@ tmp7 = ge.Cast(Cast_5, [tmp6])
 ununsed nodes: []
 )");
 }
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
+  int concatN = 64;
+  [this, concatN]() {
+    vector<es::Tensor> datas;
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"1", "s1", "s2"});
+    int i = 1;
+    for (; i < concatN; i++) {
+      string str = "data" + to_string(i);
+      auto datatmp = es_graph_->CreateInput(i, str.c_str(), nullptr);
+      datatmp.SetSymbolShape({"1", "s1", "s2"});
+      datas.push_back(datatmp);
+    }
+
+    auto abs = es::Abs(data);
+    abs.SetSymbolShape({"1", "s1", "s2"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"1", "s1", "s2"});
+    datas.push_back(abs1);
+    auto concat = es::ConcatD(datas, 0, concatN);
+    concat.SetSymbolShape({"64", "s1", "s2"});
+    auto abs2 = es::Abs(concat);
+    abs2.SetSymbolShape({"64", "s1", "s2"});
+    auto abs3 = es::Abs(abs2);
+    abs3.SetSymbolShape({"64", "s1", "s2"});
+    es_graph_->SetOutput(abs3, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  string readable_lifting = "ComputeGraph(graph)\n";
+  int j = 0;
+  for (; j < concatN; j++) {
+    readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
+  }
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(Abs_1_out0_asc, [tmp0])\n";
+  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(ConcatD_2_out0_asc, [tmp1";
+  for (int k = 2; k <= concatN; k++) {
+    concatStr += ", tmp" + to_string(k);
+  }
+  concatStr += "])\n";
+  readable_lifting += concatStr;
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(Abs_4_out0_asc, [tmp" + to_string(j - 1) + "])\n";
+  readable_lifting += "tmp" + to_string(j++) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
+  readable_lifting += "ununsed nodes: []\n";
+  EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
+}
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleReshapeConst) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "1", "s1", "1", "1"});
+    auto shape = es::FileConstant(*es_graph_, {2}, ge::DT_INT32);
+    GeTensorDesc desc(GeShape({2}), ge::FORMAT_ND, ge::DT_INT32);
+    vector<int32_t> vec = {1, 3, 4};
+    GeTensorPtr tensor =
+        std::make_shared<GeTensor>(desc, reinterpret_cast<uint8_t *>(vec.data()), sizeof(int32_t) * vec.size());
+    AttrUtils::SetTensor(shape.GetEsbTensor()->GetProducer()->GetOpDesc(), "shape", tensor);
+    shape.GetEsbTensor()->GetProducer()->GetOpDesc()->SetType(ge::CONSTANT);
+    auto reshape = es::Reshape(x, shape);
+    reshape.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(reshape, 0);
+  }();
+
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+}
 }  // namespace ge
