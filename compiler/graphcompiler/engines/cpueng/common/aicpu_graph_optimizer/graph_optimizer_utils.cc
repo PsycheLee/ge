@@ -85,13 +85,13 @@ ge::Status GraphOptimizerUtils::CheckIsFftsPlus(const ge::OpDescPtr &op_desc_ptr
                                                 ffts::ThreadSliceMapPtr &slice_info_ptr, bool &sgt_flag) {
   AICPU_CHECK_NOTNULL(op_desc_ptr)
   // get ffts+ support info
-  uint32_t thread_scopeId = 0;
-  (void)ge::AttrUtils::GetInt(op_desc_ptr, kAttrNameThreadScopeId, thread_scopeId);
-  if (thread_scopeId == 0) {
+  uint32_t thread_scope_id = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_ptr, kAttrNameThreadScopeId, thread_scope_id);
+  if (thread_scope_id == 0) {
     return ge::FAILED;
   }
   sgt_flag = true;
-  AICPUE_LOGD("start to do ffts+, sgt_flag is [%d], scope_id[%u]", sgt_flag, thread_scopeId);
+  AICPUE_LOGD("start to do ffts+, sgt_flag is [%d], scope_id[%u]", sgt_flag, thread_scope_id);
 
   // get sgt info
   slice_info_ptr = op_desc_ptr->TryGetExtAttr(kAttrNameSgtStruct, slice_info_ptr);

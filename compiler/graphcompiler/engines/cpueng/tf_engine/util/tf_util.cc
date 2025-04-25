@@ -32,7 +32,7 @@ uint64_t GenerateUniqueId() {
 }
 
 TFDataType ConvertGeDataType2TfDataType(ge::DataType data_type, bool is_ref) {
-  static const std::map<ge::DataType, TFDataType> data_type_map = {
+  static const std::map<ge::DataType, TFDataType> DataTypeMap = {
       {ge::DataType::DT_FLOAT16, TFDataType::DT_HALF},
       {ge::DataType::DT_FLOAT, TFDataType::DT_FLOAT},
       {ge::DataType::DT_DOUBLE, TFDataType::DT_DOUBLE},
@@ -60,8 +60,8 @@ TFDataType ConvertGeDataType2TfDataType(ge::DataType data_type, bool is_ref) {
       {ge::DataType::DT_UINT1, TFDataType::DT_BOOL}};
 
   const auto diff = TFDataType::DT_FLOAT_REF - TFDataType::DT_FLOAT;
-  std::map<ge::DataType, TFDataType>::const_iterator iter = data_type_map.find(data_type);
-  if (iter != data_type_map.end()) {
+  std::map<ge::DataType, TFDataType>::const_iterator iter = DataTypeMap.find(data_type);
+  if (iter != DataTypeMap.end()) {
     if (is_ref) {
       TFDataType tf_data_type = iter->second;
       // Avoid mishandling DT_STRING_REF
@@ -78,7 +78,7 @@ TFDataType ConvertGeDataType2TfDataType(ge::DataType data_type, bool is_ref) {
 }
 
 bool ConvertString2TfDataType(const string &elem, TFDataType &data_type) {
-  static const map<string, TFDataType> data_type_map = {
+  static const map<string, TFDataType> DataTypeMap = {
       {"DT_INT8", TFDataType::DT_INT8},
       {"DT_UINT8", TFDataType::DT_UINT8},
       {"DT_INT16", TFDataType::DT_INT16},
@@ -105,9 +105,9 @@ bool ConvertString2TfDataType(const string &elem, TFDataType &data_type) {
       {"DT_BF16", TFDataType::DT_BFLOAT16},
       {"DT_UINT1", TFDataType::DT_BOOL}};
 
-  auto it = data_type_map.find(elem);
-  // only data_type in configure file exists in data_type_map, save it and return
-  if (it != data_type_map.end()) {
+  auto it = DataTypeMap.find(elem);
+  // only data_type in configure file exists in DataTypeMap, save it and return
+  if (it != DataTypeMap.end()) {
       data_type = it->second;
       return true;
   }

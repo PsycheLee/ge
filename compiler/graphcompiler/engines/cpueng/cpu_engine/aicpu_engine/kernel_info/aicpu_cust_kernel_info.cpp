@@ -109,7 +109,7 @@ bool AicpuCustKernelInfo::GetCustJsonFile(const std::string &path) {
   return true;
 }
 
-bool AicpuCustKernelInfo::ReadCustJsonFile(const std::string &userName, const std::string &cust_ops_file_path) {
+bool AicpuCustKernelInfo::ReadCustJsonFile(const std::string &user_name, const std::string &cust_ops_file_path) {
   nlohmann::json cust_op_info_file;
   std::ifstream ifs(cust_ops_file_path);
   AICPU_IF_BOOL_EXEC(!ifs.is_open(), AICPUE_LOGW("Open custom op impl %s failed, do next", cust_ops_file_path.c_str());
@@ -121,9 +121,9 @@ bool AicpuCustKernelInfo::ReadCustJsonFile(const std::string &userName, const st
       AICPU_REPORT_INNER_ERROR("Parse custom json file[%s] failed.",
           cust_ops_file_path.c_str());
       return true);
-  AICPUE_LOGD("userName is %s, cust_op_info_file = %s", userName.c_str(), cust_op_info_file.dump().c_str());
+  AICPUE_LOGD("user_name is %s, cust_op_info_file = %s", user_name.c_str(), cust_op_info_file.dump().c_str());
 
-  custop_info_json_file_.emplace_back(pair<string, nlohmann::json>(userName, cust_op_info_file));
+  custop_info_json_file_.emplace_back(pair<string, nlohmann::json>(user_name, cust_op_info_file));
 
   return true;
 }

@@ -649,7 +649,7 @@ ge::Status BuildFftsPlusAicpuNodeDef(const ge::OpDescPtr &op_desc_ptr,
   return ge::SUCCESS;
 }
 
-ge::OpDescPtr CreateConstNode(const int insertPosition) {
+ge::OpDescPtr CreateConstNode(const int insert_position) {
   ge::GeTensorPtr op_tensor = MakeShared<ge::GeTensor>();
   auto shape = ge::GeShape(std::vector<int64_t>({kConstdim}));
   op_tensor->MutableTensorDesc().SetDataType(ge::DT_INT32);
@@ -660,7 +660,7 @@ ge::OpDescPtr CreateConstNode(const int insertPosition) {
   op_tensor->MutableTensorDesc().SetOriginShape(shape);
   // NCDHW->NDHWC
   std::vector<int32_t> tensor_value = {0, 2, 3, 4, 1};
-  if (insertPosition == 1) {
+  if (insert_position == 1) {
     // NDHWC->NCDHW
     tensor_value = {0, 4, 1, 2, 3};
   }
@@ -680,8 +680,8 @@ ge::OpDescPtr CreateConstNode(const int insertPosition) {
 }
 
 ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name,
-    ge::GeTensorDesc tensor_desc, const int insertPosition) {
-  ge::OpDescPtr perm_const_desc = CreateConstNode(insertPosition);
+    ge::GeTensorDesc tensor_desc, const int insert_position) {
+  ge::OpDescPtr perm_const_desc = CreateConstNode(insert_position);
   if (perm_const_desc == nullptr) {
     AICPU_REPORT_CALL_ERROR("CreateConstNode failed");
     return nullptr;
@@ -708,7 +708,7 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
     return nullptr;
   }
   vector<int64_t> x_shape = tensor_desc.GetShape().GetDims();
-  if (insertPosition == 0) {
+  if (insert_position == 0) {
     int64_t shape_c = x_shape[kCaxis];
     x_shape[kCaxis] = x_shape[kDaxis];
     x_shape[kDaxis] = x_shape[kHaxis];
@@ -716,7 +716,7 @@ ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name
     x_shape[kWaxis] = shape_c;
     tensor_desc.SetFormat(ge::FORMAT_NDHWC);
     tensor_desc.SetShape(ge::GeShape({x_shape}));
-  } else if (insertPosition == 1) {
+  } else if (insert_position == 1) {
     int64_t shape_d = x_shape[kWaxis];
     x_shape[kWaxis] = x_shape[kHaxis];
     x_shape[kHaxis] = x_shape[kDaxis];

@@ -109,7 +109,7 @@ ge::Status Optimizer::InitSlicePattern(const std::string &slice,
   if (slice == "") {
     return SUCCESS;
   }
-  const std::map<std::string, fe::SlicePattern> STR_SLICE_PATTERN_MAP {
+  const std::map<std::string, fe::SlicePattern> str_slice_pattern_map {
         {"elemwise", fe::ELEMENT_WISE},
         {"elemwiseBroadcast", fe::ELEMENT_WISE_BROADCAST},
         {"broadcast", fe::BROADCAST},
@@ -122,8 +122,8 @@ ge::Status Optimizer::InitSlicePattern(const std::string &slice,
         {"segment", fe::SLICE_PATTERN_SEGMENT},
   };
   AICPUE_LOGD("op[%s], slice[%s]", node->GetName().c_str(), slice.c_str());
-  auto iter = STR_SLICE_PATTERN_MAP.find(slice);
-  if (iter == STR_SLICE_PATTERN_MAP.end()) {
+  auto iter = str_slice_pattern_map.find(slice);
+  if (iter == str_slice_pattern_map.end()) {
     AICPU_REPORT_CALL_ERROR("slice[%s] is invalid", slice.c_str());
     return FAILED;
   }
