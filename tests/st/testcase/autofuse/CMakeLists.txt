@@ -29,6 +29,7 @@ target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}/inc
         ${AIR_CODE_DIR}/inc/framework/
         ${AIR_CODE_DIR}/tests/depends/op_stub
+        ${AIR_CODE_DIR}/tests/depends/aihacb_autofusion/src
         ${AIR_CODE_DIR}/tests/framework/ge_graph_dsl/include
         ${AIR_CODE_DIR}/tests/framework/easy_graph/include
         ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include

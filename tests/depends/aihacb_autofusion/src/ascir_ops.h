@@ -265,6 +265,66 @@ struct Workspace : public ge::Operator {
 }
 }
 
+
+// Defined at ascir_builtin_ops.cpp:183
+namespace ge {
+namespace ascir_op {
+struct LeakyRelu : public ge::Operator {
+  static constexpr const char *Type = "LeakyRelu";
+  AscNodeAttr &attr;
+  struct AscLeakyReluIrAttrDef: public AscIrAttrDefBase {
+    ~AscLeakyReluIrAttrDef() override = default;
+    graphStatus GetNegative_slope(float&  negative_slope) const {
+      auto attr_value = attr_store_.GetAnyValue("negative_slope");
+      GE_WARN_ASSERT(attr_value != nullptr);
+      return attr_value->GetValue(negative_slope);
+    }
+    graphStatus SetNegative_slope(float negative_slope) {
+      auto attr_value = attr_store_.GetOrCreateAnyValue("negative_slope");
+      ASCIR_ASSERT_NOTNULL(attr_value);
+      return attr_value->SetValue(negative_slope);
+    }
+  };
+  AscLeakyReluIrAttrDef &ir_attr;
+  AscOpInput<0> x;
+  AscOpOutput y;
+  inline LeakyRelu(const char *name) : ge::Operator(name, Type), attr(AscNodeAttr::Create<AscLeakyReluIrAttrDef>(*this)), ir_attr(dynamic_cast<AscLeakyReluIrAttrDef&>(*(attr.ir_attr))),
+    x(this),
+    y(this, 0) {
+    this->InputRegister("x");
+    this->OutputRegister("y");
+    y.TryInitTensorAttr();
+  }
+  inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
+                                      std::vector<DataType>& expect_output_dtypes) {
+    // 校验入参容器的元素个数是否合法
+    GE_ASSERT_EQ(input_dtypes.size(), 1U);
+    GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
+
+    // 校验同sym的输入的dtype是否在注册范围内并且一致
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
+
+    // 输出外部不指定的时候，生成推导的代码
+    if (expect_output_dtypes.empty()) {
+      expect_output_dtypes.push_back(input_dtypes[0]);
+      return SUCCESS;
+    }
+    // 输出外部指定，生成校验的代码
+    GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
+    return SUCCESS;
+  };
+  inline LeakyRelu& operator=(const LeakyRelu&) = delete;
+  inline LeakyRelu(LeakyRelu &&) = delete;
+  inline LeakyRelu(const LeakyRelu &other) : ge::Operator(other), attr(other.attr), ir_attr(dynamic_cast<AscLeakyReluIrAttrDef&>(*(attr.ir_attr))),
+    x(this),
+    y(this, 0) {
+    y.TryInitTensorAttr();
+  }
+};
+}
+}
+
 // Defined at ascir_builtin_ops.cpp:40
 namespace ge {
 namespace ascir_op {
@@ -273,12 +333,12 @@ struct Load : public ge::Operator {
   AscNodeAttr &attr;
   struct AscLoadIrAttrDef: public AscIrAttrDefBase {
     ~AscLoadIrAttrDef() override = default;
-    graphStatus GetOffset(std::string&  offset) const {
+    graphStatus GetOffset(ge::Expression&  offset) const {
       auto attr_value = attr_store_.GetAnyValue("offset");
       GE_WARN_ASSERT(attr_value != nullptr);
       return attr_value->GetValue(offset);
     }
-    graphStatus SetOffset(std::string offset) {
+    graphStatus SetOffset(ge::Expression offset) {
       auto attr_value = attr_store_.GetOrCreateAnyValue("offset");
       ASCIR_ASSERT_NOTNULL(attr_value);
       return attr_value->SetValue(offset);
@@ -293,15 +353,15 @@ struct Load : public ge::Operator {
     this->InputRegister("x");
     this->OutputRegister("y");
     y.TryInitTensorAttr();
- }
+  }
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
-                                     std::vector<DataType>& expect_output_dtypes) {
+                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
     GE_ASSERT_EQ(input_dtypes.size(), 1U);
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32};
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
     GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
@@ -313,9 +373,17 @@ struct Load : public ge::Operator {
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
     return SUCCESS;
   };
+  inline Load& operator=(const Load&) = delete;
+  inline Load(Load &&) = delete;
+  inline Load(const Load &other) : ge::Operator(other), attr(other.attr), ir_attr(dynamic_cast<AscLoadIrAttrDef&>(*(attr.ir_attr))),
+    x(this),
+    y(this, 0) {
+    y.TryInitTensorAttr();
+  }
 };
 }
 }
+  
 
 // Defined at ascir_builtin_ops.cpp:43
 namespace ge {
@@ -325,12 +393,12 @@ struct Store : public ge::Operator {
   AscNodeAttr &attr;
   struct AscStoreIrAttrDef: public AscIrAttrDefBase {
     ~AscStoreIrAttrDef() override = default;
-    graphStatus GetOffset(std::string&  offset) const {
+    graphStatus GetOffset(ge::Expression&  offset) const {
       auto attr_value = attr_store_.GetAnyValue("offset");
       GE_WARN_ASSERT(attr_value != nullptr);
       return attr_value->GetValue(offset);
     }
-    graphStatus SetOffset(std::string offset) {
+    graphStatus SetOffset(ge::Expression offset) {
       auto attr_value = attr_store_.GetOrCreateAnyValue("offset");
       ASCIR_ASSERT_NOTNULL(attr_value);
       return attr_value->SetValue(offset);
@@ -345,15 +413,15 @@ struct Store : public ge::Operator {
     this->InputRegister("x");
     this->OutputRegister("y");
     y.TryInitTensorAttr();
- }
+  }
   inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
-                                     std::vector<DataType>& expect_output_dtypes) {
+                                      std::vector<DataType>& expect_output_dtypes) {
     // 校验入参容器的元素个数是否合法
     GE_ASSERT_EQ(input_dtypes.size(), 1U);
     GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
 
     // 校验同sym的输入的dtype是否在注册范围内并且一致
-    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32};
+    const static std::set<ge::DataType> support_dtypes_of_sym_T = {DT_FLOAT, DT_FLOAT16, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32, DT_INT64, DT_UINT64};
     GE_WARN_ASSERT(support_dtypes_of_sym_T.find(input_dtypes[0]) != support_dtypes_of_sym_T.end());
 
     // 输出外部不指定的时候，生成推导的代码
@@ -365,6 +433,13 @@ struct Store : public ge::Operator {
     GE_WARN_ASSERT(input_dtypes[0] == expect_output_dtypes[0]);
     return SUCCESS;
   };
+  inline Store& operator=(const Store&) = delete;
+  inline Store(Store &&) = delete;
+  inline Store(const Store &other) : ge::Operator(other), attr(other.attr), ir_attr(dynamic_cast<AscStoreIrAttrDef&>(*(attr.ir_attr))),
+    x(this),
+    y(this, 0) {
+    y.TryInitTensorAttr();
+  }
 };
 }
 }
@@ -2867,7 +2942,7 @@ inline AscOpOutput ContiguousWorkspace(const char *name, ge::AscGraph &graph, ge
 
   return op.y;
 }
-inline AscOpOutput Load(const char* name, const ge::AscOpOutput &x_in, const std::string &offset) {
+inline AscOpOutput Load(const char* name, const ge::AscOpOutput &x_in, const ge::Expression &offset) {
   const auto &op_ptr = std::make_shared<ge::ascir_op::Load>(name);
   auto &op = *op_ptr;
   const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
@@ -2903,7 +2978,7 @@ inline AscOpOutput Load(const char* name, const ge::AscOpOutput &x_in) {
 
   return op.y;
 }
-inline AscOpOutput Store(const char* name, const ge::AscOpOutput &x_in, const std::string &offset) {
+inline AscOpOutput Store(const char* name, const ge::AscOpOutput &x_in, const ge::Expression &offset) {
   const auto &op_ptr = std::make_shared<ge::ascir_op::Store>(name);
   auto &op = *op_ptr;
   const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
@@ -2922,7 +2997,7 @@ inline AscOpOutput Store(const char* name, const ge::AscOpOutput &x_in, const st
 
   return op.y;
 }
-inline void Store(const char *name, const ge::AscOpOutput &ub_in, ge::AscOpOutput &gm_output, const std::string &offset) {
+inline void Store(const char *name, const ge::AscOpOutput &ub_in, ge::AscOpOutput &gm_output, const ge::Expression &offset) {
   auto store_out = Store(name, ub_in, offset);
   auto &gm_producer = const_cast<Operator &>(gm_output.GetOwnerOp());
   auto &store_op = const_cast<Operator &>(store_out.GetOwnerOp());
@@ -3630,6 +3705,45 @@ inline AscOpOutput Muls(const char* name, const ge::AscOpOutput &x_in) {
 
   return op.y;
 }
+
+inline AscOpOutput LeakyRelu(const char* name, const ge::AscOpOutput &x_in, const float &negative_slope) {
+  const auto &op_ptr = std::make_shared<ge::ascir_op::LeakyRelu>(name);
+  auto &op = *op_ptr;
+  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  desc->SetExtAttr(RELATED_OP, op_ptr);
+
+  op.x = x_in;
+
+  op.ir_attr.SetNegative_slope(negative_slope);
+
+  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
+
+  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
+  THROW(PadOutputViewToSched(op.y));
+  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
+
+  return op.y;
+}
+
+inline AscOpOutput LeakyRelu(const char* name, const ge::AscOpOutput &x_in) {
+  const auto &op_ptr = std::make_shared<ge::ascir_op::LeakyRelu>(name);
+  auto &op = *op_ptr;
+  const auto &desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  desc->SetExtAttr(RELATED_OP, op_ptr);
+
+  op.x = x_in;
+
+  op.attr.sched.exec_order = CodeGenUtils::GenNextExecId(op);
+  SET_SCHED_AXIS_IF_IN_CONTEXT(op);
+
+  op.y.mem->tensor_id = CodeGenUtils::GenNextTensorId(op);
+  THROW(PadOutputViewToSched(op.y));
+  *op.y.vectorized_axis = AxisUtils::GetDefaultVectorizedAxis(*op.y.axis, op.attr.sched.loop_axis);
+
+  return op.y;
+}
+
 inline AscOpOutput Concat(const char* name) {
   const auto &op_ptr = std::make_shared<ge::ascir_op::Concat>(name);
   auto &op = *op_ptr;
