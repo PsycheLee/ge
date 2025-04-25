@@ -132,8 +132,7 @@ std::string GenConsExprPrint(const ArgsManager &args_manager,
   return output;
 }
 
-std::string GenInputParamsPrint(const ArgsManager &args_manager,
-                                const std::string &group_prefix,
+std::string GenInputParamsPrint(const ArgsManager &args_manager, const std::string &group_prefix,
                                 const int32_t log_level) {
   std::string set_code;
   std::string param;
@@ -223,8 +222,8 @@ inline std::string GenCurBlockDim(const std::string &item_prefix, const std::vec
 }
 }  // namespace
 inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
-    std::set<std::string> &tiling_data_vars,
-    std::map<std::string, std::string> &type_name_to_definition) {
+                                std::set<std::string> &tiling_data_vars,
+                                std::map<std::string, std::string> &type_name_to_definition) {
   ge::CodePrinter dumper;
   if (TilingDataGenUtils::NeedWrittenTilingData(var_names, tiling_data_vars)) {
     TilingDataGenUtils::WriteTilingDataElement(dumper, tiling_data_vars, var_names);
@@ -274,8 +273,7 @@ inline std::string RemoveSpace(std::string str) {
 }
 
 TilingCodeGenImpl::TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
-                                     const TilingModelInfo &tiling_model_info,
-                                     const ScoreFuncs &score_funcs,
+                                     const TilingModelInfo &tiling_model_info, const ScoreFuncs &score_funcs,
                                      const bool is_uniq_group)
     : op_name_(op_name),
       config_(config),
@@ -292,8 +290,8 @@ TilingCodeGenImpl::TilingCodeGenImpl(const std::string &op_name, const TilingCod
     extra_info_config_.do_input_args_proc = true;
     extra_info_config_.do_api_tiling = true;
   }
-  for (const auto& model_info : tiling_model_info) {
-    const auto& hardware_cons = model_info.hardware_cons;
+  for (const auto &model_info : tiling_model_info) {
+    const auto &hardware_cons = model_info.hardware_cons;
     if (hardware_cons.find(HardwareDef::UB) != hardware_cons.cend()) {
       hardware_has_ub_ = true;
       break;
@@ -425,7 +423,7 @@ ge::Status TilingCodeGenImpl::GenHeaderVarsDef() {
   std::map<std::string, std::string> extra_tiling_data;
   if (config_.gen_extra_infos) {
     GE_ASSERT_SUCCESS(extra_info_generator_.GetExtraTilingDataDef(extra_tiling_data),
-        "Generate extra tiling data failed.");
+                      "Generate extra tiling data failed.");
   }
   tiling_data_def += DumpTilingData(extra_tiling_data);
   // 增加一个tiling_key的param
@@ -495,10 +493,92 @@ ge::Status TilingCodeGenImpl::GenHeaderInclude() {
   return ge::SUCCESS;
 }
 
+void TilingCodeGenImpl::InitTilingUpperBound(const std::vector<Expr> &hardware_args, const ArgsManager &args_manager, 
+                                              const HardwareDef &hardware_def, std::map<std::string, bool> &visited) {
+  auto input_vars = GetVarsNames(args_manager.GetInputVars());
+  auto const_vars = GetConstVarNames(args_manager.GetConstVars());
+  for (const auto hardware_arg : hardware_args) {
+    if ((std::find(input_vars.begin(), input_vars.end(), Str(hardware_arg)) != input_vars.end()) ||
+        (std::find(const_vars.begin(), const_vars.end(), Str(hardware_arg)) != const_vars.end())) {
+      continue;
+    }
+    if (visited.find(Str(hardware_arg) + "_upper_bound") != visited.end()) {
+      continue;
+    }
+    tiling_func_.AddLine("    int32_t " + Str(hardware_arg) + "_upper_bound = 1;");
+    visited.insert({Str(hardware_arg) + "_upper_bound", true});
+    std::vector<Expr> from_axes;
+    if (hardware_def == HardwareDef::UB) {
+      from_axes = args_manager.GetAncestor(hardware_arg);
+    } else if (hardware_def == HardwareDef::CORENUM) {
+      from_axes = args_manager.GetParentVars(hardware_arg);
+    }
+    std::string hardware_arg_value = "";
+    for (uint32_t i = 0u; i < from_axes.size(); ++i) {
+      auto primary_args = from_axes[i].FreeSymbols();
+      if (primary_args.empty() && from_axes[i].IsConstExpr()) {
+        hardware_arg_value += "      " + Str(hardware_arg) + "_upper_bound *= " + Str(from_axes[i]) + ";\n";
+        continue;
+      }
+      for (uint32_t j = 0u; j < primary_args.size(); ++j) {
+        auto pri_arg = primary_args[j];
+        if (visited.find(Str(pri_arg)) == visited.end()) {
+          hardware_arg_value += "      double " + Str(pri_arg) + " = tiling_data.get_" + Str(pri_arg) + "();\n";
+          visited.insert({Str(pri_arg), true});
+        } else {
+          hardware_arg_value += "    " + Str(pri_arg) + " = tiling_data.get_" + Str(pri_arg) + "();\n";
+        }
+      }
+      hardware_arg_value += "    " + Str(hardware_arg) + "_upper_bound *= " + Str(from_axes[i]) + ";\n";
+    }
+    tiling_func_.AddLine(hardware_arg_value);
+    tiling_func_.AddLine("    tiling_data.set_" + Str(hardware_arg) + "(" + Str(hardware_arg) + "_upper_bound);");
+  }
+}
+
+// 小shape场景如果不做tiling，原始shape全载，ubsize不超过50%的ub大小，那么直接返回不做tiling切分
+ge::Status TilingCodeGenImpl::GenSmallShapeTiling(const ModelInfo &model_info) {
+  ArgsManager args_manager(model_info);
+  GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+  // 仅针对vector算子做优化
+  auto hardware_cons = args_manager.GetTotalHardwareCons();
+  if ((hardware_cons.find(HardwareDef::UB) == hardware_cons.end()) ||
+      (hardware_cons.find(HardwareDef::L1) != hardware_cons.end()) ||
+      (hardware_cons.find(HardwareDef::L1) != hardware_cons.end()) ||
+      (hardware_cons.find(HardwareDef::L0A) != hardware_cons.end()) ||
+      (hardware_cons.find(HardwareDef::L0B) != hardware_cons.end()) ||
+      (hardware_cons.find(HardwareDef::L0C) != hardware_cons.end())) {
+    return ge::SUCCESS;
+  }
+
+  tiling_func_.AddLine("  bool TrySmallShapeTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
+  std::map<std::string, bool> visited;
+  for (const auto &pair : args_manager.GetTotalHardwareCons()) {
+    if (pair.first == HardwareDef::UB) {
+      auto hardware_expr = pair.second;
+      auto hardware_args = hardware_expr.FreeSymbols();
+      InitTilingUpperBound(hardware_args, args_manager, pair.first, visited);
+      tiling_func_.AddLine("    if ((Getub_size(tiling_data) < 0) || (tiling_data.get_ub_size() < static_cast<double>(Getub_size(tiling_data)))) {");
+      tiling_func_.AddLine("      return false;");
+      tiling_func_.AddLine("    }");
+    }
+  }
+  for (const auto &pair : args_manager.GetTotalHardwareCons()) {
+    if (pair.first == HardwareDef::CORENUM) {
+      auto hardware_expr = pair.second;
+      auto hardware_args = hardware_expr.FreeSymbols();
+      InitTilingUpperBound(hardware_args, args_manager, pair.first, visited);
+    }
+  }
+  tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingCaseId[" + std::to_string(model_info.tiling_case_id) + "]Match small shape, apply small shape strategy.\");");
+  tiling_func_.AddLine("    return true;");
+  tiling_func_.AddLine("  }");
+  return ge::SUCCESS;
+}
+
 ge::Status TilingCodeGenImpl::GenGetTiling() {
   if (config_.with_tiling_ctx) {
-    tiling_func_.AddLine(std::string("  bool GetTiling(") + config_.tiling_data_type_name +
-      " &tiling_data, gert::TilingContext *context" + (hardware_has_ub_ ? ", double &cur_ub_ratio" : "") + ") {");
+    tiling_func_.AddLine(std::string("  bool GetTiling(") + config_.tiling_data_type_name + " &tiling_data, gert::TilingContext *context" + (hardware_has_ub_ ? ", double &cur_ub_ratio" : "") + ") {");
     tiling_func_.AddLine("    if (CheckContext(context) != true) {");
     tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Check context failed.\");");
     tiling_func_.AddLine("      return false;");
@@ -508,8 +588,7 @@ ge::Status TilingCodeGenImpl::GenGetTiling() {
     tiling_func_.AddLine("      return false;");
     tiling_func_.AddLine("    }");
   } else {
-    tiling_func_.AddLine(std::string("  bool GetTiling(") + config_.tiling_data_type_name + " &tiling_data" +
-      (hardware_has_ub_ ? ", double &cur_ub_ratio" : "") + ") {");
+    tiling_func_.AddLine(std::string("  bool GetTiling(") + config_.tiling_data_type_name + " &tiling_data" + (hardware_has_ub_ ? ", double &cur_ub_ratio" : "") + ") {");
   }
   if (config_.gen_extra_infos && config_.with_tiling_ctx) {
     tiling_func_.AddLine("    if (!CheckIsCapable(tiling_data)) {");
@@ -518,10 +597,17 @@ ge::Status TilingCodeGenImpl::GenGetTiling() {
     tiling_func_.AddLine("    }");
   }
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Execute DoTiling.\");");
+  if (config_.enable_small_shape_strategy) {
+    tiling_func_.AddLine("    if (!TrySmallShapeTiling(tiling_data)) {");
+    tiling_func_.AddLine("      OP_LOGD(OP_NAME, \"The shape does not match small shape pattern. Turn to main tiling procedure\");");
+  }
   tiling_func_.AddLine("    if (!DoTiling(tiling_data)) {");
   tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Failed to do tiling.\");");
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("    }");
+  if (config_.enable_small_shape_strategy) {
+    tiling_func_.AddLine("    }");
+  }
   tiling_func_.AddLine("    DoApiTiling(tiling_data);");
   tiling_func_.AddLine("    GeneralTiling(tiling_data);");
   if (config_.gen_extra_infos) {
@@ -545,7 +631,9 @@ ge::Status TilingCodeGenImpl::GenGetTiling() {
 ge::Status TilingCodeGenImpl::GenCheckNumFunc() {
   tiling_func_.AddLine("  bool TilingVarsNumCheck(gert::TilingContext *context) {");
   tiling_func_.AddLine("    if (context->GetComputeNodeInfo()->GetInputsNum() != input_num_) {");
-  tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Expect input num is [%lu], current value is [%lu], invalid input num.\", input_num_, context->GetComputeNodeInfo()->GetInputsNum());");
+  tiling_func_.AddLine(
+      "      OP_LOGW(OP_NAME, \"Expect input num is [%lu], current value is [%lu], invalid input num.\", input_num_, "
+      "context->GetComputeNodeInfo()->GetInputsNum());");
   tiling_func_.AddLine("      return false;");
   tiling_func_.AddLine("    }");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingVarsNumCheck success.\");");
@@ -557,9 +645,12 @@ ge::Status TilingCodeGenImpl::GenCheckNumFunc() {
 ge::Status TilingCodeGenImpl::GenCheckDtypeFunc() {
   tiling_func_.AddLine("  bool TilingVarsDtypeCheck(gert::TilingContext *context) {");
   tiling_func_.AddLine("    for (uint32_t i = 0; i < input_num_; i++) {");
-  tiling_func_.AddLine("      if (static_cast<uint32_t>(context->GetInputTensor(i)->GetDataType()) != input_dtype_[i]) {");
-  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_dtype_[%u] = [%u], current value is [%u], invalid input dtype.\", i, input_dtype_[i],"
-                        " context->GetInputTensor(i)->GetDataType());");
+  tiling_func_.AddLine(
+      "      if (static_cast<uint32_t>(context->GetInputTensor(i)->GetDataType()) != input_dtype_[i]) {");
+  tiling_func_.AddLine(
+      "        OP_LOGW(OP_NAME, \"expect input_dtype_[%u] = [%u], current value is [%u], invalid input dtype.\", i, "
+      "input_dtype_[i],"
+      " context->GetInputTensor(i)->GetDataType());");
   tiling_func_.AddLine("        return false;");
   tiling_func_.AddLine("      }");
   tiling_func_.AddLine("    }");
@@ -572,9 +663,12 @@ ge::Status TilingCodeGenImpl::GenCheckDtypeFunc() {
 ge::Status TilingCodeGenImpl::GenCheckFormatFunc() {
   tiling_func_.AddLine("  bool TilingVarsFormatCheck(gert::TilingContext *context) {");
   tiling_func_.AddLine("    for (uint32_t i = 0; i < input_num_; i++) {");
-  tiling_func_.AddLine("      if (static_cast<uint32_t>(context->GetInputTensor(i)->GetStorageFormat()) != input_format_[i]) {");
-  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_format_[%u] = [%u], current value is [%u], invalid input format.\", i, input_format_[i],"
-                        " context->GetInputTensor(i)->GetStorageFormat());");
+  tiling_func_.AddLine(
+      "      if (static_cast<uint32_t>(context->GetInputTensor(i)->GetStorageFormat()) != input_format_[i]) {");
+  tiling_func_.AddLine(
+      "        OP_LOGW(OP_NAME, \"expect input_format_[%u] = [%u], current value is [%u], invalid input format.\", i, "
+      "input_format_[i],"
+      " context->GetInputTensor(i)->GetStorageFormat());");
   tiling_func_.AddLine("        return false;");
   tiling_func_.AddLine("      }");
   tiling_func_.AddLine("    }");
@@ -590,11 +684,15 @@ ge::Status TilingCodeGenImpl::GenCheckShapeDimFunc() {
   tiling_func_.AddLine("    for (uint32_t i = 0; i < input_num_; i++) {");
   tiling_func_.AddLine("      input_size = context->GetInputTensor(i)->GetStorageShape().GetDimNum();");
   tiling_func_.AddLine("      if (max_dim_[i] != 0 && input_size > max_dim_[i]) {");
-  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_size[%u] <= [%u], current value is [%u], invalid input size.\", i, max_dim_[i], input_size);");
+  tiling_func_.AddLine(
+      "        OP_LOGW(OP_NAME, \"expect input_size[%u] <= [%u], current value is [%u], invalid input size.\", i, "
+      "max_dim_[i], input_size);");
   tiling_func_.AddLine("        return false;");
   tiling_func_.AddLine("      }");
   tiling_func_.AddLine("      if (min_dim_[i] != 0 && input_size < min_dim_[i]) {");
-  tiling_func_.AddLine("        OP_LOGW(OP_NAME, \"expect input_size[%u] >= [%u], current value is [%u], invalid input size.\", i, min_dim_[i], input_size);");
+  tiling_func_.AddLine(
+      "        OP_LOGW(OP_NAME, \"expect input_size[%u] >= [%u], current value is [%u], invalid input size.\", i, "
+      "min_dim_[i], input_size);");
   tiling_func_.AddLine("        return false;");
   tiling_func_.AddLine("      }");
   tiling_func_.AddLine("    }");
@@ -629,17 +727,20 @@ ge::Status TilingCodeGenImpl::GenCheckAttr() {
   tiling_func_.AddLine("    }");
   uint32_t idx = 0;
   GE_ASSERT_SUCCESS(UpdateAttInfo(type_info), "Update att info failed.");
-  for (const auto& pair : type_info) {
+  for (const auto &pair : type_info) {
     idx_str = std::to_string(idx++);
     key_str = std::to_string(pair.first);
-    tiling_func_.AddLine("    auto att_ptr_" + key_str + " = attrs->GetAttrPointer<" + pair.second + ">(" + key_str + "U);");
+    tiling_func_.AddLine("    auto att_ptr_" + key_str + " = attrs->GetAttrPointer<" + pair.second + ">(" + key_str +
+                         "U);");
     tiling_func_.AddLine("    if (att_ptr_" + key_str + " == nullptr) {");
     tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"Attr for att_ptr is null.\");");
     tiling_func_.AddLine("      return false;");
     tiling_func_.AddLine("    }");
     tiling_func_.AddLine("    int64_t att_ " + key_str + " = static_cast<int64_t>(*att_ptr_" + key_str + ");");
-    tiling_func_.AddLine("    if (check_att_[" + idx_str + "] && (att_" + key_str + " < min_att_[" + idx_str + "] || att_" + key_str + " > max_att_[" + idx_str + "])) {");
-    tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"att_ptr[" + key_str + "] = %d, expect range = [%d, %d].\", att_" + key_str + ", min_att_[" + idx_str + "], max_att_[" + idx_str + "]);");
+    tiling_func_.AddLine("    if (check_att_[" + idx_str + "] && (att_" + key_str + " < min_att_[" + idx_str +
+                         "] || att_" + key_str + " > max_att_[" + idx_str + "])) {");
+    tiling_func_.AddLine("      OP_LOGW(OP_NAME, \"att_ptr[" + key_str + "] = %d, expect range = [%d, %d].\", att_" +
+                         key_str + ", min_att_[" + idx_str + "], max_att_[" + idx_str + "]);");
     tiling_func_.AddLine("      return false;");
     tiling_func_.AddLine("    }");
   }
@@ -661,7 +762,7 @@ ge::Status TilingCodeGenImpl::GenPublicCheck() {
 ge::Status TilingCodeGenImpl::GenCheckInputVars() {
   GE_ASSERT_SUCCESS(GenPublicCheck(), "Generate public check failed.");
   std::vector<std::string> call_func = {"TilingVarsNumCheck", "TilingVarsDtypeCheck",
-      "TilingVarsFormatCheck", "TilingVarsShapeDimCheck"};
+    "TilingVarsFormatCheck", "TilingVarsShapeDimCheck"};
   tiling_func_.AddLine("  virtual bool TilingVarsShapeCheck(gert::TilingContext *context) = 0;");
   tiling_func_.AddLine("  virtual bool TilingVarsCoverCheck(gert::TilingContext *context) {");
   tiling_func_.AddLine("    return true;");
@@ -698,7 +799,7 @@ ge::Status TilingCodeGenImpl::GenProtectedVars() {
     GE_ASSERT_SUCCESS(UpdateAttInfo(type_info), "Update att info failed.");
     for (const auto &model_info : tiling_model_info_) {
       ArgsManager args_manager(model_info);
-      cur_size = args_manager.GetInputAtts().size();;
+      cur_size = args_manager.GetInputAtts().size();
       input_num = cur_size > input_num ? cur_size : input_num;
     }
     tiling_func_.AddLine("  uint32_t input_dtype_[" + std::to_string(input_num) + "];");
@@ -724,8 +825,11 @@ ge::Status TilingCodeGenImpl::GenTilingImplBaseClass() {
   if (config_.with_tiling_ctx) {
     GE_ASSERT_SUCCESS(GenCheckInputVars(), "Generate check input vars failed.");
     tiling_func_.AddLine("  virtual bool GetShapeAttrsInfo(" + data_type +
-                    " &tiling_data, gert::TilingContext *context) = 0;");
+                         " &tiling_data, gert::TilingContext *context) = 0;");
     tiling_func_.AddLine("  virtual bool CheckIsCapable(" + data_type + " &tiling_data) = 0;");
+  }
+  if (config_.enable_small_shape_strategy) {
+    tiling_func_.AddLine("  virtual bool TrySmallShapeTiling(" + data_type + " &tiling_data) { return false;}");
   }
   tiling_func_.AddLine("  virtual bool DoTiling(" + data_type + " &tiling_data) = 0;");
   tiling_func_.AddLine("  virtual void DoApiTiling(" + data_type + " &tiling_data) {}");
@@ -733,8 +837,8 @@ ge::Status TilingCodeGenImpl::GenTilingImplBaseClass() {
   if (config_.gen_extra_infos) {
     tiling_func_.AddLine("  virtual void GetWorkSpaceSize(" + data_type + "& tiling_data) {}");
     if (config_.with_tiling_ctx) {
-      tiling_func_.AddLine("  virtual void ExtraTilingData(" + data_type + 
-          " &tiling_data, gert::TilingContext *context) {}");
+      tiling_func_.AddLine("  virtual void ExtraTilingData(" + data_type +
+                           " &tiling_data, gert::TilingContext *context) {}");
     } else {
       tiling_func_.AddLine("  virtual void ExtraTilingData(" + data_type + " &tiling_data) {}");
     }
@@ -765,7 +869,7 @@ ge::Status TilingCodeGenImpl::GenCommonFrameWork() {
 ge::Status TilingCodeGenImpl::GenGetPlatformInfo() {
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("bool GetPlatformInfo(" + config_.tiling_data_type_name +
-                       " &tiling_data, gert::TilingContext *context) {");
+                         " &tiling_data, gert::TilingContext *context) {");
     tiling_func_.AddLine("  auto platformInfoPtr = context->GetPlatformInfo();");
     tiling_func_.AddLine("  if (platformInfoPtr == nullptr) {");
     GE_ASSERT_SUCCESS(GenOpLog("    ", "Pointer platformInfoPtr is null."));
@@ -807,8 +911,7 @@ ge::Status TilingCodeGenImpl::GenHardwareCons(const ModelInfo &model_info) {
     if (iter == kHardwareNameMap.end()) {
       continue;
     }
-    tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name +
-                  "& tiling_data) {");
+    tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
     tiling_func_.AddLine(GenRelatedVars({pair.second}));
     tiling_func_.AddLine("    return " + Str(pair.second) + ";");
     tiling_func_.AddLine("  }");
@@ -820,7 +923,7 @@ ge::Status TilingCodeGenImpl::GenHardwareCons(const ModelInfo &model_info) {
 ge::Status TilingCodeGenImpl::GenGetWorkspaceSize(const ModelInfo &model_info) {
   std::string workspace_code;
   GE_ASSERT_SUCCESS(extra_info_generator_.GenWorkSpacePass(model_info, workspace_code),
-      "Generate workspacepass failed.");
+                    "Generate workspacepass failed.");
   tiling_func_.AddLine(workspace_code);
   return ge::SUCCESS;
 }
@@ -903,7 +1006,8 @@ ge::Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
   if (hardware_has_ub_) {
-    tiling_func_.AddLine("  void TilingSummary(" + config_.tiling_data_type_name + " &tiling_data, double& cur_ub_ratio) {");
+    tiling_func_.AddLine("  void TilingSummary(" + config_.tiling_data_type_name +
+                         " &tiling_data, double& cur_ub_ratio) {");
   } else {
     tiling_func_.AddLine("  void TilingSummary(" + config_.tiling_data_type_name + " &tiling_data) {");
   }
@@ -918,7 +1022,8 @@ ge::Status TilingCodeGenImpl::GenTilingSummary(const ModelInfo &model_info) {
   }
   GE_ASSERT_SUCCESS(GenExtraSummaryInfo(args_manager), "Generate summary info failed.");
   if (hardware_has_ub_) {
-    tiling_func_.AddLine("    cur_ub_ratio = static_cast<double>(Getub_size(tiling_data)) / tiling_data.get_ub_size();");
+    tiling_func_.AddLine(
+        "    cur_ub_ratio = static_cast<double>(Getub_size(tiling_data)) / tiling_data.get_ub_size();");
     tiling_func_.AddLine("    if (std::isnan(cur_ub_ratio)) {");
     tiling_func_.AddLine("      cur_ub_ratio = 1;");
     tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"The ub ratio is NaN, set it to 1.\");");
@@ -1011,7 +1116,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingImpl() {
   if (config_.with_tiling_ctx) {
     if (is_uniq_group_) {
       GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-        "Generate duration begin code failed.");
+                        "Generate duration begin code failed.");
     }
     tiling_func_.AddLine("  " + config_.tiling_data_type_name + " tiling_data;");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]Start context tiling.\");");
@@ -1031,7 +1136,8 @@ ge::Status TilingCodeGenImpl::GenGetTilingImpl() {
     tiling_func_.AddLine("  }");
     tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"End context tiling.\");");
     if (is_uniq_group_) {
-      GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate duration end code failed.");
+      GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
+                        "Generate duration end code failed.");
       GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
       GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
     }
@@ -1047,7 +1153,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingImpl() {
   }
   tiling_func_.AddLine("");
   if (config_.with_tiling_ctx) {
-    GE_ASSERT_SUCCESS(GenCtxGetTilingImpl(),"Generate context GetTiling failed.");
+    GE_ASSERT_SUCCESS(GenCtxGetTilingImpl(), "Generate context GetTiling failed.");
   }
   return ge::SUCCESS;
 }
@@ -1120,9 +1226,11 @@ ge::Status TilingCodeGenImpl::GenCheckParams(const ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputNumParam(args_manager, impl_codes), "Gen input var failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputDtypeParam(args_manager, impl_codes), "Gen input dtype failed.");
   GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputFormatParam(args_manager, impl_codes), "Gen input format failed.");
-  GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputShapeDimParam(args_manager, impl_codes), "Gen input shape dim failed.");
+  GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputShapeDimParam(args_manager, impl_codes),
+                    "Gen input shape dim failed.");
   GE_ASSERT_SUCCESS(UpdateAttInfo(type_info), "Update att info failed.");
-  GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputAttrParam(type_info, args_manager, impl_codes), "Gen att vars failed.");
+  GE_ASSERT_SUCCESS(extra_info_generator_.WriteInputAttrParam(type_info, args_manager, impl_codes),
+                    "Gen att vars failed.");
   for (const auto &code : impl_codes) {
     tiling_func_.AddLine(code);
   }
@@ -1145,8 +1253,7 @@ ge::Status TilingCodeGenImpl::GenCheckIsCapable(const ModelInfo &model_info) {
   std::string impl_code;
   ArgsManager args_manager(model_info);
   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-  GE_ASSERT_SUCCESS(extra_info_generator_.GenCheckFunc(args_manager, impl_code),
-      "Generate extra check func failed.");
+  GE_ASSERT_SUCCESS(extra_info_generator_.GenCheckFunc(args_manager, impl_code), "Generate extra check func failed.");
   tiling_func_.AddLine(impl_code);
   return ge::SUCCESS;
 }
@@ -1179,7 +1286,7 @@ ge::Status TilingCodeGenImpl::GenMacroInclude() {
   } else {
     GenLogDefine(tiling_func_);
   }
-  if(config_.open_dt && !config_.training_phase) {
+  if (config_.open_dt && !config_.training_phase) {
     tiling_func_.AddLine("#include \"" + op_name_ + "_decision_tree.h\"");
   }
   if (config_.gen_tiling_data) {
@@ -1257,6 +1364,9 @@ ge::Status TilingCodeGenImpl::GenTilingCaseImpl(const ModelInfo &model_info) {
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine(" protected:");
   GE_ASSERT_SUCCESS(GenPreTiling(model_info), "Generate pretiling failed.");
+  if (config_.enable_small_shape_strategy) {
+    GE_ASSERT_SUCCESS(GenSmallShapeTiling(model_info), "Generate small shape tiling failed.");
+  }
   GE_ASSERT_SUCCESS(GenDoTiling(model_info), "Generate dotiling failed.");
   GE_ASSERT_SUCCESS(GenPostTiling(model_info), "Generate posttiling failed.");
   tiling_func_.AddLine("};");
@@ -1286,7 +1396,8 @@ ge::Status TilingCodeGenImpl::GenOptionParamCode(const ModelInfo &model_info) {
     tiling_func_.AddLine(line);
   }
   tiling_func_.AddLine("  void ComputeOptionParam(" + config_.tiling_data_type_name + " &tiling_data) {");
-  tiling_func_.AddLine(tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::MEMORY_TILING_DATA_GEN));
+  tiling_func_.AddLine(
+      tiling_data_manager_.GetTilingFuncInvoke(model_info.tiling_case_id, TilingDataGenType::MEMORY_TILING_DATA_GEN));
   tiling_func_.AddLine("  }");
   return ge::SUCCESS;
 }
@@ -1337,18 +1448,18 @@ ge::Status TilingCodeGenImpl::GenExtraTilingData(const ModelInfo &model_info) {
   std::string buf_occupy;
   extra_info_generator_.GenExtraTilingData(args_manager, buf_occupy);
   tiling_func_.AddLine(buf_occupy);
-  
-  std::string param = config_.tiling_data_type_name + " &tiling_data"
-         + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "");
+
+  std::string param = config_.tiling_data_type_name + " &tiling_data" +
+                      (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "");
   tiling_func_.AddLine("  void ExtraTilingData(" + param + ") {");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Start executing extra tiling for tilingCaseId " +
-                    std::to_string(model_info.tiling_case_id) + ".\");");
+                       std::to_string(model_info.tiling_case_id) + ".\");");
   GE_ASSERT_SUCCESS(GenExtraTilingFuncInvoke(model_info), "Gen extra tiling invoke failed.");
   if (config_.with_tiling_ctx) {
     tiling_func_.AddLine("    AssignAttAndOutputSize(tiling_data, context);");
   }
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"Execute extra tiling for tilingCaseId " +
-                         std::to_string(model_info.tiling_case_id) + " successfully.\");");
+                       std::to_string(model_info.tiling_case_id) + " successfully.\");");
   tiling_func_.AddLine("  }");
   tiling_func_.AddLine("");
   return ge::SUCCESS;
@@ -1373,7 +1484,7 @@ ge::Status TilingCodeGenImpl::GenExtraTilingFuncImpl(const ModelInfo &model_info
     }
   }
   for (auto &axes_tiling_data_impl :
-        tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN)) {
+       tiling_data_manager_.GetTilingFuncImpl(model_info.tiling_case_id, TilingDataGenType::AXES_TILING_DATA_GEN)) {
     tiling_func_.AddLine(axes_tiling_data_impl);
   }
   return ge::SUCCESS;
@@ -1388,8 +1499,7 @@ ge::Status TilingCodeGenImpl::GenPipeTypeObj(const ModelInfo &model_info) {
     if (iter == kPipetypeNameMap.end()) {
       continue;
     }
-    tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name +
-                           "& tiling_data) {");
+    tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
     tiling_func_.AddLine(GenRelatedVars({pair.second}));
     tiling_func_.AddLine("    return " + Str(pair.second) + ";");
     tiling_func_.AddLine("  }");
@@ -1402,8 +1512,8 @@ ge::Status TilingCodeGenImpl::GenExtraSummaryInfo(const ArgsManager &args_manage
   for (const auto &pair : args_manager.GetObjectFunc()) {
     auto iter = kPipetypeNameMap.find(pair.first);
     if (iter != kPipetypeNameMap.end()) {
-      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + iter->second + " is %f.\", Get"
-                         + iter->second + "(tiling_data));");
+      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + iter->second + " is %f.\", Get" + iter->second +
+                           "(tiling_data));");
     }
   }
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The objective value of the tiling data is %f.\""
@@ -1495,7 +1605,7 @@ ge::Status TilingCodeGenImpl::GenGetSetTilingImpl(const ModelInfo &model_info) {
 
 ge::Status TilingCodeGenImpl::GenSaveCaseNumInfo(uint32_t case_num) {
   if (IsProfilingEnabled()) {
-    tiling_func_.AddLine("    SaveCaseNumInfo("+ std::to_string(case_num) +");");
+    tiling_func_.AddLine("    SaveCaseNumInfo(" + std::to_string(case_num) + ");");
   }
   return ge::SUCCESS;
 }
@@ -1505,22 +1615,24 @@ ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
   tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
   tiling_func_.AddLine("    size_t malloc_size = 0;");
-  GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");;
+  GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
   for (const auto &model_info : tiling_model_info_) {
-    tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase"
-       + std::to_string(model_info.tiling_case_id) + "Impl));");
+    tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl));");
   }
   tiling_func_.AddLine("    void* memory = malloc(malloc_size);");
   tiling_func_.AddLine("    TilingCaseImpl *tilingCaseImplPtr;");
   for (const auto &model_info : tiling_model_info_) {
     std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
-    tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl(corenum);");
-    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " + tiling_id_str + ".\");");
+    tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + std::to_string(model_info.tiling_case_id) +
+                         "Impl(corenum);");
+    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " + tiling_id_str +
+                         ".\");");
     if (config_.with_tiling_ctx) {
       tiling_func_.AddLine("    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, ub_ratio, tmp_tiling, tiling_data"
-                  ", context, " + tiling_id_str + "u) || ret);");
+          ", context, " + tiling_id_str + "u) || ret);");
     } else {
-      tiling_func_.AddLine("    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, ub_ratio, tmp_tiling, tiling_data, " + tiling_id_str + "u) || ret);");
+      tiling_func_.AddLine(
+          "    ret = (FindPerfBetterTilingbyCaseId(tilingCaseImplPtr, obj, ub_ratio, tmp_tiling, tiling_data, " + tiling_id_str + "u) || ret);");
     }
     tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId " + tiling_id_str + ".\");");
     tiling_func_.AddLine("    tilingCaseImplPtr->~TilingCaseImpl();");
@@ -1537,15 +1649,14 @@ ge::Status TilingCodeGenImpl::GenGetTilingbyCaseId() {
   GE_ASSERT_SUCCESS(CheckImplPtr("    "), "Generate implptr check failed!");
   if (is_uniq_group_) {
     GE_ASSERT_SUCCESS(GenDurationBeginCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
-      "Generate begin code!");
+                      "Generate begin code!");
   }
   tiling_func_.AddLine(std::string("    ret = tilingCaseImplPtr->GetTiling(tiling_data") +
-    (config_.with_tiling_ctx ? ", context" : "") +
-    (hardware_has_ub_ ? ", ub_ratio" : "") + ");");
+                       (config_.with_tiling_ctx ? ", context" : "") + (hardware_has_ub_ ? ", ub_ratio" : "") + ");");
   tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Finish calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
   if (is_uniq_group_) {
     GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING, "    "),
-      "Generate end code!");
+                      "Generate end code!");
   }
   tiling_func_.AddLine("  }");
   return ge::SUCCESS;
@@ -1597,19 +1708,21 @@ ge::Status TilingCodeGenImpl::GenSelectBetterTilingBasedOnObjAndUbRatio() {
 
 ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
   tiling_func_.AddLine("bool FindPerfBetterTilingbyCaseId(TilingCaseImpl *tilingCaseImplPtr, double &obj, double &ub_ratio, TilingDataCopy &tmp_tiling, "
-                 + config_.tiling_data_type_name + " &tiling_data"
-                 + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "")
-                 + ", uint32_t tilingCaseId) {");
+    + config_.tiling_data_type_name + " &tiling_data"
+    + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "")
+    + ", uint32_t tilingCaseId) {");
   tiling_func_.AddLine("  double cur_obj;");
   if (hardware_has_ub_) {
     tiling_func_.AddLine("  double cur_ub_ratio;");
     GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
     tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
     tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data") +
-      (config_.with_tiling_ctx ? ", context, cur_ub_ratio" : ", cur_ub_ratio") + ")) {");
+                         (config_.with_tiling_ctx ? ", context, cur_ub_ratio" : ", cur_ub_ratio") + ")) {");
     tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
-    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u is %f.\", tilingCaseId, cur_ub_ratio);");
-    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
+    tiling_func_.AddLine(
+        "    OP_LOGD(OP_NAME, \"The ub ratio for tilingCaseId %u is %f.\", tilingCaseId, cur_ub_ratio);");
+    tiling_func_.AddLine(
+        "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
     tiling_func_.AddLine("    if (obj < 0) {");
     tiling_func_.AddLine("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
     tiling_func_.AddLine("      obj = cur_obj;");
@@ -1620,9 +1733,10 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
     GE_ASSERT_SUCCESS(CheckImplPtr("  "), "Generate implptr check failed!");
     tiling_func_.AddLine("  tilingCaseImplPtr->SetTilingData(tiling_data, tmp_tiling);");
     tiling_func_.AddLine(std::string("  if (tilingCaseImplPtr->GetTiling(tiling_data") +
-      (config_.with_tiling_ctx ? ", context" : "") + ")) {");
+                         (config_.with_tiling_ctx ? ", context" : "") + ")) {");
     tiling_func_.AddLine("    cur_obj = tilingCaseImplPtr->GetPerf(tiling_data);");
-    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
+    tiling_func_.AddLine(
+        "    OP_LOGD(OP_NAME, \"The optimal objection for tilingCaseId %u is %f.\", tilingCaseId, cur_obj);");
     tiling_func_.AddLine("    if (obj < 0 || cur_obj < obj) {");
     tiling_func_.AddLine("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
     tiling_func_.AddLine("      obj = cur_obj;");
@@ -1643,8 +1757,9 @@ ge::Status TilingCodeGenImpl::GenFindPerfBetterTilingbyCaseId() {
 ge::Status TilingCodeGenImpl::GenGetTilingKey() {
   GE_ASSERT_SUCCESS(GenUpdateBetterTiling(), "Gen UpdateBetterTiling failed.");
   GE_ASSERT_SUCCESS(GenFindPerfBetterTilingbyCaseId(), "Gen FindPerfBetterTilingbyCaseId failed.");
-  std::string params = config_.tiling_data_type_name + " &tiling_data"
-          + (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") + ", int32_t tilingCaseId = -1";
+  std::string params = config_.tiling_data_type_name + " &tiling_data" +
+                       (config_.with_tiling_ctx ? ", gert::TilingContext *context" : "") +
+                       ", int32_t tilingCaseId = -1";
   tiling_func_.AddLine("bool GetTilingKey(" + params + ") {");
   tiling_func_.AddLine("  bool ret = false;");
   tiling_func_.AddLine("  double obj = -1;");
@@ -1684,7 +1799,7 @@ ge::Status TilingCodeGenImpl::GenHeaderCodesSummaryBody() {
   std::map<std::string, std::string> struct_set;
   for (const auto &model_info : tiling_model_info_) {
     struct_set[model_info.schedule_group_ident.GetGroupPrefix() + "TilingData"] =
-      model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data";
+        model_info.schedule_group_ident.GetItemPrefix() + "_tiling_data";
   }
   for (const auto &pair : struct_set) {
     TilingDataGenUtils::WriteTilingDataStruct(dumper, keep_uniq, pair.first, pair.second);
@@ -1720,8 +1835,8 @@ ge::Status TilingCodeGenImpl::ObtainInnerParams(
   std::string obj_name;
   for (const auto &model_info : tiling_model_info_) {
     obj_name = model_info.schedule_group_ident.GetItemPrefix();
-    namespace_map[model_info.schedule_group_ident.impl_graph_id][model_info.schedule_group_ident.group_id]
-      = std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
+    namespace_map[model_info.schedule_group_ident.impl_graph_id][model_info.schedule_group_ident.group_id] =
+        std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
     ArgsManager args_manager(model_info);
     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
     for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
@@ -1738,7 +1853,9 @@ ge::Status TilingCodeGenImpl::GenGetResultSummary(
   tiling_func_.AddLine("  if (IsEqual(best_perf, -1)) {");
   tiling_func_.AddLine("    OP_LOGE(OP_NAME, \"GetTiling Failed.\");");
   tiling_func_.AddLine("  }");
-  tiling_func_.AddLine("  OP_LOGD(OP_NAME, \"[PROF]Among all schedule results, %u is the best choice.\", tiling_data.get_tiling_key());");
+  tiling_func_.AddLine(
+      "  OP_LOGD(OP_NAME, \"[PROF]Among all schedule results, %u is the best choice.\", "
+      "tiling_data.get_tiling_key());");
   int32_t idx = 0;
   for (const auto &graph_info : namespace_map) {
     std::string check_cond = "tiling_data.get_tiling_key() == " + std::to_string(graph_info.first);
@@ -1784,8 +1901,8 @@ void TilingCodeGenImpl::GenGetScheduleResult(const size_t impl_graph_id,
   tiling_func_.AddLine(func_define);
   for (const auto &group_info : graph_info) {
     std::string cur_block;
-    tiling_func_.AddLine("  auto &" + group_info.second.second
-                         + "_tiling_data = tiling_data." + group_info.second.second + "_tiling_data;");
+    tiling_func_.AddLine("  auto &" + group_info.second.second + "_tiling_data = tiling_data." +
+                         group_info.second.second + "_tiling_data;");
     const auto &hardware_iter = hardware_map.find(group_info.second.second);
     if (hardware_iter != hardware_map.cend()) {
       for (const auto &hardware_name : hardware_iter->second) {
@@ -1910,8 +2027,7 @@ ge::Status TilingCodeGenImpl::GenGetTilingForAll() {
   GenGetAllSchedulesResults(namespace_map);
   tiling_func_.AddLine("  GetResultSummary(best_perf, tiling_data);");
   tiling_func_.AddLine("  OP_LOGI(OP_NAME, \"[PROF]End GetTiling.\");");
-  GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "),
-    "Generate end code!");
+  GE_ASSERT_SUCCESS(GenDurationEndCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL, "  "), "Generate end code!");
   GE_ASSERT_SUCCESS(GenDurationPrintCode("  "), "Generate print code failed.");
   GE_ASSERT_SUCCESS(GenDurationClearCode("  "), "Generate clear code failed.");
   tiling_func_.AddLine("  return true;");

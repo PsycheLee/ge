@@ -32,9 +32,7 @@ namespace att {
 class TilingCodeGenImpl {
  public:
   TilingCodeGenImpl(const std::string &op_name, const TilingCodeGenConfig &config,
-                    const TilingModelInfo &tiling_model_info,
-                    const ScoreFuncs &score_funcs,
-                    const bool is_uniq_group);
+                    const TilingModelInfo &tiling_model_info, const ScoreFuncs &score_funcs, const bool is_uniq_group);
   virtual ~TilingCodeGenImpl() = default;
   
   ge::Status GenTilingHead(std::map<std::string, std::string> &tiling_res);
@@ -94,6 +92,10 @@ class TilingCodeGenImpl {
   ge::Status GenInputSummary(const ModelInfo &model_info);
   // 生成目标函数
   ge::Status GenGetObj(const ModelInfo &model_info);
+  // 生成ub/corenum相关的tiling的上限值
+  void InitTilingUpperBound(const std::vector<Expr> &hardware_args, const ArgsManager &args_manager, 
+    const HardwareDef &hardware_def, std::map<std::string, bool> &visited);
+  ge::Status GenSmallShapeTiling(const ModelInfo &model_info);
   // 生成求解器的基类
   virtual ge::Status GenSolverBaseClass() = 0;
   // 生成由solver_pass_gen构造的求解器子类
@@ -150,10 +152,11 @@ class TilingCodeGenImpl {
   TilingDataGenerator tiling_data_manager_;
   ExtraInfoGenerator extra_info_generator_;
   const TilingModelInfo &tiling_model_info_;
-  bool is_uniq_group_{true}; // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
-  bool hardware_has_ub_{false}; // 表示model_info的hardware_cons中是否包含UB，如果包含的话在选择模板时同时考虑目标表达式和UB占用率
+  bool is_uniq_group_{true};  // 表示是否是唯一的ScheduleGroup，大部分场景不会切分成多个ScheduleGroup，所以默认为true
+  bool hardware_has_ub_{false};  // 表示model_info的hardware_cons中是否包含UB，如果包含的话在选择模板时同时考虑目标表达式和UB占用率
   // schedule result打分函数, 当前支持ScheduleResult的选择，考虑未来支持其他级别的打分选择
   std::map<kModelInfoLevel, std::map<size_t, std::string>> score_funcs_;
+
  private:
   // 用于获取不同硬件信息的获取代码
   ge::Status GetRelatedHardware(std::map<std::string, std::string> &hardware_info);
@@ -228,5 +231,5 @@ class TilingCodeGenImpl {
 };
 
 using TilingCodeGenImplPtr = std::shared_ptr<TilingCodeGenImpl>;
-} // namespace att
+}  // namespace att
 #endif

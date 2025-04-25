@@ -159,3 +159,20 @@ TEST_F(TestGenModelInfo, ModelInfoParser) {
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list), ge::SUCCESS);
   EXPECT_EQ(MakeJson(model_info_list, json_info), ge::SUCCESS);
 }
+
+TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
+  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  ge::AscGraph graph("graph");
+  map<size_t, ParsedScheduleResult> all_model_infos;
+  std::map<std::string, std::string> options;
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph,
+                                              all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  EXPECT_EQ(schedule_results.size(), 2UL);
+  std::string tiling_func;
+  EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
+  EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
+  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+}

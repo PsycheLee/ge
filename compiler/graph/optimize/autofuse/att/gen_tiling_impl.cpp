@@ -59,6 +59,7 @@ void InitializeConfigByEnvOrIni(TilingCodeGenConfig &generator_config) {
     generator_config.type = GetTilingAlgorithm(ge::AutoFuseConfig::GetAttStrategyConfig().tiling_algorithm);
     generator_config.high_precision = (ge::AutoFuseConfig::GetAttStrategyConfig().solution_accuracy_level == 1L);
     generator_config.ub_ratio = (static_cast<double>(ge::AutoFuseConfig::GetAttStrategyConfig().ub_ratio) / kPercentageDivisor);
+    generator_config.enable_small_shape_strategy = (ge::AutoFuseConfig::GetAttStrategyConfig().enable_small_shape_strategy == 1L);
   }
 }
 
