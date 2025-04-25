@@ -47,6 +47,23 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
            node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     return false;
   }
+  // 判断group merge是否成功
+  optimize::autoschedule::AxisGroup axes_group1;
+  if (BackendUtils::GetAscGraphAxisGroup(node1, axes_group1, graph_axis_map.GetNode1AxisMap()) != SUCCESS) {
+    GELOGD("get node %s(%s) axis group failed, can fuse false", node1->GetNamePtr(), node1->GetType().c_str());
+    return false;
+  }
+  optimize::autoschedule::AxisGroup axes_group2;
+  if (BackendUtils::GetAscGraphAxisGroup(node2, axes_group2, graph_axis_map.GetNode2AxisMap()) != SUCCESS) {
+    GELOGD("get node %s(%s) axis group failed, can fuse false", node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
+  optimize::autoschedule::AxisGroup merged_axes_group;
+  if (!BackendUtils::IsCanMergeAxisGroup(axes_group1, axes_group2, merged_axes_group)) {
+    GELOGD("node %s(%s) and node %s(%s) axis group merge failed, can fuse false", node1->GetNamePtr(),
+           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    return false;
+  }
   GELOGI("AscBackendGraphFuse: check fusedAscBackend graph fuse, node: %s(%s) and %s(%s) can loop merge.",
          node1->GetNamePtr(), node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
   return true;

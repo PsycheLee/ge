@@ -501,7 +501,8 @@ Status BackendUtils::ApplyViewOp(const NodePtr &data_node, const NodePtr &load_n
 }
 
 // 把一个node的输出Tensor信息转移到其他节点
-Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node) {
+Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node,
+                                                     const std::vector<int64_t> &broadcast_info) {
   auto src_op_desc = src_node->GetOpDesc();
   GE_ASSERT_NOTNULL(src_op_desc);
   auto src_output_desc = src_op_desc->MutableOutputDesc(0);
@@ -521,6 +522,11 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
   output_attr->strides = src_output_attr->strides;
   output_attr->axis = src_output_attr->axis;
   node_attr->sched.axis = src_node_attr->sched.axis;
+  for (const auto &axis_id : broadcast_info) {
+    GE_ASSERT_TRUE(static_cast<size_t>(axis_id) < output_attr->strides.size(), "%lu VS %zu", axis_id,
+                   output_attr->strides.size());
+    output_attr->strides[axis_id] = kSymbolZero;
+  }
   GELOGD(
       "transfer node %s(%s) output repeats:%s strides:%s axis:%s sched axis:%s to node %s(%s) output repeats:%s "
       "strides:%s axis:%s  sched axis:%s.",
@@ -1224,7 +1230,9 @@ bool BackendUtils::TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node
       GE_ASSERT_NOTNULL(node_peer_anchor);
       const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
-      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node));
+      ViewOpAttrInfo attr_info;
+      GE_ASSERT_SUCCESS(BackSteppingViewOp(node2, load_node2, attr_info));
+      GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node, attr_info.broadcast_info));
     }
     GELOGD("data node: %s(%s) is no view and data node: %s(%s) is view, data node can fuse.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());

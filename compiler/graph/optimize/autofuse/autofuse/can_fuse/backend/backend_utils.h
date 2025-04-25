@@ -466,7 +466,8 @@ class BackendUtils {
    * @param node 目标节点指针，表示要接收信息的节点。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node);
+  static Status TransferOutputTensorToOtherNode(const NodePtr &src_node, const NodePtr &node,
+                                                const std::vector<int64_t> &broadcast_info = std::vector<int64_t>());
 
   /**
    * 该函数用于获取数据节点的下一个节点。

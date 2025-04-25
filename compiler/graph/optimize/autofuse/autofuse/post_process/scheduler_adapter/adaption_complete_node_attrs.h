@@ -194,6 +194,10 @@ inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_in
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
   auto size_t = graph_attr->axis.size();
+  if (size_t <= 1U) {
+    GELOGI("graph axis size <= 1, no need to del invalid axis, in graph %s.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
   for (auto idx = 0U; idx < size_t; idx++) {
     const auto &axis_info = graph_attr->axis[idx];
     if (axis_info->size == kSymbolOne) {
