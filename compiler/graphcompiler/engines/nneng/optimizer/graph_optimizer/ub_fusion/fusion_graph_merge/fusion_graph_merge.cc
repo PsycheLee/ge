@@ -1868,7 +1868,7 @@ void FusionGraphMerge::CreateOriginalFusionOpGraph(ge::NodePtr &fus_node_ptr, ve
        out_iter++) {
     FE_LOGD("output data anchor size is %zu", out_iter->second.size());
     std::map<int, std::pair<ge::AnchorPtr, ge::AnchorPtr>> output_anchor_order_map;
-    for (const std::pair<ge::AnchorPtr, ge::AnchorPtr> &anchor_pair : out_iter->second) {
+    for (const std::pair<const ge::AnchorPtr, ge::AnchorPtr> &anchor_pair : out_iter->second) {
       int fusion_anchor_idx = anchor_pair.second->GetIdx();
       output_anchor_order_map.emplace(fusion_anchor_idx, anchor_pair);
     }

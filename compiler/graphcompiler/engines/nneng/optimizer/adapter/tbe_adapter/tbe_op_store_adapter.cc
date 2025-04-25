@@ -679,7 +679,7 @@ Status TbeOpStoreAdapter::TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, Com
   }
   uint64_t thread_id = GetCurThreadId();
   CompileTaskPara task_para(0);
-  for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
+  for (const std::pair<const int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
     if (nodes_pair.second.empty()) {
       continue;
     }
@@ -752,7 +752,7 @@ Status TbeOpStoreAdapter::SuperKernelCompile(const ScopeNodeIdMap &fusion_nodes_
   }
   uint64_t thread_id = GetCurThreadId();
   CompileTaskPara task_para(0);
-  for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
+  for (const std::pair<const int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
     if (nodes_pair.second.empty()) {
       continue;
     }
@@ -1878,7 +1878,7 @@ Status TbeOpStoreAdapter::InitializeTeFusion(const std::map<std::string, std::st
     new_options.emplace(kEnableSuperkernelPlus, kStrTrue);
     FE_LOGD("Set option [%s, %s].", kEnableSuperkernelPlus, kStrTrue.c_str());
   }
-  for (const std::pair<std::string, std::string> &op_binary_path_pair : config.GetBinaryPathMap()) {
+  for (const std::pair<const std::string, std::string> &op_binary_path_pair : config.GetBinaryPathMap()) {
     new_options.emplace(op_binary_path_pair.first, op_binary_path_pair.second);
     FE_LOGD("Insert options [%s, %s].", op_binary_path_pair.first.c_str(), op_binary_path_pair.second.c_str());
   }

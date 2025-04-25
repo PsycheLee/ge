@@ -918,7 +918,7 @@ Status FEGraphOptimizer::HandleAclnnOp(ge::ComputeGraph &graph) const {
   (void)ge::GetThreadLocalContext().GetOption(ge::DETERMINISTIC, deterministic_str);
   std::string allow_hf32_str = "";
   (void)ge::GetThreadLocalContext().GetOption(ge::ALLOW_HF32, allow_hf32_str);
-  for (const auto node : graph.GetDirectNode()) {
+  for (const auto &node : graph.GetDirectNode()) {
     if (node->GetOpDesc()->HasAttr(ATTR_NAME_FALLBACK_ACLNN)) {
       continue;
     }
