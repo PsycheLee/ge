@@ -14,7 +14,7 @@
 
 #include "common/checker.h"
 #include "graph/node.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "utils/auto_fuse_config.h"
 #include "asc_overrides.h"
 #include "kernel_box.h"

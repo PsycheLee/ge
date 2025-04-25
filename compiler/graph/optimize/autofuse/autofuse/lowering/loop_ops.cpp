@@ -14,7 +14,7 @@
 
 #include "common/checker.h"
 #include "graph/node.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "loop_common.h"
 #include "loop_ops.h"
 #include "asc_overrides.h"

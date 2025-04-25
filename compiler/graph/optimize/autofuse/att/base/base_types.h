@@ -35,7 +35,7 @@
 #include <cmath>
 #include <map>
 #include <algorithm>
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/expression/const_values.h"
 
 namespace att {

@@ -20,7 +20,7 @@
 #include "common/checker.h"
 #include "graph/anchor.h"
 #include "graph/graph.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/utils/type_utils.h"
 #include "loop_common.h"
 #include "loop_op_overrides.h"

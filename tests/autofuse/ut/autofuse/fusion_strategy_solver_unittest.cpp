@@ -11,7 +11,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "common/ge_common/ge_types.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "common/util/mem_utils.h"
 #include "can_fuse/fusion_strategy_solver.h"
 #include "can_fuse/backend/fusion_decider_registry.h"

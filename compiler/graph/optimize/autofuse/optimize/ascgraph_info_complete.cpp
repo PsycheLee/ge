@@ -11,7 +11,7 @@
 #include <map>
 #include "ascir_ops.h"
 #include "ascendc_ir_def.h"
-#include "symbolic.h"
+#include "inc/graph/symbolizer/symbolic.h"
 #include "inc/graph/attribute_group/attr_group_shape_env.h"
 
 using namespace ge::ascir_op;

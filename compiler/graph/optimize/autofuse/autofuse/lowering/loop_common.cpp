@@ -14,7 +14,7 @@
 #include <vector>
 
 #include "graph/node.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "loop_common.h"
 
 namespace ge {

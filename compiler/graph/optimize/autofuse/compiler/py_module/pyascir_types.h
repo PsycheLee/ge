@@ -5,7 +5,7 @@
 #include <structmember.h>
 
 #include "ascendc_ir.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "schedule_result.h"
 
 namespace pyascir {

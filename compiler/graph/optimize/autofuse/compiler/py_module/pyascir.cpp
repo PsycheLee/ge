@@ -17,7 +17,7 @@
 #include "ascend_reg_ops.h"
 #include "ascir_ops.h"
 #include "ascir_utils.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/def_types.h"
 #include "graph_utils_ex.h"
 #include "pyascir_common_utils.h"

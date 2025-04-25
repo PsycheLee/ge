@@ -12,7 +12,7 @@
 
 #include "graph/graph.h"
 #include "graph/node.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 
 namespace ge {
 struct StridedSliceMaskAttr {
