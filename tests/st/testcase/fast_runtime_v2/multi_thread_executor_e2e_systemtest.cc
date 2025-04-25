@@ -27,6 +27,8 @@
 #include "register/kernel_registry.h"
 #include "faker/magic_ops.h"
 #include "check/executor_statistician.h"
+#include "depends/profiler/src/profiling_test_util.h"
+#include "common/global_variables/diagnose_switch.h"
 
 using namespace ge;
 namespace gert {
@@ -392,5 +394,84 @@ TEST_F(MultiThreadExecutorE2ESystemTest, parallel_schedule_split_by_kernel_in_wh
 
 TEST_F(MultiThreadExecutorE2ESystemTest, parallel_schedule_split_by_chain_in_while_graph) {
   RunWhileGraph(TaskProducerType::CHAIN);
+}
+
+TEST_F(MultiThreadExecutorE2ESystemTest, schedule_by_kernel_and_profiling_success) {
+  auto graph = ShareGraph::LstmpGraph();
+  graph->TopologicalSorting();
+  GeModelBuilder builder(graph);
+  auto ge_root_model =
+      builder
+          .AddTaskDef("TransData",
+                      AiCoreTaskDefFaker(TransDataStubName).AtomicStubNum(DynamicAtomicStubName).WithHandle())
+          .AddTaskDef("DynamicRNNV3", AiCoreTaskDefFaker(DynamicRnnv3StubName))
+          .BuildGeRootModel();
+
+  bg::ValueHolder::PopGraphFrame();  // 不需要BgTest自带的Frame
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
+
+  GertRuntimeStub runtime_stub;
+  runtime_stub.GetKernelStub().StubTiling();
+
+  auto option = MultiThreadExecutorOption(3U);
+  auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
+
+  size_t report_event_count = 0U;
+  auto default_check_func = [&](uint32_t moduleId, uint32_t type, void *data,
+                                                  uint32_t len) -> int32_t {
+    if (type == InfoType::kEvent) {
+      ++report_event_count;
+    }
+    return 0;
+  };
+  ProfilingTestUtil::Instance().SetProfFunc(default_check_func);
+
+  auto allocator = memory::CachingMemAllocator::GetAllocator();
+  auto mem_block = allocator->Malloc(2048 * 2);
+  memset_s(const_cast<void *>(mem_block->GetAddr()), mem_block->GetSize(), 0, 2048 * 2);
+
+  auto multi_thread_ed = reinterpret_cast<const MultiThreadExecutionData *>(
+      model_executor->GetExeGraphExecutor(SubExeGraphType::kMainExeGraph)->GetExecutionData());
+  multi_thread_ed->scheduler->DumpBrief();
+  ASSERT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  auto outputs = FakeTensors({2048}, 3, const_cast<void *>(mem_block->GetAddr()));
+
+  auto i0 = FakeValue<Tensor>(Tensor{{{2048}, {2048}},
+                                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+                                     kOnHost,
+                                     ge::DT_FLOAT16,
+                                     const_cast<void *>(mem_block->GetAddr())});
+  auto i1 = FakeValue<Tensor>(Tensor{{{2048}, {2048}},
+                                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+                                     kOnHost,
+                                     ge::DT_FLOAT16,
+                                     const_cast<void *>(mem_block->GetAddr())});
+  auto i2 = FakeValue<Tensor>(Tensor{{{2048}, {2048}},
+                                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},
+                                     kOnHost,
+                                     ge::DT_FLOAT16,
+                                     const_cast<void *>(mem_block->GetAddr())});
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto i3 = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  ASSERT_EQ(model_executor->Execute({i3.value},
+                                    std::vector<Tensor *>({i0.holder.get(), i1.holder.get(), i2.holder.get()}).data(),
+                                    3, reinterpret_cast<Tensor **>(outputs.GetAddrList()), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  ASSERT_TRUE(runtime_stub.CheckLaunchWhenStubTiling());
+
+  EXPECT_EQ(report_event_count, 6);
+  multi_thread_ed->scheduler->Dump();
+  rtStreamDestroy(stream);
+  mem_block->Free();
+  ProfilingTestUtil::Instance().Clear();
+  ge::diagnoseSwitch::MutableProfiling().SetEnableFlag(0);
 }
 }  // namespace gert

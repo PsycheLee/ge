@@ -216,6 +216,9 @@ void GlobalProfilingWrapper::Init(const uint64_t enable_flags) {
   }
 }
 
+thread_local uint32_t GlobalProfilingWrapper::current_model_id_ = 0U;
+thread_local uint32_t GlobalProfilingWrapper::current_step_id_ = 0U;
+
 void GlobalProfilingWrapper::RegisterBuiltInString() {
   if ((is_builtin_string_registered_)) {
     return;
@@ -351,6 +354,23 @@ ge::Status GlobalProfilingWrapper::ReportEvent(const uint64_t item_id, const uin
   prof_single_event.threadId = static_cast<uint32_t>(mmGetTid());
   GE_ASSERT_MSPROF_OK(MsprofReportEvent(true, &prof_single_event));
   return ge::SUCCESS;
+}
+
+ge::Status GlobalProfilingWrapper::ReportDefaultEventForRt2MultiThread(const GeProfInfoType type, const uint32_t thread_id,
+                                                      MsprofEvent &prof_single_event) {
+  prof_single_event.level = MSPROF_REPORT_MODEL_LEVEL;
+  prof_single_event.type = static_cast<uint32_t>(type);
+  prof_single_event.requestId = current_step_id_;
+  prof_single_event.itemId = current_model_id_;
+  prof_single_event.timeStamp = MsprofSysCycleTime();
+  prof_single_event.threadId = thread_id;
+  GE_ASSERT_MSPROF_OK(MsprofReportEvent(true, &prof_single_event));
+  return ge::SUCCESS;
+}
+
+void GlobalProfilingWrapper::SetModelIdStepId(const uint32_t model_id, const uint32_t step_id) {
+  current_model_id_ = model_id;
+  current_step_id_ = step_id;
 }
 
 ge::Status GlobalProfilingWrapper::ReportApiInfo(const uint64_t begin_time, const uint64_t end_time,
