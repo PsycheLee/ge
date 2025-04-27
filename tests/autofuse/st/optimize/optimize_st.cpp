@@ -513,6 +513,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   auto ONE = Symbol(1);
   const auto s0 = Symbol("s0");
   const auto s1 = Symbol("s1");
+  const auto s9999 = Symbol("s9999");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", s1);
 
@@ -525,6 +526,7 @@ void CreateAddAscGraph(ge::AscGraph &graph) {
   x1.y.dtype = ge::DT_INT8;
 
   ge::ascir_op::Load x1Local("load0");
+  x1Local.ir_attr.SetOffset(s9999);
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};

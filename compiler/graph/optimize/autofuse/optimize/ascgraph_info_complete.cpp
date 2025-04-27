@@ -13,11 +13,17 @@
 #include "ascendc_ir_def.h"
 #include "inc/graph/symbolizer/symbolic.h"
 #include "inc/graph/attribute_group/attr_group_shape_env.h"
+#include "ascir_ops_utils.h"
 
 using namespace ge::ascir_op;
 
 namespace optimize {
 namespace {
+void InsertFreeSymbolsIntoVarSet(const ge::Expression &exp, SizeVarSet &size_vars) {
+  std::vector<ge::Expression> free_symbols = exp.FreeSymbols();
+  size_vars.insert(free_symbols.begin(), free_symbols.end());
+}
+
 void CompleteDataApiInfo(ge::AscNodePtr &node) {
   node->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
   node->attr.api.type = ge::ApiType::kAPITypeBuffer;
@@ -104,7 +110,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
 
     {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
     {ClipByValue::Type, {&CompleteElewiseApiInfo}}, {Pow::Type, {&CompleteElewiseApiInfo}},
-    {BitwiseAnd::Type, {&CompleteElewiseApiInfo}},  {LeakyRelu::Type, {&CompleteElewiseApiInfo}}, 
+    {BitwiseAnd::Type, {&CompleteElewiseApiInfo}},  {LeakyRelu::Type, {&CompleteElewiseApiInfo}},
 };
 
 Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph) {
@@ -117,24 +123,22 @@ Status AscGraphInfoComplete::CompleteApiInfo(const ge::AscGraph &optimize_graph)
   return ge::SUCCESS;
 }
 
-Status AscGraphInfoComplete::CompleteSizeVar(ge::AscGraph &graph) {
-  std::unordered_set<ge::Expression, ge::HashSymbol> unique_symbols;
-  auto axes = graph.GetAllAxis();
-  for (const auto &axis : axes) {
-    std::vector<ge::Expression> expressions = axis->size.FreeSymbols();
-    unique_symbols.insert(expressions.begin(), expressions.end());
-  }
-  for (const auto &symbol : unique_symbols) {
-    graph.CreateSizeVar(symbol);
-  }
-  return ge::SUCCESS;
-}
-
 void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet &size_vars) {
   auto axes = graph.GetAllAxis();
   for (const auto &axis : axes) {
-    std::vector<ge::Expression> expressions = axis->size.FreeSymbols();
-    size_vars.insert(expressions.begin(), expressions.end());
+    InsertFreeSymbolsIntoVarSet(axis->size, size_vars);
+  }
+  auto all_nodes = graph.GetAllNodes();
+  for (const auto &node : all_nodes) {
+    if (!ge::ops::IsOps<Store>(node) && !ge::ops::IsOps<Load>(node)) {
+      continue;
+    }
+    for (const auto &exp : node->outputs[0].attr.repeats) {
+      InsertFreeSymbolsIntoVarSet(exp, size_vars);
+    }
+    for (const auto &exp : node->outputs[0].attr.strides) {
+      InsertFreeSymbolsIntoVarSet(exp, size_vars);
+    }
   }
 }
 }  // namespace optimize

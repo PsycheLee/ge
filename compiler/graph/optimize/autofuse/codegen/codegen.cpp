@@ -15,7 +15,7 @@ using namespace codegen;
 
 namespace {
 constexpr uint32_t ELEMENTS_PER_LINE = 20;
-constexpr size_t kMaxUnfoldedIoNum = 128U;
+constexpr size_t kMaxUnfoldedIoNum = 64U;
 }  // namespace
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
