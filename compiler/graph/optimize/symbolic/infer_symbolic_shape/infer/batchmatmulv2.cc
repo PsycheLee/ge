@@ -10,7 +10,6 @@
 #include <cstdlib>
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "graph/compute_graph.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"

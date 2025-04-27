@@ -15,7 +15,6 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 

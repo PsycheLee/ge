@@ -21,7 +21,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/utils/attr_utils.h"
 #include "common/share_graph.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
