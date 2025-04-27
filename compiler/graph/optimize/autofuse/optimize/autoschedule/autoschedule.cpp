@@ -603,6 +603,28 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
   // todo
 }
 
+// 尽量不生成切size=1轴的tilingcase
+Status AutoSchedule::PruneTilingCase(std::vector<TilingCase> &tiling_cases) const {
+  auto all_axis = graph_.GetAllAxis();
+  for (auto it = tiling_cases.begin(); it != tiling_cases.end();) {
+    // 仅处理单切分场景
+    if ((it->ub_tiling_id_r != kDefaultAxisId) || (it->ub_tiling_id_x != kDefaultAxisId)) {
+      ++it;
+      continue;
+    }
+
+    auto axis = graph_.FindAxis(it->ub_tiling_id_y);
+    GE_ASSERT_NOTNULL(axis, "Tiling case is invalid axis_id:[%ld].", it->ub_tiling_id_y);
+    if (axis->size == ge::sym::kSymbolOne && tiling_cases.size() > 1UL) {
+      it = tiling_cases.erase(it);
+      GELOGD("Axis [%s]'s size is 1, will skip to cut.", axis->name.c_str());
+    } else {
+      ++it;
+    }
+  }
+  return ge::SUCCESS;
+}
+
 static std::string GetTilingCaseStr(const std::string &graph_name, const TilingCase &tiling_case) {
   std::stringstream ss;
   ss << graph_name;
@@ -665,9 +687,12 @@ Status AutoSchedule::DoAutoSchedule() {
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;
   this->GenTilingCase(tiling_cases);
+  GE_ASSERT_SUCCESS(PruneTilingCase(tiling_cases),
+    "Failed to prune tiling case graph:[%s].", graph_.GetName().c_str());
   int32_t zero_stride_num = GetZeroStrideAxesNum(this->graph_);
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
+
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);

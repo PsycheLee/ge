@@ -103,6 +103,7 @@ class AutoSchedule {
   Status DoAutoSchedule();
   Status MergeContinuousAxis();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
+  Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
 
  private:
   Status MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,

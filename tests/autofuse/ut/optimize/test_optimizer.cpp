@@ -22,11 +22,37 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/normal_graph/ge_tensor_impl.h"
 #include "codegen.h"
+#include "task_generator/concat_schedule_case_generator.h"
+
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
 
 namespace {
+static std::string ExpressToStr(std::vector<ge::Expression> exprs) {
+  std::stringstream ss;
+  for (auto &size_expr : exprs) {
+    ss << std::string(size_expr.Str().get()) << ", ";
+  }
+  return ss.str();
+}
+
+static std::string RepeatsToStr(const ge::AscGraph &graph, const char *node_name) {
+  auto node = graph.FindNode(node_name);
+  if (node == nullptr) {
+    return "";
+  }
+  return ExpressToStr(node->outputs[0].attr.repeats);
+}
+
+static std::string StridesToStr(const ge::AscGraph &graph, const char *node_name) {
+  auto node = graph.FindNode(node_name);
+  if (node == nullptr) {
+    return "";
+  }
+  return ExpressToStr(node->outputs[0].attr.strides);
+}
+
 class GraphBuilder {
  public:
   explicit GraphBuilder(const std::string &name) {
@@ -1009,67 +1035,80 @@ TEST_F(TestOptimizer, ConcatTailDim_sharing_input) {
   EXPECT_EQ(schedule_result.output_nodes[0]->GetName(), "y");
 }
 
-TEST_F(TestOptimizer, ChangeZeroStrideAxesContinuous) {
-  ge::AscGraph graph("zero_axis_with_non_reduce");
+TEST_F(TestOptimizer, concat_tail_dim1_scene) {
+  ge::AscGraph graph("concat_last_dim_graph");
+  auto s0 = ge::Symbol("s0");
+  auto s2 = ge::Symbol("s2");
+  auto sym2 = ge::Symbol(2);
 
-  auto s0 = graph.CreateSizeVar("s0");
-  auto s1 = graph.CreateSizeVar("s1");
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", ge::sym::kSymbolOne);
-  auto z2 = graph.CreateAxis("z2", ge::sym::kSymbolOne);
-  auto z3 = graph.CreateAxis("z3", s1);
-  auto z4 = graph.CreateAxis("z4", ge::sym::kSymbolOne);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", sym2);
 
-  Data data("x1", graph);
-  data.ir_attr.SetIndex(0);
+  Data data0("data0", graph);
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.ir_attr.SetIndex(0);
+  Load load0("load0");
+  load0.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load0.y.dtype = ge::DT_FLOAT16;
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.repeats = {s0, ge::sym::kSymbolOne, s2, ge::sym::kSymbolOne};
+  *load0.y.strides = {s2, ge::sym::kSymbolZero, ge::sym::kSymbolOne, ge::sym::kSymbolZero};
 
-  Load load("load");
-  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  load.x = data.y;
-  load.y.dtype = ge::DT_FLOAT16;
-  *load.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *load.y.strides = {s1, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolOne, ge::sym::kSymbolZero};
-  *load.y.repeats = {s0, ge::sym::kSymbolOne, ge::sym::kSymbolOne, s1, ge::sym::kSymbolOne};
-  load.attr.api.compute_type = ComputeType::kComputeElewise;
+  Data data1("data1", graph);
+  data1.ir_attr.SetIndex(1);
+  data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  Load load1("load1");
+  load1.attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load1.y.dtype = ge::DT_FLOAT16;
+  load1.x = data1.y;
+  load1.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  load1.y.dtype = ge::DT_FLOAT16;
+  *load1.y.repeats = {s0, ge::sym::kSymbolOne, s2, ge::sym::kSymbolOne};
+  *load1.y.strides = {s2, ge::sym::kSymbolZero, ge::sym::kSymbolOne, ge::sym::kSymbolZero};
 
-  Abs abs("abs");
-  abs.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  abs.x = load.y;
-  abs.y.dtype = ge::DT_FLOAT16;
-  *abs.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *abs.y.strides = {s1, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolOne, ge::sym::kSymbolZero};
-  *abs.y.repeats = {s0, ge::sym::kSymbolOne, ge::sym::kSymbolOne, s1, ge::sym::kSymbolOne};
-  abs.attr.api.compute_type = ComputeType::kComputeElewise;
-
-  Max max("max");
-  max.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  max.x = abs.y;
-  max.y.dtype = ge::DT_FLOAT16;
-  *max.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *max.y.strides = {s1, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolZero};
-  *max.y.repeats = {s0, ge::sym::kSymbolOne, ge::sym::kSymbolOne, ge::sym::kSymbolOne, ge::sym::kSymbolOne};
-  max.attr.api.compute_type = ComputeType::kComputeReduce;
+  Concat concat("concat");
+  concat.attr.api.compute_type = ge::ComputeType::kComputeConcat;
+  concat.y.dtype = ge::DT_FLOAT16;
+  concat.x = {load0.y, load1.y};
+  concat.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  concat.y.dtype = ge::DT_FLOAT16;
+  *concat.y.repeats = {s0, ge::sym::kSymbolOne, s2, sym2};
+  *concat.y.strides = {s2 * sym2, ge::sym::kSymbolZero, sym2, ge::sym::kSymbolOne};
 
   Store store("store");
-  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  store.x = max.y;
   store.y.dtype = ge::DT_FLOAT16;
-  *store.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *store.y.strides = {s1, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolZero};
-  *store.y.repeats = {s0, ge::sym::kSymbolOne, ge::sym::kSymbolOne, ge::sym::kSymbolOne, ge::sym::kSymbolOne};
-  store.attr.api.compute_type = ComputeType::kComputeElewise;
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.repeats = {s0, ge::sym::kSymbolOne, s2, sym2};
+  *store.y.strides = {s2 * sym2, ge::sym::kSymbolZero, sym2, ge::sym::kSymbolOne};
 
-  Output y_op("y");
-  y_op.x = store.y;
-  y_op.ir_attr.SetIndex(0);
+  Output out("out");
+  out.x = store.y;
+  out.ir_attr.SetIndex(0);
 
-  int res = optimizer.ChangeZeroStrideAxesContinuous(graph);
-  EXPECT_EQ(res, 0);
-  auto abs_node = graph.FindNode("abs");
-  ASSERT_NE(abs_node, nullptr);
-  std::stringstream ss;
-  SizeExprListStr(ss, graph, abs_node->outputs[0].attr.strides);
-  EXPECT_EQ(ss.str(), "s1, s1, s1, 1, 1, ");
+  optimize::ConcatFusionCaseGenerator generator;
+  std::vector<AscGraph> generated_graphs;
+  std::vector<std::string> score_functions;
+  EXPECT_EQ(generator.Generate(graph, generated_graphs, score_functions), ge::SUCCESS);
+  EXPECT_EQ(generated_graphs.size(), 2UL);
+  ::ascir::utils::DumpGraph(generated_graphs[0], "XXAfterGenerate");
+  std::string load0_repeats = RepeatsToStr(generated_graphs[0], "load0");
+  EXPECT_EQ(load0_repeats, "s0, 1, s2, 1, ");
+  std::string load0_strides = StridesToStr(generated_graphs[0], "load0");
+  EXPECT_EQ(load0_strides, "s2, s2, 1, 1, ");
 }
 
 TEST_F(TestOptimizer, StoreLoadCancellation) {

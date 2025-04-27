@@ -1820,6 +1820,96 @@ TEST(AutoSchedulerUT, merge_axis_load_broadcast) {
   EXPECT_EQ(*broadcast.y.strides, golden_strides_broadcast);
 }
 
+// GenTilingCaseSkipAxisOne
+TEST(AutoSchedulerUT, prune_zero_axis) {
+  ge::AscGraph graph("graph_merge_axis");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = ge::sym::kSymbolOne;
+  auto s2 = ge::sym::kSymbolOne;
+  auto s3 = graph.CreateSizeVar("s3");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, s3};
+  *load.y.strides = {s3, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolOne};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  std::vector<ImplGraph> results;
+  AutoSchedule schedule(graph, results);
+  schedule.axes_group_.x_group = {-1};
+  schedule.axes_group_.y_group = {0, 1, 2, 3};
+  schedule.axes_group_.r_group = {-1};
+  schedule.axes_group_.axes_order = {0,1,2,3};
+  ASSERT_EQ(schedule.MergeContinuousAxis(), 0UL);
+
+  AxisGroup golden_group;
+  golden_group.x_group = {-1};
+  golden_group.y_group = {0, 4, 3};
+  golden_group.r_group = {-1};
+  golden_group.axes_order = {0, 1, 2};
+  EXPECT_EQ(schedule.axes_group_, golden_group);
+
+  std::vector<TilingCase> tiling_cases;
+  schedule.GenTilingCase(tiling_cases);
+  EXPECT_EQ(tiling_cases.size(), 3UL);
+  schedule.PruneTilingCase(tiling_cases);
+  ASSERT_EQ(tiling_cases.size(), 2UL);
+  auto all_axis = graph.GetAllAxis();
+  EXPECT_EQ(all_axis[tiling_cases[0].ub_tiling_id_y]->size.ToString(), "s0");
+  EXPECT_EQ(all_axis[tiling_cases[1].ub_tiling_id_y]->size.ToString(), "s3");
+}
+
+TEST(AutoSchedulerUT, prune_zero_axis_skip_last_one) {
+  ge::AscGraph graph("graph_merge_axis");
+  auto s0 = ge::sym::kSymbolOne;
+  auto s1 = ge::sym::kSymbolOne;
+  auto s2 = ge::sym::kSymbolOne;
+  auto s3 = ge::sym::kSymbolOne;
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load_i");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, s3};
+  *load.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolZero, ge::sym::kSymbolZero};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  std::vector<ImplGraph> results;
+  AutoSchedule schedule(graph, results);
+  schedule.axes_group_.x_group = {-1};
+  schedule.axes_group_.y_group = {0, 1, 2, 3};
+  schedule.axes_group_.r_group = {-1};
+  schedule.axes_group_.axes_order = {0,1,2,3};
+
+  std::vector<TilingCase> tiling_cases;
+  schedule.GenTilingCase(tiling_cases);
+  EXPECT_EQ(tiling_cases.size(), 4UL);
+  schedule.PruneTilingCase(tiling_cases);
+  ASSERT_EQ(tiling_cases.size(), 1UL);
+  auto all_axis = graph.GetAllAxis();
+  EXPECT_EQ(tiling_cases[0].ub_tiling_id_y, 3);
+}
+
 TEST(AutoSchedulerUT, merge_axis_load_reduce) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");

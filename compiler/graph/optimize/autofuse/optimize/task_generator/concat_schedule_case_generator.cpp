@@ -20,6 +20,43 @@ namespace optimize {
 namespace {
 constexpr size_t kExpectedConcatNodeNum = 1UL;
 constexpr uint32_t kMaxInputNum = 63U;
+
+Status ChangeSizeOneAxesContinuous(ge::AscGraph &impl_graph) {
+  std::set<int64_t> size_one_axis;
+  for (auto &axis : impl_graph.GetAllAxis()) {
+    if (axis->size == ge::sym::kSymbolOne) {
+      size_one_axis.insert(axis->id);
+    }
+  }
+  if (size_one_axis.empty()) {
+    return ge::SUCCESS;
+  }
+
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (const auto &output : node->outputs()) {
+      auto &axis = output->attr.axis;
+      auto &strides = output->attr.strides;
+      const auto &repeats = output->attr.repeats;
+      GE_ASSERT_TRUE(strides.size() == axis.size());
+      GE_ASSERT_TRUE(strides.size() == repeats.size());
+
+      for (auto i = static_cast<int64_t>(axis.size() - 1); i >= 0; --i) {
+        if ((size_one_axis.count(axis[i]) == 0UL) || (strides[i] != ge::sym::kSymbolZero)) {
+          continue;
+        }
+        if (i == static_cast<int64_t>(strides.size() - 1)) {
+          strides[i] = ge::sym::kSymbolOne;
+        } else {
+          strides[i] = repeats[i + 1] * strides[i + 1];
+        }
+      }
+    }
+  }
+  return ge::SUCCESS;
+}
 }  // namespace
 
 Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
@@ -52,6 +89,9 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
                       "Failed to generate score func");
     GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
     GE_CHK_STATUS_RET(SplitConcatAxis(graph), "Run SplitConcatAxis failed, graph = %s", graph.GetName().c_str());
+    // concat场景需要把size=1的轴的改为连续
+    GE_ASSERT_SUCCESS(ChangeSizeOneAxesContinuous(graph), "Failed to change zero stride for graph:[%s].",
+                      graph.GetName().c_str());
     graphs.emplace_back(graph);
     graphs.emplace_back(optimized_graph);
     GELOGI("Concat on non-first dim, 2 templates generated");

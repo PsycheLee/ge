@@ -54,7 +54,6 @@ class Optimizer {
                                                       std::set<std::pair<int64_t, int64_t>> &non_continuous_pair);
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
                        ::ascir::ScheduleResult &schedule_result) const;
-  Status ChangeZeroStrideAxesContinuous(ge::AscGraph &impl_graph) const;
 };
 }  // namespace optimize
 

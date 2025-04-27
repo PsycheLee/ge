@@ -741,8 +741,6 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(optimize_graph), "CompleteApiInfo failed");
   GE_ASSERT_GRAPH_SUCCESS(ScheduleUtils::TopologicalSorting(optimize_graph));
 
-  // 前端如果给全局非brc/reduce的轴stride设置为了0，需要改成连续
-  GE_ASSERT_SUCCESS(ChangeZeroStrideAxesContinuous(optimize_graph));
   // Notice!! 在此之前需要保证impl_graph.GetAllAxis一定是循环轴，不允许有打破这一原则的操作;
   // 而合轴之后impl_graph.GetAllAxis不能代表loop顺序
   GE_ASSERT_SUCCESS(MergeContinuousAxis(optimize_graph), "Merge continuous axes failed.");
@@ -757,40 +755,6 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
     GELOGI("AutoScheduler task[%zu] end", i);
     schedule_results.emplace_back(schedule_result);
     ascir::utils::DumpScheduleResult(schedule_result, "AfterOptimize");
-  }
-  return ge::SUCCESS;
-}
-
-Status Optimizer::ChangeZeroStrideAxesContinuous(ge::AscGraph &impl_graph) const {
-  std::set<int64_t> all_zero_strides_ids;
-  GE_ASSERT_SUCCESS(GetContinuousZeroStrideAxes(impl_graph, all_zero_strides_ids));
-  if (all_zero_strides_ids.empty()) {
-    return ge::SUCCESS;
-  }
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-    for (const auto &output : node->outputs()) {
-      const auto &axis = output->attr.axis;
-      auto &strides = output->attr.strides;
-      const auto &repeats = output->attr.repeats;
-      GE_ASSERT_TRUE(axis.size() == strides.size());
-      GE_ASSERT_TRUE(axis.size() == repeats.size());
-
-      for (auto it = all_zero_strides_ids.rbegin(); it != all_zero_strides_ids.rend(); ++it) {
-        auto iter = std::find(axis.begin(), axis.end(), *it);
-        if (iter == axis.end()) {
-          continue;
-        }
-        size_t cur_idx = static_cast<size_t>(iter - axis.begin());
-        if (cur_idx == axis.size() - 1UL) {
-          strides[cur_idx] = ge::sym::kSymbolOne;
-        } else {
-          strides[cur_idx] = repeats[cur_idx + 1UL] * strides[cur_idx + 1UL];
-        }
-      }
-    }
   }
   return ge::SUCCESS;
 }
