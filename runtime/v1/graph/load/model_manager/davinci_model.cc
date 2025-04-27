@@ -4915,10 +4915,12 @@ void DavinciModel::UnbindTaskSinkStream() {
   // unbinding hcom stream
   UnbindHcomStream();
   if (is_stream_list_bind_) {
-    for (size_t i = 0U; i < stream_list_.size(); ++i) {
+    for (const auto &iter : stream_to_first_task_id_) {
       // unbind rt_model_handle and streams
-      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[i]) != RT_ERROR_NONE,
-                 "Unbind stream from model failed! Index: %zu", i);
+      auto stream_id = iter.first;
+      GE_LOGE_IF(static_cast<size_t>(stream_id) >= stream_list_.size(), "stream id %zu is invalid", stream_id);
+      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[stream_id]) != RT_ERROR_NONE,
+                 "Unbind stream from model failed! Index: %zu", stream_id);
     }
   }
 

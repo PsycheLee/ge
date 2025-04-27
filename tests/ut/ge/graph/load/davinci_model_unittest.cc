@@ -911,6 +911,11 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
     EXPECT_EQ(outputs.size(), 1);
     ProfilingProperties::Instance().is_load_profiling_ = false;
   }
+  const auto &bind_model_streams = RuntimeStub::GetInstance()->model_bind_streams_;
+  for (const auto stream : RuntimeStub::GetInstance()->model_unbind_streams_) {
+    auto iter = std::find(bind_model_streams.begin(), bind_model_streams.end(), stream);
+    EXPECT_NE(iter, bind_model_streams.end());
+  }
 
   EXPECT_EQ(setenv(kEnvGeuseStaticMemory.c_str(), "1", true), 0);
   {

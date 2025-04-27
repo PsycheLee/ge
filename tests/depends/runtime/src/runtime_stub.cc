@@ -401,6 +401,12 @@ rtError_t RuntimeStub::rtModelBindStream(rtModel_t model, rtStream_t stream, uin
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStub::rtModelUnbindStream(rtModel_t model, rtStream_t stream) {
+  const std::lock_guard<std::mutex> lock(mtx_);
+  model_unbind_streams_.emplace_back(stream);
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStub::rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id) {
   return RT_ERROR_NONE;
 }
@@ -1078,7 +1084,9 @@ rtError_t rtModelBindStream(rtModel_t model, rtStream_t stream, uint32_t flag) {
   return ge::RuntimeStub::GetInstance()->rtModelBindStream(model, stream, flag);
 }
 
-rtError_t rtModelUnbindStream(rtModel_t model, rtStream_t stream) { return RT_ERROR_NONE; }
+rtError_t rtModelUnbindStream(rtModel_t model, rtStream_t stream) {
+  return ge::RuntimeStub::GetInstance()->rtModelUnbindStream(model, stream);
+}
 rtError_t rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) {
   const char * const kEnvRecordPath = "CONSTANT_FOLDING_PASS_8";
   char record_path[MMPA_MAX_PATH] = {};
