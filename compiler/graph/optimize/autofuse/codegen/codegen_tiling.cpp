@@ -48,6 +48,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   ss << "#include \"register/op_def_registry.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/kernel_context.h\"" << std::endl;
+  ss << "#include \"exe_graph/runtime/continuous_vector.h\"" << std::endl;
   ss << "#include \"platform/platform/platform_infos_def.h\"" << std::endl;
   ss << "#include \"platform_ascendc.h\"" << std::endl;
  
@@ -95,6 +96,7 @@ std::string TilingLib::TilingFuncDef(const HintGraph &graph, const std::vector<a
   ss << this->GenGetTilingSizeFunc(graph, tiling_data_name) << std::endl;
   ss << this->GenTilingFunc(graph, shape_info, schedule_results, tiling_func_name, tiling_data_name) << std::endl;
   ss << this->GenExternTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->GenTilingCacheFunc(graph, shape_info);
 
   return ss.str();
 }
@@ -188,7 +190,7 @@ namespace gert {
   ss << extern_c << " ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)" << std::endl;
   ss << "{" << std::endl;
 
-  ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext  *>(context);" << std::endl;
+  ss << "  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);" << std::endl;
   ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
   ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
   ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
@@ -266,6 +268,51 @@ std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
   ss << "{" << std::endl;
   ss << "    return GRAPH_SUCCESS;" << std::endl;
   ss << "}" << std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+// 生成tiling缓存需要的接口
+std::string TilingLib::GenTilingCacheFunc(const HintGraph &graph,
+  const std::map<std::string, std::string> &shape_info) const {
+  std::stringstream ss;
+  std::string extern_c = "extern \"C\"";
+  ss << extern_c << " ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext *context)" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  auto kernel_context = reinterpret_cast<gert::KernelContext *>(context);" << std::endl;
+  ss << "  auto symbol_src_vec = kernel_context->GetOutputPointer<gert::TypedContinuousVector<int64_t>>(0U);" << std::endl;
+  ss << "  if (symbol_src_vec == nullptr) {" << std::endl;
+  ss << "    return ge::GRAPH_FAILED;" <<  std::endl;
+  ss << "  }" << std::endl;
+  ss << std::endl;
+
+  uint32_t index = 0U;
+  std::stringstream ss_tmp;
+  for (auto sizeptr : graph.GetAllSizeVar()) {
+    if (!(sizeptr->expr.IsConstExpr())) {
+      std::string var_define = std::string(sizeptr->expr.Str().get());
+      auto it = shape_info.find(var_define);
+      if (it != shape_info.end()) {
+        // shape dim 定义赋值和传参匹配
+        ss_tmp << "  auto " << it->first << " = " << it->second << ";" << std::endl;
+        ss_tmp << "  symbol_src_vec->MutableData()[" << std::to_string(index) <<"] = " << it->first << ";" << std::endl;
+        ss_tmp << std::endl;
+        index++;
+      }
+    }
+  }
+
+  std::stringstream ss_size_chk;
+  ss_size_chk << "  if (symbol_src_vec->GetCapacity() < " << std::to_string(index) << ") {" << std::endl;
+  ss_size_chk << "    return ge::GRAPH_FAILED;" << std::endl;
+  ss_size_chk << "  }" << std::endl;
+  ss_size_chk << std::endl;
+  ss << ((index != 0U) ? ss_size_chk.str() : "");
+
+  ss << ss_tmp.str();
+  ss << "  symbol_src_vec->SetSize(" << std::to_string(index) << ");" << std::endl;
+  ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
   ss << "}" << std::endl;
 
   return ss.str();

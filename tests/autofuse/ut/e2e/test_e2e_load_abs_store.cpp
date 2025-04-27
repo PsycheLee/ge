@@ -203,6 +203,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #include "register/op_def_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
 #include "exe_graph/runtime/kernel_context.h"
+#include "exe_graph/runtime/continuous_vector.h"
 #include "platform/platform/platform_infos_def.h"
 #include "platform_ascendc.h"
 #endif
@@ -248,7 +249,7 @@ namespace gert {
 }
 extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
 {
-  auto extend_context = reinterpret_cast<const gert::KernelContext  *>(context);
+  auto extend_context = reinterpret_cast<const gert::KernelContext *>(context);
   auto input_size = extend_context->GetInputNum();
   auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);
   auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
@@ -290,6 +291,48 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   return ret;
 }
 
+extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext *context)
+{
+  auto kernel_context = reinterpret_cast<gert::KernelContext *>(context);
+  auto symbol_src_vec = kernel_context->GetOutputPointer<gert::TypedContinuousVector<int64_t>>(0U);
+  if (symbol_src_vec == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+
+  if (symbol_src_vec->GetCapacity() < 3) {
+    return ge::GRAPH_FAILED;
+  }
+
+  auto s0 = [&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(0);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  symbol_src_vec->MutableData()[0] = s0;
+
+  auto s1 = [&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(1);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  symbol_src_vec->MutableData()[1] = s1;
+
+  auto s2 = [&]() -> int64_t {
+    auto *tensor = context->GetGraphInputTensor(2);
+    if (tensor == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return tensor->GetOriginShape().GetDim(1);
+  }();
+  symbol_src_vec->MutableData()[2] = s2;
+
+  symbol_src_vec->SetSize(3);
+  return ge::GRAPH_SUCCESS;
+}
 
 #endif
 )";

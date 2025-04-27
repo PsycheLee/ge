@@ -37,6 +37,7 @@ namespace codegen {
                                     const std::string func, const std::string tiling) const;
     void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
                            const std::vector<ascir::ScheduleResult>& schedule_results) const;
+    std::string GenTilingCacheFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
 }
