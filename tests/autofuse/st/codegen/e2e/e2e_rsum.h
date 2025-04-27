@@ -5,6 +5,8 @@
 
 void LoadRsumStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 void LoadRsumStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadRsumRAStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type);
+void LoadRsumRAStore_AfterAutofuse(ge::AscGraph &graph, ge::DataType data_type);
 
 #endif
 

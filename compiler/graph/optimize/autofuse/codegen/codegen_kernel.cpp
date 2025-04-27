@@ -2276,10 +2276,10 @@ Status DichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const st
       ss << "ReduceInit<" << dtype_name << ", " << type_value << ", " << is_tail_last_str << ">(" << x << "," << "first"
          << "," << "last" << "," << "last_actual" << "," << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size
          << ");" << std::endl;
+      ss << "uint32_t reduce_shape[] = {" << "first_actual" << ", " << "last" << "};" << std::endl;
     }
   }
 
-  ss << "uint32_t reduce_shape[] = {" << "first_actual" << ", " << "last" << "};" << std::endl;
   api_name = api_name == "Mean" ? "Sum" : api_name;
   stringstream src_string;
   if (api_attr.isTailBlock) {
@@ -3923,16 +3923,28 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         ss << "EntireTailFold<" << dtype_name << ", true, true, " << std::to_string(type_value) << ">("
            << "tempTensor, " << reduce_src_tensor << ", tempTensor, " << first_actual_str << ", "
            << last_str << ", " << last_str << ");" << std::endl;
+        ss << "pipe_barrier(PIPE_V);" << std::endl;
+        ss << "uint32_t reduce_shape[] = {" << first_actual_str << ", " << last_str << "};" << std::endl;
+        this->GenNumericReduceCall(tiler, tpipe, current_axis, ss, true);
         ss << reduce_dim_a << " = " << first_actual_str << ";" << std::endl;
       } else {
+        ss << "if (" << first_actual_str << " >= " << first_tail_atcual_str << ") {" << std::endl;
         ss << "EntireTailFold<" << dtype_name << ", true, false, " << std::to_string(type_value) << ">("
            << "tempTensor, " << reduce_src_tensor << ", tempTensor, " << last_str << ", "
            << first_actual_str << ", " << first_tail_atcual_str << ");" << std::endl;
+        ss << "pipe_barrier(PIPE_V);" << std::endl;
+        ss << "uint32_t reduce_shape[] = {" << first_actual_str << ", " << last_str << "};" << std::endl;
+        this->GenNumericReduceCall(tiler, tpipe, current_axis, ss, true);
+        ss << "} else {" << std::endl;
+        ss << "EntireTailFold<" << dtype_name << ", true, false, " << std::to_string(type_value) << ">("
+           << "tempTensor, tempTensor, " << reduce_src_tensor << ", " << last_str << ", "
+           << first_tail_atcual_str << ", " << first_actual_str << ");" << std::endl;
+        ss << "pipe_barrier(PIPE_V);" << std::endl;
+        ss << "uint32_t reduce_shape[] = {" << first_tail_atcual_str << ", " << last_str << "};" << std::endl;
+        this->GenNumericReduceCall(tiler, tpipe, current_axis, ss, true);
+        ss << "}" << std::endl;
         ss << reduce_dim_a << " = " << last_actual_str << ";" << std::endl;
       }
-      ss << "pipe_barrier(PIPE_V);" << std::endl;
-
-      this->GenNumericReduceCall(tiler, tpipe, current_axis, ss, true);
       ss << "}" << std::endl;
 
       /* 整尾块reduce的结果更新cache */
@@ -3970,6 +3982,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
         ss << reduce_dim_a << " = " << last_actual_str << ";" << std::endl;
       }
 
+      ss << "uint32_t reduce_shape[] = {" << first_actual_str << ", " << last_str << "};" << std::endl;
       this->GenNumericReduceCall(tiler, tpipe, current_axis, ss);
       ss << std::endl;
 
