@@ -9,6 +9,7 @@
 
 #include "node_checker_register.h"
 #include "ge/ge_api_error_codes.h"
+#include <array>
 namespace ge {
 namespace {
 std::vector<std::string> type_strs = {"ContinuousInput", "ContinuousOutput", "NoPaddingContinuousInput",

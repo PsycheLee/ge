@@ -33,18 +33,6 @@ using VariableRecord = std::tuple<std::string, GradOpList, uint8_t>;
 
 using OutputOpNameIndex = std::pair<std::string, uint8_t>;
 
-struct key_hash : public std::unary_function<const ge::OutputOpNameIndex, std::size_t> {
-  std::size_t operator()(const ge::OutputOpNameIndex &outputOpNameIndex) const {
-    return (static_cast<uint8_t>(outputOpNameIndex.first[0])) ^ outputOpNameIndex.second;
-  }
-};
-
-struct key_equal : public std::binary_function<const ge::OutputOpNameIndex, const ge::OutputOpNameIndex, bool> {
-  bool operator()(const ge::OutputOpNameIndex &varR1, const ge::OutputOpNameIndex &varR2) const {
-    return (varR1.first == varR2.first && varR1.second == varR2.second);
-  }
-};
-
 using VarNodeTensorTable = std::vector<std::pair<VariableRecord, GeTensor>>;
 
 using SessionVarTableMap = std::map<ge::SessionId, VarNodeTensorTable>;
