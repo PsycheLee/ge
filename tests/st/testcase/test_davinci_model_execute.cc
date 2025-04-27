@@ -3600,9 +3600,9 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
   AttrUtils::SetListStr(no->GetOpDesc(), "_hccl_group_id_list", {"group0", "group1"});
   const auto &ni = compute_graph->FindNode("cond/sub");
   AttrUtils::SetListStr(ni->GetOpDesc(), "_hccl_group_id_list", {"group1", "group2"});
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group2", (void*)3), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group0", (void*)1), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group1", (void*)2), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group2", (void*)3), GRAPH_SUCCESS);
 
   EXPECT_TRUE(AttrUtils::SetInt(ge_model_1, ATTR_MODEL_EVENT_NUM, 32));
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model_1, graph_node_1), SUCCESS);

@@ -6098,9 +6098,9 @@ TEST_F(UtestDavinciModel, NnExecute_with_gert_tensor_sync) {
 
 TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group2", (void*)3), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group0", (void*)1), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group1", (void*)2), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group2", (void*)3), GRAPH_SUCCESS);
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
@@ -6148,7 +6148,7 @@ TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
     op_desc->SetInputOffset({512});
     op_desc->SetOutputOffset({512});
     NodePtr node = graph->AddNode(op_desc);
-    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group1", "group2"});
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group1", "group2", "group3"});
 
     domi::TaskDef *task_def = model_task_def->add_task();
     task_def->set_stream_id(0);
