@@ -63,7 +63,7 @@ class AicpuCustKernelInfo : public KernelInfo {
  private:
   // singleton instance
   static KernelInfoPtr instance_;
-  bool ReadCustJsonFile(const std::string &userName, const std::string &cust_ops_file_path);
+  bool ReadCustJsonFile(const std::string &user_name, const std::string &cust_ops_file_path);
 };
 }  // namespace aicpu
 #endif  // AICPU_AICPU_CUST_KERNEL_INFO_H_

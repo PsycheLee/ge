@@ -177,8 +177,14 @@ class VISIBILITY_EXPORT GlobalProfilingWrapper {
   void IncProfModelId();
   void RegisterBuiltInString();
   ge::Status RegisterProfType() const;
+  void SetModelIdStepId(const uint32_t model_id, const uint32_t step_id);
+
+  ge::Status ReportDefaultEventForRt2MultiThread(const GeProfInfoType type, const uint32_t thread_id,
+                                                 MsprofEvent &prof_single_event);
+
   static ge::Status ReportEvent(const uint64_t item_id, const uint32_t request_id, const GeProfInfoType type,
                              MsprofEvent &prof_single_event);
+
   static ge::Status ReportApiInfo(const uint64_t begin_time, const uint64_t end_time, const uint64_t item_id,
                                   const uint32_t api_type);
   static ge::Status ReportApiInfoModelLevel(const uint64_t begin_time, const uint64_t end_time, const uint64_t item_id,
@@ -232,6 +238,9 @@ class VISIBILITY_EXPORT GlobalProfilingWrapper {
   std::vector<std::string> idx_to_str_;
   std::mutex register_mutex_;
   std::mutex mutex_;
+  // rt2多线程执行器里子线程使用
+  static thread_local uint32_t current_model_id_;
+  static thread_local uint32_t current_step_id_;
   // rt2流程acl会给推理场景生成一个model id，但是静态子图没有办法获取这个model id，生成的davinci model
   // 的model id为uint32_t的最大值，因此这种情况下，需要给它一个model id且生成model id的逻辑需要与acl一致
   std::atomic_uint32_t model_id_generator_{std::numeric_limits<uint32_t>::max() / 2U};
@@ -364,6 +373,7 @@ class ProfLaunchTypeRegistry {
 #define CANN_PROFILING_EVENT_START(item_id, request_id, info_type, single_event)                     \
   do {                                                                                               \
     if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {    \
+      gert::GlobalProfilingWrapper::GetInstance()->SetModelIdStepId(item_id, request_id);            \
       (void)gert::GlobalProfilingWrapper::ReportEvent(item_id, request_id, info_type, single_event); \
     }                                                                                                \
   } while (false)

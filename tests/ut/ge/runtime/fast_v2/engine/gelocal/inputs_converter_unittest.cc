@@ -633,7 +633,7 @@ TEST_F(InputsConverterUt, ConvertDataOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 10);
   auto data_node = FindDataNode(ret.out_addrs[0]->GetExecuteGraph(), 0);
   ASSERT_NE(data_node, nullptr);
   EXPECT_EQ(data_node->GetDataOutNum(), 1);
@@ -751,7 +751,7 @@ TEST_F(InputsConverterUt, ConvertAippDataOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 10);
   auto data_node = FindDataNode(ret.out_addrs[0]->GetExecuteGraph(), 0);
   ASSERT_NE(data_node, nullptr);
   EXPECT_EQ(data_node->GetDataOutNum(), 1);
@@ -792,7 +792,7 @@ TEST_F(InputsConverterUt, ConvertRefDataOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 12);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 10);
   auto data_node = FindDataNode(ret.out_addrs[0]->GetExecuteGraph(), 0);
   ASSERT_NE(data_node, nullptr);
   EXPECT_EQ(data_node->GetDataOutNum(), 1);
@@ -833,7 +833,7 @@ TEST_F(InputsConverterUt, ConvertRefDataInSubGraphOk) {
   EXPECT_EQ(ret.order_holders.size(), 0);
   EXPECT_EQ(ret.out_addrs.size(), 1);
   EXPECT_EQ(ret.out_shapes.size(), 1);
-  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 13);
+  EXPECT_EQ(ret.out_addrs[0]->GetExecuteGraph()->GetAllNodes().size(), 11);
 
 
   // 校验global data中有refdata的地址

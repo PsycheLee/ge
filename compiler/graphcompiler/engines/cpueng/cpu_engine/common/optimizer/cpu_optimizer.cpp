@@ -156,8 +156,8 @@ ge::Status CpuOptimizer::OptimizeOriginalGraph(ge::ComputeGraph &graph,
     AICPU_CHECK_NOTNULL(engine_ptr)
     AicpuOpsKernelInfoStorePtr aicpu_ops_kernel_info_store_ptr = engine_ptr->GetAicpuOpsKernelInfoStore();
     AICPU_CHECK_NOTNULL(aicpu_ops_kernel_info_store_ptr);
-    string unSupportedReason;
-    if (aicpu_ops_kernel_info_store_ptr->CheckSupported(curr_op_desc_ptr, unSupportedReason)) {
+    string un_supported_reason;
+    if (aicpu_ops_kernel_info_store_ptr->CheckSupported(curr_op_desc_ptr, un_supported_reason)) {
       if (curr_op_desc_ptr->HasAttr(kAttrName64BytesFlag)) {
         AICPUE_LOGD("op support, op type is %s, op name is %s, begin clean attribute %s",
                     curr_op_desc_ptr->GetType().c_str(), curr_op_desc_ptr->GetName().c_str(),

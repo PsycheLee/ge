@@ -13,6 +13,7 @@
 #include <thread>
 #include <vector>
 #include <condition_variable>
+#include <algorithm>
 #include "task_worker.h"
 #include "task_thread.h"
 #include "core/executor/multi_thread_topological/executor/schedule/config/task_worker_config.h"
@@ -22,6 +23,7 @@
 #include "runtime/rt.h"
 #include "checker.h"
 #include "graph/ge_local_context.h"
+#include "mmpa/mmpa_api.h"
 
 namespace gert {
 template <typename QUEUE>
@@ -73,6 +75,11 @@ class TaskWorkerImpl : public TaskWorker {
     }
     task_submitted_count_++;
     return true;
+  }
+
+  void GetAllThreadId(std::vector<uint32_t> &all_thread_id) override {
+    std::unique_lock<std::mutex> lk(all_thread_id_mtx_);
+    all_thread_id.insert(all_thread_id.end(), all_thread_id_.begin(), all_thread_id_.end());
   }
 
   size_t Submit(TaskPackage &task_package) override {
@@ -176,6 +183,11 @@ class TaskWorkerImpl : public TaskWorker {
     return;
   }
 
+  void SaveCurrentThreadId() {
+    std::unique_lock<std::mutex> lk(all_thread_id_mtx_);
+    all_thread_id_.template emplace_back(mmGetTid());
+  }
+
   bool StartThreads() {
     size_t index = 0;
     rtContext_t ctx = nullptr;
@@ -197,12 +209,9 @@ class TaskWorkerImpl : public TaskWorker {
             }
             ge::GetThreadLocalContext() = ge_context;
             ErrorManager::GetInstance().SetErrorContext(error_context);
+            SaveCurrentThreadId();
             Wait();
-            if (es_ != nullptr) {
-              ExecuteTasks(*thread, sub_graph_type_, es_);
-            } else {
-              ExecuteTasks(*thread);
-            }
+            ExecuteTasks(*thread);
           })) {
         break;
       }
@@ -250,38 +259,11 @@ class TaskWorkerImpl : public TaskWorker {
         thread.OnTaskExecFailed();
         continue;
       } else {
-        task->Execute();
-        thread.OnTaskExecuted();
-      }
-      while (!completed_task_queue_.Push(task)) {
-        GELOGD("Completed task queue is full, queue size: %u", GetCompletedSize());
-        thread.OnTaskPushFailed();
-        thread.Await();
-        if (!is_running_.load(std::memory_order_acquire)) {
-          // Stop task worker when pushing completed task failed,
-          // saving this task to thread context.
-          // Should fetch this task through WaitDone;
-          thread.OnTaskLeaked(task);
-          break;
+        if (es_ != nullptr) {
+          task->Execute(sub_graph_type_, es_);
+        } else {
+          task->Execute();
         }
-      }
-    }
-  }
-
-  void ExecuteTasks(TaskThread &thread, int sub_graph_type, ExecutorSubscriber *es) {
-    while (is_running_.load(std::memory_order_acquire)) {
-      ExecTask *task = nullptr;
-      Wait();
-      if (!pending_task_queue_.Pop(task)) {
-        thread.OnTaskPopFailed();
-        thread.Await();
-        continue;
-      }
-      if (!task) {
-        thread.OnTaskExecFailed();
-        continue;
-      } else {
-        task->Execute(sub_graph_type, es);
         thread.OnTaskExecuted();
       }
       while (!completed_task_queue_.Push(task)) {
@@ -334,6 +316,8 @@ class TaskWorkerImpl : public TaskWorker {
   std::atomic<bool> is_sleep_{true};
   int sub_graph_type_{1};
   ExecutorSubscriber *es_{nullptr};
+  std::mutex all_thread_id_mtx_;
+  std::vector<uint32_t> all_thread_id_;
 };
 }  // namespace gert
 

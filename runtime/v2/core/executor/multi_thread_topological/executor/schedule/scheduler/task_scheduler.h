@@ -62,6 +62,7 @@ class TaskScheduler {
   ge::Status StartUp();
   bool ExecuteTasks(TaskWorkerId *curr_worker_group_ids);
   ge::Status RecycleTasks();
+  void GetAllThreadId(std::vector<uint32_t> &all_thread_id);
 
  private:
   void DumpScheduler() const;
@@ -81,6 +82,7 @@ class TaskScheduler {
   std::unique_ptr<TaskProducer> task_producer_;
   std::vector<TaskWorkerGroup> worker_groups_;
   std::array<ExecTaskType, static_cast<size_t>(ExecTaskType::MAX)> worker_group_index_;
+  std::vector<uint32_t> all_thread_id_;
 };
 }  // namespace gert
 

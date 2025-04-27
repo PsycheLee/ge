@@ -1527,7 +1527,7 @@ TEST_F(ConstantExpressionsMotionUT, While_AllCem_CondAndBodyContainsCE) {
                                         {"OutputData", 1},
                                         {"NetOutput", 1},
                                         {"EnsureTensorAtOutMemory", 1},
-                                        {"InnerData", 10},
+                                        {"InnerData", 11},
                                         {"IdentityAddr", 1},
                                         {"IdentityShape", 1},
                                         {"SelectL1Allocator", 1},

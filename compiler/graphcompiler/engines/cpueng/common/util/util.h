@@ -319,9 +319,9 @@ void SplitLine(const string &str, const string &pattern, std::vector<string> &re
 bool ReadConfigFile(const string &file_path, std::vector<string> &result);
 
 template <typename _Tp, typename... _Args>
-static inline std::shared_ptr<_Tp> MakeShared(_Args &&... __args) {
-  using _Tp_nc = typename std::remove_const<_Tp>::type;
-  const std::shared_ptr<_Tp> ret(new (std::nothrow) _Tp_nc(std::forward<_Args>(__args)...));
+static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
+  using TpNc = typename std::remove_const<_Tp>::type;
+  const std::shared_ptr<_Tp> ret(new (std::nothrow) TpNc(std::forward<_Args>(args)...));
   return ret;
 }
 }  // namespace aicpu

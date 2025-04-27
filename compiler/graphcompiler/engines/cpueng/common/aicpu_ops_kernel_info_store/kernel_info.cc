@@ -77,7 +77,7 @@ ge::Status KernelInfo::Finalize() {
   return SUCCESS;
 }
 
-Status KernelInfo::FillCustOpInfos(string userName, OpInfoDescs &info_desc) {
+Status KernelInfo::FillCustOpInfos(string user_name, OpInfoDescs &info_desc) {
     const std::lock_guard<std::mutex> lock(g_cust_mutex);
     for (const auto &op_desc : info_desc.opInfos) {
       AICPU_IF_BOOL_EXEC(op_desc.opName.empty(), continue)
@@ -85,13 +85,13 @@ Status KernelInfo::FillCustOpInfos(string userName, OpInfoDescs &info_desc) {
       if (infos_.find(op_desc.opName) != infos_.end()) {
         AICPUE_LOGW(
             "[%s] of user[%s] is repeated, discard according to the priority configured in the config.ini",
-            op_desc.opName.c_str(), userName.c_str());
+            op_desc.opName.c_str(), user_name.c_str());
       } else {
         auto ret = infos_.emplace(pair<string, aicpu::OpFullInfo>(op_desc.opName, op_desc.opInfo));
         if (!ret.second) {
           AICPUE_LOGE("Insert a pair of op[%s] and OpInfo failed.", op_desc.opName.c_str());
         }
-        cust_user_infos_.emplace(pair<string, string>(op_desc.opName, userName));
+        cust_user_infos_.emplace(pair<string, string>(op_desc.opName, user_name));
         AICPUE_LOGI("Read cust json file, op_name: %s.", op_desc.opName.c_str());
       }
       AICPUE_LOGI("cust_user_infos_.size() =  %zu.", cust_user_infos_.size());

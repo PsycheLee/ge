@@ -52,9 +52,9 @@ ge::Status GenerateTransposeBeforeNode(ge::ComputeGraph &graph, const ge::NodePt
 ge::Status GenerateTransposeAfterNode(ge::ComputeGraph &graph, const ge::NodePtr &node);
 
 ge::NodePtr CreateTransposeNode(ge::ComputeGraph &graph, const std::string &name,
-    ge::GeTensorDesc tensor_desc, const int insertPosition);
+    ge::GeTensorDesc tensor_desc, const int insert_position);
 
-ge::OpDescPtr CreateConstNode(const int insertPosition);
+ge::OpDescPtr CreateConstNode(const int insert_position);
 
 ge::Status InsertTransposeNode(ge::OpDescPtr &op_desc_ptr, ge::ComputeGraph &graph, const ge::NodePtr &node);
                                      

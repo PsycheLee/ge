@@ -37,6 +37,8 @@ class TaskWorkerGroup {
   void SleepWorkers();
   void SetSubscriber(int sub_graph_type, ExecutorSubscriber *es);
 
+  void GetAllThreadId(std::vector<uint32_t> &all_thread_id) const;
+
   bool IsFinish() const {
     return completed_count_ >= submitted_count_;
   }
