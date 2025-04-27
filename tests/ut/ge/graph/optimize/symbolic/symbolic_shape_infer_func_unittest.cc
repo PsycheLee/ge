@@ -771,11 +771,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   auto func = GetInferFunc("Split");
   ASSERT_TRUE(func.first != nullptr);
 
-  // 1. input_shape是null
+  // input_shape是null
   InferSymbolShapeContextTestBuilder builder("Split", "split");
   auto infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 2. 不存在attr
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // 不存在attr
   builder.Destroy();
 
   ShapeEnvAttr shape_env;
@@ -789,7 +789,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 3. num_split不是正数
+  // num_split不是正数
   builder.Destroy();
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -799,7 +799,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 4. split_num不合法
+  // split_num不合法
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -810,7 +810,39 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 5. 正常split_dim = 1
+  // split_dim nullptr
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), false, &symbol_value)
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                         .OutputNum(2)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // split_dim value为空
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  symbol_value = {};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                         .OutputNum(2)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // split_dim value为空
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  symbol_value = {s0};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                         .OutputNum(2)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // 正常split_dim = 1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -835,7 +867,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   ASSERT_EQ(dim2_expect, output_shape0->GetDim(1));
   ASSERT_EQ(dim2_expect, output_shape1->GetDim(1));
 
-  // 6. 正常split_dim = -1
+  // 正常split_dim = -1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -907,6 +939,20 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   AttrUtils::SetInt(op_desc, "num_split", 2);
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
       .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+      .OutputNum(3)
+      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+
+  // test no symbol value case 3
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 3);
+  size_splits_symbol_value = {s0, Symbol(-1), Symbol(2)};
+  split_dim_symbol_value = {Symbol(1)};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
       .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
       .OutputNum(3)
       .Build();
@@ -1802,7 +1848,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
                               .OutputNum(1)
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 2. 异常场景：shape里有多个-1
+  // 2. 异常场景：shape里的常量符号不为int32或者int64
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
+
+  symbol_value = {Symbol(1.1), Symbol(2), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
+                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
+                         .OutputNum(1)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // 3. 异常场景：shape里有多个-1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1814,7 +1872,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
                          .OutputNum(1)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 3. 异常场景：shape的长度为0
+  // 4. 异常场景：shape的长度为0
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1827,7 +1885,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
   auto out_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(out_shape->GetDimNum(), 0);
-  // 4. 正常场景：含有-1
+  // 5. 正常场景：含有-1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1845,7 +1903,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   auto expect_dim = (s0 * s1 * s2) / (Symbol(1) * Symbol(3));
   ASSERT_EQ(out_shape->GetDim(1), expect_dim);
   ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
-  // 5. 正常场景：不含-1
+  // 6. 正常场景：不含-1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1864,7 +1922,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   ASSERT_EQ(out_shape->GetDim(1), infer_context->GetInputSymbolShape(0)->GetDim(1));
   ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
 
-  // 6. 正常场景，包含符号
+  // 7. 正常场景，包含符号
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -2672,7 +2730,40 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     }
   }
 }
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlicewithBeginIsNull) {
+  auto func = GetInferFunc("StridedSlice");
+  ASSERT_TRUE(func.first != nullptr);
 
+  InferSymbolShapeContextTestBuilder builder("StridedSlice", "stridedslice");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  // 设置各种mask
+  op_desc->AppendIrAttrName("start_mask");
+  op_desc->AppendIrAttrName("end_mask");
+  op_desc->AppendIrAttrName("ellipsis_mask");
+  op_desc->AppendIrAttrName("new_axis_mask");
+  op_desc->AppendIrAttrName("shrink_axis_mask");
+  AttrUtils::SetInt(op_desc, "start_mask", 0);
+  AttrUtils::SetInt(op_desc, "end_mask", 0);
+  AttrUtils::SetInt(op_desc, "ellipsis_mask", 0);
+  AttrUtils::SetInt(op_desc, "new_axis_mask", 0);
+  AttrUtils::SetInt(op_desc, "shrink_axis_mask", 0);
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+
+  auto c1 = Symbol(1);
+  const std::vector<Expression> &end_values{c1};
+  const std::vector<Expression> &strides_values{c1};
+  builder
+      .AppendInputSymbolTensor(gert::SymbolShape({c1}))                                               // input_x
+      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(0)}), false)     // begin
+      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(1)}), true, &end_values)         // end
+      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(1)}), true, &strides_values) // strides
+      .OutputNum(1);
+  auto infer_context = builder.Build();
+  ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
+}
 void EXPECT_BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShape &x2, bool adj_x1, bool adj_x2,
                                     const gert::SymbolShape &expect_out, graphStatus expect_status) {
   auto func = GetInferFunc("BatchMatMulV2");

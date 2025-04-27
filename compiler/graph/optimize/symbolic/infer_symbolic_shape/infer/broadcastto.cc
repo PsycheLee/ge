@@ -21,7 +21,7 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   auto shape_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(shape_tensor);
   if (shape_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("Shape tensor value is empty.");
+    GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return ge::UNSUPPORTED;
   }
   auto shape = shape_tensor->GetSymbolicValue();

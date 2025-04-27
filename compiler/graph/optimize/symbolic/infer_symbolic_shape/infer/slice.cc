@@ -69,14 +69,16 @@ graphStatus InferShape4Slice(gert::InferSymbolShapeContext *context) {
   auto offsets_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(offsets_tensor);
   if (offsets_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get offset tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get offset symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
 
   auto size_tensor = context->GetInputSymbolTensor(2);
   GE_ASSERT_NOTNULL(size_tensor);
   if (size_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get size tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get size symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
 
@@ -86,9 +88,13 @@ graphStatus InferShape4Slice(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_EQ(in_shape->GetDimNum(), offsets_tensor->GetSymbolicValue()->size());
   GE_ASSERT_EQ(in_shape->GetDimNum(), size_tensor->GetSymbolicValue()->size());
   // 校验offsets、size的数据类型
-  auto offsets_dtype = context->GetInputDesc(1)->GetDataType();
+  auto offsets_desc = context->GetInputDesc(1);
+  GE_ASSERT_NOTNULL(offsets_desc);
+  auto offsets_dtype = offsets_desc->GetDataType();
   GE_ASSERT(offsets_dtype == DT_INT32 || offsets_dtype == DT_INT64, "offsets data type must in (int32, int64)");
-  auto size_dtype = context->GetInputDesc(2)->GetDataType();
+  auto size_desc = context->GetInputDesc(2);
+  GE_ASSERT_NOTNULL(size_desc);
+  auto size_dtype = size_desc->GetDataType();
   GE_ASSERT(size_dtype == DT_INT32 || size_dtype == DT_INT64, "size data type must in (int32, int64)");
   return CheckAndInfer4Slice(in_shape, offsets_tensor, size_tensor, out_shape);
 }
@@ -99,10 +105,8 @@ graphStatus InferShape4Slice(gert::InferSymbolShapeContext *context) {
  */
 graphStatus CheckAndInfer4SliceD(const gert::SymbolShape *in_shape,
                                  const gert::TypedContinuousVector<int64_t> *offsets_list,
-                                 const gert::TypedContinuousVector<int64_t> *size_list,
-                                 gert::SymbolShape *out_shape) {
+                                 const gert::TypedContinuousVector<int64_t> *size_list, gert::SymbolShape *out_shape) {
   const auto &dims = in_shape->GetDims();
-
   /* 校验参数：
    * 1. 每个轴的 起始位置(offsets) ∈ [0, dim]，其中offsets[i]dim，表示整个轴都不要。
    * 2. 每个轴的 切片大小(size) ∈ [-1, dim]。其中size[i]为-1时，表示整个轴都要。

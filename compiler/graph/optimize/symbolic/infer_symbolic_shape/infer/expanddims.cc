@@ -20,10 +20,11 @@ namespace ge {
 namespace {
 
 template <typename T>
-graphStatus ExpandDimsInferShapeImpl(const gert::SymbolShape *x_shape, const gert::SymbolTensor *axis_tensor,
+graphStatus ExpandDimsInferShapeImpl(const gert::InferSymbolShapeContext *context, const gert::SymbolShape *x_shape, const gert::SymbolTensor *axis_tensor,
                                      gert::SymbolShape *output_shape) {
   T axis_data;  // ExpandDims only support one axis
   if (axis_tensor->GetSymbolicValue()->at(0).GetConstValue<T>(axis_data) == false) {
+    GELOGW("Symbol Infer unsupported, axis value is not constvalue, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   axis_data = (axis_data < 0) ? (axis_data + static_cast<T>(x_shape->GetDimNum() + 1)) : axis_data;
@@ -54,7 +55,7 @@ graphStatus InferShape4ExpandDims(gert::InferSymbolShapeContext *context) {
   auto axes_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get axes tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   auto out_shape = context->GetOutputSymbolShape(0);
@@ -72,9 +73,9 @@ graphStatus InferShape4ExpandDims(gert::InferSymbolShapeContext *context) {
   GE_ASSERT(dtype == DT_INT32 || dtype == DT_INT64, "axes datatype %s, must in (DT_INT32, DT_INT64)",
             TypeUtils::DataTypeToSerialString(dtype).c_str());
   if (dtype == DT_INT32) {
-    return ExpandDimsInferShapeImpl<int32_t>(in_shape, axes_tensor, out_shape);
+    return ExpandDimsInferShapeImpl<int32_t>(context, in_shape, axes_tensor, out_shape);
   }
-  return ExpandDimsInferShapeImpl<int64_t>(in_shape, axes_tensor, out_shape);
+  return ExpandDimsInferShapeImpl<int64_t>(context, in_shape, axes_tensor, out_shape);
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE(ExpandDims).InferSymbolShape(InferShape4ExpandDims);

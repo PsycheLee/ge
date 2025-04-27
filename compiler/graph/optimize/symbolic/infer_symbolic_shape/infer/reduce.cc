@@ -26,7 +26,7 @@ graphStatus InferShape4ReduceCommon(gert::InferSymbolShapeContext *context) {
   auto axes_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get axes tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 

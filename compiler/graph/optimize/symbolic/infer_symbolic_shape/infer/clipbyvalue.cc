@@ -24,6 +24,7 @@ graphStatus InferShape4BroadcastInputThree(gert::InferSymbolShapeContext *contex
   std::vector<std::vector<Expression>> shapes;
   for (size_t i = 0; i < kClipByValueInputSize; i++) {
     auto in_shape = context->GetInputSymbolShape(i);
+    GE_ASSERT_NOTNULL(in_shape);
     shapes.emplace_back(in_shape->GetDims());
   }
   std::vector<bool> need_broadcasts;

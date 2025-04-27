@@ -27,7 +27,7 @@ graphStatus InferShape4Fill(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(dims);
   const auto dims_value = dims->GetSymbolicValue();
   if (dims_value == nullptr) {
-    GELOGW("get dim tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   const auto dims_size = dims_value->size();

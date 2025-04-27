@@ -7,9 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "code_printer.h"
 #include <fstream>
 #include <vector>
-#include "code_printer.h"
 #include "debug/ge_log.h"
 
 namespace ge {
@@ -26,8 +26,8 @@ void CodePrinter::AddNamespaceEnd(const std::string &namespace_name) {
 }
 
 void CodePrinter::DefineFuncBegin(const std::string &return_type, const std::string &func_name,
-                                const std::string &param) {
-  output_ << return_type << " " << func_name << "(" << param << ")" << std::endl << "{" << std::endl;
+                                const std::string &param_name) {
+  output_ << return_type << " " << func_name << "(" << param_name << ")" << std::endl << "{" << std::endl;
 }
 
 void CodePrinter::DefineFuncEnd() {

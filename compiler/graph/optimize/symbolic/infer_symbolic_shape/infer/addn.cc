@@ -21,6 +21,7 @@ graphStatus InferShape4MultiInput(gert::InferSymbolShapeContext *context, const 
   std::vector<std::vector<Expression>> shapes;
   for (size_t i = 0; i < num; i++) {
     auto in_shape = context->GetInputSymbolShape(i);
+    GE_ASSERT_NOTNULL(in_shape);
     shapes.emplace_back(in_shape->GetDims());
   }
 
@@ -32,6 +33,7 @@ graphStatus InferShape4MultiInput(gert::InferSymbolShapeContext *context, const 
 
 graphStatus InferShape4DynamicBroadcast(gert::InferSymbolShapeContext *context) {
   auto attr = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attr);
   const auto *N = attr->GetAttrPointer<int64_t>(0);
   GE_ASSERT_NOTNULL(N);
   auto num = static_cast<int64_t>(context->GetComputeNodeInputNum());

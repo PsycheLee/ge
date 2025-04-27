@@ -65,7 +65,8 @@ graphStatus InferShape4Transpose(gert::InferSymbolShapeContext *context) {
   auto perm_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(perm_tensor);
   if (perm_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get perm tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get perm_tensor symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+       context->GetNodeType());
     return UNSUPPORTED;
   }
   auto out_shape = context->GetOutputSymbolShape(0);
@@ -74,7 +75,9 @@ graphStatus InferShape4Transpose(gert::InferSymbolShapeContext *context) {
   int64_t perm_size = perm_tensor_exprs.size();
   size_t input_dim_size = in_shape->GetDimNum();
   GE_ASSERT_EQ(static_cast<int64_t>(input_dim_size), perm_size);
-  auto dt = context->GetInputDesc(1)->GetDataType();
+  auto perm_desc = context->GetInputDesc(1);
+  GE_ASSERT_NOTNULL(perm_desc);
+  auto dt = perm_desc->GetDataType();
   if (dt == DT_INT64) {
     GE_ASSERT_TRUE(TransposeInferCommon<int64_t>(context, in_shape, perm_tensor_exprs, out_shape));
   } else if (dt == DT_INT32) {

@@ -33,20 +33,41 @@ namespace {
  * {5, 2, 4}
  */
 template <typename T>
-bool GetInputSymbolTensorValue(gert::InferSymbolShapeContext *context, const size_t tensor_index,
+graphStatus GetInputSymbolTensorValue(gert::InferSymbolShapeContext *context, const size_t tensor_index,
                                const size_t expr_index, T &value) {
   auto tensor = context->GetInputSymbolTensor(tensor_index);
-  if (tensor == nullptr || tensor->GetSymbolicValue() == nullptr) {
-    return false;
+  if (tensor == nullptr) {
+    GELOGW("Symbol Infer unsupported, get tensor index[%zu] is nullptr, node %s[%s]", tensor_index,
+           context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
+  }
+  if (tensor->GetSymbolicValue() == nullptr) {
+    GELOGW("Symbol Infer unsupported, get split_dim symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
+    return UNSUPPORTED;
   }
   auto exprs = *tensor->GetSymbolicValue();
   if (exprs.size() <= expr_index) {
-    return false;
+    GELOGW("Symbol Infer unsupported, get symbolic value failed at expression index %zu, the vector expression size is %zu, node %s[%s]", expr_index, exprs.size(),
+       context->GetNodeName(), context->GetNodeType());
+    return UNSUPPORTED;
   }
-  return exprs[expr_index].GetConstValue<T>(value);
+  if (exprs[expr_index].GetConstValue<T>(value) == false) {
+    GELOGW("Symbol Infer unsupported, get symbolic value failed at expr_index %zu, the value is not const value, node %s[%s]", expr_index, context->GetNodeName(),
+       context->GetNodeType());
+    return UNSUPPORTED;
+  }
+  return SUCCESS;
 }
 
 graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
+  // 获取split_dim，存储在input0中
+  int32_t split_dim = 0;
+  if (GetInputSymbolTensorValue(context, 0, 0, split_dim) == UNSUPPORTED) {
+    GELOGW("Symbol Infer unsupported, get symbolic value failed, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
+    return UNSUPPORTED;
+  }
   auto in_shape = context->GetInputSymbolShape(1);
   GE_ASSERT_NOTNULL(in_shape);
   auto attrs = context->GetAttrs();
@@ -56,14 +77,10 @@ graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
   int64_t num_split = *numSplit;
   GE_ASSERT_TRUE(num_split > 0);
   int64_t dim_num = in_shape->GetDimNum();
-  // 获取split_dim，存储在input0中
-  int32_t split_dim = 0;
-  if (GetInputSymbolTensorValue(context, 0, 0, split_dim) == false) {
-    return UNSUPPORTED;
-  }
   split_dim = split_dim >= 0 ? split_dim : split_dim + dim_num;
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < dim_num);
   auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
   Symbol num_split_sym(num_split);
   // todo 添加guard output_dim_size是整数, 依赖Mod运算
   auto output_dim_size = in_shape->GetDim(split_dim) / num_split_sym;
@@ -94,7 +111,8 @@ graphStatus InferShape4Split(gert::InferSymbolShapeContext *context) {
  * {2(10-3-5), 3, 5}
  * {5, 3, 5}
  */
-graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_split, int64_t &split_dim, size_t dim_num) {
+graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_split, int64_t &split_dim,
+                           size_t dim_num, std::vector<int64_t> &size_splits) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto numSplit = attrs->GetAttrPointer<int64_t>(0);
@@ -104,12 +122,33 @@ graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_
 
   constexpr size_t TENSOR_IDX = 2;
   constexpr size_t EXPR_IDX = 0;
-  if (GetInputSymbolTensorValue(context, TENSOR_IDX, EXPR_IDX, split_dim) == false) {
+  if (GetInputSymbolTensorValue(context, TENSOR_IDX, EXPR_IDX, split_dim) == UNSUPPORTED) {
+    GELOGW("Symbol Infer unsupported, get symbolic value failed, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
   split_dim = split_dim >= 0 ? split_dim : split_dim + static_cast<int64_t>(dim_num);
   // 检查split_dim是否在有效范围内
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < static_cast<int64_t>(dim_num), "split_dim wrong");
+
+  auto in_tensor1 = context->GetInputSymbolTensor(1);
+  GE_ASSERT_NOTNULL(in_tensor1);
+  if (in_tensor1->GetSymbolicValue() == nullptr) {
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
+    return UNSUPPORTED;
+  }
+  auto in_tensor1_exprs = *in_tensor1->GetSymbolicValue();
+  GE_ASSERT_TRUE(static_cast<int64_t>(in_tensor1_exprs.size()) == num_split, "tensorSize");
+  for (auto &expr : in_tensor1_exprs) {
+    int64_t expr_value = 0;
+    if (expr.GetConstValue(expr_value) == false) {
+      GELOGW("Symbol Infer unsupported, get symbolic value failed, the value is not const value, node %s[%s]",
+             context->GetNodeName(), context->GetNodeType());
+      return UNSUPPORTED;
+    }
+    size_splits.push_back(expr_value);
+  }
   return SUCCESS;
 }
 graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
@@ -117,27 +156,12 @@ graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(in_shape);
   int64_t num_split = 0;
   int64_t split_dim = 0;
-  auto ret = GetSplitVInput(context,num_split,split_dim,in_shape->GetDimNum());
+  std::vector<int64_t> size_splits;
+  auto ret = GetSplitVInput(context, num_split, split_dim, in_shape->GetDimNum(), size_splits);
   if (ret != SUCCESS) {
     return ret;
   }
   // todo 是否要加guard保证size_splits之和小于等于dim
-  auto in_tensor1 = context->GetInputSymbolTensor(1);
-  GE_ASSERT_NOTNULL(in_tensor1);
-  if (in_tensor1->GetSymbolicValue() == nullptr) {
-    GELOGW("get tensor symbolic value failed");
-    return UNSUPPORTED;
-  }
-  auto in_tensor1_exprs = *in_tensor1->GetSymbolicValue();
-  GE_ASSERT_TRUE(static_cast<int64_t>(in_tensor1_exprs.size()) == num_split, "tensorSize");
-  std::vector<int64_t> size_splits;
-  for (auto &expr : in_tensor1_exprs) {
-    int64_t expr_value = 0;
-    if (expr.GetConstValue(expr_value) == false) {
-      return UNSUPPORTED;
-    }
-    size_splits.push_back(expr_value);
-  }
   int64_t dynamic_value_idx = -1L;
   int64_t split_size_value_sum = 0;
   int64_t dynamic_value_num = 0;
@@ -157,8 +181,9 @@ graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
     out_shape->MutableDims()[split_dim] = Symbol(size_splits[i]);
   }
   if (dynamic_value_idx != -1L) {
-    context->GetOutputSymbolShape(dynamic_value_idx)->MutableDims()[split_dim] =
-        in_shape->GetDim(split_dim) - Symbol(split_size_value_sum);
+    auto out_shape = context->GetOutputSymbolShape(dynamic_value_idx);
+    GE_ASSERT_NOTNULL(out_shape);
+    out_shape->MutableDims()[split_dim] = in_shape->GetDim(split_dim) - Symbol(split_size_value_sum);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -184,6 +209,7 @@ graphStatus InferShape4SplitD(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_TRUE(split_dim >= 0 && split_dim < dim_num);
 
   auto out_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(out_shape);
   Symbol num_split_sym(num_split);
   // todo 添加guard output_dim_size是整数
   auto output_dim_size = in_shape->GetDim(split_dim) / num_split_sym;
@@ -244,8 +270,9 @@ graphStatus InferShape4SplitVD(gert::InferSymbolShapeContext *context) {
     out_shape->MutableDims()[split_dim] = Symbol(size_splits[i]);
   }
   if (dynamic_value_idx != -1L) {
-    context->GetOutputSymbolShape(dynamic_value_idx)->MutableDims()[split_dim] =
-        in_shape->GetDim(split_dim) - Symbol(split_size_value_sum);
+    auto out_shape = context->GetOutputSymbolShape(dynamic_value_idx);
+    GE_ASSERT_NOTNULL(out_shape);
+    out_shape->MutableDims()[split_dim] = in_shape->GetDim(split_dim) - Symbol(split_size_value_sum);
   }
   return ge::GRAPH_SUCCESS;
 }
