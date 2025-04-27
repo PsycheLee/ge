@@ -246,28 +246,6 @@ ComputeGraphPtr BuildGraph5(const std::string node_type = "") {
   return builder.GetGraph();
 }
 
-/**
- *    const0 
- *       |
- *   stridedSlice1
- *       |
- *   stridedSlice2
- *       |
- *    netoutput
- */
-ComputeGraphPtr BuildGraphSlice(const std::string node_type = "") {
-  auto builder = GraphBuilder("test", node_type);
-  auto const0 = builder.AddNode("const0", "Const", 0, 1);
-  auto stridedSlice1 = builder.AddNode("stridedSlice1", "StridedSlice", 1, 1);
-  auto stridedSlice2 = builder.AddNode("stridedSlice2", "StridedSlice", 1, 1);
-  auto netoutput1 = builder.AddNode("netoutput", "NetOutput", 1, 0);
-
-  builder.AddDataEdge(const0, 0, stridedSlice1, 0);
-  builder.AddDataEdge(stridedSlice1, 0, stridedSlice2, 0);
-  builder.AddDataEdge(stridedSlice2, 0, netoutput1, 0);
-  return builder.GetGraph();
-}
-
 std::shared_ptr<AscGraph> CreatAddAscGraph(ge::AscGraph &graph, bool is_incremental = true) {
   auto ONE = Symbol(1);
   const Expression A = graph.CreateSizeVar("A");
@@ -965,60 +943,6 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAscGraph(ge::AscGraph &graph) {
   *x_out.y.strides = {B * C * D * E * F, C * D * E, D * E * F, E * F, F, ONE};
 
   auto x_out_node = graph.FindNode("x_out_abs_after_reduce");
-  auto compute_graph = x_out_node->GetOwnerComputeGraph();
-  std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
-  compute_graph->SetOutputSize(1U);
-  compute_graph->SetGraphOutNodesInfo(output_nodes);
-  return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
-}
-
-std::shared_ptr<AscGraph> CreatStridedSliceAscGraph(ge::AscGraph &graph) {
-  auto ONE = Symbol(1);
-  const Expression A = graph.CreateSizeVar("A");
-  const Expression B = graph.CreateSizeVar("B");
-  const Expression C = graph.CreateSizeVar("C");
-  const Expression D = graph.CreateSizeVar("D");
-  const Expression E = graph.CreateSizeVar("E");
-  const Expression F = graph.CreateSizeVar("F");
-
-  auto a = graph.CreateAxis("A", A);
-  auto b = graph.CreateAxis("B", B);
-  auto c = graph.CreateAxis("C", C);
-  auto d = graph.CreateAxis("D", D);
-  auto e = graph.CreateAxis("E", E);
-  auto f = graph.CreateAxis("F", F);
-
-  ge::ascir_op::Data x("data_stridedSlice", graph);
-  x.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  x.attr.sched.loop_axis = c.id;
-  *x.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  *x.y.repeats = {A + ONE, B, C, D, E, F};
-  *x.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
-
-  ge::ascir_op::Load xLocal("xLocal_stridedSlice");
-  xLocal.x = x.y;
-  xLocal.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  *xLocal.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  *xLocal.y.repeats = {A, B, C, D, E, F};
-  *xLocal.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
-
-  ge::ascir_op::Store x_store("x_store_stridedSlice");
-  x_store.x = xLocal.y;
-  x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  x_store.attr.sched.loop_axis = c.id;
-  *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  *x_store.y.repeats = {A, B, C, D, E, F};
-  *x_store.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
-
-  ge::ascir_op::Output x_out("x_out_stridedSlice");
-  x_out.x = x_store.y;
-  x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  x_out.attr.sched.loop_axis = c.id;
-  *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id, f.id};
-  *x_out.y.repeats = {A, B, C, D, E, F};
-  *x_out.y.strides = {B * C * D * E * F, C * D * E * F, D * E * F, E * F, F, ONE};
-
-  auto x_out_node = graph.FindNode("x_out_stridedSlice");
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
   std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
   compute_graph->SetOutputSize(1U);
@@ -1988,13 +1912,10 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_ApplyViewOp_Ok) {
   auto asc_graph = *CreatAddAscGraph(add_graph1, false);
   auto data_node = asc_graph.FindNode("x1_add");
   ASSERT_NE(data_node, nullptr);
-  auto load_node = asc_graph.FindNode("x1Local_add");
-  ASSERT_NE(load_node, nullptr);
-
   ViewOpAttrInfo attr_info;
   attr_info.broadcast_info = {1};
   attr_info.transpose_info = {{0, 2}};
-  ASSERT_EQ(BackendUtils::ApplyViewOp(data_node, load_node, attr_info), SUCCESS);
+  ASSERT_EQ(BackendUtils::ApplyViewOp(data_node, attr_info), SUCCESS);
 }
 
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_TryRemoveNodesCtrEdges_Ok) {
@@ -2335,65 +2256,5 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
   ASSERT_NE(netoutput, nullptr);
   auto netoutput_in_anchor_size = netoutput->GetAllInDataAnchorsSize();
   EXPECT_EQ(output_size, netoutput_in_anchor_size);
-}
-
-TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_StridedSliceAndStridedSlice_Ok) {
-  MockFusedAscBackendFusionDecider decider;
-  ComputeGraphPtr compute_graph = BuildGraphSlice("AscBackend");
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 4);
-  auto stridedSlice1 = compute_graph->FindNode("stridedSlice1");
-  ASSERT_NE(stridedSlice1, nullptr);
-  auto stridedSlice2 = compute_graph->FindNode("stridedSlice2");
-  ASSERT_NE(stridedSlice2, nullptr);
-
-  auto op_desc1 = stridedSlice1->GetOpDescBarePtr();
-  auto op_desc2 = stridedSlice2->GetOpDescBarePtr();
-  ASSERT_NE(op_desc1, nullptr);
-  ASSERT_NE(op_desc2, nullptr);
-  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
-  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
-  ASSERT_NE(attr1, nullptr);
-  ASSERT_NE(attr2, nullptr);
-
-  ge::AscGraph stridedSlice_graph1("stridedSlice");
-  attr1->SetAscGraph(CreatStridedSliceAscGraph(stridedSlice_graph1));
-  ge::AscGraph stridedSlice_graph2("stridedSlice");
-  attr2->SetAscGraph(CreatStridedSliceAscGraph(stridedSlice_graph2));
-
-  ASSERT_EQ(decider.CanFuseVertical(stridedSlice1, stridedSlice2), true);
-  auto fused_node = decider.Fuse(stridedSlice1, stridedSlice2);
-  ASSERT_NE(fused_node, nullptr);
-
-  auto fused_desc = fused_node->GetOpDescBarePtr();
-  ASSERT_NE(fused_desc, nullptr);
-  auto fused_attr = fused_desc->GetAttrsGroup<AutoFuseAttrs>();
-  ASSERT_NE(fused_attr, nullptr);
-  ASSERT_NE(fused_attr->GetFuseComputeGraph(), nullptr);
-
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == kLoadType) {
-      ASSERT_NE(node->GetOpDesc(), nullptr);
-      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-      ASSERT_NE(attr, nullptr);
-      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
-      ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
-    }
-  }
-  for (auto node : AscGraphUtils::GetComputeGraph(*(attr2->GetAscGraph()))->GetDirectNode()) {
-    if (node->GetType() == kLoadType) {
-      ASSERT_NE(node->GetOpDesc(), nullptr);
-      const auto &attr = node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
-      ASSERT_NE(attr, nullptr);
-      auto load_attr = dynamic_cast<ascir_op::Load::AscLoadIrAttrDef *>(attr->ir_attr.get());
-      ASSERT_NE(load_attr, nullptr);
-      ASSERT_EQ(load_attr->SetOffset(Symbol("load_offset")), SUCCESS);
-    }
-  }
-  FusionStrategySolver fusion_strategy_solver;
-  auto default_value = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds;
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 0U;
-  EXPECT_EQ(fusion_strategy_solver.Fuse(compute_graph), SUCCESS);
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = default_value;
 }
 }  // namespace ge

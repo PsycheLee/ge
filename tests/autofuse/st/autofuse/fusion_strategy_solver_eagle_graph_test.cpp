@@ -135,35 +135,4 @@ TEST_F(FusionStrategySolverST, AbsAndSliceNotCanfuse) {
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   ASSERT_EQ(cg->GetAllNodesSize(), 4U);
 }
-
-TEST_F(FusionStrategySolverST, SliceAndSliceCanfuse) {
-  [this]() {
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
-    data0.SetSymbolShape({"s0", "s1", "s2"});
-    const std::vector<int64_t> begin1 = {0, 0, 1};
-    const std::vector<int64_t> end1 = {64, 32, 33};
-    const std::vector<int64_t> strides1 = {1, 1, 1};
-    auto slice1 = es::StridedSliceD(data0, begin1, end1, strides1);
-    slice1.SetSymbolShape({"s0", "s1 - 1", "s2 - 1"});
-
-    const std::vector<int64_t> begin2 = {0, 1, 0};
-    const std::vector<int64_t> end2 = {64, 17, 32};
-    const std::vector<int64_t> strides2 = {1, 1, 1};
-    auto slice2 = es::StridedSliceD(slice1, begin2, end2, strides2);
-    slice2.SetSymbolShape({"s0", "s1 - 2", "s2 - 2"});
-    es_graph_->SetOutput(slice2, 0);
-  }();
-
-  dlog_setlevel(0, 0, 0);
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  ge::AscIrLowerer lowerer;
-  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  FusionStrategySolver fusion_strategy_solver;
-  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
-  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
-  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  ASSERT_EQ(cg->GetAllNodesSize(), 3U);
-  dlog_setlevel(0, 3, 0);
-}
 }  // namespace ge
