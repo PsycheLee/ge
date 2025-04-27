@@ -96,6 +96,7 @@ static graphStatus UnpackSymbolicKernelCompute(gert::InferSymbolComputeContext *
                  context->GetComputeNodeOutputNum());
   for (size_t i = 0UL; i < output_symbols.size(); i++) {
     auto symbolic_tensor = context->GetOutputSymbolTensor(i);
+    GE_ASSERT_NOTNULL(symbolic_tensor);
     auto symbolic_value_unique = ge::MakeUnique<std::vector<ge::Expression>>(output_symbols[i]);
     if (symbolic_value_unique != nullptr) {
       symbolic_tensor->SetSymbolicValue(std::move(symbolic_value_unique));

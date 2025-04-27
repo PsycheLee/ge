@@ -31,7 +31,9 @@ graphStatus GetMultiplesDims(gert::InferSymbolComputeContext *context, std::vect
     return UNSUPPORTED;
   }
 
-  auto multiples_symbols = context->GetInputSymbolTensor(kMultiplesInputIndex)->GetSymbolicValue();
+  auto input_tensor = context->GetInputSymbolTensor(kMultiplesInputIndex);
+  GE_ASSERT_NOTNULL(input_tensor);
+  auto multiples_symbols = input_tensor->GetSymbolicValue();
   if (multiples_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].",
            kMultiplesInputIndex, context->GetNodeName(), context->GetNodeType());
@@ -133,6 +135,7 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   }
   // 扩展x_symbols
   auto output_symbols = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_NOTNULL(output_symbols);
   GE_ASSERT_SUCCESS(TileInputXSymbols(x_dims, multiples_dims, *x_symbols, *output_symbols->MutableSymbolicValue()));
   // 计算输出shape
   std::vector<Expression> output_shape_symbols;

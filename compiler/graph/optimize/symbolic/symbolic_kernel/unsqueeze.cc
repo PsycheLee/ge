@@ -58,17 +58,20 @@ static graphStatus UnsqueezeSymbolicKernelCompute(gert::InferSymbolComputeContex
   std::vector<int64_t> axes;
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
+  GE_ASSERT_NOTNULL(attrs->GetListInt(0));
   for (size_t i = 0; i < attrs->GetListInt(0)->GetSize(); i++) {
     axes.push_back(attrs->GetListInt(0)->GetData()[i]);
   }
 
   auto symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
+  GE_ASSERT_NOTNULL(symbol_tensor);
   if (symbol_tensor->GetSymbolicValue() == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
            context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   auto out_symbol_tensor = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_NOTNULL(out_symbol_tensor);
   std::vector<Expression> output_shape;
   GE_ASSERT_SUCCESS(CalOutShape(symbol_tensor->GetOriginSymbolShape(), axes, output_shape));
   auto symbolic_value_unique = ge::MakeUnique<std::vector<ge::Expression> >(*symbol_tensor->GetSymbolicValue());

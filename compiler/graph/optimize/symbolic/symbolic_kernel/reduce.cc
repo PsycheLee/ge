@@ -30,8 +30,9 @@ graphStatus GetAxisDims(gert::InferSymbolComputeContext *context, std::vector<in
            axis_input_shape.size(), context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
-
-  auto axis_symbols = context->GetInputSymbolTensor(kAxisInputIndex)->GetSymbolicValue();
+  auto axis_tensor = context->GetInputSymbolTensor(kAxisInputIndex);
+  GE_ASSERT_NOTNULL(axis_tensor);
+  auto axis_symbols = axis_tensor->GetSymbolicValue();
   if (axis_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu symbolic value failed, node %s[%s].", kAxisInputIndex,
            context->GetNodeName(), context->GetNodeType());
@@ -139,10 +140,12 @@ static graphStatus ReduceProdSymbolicKernelCompute(gert::InferSymbolComputeConte
   GE_ASSERT_SUCCESS(CalcOutputShape(input_x_dims, axis_dims, keep_dims, output_symbol_shape));
 
   auto out_symbolic_tensor = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_NOTNULL(out_symbolic_tensor);
   out_symbolic_tensor->MutableOriginSymbolShape().MutableDims() = output_symbol_shape;
 
   // 扩展x_symbols
   auto output_symbols = out_symbolic_tensor->MutableSymbolicValue();
+  GE_ASSERT_NOTNULL(output_symbols);
   GE_ASSERT_SUCCESS(ReduceProdOutputSymbolValue(*input_x_symbols, input_x_dims, axis_dims, *output_symbols));
   GELOGD("%s[%s] kernel success, %s", context->GetNodeName(), context->GetNodeType(),
          SymbolicInfoUtils::DumpSymbolTensor(*out_symbolic_tensor).c_str());
