@@ -15,6 +15,7 @@
 #include "node.h"
 namespace optimize {
 const char *const kAscGraphNodeType = "AscGraph";
+const char *const kAscBackendType = "AscBackend";
 using AscGraphPtr = ge::AscGraph;
 
 class FusedGraphUnfolder {

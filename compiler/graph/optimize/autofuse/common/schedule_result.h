@@ -25,10 +25,12 @@ struct ScheduleGroup {
 };
 
 struct ScheduleResult {
+  ge::AscendString fused_graph_name;
   std::vector<ge::AscNodePtr> input_nodes;
   std::vector<ge::AscNodePtr> output_nodes;
   std::vector<ge::AscNodePtr> workspace_nodes;
   std::vector<ScheduleGroup> schedule_groups;
+  std::vector<ge::Expression> origin_vars;
   ge::AscendString score_func;
 };
 }  // namespace ascir

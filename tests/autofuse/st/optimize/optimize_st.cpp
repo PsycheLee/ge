@@ -25,6 +25,7 @@
 #include "graph/debug/ge_op_types.h"
 #include "autoschedule/axis_group.h"
 #include "schedule_utils.h"
+#include "autofuse/utils/autofuse_attrs.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/debug/ge_attr_define.h"
 
@@ -117,6 +118,357 @@ ComputeGraphPtr BuildFusedGraph(const std::string node_type = "") {
   builder.AddDataEdge(ascbc3, 0, netoutput1, 0);
 
   return builder.GetGraph();
+}
+
+void CreateAscBackendGraph(std::shared_ptr<AscGraph> &graph, const std::string &prefix, int64_t axis_num = 2) {
+  auto ONE = Symbol(1);
+  std::vector<int64_t> axis_ids;
+  std::vector<ge::Expression> repeats;
+  for (int64_t i = 0; i < axis_num; ++i) {
+    const Expression exp = graph->CreateSizeVar("s" + std::to_string(i));
+    auto axis = graph->CreateAxis("z" + std::to_string(i), exp);
+    axis_ids.push_back(i);
+    repeats.push_back(exp);
+  }
+
+  std::vector<ge::Expression> strides(repeats.size(), One);
+  if (axis_num > 1) {
+    for (int64_t i = axis_num - 2; i >= 0; --i) {
+      strides[i] = repeats[i + 1] * strides[i + 1];
+    }
+  }
+
+  ge::ascir_op::Data data(std::string(prefix + "_data").c_str(), *graph);
+  data.attr.sched.axis = axis_ids;
+  *data.y.axis = axis_ids;
+  *data.y.repeats = repeats;
+  *data.y.strides = strides;
+  data.ir_attr.SetIndex(0);
+  data.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load(std::string(prefix + "_load").c_str());
+  load.x = data.y;
+  load.attr.sched.axis = axis_ids;
+  *load.y.axis = axis_ids;
+  *load.y.repeats = repeats;
+  *load.y.strides = strides;
+
+  ge::ascir_op::Abs abs(std::string(prefix + "_abs").c_str());
+  abs.x = load.y;
+  abs.attr.sched.axis = axis_ids;
+  *abs.y.axis = axis_ids;
+  *abs.y.repeats = repeats;
+  *abs.y.strides = strides;
+
+  ge::ascir_op::Store store(std::string(prefix + "_store").c_str());
+  store.x = abs.y;
+  store.attr.sched.axis = axis_ids;
+  *store.y.axis = axis_ids;
+  *store.y.repeats = repeats;
+  *store.y.strides = strides;
+
+  ge::ascir_op::Output y(std::string(prefix + "_out").c_str());
+  y.x = store.y;
+  y.ir_attr.SetIndex(0);
+  y.y.dtype = ge::DT_FLOAT16;
+}
+
+void CreateAscBackendGraphTwoInTwoOut(std::shared_ptr<AscGraph> &graph, const std::string &prefix,
+                                      int64_t axis_num = 2) {
+  auto ONE = Symbol(1);
+  std::vector<int64_t> axis_ids;
+  std::vector<ge::Expression> repeats;
+  for (int64_t i = 0; i < axis_num; ++i) {
+    const Expression exp = graph->CreateSizeVar("s" + std::to_string(i));
+    auto axis = graph->CreateAxis("z" + std::to_string(i), exp);
+    axis_ids.push_back(i);
+    repeats.push_back(exp);
+  }
+
+  std::vector<ge::Expression> strides(repeats.size(), One);
+  if (axis_num > 1) {
+    for (int64_t i = axis_num - 2; i >= 0; --i) {
+      strides[i] = repeats[i + 1] * strides[i + 1];
+    }
+  }
+
+  ge::ascir_op::Data data0(std::string(prefix + "_data0").c_str(), *graph);
+  data0.attr.sched.axis = axis_ids;
+  *data0.y.axis = axis_ids;
+  *data0.y.repeats = repeats;
+  *data0.y.strides = strides;
+  data0.ir_attr.SetIndex(0);
+  data0.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load0(std::string(prefix + "_load0").c_str());
+  load0.x = data0.y;
+  load0.attr.sched.axis = axis_ids;
+  *load0.y.axis = axis_ids;
+  *load0.y.repeats = repeats;
+  *load0.y.strides = strides;
+
+  ge::ascir_op::Data data1(std::string(prefix + "_data1").c_str(), *graph);
+  data1.attr.sched.axis = axis_ids;
+  *data1.y.axis = axis_ids;
+  *data1.y.repeats = repeats;
+  *data1.y.strides = strides;
+  data1.ir_attr.SetIndex(1);
+  data1.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load1(std::string(prefix + "_load1").c_str());
+  load1.x = data1.y;
+  load1.attr.sched.axis = axis_ids;
+  *load1.y.axis = axis_ids;
+  *load1.y.repeats = repeats;
+  *load1.y.strides = strides;
+
+  ge::ascir_op::Add add(std::string(prefix + "_add").c_str());
+  add.x1 = load0.y;
+  add.x2 = load1.y;
+  add.attr.sched.axis = axis_ids;
+  *add.y.axis = axis_ids;
+  *add.y.repeats = repeats;
+  *add.y.strides = strides;
+
+  ge::ascir_op::Store store0(std::string(prefix + "_store0").c_str());
+  store0.x = add.y;
+  store0.attr.sched.axis = axis_ids;
+  *store0.y.axis = axis_ids;
+  *store0.y.repeats = repeats;
+  *store0.y.strides = strides;
+
+  ge::ascir_op::Output y0(std::string(prefix + "_out0").c_str());
+  y0.x = store0.y;
+  y0.ir_attr.SetIndex(0);
+  y0.y.dtype = ge::DT_FLOAT16;
+
+  ge::ascir_op::Store store1(std::string(prefix + "_store1").c_str());
+  store1.x = add.y;
+  store1.attr.sched.axis = axis_ids;
+  *store1.y.axis = axis_ids;
+  *store1.y.repeats = repeats;
+  *store1.y.strides = strides;
+
+  ge::ascir_op::Output y1(std::string(prefix + "_out1").c_str());
+  y1.x = store1.y;
+  y1.ir_attr.SetIndex(1);
+  y1.y.dtype = ge::DT_FLOAT16;
+}
+
+void CreateAscBackendGraphTwoInOneOut(std::shared_ptr<AscGraph> &graph, const std::string &prefix,
+                                      int64_t axis_num = 2) {
+  auto ONE = Symbol(1);
+  std::vector<int64_t> axis_ids;
+  std::vector<ge::Expression> repeats;
+  for (int64_t i = 0; i < axis_num; ++i) {
+    const Expression exp = graph->CreateSizeVar("s" + std::to_string(i));
+    auto axis = graph->CreateAxis("z" + std::to_string(i), exp);
+    axis_ids.push_back(i);
+    repeats.push_back(exp);
+  }
+
+  std::vector<ge::Expression> strides(repeats.size(), One);
+  if (axis_num > 1) {
+    for (int64_t i = axis_num - 2; i >= 0; --i) {
+      strides[i] = repeats[i + 1] * strides[i + 1];
+    }
+  }
+
+  ge::ascir_op::Data data0(std::string(prefix + "_data0").c_str(), *graph);
+  data0.attr.sched.axis = axis_ids;
+  *data0.y.axis = axis_ids;
+  *data0.y.repeats = repeats;
+  *data0.y.strides = strides;
+  data0.ir_attr.SetIndex(0);
+  data0.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load0(std::string(prefix + "_load0").c_str());
+  load0.x = data0.y;
+  load0.attr.sched.axis = axis_ids;
+  *load0.y.axis = axis_ids;
+  *load0.y.repeats = repeats;
+  *load0.y.strides = strides;
+
+  ge::ascir_op::Data data1(std::string(prefix + "_data1").c_str(), *graph);
+  data1.attr.sched.axis = axis_ids;
+  *data1.y.axis = axis_ids;
+  *data1.y.repeats = repeats;
+  *data1.y.strides = strides;
+  data1.ir_attr.SetIndex(1);
+  data1.y.dtype = ge::DT_INT8;
+
+  ge::ascir_op::Load load1(std::string(prefix + "_load1").c_str());
+  load1.x = data1.y;
+  load1.attr.sched.axis = axis_ids;
+  *load1.y.axis = axis_ids;
+  *load1.y.repeats = repeats;
+  *load1.y.strides = strides;
+
+  ge::ascir_op::Add add(std::string(prefix + "_add").c_str());
+  add.x1 = load0.y;
+  add.x2 = load1.y;
+  add.attr.sched.axis = axis_ids;
+  *add.y.axis = axis_ids;
+  *add.y.repeats = repeats;
+  *add.y.strides = strides;
+
+  ge::ascir_op::Store store0(std::string(prefix + "_store0").c_str());
+  store0.x = add.y;
+  store0.attr.sched.axis = axis_ids;
+  *store0.y.axis = axis_ids;
+  *store0.y.repeats = repeats;
+  *store0.y.strides = strides;
+
+  ge::ascir_op::Output y0(std::string(prefix + "_out0").c_str());
+  y0.x = store0.y;
+  y0.ir_attr.SetIndex(0);
+  y0.y.dtype = ge::DT_FLOAT16;
+}
+
+NodePtr CreateAscbcToAscGraph(const std::string &name, ComputeGraphPtr &compute_graph, int64_t in_num = 1,
+                              int64_t out_num = 1) {
+  OpDescBuilder op_desc_builder(name, "AscBackend");
+  op_desc_builder.AddDynamicInput("x", in_num);
+  op_desc_builder.AddDynamicOutput("y", out_num);
+  const auto &op_desc = op_desc_builder.Build();
+  auto node = compute_graph->AddNode(op_desc);
+  node->SetOwnerComputeGraph(compute_graph);
+  return node;
+}
+
+/**
+ * Output0
+ *    |
+ *  AscBc3
+ *    |
+ *  AscBc2
+ *    |
+ *  AscBc1
+ *    |
+ *  data0
+ */
+ComputeGraphPtr BuildFusedAscbc1(const std::string node_type = "") {
+  std::shared_ptr<AscGraph> g0 = std::make_shared<ge::AscGraph>("g0");
+  CreateAscBackendGraph(g0, "g0", 2);
+  std::shared_ptr<AscGraph> g1 = std::make_shared<ge::AscGraph>("g1");
+  CreateAscBackendGraph(g1, "g1", 1);
+  std::shared_ptr<AscGraph> g2 = std::make_shared<ge::AscGraph>("g2");
+  CreateAscBackendGraph(g2, "g2", 2);
+
+  AscGraph fused_asc_graph("fused_graph");
+
+  ge::ascir_op::Data data0("data0", fused_asc_graph);
+  auto ir_attr = data0.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  ir_attr->SetIndex(0);
+
+  auto fused_graph = ge::AscGraphUtils::GetComputeGraph(fused_asc_graph);
+  auto data_node = fused_asc_graph.FindNode("data0");
+
+  auto ascbc1 = CreateAscbcToAscGraph("ascbc1", fused_graph);
+  auto ascbc2 = CreateAscbcToAscGraph("ascbc2", fused_graph);
+  auto ascbc3 = CreateAscbcToAscGraph("ascbc3", fused_graph);
+  ge::GraphUtils::AddEdge(data_node->GetOutDataAnchor(0), ascbc1->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(ascbc1->GetOutDataAnchor(0), ascbc2->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(ascbc2->GetOutDataAnchor(0), ascbc3->GetInDataAnchor(0));
+
+  ge::ascir_op::Output output("output");
+  auto out_ir_attr = output.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  out_ir_attr->SetIndex(0);
+  auto out_desc = OpDescUtils::GetOpDescFromOperator(output);
+  auto output_node = fused_graph->AddNode(out_desc);
+  ge::GraphUtils::AddEdge(ascbc3->GetOutDataAnchor(0), output_node->GetInDataAnchor(0));
+
+  auto fuse1_attrs = ascbc1->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse1_attrs);
+  fuse1_attrs->SetAscGraph(g0);
+
+  auto fuse2_attrs = ascbc2->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse2_attrs);
+  fuse2_attrs->SetAscGraph(g1);
+
+  auto fuse3_attrs = ascbc3->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse3_attrs);
+  fuse3_attrs->SetAscGraph(g2);
+  fused_graph->TopologicalSorting();
+  return fused_graph;
+}
+
+/**
+ *
+ *                  Output0
+ *                    |
+ *                  AscBc3
+ *                /     |
+ *           AscBc2    / ---Output1
+ *        /    \     /
+ *     data2  AscBc1
+ *            /   \
+ *         data0  data1
+ */
+ComputeGraphPtr BuildFusedAscbc2(const std::string node_type = "") {
+  std::shared_ptr<AscGraph> g0 = std::make_shared<ge::AscGraph>("g0");
+  CreateAscBackendGraphTwoInTwoOut(g0, "g0", 2);
+  std::shared_ptr<AscGraph> g1 = std::make_shared<ge::AscGraph>("g1");
+  CreateAscBackendGraphTwoInOneOut(g1, "g1", 1);
+  std::shared_ptr<AscGraph> g2 = std::make_shared<ge::AscGraph>("g2");
+  CreateAscBackendGraphTwoInOneOut(g2, "g2", 2);
+
+  AscGraph fused_asc_graph("fused_graph");
+  ge::ascir_op::Data data0("data0", fused_asc_graph);
+  auto ir_attr0 = data0.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  ir_attr0->SetIndex(0);
+
+  ge::ascir_op::Data data1("data1", fused_asc_graph);
+  auto ir_attr1 = data1.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  ir_attr1->SetIndex(1);
+
+  ge::ascir_op::Data data2("data2", fused_asc_graph);
+  auto ir_attr2 = data2.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  ir_attr2->SetIndex(2);
+
+  auto fused_graph = ge::AscGraphUtils::GetComputeGraph(fused_asc_graph);
+  auto data0_node = fused_asc_graph.FindNode("data0");
+  auto data1_node = fused_asc_graph.FindNode("data1");
+  auto data2_node = fused_asc_graph.FindNode("data2");
+
+  auto ascbc1 = CreateAscbcToAscGraph("ascbc1", fused_graph, 2, 2);
+  auto ascbc2 = CreateAscbcToAscGraph("ascbc2", fused_graph, 2, 1);
+  auto ascbc3 = CreateAscbcToAscGraph("ascbc3", fused_graph, 2, 1);
+
+  ge::GraphUtils::AddEdge(data0_node->GetOutDataAnchor(0), ascbc1->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(data1_node->GetOutDataAnchor(0), ascbc1->GetInDataAnchor(1));
+  ge::GraphUtils::AddEdge(data2_node->GetOutDataAnchor(0), ascbc2->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(ascbc1->GetOutDataAnchor(0), ascbc2->GetInDataAnchor(1));
+  ge::GraphUtils::AddEdge(ascbc2->GetOutDataAnchor(0), ascbc3->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(ascbc1->GetOutDataAnchor(1), ascbc3->GetInDataAnchor(1));
+
+  ge::ascir_op::Output output0("output0");
+  auto out0_ir_attr = output0.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  out0_ir_attr->SetIndex(0);
+  auto out0_desc = OpDescUtils::GetOpDescFromOperator(output0);
+  auto output0_node = fused_graph->AddNode(out0_desc);
+
+  ge::ascir_op::Output output1("output1");
+  auto out1_ir_attr = output1.attr.ir_attr->DownCastTo<ge::AscDataIrAttrDef>();
+  out1_ir_attr->SetIndex(1);
+  auto out1_desc = OpDescUtils::GetOpDescFromOperator(output1);
+  auto output1_node = fused_graph->AddNode(out1_desc);
+  ge::GraphUtils::AddEdge(ascbc3->GetOutDataAnchor(0), output0_node->GetInDataAnchor(0));
+  ge::GraphUtils::AddEdge(ascbc1->GetOutDataAnchor(1), output1_node->GetInDataAnchor(0));
+
+  auto fuse1_attrs = ascbc1->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse1_attrs);
+  fuse1_attrs->SetAscGraph(g0);
+
+  auto fuse2_attrs = ascbc2->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse2_attrs);
+  fuse2_attrs->SetAscGraph(g1);
+
+  auto fuse3_attrs = ascbc3->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse3_attrs);
+  fuse3_attrs->SetAscGraph(g2);
+  fused_graph->TopologicalSorting();
+  return fused_graph;
 }
 
 /**
@@ -841,19 +1193,15 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   std::string concat_graph_str;
   ge::AscGraphUtils::SerializeToReadable(concat_sub_graph, concat_graph_str);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", concat_graph_str);
-  AscGraph res_graph("res");
   std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_EQ(optimizer.Optimize(compute_graph, res_graph, schedule_results), 0);
-
-  auto all_axis = res_graph.GetAllSizeVar();
-  ASSERT_EQ(all_axis.size(), 3);
-  EXPECT_EQ(all_axis[0]->expr.ToString(), "s0");
-  EXPECT_EQ(all_axis[1]->expr.ToString(), "s1");
-  EXPECT_EQ(all_axis[2]->expr.ToString(), "s2");
-
+  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
   ASSERT_EQ(schedule_results.size(), 2UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].origin_vars.size(), 3UL);
+  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
+  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
+  EXPECT_EQ(schedule_results[0].origin_vars[2].ToString(), "s2");
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
@@ -888,6 +1236,67 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   EXPECT_EQ(broadcast1_strides,
             "(((2 * s2) + s1) * z0Tb_size * z0t_size), (((2 * s2) + s1) * z0t_size), ((2 * s2) + s1), 1, ");
   EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
+}
+
+TEST_F(OptimizerSt, TestFusedAscBackend_ReduceLike_OptimizeSuccess) {
+  ComputeGraphPtr compute_graph = BuildFusedAscbc1();
+  ASSERT_NE(compute_graph, nullptr);
+  optimize::Optimizer opt(OptimizerOptions{.graph_type = GraphType::kFusedAscBackend});
+  std::vector<::ascir::ScheduleResult> schedule_results;
+
+  ASSERT_EQ(opt.Optimize(compute_graph, schedule_results), 0);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 3UL);
+  EXPECT_EQ(schedule_results[0].fused_graph_name.GetString(), compute_graph->GetName());
+  ASSERT_EQ(schedule_results[0].origin_vars.size(), 2UL);
+  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
+  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
+  ASSERT_EQ(schedule_results[0].input_nodes.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].output_nodes.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].workspace_nodes.size(), 2UL);
+
+  // check workspace's tensor id
+  auto ws0_0 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
+  ASSERT_NE(ws0_0, nullptr);
+  auto ws1_0 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace0");
+  ASSERT_NE(ws1_0, nullptr);
+  auto ws1_1 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace1");
+  ASSERT_NE(ws1_1, nullptr);
+  auto ws2_1 = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspace1");
+  ASSERT_NE(ws2_1, nullptr);
+  EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
+  EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
+  EXPECT_EQ(ws1_1->inputs[0].attr.mem.tensor_id, ws2_1->outputs[0].attr.mem.tensor_id);
+}
+
+TEST_F(OptimizerSt, TestFusedAscBackend_MultiIO_OptimizeSuccess) {
+  ComputeGraphPtr compute_graph = BuildFusedAscbc2();
+  ASSERT_NE(compute_graph, nullptr);
+  optimize::Optimizer opt(OptimizerOptions{.graph_type = GraphType::kFusedAscBackend});
+  std::vector<::ascir::ScheduleResult> schedule_results;
+
+  ASSERT_EQ(opt.Optimize(compute_graph, schedule_results), 0);
+  ASSERT_EQ(schedule_results.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 3UL);
+  EXPECT_EQ(schedule_results[0].fused_graph_name.GetString(), compute_graph->GetName());
+  ASSERT_EQ(schedule_results[0].origin_vars.size(), 2UL);
+  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
+  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
+  ASSERT_EQ(schedule_results[0].input_nodes.size(), 3UL);
+  ASSERT_EQ(schedule_results[0].output_nodes.size(), 2UL);
+  ASSERT_EQ(schedule_results[0].workspace_nodes.size(), 2UL);
+  // check workspace's tensor id
+  auto ws0_0 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
+  ASSERT_NE(ws0_0, nullptr);
+  auto ws1_0 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace0");
+  ASSERT_NE(ws1_0, nullptr);
+  auto ws1_1 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace1");
+  ASSERT_NE(ws1_1, nullptr);
+  auto ws2_1 = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspace1");
+  ASSERT_NE(ws2_1, nullptr);
+  EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
+  EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
+  EXPECT_EQ(ws1_1->inputs[0].attr.mem.tensor_id, ws2_1->outputs[0].attr.mem.tensor_id);
 }
 
 TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {

@@ -7,4 +7,6 @@ target_sources(aihac_codegen PRIVATE
 
 target_include_directories(aihac_codegen PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CODE_ROOT_DIR}
+    ${CODE_ROOT_DIR}/autofuse
 )

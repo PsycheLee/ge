@@ -217,6 +217,8 @@ add_library(optimize SHARED
 
 target_include_directories(optimize PUBLIC
         ${OPTIMIZE_DIR}
+        ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/autofuse
 )
 
 target_compile_options(optimize PRIVATE -fPIC -Werror -fno-common -Wextra -Wfloat-equal -O2)

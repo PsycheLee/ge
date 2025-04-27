@@ -3,7 +3,9 @@
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
+#define private public
 #include "optimize.h"
+#undef private
 #include "e2e_common.h"
 
 using namespace ge;

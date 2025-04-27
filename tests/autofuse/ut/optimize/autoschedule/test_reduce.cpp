@@ -23,10 +23,10 @@
 
 #define private public
 #include "autoschedule/autoschedule.h"
+#include "optimize.h"
 #undef private
 #include "ascir_ops_utils.h"
 #include "autoschedule/tiling_group.h"
-#include "optimize.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"
 

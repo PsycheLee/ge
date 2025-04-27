@@ -1,4 +1,4 @@
-set(OPTIMIZE_ROOT_DIR ${CODE_ROOT_DIR}/src/optimize)
+set(OPTIMIZE_ROOT_DIR ${CODE_ROOT_DIR}/optimize)
 file(GLOB_RECURSE OPTIMIZE_SRC_FILES CONFIGURE_DEPENDS
         "${OPTIMIZE_ROOT_DIR}/*.cpp"
 )
@@ -10,6 +10,11 @@ add_executable(optimize_ut
         test.cpp
         ${OPTIMIZE_SRC_FILES}
         ${OPTIMIZE_TEST_FILES}
+)
+
+target_include_directories(optimize_ut PRIVATE
+        ${CODE_ROOT_DIR}
+        ${CODE_ROOT_DIR}/autofuse
 )
 
 set(ASCGEN_DT_COMPILE_OPTION

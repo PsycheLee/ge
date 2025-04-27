@@ -16,25 +16,52 @@
 #include "task_generator/schedule_task_generator.h"
 
 namespace optimize {
-struct OptimizerOptions {};
+enum class GraphType {
+  kAscGraph = 0,
+  kFusedAscBackend,
+  kFusedAscGraph,
+  kInvalidGraph,
+};
+struct OptimizerOptions {
+  GraphType graph_type = GraphType::kAscGraph;
+};
 
 class Optimizer {
  public:
   explicit Optimizer(const OptimizerOptions &options);
-
-  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
-                  std::vector<::ascir::ScheduleResult> &schedule_results);
-
-  Status Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results);
-
-  /**
-   * 自动调度
-   * @param [in] graph 原始图
-   * @param [in] optimizer_graph 优化后的图
-   * @param [out] impl_graphs 输出不同tiling策略切分的图
+  /***
+   *对fused_graph做前处理、auto schedule、内存分配
    */
-  Status AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
-                       std::vector<ascir::ImplGraph> &impl_graphs) const;
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph, std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+  /***
+   *对hint_graph做前处理、auto schedule、内存分配
+   */
+  Status Optimize(ge::AscGraph &hint_graph, std::vector<::ascir::ScheduleResult> &schedule_results);
+
+  /***
+   *废弃接口，待各组件代码合入后删除
+   */
+  ATTRIBUTED_DEPRECATED(Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
+                                        std::vector<::ascir::ScheduleResult> &fused_schedule_results))
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
+                  std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+
+ private:
+  /**
+   * 对单张图做优化以及schedule
+   * @param hint_graph ascgraph
+   * @param schedule_results schedule返回值
+   * @return
+   */
+  Status OptimizeForHintGraph(ge::AscGraph &hint_graph, std::vector<ascir::ScheduleResult> &schedule_results);
+  /**
+   * 对单张图做优化以及schedule
+   * @param fused_graph 带ascgraph或者ascbackend节点的计算图
+   * @param fused_schedule_results fusedgraph的schedule返回值
+   * @return
+   */
+  Status OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
+                                 std::vector<::ascir::ScheduleResult> &fused_schedule_results);
 
   Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
 
@@ -46,7 +73,6 @@ class Optimizer {
   Status BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
   Status BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) const;
 
- private:
   Status GraphPass(ascir::ImplGraph &impl_graph) const;
   Status MergeContinuousAxis(ascir::ImplGraph &impl_graph) const;
   // 一些算子再内存是连续的，但是合轴时需要当成非连续去处理
@@ -54,6 +80,7 @@ class Optimizer {
                                                       std::set<std::pair<int64_t, int64_t>> &non_continuous_pair);
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
                        ::ascir::ScheduleResult &schedule_result) const;
+  OptimizerOptions options_;
 };
 }  // namespace optimize
 

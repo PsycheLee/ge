@@ -3,7 +3,9 @@
 #include "nlohmann/json.hpp"
 #include "ascgraph_info_complete.h"
 #include "ascir_utils.h"
+#define private public
 #include "optimize.h"
+#undef private
 #include "codegen.h"
 #include "e2e_common.h"
 
@@ -39,30 +41,6 @@ TEST_F(E2E_LoadAbsStore, GetApiInfo) {
   optimize::AscGraphInfoComplete::CompleteApiInfo(test_optimize_graph);
 
   EXPECT_EQ(utils::DebugHintGraphStr(test_graph), utils::DebugHintGraphStr(expect_graph));
-}
-
-TEST_F(E2E_LoadAbsStore, AutoScheduler) {
-  ge::AscGraph test_graph("test_graph");
-  LoadAbsStore_BeforeAutofuse(test_graph);
-  LoadAbsStore_AfterInferOutput(test_graph);
-
-  ge::AscGraph test_optimize_graph("test_optimize_graph");
-  test_optimize_graph.CopyFrom(test_graph);
-  LoadAbsStore_AfterGetApiInfo(test_optimize_graph);
-
-  std::vector<ge::AscGraph> test_impl_graphs;
-  optimizer.AutoScheduler(test_graph, test_optimize_graph, test_impl_graphs);
-  ASSERT_TRUE(!test_impl_graphs.empty());
-  auto& result_graph = test_impl_graphs[0];
-
-  ge::AscGraph expect_graph("expect_graph");
-  LoadAbsStore_BeforeAutofuse(expect_graph);
-  LoadAbsStore_AfterInferOutput(expect_graph);
-
-  ge::AscGraph expect_optimize_graph("expect_optimize_graph");
-  expect_optimize_graph.CopyFrom(expect_graph);
-  LoadAbsStore_AfterGetApiInfo(expect_optimize_graph);
-  EXPECT_TRUE(!utils::DebugHintGraphStr(result_graph).empty());
 }
 
 TEST_F(E2E_LoadAbsStore, BufQueAlloc) {

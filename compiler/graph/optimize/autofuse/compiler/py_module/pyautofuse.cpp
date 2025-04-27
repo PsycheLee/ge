@@ -97,6 +97,12 @@ int AutofuserOptions::Init(PyObject *self, PyObject *args, PyObject *kwds)
       const char* tiling_lib_codegen_symbol = PyUnicode_AsUTF8AndSize(tiling_lib_codegen_symbol_kwarg, &tiling_lib_codegen_symbol_len);
       self_->codegen->tiling_lib_codegen_symbol = std::string(tiling_lib_codegen_symbol, tiling_lib_codegen_symbol_len);
     }
+
+    PyObject *graph_kwarg = PyDict_GetItemString(kwds, "graph_type");
+    if (graph_kwarg != nullptr && PyLong_Check(graph_kwarg)) {
+      int64_t graph_type = PyLong_AsLong(graph_kwarg);
+      self_->optimizer->graph_type = static_cast<optimize::GraphType>(graph_type);
+    }
   }
 
   return 0;

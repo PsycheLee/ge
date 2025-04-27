@@ -210,22 +210,35 @@ Status BufQueAllocator::AllocateForIoNodes(const ge::AscGraph &impl_graph) {
         index_to_tensor_id[index] = tensor_id;
         node_type_to_index_to_node_[node->GetType()][index] = node;
       }
-      auto &tensor = IsOps<Data>(node) ? node->outputs[0] : node->inputs[0];
-      SetGlobalMemInfo(tensor, tensor_id);
+      if (IsOps<Data>(node)) {
+        SetGlobalMemInfo(node->outputs[0], tensor_id);
+      } else {
+        if (node->GetInDataNodesSize() != 0UL) {
+          SetGlobalMemInfo(node->inputs[0], tensor_id);
+        }
+        if (node->GetOutDataNodesSize() != 0UL) {
+          SetGlobalMemInfo(node->outputs[0], tensor_id);
+        }
+      }
       GELOGI("node: %s[%s] set tensor_id = %ld", node->GetName().c_str(), node->GetType().c_str(), tensor_id);
       continue;
     }
+    // workspace 根据name来确定是否是同一块内存提前分配好id
     if (IsOps<Workspace>(node)) {
-      // 只有一个workspace
-      if (workspace_tensor_id_ == -1L) {
-        workspace_tensor_id_ = prev_tensor_id_++;
-        node_type_to_index_to_node_[Workspace::Type][-1L] = node;
+      int64_t tensor_id;
+      const auto it = workspace_name_to_tensor_id_.find(node->GetName());
+      if (it != workspace_name_to_tensor_id_.end()) {
+        tensor_id = it->second;
+      } else {
+        tensor_id = prev_tensor_id_++;
+        node_type_to_index_to_node_[node->GetType()][static_cast<int64_t>(workspace_name_to_tensor_id_.size())] = node;
+        workspace_name_to_tensor_id_[node->GetName()] = tensor_id;
       }
-      SetGlobalMemInfo(node->inputs[0], workspace_tensor_id_);
-      SetGlobalMemInfo(node->outputs[0], workspace_tensor_id_);
-      GELOGI("node: %s[%s] set tensor_id = %ld", node->GetName().c_str(), node->GetType().c_str(),
-             workspace_tensor_id_);
-      continue;
+      if (node->GetInDataNodesSize() != 0UL) {
+        SetGlobalMemInfo(node->inputs[0], tensor_id);
+      }
+      SetGlobalMemInfo(node->outputs[0], tensor_id);
+      GELOGI("node: %s[%s] set tensor_id = %ld", node->GetName().c_str(), node->GetType().c_str(), tensor_id);
     }
   }
   return ge::GRAPH_SUCCESS;

@@ -31,9 +31,6 @@ class BufQueAllocator {
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
   static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
-  void DoWork(std::queue<int64_t> vecin_free, std::set<int64_t> vecin_used, int64_t &cur_que_id,
-              std::map<int64_t, int64_t> shared_id_to_que_id, ge::AscTensor *&output,
-              std::map<ge::AscTensorAttr *, MemReuseAttr>::mapped_type &sch_attr);
   static bool IsTensorUsedByOtherUnit(const ge::AscNodePtr &node, const ge::AscTensor *output);
   void AllocateWithinGroup(ge::AscGraph &graph, size_t &total_vecin_nums) const;
   static size_t DoBufQueAllocate(const ge::AscGraph &graph,
@@ -42,9 +39,10 @@ class BufQueAllocator {
   static Status GetAndSetNodeTempBuffer(const ge::AscNodePtr &node);
 
   int64_t prev_tensor_id_ = 0;
-  int64_t workspace_tensor_id_ = -1L;
   std::map<std::string, std::map<int64_t, int64_t>> node_type_to_index_to_tensor_id_;
   std::map<std::string, std::map<int64_t, ::ascir::NodeView>> node_type_to_index_to_node_;
+  // workspace 根据name来表达是否同一块
+  std::map<std::string, int64_t> workspace_name_to_tensor_id_;
 };
 }  // namespace optimize
 

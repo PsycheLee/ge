@@ -3,7 +3,9 @@
 #include "ascendc_ir.h"
 #include "ascir_ops.h"
 #include "ascir_ops_utils.h"
+#define private public
 #include "optimize.h"
+#undef private
 #include "e2e_common.h"
 
 using namespace ge;
@@ -245,7 +247,7 @@ void ConstructGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs)
   //graph.SetInputs({x});
   //graph.SetOutputs({y});
   AssignDefaultIoIndex(graph);
-  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{.graph_type = optimize::GraphType::kAscGraph});
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
 
   impl_graphs.push_back(ge::AscGraph("broadcast_merge_axis_general_0_nil_0_nil"));
@@ -370,7 +372,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   y_op.x = store_op.y;
   y_op.y.dtype = ge::DT_FLOAT;
   AssignDefaultIoIndex(graph);
-  optimize::Optimizer optimizer(optimize::OptimizerOptions{});
+  optimize::Optimizer optimizer(optimize::OptimizerOptions{.graph_type = optimize::GraphType::kAscGraph});
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
   impl_graphs.push_back(ge::AscGraph("load_broadcast_mutli_axis_store_general_0_nil_0_nil"));
   impl_graphs[0].CopyFrom(graph);

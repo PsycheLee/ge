@@ -17,10 +17,12 @@
 #include "ascir_utils.h"
 #include "autoschedule/autoschedule.h"
 #include "fused_graph/fused_graph_unfolder.h"
+#include "fused_graph/fused_graph_modifier.h"
 #include "graph_utils.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "task_generator/schedule_task_generator.h"
+#include "autofuse/utils/autofuse_attrs.h"
 #include "buf_que_allocator.h"
 #include "ascgraph_info_complete.h"
 #include "schedule_utils.h"
@@ -471,9 +473,7 @@ Status RunPass(ascir::ImplGraph &optimize_graph, PassFuncs... funcs) {
 
 }  // namespace
 
-Optimizer::Optimizer(const OptimizerOptions &options) {
-  (void)options;
-}
+Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
 
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                            std::vector<::ascir::ScheduleResult> &schedule_results) {
@@ -508,21 +508,120 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
     hint_graph = asc_backend_to_ascgraph.begin()->second;
   }
 
+  auto owner_graph = ge::AscGraphUtils::GetComputeGraph(hint_graph);
+  GE_ASSERT_NOTNULL(owner_graph);
+  owner_graph->SetName(ascgen_utils::GenValidName(fused_graph->GetName()));
   // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
   for (const auto &exp : original_var_set) {
     hint_graph.CreateSizeVar(exp);
+  }
+  // modify origin var and fused_graph
+  for (auto &result : schedule_results) {
+    result.fused_graph_name = fused_graph->GetName().c_str();
+    result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
   }
 
   return Optimize(hint_graph, schedule_results);
 }
 
-Status Optimizer::AutoScheduler(const ascir::HintGraph &graph, ascir::ImplGraph &optimizer_graph,
-                                std::vector<ascir::ImplGraph> &impl_graphs) const {
-  (void)graph;
-  auto scheduler = autoschedule::AutoSchedule(optimizer_graph, impl_graphs);
-  GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
-                    optimizer_graph.GetName().c_str());
-  return 0;
+Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
+                           std::vector<::ascir::ScheduleResult> &fused_schedule_results) {
+  GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
+  if (options_.graph_type == GraphType::kFusedAscBackend) {
+    return OptimizeFusedAscBackend(fused_graph, fused_schedule_results);
+  }
+  // deserialize ascgraph on ascgraph node
+  std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
+  SizeVarSet original_var_set;
+  for (auto &node : fused_graph->GetDirectNodePtr()) {
+    if (node->GetType() == kAscGraphNodeType) {
+      std::string serialized_ascgraph;
+      (void)ge::AttrUtils::GetStr(node->GetOpDescBarePtr(), kAttrAscGraph, serialized_ascgraph);
+      std::string graph_name = node->GetName() + "_ascgraph";
+      ge::AscGraph ascgraph(graph_name.c_str());
+      GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
+                        "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
+      ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
+      AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
+      ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
+      asc_backend_to_ascgraph.emplace(node, ascgraph);
+    }
+  }
+  GE_ASSERT_TRUE(!asc_backend_to_ascgraph.empty(), "The fused graph [%s] is invalid, which has none AscBackend node.",
+                 fused_graph->GetName().c_str());
+
+  // If there is more than one Ascend backend on the fused graph, it is necessary to determine whether partial sub -
+  // graphs can be merged based on the supported scenarios. If there are still more than one Ascend nodes after the
+  // merging, it should be converted into multiple schedule groups.
+  ge::AscGraph hint_graph(fused_graph->GetName().c_str());
+  if (asc_backend_to_ascgraph.size() > 1UL) {
+    GE_CHK_STATUS_RET(FusedGraphUnfolder::UnfoldFusedGraph(fused_graph, asc_backend_to_ascgraph, hint_graph),
+                      "Failed to unfold graph[%s].", fused_graph->GetName().c_str());
+  } else {
+    hint_graph = asc_backend_to_ascgraph.begin()->second;
+  }
+
+  auto owner_graph = ge::AscGraphUtils::GetComputeGraph(hint_graph);
+  GE_ASSERT_NOTNULL(owner_graph);
+  owner_graph->SetName(ascgen_utils::GenValidName(fused_graph->GetName()));
+
+  // 仅针对GE前端补充sizevar 后续改为通过scheduleresult传递，会删除该代码
+  for (const auto &exp : original_var_set) {
+    hint_graph.CreateSizeVar(exp);
+  }
+  GE_ASSERT_SUCCESS(Optimize(hint_graph, fused_schedule_results), "optimize failed, graph:[%s].", hint_graph.GetName());
+  // modify origin var and fused_graph
+  for (auto &result : fused_schedule_results) {
+    result.fused_graph_name = fused_graph->GetName().c_str();
+    result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
+  }
+  return ge::SUCCESS;
+}
+
+Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
+                                          std::vector<::ascir::ScheduleResult> &fused_schedule_results) {
+  std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
+  SizeVarSet original_var_set;
+  for (auto &node : fused_graph->GetDirectNodePtr()) {
+    if (node->GetType() == kAscBackendType) {
+      const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<ge::AutoFuseAttrs>();
+      GE_ASSERT_NOTNULL(fuse_attr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
+      auto fuse_asc_graph = fuse_attr->GetAscGraph();
+      GE_ASSERT_NOTNULL(fuse_asc_graph, "Cannot get ascgraph from ascbc node:[%s].", node->GetNamePtr());
+      AscGraphInfoComplete::AppendOriginalSizeVar(*fuse_asc_graph, original_var_set);
+      asc_backend_to_ascgraph.emplace(node, *fuse_asc_graph);
+    }
+  }
+  GE_ASSERT_TRUE(!asc_backend_to_ascgraph.empty(), "The fused graph [%s] is invalid, which has none AscBackend node.",
+                 fused_graph->GetName().c_str());
+
+  GE_ASSERT_SUCCESS(FusedGraphModifier::SubgraphConnectionsToWorkspace(fused_graph, asc_backend_to_ascgraph),
+                    "Failed to add workspace between ascgraphs.");
+
+  // 其实应该是FusedScheduleResults，先加校验，只支持1个schedule results的场景
+  fused_schedule_results.resize(1UL);
+  fused_schedule_results[0UL].fused_graph_name = fused_graph->GetName().c_str();
+
+  for (auto &node : fused_graph->GetDirectNodePtr()) {
+    if (node->GetType() == kAscBackendType) {
+      auto it = asc_backend_to_ascgraph.find(node);
+      GE_ASSERT_TRUE(it != asc_backend_to_ascgraph.end());
+      std::vector<::ascir::ScheduleResult> sub_results;
+      GE_ASSERT_SUCCESS(OptimizeForHintGraph(it->second, sub_results), "optimize failed, graph:[%s].",
+                        it->second.GetName());
+      GE_ASSERT_TRUE(sub_results.size() == 1UL, "Currently, ascbackend only supports generating one schedule result.");
+      fused_schedule_results[0UL].schedule_groups.insert(fused_schedule_results[0UL].schedule_groups.end(),
+                                                         sub_results[0UL].schedule_groups.begin(),
+                                                         sub_results[0UL].schedule_groups.end());
+    }
+  }
+  fused_schedule_results[0UL].origin_vars.assign(original_var_set.begin(), original_var_set.end());
+  GE_CHK_STATUS_RET(BufQueAllocator().AllocBufQue(fused_schedule_results[0UL]));
+  GELOGI("AllocBufQue end");
+  GE_ASSERT_SUCCESS(FusedGraphModifier::ChangeStartingOutputToWorkspace(fused_schedule_results[0].schedule_groups),
+                    "Change starting output to workspace failed.");
+  ascir::utils::DumpScheduleResult(fused_schedule_results[0UL], "AfterOptimize");
+  return ge::SUCCESS;
 }
 
 void FindNotLoopAxis(const ascir::NodeView& node, ascir::ImplGraph& impl_graph,
@@ -722,19 +821,16 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
   return ge::SUCCESS;
 }
 
-Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
-  ScheduleUtils::NormalizeAxisIds(graph);
-  ScheduleUtils::SetAscGraphType(graph, ge::AscGraphType::kImplGraph);
-  auto owner_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  GE_ASSERT_NOTNULL(owner_graph);
-  owner_graph->SetName(ascgen_utils::GenValidName(graph.GetName()));
-  ascir::utils::DumpPyCode(graph);
+Status Optimizer::OptimizeForHintGraph(ge::AscGraph &hint_graph, std::vector<ascir::ScheduleResult> &schedule_results) {
+  ScheduleUtils::NormalizeAxisIds(hint_graph);
+  ScheduleUtils::SetAscGraphType(hint_graph, ge::AscGraphType::kImplGraph);
+  ascir::utils::DumpPyCode(hint_graph);
   // 对dtype和stride的推导要放在原图上
   // 这样原图自身才是dtype和stride连续的
   // 这一步本身不是优化而是图的完整性准备。
-  GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(graph), "CompleteApiInfo failed");
-  ascir::ImplGraph optimize_graph(graph.GetName().c_str());
-  optimize_graph.CopyFrom(graph);
+  GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(hint_graph), "CompleteApiInfo failed");
+  ascir::ImplGraph optimize_graph(hint_graph.GetName().c_str());
+  optimize_graph.CopyFrom(hint_graph);
   ascir::utils::DumpGraph(optimize_graph, "BeforeOptimize");
 
   GE_CHK_STATUS_RET(GraphPass(optimize_graph), "Run graph passes failed");
@@ -751,9 +847,26 @@ Status Optimizer::Optimize(ascir::HintGraph &graph, std::vector<::ascir::Schedul
   for (size_t i = 0U; i < schedule_tasks.size(); ++i) {
     ::ascir::ScheduleResult schedule_result;
     schedule_result.score_func = schedule_tasks[i].score_func.c_str();
-    GE_CHK_STATUS_RET(AutoScheduler(graph, schedule_tasks[i], schedule_result), "AutoScheduler task[%zu] failed", i);
+    GE_CHK_STATUS_RET(AutoScheduler(hint_graph, schedule_tasks[i], schedule_result), "AutoScheduler task[%zu] failed",
+                      i);
     GELOGI("AutoScheduler task[%zu] end", i);
     schedule_results.emplace_back(schedule_result);
+  }
+  return ge::SUCCESS;
+}
+
+Status Optimizer::Optimize(ge::AscGraph &hint_graph, std::vector<::ascir::ScheduleResult> &schedule_results) {
+  GE_ASSERT_SUCCESS(OptimizeForHintGraph(hint_graph, schedule_results), "Failed to optimize for graph:[%s].",
+                    hint_graph.GetName().c_str());
+  SizeVarSet original_var_set;
+  AscGraphInfoComplete::AppendOriginalSizeVar(hint_graph, original_var_set);
+  // 内存分配
+  for (auto &schedule_result : schedule_results) {
+    GE_CHK_STATUS_RET(BufQueAllocator().AllocBufQue(schedule_result));
+    if (options_.graph_type == GraphType::kAscGraph) {
+      schedule_result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
+    }
+    GELOGI("AllocBufQue end");
     ascir::utils::DumpScheduleResult(schedule_result, "AfterOptimize");
   }
   return ge::SUCCESS;
@@ -766,14 +879,14 @@ Status Optimizer::AutoScheduler(HintGraph &hint_graph, ScheduleTask &schedule_ta
     ascir::utils::DumpGraph(grouped_graph, "BeforeAutoScheduler");
     GELOGI("AutoScheduler start: %s", grouped_graph.GetName().c_str());
     ScheduleGroup schedule_group;
-    GE_CHK_STATUS_RET(AutoScheduler(hint_graph, grouped_graph, schedule_group.impl_graphs));
+    auto scheduler = autoschedule::AutoSchedule(grouped_graph, schedule_group.impl_graphs);
+    GE_CHK_STATUS_RET(scheduler.DoAutoSchedule(), "Failed to do schedule, graph:[%s].",
+                      grouped_graph.GetName().c_str());
     GELOGI("AutoScheduler end: %s, number of tiling cases = %zu", grouped_graph.GetName().c_str(),
            schedule_group.impl_graphs.size());
     GE_CHK_STATUS_RET(SelectLoopAxis(hint_graph, schedule_group.impl_graphs));
     GELOGI("SelectLoopAxis end: %s", grouped_graph.GetName().c_str());
     schedule_result.schedule_groups.emplace_back(schedule_group);
   }
-  GE_CHK_STATUS_RET(BufQueAllocator().AllocBufQue(schedule_result));
-  GELOGI("AllocBufQue end");
   return ge::SUCCESS;
 }

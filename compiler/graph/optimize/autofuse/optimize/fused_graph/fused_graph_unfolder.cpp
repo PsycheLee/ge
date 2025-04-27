@@ -362,7 +362,7 @@ Status FusedGraphUnfolder::ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused
     GE_ASSERT_NOTNULL(node_attr);
     auto &tensor_attr = ge::AscTensorAttr::GetTensorAttr(*output_anchor);
     int64_t ir_index = -1;
-    (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), ge::ATTR_NAME_PARENT_NODE_INDEX, ir_index);
+    (void)ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), "_parent_node_index", ir_index);
     if (node_attr->ir_attr != nullptr) {
       (void)node_attr->ir_attr->GetAttrValue("index", ir_index);
     }
