@@ -67,6 +67,7 @@ struct CompareSecond {
   };
   // 定义 反推输入数据结构
   struct TensorAttrInfo {
+    std::vector<int64_t> sched_axis;
     std::vector<int64_t> axis;
     std::vector<ge::Expression> repeats;
     std::vector<ge::Expression> strides;
@@ -564,6 +565,17 @@ class BackendUtils {
    */
   static Status ResetFusedSubgraphOutputsAttr(const NodePtr &node);
 
+  static Status MinSwapCount(const std::vector<int64_t> &in_axis, const std::vector<int64_t> &out_axis,
+                             int64_t &swap_count, std::vector<std::pair<int64_t, int64_t>> &swaps);
+  static Status ApplySwaps(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
+                           std::vector<ge::Expression> &strides, std::vector<int64_t> &sched_axis,
+                           const std::vector<std::pair<int64_t, int64_t>> &swaps);
+  static Status ApplySwap(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
+                          std::vector<ge::Expression> &strides, std::vector<int64_t> &sched_axis,
+                          const std::pair<int64_t, int64_t> &swap);
+  static Status ApplySwaps(TensorAttrInfo &temp_data_attr, const std::vector<std::pair<int64_t, int64_t>> &swaps);
+  static Status TorchBackSteppingViewOp(AscGraph &asc_graph, const NodePtr &cur_node, ViewOpAttrInfo &attr_info);
+
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
@@ -581,6 +593,12 @@ class BackendUtils {
                                       ViewOpAttrInfo &attr_info);
   static Status ApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                const ViewOpAttrInfo &attr_info);
+  static Status TorchBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                                 ViewOpAttrInfo &attr_info);
+  static Status TorchBackSteppingViewOpSlice(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                             ViewOpAttrInfo &attr_info);
+  static Status TorchBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                           ViewOpAttrInfo &attr_info);
 };
 }  // namespace ge
 

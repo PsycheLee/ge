@@ -1,4 +1,4 @@
-/* Copyright (c) 2024 Huawei Technologies Co., Ltd.
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
  * This file is a part of the CANN Open Software.
  * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
  * Please refer to the License for details. You may not use this file except in compliance with the License.
@@ -14,6 +14,7 @@
 #include "graph/compute_graph.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "post_process/post_process_util.h"
+#include "adaption_complete_node_attrs.h"
 
 namespace ge {
 namespace asc_adapt {
@@ -40,6 +41,24 @@ inline Status UpdateLoadNodeOutput(const NodePtr &data_node, AscTensorAttr *load
   return SUCCESS;
 }
 
+inline NodePtr CreateTransposeNode(AscGraph &asc_graph, const NodePtr &load_node,
+                                   const std::vector<std::pair<int64_t, int64_t>> &transpose_info, const size_t index) {
+  // OpDescBuilder transpose_op_desc_builder("Transpose_" + std::to_string(transpose_info.size() - 1 - index) + "_" +
+  OpDescBuilder transpose_op_desc_builder("Transpose_" + std::to_string(index) + "_" +
+                                              load_node->GetName() + "_" +
+                                              std::to_string(AutofuseUtils::GenUniqueNumber()),
+                                          kTransposeType);
+  transpose_op_desc_builder.AddInput("x");
+  transpose_op_desc_builder.AddOutput("y");
+  auto transpose_op_desc = transpose_op_desc_builder.Build();
+  GE_ASSERT_NOTNULL(transpose_op_desc);
+  transpose_op_desc->AppendIrInput("x", ge::kIrInputRequired);
+  transpose_op_desc->AppendIrOutput("y", ge::kIrOutputRequired);
+  auto op = std::make_shared<Operator>(OpDescUtils::CreateOperatorFromOpDesc(transpose_op_desc));
+  GE_ASSERT_NOTNULL(op);
+  return asc_graph.AddNode(*op);
+}
+
 inline NodePtr CreateBroadcastNode(AscGraph &asc_graph, const NodePtr &load_node,
                                    const std::vector<int64_t> &broadcast_info, const size_t index) {
   OpDescBuilder broadcast_op_desc_builder("Broadcast_" + std::to_string(broadcast_info.size() - 1 - index) + "_" +
@@ -57,16 +76,24 @@ inline NodePtr CreateBroadcastNode(AscGraph &asc_graph, const NodePtr &load_node
   return asc_graph.AddNode(*op);
 }
 
-inline Status ConnectBroadcastNode(const NodePtr &load_node, const NodePtr &b_node) {
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(b_node, load_node, {}, {0}));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(load_node->GetOutDataAnchor(0), b_node->GetInDataAnchor(0)));
+inline Status ConnectNodeAfterLoad(const NodePtr &load_node, const NodePtr &new_node) {
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, load_node, {}, {0}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(load_node->GetOutDataAnchor(0), new_node->GetInDataAnchor(0)));
   return SUCCESS;
 }
 
-inline Status ConnectBroadcastNodeToStore(const NodePtr &store_node, const NodePtr &b_node) {
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(b_node, store_node, {0}, {}));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(b_node->GetOutDataAnchor(0), store_node->GetInDataAnchor(0)));
+inline Status ConnectNodeBeforeStore(const NodePtr &store_node, const NodePtr &new_node) {
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, store_node, {0}, {}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(new_node->GetOutDataAnchor(0), store_node->GetInDataAnchor(0)));
   return SUCCESS;
+}
+
+inline Status ConnectNodeWithLoadOrStore(const NodePtr &node, const NodePtr &new_node) {
+  if (node->GetType() == kLoadType) {
+    return ConnectNodeAfterLoad(node, new_node);
+  }
+  // if is store
+  return ConnectNodeBeforeStore(node, new_node);
 }
 
 inline void UpdateStrides(const ge::Expression repeat_old, std::vector<ge::Expression> &current_broadcast_strides,
@@ -124,13 +151,24 @@ inline Status UpdateBroadcastNodeSchedInfo(const NodePtr &b_node, const std::vec
   return SUCCESS;
 }
 
-inline Status UpdateBroadcastNodeTopoInfo(const NodePtr &b_node, int64_t topo_id) {
-  auto b_opdesc = b_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(b_opdesc);
-  b_opdesc->SetId(topo_id);
+inline Status UpdateNodeTopoInfo(const NodePtr &new_node, int64_t topo_id) {
+  auto new_opdesc = new_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(new_opdesc);
+  new_opdesc->SetId(topo_id);
 
-  GELOGI("set node %s %s topo_id is %ld.", b_node->GetName().c_str(), b_node->GetType().c_str(), b_opdesc->GetId());
+  GELOGI("set node %s %s topo_id is %ld.", new_node->GetName().c_str(), new_node->GetType().c_str(),
+         new_opdesc->GetId());
   return SUCCESS;
+}
+
+
+inline Status UpdateTopoInfo(const NodePtr &old_node, const NodePtr &new_node, int64_t topo_id) {
+  if (old_node->GetType() == kLoadType) {
+    return UpdateNodeTopoInfo(new_node, topo_id);
+  }
+  // if is store
+  old_node->GetOpDesc()->SetId(old_node->GetOpDesc()->GetId() + 1);
+  return UpdateNodeTopoInfo(new_node, topo_id);
 }
 
 inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
@@ -168,11 +206,11 @@ inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_nod
   for (auto index = 0U; index < broadcast_info.size(); index++) {
     const auto b_node = CreateBroadcastNode(asc_graph, load_node, broadcast_info, index);
     GE_ASSERT_NOTNULL(b_node);
-    GE_ASSERT_SUCCESS(ConnectBroadcastNode(load_node, b_node));
+    GE_ASSERT_SUCCESS(ConnectNodeAfterLoad(load_node, b_node));
     GE_ASSERT_SUCCESS(UpdateBroadcastNodeAttrs(b_node, current_broadcast_axis, current_broadcast_repeats,
                                                current_broadcast_strides, broadcast_info[index]));
     GE_ASSERT_SUCCESS(UpdateBroadcastNodeSchedInfo(b_node, load_node_attr->sched.axis));
-    GE_ASSERT_SUCCESS(UpdateBroadcastNodeTopoInfo(b_node, current_topo_id));
+    GE_ASSERT_SUCCESS(UpdateNodeTopoInfo(b_node, current_topo_id));
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, load_dtype)); // 默认类型是DT_FLOAT
     current_topo_id--;
   }
@@ -180,19 +218,116 @@ inline Status InsertViewOpBroadcast(AscGraph &asc_graph, const NodePtr &data_nod
   return SUCCESS;
 }
 
-inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
-                                    ViewOpAttrInfo &attr_info) {
-  (void)asc_graph;
-  (void)data_node;
-  (void)load_node;
-  (void)attr_info;  // 预留：后端支持transpose后适配
+inline Status UpdateNodeAttrByTrnasposeInfo(AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                            const std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
+  GE_ASSERT_SUCCESS(BackendUtils::ApplySwaps(output_attr->axis, output_attr->repeats, output_attr->strides,
+                                             node_attr->sched.axis, transpose_info));
   return SUCCESS;
 }
 
-inline Status InsertViewOpSlice(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
+inline Status UpdateTransposeNodeAttrs(const NodePtr &t_node, TensorAttrInfo &current_node_attr,
+                                       const std::pair<int64_t, int64_t> &axis_id_pair) {
+  const auto t_opdesc = t_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(t_opdesc);
+  const auto t_node_attr = t_opdesc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(t_node_attr);
+  const auto t_output_tensor_desc = t_opdesc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(t_output_tensor_desc);
+  const auto t_o_attr = t_output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(t_o_attr);
+
+  BackendUtils::ApplySwap(current_node_attr.axis, current_node_attr.repeats, current_node_attr.strides,
+                          current_node_attr.sched_axis, axis_id_pair);
+
+  t_node_attr->sched.axis = current_node_attr.sched_axis;
+  t_o_attr->axis = current_node_attr.axis;
+  t_o_attr->repeats = current_node_attr.repeats;
+  t_o_attr->strides = current_node_attr.strides;
+
+  // canfuse需要调用插transpose,需要更新后的连续stride,则调用补轴流程刷新srides
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(t_node, t_o_attr->axis, t_o_attr));
+
+  GELOGI("add node %s %s sched_axis:%s, out tensor axis:%s repeats:%s stride:%s.", t_node->GetName().c_str(),
+         t_node->GetType().c_str(), AutofuseUtils::VectorToStr(t_node_attr->sched.axis).c_str(),
+         AutofuseUtils::VectorToStr(t_o_attr->axis).c_str(), AutofuseUtils::VectorToStr(t_o_attr->repeats).c_str(),
+         AutofuseUtils::VectorToStr(t_o_attr->strides).c_str());
+  return SUCCESS;
+}
+
+// 如果是插在load后面的transpose,获取transpose前的轴信息就从load获取,如果是插在store前面的transpose,获取transpose前的轴信息就从graph获取
+inline Status GetNodeInfoBeforeTranspose(AscGraph &asc_graph, const NodePtr &node, TensorAttrInfo &current_node_attr) {
+  if (node->GetType() == kLoadType) {
+    const auto node_opdesc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(node_opdesc);
+    const auto node_attr = node_opdesc->GetAttrsGroup<AscNodeAttr>();
+    GE_ASSERT_NOTNULL(node_attr);
+    const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
+    GE_ASSERT_NOTNULL(output_tensor_desc);
+    auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+    GE_ASSERT_NOTNULL(output_attr);
+    current_node_attr.sched_axis = node_attr->sched.axis;
+    current_node_attr.axis = output_attr->axis;
+    current_node_attr.repeats = output_attr->repeats;
+    current_node_attr.strides = output_attr->strides;
+    return SUCCESS;
+  }
+  // if is store,从graph获取axis和repeats,  strides是无效的,后面会刷新
+  TensorAttrInfo temp_graph_attr;
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  for (const auto &axis_info : graph_attr->axis) {
+    temp_graph_attr.axis.push_back(axis_info->id);
+    temp_graph_attr.repeats.push_back(axis_info->size);
+  }
+  current_node_attr.sched_axis = temp_graph_attr.axis;
+  current_node_attr.axis = temp_graph_attr.axis;
+  current_node_attr.repeats = temp_graph_attr.repeats;
+  current_node_attr.strides = temp_graph_attr.repeats;  // 这里的strides是无效的,后面会刷新
+  return SUCCESS;
+}
+
+inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &node,
+                                    ViewOpAttrInfo &attr_info) {
+  auto &transpose_info = attr_info.transpose_info;
+  if (transpose_info.empty()) {
+    GELOGI("node %s %s dont't need to add transpose node in graph %s.", node->GetName().c_str(),
+           node->GetType().c_str(), asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+  GELOGI("node %s %s need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
+         node->GetType().c_str(), AutofuseUtils::VectorPairToStr(transpose_info).c_str(), asc_graph.GetName().c_str());
+
+  const auto node_opdesc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(node_opdesc);
+
+  const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_tensor_desc);
+
+  TensorAttrInfo current_node_attr;
+  GE_ASSERT_SUCCESS(GetNodeInfoBeforeTranspose(asc_graph, node, current_node_attr));
+
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, node, transpose_info.size()));
+  auto current_topo_id = node_opdesc->GetId();
+  auto dtype = output_tensor_desc->GetDataType();
+
+  // 第一次插入的transpose在load后面或着store前面,后面的transpose接着上一个transpose后面或前面继续插
+  auto connect_node = static_cast<NodePtr>(node);
+  for (auto index = 0U; index < transpose_info.size(); index++) {
+    const auto t_node = CreateTransposeNode(asc_graph, node, transpose_info, index);
+    GE_ASSERT_NOTNULL(t_node);
+    GE_ASSERT_SUCCESS(ConnectNodeWithLoadOrStore(connect_node, t_node));
+    GE_ASSERT_SUCCESS(UpdateTransposeNodeAttrs(t_node, current_node_attr, transpose_info[index]));
+    GE_ASSERT_SUCCESS(UpdateTopoInfo(node, t_node, current_topo_id));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(t_node, DT_FLOAT, dtype)); // 默认类型是DT_FLOAT
+    current_topo_id++;
+  }
+
+  return SUCCESS;
+}
+
+inline Status InsertViewOpSlice(AscGraph &asc_graph, const NodePtr &load_node,
                                 ViewOpAttrInfo &attr_info) {
   (void)asc_graph;
-  (void)data_node;
   (void)load_node;
   (void)attr_info;  // 预留：后端支持slice后适配
   return SUCCESS;
@@ -201,17 +336,17 @@ inline Status InsertViewOpSlice(AscGraph &asc_graph, const NodePtr &data_node, c
 // 根据反推结果进行节点插入是按照info元素反向的顺序进行的，即每一次插入节点都插入在load节点后面，预期靠后的节点先插入
 inline Status InsertViewOpNodes(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &load_node,
                                 ViewOpAttrInfo &attr_info) {
-  GE_ASSERT_SUCCESS(InsertViewOpSlice(asc_graph, data_node, load_node, attr_info));
-  GE_ASSERT_SUCCESS(InsertViewOpTranspose(asc_graph, data_node, load_node, attr_info));
+  GE_ASSERT_SUCCESS(InsertViewOpSlice(asc_graph, load_node, attr_info));
+  // TF插入transpose的流程还没有验证InsertViewOpTranspose暂时删除,后面验证时候再加回来
   GE_ASSERT_SUCCESS(InsertViewOpBroadcast(asc_graph, data_node, load_node, attr_info));
   return SUCCESS;
 }
 
-inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+inline Status FallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  ViewOpAttrInfo attr_info;
   auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(asc_node);
   GE_ASSERT_NOTNULL(autofuse_attr);
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(AscGraphUtils::GetComputeGraph(asc_graph), asc_node));
-  ViewOpAttrInfo attr_info;
   for (const auto &node : asc_graph.GetAllNodes()) {
     if (node->GetType() != kLoadType) {
       continue;
@@ -250,8 +385,8 @@ inline Status FallbackLoad(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &
   return SUCCESS;
 }
 
-inline Status FallbackLoadToBroadcastAndTranspose(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
-  GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackLoad, "fallback_load"));
+inline Status Fallback(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
+  GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackPro, "fallback"));
   return SUCCESS;
 }
 
@@ -263,11 +398,11 @@ inline Status CreateAndUpdateBroadcastNodeInfo(AscGraph &asc_graph, const NodePt
   for (auto index = broadcast_info.size(); index > 0U; index--) {
     const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index - 1U);
     GE_ASSERT_NOTNULL(b_node);
-    GE_ASSERT_SUCCESS(asc_adapt::ConnectBroadcastNodeToStore(connect_node, b_node));
+    GE_ASSERT_SUCCESS(asc_adapt::ConnectNodeBeforeStore(connect_node, b_node));
     GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, tensor_info.axis, tensor_info.repeats,
                                                           tensor_info.strides, broadcast_info[index - 1U]));
     GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, store_node_attr->sched.axis));
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeTopoInfo(b_node, tensor_info.current_topo_id));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateNodeTopoInfo(b_node, tensor_info.current_topo_id));
     GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, tensor_info.store_dtype));
     tensor_info.current_topo_id--;
     connect_node = b_node;

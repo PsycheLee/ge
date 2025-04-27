@@ -10,8 +10,10 @@
 #include "asc_backend_scheduler_adapter.h"
 #include "common/checker.h"
 
+#include "adaption_optimize_transpose_count.h"
 #include "adaption_complete_node_attrs.h"
 #include "adaption_fallback_load.h"
+#include "torch_adaption_fallback_load.h"
 #include "adaption_improve_precision.h"
 #include "adaption_complete_asc_io_index.h"
 #include "serialize_asc_backend.h"
@@ -19,8 +21,17 @@
 
 namespace ge {
 Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) const {
-  // 由于后端schedule的限制，需要把ascgraph的有补轴的load回退成broadcast+transpose;先反推后补轴
-  GE_ASSERT_SUCCESS(asc_adapt::FallbackLoadToBroadcastAndTranspose(graph));
+  // 优化反推出的transpose数量能力
+  if (asc_adapt::IsTorchType()) {
+    GE_ASSERT_SUCCESS(asc_adapt::OptimizeTransposeCount(graph));
+  }
+
+  // 由于后端schedule的限制，需要把ascgraph的有补轴的load回退成broadcast+transpose等;先反推后补轴
+  if (asc_adapt::IsTorchType()) {
+    GE_ASSERT_SUCCESS(asc_adapt::TorchFallback(graph));
+  } else {
+    GE_ASSERT_SUCCESS(asc_adapt::Fallback(graph));
+  }
 
   // 由于后端schedule的限制，需要把ascgraph的node的输入输出tensor上loop轴补齐成和graph loop轴一样
   GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(graph));
@@ -29,16 +40,20 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
   GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
 
   // 为scalar增加broadcast
-  GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcast(graph));
+  if (asc_adapt::IsGeType()) {
+    GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcast(graph));
+  }
   return SUCCESS;
 }
 
 Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) const {
   // 给ascGraph的节点补充index属性
-  GE_ASSERT_SUCCESS(asc_adapt::CompleteIndexAttrForAscGraph(graph));
+    GE_ASSERT_SUCCESS(asc_adapt::CompleteIndexAttrForAscGraph(graph));
 
-  // 给ascGraph的节点序列化
-  GE_ASSERT_SUCCESS(asc_adapt::SerilizeAscBackendNode(graph));
+  // 给ascGraph的节点序列化,torch路径不需要序列化
+  if (asc_adapt::IsGeType()) {
+    GE_ASSERT_SUCCESS(asc_adapt::SerilizeAscBackendNode(graph));
+  }
   return SUCCESS;
 }
 }  // namespace ge

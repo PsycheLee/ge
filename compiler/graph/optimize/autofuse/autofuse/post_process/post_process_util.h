@@ -18,11 +18,28 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "ascir_ops.h"
+#include "utils/auto_fuse_config.h"
 
 namespace ge {
 namespace asc_adapt {
 
 using AdapterFunc = std::function<Status(AscGraph &, const NodePtr &)>;
+
+inline bool IsGeType() {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  auto fwk_type = config.fwk_type;
+  return ge::AutoFuseFwkType::kGe == fwk_type;
+}
+
+inline bool IsTorchType() {
+  const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
+  auto fwk_type = config.fwk_type;
+  return ge::AutoFuseFwkType::kTorch == fwk_type;
+}
+
+inline bool IsTorchDataType(const NodePtr &node) {
+  return IsTorchType() && (node->GetType() == kDataType);
+}
 
 // Original function with the replacement function as a parameter
 inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
@@ -161,6 +178,14 @@ inline Status GetOutputTensorDesc(const NodePtr &node, GeTensorDescPtr &output_t
   output_tensor_desc = op_desc->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(output_tensor_desc);
   return SUCCESS;
+}
+
+// 判断此节点是不是此Type
+inline bool CheckNodeType(const NodePtr &node, const std::string &node_type) {
+  if (node->GetType() == node_type) {
+    return true;
+  }
+  return false;
 }
 
 inline void TopologicalSorting(const ComputeGraphPtr graph) {

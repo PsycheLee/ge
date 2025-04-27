@@ -24,6 +24,8 @@
 #include "can_fuse/strategy/fusion_strategy_registry.h"
 #include "utils/autofuse_attrs.h"
 #include "post_process/post_process_util.h"
+#include "ascir_ops.h"
+#include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 
 namespace ge {
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
@@ -80,6 +82,7 @@ bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_
          data_node->GetType().c_str(), load_node->GetNamePtr(), load_node->GetType().c_str());
   return true;
 }
+
 // Broadcast 反推处理函数
 Status BackendUtils::BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr,
                                                  TensorAttrInfo &temp_load_attr, ViewOpAttrInfo &attr_info) {
@@ -120,37 +123,149 @@ Status BackendUtils::BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr,
   return SUCCESS;
 }
 
+// 循环分解检测法 计算将 in_axis 变为 out_axis 所需的最小交换次数，并记录每次交换的axis id
+Status BackendUtils::MinSwapCount(const std::vector<int64_t> &in_axis, const std::vector<int64_t> &out_axis,
+                                  int64_t &swap_count, std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  GE_ASSERT_TRUE(in_axis.size() == out_axis.size());
+  // 检查 in_axis 和 out_axis 的元素集合是否一致,顺序不必一致
+  std::unordered_set<int> in_set(in_axis.begin(), in_axis.end());
+  std::unordered_set<int> out_set(out_axis.begin(), out_axis.end());
+  GE_ASSERT_TRUE(in_set == out_set);
+
+  std::unordered_map<int64_t, size_t> out_index_map;
+  for (size_t i = 0U; i < out_axis.size(); ++i) {
+    out_index_map[out_axis[i]] = i;
+  }
+  std::vector<size_t> in_sorted_indices(in_axis.size());
+  for (size_t i = 0U; i < in_axis.size(); ++i) {
+    in_sorted_indices[i] = out_index_map[in_axis[i]];
+  }
+
+  // 计算最小交换次数，并记录每次交换的axis id
+  std::vector<bool> visited(in_axis.size(), false);
+  for (size_t i = 0U; i < in_sorted_indices.size(); ++i) {
+    // 如果当前元素已经在正确的位置，或者已经被访问过，跳过
+    if (visited[i] || in_sorted_indices[i] == i) {
+      continue;
+    }
+    size_t cycle_size = 0U;
+    size_t j = i;
+    while (!visited[j]) {
+      visited[j] = true;
+      j = in_sorted_indices[j];
+      cycle_size++;
+    }
+    // 每个循环需要的交换次数为 cycle_size - 1
+    GE_ASSERT_TRUE(cycle_size > 0U);
+    swap_count += (cycle_size - 1U);
+
+    j = i;
+    while (cycle_size > 1U) {
+      size_t next_j = in_sorted_indices[j];
+      swaps.emplace_back(in_axis[j], in_axis[next_j]);
+      j = next_j;
+      cycle_size--;
+    }
+  }
+  return SUCCESS;
+}
+
+Status BackendUtils::ApplySwap(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
+                               std::vector<ge::Expression> &strides, std::vector<int64_t> &sched_axis,
+                               const std::pair<int64_t, int64_t> &swap) {
+  int64_t axis1 = swap.first;
+  int64_t axis2 = swap.second;
+  auto it1 = std::find(axis.begin(), axis.end(), axis1);
+  auto it2 = std::find(axis.begin(), axis.end(), axis2);
+  if (it1 != axis.end() && it2 != axis.end()) {
+    std::swap(*it1, *it2);
+    size_t index1 = std::distance(axis.begin(), it1);
+    size_t index2 = std::distance(axis.begin(), it2);
+    std::swap(repeats[index1], repeats[index2]);
+    std::swap(strides[index1], strides[index2]);
+    std::swap(sched_axis[index1], sched_axis[index2]);
+  } else {
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status BackendUtils::ApplySwaps(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
+                                std::vector<ge::Expression> &strides, std::vector<int64_t> &sched_axis,
+                                const std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  // 遍历 swaps，依次交换 axis 和 repeats 中的元素
+  for (const auto &swap : swaps) {
+    GE_ASSERT_SUCCESS(ApplySwap(axis, repeats, strides, sched_axis, swap));
+  }
+  return SUCCESS;
+}
+
+// 根据 swaps 处理 data_axis 和 repeats，获取交换后的 data_axis 和 repeats
+Status BackendUtils::ApplySwaps(TensorAttrInfo &temp_data_attr, const std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  GE_ASSERT_SUCCESS(ApplySwaps(temp_data_attr.axis, temp_data_attr.repeats, temp_data_attr.strides,
+                               temp_data_attr.sched_axis, swaps));
+  // strides需要根据repeats重新计算,然后再根据repeats为1的,把对应的strides刷为0,当前在补轴流程做
+  return SUCCESS;
+}
+
+// Transpose 反推处理函数
+Status BackendUtils::TorchBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_cur_attr,
+                                                 ViewOpAttrInfo &attr_info) {
+  auto &transpose_info = attr_info.transpose_info;
+  const auto &graph_axis = temp_graph_attr.axis;
+  auto &cur_axis = temp_cur_attr.axis;
+  auto &cur_repeats = temp_cur_attr.repeats;
+  auto &cur_strides = temp_cur_attr.strides;
+  // 反推出 transpose_info 并 根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
+  int64_t swap_count = 0;
+  GE_ASSERT_SUCCESS(MinSwapCount(graph_axis, cur_axis, swap_count, transpose_info));
+  GELOGD("torch back stepping view op transpose axis id:%s.",
+         AutofuseUtils::VectorPairToStr(attr_info.transpose_info).c_str());
+
+  GELOGD("torch before apply, temp data attr axis:%s repeats:%s strides:%s.",
+         AutofuseUtils::VectorToStr(temp_cur_attr.axis).c_str(),
+         AutofuseUtils::VectorToStr(temp_cur_attr.repeats).c_str(),
+         AutofuseUtils::VectorToStr(temp_cur_attr.strides).c_str());
+  GE_ASSERT_SUCCESS(ApplySwaps(temp_cur_attr, transpose_info));
+  GELOGD("torch after apply, temp data attr axis:%s repeats:%s strides:%s.",
+         AutofuseUtils::VectorToStr(temp_cur_attr.axis).c_str(),
+         AutofuseUtils::VectorToStr(temp_cur_attr.repeats).c_str(),
+         AutofuseUtils::VectorToStr(temp_cur_attr.strides).c_str());
+
+  return SUCCESS;
+}
+
+Status BackendUtils::TorchBackSteppingViewOpSlice(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                                  ViewOpAttrInfo &attr_info) {
+  // 方案待开发
+  (void)temp_graph_attr;
+  (void)temp_load_attr;
+  (void)attr_info;
+  return SUCCESS;
+}
+
 // Transpose 反推处理函数
 Status BackendUtils::BackSteppingViewOpTranspose(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                                  ViewOpAttrInfo &attr_info) {
+  return SUCCESS; // 暂时打桩,后续验证tf框架后放开
   auto &transpose_info = attr_info.transpose_info;
   auto &data_axis = temp_data_attr.axis;
   auto &data_repeats = temp_data_attr.repeats;
   auto &data_strides = temp_data_attr.strides;
+  auto &load_axis = temp_load_attr.axis;
+  auto &load_repeats = temp_load_attr.repeats;
+  auto &load_strides = temp_load_attr.strides;
+  // 反推出 transpose_info 并 根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
+  int64_t swap_count = 0;
+  GE_ASSERT_SUCCESS(MinSwapCount(data_axis, load_axis, swap_count, transpose_info));
+  GELOGD("back stepping view op transpose axis id:%s.",
+         AutofuseUtils::VectorPairToStr(attr_info.transpose_info).c_str());
+
   GELOGD("before apply, temp data attr axis:%s repeats:%s strides:%s.",
          AutofuseUtils::VectorToStr(temp_data_attr.axis).c_str(),
          AutofuseUtils::VectorToStr(temp_data_attr.repeats).c_str(),
          AutofuseUtils::VectorToStr(temp_data_attr.strides).c_str());
-  // 反推出 transpose_info 并 根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
-  for (size_t i = 0; i < data_axis.size() - 1; ++i) {
-    size_t minIndex = i;
-
-    for (size_t j = i + 1; j < data_axis.size(); ++j) {
-      if (data_axis[j] < data_axis[minIndex]) {
-        minIndex = j;
-      }
-    }
-
-    if (minIndex != i) {
-      // 1.反推出 transpose_info
-      transpose_info.push_back(std::make_pair(data_axis[minIndex], data_axis[i]));
-      GELOGD("back stepping view op transpose axis id pair:(%lld, %lld).", data_axis[minIndex], data_axis[i]);
-      // 2.根据反推结果还原临时 attr_info，当前的还原逻辑不完整，待方案确定后完善
-      std::swap(data_axis[i], data_axis[minIndex]);
-      std::swap(data_repeats[i], data_repeats[minIndex]);
-      std::swap(data_strides[i], data_strides[minIndex]);
-    }
-  }
+  GE_ASSERT_SUCCESS(ApplySwaps(temp_data_attr, transpose_info));
   GELOGD("after apply, temp data attr axis:%s repeats:%s strides:%s.",
          AutofuseUtils::VectorToStr(temp_data_attr.axis).c_str(),
          AutofuseUtils::VectorToStr(temp_data_attr.repeats).c_str(),
@@ -228,6 +343,55 @@ Status BackendUtils::ApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr 
   return SUCCESS;
 }
 
+Status BackendUtils::TorchBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_cur_attr,
+                                           ViewOpAttrInfo &attr_info) {
+  GE_ASSERT_SUCCESS(TorchBackSteppingViewOpTranspose(temp_graph_attr, temp_cur_attr, attr_info));
+  GE_ASSERT_SUCCESS(TorchBackSteppingViewOpSlice(temp_graph_attr, temp_cur_attr, attr_info));
+  return SUCCESS;
+}
+
+Status BackendUtils::TorchBackSteppingViewOp(AscGraph &asc_graph, const NodePtr &cur_node, ViewOpAttrInfo &attr_info) {
+  const auto cur_op_desc = cur_node->GetOpDesc();
+  const auto cur_output_desc = cur_op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(cur_output_desc);
+  const auto cur_output_attr = cur_output_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(cur_output_attr);
+  // 考虑到后续增加transpose反推，data和load的axis可能不一致，删除data和load的axis一致校验
+  GE_ASSERT_TRUE(cur_output_attr->axis.size() == cur_output_attr->repeats.size());
+  AscNodeAttr *cur_node_attr = cur_op_desc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(cur_node_attr);
+
+  // 将原始的 axis保存到临时变量, 每一次反推后修改temp_data_attr后，把temp_data_attr给下一次反推用
+  TensorAttrInfo temp_graph_attr;
+  TensorAttrInfo temp_cur_attr;
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  for (const auto &axis_info : graph_attr->axis) {
+    temp_graph_attr.axis.push_back(axis_info->id);
+  }
+  // 调用对应的处理函数前,需要把load或者store的轴补齐
+  cur_node_attr->sched.axis = temp_graph_attr.axis;
+  GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(cur_node, temp_graph_attr.axis, cur_output_attr));
+
+  temp_cur_attr.sched_axis = cur_node_attr->sched.axis;
+  temp_cur_attr.axis = cur_output_attr->axis;
+  temp_cur_attr.repeats = cur_output_attr->repeats;
+  temp_cur_attr.strides = cur_output_attr->strides;
+  GELOGD(
+      "torch before back step, graph %s, axis:%s."
+      "node %s(%s), output_attr repeats:%s strides:%s axis:%s, sched axis:%s.",
+      asc_graph.GetName().c_str(),
+      AutofuseUtils::VectorToStr(temp_graph_attr.axis).c_str(), cur_node->GetNamePtr(),
+      cur_node->GetType().c_str(), AutofuseUtils::VectorToStr(cur_output_attr->repeats).c_str(),
+      AutofuseUtils::VectorToStr(cur_output_attr->strides).c_str(),
+      AutofuseUtils::VectorToStr(cur_output_attr->axis).c_str(),
+      AutofuseUtils::VectorToStr(cur_node_attr->sched.axis).c_str());
+
+  GE_ASSERT_SUCCESS(TorchBackSteppingViewOpPro(temp_graph_attr, temp_cur_attr, attr_info));
+
+  return SUCCESS;
+}
+
 Status BackendUtils::BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info) {
   const auto data_op_desc = data_node->GetOpDesc();
   const auto data_output_desc = data_op_desc->MutableOutputDesc(0);
@@ -252,10 +416,11 @@ Status BackendUtils::BackSteppingViewOp(const NodePtr &data_node, const NodePtr 
   // 将原始的 axis、repeats、strides 保存到临时变量, 每一次反推后修改temp_data_attr后，把temp_data_attr给下一次反推用
   TensorAttrInfo temp_data_attr;
   TensorAttrInfo temp_load_attr;
+  temp_data_attr.sched_axis = data_node_attr->sched.axis;
   temp_data_attr.axis = data_output_attr->axis;
   temp_data_attr.repeats = data_output_attr->repeats;
   temp_data_attr.strides = data_output_attr->strides;
-
+  temp_load_attr.sched_axis = load_node_attr->sched.axis;
   temp_load_attr.axis = load_output_attr->axis;
   temp_load_attr.repeats = load_output_attr->repeats;
   temp_load_attr.strides = load_output_attr->strides;

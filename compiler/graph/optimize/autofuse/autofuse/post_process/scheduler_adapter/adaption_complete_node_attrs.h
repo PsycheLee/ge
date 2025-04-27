@@ -54,6 +54,53 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
   return SUCCESS;
 }
 
+inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector<int64_t> &axis,
+                                          AscTensorAttr *tensor_attr) {
+  GELOGD("before update attrs: node %s %s, axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+         node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
+         AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
+         AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
+  // 校验node轴id的size比graph轴id的size小或相等，因为有transpose没法保证是graph轴id的有序子集
+  GE_ASSERT_TRUE(tensor_attr->axis.size() <= axis.size());
+  // 1. 从graph补齐轴id,repeat和stride设置为1和0，保存indexs
+  // 2. 刷新所有stride为低维的stride*repeat
+  // 3. 刷新indexs对应维度的stride为0
+  std::vector<size_t> axis_idx_to_complete;
+  for (size_t i = 0U; i < axis.size(); i++) {
+    // 考虑到后面有transpose会更改axis位置，不能直接对比同一个index上的axis是否一致来判断是否要补轴，要直接对比axis
+    auto it = std::find(tensor_attr->axis.begin(), tensor_attr->axis.end(), axis[i]);
+    if (it == tensor_attr->axis.end()) {
+      // 给 tensor 补齐一个轴
+      tensor_attr->axis.insert(tensor_attr->axis.begin() + i, axis[i]);
+      // 先更新 repeats
+      tensor_attr->repeats.insert(tensor_attr->repeats.begin() + i, kSymbolOne);
+      tensor_attr->strides.insert(tensor_attr->strides.begin() + i, kSymbolZero);
+    }
+    if (tensor_attr->repeats[i] == kSymbolOne && tensor_attr->strides[i] == kSymbolZero) {
+      axis_idx_to_complete.push_back(i);
+    }
+  }
+  // slice 的 stride 不连续,不能刷srides
+  if (node->GetType() == kLoadType) {
+    return SUCCESS;
+  }
+
+  const auto axis_size = tensor_attr->strides.size();
+  GE_ASSERT_TRUE(axis_size > 0);
+  tensor_attr->strides[axis_size - 1] = kSymbolOne;
+  for (size_t i = axis_size - 1; i > 0; i--) {
+    tensor_attr->strides[i - 1] = tensor_attr->strides[i] * tensor_attr->repeats[i];
+  }
+  for (const auto i : axis_idx_to_complete) {
+    tensor_attr->strides[i] = kSymbolZero;
+  }
+  GELOGD("after update attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+         node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
+         AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
+         AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
+  return SUCCESS;
+}
+
 inline Status CalculateStrides(AscTensorAttr *tensor_attr, const std::vector<size_t>& axis_idx_to_complete) {
   const auto axis_size = tensor_attr->strides.size();
   GE_ASSERT_TRUE(axis_size > 0);
@@ -90,38 +137,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
       continue;
     }
     // 当前节点的轴信息不为空，则根据graph的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
-    GELOGD("before complete attrs: node %s %s, axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
-           node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
-           AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
-           AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
-
-    // 校验node轴id的size比graph轴id的size小或相等，且是graph轴id的有序子集
-    GE_ASSERT_TRUE(tensor_attr->axis.size() <= axis.size());
-    GE_ASSERT_TRUE(BackendUtils::CheckAxisSubsetRelation(tensor_attr->axis, axis));
-    // 1. 从graph补齐轴id,repeat和stride设置为1和0，保存indexs
-    // 2. 刷新所有stride为低维的stride*repeat
-    // 3. 刷新indexs对应维度的stride为0
-    std::vector<size_t> axis_idx_to_complete;
-    for (size_t i = 0U; i < axis.size(); i++) {
-      if ((i == tensor_attr->axis.size()) || (tensor_attr->axis[i] != axis[i])) {
-        // 给tensor补齐一个轴
-        tensor_attr->axis.insert(tensor_attr->axis.begin() + i, axis[i]);
-        // 先更新repeat
-        tensor_attr->repeats.insert(tensor_attr->repeats.begin() + i, kSymbolOne);
-        tensor_attr->strides.insert(tensor_attr->strides.begin() + i, kSymbolZero);
-      }
-      if (tensor_attr->repeats[i] == kSymbolOne && tensor_attr->strides[i] == kSymbolZero) {
-        axis_idx_to_complete.push_back(i);
-      }
-    }
-    if (node->GetType() == kLoadType) {
-      continue;
-    }
-    GE_ASSERT_SUCCESS(CalculateStrides(tensor_attr, axis_idx_to_complete));
-    GELOGD("after complete attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
-           node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
-           AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
-           AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
+    GE_ASSERT_SUCCESS(UpdateTensorAttrsIfNotEmpty(node, axis, tensor_attr));
   }
   return SUCCESS;
 }
@@ -140,6 +156,12 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
   GELOGI("max sched axis %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
 
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
+    // torch data 没有任何轴或者node属性信息，直接跳过
+    if (IsTorchDataType(node)) {
+      GELOGI("torch node %s %s not complete node attr.", node->GetName().c_str(),
+            node->GetType().c_str());
+      continue;
+    }
     // 获取node属性
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
@@ -212,7 +234,8 @@ inline Status GetInvalidAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_in
     if (graph_invalid_axis_id.empty()) {
       return SUCCESS;
     }
-    if (BackendUtils::IsOutputNode(node) || node->GetType() == kScalarType) {
+    // torch data 没有任何轴或者node属性信息，直接跳过
+    if (BackendUtils::IsOutputNode(node) || node->GetType() == kScalarType || IsTorchDataType(node)) {
       continue;
     }
     GE_ASSERT_SUCCESS(UpdateInvalidIndices(node, graph_invalid_axis_id));
@@ -320,6 +343,10 @@ inline Status RemoveInvalidAxis(AscGraph &asc_graph, const std::vector<int64_t> 
   }
   GE_ASSERT_SUCCESS(RemoveGraphInvalidAxis(asc_graph, graph_invalid_axis_id));
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
+    // torch data 没有任何轴或者node属性信息，直接跳过
+    if (IsTorchDataType(node)) {
+      continue;
+    }
     GE_ASSERT_SUCCESS(RemoveNodeInvalidAxis(node, graph_invalid_axis_id));
   }
   return SUCCESS;
