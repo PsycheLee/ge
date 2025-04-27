@@ -70,6 +70,12 @@ void TaskWorkerGroup::SleepWorkers() {
   }
 }
 
+void TaskWorkerGroup::GetAllThreadId(std::vector<uint32_t> &all_thread_id) const {
+  for (const auto &worker : workers_) {
+    worker->GetAllThreadId(all_thread_id);
+  }
+}
+
 void TaskWorkerGroup::SetSubscriber(int sub_graph_type, ExecutorSubscriber *es) {
   for (auto &worker : workers_) {
     worker->SetSubscriber(sub_graph_type, es);

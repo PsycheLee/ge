@@ -826,6 +826,7 @@ ProfilerCollector::ProfilerCollector(const uint32_t model_id, const uint32_t gra
 ge::Status ProfilerCollector::RecordStart(const rtStream_t stream) const {
   if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {
     MsprofEvent model_execute_info{};
+    gert::GlobalProfilingWrapper::GetInstance()->SetModelIdStepId(model_id_, step_id_);
     GE_ASSERT_SUCCESS(gert::GlobalProfilingWrapper::ReportEvent(
         static_cast<uint64_t>(model_id_), step_id_, gert::GeProfInfoType::kModelExecute, model_execute_info));
   }

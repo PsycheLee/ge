@@ -13,6 +13,7 @@
 #include "common/checker.h"
 #include "core/executor_error_code.h"
 #include "securectype.h"
+#include "runtime/subscriber/global_profiler.h"
 
 namespace gert {
 TaskScheduler::TaskScheduler(TaskProducer &producer) : task_producer_(&producer) {
@@ -157,16 +158,39 @@ KernelStatus TaskScheduler::Schedule(int sub_graph_type, ExecutorSubscriber *es)
   es->callback(sub_graph_type, es->arg, kModelStart, nullptr, kStatusSuccess);
 
   WakeupWorkers();
+  if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(ProfilingType::kTaskTime)) {
+    if (all_thread_id_.empty()) {
+      GetAllThreadId(all_thread_id_);
+    }
+    for (auto thread_id : all_thread_id_) {
+      MsprofEvent model_execute_info{};
+      GlobalProfilingWrapper::GetInstance()->ReportDefaultEventForRt2MultiThread(GeProfInfoType::kModelExecute,
+                                                                                 thread_id, model_execute_info);
+    }
+  }
   while (true) {
     if (!ExecuteTasks(exec_worker_group_ids)) {
       SleepWorkers();
       es->callback(sub_graph_type, es->arg, kModelEnd, nullptr, kStatusSuccess);
+      if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {
+        for (auto thread_id : all_thread_id_) {
+          MsprofEvent model_execute_info{};
+          GlobalProfilingWrapper::GetInstance()->ReportDefaultEventForRt2MultiThread(GeProfInfoType::kModelExecute,
+                                                                                     thread_id, model_execute_info);
+        }
+      }
       return kStatusSuccess;
     }
     auto ret = RecycleTasks();
     if (ret != ge::SUCCESS) {
       return ret;
     }
+  }
+}
+
+void TaskScheduler::GetAllThreadId(std::vector<uint32_t> &all_thread_id) {
+  for (const auto &worker_group : worker_groups_) {
+    worker_group.GetAllThreadId(all_thread_id);
   }
 }
 

@@ -12,6 +12,10 @@
 #include "core/executor/multi_thread_topological/executor/schedule/config/task_scheduler_config.h"
 #include "fake_execution_data.h"
 #include "core/executor_error_code.h"
+#include "depends/profiler/src/profiling_test_util.h"
+#include "common/global_variables/diagnose_switch.h"
+#include "runtime/subscriber/executor_subscribers_scheduler.h"
+#include "subscriber/profiler/cann_profiler_v2.h"
 
 using namespace gert;
 
@@ -63,6 +67,7 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_chain_task_in_single_worker) {
   ASSERT_EQ(3, scheduler->GetCompletedTaskCount());
   KERNEL_RUN_EXPECT(3, 7, 5, 8, 6);
   delete scheduler;
+  ge::diagnoseSwitch::MutableProfiling().SetEnableFlag(0);
 }
 
 TEST_F(TaskSchedulerUnitTest, schedule_kernel_task_end_of_squence) {
@@ -204,4 +209,39 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_op_task_in_multiple_thread_workers
 
   scheduler->Dump();
   delete scheduler;
+}
+
+TEST_F(TaskSchedulerUnitTest, sub_thread_profiling_report_success) {
+  ge::diagnoseSwitch::EnableProfiling({ProfilingType::kTaskTime});
+  size_t report_event_count = 0U;
+  auto default_check_func = [&](uint32_t moduleId, uint32_t type, void *data,
+                                uint32_t len) -> int32_t {
+    if (type == ge::InfoType::kEvent) {
+      ++report_event_count;
+    }
+    return 0;
+  };
+  ge::ProfilingTestUtil::Instance().SetProfFunc(default_check_func);
+  TaskSchedulerConfig cfg;
+  cfg.producer_cfg.type = TaskProducerType::KERNEL;
+  cfg.AddWorkers(1, ExecTaskType::NORMAL, TaskThreadMode::URGENT, 2);
+
+  FakeExecutionData executionData(10);
+  executionData.Chain({3, 7, 6}).Chain({5, 8, 6}).StartNodes({3, 5});
+
+  auto scheduler = TaskSchedulerFactory::GetInstance().Create(cfg);
+  ASSERT_TRUE(scheduler != nullptr);
+
+  ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData(executionData.Data())));
+
+  ExecutorSubscribersScheduler ess;
+  const auto kEnableFunc = []() -> bool { return true; };
+  ess.AddBuiltIn<CannProfilerV2>(BuiltInSubscriberType::kNum, 1UL, nullptr, kMainExeGraph, kEnableFunc);
+
+  ASSERT_EQ(kStatusSuccess, scheduler->Schedule(kMainExeGraph, &ess.GetSubscriber(kMainExeGraph)));
+
+  EXPECT_EQ(report_event_count, 4);
+  delete scheduler;
+  ge::ProfilingTestUtil::Instance().Clear();
+  ge::diagnoseSwitch::MutableProfiling().SetEnableFlag(0);
 }

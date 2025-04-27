@@ -28,6 +28,7 @@ class TaskWorker {
   virtual void WakeupThreads() = 0;
   virtual void SleepThreads() = 0;
   virtual void SetSubscriber(int sub_graph_type, ExecutorSubscriber *es) = 0;
+  virtual void GetAllThreadId(std::vector<uint32_t> &all_thread_id) = 0;
 
   virtual size_t GetPendingSize() const = 0;
   virtual size_t GetCompletedSize() const = 0;
