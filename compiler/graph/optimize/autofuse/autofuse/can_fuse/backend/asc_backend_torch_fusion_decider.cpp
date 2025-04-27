@@ -21,6 +21,7 @@
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "utils/auto_fuse_config.h"
 #include "post_process/post_process_util.h"
+#include "post_process/scheduler_adapter/torch_adaption_fallback_load.h"
 
 namespace ge {
 namespace {
@@ -126,7 +127,8 @@ bool FindSplitAxisMap(const std::vector<ge::Expression> &node1_size, const std::
                            const std::vector<int64_t> &source_axis, const std::vector<int64_t> &target_axis,
                            const std::vector<AxisPtr> &source_node_axis, const std::vector<AxisPtr> &target_node_axis,
                            std::unordered_map<int64_t, std::vector<int64_t>> &source_map, uint32_t &source_index,
-                           std::unordered_map<int64_t, std::vector<int64_t>> &target_map, uint32_t &target_index) -> bool {
+                           std::unordered_map<int64_t, std::vector<int64_t>> &target_map,
+                           uint32_t &target_index) -> bool {
     while (!source_deque.empty()) {
       uint32_t size = 0U;
       if (target_deque.empty()) {
@@ -191,19 +193,27 @@ Status UpdateSchedAxis(const std::unordered_map<int64_t, std::vector<int64_t>> &
 Status UpdateTensorRepeats(const std::unordered_map<int64_t, std::vector<int64_t>> &node_map,
                            const std::vector<int64_t> &axis, const std::vector<ge::Expression> &base,
                            std::vector<ge::Expression> &repeats) {
-  repeats.clear();
+  std::vector<ge::Expression> temp;
+  auto origin_index = 0U;
   for (const auto &key : axis) {
     auto iter = node_map.find(key);
     if (iter != node_map.end()) {
+      // 如果只有一个映射关系，说明不是拆轴，这个时候使用元素轴信息，reduce场景下base信息size是1，不是真正的轴大小
+      if (iter->second.size() == 1U) {
+        temp.push_back(repeats[origin_index]);
+        origin_index++;
+        continue;
+      }
       for (const auto index : iter->second) {
         GE_ASSERT_TRUE(static_cast<size_t>(index) < base.size());
-        repeats.push_back(base[static_cast<size_t>(index)]);
+        temp.push_back(base[static_cast<size_t>(index)]);
       }
     } else {
       return FAILED;
     }
+    origin_index++;
   }
-
+  repeats = temp;
   return SUCCESS;
 }
 
@@ -216,6 +226,11 @@ Status UpdateTensorStrides(const std::unordered_map<int64_t, std::vector<int64_t
   for (const auto &key : axis) {
     auto iter = node_map.find(key);
     if (iter != node_map.end()) {
+      if (iter->second.size() == 1U) {
+        temp.push_back(strides[stride_index]);
+        stride_index++;
+        continue;
+      }
       GE_ASSERT_TRUE(iter->second.size() > 0U);
       std::vector<ge::Expression> split_stride;
       ge::Expression cur_stride = strides[stride_index];
@@ -244,6 +259,14 @@ Status UpdateGraphAxis(const std::unordered_map<int64_t, std::vector<int64_t>> &
   for (const auto &key : axis) {
     auto iter = node_map.find(key->id);
     if (iter != node_map.end()) {
+      if (iter->second.size() == 1U) {
+        auto graph_axis = ComGraphMakeShared<Axis>();
+        GE_ASSERT_NOTNULL(graph_axis);
+        *graph_axis = *key;
+        graph_axis->id = iter->second[0];
+        temp.push_back(graph_axis);
+        continue;
+      }
       for (const auto index : iter->second) {
         GE_ASSERT_TRUE(static_cast<size_t>(index) < base.size());
         auto graph_axis = ComGraphMakeShared<Axis>();
@@ -400,6 +423,18 @@ Status GetPreNodeAttrs(const NodePtr &node, const int32_t index, std::vector<int
   } else {
     // nothing, 共同输入是普通ge node，没有axis和repeats属性
   }
+  return SUCCESS;
+}
+
+Status GetPreStoreNode(const NodePtr &node, const int32_t index, NodePtr &store_node) {
+  NodePtr peer_node;
+  InDataAnchorPtr in_anchor;
+  GE_ASSERT_SUCCESS(GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
+  ComputeGraphPtr graph;
+  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
+  GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, peer_node));
+  GE_ASSERT_SUCCESS(GetPreAscNode(peer_node, in_anchor, store_node));
+  GE_ASSERT_NOTNULL(store_node);
   return SUCCESS;
 }
 
@@ -577,18 +612,13 @@ bool CheckValidTranspose(const ComputeGraphPtr &graph, const std::vector<std::pa
   return true;
 }
 
-Status ApplyTransposeOp(const ComputeGraphPtr &graph, const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
-                        bool is_horizontal) {
+Status ApplyTransposeOp(const ComputeGraphPtr &graph, const std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
   for (auto &asc_node : graph->GetAllNodes()) {
-    if (asc_node->GetType() == kLoadType) {
+    if ((asc_node->GetType() == kLoadType) || (asc_node->GetType() == kStoreType) ||
+        (asc_node->GetType() == kOutputType)) {
       continue;
     }
-    // 如果是垂直融合store也是要跟着变化，如果是水平融合load和store都不需要变化
-    if (!is_horizontal) {
-      if ((asc_node->GetType() == kStoreType) || (asc_node->GetType() == kOutputType)) {
-        continue;
-      }
-    }
+
     GE_ASSERT_NOTNULL(asc_node);
     auto asc_node_op_desc = asc_node->GetOpDesc();
     GE_ASSERT_NOTNULL(asc_node_op_desc);
@@ -631,19 +661,15 @@ Status ApplyTransposeOp(const ComputeGraphPtr &graph, const std::vector<std::pai
   return SUCCESS;
 }
 
-Status GetTransposeInfo(NodePtr &load_node, std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
-  NodePtr cur_node = load_node;
+template <typename GetNextNodeFunc>
+Status GetTransposeInfo(NodePtr &node, std::vector<std::pair<int64_t, int64_t>> &transpose_info,
+                        const std::string &node_type, GetNextNodeFunc get_next_node) {
+  NodePtr cur_node = node;
   std::vector<int64_t> axis;
-  while ((cur_node->GetType() == kLoadType) || (cur_node->GetType() == kBroadcastType) ||
+  while ((cur_node->GetType() == node_type) || (cur_node->GetType() == kBroadcastType) ||
          (cur_node->GetType() == kTransposeType)) {
-    auto out_anchor = cur_node->GetOutDataAnchor(0);
-    GE_ASSERT_NOTNULL(out_anchor);
-    auto out_size = out_anchor->GetPeerInDataAnchors().size();
-    GE_ASSERT_TRUE(out_size > 0U);
-    auto out_anchor_peer = out_anchor->GetPeerInDataAnchors().at(0);
-    GE_ASSERT_NOTNULL(out_anchor_peer);
-    const auto next_node = out_anchor_peer->GetOwnerNode();
-
+    const auto next_node = get_next_node(cur_node);
+    GE_ASSERT_NOTNULL(next_node);
     auto node_op_desc = cur_node->GetOpDesc();
     GE_ASSERT_NOTNULL(node_op_desc);
     auto node_output_desc = node_op_desc->MutableOutputDesc(0);
@@ -670,17 +696,50 @@ Status GetTransposeInfo(NodePtr &load_node, std::vector<std::pair<int64_t, int64
   return SUCCESS;
 }
 
+Status GetLoadTransposeInfo(NodePtr &load_node, std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
+  return GetTransposeInfo(load_node, transpose_info, kLoadType, [](NodePtr cur_node) -> NodePtr {
+    auto out_anchor = cur_node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(out_anchor);
+    auto out_size = out_anchor->GetPeerInDataAnchors().size();
+    GE_ASSERT_TRUE(out_size > 0U);
+    auto out_anchor_peer = out_anchor->GetPeerInDataAnchors().at(0);
+    GE_ASSERT_NOTNULL(out_anchor_peer);
+    return out_anchor_peer->GetOwnerNode();
+  });
+}
+
+Status GetStoreTransposeInfo(NodePtr &store_node, std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
+  return GetTransposeInfo(store_node, transpose_info, kStoreType, [](NodePtr cur_node) -> NodePtr {
+    auto in_anchor = cur_node->GetInDataAnchor(0);
+    GE_ASSERT_NOTNULL(in_anchor);
+    auto out_anchor_peer = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(out_anchor_peer);
+    return out_anchor_peer->GetOwnerNode();
+  });
+}
+
 // 根据graph的链接关系变换ascgraph循环轴，如果有垂直融合通过变换前序graph的循环轴，load不变，其他都变换；
 // 水平融合变换两个graph
-Status TuningSubgraphTransposeAxis(const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
+Status TuningSubgraphTransposeAxis(const NodePtr &node2, const ComputeGraphPtr &graph1, const ComputeGraphPtr &graph2,
                                    const NodeFuseInfo &fuse_info) {
   std::vector<std::pair<int64_t, int64_t>> transpose_info;
   NodePtr load_node;
+  NodePtr store_node;
 
+  GE_ASSERT_SUCCESS(asc_adapt::TorchFallback(graph1));
+  GE_ASSERT_SUCCESS(asc_adapt::TorchFallback(graph2));
   if (!fuse_info.GetNode1ToNode2LinkMap().empty()) {
     for (const auto &subgraph_link : fuse_info.GetNode1ToNode2LinkMap()) {
+      // 先保证前序node的store和循环轴一致
+      GE_ASSERT_SUCCESS(GetPreStoreNode(node2, subgraph_link.second, store_node));
+      GE_ASSERT_SUCCESS(GetStoreTransposeInfo(store_node, transpose_info));
+      if (!transpose_info.empty()) {
+        GE_ASSERT_SUCCESS(ApplyTransposeOp(graph1, transpose_info));
+      }
+      transpose_info.clear();
+      // 把后续的transpose更新到前序
       GE_ASSERT_SUCCESS(GetCurAscLoadNode(graph2, subgraph_link.second, load_node));
-      GE_ASSERT_SUCCESS(GetTransposeInfo(load_node, transpose_info));
+      GE_ASSERT_SUCCESS(GetLoadTransposeInfo(load_node, transpose_info));
       GELOGD("graph %s get transpose info %s.", graph2->GetName().c_str(),
              AutofuseUtils::VectorPairToStr(transpose_info).c_str());
       if (transpose_info.empty()) {
@@ -691,10 +750,9 @@ Status TuningSubgraphTransposeAxis(const ComputeGraphPtr &graph1, const ComputeG
         GELOGD("graph %s can't find transpose aixs by graph %s.", graph1->GetName().c_str(), graph2->GetName().c_str());
         return FAILED;
       }
-      GE_ASSERT_SUCCESS(ApplyTransposeOp(graph1, transpose_info, false));
+      GE_ASSERT_SUCCESS(ApplyTransposeOp(graph1, transpose_info));
       GE_ASSERT_SUCCESS(RemoveTransposeOp(graph1));
       GE_ASSERT_SUCCESS(RemoveTransposeOp(graph2));
-      // todo, 反推graph
       break;
     }
   } else {
@@ -703,13 +761,12 @@ Status TuningSubgraphTransposeAxis(const ComputeGraphPtr &graph1, const ComputeG
       auto process_transpose = [&](const ComputeGraphPtr &graph, const int32_t input_index) -> Status {
         transpose_info.clear();
         GE_ASSERT_SUCCESS(GetCurAscLoadNode(graph, input_index, load_node));
-        GE_ASSERT_SUCCESS(GetTransposeInfo(load_node, transpose_info));
+        GE_ASSERT_SUCCESS(GetLoadTransposeInfo(load_node, transpose_info));
         GELOGD("graph %s get transpose info %s.", graph->GetName().c_str(),
                AutofuseUtils::VectorPairToStr(transpose_info).c_str());
         if (!transpose_info.empty()) {
-          GE_ASSERT_SUCCESS(ApplyTransposeOp(graph, transpose_info, true));
+          GE_ASSERT_SUCCESS(ApplyTransposeOp(graph, transpose_info));
           GE_ASSERT_SUCCESS(RemoveTransposeOp(graph));
-          // todo, 反推graph
         }
         return SUCCESS;
       };
@@ -729,7 +786,7 @@ Status FlashSubgraphAxis(const NodePtr &node1, const NodePtr &node2, const NodeF
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, compute_graph2));
   GE_ASSERT_SUCCESS(SplitSubGraphAxisInfo(compute_graph1, map_info.node1_map, map_info.base, map_info.base_axis));
   GE_ASSERT_SUCCESS(SplitSubGraphAxisInfo(compute_graph2, map_info.node2_map, map_info.base, map_info.base_axis));
-  GE_ASSERT_SUCCESS(TuningSubgraphTransposeAxis(compute_graph1, compute_graph2, fuse_info));
+  GE_ASSERT_SUCCESS(TuningSubgraphTransposeAxis(node2, compute_graph1, compute_graph2, fuse_info));
   // todo, slice反推？
   return SUCCESS;
 }
@@ -795,7 +852,7 @@ Status TryMergeSubgraph(const NodePtr &node1, const NodePtr &node2, const NodeFu
     if (!BackendUtils::CheckAxisSubsetRelation(axis1, axis2)) {
       GELOGI("sched axis diffrent and not subset relation, try tuning subgraph transpose axis.");
       // 如果不是循序子集尝试做transpose轴变换
-      if (TuningSubgraphTransposeAxis(compute_graph1, compute_graph2, fuse_info) != SUCCESS) {
+      if (TuningSubgraphTransposeAxis(node2, compute_graph1, compute_graph2, fuse_info) != SUCCESS) {
         GELOGI("tuning subgraph transpose axis failed, can fuse false.");
         return FAILED;
       }
