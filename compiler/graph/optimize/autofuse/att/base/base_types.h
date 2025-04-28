@@ -105,10 +105,22 @@ enum class TilingDataType {
   TILING_DATA_TYPE_ERR = std::numeric_limits<int32_t>::max(),
 };
 
+enum class TilingScenarioType : int32_t {
+  ATT_TOOLS,
+  CANN_AUTOFUSED,
+  SCENARIO_INVALID,
+};
+
 struct AxisTilingData {
   TilingDataType arg_type;
   std::string arg_name;
   std::string arg_expr;
+};
+
+struct NodeApiTilingCode {
+  std::string function_invoke; // 高阶API的函数调用
+  std::string function_impl; // 高阶API的函数实现
+  std::string head_files; // 高阶API依赖的头文件
 };
 
 using Expr = ge::Expression;

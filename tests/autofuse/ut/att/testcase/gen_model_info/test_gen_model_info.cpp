@@ -1,7 +1,7 @@
 /**
  * Copyright (C) Huawei Technologies Co., Ltd. 2024 All rights reserved.
  *
- * Licensed unde the Apache License, Version 2.0 (the "License");
+ * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
  *
@@ -63,7 +63,92 @@ std::vector<ascir::ScheduleResult> CreateScheduleResultWithSingleAscGraph(const 
   }
   return schedule_results;
 }
+}
 
+namespace ge {
+namespace ascir {
+namespace cg {
+Status BuildTransposeAscendGraph(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+      auto transpose = Transpose("transpose", broadcast, load2_perm).TQue(Position::kPositionVecOut, 1, 2);
+      auto store1 = Store("store1", transpose);
+      auto output1 = Output("output1", store1);
+      auto add = Add("add", broadcast, load2_perm).TQue(Position::kPositionVecOut, 1, 2);
+      auto store2 = Store("store2", add);
+      auto output2 = Output("output2", store2);
+      load1.mem->reuse_id = 0;
+      transpose.mem->reuse_id = 1;
+      load2_perm.mem->reuse_id = 2;
+      add.mem->reuse_id = 3;
+    }
+  }
+  auto transpose = graph.FindNode("transpose");
+  GE_ASSERT_NOTNULL(transpose);
+  transpose->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
+Status BuildFlashSoftmaxAscendGraph(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+      auto [softmax_out1, softmax_out2, softmax_out3] = FlashSoftmax("softmax", broadcast, load2, load2);
+      auto store1 = Store("store1", softmax_out1);
+      auto store2 = Store("store2", softmax_out2);
+      auto store3 = Store("store3", softmax_out3);
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+      auto output3 = Output("output2", store3);
+    }
+  }
+  auto softmax = graph.FindNode("softmax");
+  GE_ASSERT_NOTNULL(softmax);
+  softmax->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
+Status BuildMatMulDemoAscendGraph(ge::AscGraph &graph) {
+  auto ND = ge::Symbol("ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
+      auto mat_mul_out = MatMul("mat_mul", broadcast, load2);
+      auto store1 = Store("store1", mat_mul_out);
+      auto output1 = Output("output1", store1);
+    }
+  }
+  auto mat_mul = graph.FindNode("mat_mul");
+  GE_ASSERT_NOTNULL(mat_mul);
+  mat_mul->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+}
+}
 }
 class TestGenModelInfo : public ::testing::Test {
  public:
@@ -80,6 +165,7 @@ class TestGenModelInfo : public ::testing::Test {
   }
   void TearDown() override
   {
+    ApiTilingMgr::Instance().Reset();
   }
 };
 
@@ -115,9 +201,11 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_debug) {
 }
 
 TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2EmptyTilingDataName) {
-  ge::AscGraph graph("graph");
+  std::string graph_name("graph");
+  ge::AscGraph graph(graph_name.c_str());
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
+  options[kTilingDataTypeName] = graph_name + "TilingData";
   ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
                                               all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
@@ -131,9 +219,11 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2EmptyTilingDataName) {
 }
 
 TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFunc) {
-  ge::AscGraph graph("graph");
+  std::string graph_name("graph");
+  ge::AscGraph graph(graph_name.c_str());
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
+  options[kTilingDataTypeName] = graph_name + "TilingData";
   ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
                                               all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
@@ -160,6 +250,58 @@ TEST_F(TestGenModelInfo, ModelInfoParser) {
   EXPECT_EQ(MakeJson(model_info_list, json_info), ge::SUCCESS);
 }
 
+TEST_F(TestGenModelInfo, ModelInfoParserForTransposeApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForFlashSoftmaxApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  auto softmax_api_tiling_map = ApiTilingMgr::Instance().GetApiTilingFunc(0U);
+  ASSERT_EQ(softmax_api_tiling_map.size(), 1UL);
+  auto code_impl = softmax_api_tiling_map["GetsoftmaxTiling(tiling_data)"];
+  std::cout << "code_impl:" << code_impl << std::endl;
+  EXPECT_TRUE(!code_impl.empty());
+  EXPECT_NE(code_impl.find("void GetsoftmaxTiling(graphTilingData &tiling_data)"), std::string::npos);
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForMatMulApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildMatMulDemoAscendGraph(graph), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  auto mat_mul_api_tiling_map = ApiTilingMgr::Instance().GetApiTilingFunc(0U);
+  ASSERT_EQ(mat_mul_api_tiling_map.size(), 1UL);
+  auto code_impl = mat_mul_api_tiling_map["Getmat_mulTiling(tiling_data, context)"];
+  ASSERT_TRUE(!code_impl.empty());
+  EXPECT_NE(code_impl.find("void Getmat_mulTiling(graphTilingData &tiling_data, gert::TilingContext *context)"),
+            std::string::npos);
+}
 TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
   ge::AscGraph graph("graph");

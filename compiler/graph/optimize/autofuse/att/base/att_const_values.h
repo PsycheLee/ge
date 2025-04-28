@@ -57,6 +57,9 @@ const std::string kSocVersion = "soc_version";
 const std::string kRegisterNoDefault = "";
 const std::string kGenConfigType = "solver_type";
 const std::string kDTConfigPath = "dt_config_path";
+const std::string kTilingScenarioType = "tiling_scenario";
+const std::string kAttToolsScenario = "att_tools";
+const std::string kAutofuseScenario = "cann_autofuse";
 const std::string kGenConfigTypeDefault = "UNKNOWN";
 }  // namespace att
 

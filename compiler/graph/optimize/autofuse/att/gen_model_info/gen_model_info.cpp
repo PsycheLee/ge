@@ -30,6 +30,7 @@
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
 #include "gen_model_info/expr_gen/arg_list_reorder.h"
+#include "schedule_result.h"
 
 namespace att {
 constexpr uint32_t kPathMax = 4096U;
@@ -41,7 +42,7 @@ constexpr uint32_t kDefaultAlignValue = 1U;
 const std::string kModelInfoFilePath = "./";
 
 ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
-                         const uint32_t tiling_case_id) {
+                             const uint32_t tiling_case_id) {
   DURATION_GUARD(DurationType::DURATION_GEN_MODEL_INFO);
   model_info.tiling_case_id = tiling_case_id;
   // step1: get tuningspace from compute graph
@@ -252,9 +253,17 @@ ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::v
                                                           : options.at(kDumpDebugInfo) + "/" + sketch_file_name),
                          "Generate sketch failed.");
     }
-    if ((options.find(kGenExtraInfo)) != options.end() && (options.at(kGenExtraInfo) == kIsTrue)) {
-      GE_ASSERT_SUCCESS(GetApiTilingInfo(graph, options.at(kTilingDataTypeName), tiling_key),
-                         "Generate api tiling info failed.");
+    const auto iter1 = options.find(kTilingScenarioType);
+    const auto iter2 = options.find(kGenExtraInfo);
+    const auto iter3 = options.find(kTilingDataTypeName);
+    const bool is_att_tools = (iter1 != options.cend()) && (iter1->second == kAttToolsScenario);
+    const bool is_gen_extra_info = (iter2 != options.cend()) && (iter2->second == kIsTrue);
+    const std::string tiling_data_type = (iter3 != options.cend()) ? iter3->second : "";
+    if (is_gen_extra_info || (!is_att_tools)) {
+      TilingScenarioType type = is_att_tools ? TilingScenarioType::ATT_TOOLS : TilingScenarioType::CANN_AUTOFUSED;
+      ApiTilingParams params{graph, tiling_data_type, type};
+      GE_ASSERT_SUCCESS(GetApiTilingInfo(model_info.tiling_case_id, params, model_info.node_name_to_api_code),
+                        "Generate api tiling info failed.");
     }
     model_info_list.emplace_back(model_info);
     tiling_key++;
@@ -278,6 +287,55 @@ ge::Status MakeJsonIner(const std::vector<ModelInfo> &model_info_list, std::stri
 
 ge::Status MakeJson(std::vector<ModelInfo> &model_info_list, std::string &json_info) {
   GE_ASSERT_SUCCESS(MakeJsonIner(model_info_list, json_info), "Make json failed.");
+  return ge::SUCCESS;
+}
+
+ge::Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_results,
+                               std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs) {
+  bool has_none_graph = true;
+  for (const auto &schedule_result : schedule_results) {
+    std::vector<std::vector<ge::AscGraph>> cur_graph;
+    cur_graph.reserve(schedule_result.schedule_groups.size());
+    for (const auto &schedule_group : schedule_result.schedule_groups) {
+      cur_graph.emplace_back(schedule_group.impl_graphs);
+      if (!schedule_group.impl_graphs.empty()) {
+        has_none_graph = false;
+      }
+    }
+    all_graphs.emplace_back(cur_graph);
+  }
+  GE_ASSERT_TRUE(!has_none_graph);
+  return ge::SUCCESS;
+}
+
+ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
+                           const std::map<std::string, std::string> &options,
+                           std::map<size_t, ParsedScheduleResult> &all_model_infos) {
+  std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists;
+  GE_ASSERT_SUCCESS(GetAllSubImplGraphs(schedule_results, all_graphs_lists));
+  for (size_t impl_graph_id = 0UL; impl_graph_id < all_graphs_lists.size(); impl_graph_id++) {
+    if (all_graphs_lists[impl_graph_id].empty() || all_graphs_lists[impl_graph_id][0].empty()) {
+      continue;
+    }
+    auto &schedule_groups = all_model_infos[impl_graph_id];
+    // 临时增加option判断，待后续验证充分后放开
+    const auto iter = options.find("enable_score_func");
+    if ((iter != options.cend()) && (iter->second == "1")) {
+      schedule_groups.score_func = schedule_results[impl_graph_id].score_func.GetString();
+    }
+    schedule_groups.impl_graph_id = impl_graph_id;
+    for (size_t schedule_group_id = 0UL; schedule_group_id < all_graphs_lists[impl_graph_id].size();
+         schedule_group_id++) {
+      auto &model_info_list = schedule_groups.groups_tiling_model_info[schedule_group_id];
+      GE_ASSERT_SUCCESS(GenerateModelInfo(all_graphs_lists[impl_graph_id][schedule_group_id], model_info_list, options),
+                        "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id,
+                        schedule_group_id);
+      for (auto &model_info : model_info_list) {
+        model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
+        model_info.schedule_group_ident.group_id = schedule_group_id;
+      }
+    }
+  }
   return ge::SUCCESS;
 }
 }  // namespace att

@@ -20,9 +20,15 @@
 #include "graph/node.h"
 #include "common/checker.h"
 #include "base/base_types.h"
+#include "api_tiling_gen/api_tiling_gen_register.h"
 
 namespace att {
 const std::string kTilingDataName = "tiling_data";
+
+ApiTilingMgr &ApiTilingMgr::Instance() {
+  static ApiTilingMgr api_tiling_mgr;
+  return api_tiling_mgr;
+}
 
 std::string GetCallFunc(const std::string &func_name,
                         const std::vector<std::pair<std::string, std::string>> &params) {
@@ -457,13 +463,13 @@ public:
     tiling_vars_to_values_.emplace_back(std::make_pair("base", spapce_str));
   }
 
-  void GetTilingData(const std::string &tiling_data_type_name) {
+  void GetTilingData(const std::string &tiling_data_type_name) override {
     std::string tiling_define_code(tiling_data_type_name);
     ApiTilingMgr::Instance().SetApiTilingDataType(model_id_, node_->GetName(),
       std::make_pair(GetNodeTilingName(node_), tiling_data_type_name));
   }
 
-  void GetTilingFunc(const std::string &tiling_func_name) {
+  void GetTilingFunc(const std::string &tiling_func_name) override {
     std::string call_func = "\ttiling." + tiling_func_name 
                             + "(" + kTilingDataName + "." + GetNodeTilingName(node_) +");\n";
     tiling_vars_to_values_.emplace_back(std::make_pair("call_func", call_func));
@@ -517,53 +523,80 @@ std::string GetSoftmaxTiling(const ge::AscGraph &graph, const ge::AscNodePtr &no
 }  // namespace att
 
 namespace att {
-const std::set<std::string> kTilingOps = {"MatMul", "FlashSoftmax"};
+namespace {
+// for att tools
+const std::string kMatMulType = "MatMul";
+const std::string kFlashSoftmaxType = "FlashSoftmax";
+}
+using AttToolsApiTilingDataGenerator =
+    std::function<std::string(const ge::AscGraph &graph, const ge::AscNodePtr &node, const uint32_t model_id)>;
+const std::map<std::string, AttToolsApiTilingDataGenerator> kTilingOpsForAttTools = {
+    {kMatMulType, GetMatmulTiling},
+    {kFlashSoftmaxType, GetSoftmaxTiling},
+};
 
-inline bool NeedTiling(const std::string &node_type)
-{
-  return kTilingOps.find(node_type) != kTilingOps.end();
+inline bool NeedTiling(const std::string &node_type) {
+  return kTilingOpsForAttTools.find(node_type) != kTilingOpsForAttTools.end();
 }
 
 std::string GetApiTilingFunc(const ge::AscGraph &graph, const ge::AscNodePtr &node, const uint32_t model_id = 0u) {
   auto node_type = node->GetType();
-  if (node_type == "FlashSoftmax") {
+  if (node_type == kFlashSoftmaxType) {
     return GetSoftmaxTiling(graph, node, model_id);
   }
-  if (node_type == "MatMul") {
+  if (node_type == kMatMulType) {
     return GetMatmulTiling(graph, node, model_id);
   }
   return "";
 }
 
-std::string GetApiTilingFuncCode(const ge::AscGraph &graph, const ge::AscNodePtr &node,
-  std::string tiling_data_name = "TilingData", uint32_t model_id = 0u, bool need_context = false) {
-  std::string main_func = GetApiTilingFunc(graph, node, model_id);
+void GenApiTilingFuncCode(NodeApiTilingParams &node_param, std::string tiling_data_name = "TilingData",
+                          uint32_t model_id = 0u, bool need_context = false) {
+  const auto &node = node_param.node;
+  std::string main_func = GetApiTilingFunc(node_param.api_tiling_params.graph, node, model_id);
   std::string code("void Get" + node->GetName() + "Tiling(" + tiling_data_name + " &tiling_data) {\n");
   if (need_context) {
-    code = "void Get" + node->GetName() + "Tiling(" + tiling_data_name + " &tiling_data, gert::TilingContext *context) {\n";
+    code = "void Get" + node->GetName() + "Tiling(" + tiling_data_name +
+           " &tiling_data, gert::TilingContext *context) {\n";
   }
   code += main_func;
   code += "}\n";
-  return code;
+  node_param.api_tiling_code.function_invoke = "Get" + node->GetName() + "Tiling(tiling_data";
+  node_param.api_tiling_code.function_invoke += (need_context ? ", context)" : ")");
+  node_param.api_tiling_code.function_impl = code;
 }
 
-ge::Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_type, uint32_t tiling_key)
-{
-  ApiTilingMgr::Instance().Reset();
+ge::Status GetApiTilingInfo(const uint32_t tiling_case_id, const ApiTilingParams &params,
+                            std::map<std::string, NodeApiTilingCode> &node_name_to_api_code) {
   // 遍历图上的节点，判断节点是否需要tiling
-  for (const auto &node : graph.GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node, "Get graph node failed.");
+  for (const auto &node : params.graph.GetAllNodes()) {
     // 判断节点是否需要tiling
     const auto node_type = node->GetType();
+    GE_ASSERT_NOTNULL(node, "Get graph node failed.");
+    // 优先注册自动融合场景的高阶API
+    if (ApiTilingGenRegistry::Instance().IsApiTilingRegistered(node_type) &&
+        (params.type == TilingScenarioType::CANN_AUTOFUSED)) {
+      AutofuseApiTilingGenerator generator(params.graph, node, params.tiling_data_type);
+      GE_ASSERT_SUCCESS(generator.Generate(),
+                        "Generate api tiling code failed, graph[%s], node[%s] tiling data type[%s]",
+                        params.graph.GetName().c_str(), node->GetName().c_str(), params.tiling_data_type.c_str());
+      node_name_to_api_code[node->GetName()].function_invoke = generator.GetFuncInvoke();
+      node_name_to_api_code[node->GetName()].function_impl = generator.GetFuncImpl();
+      node_name_to_api_code[node->GetName()].head_files = generator.GetHeadFiles();
+      continue;
+    }
     if (NeedTiling(node_type)) {
       // 如果需要tiling，则生成tiling的代码
-      if (node_type == "MatMul") {
-        ApiTilingMgr::Instance().SetApiTilingFunc(tiling_key, ("Get" + node->GetName() + "Tiling(tiling_data, context)"),
-                                                  GetApiTilingFuncCode(graph, node, tiling_type, tiling_key, true));
-      } else {
-        ApiTilingMgr::Instance().SetApiTilingFunc(tiling_key, ("Get" + node->GetName() + "Tiling(tiling_data)"),
-                                                  GetApiTilingFuncCode(graph, node, tiling_type, tiling_key));
+      NodeApiTilingParams node_api_params{params, {}, node};
+      bool need_ctx = (node_type == kMatMulType);
+      GenApiTilingFuncCode(node_api_params, params.tiling_data_type, tiling_case_id, need_ctx);
+      std::string api_name("Get" + node->GetName() + "Tiling(tiling_data)");
+      if (need_ctx) {
+        api_name.erase(api_name.size() - 1);
+        api_name += ", context)";
       }
+      ApiTilingMgr::Instance().SetApiTilingFunc(tiling_case_id, api_name,
+                                                node_api_params.api_tiling_code.function_impl);
     }
   }
   return ge::SUCCESS;

@@ -297,4 +297,18 @@ TEST(GeneratorUT, CreateGoldenTilingCodeGenImplSuccess) {
   TilingCodeGenerator generator;
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
+
+TEST(GeneratorUT, GeneratorApiTilingCodeSuccess) {
+  TilingModelInfo model_infos;
+  auto model_info = CreateModelInfo();
+  NodeApiTilingCode api_tiling_code{"DoApiTiling();", "void DoApiTiling();", "#include <set>"};
+  model_info.node_name_to_api_code["transpose"] = api_tiling_code;
+  model_infos.emplace_back(model_info);
+  TilingCodeGenConfig config;
+  config.path = "./";
+  config.type = TilingImplType::GOLDEN;
+  config.gen_extra_infos = true;
+  TilingCodeGenerator generator;
+  EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
+}
 }

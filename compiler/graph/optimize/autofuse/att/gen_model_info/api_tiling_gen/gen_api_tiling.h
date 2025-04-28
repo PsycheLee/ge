@@ -20,17 +20,16 @@
 #include <string>
 #include <map>
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "base/base_types.h"
+#include "api_tiling_gen/gen_autofuse_api_tiling.h"
 
 namespace att {
 class ApiTilingMgr {
-public:
-  static ApiTilingMgr &Instance() {
-    static ApiTilingMgr api_tiling_mgr;
-    return api_tiling_mgr;
-  }
+ public:
+  static ApiTilingMgr &Instance();
 
   void SetApiTilingDataType(const uint32_t tiling_key, const std::string &api_name,
-    const std::pair<std::string, std::string> &tiling_name_to_type) {
+                            const std::pair<std::string, std::string> &tiling_name_to_type) {
     api_tiling_data_type_[tiling_key].emplace(api_name, tiling_name_to_type);
   }
 
@@ -39,7 +38,7 @@ public:
   }
 
   std::map<std::string, std::string> GetApiTilingFunc(const uint32_t api_key) {
-    if (api_tiling_func_.find(api_key)!= api_tiling_func_.end()) {
+    if (api_tiling_func_.find(api_key) != api_tiling_func_.end()) {
       return api_tiling_func_[api_key];
     }
     std::map<std::string, std::string> res;
@@ -59,19 +58,30 @@ public:
     api_tiling_data_type_.clear();
   }
 
-private:
+ private:
   ApiTilingMgr() = default;
   ApiTilingMgr(const ApiTilingMgr &) = delete;
   ApiTilingMgr &operator=(const ApiTilingMgr &) = delete;
   ~ApiTilingMgr() = default;
 
-private:
+ private:
   std::map<uint32_t, std::map<std::string, std::string>> api_tiling_func_;
   std::map<uint32_t, std::map<std::string, std::pair<std::string, std::string>>> api_tiling_data_type_;
 };
 
+struct ApiTilingParams {
+  ge::AscGraph graph;
+  std::string tiling_data_type;
+  TilingScenarioType type;
+};
 
-ge::Status GetApiTilingInfo(const ge::AscGraph &graph, const std::string &tiling_name, uint32_t tiling_key = 0u);
-} // namespace att
+struct NodeApiTilingParams {
+  ApiTilingParams api_tiling_params;
+  NodeApiTilingCode api_tiling_code;
+  ge::AscNodePtr node;
+};
 
+ge::Status GetApiTilingInfo(const uint32_t tiling_case_id, const ApiTilingParams &params,
+                            std::map<std::string, NodeApiTilingCode> &node_name_to_api_code);
+}
 #endif // GEN_API_TILING_H_

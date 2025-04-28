@@ -51,6 +51,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/gen_model_info/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
     ${ATT_DIR}/gen_model_info/api_tiling_gen/*.cpp
+    ${ATT_DIR}/gen_model_info/api_tiling_gen/api/*.cpp
     ${ATT_DIR}/gen_model_info/sketch_gen/*.cpp
     ${ATT_DIR}/gen_tiling_impl.cpp
     ${ATT_DIR}/dtree/*.cpp

@@ -20,7 +20,7 @@
 #include "ascir_ops.h"
 #include "tiling_code_generator.h"
 #include "api_tiling_gen/gen_api_tiling.h"
-#include "../common/autofuse_config/auto_fuse_config.h"
+#include "autofuse_config/auto_fuse_config.h"
 #include "gen_tiling_impl.h"
 #include "gen_tiling_impl.cpp"
 

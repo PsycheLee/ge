@@ -1281,6 +1281,15 @@ ge::Status TilingCodeGenImpl::GenMacroInclude() {
   tiling_func_.AddLine("#include <chrono>");
   tiling_func_.AddLine("#include <cstdint>");
   tiling_func_.AddLine("#include <string>");
+  std::set<std::string> uniq_head_files;
+  for (const auto &model_info : tiling_model_info_) {
+    for (const auto &node_param : model_info.node_name_to_api_code) {
+      uniq_head_files.insert(node_param.second.head_files);
+    }
+  }
+  for (const auto &head_file : uniq_head_files) {
+    tiling_func_.AddLine(head_file);
+  }
   if ((!(config_.open_dt && config_.training_phase)) && config_.scenario_type == TilingScenarioType::ATT_TOOLS) {
     tiling_func_.AddLine("#include \"op_log.h\"");
   } else {
@@ -1383,7 +1392,15 @@ ge::Status TilingCodeGenImpl::GenPreTiling(const ModelInfo &model_info) {
 }
 
 ge::Status TilingCodeGenImpl::GenDoApiTiling(const ModelInfo &model_info) {
-  (void)model_info;
+  for (const auto &tiling_api_code : model_info.node_name_to_api_code) {
+    tiling_func_.AddLine(tiling_api_code.second.function_impl);
+    tiling_func_.AddLine("");
+  }
+  tiling_func_.AddLine("void DoApiTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
+  for (const auto &tiling_api_code : model_info.node_name_to_api_code) {
+    tiling_func_.AddLine(tiling_api_code.second.function_invoke);
+  }
+  tiling_func_.AddLine("}");
   return ge::SUCCESS;
 }
 

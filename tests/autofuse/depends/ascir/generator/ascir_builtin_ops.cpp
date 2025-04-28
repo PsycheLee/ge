@@ -27,7 +27,7 @@ REG_ASC_IR_START_NODE(TbufData);
 REG_ASC_IR_1IO(Output);
 
 REG_ASC_IR_1IO(Load).UseFirstInputDataType().UseFirstInputView();
-REG_ASC_IR_1IO(Broadcast).UseFirstInputDataType();
+REG_ASC_IR_1IO(Broadcast).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Store).UseFirstInputDataType().UseFirstInputView();
 
 //这里先打桩用来测试
@@ -51,13 +51,13 @@ END_OPS(Nop)
 }
  */
 REG_ASC_IR_1IO(Nop).UseFirstInputDataType();
-REG_ASC_IR_1IO(Cast);
+REG_ASC_IR_1IO(Cast).UseFirstInputView();
 
 REG_ASC_IR_1IO(Abs).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_1IO(Exp).UseFirstInputDataType().UseFirstInputView();
 
-REG_ASC_IR_1IO(Max).UseFirstInputDataType();
-REG_ASC_IR_1IO(Sum).UseFirstInputDataType();
+REG_ASC_IR_1IO(Max).UseFirstInputDataType().UseFirstInputView();
+REG_ASC_IR_1IO(Sum).UseFirstInputDataType().UseFirstInputView();
 
 REG_ASC_IR_2I1O(Add).UseFirstInputDataType().UseFirstInputView();
 REG_ASC_IR_2I1O(Sub).UseFirstInputDataType().UseFirstInputView();
@@ -106,6 +106,9 @@ REG_ASC_IR(VFCalcYWelford).Inputs({"x1", "x2", "x3"}).Outputs({"y1"}).UseSecondI
 REG_ASC_IR(CalcY).Inputs({"x1", "x2", "x3", "x4"}).Outputs({"y1"}).UseSecondInputDataType().UseFirstInputView();
 REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T").CalcTmpBufSize("CalcConcatTmpSize")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
-
+REG_ASC_IR(Transpose).Input("x", "T1").Input("perm", "T2").Output("y", "T1")
+    .DataType("T1", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_INT64, DT_FLOAT16, DT_FLOAT})
+    .DataType("T2", TensorType{DT_INT32, DT_INT64}).CalcTmpBufSize("CalcTransposeTmpBufSize")
+    .ApiTilingDataType("ConfusionTransposeTiling");
 }  // namespace ascir
 }

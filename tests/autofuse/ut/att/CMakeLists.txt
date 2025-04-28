@@ -85,6 +85,8 @@ target_link_options(att_ut PRIVATE
 target_link_libraries(att_ut PRIVATE
         GTest::gtest GTest::gmock GTest::gtest_main -lgcov
         att
+        asc_slog_stub
+        slog
         aihac_ir
         aihac_symbolizer
         aihac_ir_register

@@ -14,8 +14,9 @@
 #include "common/checker.h"
 #include "base/att_const_values.h"
 
-void att::OptionRegister::RegisterOption(const std::string &name, const std::string &default_value,
-                                         bool (*validate_func)(const std::string &value)) {
+namespace att {
+void OptionRegister::RegisterOption(const std::string &name, const std::string &default_value,
+                                    bool (*validate_func)(const std::string &value)) {
   OptionInfo option;
   option.name = name;
   option.default_value = default_value;
@@ -24,9 +25,9 @@ void att::OptionRegister::RegisterOption(const std::string &name, const std::str
   registered_options_name_.insert(name);
 }
 
-bool att::RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
-                                             const std::map<std::string, std::string> &options,
-                                             const std::string &graphs_name) {
+bool RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
+                                        const std::map<std::string, std::string> &options,
+                                        const std::string &graphs_name) {
   using namespace att;
   OptionRegister option_register = OptionRegister();
   // RegisterOption( option名称， option默认值（空字符串视为无默认值）， 校验函数 ）
@@ -49,11 +50,12 @@ bool att::RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> 
   option_register.RegisterOption(kDurationLevelName, kDurationLevelDefault, ValidateNotNegativeNumber);
   // SolverType
   option_register.RegisterOption(kGenConfigType, kGenConfigTypeDefault, ValidateNotValidType);
+  option_register.RegisterOption(kTilingScenarioType, kAttToolsScenario, ValidateAttScenarioType);
   return option_register.ValidateAndInitInnerOptions(inner_options, options);
 }
 
-bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
-                                                      const std::map<std::string, std::string> &options) {
+bool OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std::string> &inner_options,
+                                                 const std::map<std::string, std::string> &options) {
   // 检测是否有未注册的option
   for (const auto &pair : options) {
     if (registered_options_name_.find(pair.first) == registered_options_name_.cend()) {
@@ -76,20 +78,20 @@ bool att::OptionRegister::ValidateAndInitInnerOptions(std::map<std::string, std:
       // 设置默认值
       inner_options[registered_option.name] = registered_option.default_value;
       GELOGI("SetDefaultValue inner_options[%s] = %s", registered_option.name.c_str(),
-              inner_options[registered_option.name].c_str());
+             inner_options[registered_option.name].c_str());
     }
   }
   return true;
 }
 
-bool att::ValidateBoolOption(const std::string &value) {
+bool ValidateBoolOption(const std::string &value) {
   if (value != "0" && value != "1") {
     return false;
   }
   return true;
 }
 
-bool att::ValidatePathOption(const std::string &value) {
+bool ValidatePathOption(const std::string &value) {
   if (value.empty()) {
     return false;
   }
@@ -102,19 +104,19 @@ bool att::ValidatePathOption(const std::string &value) {
   return true;
 }
 
-bool att::ValidateNotEmptyOption(const std::string &value) {
+bool ValidateNotEmptyOption(const std::string &value) {
   if (value.empty()) {
     return false;
   }
   return true;
 }
 
-bool att::ValidateIdentifierName(const std::string &value) {
+bool ValidateIdentifierName(const std::string &value) {
   std::regex identifier_regex("^[a-zA-Z_][a-zA-Z0-9_]*$");
   return std::regex_match(value, identifier_regex);
 }
 
-bool att::ValidateNotNegativeNumber(const std::string &value) {
+bool ValidateNotNegativeNumber(const std::string &value) {
   if (value.empty() || value[0] == '-') {
     return false;
   }
@@ -126,9 +128,17 @@ bool att::ValidateNotNegativeNumber(const std::string &value) {
   return true;
 }
 
-bool att::ValidateNotValidType(const std::string &value) {
+bool ValidateNotValidType(const std::string &value) {
   if (value != "HighPerf" && value != "AxesReorder" && value != "Golden") {
     return false;
   }
   return true;
+}
+
+bool ValidateAttScenarioType(const std::string &value) {
+  if ((value != kAttToolsScenario) && (value != kAutofuseScenario)) {
+    return false;
+  }
+  return true;
+}
 }

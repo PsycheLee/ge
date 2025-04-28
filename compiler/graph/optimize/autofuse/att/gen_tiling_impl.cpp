@@ -97,55 +97,6 @@ void InitializeConfig(TilingCodeGenConfig &generator_config, std::map<std::strin
     generator_config.soc_version = GetSocVersion(options[kSocVersion]);
   }
 }
-
-ge::Status GetAllSubImplGraphs(const std::vector<ascir::ScheduleResult> &schedule_results,
-                           std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs) {
-  bool has_none_graph = true;
-  for (const auto &schedule_result : schedule_results) {
-    std::vector<std::vector<ge::AscGraph>> cur_graph;
-    cur_graph.reserve(schedule_result.schedule_groups.size());
-    for (const auto &schedule_group : schedule_result.schedule_groups) {
-      cur_graph.emplace_back(schedule_group.impl_graphs);
-      if (!schedule_group.impl_graphs.empty()) {
-        has_none_graph = false;
-      }
-    }
-    all_graphs.emplace_back(cur_graph);
-  }
-  GE_ASSERT_TRUE(!has_none_graph);
-  return ge::SUCCESS;
-}
-
-ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
-                       const std::map<std::string, std::string> &options,
-                       std::map<size_t, ParsedScheduleResult> &all_model_infos) {
-  std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists;
-  GE_ASSERT_SUCCESS(GetAllSubImplGraphs(schedule_results, all_graphs_lists));
-  for (size_t impl_graph_id = 0UL; impl_graph_id < all_graphs_lists.size(); impl_graph_id++) {
-    if (all_graphs_lists[impl_graph_id].empty() || all_graphs_lists[impl_graph_id][0].empty()) {
-      continue;
-    }
-    auto &schedule_groups = all_model_infos[impl_graph_id];
-    // 临时增加option判断，待后续验证充分后放开
-    const auto iter = options.find("enable_score_func");
-    if ((iter != options.cend()) && (iter->second == "1")) {
-      schedule_groups.score_func = schedule_results[impl_graph_id].score_func.GetString();
-    }
-    schedule_groups.impl_graph_id = impl_graph_id;
-    for (size_t schedule_group_id = 0UL; schedule_group_id < all_graphs_lists[impl_graph_id].size();
-         schedule_group_id++) {
-      auto &model_info_list = schedule_groups.groups_tiling_model_info[schedule_group_id];
-      GE_ASSERT_SUCCESS(
-          GenerateModelInfo(all_graphs_lists[impl_graph_id][schedule_group_id], model_info_list, options),
-          "Get model info failed, impl graph id = %ld, group id = %ld.", impl_graph_id, schedule_group_id);
-      for (auto &model_info : model_info_list) {
-        model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
-        model_info.schedule_group_ident.group_id = schedule_group_id;
-      }
-    }
-  }
-  return ge::SUCCESS;
-}
 }
 
 static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeGenerator &generator,
@@ -161,8 +112,9 @@ static bool GenDecisionTree(std::vector<ModelInfo> &model_info_list, TilingCodeG
     generator_config.open_dt = true;
     generator_config.training_phase = false;
   }
-  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue) ? true : false;
-  generator_config.gen_extra_infos = (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue) ? true : false;
+  generator_config.with_tiling_ctx = (options[kWithTilingContext] == kIsTrue);
+  generator_config.gen_extra_infos =
+      (options.find(kGenExtraInfo) != options.end() && options[kGenExtraInfo] == kIsTrue);
   return generator.GenTilingCode(op_name, model_info_list, generator_config) == ge::SUCCESS;
 }
 
@@ -220,6 +172,7 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   GE_ASSERT_SUCCESS(GetModelInfoMap(schedule_results, options, all_model_infos));
   TilingCodeGenConfig generator_config;
   generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
+  generator_config.scenario_type = TilingScenarioType::CANN_AUTOFUSED;
   generator_config.tiling_data_type_name = options[kTilingDataTypeName];
   generator_config.gen_tiling_data = false;
   generator_config.gen_extra_infos = false;

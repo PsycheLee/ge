@@ -112,6 +112,9 @@ struct ModelInfo {
   std::map<HardwareDef, Expr> hardware_cons;  // 用于描述硬件约束
   std::map<std::string, std::vector<std::pair<Expr, Expr>>> eq_exprs;  // 用于描述等式约束,切分轴之间的整除约束key值为NO_TAIL
   std::map<std::string, std::vector<Expr>> leq_exprs;  // 用于描述不等式约束
+  std::map<std::string, NodeApiTilingCode> node_name_to_api_code;  // 用于定义高阶API的代码
+  std::map<std::string, std::pair<std::string, std::string>>
+      tiling_api_name_to_vars;       // 工具场景高阶API使用, API名,高阶API变量名,高阶API变量类型
   std::map<PipeType, Expr> objects;  // 用于描述目标表达式
   std::vector<AttAxisPtr> arg_list;  // 用于描述轴以及轴size的信息, owner att axis ptr
   std::map<std::string, Expr> container_exprs;

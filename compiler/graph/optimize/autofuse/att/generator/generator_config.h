@@ -27,11 +27,6 @@ enum class TilingImplType {
     GOLDEN,
     UNKNOWN,
 };
-enum class TilingScenarioType : int32_t {
-  ATT_TOOLS,
-  CANN_AUTOFUSED,
-  SCENARIO_INVALID,
-};
 
 struct TilingCodeGenConfig {
     TilingImplType type;

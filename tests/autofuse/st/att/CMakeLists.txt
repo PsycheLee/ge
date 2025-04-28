@@ -34,6 +34,7 @@ testcase/stub/*.cpp
 testcase/utils_test/*.cpp
 testcase/gen_model_info/*.cpp
 testcase/gen_model_info/api_tiling_gen/*.cpp
+testcase/gen_model_info/api_tiling_gen/api/*.cpp
 testcase/test_log/*.cpp
 testcase/add_layer_norm/test_add_layer_norm.cpp
 testcase/add_layer_norm/add_layer_norm.cpp
@@ -95,6 +96,8 @@ target_link_libraries(att_st
         symengine
         Boost::boost
         att
+        asc_slog_stub
+        slog
         aihac_ir
         aihac_symbolizer
         ascir_custom_ops_headers

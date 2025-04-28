@@ -458,7 +458,7 @@ ge::Status AscendGraphParser::ParseTensorDims(TensorPtr &tensor, ge::AscTensorAt
 ge::Status AscendGraphParser::GetTensorAxes(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr, const ge::AscGraph &graph) {
   (void)graph;
   // 获取vectorized轴之外包含stride==0的repeat信息
-  if (tensor_attr.vectorized_axis.size() == 0U) {
+  if (tensor_attr.vectorized_axis.empty()) {
     GELOGW("Get tensor [%s] vectorized axis num==0.", tensor->name.c_str());
     return ge::SUCCESS;
   }
