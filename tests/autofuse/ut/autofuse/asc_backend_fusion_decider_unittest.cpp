@@ -23,6 +23,7 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "ascgen_log.h"
 #include "utils/autofuse_utils.h"
+#include "ge_graph_dsl/graph_dsl.h"
 
 namespace ge {
 class AscBackendFusionDeciderTest : public testing::Test {
@@ -948,6 +949,57 @@ std::shared_ptr<AscGraph> CreatAbsBroadcastAscGraph(ge::AscGraph &graph) {
   compute_graph->SetOutputSize(1U);
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+}
+
+static Status SetAttrsGroup(const NodePtr &node) {
+  auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+  GE_ASSERT_NOTNULL(attr);
+
+  ge::AscGraph add_graph(node->GetName().c_str());
+  attr->SetAscGraph(CreatAddAscGraph(add_graph));
+
+  for (const auto out_anchor : node->GetAllOutDataAnchorsPtr()) {
+    GE_ASSERT_NOTNULL(out_anchor);
+    const auto node_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(node_desc);
+    auto output_tensor_desc = node_desc->MutableOutputDesc(out_anchor->GetIdx());
+    gert::SymbolShape symbol_shape1({Symbol(1), Symbol(2), Symbol(3), Symbol(4)});
+    gert::SymbolShape symbol_shape2({Symbol(2), Symbol(2), Symbol(3), Symbol(4)});
+    gert::SymbolShape symbol_shape;
+    if (node_desc->GetName() == "A") {
+      symbol_shape = symbol_shape2;
+    } else {
+      symbol_shape = symbol_shape1;
+    }
+    output_tensor_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.MutableOriginSymbolShape() =
+        symbol_shape;
+  }
+  for (const auto in_anchor : node->GetAllInDataAnchorsPtr()) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    const auto node_desc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(node_desc);
+    auto input_tensor_desc = node_desc->MutableInputDesc(in_anchor->GetIdx());
+
+    const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
+    if (peer_out_anchor == nullptr) {
+      GELOGW("Node:%s in_anchor:%u peer_out_anchor is nullptr.", node->GetNamePtr(), in_anchor->GetIdx());
+      continue;
+    }
+    const auto peer_node = peer_out_anchor->GetOwnerNodeBarePtr();
+    GE_ASSERT_NOTNULL(peer_node);
+    const auto peer_node_desc = peer_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(peer_node_desc);
+    const auto output_tensor_desc = peer_node_desc->MutableOutputDesc(peer_out_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(output_tensor_desc);
+    const auto attr_group = output_tensor_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+    GE_ASSERT_NOTNULL(attr_group);
+
+    input_tensor_desc->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.MutableOriginSymbolShape() =
+        attr_group->symbolic_tensor.MutableOriginSymbolShape();
+  }
+  return SUCCESS;
 }
 }  // namespace
 
@@ -2256,5 +2308,37 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
   ASSERT_NE(netoutput, nullptr);
   auto netoutput_in_anchor_size = netoutput->GetAllInDataAnchorsSize();
   EXPECT_EQ(output_size, netoutput_in_anchor_size);
+}
+
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_Two_Nodes_No_Relation) {
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                  .OutNames({"y"}).Build("Data");
+  auto a = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("A");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("B");
+  auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("C");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(1).OutCnt(1).OutNames({"y"})
+               .Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(a)->EDGE(0, 0)->NODE(c)->EDGE(0, 0)->NODE("NetOutput1", kNetOutputType));
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput2", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  const auto node1 = graph->FindNode("C");
+  ASSERT_NE(node1, nullptr);
+  const auto node2 = graph->FindNode("D");
+  ASSERT_NE(node2, nullptr);
+
+  AscBackendFusionDecider decider;
+  ASSERT_EQ(decider.CanFuseHorizontal(node1, node2), false);
+
+  AscBackendSubGraphFusionDecider sub_decider;
+  ASSERT_EQ(sub_decider.CanFuseHorizontal(node1, node2), false);
 }
 }  // namespace ge

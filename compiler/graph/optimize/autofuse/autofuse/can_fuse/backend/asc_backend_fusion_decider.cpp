@@ -34,7 +34,9 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
   // 尝试做轴映射，如果无法映射融合失败
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info;
-  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+  if (node_fuse_info.UpdateNodeFuseInfo(node1, node2) != SUCCESS) {
+    return false;
+  }
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map, false) != SUCCESS) {
     GELOGD(
         "AscBackendGraphFuse: check fusedAscBackend graph fuse, node %s(%s) and node %s(%s) can't unify subgraph axis, "
@@ -873,7 +875,9 @@ bool AscBackendFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &node2
   // 尝试做轴映射，如果无法映射融合失败
   AscGraphAxisMapping graph_axis_map;
   NodeFuseInfo node_fuse_info;
-  GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
+  if (node_fuse_info.UpdateNodeFuseInfo(node1, node2) != SUCCESS) {
+    return false;
+  }
   if (UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map, false) != SUCCESS) {
     GELOGD("node %s(%s) and node %s(%s) can't unify subgraph axis, can fuse false.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());

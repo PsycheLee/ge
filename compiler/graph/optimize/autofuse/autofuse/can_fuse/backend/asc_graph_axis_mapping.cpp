@@ -228,8 +228,12 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node1, node1_out_node_size_, node1_out_data_size_, node1_output_index_));
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node2, node2_out_node_size_, node2_out_data_size_, node2_output_index_));
   GE_ASSERT_SUCCESS(GetSubgraphSameInputIndex(node1, node2, same_input_map_));
-  // 如果两个node毫无关联直接错误返回
-  GE_ASSERT_TRUE((same_input_map_.size()) != 0U || (node1_to_node2_link_map_.size() != 0U));
+  // 如果两个node毫无关联返回FAILED
+  if (same_input_map_.empty() && node1_to_node2_link_map_.empty()) {
+    GELOGD("node1 %s(%s) and node2 %s(%s) have no relation.", node1->GetNamePtr(), node1->GetType().c_str(),
+           node2->GetNamePtr(), node2->GetType().c_str());
+    return FAILED;
+  }
   GE_ASSERT_SUCCESS(GetFuseNodeInput(node1, node2, node1_input_map_, node2_input_map_));
   GE_ASSERT_SUCCESS(GetFuseNodeOutput(node1, node2, node1_output_map_, node2_output_map_));
   // 获取两个节点的前序节点信息
