@@ -35,6 +35,11 @@ bool ConcatFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     return false;
   }
 
+  if (attr1->HasFuseType(loop::FuseType::kConcat) && attr2->HasFuseType(loop::FuseType::kReduction)){
+    GELOGI("node1 %s(Concat) and node2 %s(Reduction) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    return false;
+  }
+
   // 3.concat不能和concat融合，不区分垂直融合还是水平融合
   if (attr1->HasFuseType(loop::FuseType::kConcat) && attr2->HasFuseType(loop::FuseType::kConcat)){
     GELOGI("node1 %s(Concat) and node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());

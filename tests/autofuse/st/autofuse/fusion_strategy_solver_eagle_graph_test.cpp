@@ -74,6 +74,36 @@ TEST_F(FusionStrategySolverST, ReduceAndConcatCanNotfuse) {
   ASSERT_EQ(cg->GetAllNodesSize(), 4U);
 }
 
+TEST_F(FusionStrategySolverST, ConcatAndReduceCanNotfuse) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(data0);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto exp = es::Exp(abs);
+    exp.SetSymbolShape({"s0", "s1", "s2"});
+    auto concat = es::ConcatD({abs}, 0);
+    concat.SetSymbolShape({"s0", "s1", "s2"});
+    auto sum = es::ReduceSumD({abs}, {1}, true);
+    sum.SetSymbolShape({"s0", "1", "s2"});
+    auto abs1 = es::Abs(sum);
+    abs1.SetSymbolShape({"s0", "1", "s2"});
+    es_graph_->SetOutput(abs1, 0);
+    es_graph_->SetOutput(exp, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  GraphUtils::AddEdge(cg->FindNode("ConcatD_2")->GetOutControlAnchor(),
+                      cg->FindNode("ReduceSumD_3")->GetInControlAnchor());
+  ge::AscIrLowerer lowerer;
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  FusionStrategySolver fusion_strategy_solver;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new AscBackendFusionDecider()));
+  EXPECT_EQ(fusion_strategy_solver.Fuse(cg), SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(cg->GetAllNodesSize(), 4U);
+}
 
 /*      data
  *        |
