@@ -10,6 +10,7 @@
 #include "common/math/hif8_t.h"
 
 #include <cmath>
+#include <array>
 #include <limits>
 #include "securec.h"
 #include "common/checker.h"

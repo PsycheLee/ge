@@ -37,6 +37,7 @@ Status UnchangedTransposeRemovePass::Run(NodePtr &node) {
   }
 
   auto perm_node = NodeUtils::GetInDataNodeByIndex(*node, kTransposeInputPerm);
+  GE_CHECK_NOTNULL(perm_node);
   GE_CHK_STATUS_RET(DeleteUselessConstAxisNode(perm_node), "Failed to remove const input node[%s] of node[%s]",
                     perm_node->GetName().c_str(), node->GetName().c_str());
 

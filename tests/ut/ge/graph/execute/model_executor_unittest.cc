@@ -452,8 +452,8 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
         AttrUtils::SetBool(op_desc, ATTR_NAME_IS_BLOCKING_OP, true);
         compute_graph->AddNode(op_desc);
         AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
-        EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
-        EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
+        EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group0", (void*)1), GRAPH_SUCCESS);
+        EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group1", (void*)2), GRAPH_SUCCESS);
 
         shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
         ge_model->SetModelTaskDef(model_task_def);

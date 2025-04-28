@@ -12,7 +12,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 
@@ -36,7 +35,7 @@ graphStatus GetConstInt(const Expression &expr, DataType dt, int64_t &value) {
   return ge::GRAPH_SUCCESS;
 }
 
-graphStatus ReshapeInferCommon(const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape,
+graphStatus ReshapeInferCommon(const gert::InferSymbolShapeContext *context, const gert::SymbolShape *in_shape, gert::SymbolShape *out_shape,
                                const gert::SymbolTensor *shape_tensor, DataType dt) {
   auto reshape_dim_num = shape_tensor->GetSymbolicValue()->size();
   size_t unknown_dim_idx = std::numeric_limits<size_t>::max();
@@ -45,8 +44,10 @@ graphStatus ReshapeInferCommon(const gert::SymbolShape *in_shape, gert::SymbolSh
     auto dim_expr = shape_tensor->GetSymbolicValue()->at(i);
     if (dim_expr.IsConstExpr()) {
       // 如果dim是常量，只能是int32或者int64类型
-      int64_t dim;
+      int64_t dim = -2;
       if (GetConstInt(dim_expr, dt, dim) == UNSUPPORTED) {
+        GELOGW("Symbol Infer unsupported, get dim at index[%zu] is not constvalue, node %s[%s]", i,
+               context->GetNodeName(), context->GetNodeType());
         return UNSUPPORTED;
       }
       if (dim == 0) {
@@ -102,10 +103,14 @@ graphStatus InferShape4Reshape(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(out_shape);
   // 输入为空列表不需要进行reshape
   if (shape_tensor->GetSymbolicValue() == nullptr || shape_tensor->GetSymbolicValue()->empty()) {
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr or empty, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
-  auto dt = context->GetInputDesc(1)->GetDataType();
-  return ReshapeInferCommon(in_shape, out_shape, shape_tensor, dt);
+  auto shape_desc = context->GetInputDesc(1);
+  GE_ASSERT_NOTNULL(shape_desc);
+  auto dt = shape_desc->GetDataType();
+  return ReshapeInferCommon(context, in_shape, out_shape, shape_tensor, dt);
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE(Reshape).InferSymbolShape(InferShape4Reshape);

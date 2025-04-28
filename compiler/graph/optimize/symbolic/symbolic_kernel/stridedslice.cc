@@ -339,22 +339,25 @@ Status GetStridedSliceDIndexInput(gert::InferSymbolComputeContext *context, Strd
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
 
-  for (size_t i = 0;
-       i < attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStartInputIndex))->GetSize(); i++) {
-    index_input.start_indexes.push_back(
-        attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStartInputIndex))->GetData()[i]);
+  auto attr_start_input = attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStartInputIndex));
+  GE_ASSERT_NOTNULL(attr_start_input);
+
+  auto attr_end_input = attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEndInputIndex));
+  GE_ASSERT_NOTNULL(attr_end_input);
+
+  auto attr_strides_input = attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStridesInputIndex));
+  GE_ASSERT_NOTNULL(attr_strides_input);
+
+  for (size_t i = 0; i < attr_start_input->GetSize(); i++) {
+    index_input.start_indexes.push_back(attr_start_input->GetData()[i]);
   }
 
-  for (size_t i = 0; i < attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEndInputIndex))->GetSize();
-       i++) {
-    index_input.end_indexes.push_back(
-        attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrEndInputIndex))->GetData()[i]);
+  for (size_t i = 0; i < attr_end_input->GetSize(); i++) {
+    index_input.end_indexes.push_back(attr_end_input->GetData()[i]);
   }
 
-  for (size_t i = 0;
-       i < attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStridesInputIndex))->GetSize(); i++) {
-    index_input.strides_indexes.push_back(
-        attrs->GetListInt(static_cast<size_t>(StridedSliceDAttrIndex::kAttrStridesInputIndex))->GetData()[i]);
+  for (size_t i = 0; i < attr_strides_input->GetSize(); i++) {
+    index_input.strides_indexes.push_back(attr_strides_input->GetData()[i]);
   }
   return SUCCESS;
 }
@@ -446,6 +449,7 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   GE_ASSERT_SUCCESS(HandleMaskAttr(ellipsis_mask_range, input_append_axis_shape, strided_slice_attr, index_input));
 
   auto out_symbols_tensor = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_NOTNULL(out_symbols_tensor);
   std::vector<Expression> output_symbols_shape;
   GE_ASSERT_SUCCESS(
       CalcOutputShape(strided_slice_attr.shrink_axis_mask, ellipsis_mask_range, index_input, output_symbols_shape));

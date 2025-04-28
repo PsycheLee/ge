@@ -11,7 +11,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 
@@ -28,7 +27,7 @@ graphStatus InferShape4Fill(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(dims);
   const auto dims_value = dims->GetSymbolicValue();
   if (dims_value == nullptr) {
-    GELOGW("get dim tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   const auto dims_size = dims_value->size();

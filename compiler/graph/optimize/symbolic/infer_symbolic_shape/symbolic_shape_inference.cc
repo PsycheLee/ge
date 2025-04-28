@@ -363,6 +363,7 @@ Status UpdateOpDescOutShape(const ge::OpDescPtr &op_desc, gert::InferSymbolShape
     auto attr = op_desc->MutableOutputDesc(index)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(attr);
     const auto symbol_shape = infer_symbol_shape_ctx->GetOutputSymbolShape(index);
+    GE_ASSERT_NOTNULL(symbol_shape);
     attr->symbolic_tensor.MutableOriginSymbolShape().MutableDims() = symbol_shape->GetDims();
   }
   return ge::GRAPH_SUCCESS;

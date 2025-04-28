@@ -692,13 +692,15 @@ Status DavinciModel::UpdateStaticModelArgsByFm() {
 }
 
 Status DavinciModel::CreateHcclGroupOrderedEvent() {
+  int32_t device_id = -1;
+  GE_CHK_RT_RET(rtGetDevice(&device_id));
   for (const auto &group_id : hccl_group_id_set_) {
     rtStream_t stream = nullptr;
-    if (HcomTopoInfo::Instance().GetGroupOrderedStream(group_id.c_str(), stream) != GRAPH_SUCCESS) {
-      GELOGW("Cannot get hccl group order stream by group id:%s", group_id.c_str());
+    if (HcomTopoInfo::Instance().GetGroupOrderedStream(device_id, group_id.c_str(), stream) != GRAPH_SUCCESS) {
+      GELOGW("Cannot get hccl group order stream by deviceid:%d, group id:%s", device_id, group_id.c_str());
     } else {
       GE_ASSERT_NOTNULL(stream);
-      GELOGI("Get group id:%s, hccl group ordered stream:%p", group_id.c_str(), stream);
+      GELOGI("Get device id:%d, group id:%s, hccl group ordered stream:%p", device_id, group_id.c_str(), stream);
       hccl_group_ordered_stream_list_.emplace_back(stream);
     }
   }
@@ -4915,10 +4917,12 @@ void DavinciModel::UnbindTaskSinkStream() {
   // unbinding hcom stream
   UnbindHcomStream();
   if (is_stream_list_bind_) {
-    for (size_t i = 0U; i < stream_list_.size(); ++i) {
+    for (const auto &iter : stream_to_first_task_id_) {
       // unbind rt_model_handle and streams
-      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[i]) != RT_ERROR_NONE,
-                 "Unbind stream from model failed! Index: %zu", i);
+      auto stream_id = iter.first;
+      GE_LOGE_IF(static_cast<size_t>(stream_id) >= stream_list_.size(), "stream id %zu is invalid", stream_id);
+      GE_LOGW_IF(rtModelUnbindStream(rt_model_handle_, stream_list_[stream_id]) != RT_ERROR_NONE,
+                 "Unbind stream from model failed! Index: %zu", stream_id);
     }
   }
 

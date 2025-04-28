@@ -12,7 +12,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
@@ -64,6 +63,7 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
   auto total_concat_dim_size = out_shape->GetDim(concat_axis);
   for (int64_t i = 1; i < static_cast<int64_t>(concat_num); ++i) {
     auto input_i_shape = context->GetInputSymbolShape(i);
+    GE_ASSERT_NOTNULL(input_i_shape);
     // 输入和输出(第一个输入)的维度相同 且 都是标量，直接+1即可
     if (input_i_shape->IsScalar() && out_dim_num == 1) {
       total_concat_dim_size = total_concat_dim_size + Symbol(1);
@@ -102,13 +102,16 @@ graphStatus InferShape4ConcatV2(gert::InferSymbolShapeContext *context) {
   const auto num = context->GetComputeNodeInputNum();
   auto dim_index = num - 1;
   auto concat_dim_tensor = context->GetInputSymbolTensor(dim_index);
+  GE_ASSERT_NOTNULL(concat_dim_tensor);
   auto concat_dim_value = concat_dim_tensor->GetSymbolicValue();
   if (concat_dim_value == nullptr) {
-    GELOGW("get concat dim symbolic value failed");
+    GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   GE_ASSERT_EQ(static_cast<int32_t>(concat_dim_value->size()), 1);
-  auto dt = context->GetInputDesc(dim_index)->GetDataType();
+  auto dim_desc = context->GetInputDesc(dim_index);
+  GE_ASSERT_NOTNULL(dim_desc);
+  auto dt = dim_desc->GetDataType();
   int64_t concat_dim;
   GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::GetConstInt(concat_dim_tensor, dt, concat_dim));
   return InferShape4ConcatV2Common(context, concat_dim, false);

@@ -10,7 +10,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "graph/utils/type_utils.h"
 #include "register/op_impl_register_v2_impl.h"
@@ -22,7 +21,7 @@ graphStatus InferShape4BroadcastTo(gert::InferSymbolShapeContext *context) {
   auto shape_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(shape_tensor);
   if (shape_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("Shape tensor value is empty.");
+    GELOGW("Symbol Infer unsupported, reason get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return ge::UNSUPPORTED;
   }
   auto shape = shape_tensor->GetSymbolicValue();

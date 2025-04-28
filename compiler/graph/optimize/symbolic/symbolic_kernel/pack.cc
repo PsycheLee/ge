@@ -22,7 +22,9 @@ constexpr size_t kMaxSupportDim = 8UL;
 graphStatus GetInputSymbolsValue(gert::InferSymbolComputeContext *context,
                                  std::vector<std::vector<Expression>> &input_symbols_value) {
   for (size_t i = 0UL; i < context->GetComputeNodeInputNum(); i++) {
-    auto symbolic_value = context->GetInputSymbolTensor(i)->GetSymbolicValue();
+    auto symbol_tensor = context->GetInputSymbolTensor(i);
+    GE_ASSERT_NOTNULL(symbol_tensor);
+    auto symbolic_value = symbol_tensor->GetSymbolicValue();
     if (symbolic_value == nullptr) {
       GELOGW("SymbolicKernel compute unsupported, reason: Get input symbolic value failed, node %s[%s].",
              context->GetNodeName(), context->GetNodeType());
@@ -112,7 +114,9 @@ static graphStatus PackSymbolicKernelCompute(gert::InferSymbolComputeContext *co
 
   // 计算输出的symbolsValue
   auto output_symbol_tensor = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_NOTNULL(output_symbol_tensor);
   auto output_symbols_value = output_symbol_tensor->MutableSymbolicValue();
+  GE_ASSERT_NOTNULL(output_symbols_value);
   GE_ASSERT_SUCCESS(PackInputSymbolsValue(input_symbols_value, input_dims, axis_dim, *output_symbols_value));
 
   // 计算输出shape的symbols

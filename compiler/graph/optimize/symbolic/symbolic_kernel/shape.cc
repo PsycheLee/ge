@@ -25,9 +25,11 @@ static graphStatus ShapeSymbolicKernelCompute(gert::InferSymbolComputeContext *c
   GE_ASSERT(context->GetComputeNodeOutputNum() == kShapeInputOutputSize, "OutputNum=%zu",
             context->GetComputeNodeOutputNum());
 
-  const auto dims = context->GetInputSymbolTensor(0U)->GetOriginSymbolShape();
+  auto input_tensor = context->GetInputSymbolTensor(0U);
+  GE_ASSERT_NOTNULL(input_tensor);
+  const auto dims = input_tensor->GetOriginSymbolShape();
   auto symbolic_tensor = context->GetOutputSymbolTensor(0U);
-
+  GE_ASSERT_NOTNULL(symbolic_tensor);
   auto symbolic_value_unique = ge::MakeUnique<std::vector<ge::Expression> >(dims.GetDims());
   if (symbolic_value_unique != nullptr) {
     symbolic_tensor->SetSymbolicValue(std::move(symbolic_value_unique));
