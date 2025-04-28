@@ -181,7 +181,6 @@ set(COMMON_SRC_FILES
     "${AIR_CODE_DIR}/base/common/error_tracking/error_tracking.cc"
     "${AIR_CODE_DIR}/base/common/op_so_store/op_so_store.cc"
     "${AIR_CODE_DIR}/base/common/op_tiling/op_tiling_rt2.cc"
-    "${AIR_CODE_DIR}/base/common/op_tiling/parse_context_cache_manager.cc"
     "${AIR_CODE_DIR}/base/common/op_tiling/tiling_memcheck.cc"
     "${AIR_CODE_DIR}/base/common/op_tiling/tiling_dfx.cc"
     "${AIR_CODE_DIR}/base/common/model/endpoint.cc"
