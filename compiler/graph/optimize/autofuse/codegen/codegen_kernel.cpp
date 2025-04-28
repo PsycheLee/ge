@@ -1562,6 +1562,7 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs,
   merge_info.outputs_strides.resize(outputs.size());
 
   int64_t vec_cur_idx = inputs[0].vectorized_axis.size() - 1;
+  bool has_non_zero_axis = false;
   while(vec_cur_idx >= 0) {
     for (int64_t i = static_cast<int64_t>(inputs[0].axis.size() - 1); i > -1; i--) {
       if (vec_cur_idx < 0) {
@@ -1570,13 +1571,14 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs,
       if (inputs[0].axis[i] != inputs[0].vectorized_axis[vec_cur_idx]) {
         continue;
       }
-      if (inputs[0].axis_strides[i] == Zero && inputs[0].vectorized_strides[vec_cur_idx] == Zero) {
-        if (vec_cur_idx == 0 || inputs[0].vectorized_strides[vec_cur_idx - 1] == One ||
-            inputs[0].vectorized_strides[vec_cur_idx - 1] == Zero) {
-          vec_cur_idx--;
-          continue;
-        }
+      bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
+                              inputs[0].vectorized_strides[vec_cur_idx - 1] == One ||
+                              inputs[0].vectorized_strides[vec_cur_idx - 1] == Zero;
+      if (inputs[0].axis_strides[i] == Zero && inputs[0].vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
+        vec_cur_idx--;
+        continue;
       }
+      bool has_non_zero_axis = true;
       if (!CheckAxisContinuous(inputs, outputs, axis_info, vec_cur_idx)) {
         SaveApiLoopAxisStatus(inputs, outputs, i, vec_cur_idx, axis_info, merge_info, tpipe);
         vec_cur_idx--;
@@ -2350,6 +2352,7 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &tensor, bool copy_in, 
   MergeInfo merge_info;
 
   int64_t vec_cur_idx = tensor.vectorized_axis.size() - 1;
+  bool has_non_zero_axis = false;
   while(vec_cur_idx >= 0) {
     for (int64_t i = static_cast<int64_t>(tensor.axis.size() - 1); i > -1; i--) {
       if (vec_cur_idx < 0) {
@@ -2359,13 +2362,14 @@ bool CalculateDmaParams(const TPipe &tpipe, const Tensor &tensor, bool copy_in, 
         continue;
       }
       // 如果当前轴gm和ub上对应的stride均为0，如果前序轴的stride不为1并且为copy_in流程，则保留当前轴
-      if (tensor.axis_strides[i] == Zero && tensor.vectorized_strides[vec_cur_idx] == Zero) {
-        if (!copy_in || vec_cur_idx == 0 || tensor.vectorized_strides[vec_cur_idx - 1] == One
-            || tensor.vectorized_strides[vec_cur_idx - 1] == Zero) {
-          vec_cur_idx--;
-          continue;
-        }
+      bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
+                              tensor.vectorized_strides[vec_cur_idx - 1] == One ||
+                              tensor.vectorized_strides[vec_cur_idx - 1] == Zero;
+      if (tensor.axis_strides[i] == Zero && tensor.vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
+        vec_cur_idx--;
+        continue;
       }
+      has_non_zero_axis = true;
       ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
       ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
       if (cur_axis_stride != tensor.axis_strides[i] ||
