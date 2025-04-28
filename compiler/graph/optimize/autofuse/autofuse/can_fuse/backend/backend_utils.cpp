@@ -505,6 +505,7 @@ Status BackendUtils::TransferOutputTensorToOtherNode(const NodePtr &src_node, co
 }
 
 Status BackendUtils::FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std::vector<NodePtr> &nodes) {
+  GE_ASSERT_NOTNULL(o_anchor);
   auto node = o_anchor->GetOwnerNode();
   if (node->GetType() == "Load") {
     nodes.push_back(node);
@@ -610,8 +611,8 @@ Status BackendUtils::CreateSubGraphInput(const ComputeGraphPtr &sub_graph, const
     op_desc_builder.AddOutput("y");
     const auto &op_desc = op_desc_builder.Build();
     const auto &data_node = sub_graph->AddNode(op_desc);
-    GE_ASSERT_SUCCESS(data_node->SetOwnerComputeGraph(sub_graph));
     GE_ASSERT_NOTNULL(data_node);
+    GE_ASSERT_SUCCESS(data_node->SetOwnerComputeGraph(sub_graph));
 
     // fused中data需要继承前序node的输出tensor，但是序列化的时候不需要继承该信息
     if (need_inherit_pre_node_tensor) {
@@ -642,8 +643,8 @@ NodePtr BackendUtils::CreateNetOutput(const ComputeGraphPtr &sub_graph, uint32_t
   }
   const auto &op_desc = op_desc_builder.Build();
   const auto &net_output_node = sub_graph->AddNode(op_desc);
-  GE_ASSERT_SUCCESS(net_output_node->SetOwnerComputeGraph(sub_graph));
   GE_ASSERT_NOTNULL(net_output_node);
+  GE_ASSERT_SUCCESS(net_output_node->SetOwnerComputeGraph(sub_graph));
   for (auto output_idx = 0U; output_idx < out_nums; output_idx++) {
     auto input_desc = op_desc->MutableInputDesc(output_idx);
     GE_ASSERT_NOTNULL(input_desc);
@@ -867,7 +868,9 @@ Status BackendUtils::CreateNewNodeInputDescAttr(const NodePtr &new_node, const N
     auto input_attr = input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(input_attr);
 
+    GE_ASSERT_NOTNULL(node2);
     auto node2_op_desc = node2->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(node2_op_desc);
     const auto node2_input_desc = node2_op_desc->MutableInputDesc(node2_input_map[input_idx]);
     GE_ASSERT_NOTNULL(node2_input_desc);
     auto node2_attr = node2_input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
@@ -912,7 +915,9 @@ Status BackendUtils::CreateNewNodeOutputDescAttr(const NodePtr &new_node, const 
     auto output_attr = output_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
     GE_ASSERT_NOTNULL(output_attr);
 
+    GE_ASSERT_NOTNULL(node2);
     auto node2_op_desc = node2->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(node2_op_desc);
     auto node2_output_desc = node2_op_desc->MutableOutputDesc(node2_output_map[output_idx]);
     GE_ASSERT_NOTNULL(node2_output_desc);
     auto node2_attr = node2_output_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();

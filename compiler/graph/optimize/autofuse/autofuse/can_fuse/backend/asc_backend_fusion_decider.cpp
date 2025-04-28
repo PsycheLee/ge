@@ -109,7 +109,7 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
 }
 
 Status AscBackendFusionDecider::UpdateSubgraphAxisAttr(const NodePtr &new_node, const NodePtr &node1,
-                                                       const NodePtr &node2) {
+                                                       const NodePtr &node2) const {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   ComputeGraphPtr new_graph;
@@ -156,7 +156,7 @@ Status AscBackendFusionDecider::UpdateSubgraphAxisAttr(const NodePtr &new_node, 
 }
 
 Status AscBackendFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
-                                                 const NodePtr &node1, const NodePtr &node2) {
+                                                 const NodePtr &node1, const NodePtr &node2) const {
   (void)subgraph1;
   (void)subgraph2;
   // todo concat或者其他模版类型处理
@@ -169,7 +169,7 @@ Status AscBackendFusionDecider::CanMergeAscGraph(const ComputeGraphPtr &subgraph
 Status AscBackendFusionDecider::UpdateAscGraph(const ComputeGraphPtr &subgraph,
                                                const ComputeGraph::Vistor<NodePtr> &subgraph1_nodes,
                                                const ComputeGraph::Vistor<NodePtr> &subgraph2_nodes,
-                                               const NodeFuseInfo &node_fuse_info) {
+                                               const NodeFuseInfo &node_fuse_info) const {
   auto update_exec_order = [](const ComputeGraph::Vistor<NodePtr> &nodes, int64_t offset) -> Status {
     for (const auto &node : nodes) {
       const auto &op_desc = node->GetOpDesc();
@@ -281,7 +281,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
 }
 
 Status AscBackendFusionDecider::UpdateNewNodeAttr(const OpDescPtr op, const NodePtr &node1, const NodePtr &node2,
-                                                  const NodeFuseInfo &node_fuse_info) {
+                                                  const NodeFuseInfo &node_fuse_info) const {
   auto attr = GetOrCreateAutoFuseAttrs(op);
   GE_ASSERT_NOTNULL(attr);
   auto autofuse_attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);
@@ -384,10 +384,9 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
   return new_node;
 }
 
-ComputeGraphPtr AscBackendFusionDecider::CreateAscBackendNodeSubGraph(const NodePtr &node, uint32_t in_nums,
-                                                                      uint32_t out_nums,
-                                                                      const std::vector<uint32_t> &node_output_index,
-                                                                      const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) {
+ComputeGraphPtr AscBackendFusionDecider::CreateAscBackendNodeSubGraph(
+    const NodePtr &node, uint32_t in_nums, uint32_t out_nums, const std::vector<uint32_t> &node_output_index,
+    const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) const {
   const auto &sub_graph =
       ComGraphMakeShared<ComputeGraph>("FusedAscBackendNode_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber()));
   GE_ASSERT_NOTNULL(sub_graph);
@@ -397,7 +396,8 @@ ComputeGraphPtr AscBackendFusionDecider::CreateAscBackendNodeSubGraph(const Node
   return sub_graph;
 }
 
-Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const NodePtr &data_node, bool need_del_edge) {
+Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const NodePtr &data_node,
+                                             bool need_del_edge) const {
   auto in_anchor_peer = in_anchor->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(in_anchor_peer);
   if (need_del_edge) {
@@ -560,10 +560,9 @@ Status AscBackendFusionDecider::MergeSubGraph(const ComputeGraphPtr &subgraph1, 
   return SUCCESS;
 }
 
-Status AscBackendFusionDecider::GetFusePossibilityLinkNodes(const NodePtr &subgraph_netoutput,
-                                                            const ComputeGraph::Vistor<NodePtr> &inputs,
-                                                            const std::pair<int32_t, int32_t> &link_map,
-                                                            std::set<std::pair<NodePtr, NodePtr>> &link_ascnode_map) {
+Status AscBackendFusionDecider::GetFusePossibilityLinkNodes(
+    const NodePtr &subgraph_netoutput, const ComputeGraph::Vistor<NodePtr> &inputs,
+    const std::pair<int32_t, int32_t> &link_map, std::set<std::pair<NodePtr, NodePtr>> &link_ascnode_map) const {
   const auto netoutput_in_anchor = subgraph_netoutput->GetInDataAnchor(link_map.first);
   GE_ASSERT_NOTNULL(netoutput_in_anchor);
   GE_ASSERT_TRUE(static_cast<size_t>(link_map.second) < inputs.size(), " size %zu VS size %zu.", link_map.second,
@@ -630,7 +629,7 @@ Status AscBackendFusionDecider::GetAllFusePossibilityNodes(const ComputeGraphPtr
   return SUCCESS;
 }
 
-Status AscBackendFusionDecider::AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph) {
+Status AscBackendFusionDecider::AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph) const {
   // FusedAscBackend子图中的data添加对应index属性
   int64_t index = -1;
   auto input_nodes = merged_subgraph->GetInputNodes();
@@ -730,7 +729,7 @@ Status AscBackendFusionDecider::UnifySubgraphAxis(const NodePtr &node1, const No
   return SUCCESS;
 }
 
-Status AscBackendFusionDecider::UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map) {
+Status AscBackendFusionDecider::UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map) const {
   if (node->GetType() == kFusedAscBackendType) {
     ComputeGraphPtr graph;
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node, graph));
@@ -749,7 +748,7 @@ Status AscBackendFusionDecider::UpdateFusedAscGraphAxisGroup(const NodePtr &node
 
 // 把融合后的axis group信息更新到融合节点属性上，融合节点再次融合的时候直接使用group
 Status AscBackendFusionDecider::UpdateAxisGroupInfo(const NodePtr &node1, const NodePtr &node2, const NodePtr &new_node,
-                                                    const AscGraphAxisMapping &graph_axis_map) {
+                                                    const AscGraphAxisMapping &graph_axis_map) const {
   optimize::autoschedule::AxisGroup axes_group1;
   GE_ASSERT_SUCCESS(BackendUtils::GetAscGraphAxisGroup(node1, axes_group1, graph_axis_map.GetNode1AxisMap()));
   auto attr1 = BackendUtils::GetNodeAutoFuseAttr(node1);

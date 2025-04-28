@@ -10,7 +10,6 @@
 #ifndef AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
 #define AUTOFUSE_CAN_FUSE_BACKEND_BACKEND_UTILS_H_
 #include "ge_common/ge_api_types.h"
-#include "graph/type_utils.h"
 #include "graph/debug/ge_util.h"
 #include "graph/utils/graph_utils.h"
 #include "utils/autofuse_attrs.h"

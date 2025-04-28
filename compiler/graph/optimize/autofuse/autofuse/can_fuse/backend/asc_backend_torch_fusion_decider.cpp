@@ -338,7 +338,8 @@ Status SplitSubGraphAxisInfo(const ComputeGraphPtr &graph,
   return SUCCESS;
 }
 
-Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node, InDataAnchorPtr &in_anchor) {
+Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
+                           InDataAnchorPtr &in_anchor) {
   GE_ASSERT_TRUE(node->GetAllInDataAnchors().size() > static_cast<size_t>(index));
   in_anchor = node->GetAllInDataAnchors().at(index);
   GE_ASSERT_NOTNULL(in_anchor);

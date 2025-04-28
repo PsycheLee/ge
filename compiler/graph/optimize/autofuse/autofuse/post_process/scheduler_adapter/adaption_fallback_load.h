@@ -326,7 +326,7 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &node,
 }
 
 inline Status InsertViewOpSlice(AscGraph &asc_graph, const NodePtr &load_node,
-                                ViewOpAttrInfo &attr_info) {
+                                const ViewOpAttrInfo &attr_info) {
   (void)asc_graph;
   (void)load_node;
   (void)attr_info;  // 预留：后端支持slice后适配

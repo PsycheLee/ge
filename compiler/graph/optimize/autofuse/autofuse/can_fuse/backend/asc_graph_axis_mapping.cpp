@@ -20,7 +20,7 @@
 
 namespace ge {
 Status NodeFuseInfo::GetSubgraphSameInputIndex(const NodePtr &node1, const NodePtr &node2,
-                                               std::vector<std::pair<int32_t, int32_t>> &same_input_map) {
+                                               std::vector<std::pair<int32_t, int32_t>> &same_input_map) const {
   const auto node1_in_data_size = node1->GetAllInDataAnchorsSize();
   const auto node2_in_data_size = node2->GetAllInDataAnchorsSize();
 
@@ -83,7 +83,7 @@ Status NodeFuseInfo::GetSubgraphLinkIndex(const NodePtr &node1, const NodePtr &n
 }
 
 Status NodeFuseInfo::GetFuseNodeInput(const NodePtr &node1, const NodePtr &node2, std::vector<int32_t> &node1_input_map,
-                                      std::vector<int32_t> &node2_input_map) {
+                                      std::vector<int32_t> &node2_input_map) const {
   std::vector<int32_t> node1_map(node1_in_data_size_, 0);
   std::vector<int32_t> node2_map(node2_in_data_size_, 0);
   for (auto node1_input = 0U; node1_input < node1_in_data_size_; node1_input++) {
@@ -167,7 +167,7 @@ Status NodeFuseInfo::GetFuseNodeOutput(const NodePtr &node1, const NodePtr &node
 }
 
 Status NodeFuseInfo::GetNodeOutputMap(const NodePtr &node1, const NodePtr &node2,
-                                      std::vector<int32_t> &node_output_map) {
+                                      std::vector<int32_t> &node_output_map) const {
   for (auto node1_output = 0U; node1_output < node_output_map.size(); node1_output++) {
     node_output_map[node1_output] = 0;
     const auto node1_out_anchor = node1->GetOutDataAnchor(node1_output);
@@ -186,7 +186,8 @@ Status NodeFuseInfo::GetNodeOutputMap(const NodePtr &node1, const NodePtr &node2
 }
 
 Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, const uint32_t node_out_node_size,
-                                        const uint32_t node_out_data_size, std::vector<uint32_t> &node_output_index) {
+                                        const uint32_t node_out_data_size,
+                                        std::vector<uint32_t> &node_output_index) const {
   node_output_index.resize(node_out_node_size);
   auto index = 0U;
   for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
@@ -261,7 +262,7 @@ Status NodeFuseInfo::GetNodePreInfo(const NodePtr &node, const uint32_t &in_nums
 }
 
 Status AscGraphAxisMapping::GetSubgraphOutputIndex(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                                                   uint32_t &anchor_index, uint32_t &node_index) {
+                                                   uint32_t &anchor_index, uint32_t &node_index) const {
   anchor_index = 0U;
   node_index = 0U;
   for (auto node_output = 0U; node_output < parent_node->GetAllOutDataAnchorsSize(); node_output++) {
@@ -321,7 +322,7 @@ Status AscGraphAxisMapping::GetPreAscNodeAttrs(const NodePtr &parent_node, const
 }
 
 Status AscGraphAxisMapping::GetCurAscNodeAttrs(const NodePtr &parent_node, const int32_t index,
-                                               std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) {
+                                               std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) const {
   ComputeGraphPtr graph;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(parent_node, graph));
   const auto subgraph_input_nodes = graph->GetInputNodes();
@@ -392,7 +393,7 @@ Status AscGraphAxisMapping::GetPreAscBackendNodeAndAnchor(const NodePtr &node, c
 }
 
 Status AscGraphAxisMapping::GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
-                                                InDataAnchorPtr &in_anchor) {
+                                                InDataAnchorPtr &in_anchor) const {
   GE_ASSERT_TRUE(node->GetAllInDataAnchors().size() > static_cast<size_t>(index));
   in_anchor = node->GetAllInDataAnchors().at(index);
   GE_ASSERT_NOTNULL(in_anchor);
@@ -558,7 +559,7 @@ Status AscGraphAxisMapping::GetCurNodeAscGraphAttrs(const NodePtr &node, const i
 
 Status AscGraphAxisMapping::FindAxisIndex(std::vector<ge::Expression> &node_repeats,
                                           std::vector<ge::Expression> &base_repeats,
-                                          std::vector<uint32_t> &axis_index) {
+                                          std::vector<uint32_t> &axis_index) const {
   std::unordered_set<size_t> used_indices;
   size_t start_index = 0;
 
@@ -663,7 +664,7 @@ bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vect
   return true;
 }
 
-bool AscGraphAxisMapping::IsSameMapAxis(AxisPairSet &map1, AxisPairSet &map2) {
+bool AscGraphAxisMapping::IsSameMapAxis(AxisPairSet &map1, AxisPairSet &map2) const {
   GELOGD("check axis map(%s) and axis map(%s).", AutofuseUtils::VectorPairToStr(map1).c_str(),
          AutofuseUtils::VectorPairToStr(map2).c_str());
   std::set<int64_t> second_values_map1;
@@ -821,7 +822,7 @@ Status AscGraphAxisMapping::GetVerticalAxisMapInfo(const NodePtr &node, const in
 }
 
 Status AscGraphAxisMapping::FlushAscSubGraphAxisInfo(const ComputeGraphPtr &graph, const AxisPairSet &node_map,
-                                                     bool need_flash) {
+                                                     bool need_flash) const {
   for (auto &asc_node : graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(asc_node);
     auto asc_node_op_desc = asc_node->GetOpDesc();

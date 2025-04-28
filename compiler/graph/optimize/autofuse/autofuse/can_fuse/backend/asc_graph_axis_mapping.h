@@ -125,7 +125,7 @@ struct NodeFuseInfo {
    * @return 如果成功获取相同输入索引对，返回SUCCESS；否则返回相应的错误码
    */
   Status GetSubgraphSameInputIndex(const NodePtr &node1, const NodePtr &node2,
-                                   std::vector<std::pair<int32_t, int32_t>> &same_input_map);
+                                   std::vector<std::pair<int32_t, int32_t>> &same_input_map) const;
 
   /**
    * 获取两个节点之间的连接索引对
@@ -149,7 +149,7 @@ struct NodeFuseInfo {
    * @return 如果成功生成输入映射关系，返回SUCCESS；否则返回相应的错误码
    */
   Status GetFuseNodeInput(const NodePtr &node1, const NodePtr &node2, std::vector<int32_t> &node1_input_map,
-                          std::vector<int32_t> &node2_input_map);
+                          std::vector<int32_t> &node2_input_map) const;
 
   /**
    * 获取两个节点的输出映射关系，并生成两个输出映射向量，具体map含义参考ReplaceNodeDataAnchors接口
@@ -177,7 +177,7 @@ struct NodeFuseInfo {
    * @param node_output_map 输出映射关系的向量，用于存储结果
    * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
    */
-  Status GetNodeOutputMap(const NodePtr &node1, const NodePtr &node2, std::vector<int32_t> &node_output_map);
+  Status GetNodeOutputMap(const NodePtr &node1, const NodePtr &node2, std::vector<int32_t> &node_output_map) const;
 
   /**
    * 该函数用于获取节点的输出索引信息。
@@ -193,7 +193,7 @@ struct NodeFuseInfo {
    * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
    */
   Status GetNodeOutputIndex(const NodePtr &node, const uint32_t node_out_node_size, const uint32_t node_out_data_size,
-                            std::vector<uint32_t> &node_output_index);
+                            std::vector<uint32_t> &node_output_index) const;
 
   /**
    * 该函数用于获取node的前序节点信息
@@ -293,7 +293,7 @@ class AscGraphAxisMapping {
    * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
    */
   Status GetSubgraphOutputIndex(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                                uint32_t &anchor_index, uint32_t &node_index);
+                                uint32_t &anchor_index, uint32_t &node_index) const;
 
   /**
    * 该函数用于获取指定节点的前置节点的属性信息，包括维度、轴和大小。。
@@ -306,7 +306,7 @@ class AscGraphAxisMapping {
    * @return 返回状态，成功时返回 SUCCESS，失败时返回相应的错误状态
    */
   Status GetPreNodeAttrs(const NodePtr &node, const int32_t index, std::vector<ge::Expression> &dims,
-                         std::vector<int64_t> &base_line_axis, std::vector<ge::Expression> &repeats);
+                         std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats);
 
   /**
    * 该函数用于获取当前节点的属性信息，包括当前节点的轴信息和大小。
@@ -330,8 +330,8 @@ class AscGraphAxisMapping {
    * @param axis_index 用于存储匹配索引的向量
    * @return 如果成功找到所有索引，则返回SUCCESS；否则返回FAILED
    */
-  Status FindAxisIndex(std::vector<ge::Expression> &node_repeats, std::vector<ge::Expression> &dims,
-                       std::vector<uint32_t> &axis_index);
+  Status FindAxisIndex(std::vector<ge::Expression> &node_repeats, std::vector<ge::Expression> &base_repeats,
+                       std::vector<uint32_t> &axis_index) const;
 
   /**
    * 该函数用于获取节点及其前驱节点的轴映射信息，并检查是否可以进行轴映射。
@@ -355,7 +355,7 @@ class AscGraphAxisMapping {
    * @param need_flash 是否需要刷新轴信息，如果为true，则更新轴信息；如果为false，则不更新
    * @return 返回SUCCESS表示刷新成功，返回FAILED表示刷新失败
    */
-  Status FlushAscSubGraphAxisInfo(const ComputeGraphPtr &graph, const AxisPairSet &node_map, bool need_flash);
+  Status FlushAscSubGraphAxisInfo(const ComputeGraphPtr &graph, const AxisPairSet &node_map, bool need_flash) const;
 
   /**
    * 该函数用于获取前一个 Asc 节点的属性信息。
@@ -390,7 +390,7 @@ class AscGraphAxisMapping {
    * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
    */
   Status GetCurAscNodeAttrs(const NodePtr &parent_node, const int32_t index, std::vector<int64_t> &axis,
-                            std::vector<ge::Expression> &repeats);
+                            std::vector<ge::Expression> &repeats) const;
 
   /**
    * 该函数用于获取当前节点的AscGraph属性，包括轴（axis）和大小（size）信息。
@@ -411,7 +411,7 @@ class AscGraphAxisMapping {
    * @param node2_map 第二个轴映射关系
    * @return 返回true表示两个映射关系相同，返回false表示不同
    */
-  bool IsSameMapAxis(AxisPairSet &map1, AxisPairSet &map2);
+  bool IsSameMapAxis(AxisPairSet &map1, AxisPairSet &map2) const;
 
   /**
    * 该函数用于判断两个节点的轴信息是否可以进行映射。
@@ -547,7 +547,8 @@ class AscGraphAxisMapping {
    * @param in_anchor 用于存储输入锚点的引用，函数执行成功后将更新此参数
    * @return 如果函数执行成功，返回 SUCCESS；否则返回相应的错误状态
    */
-  Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node, InDataAnchorPtr &in_anchor);
+  Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
+                             InDataAnchorPtr &in_anchor) const;
 
   /**
    * 该函数用于检查两个子图的水平轴映射关系，确保它们的节点轴和调度轴能够正确映射。

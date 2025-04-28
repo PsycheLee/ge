@@ -124,6 +124,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
   // 更新output tensor desc属性
   for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
     const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(output_tensor_desc);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
     // Scalar的tensor轴信息为空，只处理axis，因为codegen不需要repeats和strides
@@ -192,6 +193,7 @@ inline Status UpdateInvalidIndices(const NodePtr &node, std::vector<int64_t> &gr
       return SUCCESS;
     }
     const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(output_tensor_desc);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
     for (auto it = graph_invalid_axis_id.begin(); it != graph_invalid_axis_id.end();) {
@@ -330,6 +332,7 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
   }
   for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
     const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(output_tensor_desc);
     auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_attr);
     GE_ASSERT_SUCCESS(FlashContinueNodeAxis(tensor_attr->axis, graph_invalid_axis_id));

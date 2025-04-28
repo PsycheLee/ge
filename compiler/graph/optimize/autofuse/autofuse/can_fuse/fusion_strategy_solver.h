@@ -88,8 +88,8 @@ class FusingNode {
 
   Status Init();
   Status UpdateReadsAndWrites();
-  Status Fuse(const FusingNodePtr &node1, const FusingNodePtr &node2, const FusingNodes &fused_nodes);
-  bool IsAncestor(const FusingNodePtr &snode) const;
+  Status Fuse(const FusingNodePtr &node1, const FusingNodePtr &node2, const FusingNodes &fusing_nodes);
+  bool IsAncestor(const FusingNodePtr &node) const;
   void UpdateOrder();
 
   int64_t GetId() const {
@@ -197,7 +197,7 @@ class FusionStrategySolver {
   const std::unique_ptr<FusionDecider> &GetBackEnd(const ComputeGraphPtr &graph) const;
   Status GetNodes(const ComputeGraphPtr &graph, std::vector<FusingNodePtr> &nodes) const;
   FusingNodePtr CreateFusingNode(const NodePtr &node) const;
-  Status ComputeAncestors(std::vector<FusingNodePtr> &nodes) const;
+  Status ComputeAncestors(std::vector<FusingNodePtr> &snodes) const;
   Status UpdateNodesAndTopoId(const ComputeGraphPtr &graph, const FusingNodes &fusing_nodes,
                               std::vector<FusingNodePtr> &nodes) const;
   static inline Status SortAndLogPossibleFusions(NodePairList &possible_fusions) {

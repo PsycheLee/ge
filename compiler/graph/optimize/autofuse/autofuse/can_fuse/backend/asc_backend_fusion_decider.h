@@ -61,7 +61,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 如果可以合并，返回 SUCCESS；否则返回相应的错误码
    */
   Status CanMergeAscGraph(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2, const NodePtr &node1,
-                          const NodePtr &node2);
+                          const NodePtr &node2) const;
 
   /**
    * 该函数将两个节点（node1 和 node2）融合为一个新节点，并更新图中的数据和控制边
@@ -126,7 +126,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param node2 第二个原始子图节点指针
    * @return 返回 SUCCESS 表示轴属性更新成功，否则返回 FAILED
    */
-  Status UpdateSubgraphAxisAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2);
+  Status UpdateSubgraphAxisAttr(const NodePtr &new_node, const NodePtr &node1, const NodePtr &node2) const;
 
   /**
    * 该函数用于将融合后的轴组信息更新到融合节点属性中，以便在后续融合操作中直接使用该轴组信息。
@@ -141,7 +141,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 返回 SUCCESS 表示轴组信息更新成功，否则返回 FAILED
    */
   Status UpdateAxisGroupInfo(const NodePtr &node1, const NodePtr &node2, const NodePtr &new_node,
-                             const AscGraphAxisMapping &graph_axis_map);
+                             const AscGraphAxisMapping &graph_axis_map) const;
 
   /**
    * 该函数将两个AscBackendNode子图（subgraph1 和
@@ -157,7 +157,7 @@ class AscBackendFusionDecider : public FusionDecider {
                                                   const NodePtr &node1, const NodePtr &node2, const NodePtr &fused_node,
                                                   const NodeFuseInfo &node_fuse_info);
 
-  Status UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map);
+  Status UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map) const;
 
  private:
   /**
@@ -178,9 +178,9 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param out_nums 输出数据节点的数量
    * @return 返回创建的子图指针，如果创建失败则返回 nullptr
    */
-  ComputeGraphPtr CreateAscBackendNodeSubGraph(const NodePtr &node1, uint32_t in_nums, uint32_t out_nums,
+  ComputeGraphPtr CreateAscBackendNodeSubGraph(const NodePtr &node, uint32_t in_nums, uint32_t out_nums,
                                                const std::vector<uint32_t> &node_output_index,
-                                               const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes);
+                                               const std::vector<std::pair<ge::NodePtr, int32_t>> &pre_nodes) const;
 
   /**
    * 合并两个子图并生成一个新的合并后的子图, 把subgraph2 merge到subgraph1中
@@ -226,7 +226,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param data_node 要链接的数据节点
    * @return 如果链接成功，返回SUCCESS；否则返回相应的错误码
    */
-  Status LinkDataNode(InDataAnchorPtr &in_anchor, const NodePtr &data_node, bool need_del_edge = true);
+  Status LinkDataNode(InDataAnchorPtr &in_anchor, const NodePtr &data_node, bool need_del_edge = true) const;
 
   /**
    * 该函数用于检查子图输出节点与输入节点之间的链接可能性，并构建链接映射关系
@@ -239,7 +239,7 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   Status GetFusePossibilityLinkNodes(const NodePtr &subgraph_netoutput, const ComputeGraph::Vistor<NodePtr> &inputs,
                                      const std::pair<int32_t, int32_t> &link_map,
-                                     std::set<std::pair<NodePtr, NodePtr>> &link_ascnode_map);
+                                     std::set<std::pair<NodePtr, NodePtr>> &link_ascnode_map) const;
 
   /**
    * 该函数用于更新融合后的子图（subgraph）的执行顺序（exec_order）属性。
@@ -254,7 +254,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 返回 SUCCESS 表示执行顺序更新成功，否则返回 FAILED
    */
   Status UpdateAscGraph(const ComputeGraphPtr &subgraph, const ComputeGraph::Vistor<NodePtr> &subgraph1_nodes,
-                        const ComputeGraph::Vistor<NodePtr> &subgraph2_nodes, const NodeFuseInfo &node_fuse_info);
+                        const ComputeGraph::Vistor<NodePtr> &subgraph2_nodes, const NodeFuseInfo &node_fuse_info) const;
 
   /**
    * 该函数用于更新融合后的新节点的属性，将两个原始节点的属性信息合并到新节点的属性中。
@@ -265,14 +265,14 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 返回 SUCCESS 表示属性更新成功，否则返回 FAILED
    */
   Status UpdateNewNodeAttr(const OpDescPtr op, const NodePtr &node1, const NodePtr &node2,
-                           const NodeFuseInfo &node_fuse_info);
+                           const NodeFuseInfo &node_fuse_info) const;
   /**
    * 该函数用于更新FusedAscBackend点中输入节点的index值
    *
    * @param merged_subgraph 融合后的子图指针
    * @return 返回 SUCCESS 表示属性更新成功，否则返回 FAILED
    */
-  Status AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph);
+  Status AddIndexForFusedAscBackendNode(const ComputeGraphPtr &merged_subgraph) const;
 
   static Status GetPossibleFuseNodePairFromSubgraph(std::set<std::pair<NodePtr, NodePtr>> &fuse_possibility_map,
                                                     const ComputeGraphPtr &subgraph);
