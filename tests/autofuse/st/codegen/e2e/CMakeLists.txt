@@ -22,6 +22,7 @@ add_library(e2e_com SHARED
     ./e2e_broadcast_force_merge.cpp
     ./e2e_constant_load_le_store.cpp
     # ./e2e_load_zeros_like_store.cpp
+    ./e2e_load_compare_ub_scalar_eq_store.cpp
     ./e2e_load_compare_tensor_eq_store.cpp
     ./e2e_load_compare_tensor_ne_store.cpp
     ./e2e_load_compare_tensor_gt_store.cpp
@@ -58,6 +59,7 @@ add_subdirectory(clip_by_value_float)
 add_subdirectory(pow_int32)
 add_subdirectory(load_isfinite_store)
 add_subdirectory(load_compare_half_tensor_eq_store)
+add_subdirectory(load_compare_ub_scalar_tensor_eq_store)
 add_subdirectory(load_compare_int64_tensor_eq_store)
 add_subdirectory(load_compare_int64_tensor_ne_store)
 add_subdirectory(load_compare_int64_tensor_gt_store)

@@ -1971,7 +1971,18 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
     ApiLoopParams param;
     std::vector<Tensor> ub_inputs;
     std::vector<Tensor> ub_outputs;
-    if (x2.is_constant) {
+
+    // 如果第2个输入是ub_scalar场景, 初始化x2为ub_scalar对应的变量
+    std::string dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), 
+      "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
+    std::string x2_scalar = x2.Str();
+    if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
+      x2_scalar = "(" + dtype_name + ")" + x2.ub_scalar_name;
+    }
+
+    bool is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
+    if (is_scalar_scene) {
       ub_inputs.push_back(x1);
       ub_outputs.push_back(y);
       bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
@@ -1979,7 +1990,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
       if (param.outer_repeats.size() == 0) {
         ss << "CompareScalarExtend" << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-         << x2 << ", "
+         << x2_scalar << ", "
          << "CMPMODE::" << compare_mode << ", "
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
@@ -1989,7 +2000,7 @@ Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::v
         std::stringstream ss1;
         ss1 << "CompareScalarExtend" << "(" << y << "[" << output_inner_offset << "], "
           << x1 << "[" << input_inner_offset << "], "
-          << x2 << ", "
+          << x2_scalar << ", "
           << "CMPMODE::" << compare_mode << ", "
           << tpipe.tiler.ActualSize(param.cal_count) << ", "
           << tpipe.tmp_buf << ");" << std::endl;
