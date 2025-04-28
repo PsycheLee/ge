@@ -290,3 +290,35 @@ TEST_F(TestAutoFuse, casev2)
 
   ret = std::system("./tiling_func_main_autofuse");
 }
+
+TEST_F(TestAutoFuse, casev3)
+{
+  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
+  ascir::ScheduleGroup schedule_group;
+  ascir::ScheduleResult schedule_result;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  std::vector<att::ModelInfo> model_info_list;
+
+  ge::AscGraph graph("graph");
+  AutoFuseBeforeAutoFuse(graph);
+  AutoFuseAfterScheduler(graph);
+  AutoFuseAfterQueBufAlloc(graph);
+
+  schedule_group.impl_graphs.emplace_back(graph);
+  schedule_result.schedule_groups.emplace_back(schedule_group);
+  schedule_results.emplace_back(schedule_result);
+  std::map<std::string, std::string> options;
+  options.emplace(kTilingDataTypeName, "NpuKernel0TilingData");
+  options.emplace(kOutputFilePath, kDefaultFilePath);
+  options.emplace(kDurationLevelName, "1");
+  options.emplace(kGenConfigType, "HighPerf");
+  std::string tiling_func;
+  std::string op_name = "OpTest";
+  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  std::ofstream oss;
+  oss.open("autofuse_tiling_func.cpp", std::ios::out);
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+  unsetenv("experimental_autofusion_att_enable_score_func");
+}

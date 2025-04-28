@@ -320,7 +320,7 @@ ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_re
     auto &schedule_groups = all_model_infos[impl_graph_id];
     // 临时增加option判断，待后续验证充分后放开
     const auto iter = options.find("enable_score_func");
-    if ((iter != options.cend()) && (iter->second == "1")) {
+    if (((iter != options.cend()) && (iter->second == "1")) || (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L)) {
       schedule_groups.score_func = schedule_results[impl_graph_id].score_func.GetString();
     }
     schedule_groups.impl_graph_id = impl_graph_id;

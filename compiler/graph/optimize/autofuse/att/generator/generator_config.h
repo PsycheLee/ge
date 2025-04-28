@@ -43,6 +43,11 @@ struct TilingCodeGenConfig {
     bool high_precision{false};
     double ub_ratio{0.8};
     bool enable_small_shape_strategy{false};
+    bool enable_multicore_ub_tradeoff{false};
+    bool enable_score_func{false};
+    // ub多核权衡策略里ub和多核的阈值
+    double ub_threshold{0.2};
+    double corenum_threshold{0.8};
     TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};
     std::string Debug() const {
       std::stringstream ss;

@@ -237,6 +237,36 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFunc) {
   EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
 }
 
+TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFuncByEnv) {
+  setenv("experimental_autofusion_att_tiling_algorithm", "HighPerf", 1);
+  setenv("experimental_autofusion_att_max_iter_num", "100", 1);
+  setenv("experimental_autofusion_att_solution_accuracy_level", "0", 1);
+  setenv("experimental_autofusion_att_ub_ratio", "80", 1);
+  setenv("experimental_autofusion_att_ub_threshold", "20", 1);
+  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
+  ge::AscGraph graph("graph");
+  map<size_t, ParsedScheduleResult> all_model_infos;
+  std::map<std::string, std::string> options;
+  options[kTilingDataTypeName] = "graphTilingData";
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
+                                              all_model_infos, options), ge::SUCCESS);
+  EXPECT_EQ(all_model_infos.size(), 1);
+  EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
+  auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
+  EXPECT_EQ(schedule_results.size(), 2UL);
+  schedule_results[0].score_func = "int32_t CalcScore(graph_normalTilingData &tiling_data) { return 1;}";
+  std::string tiling_func;
+  options.emplace("enable_score_func", "1");
+  EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
+  EXPECT_NE(tiling_func.find(R"(graphTilingData)"), std::string::npos);
+  unsetenv("experimental_autofusion_att_tiling_algorithm");
+  unsetenv("experimental_autofusion_att_max_iter_num");
+  unsetenv("experimental_autofusion_att_solution_accuracy_level");
+  unsetenv("experimental_autofusion_att_ub_ratio");
+  unsetenv("experimental_autofusion_att_ub_threshold");
+  unsetenv("experimental_autofusion_att_enable_score_func");
+}
+
 TEST_F(TestGenModelInfo, ModelInfoParser) {
   std::string json_info;
   std::vector<ge::AscGraph> graphs;

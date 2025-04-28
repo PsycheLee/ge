@@ -256,6 +256,72 @@ std::string AxesReorderSolverGen::GenObjFunc() {
   return codes;
 }
 
+// 两种schedule不生效
+bool AxesReorderSolverGen::NeedUBMultiCoreBalance() {
+  // 1.如果先切多核，再去分ub的schedule不生效，z->zt zt->ztt
+  for (const auto &local_arg : local_buffer_tiling_vars_) {
+    const auto &from_axes = from_axes_map_[local_arg];
+    for (const auto &from_axis : from_axes) {
+      for (const auto &mc_arg : mc_args_) {
+        if (Str(mc_arg) == Str(from_axis)) {
+          return false;
+        }
+      }  
+    }
+  }
+  // 2.假设两根轴[z0,z1], z1.tilesplit->[z1T, z1t] z0.blocksplit->[z0B, z0b]，这种schedule多核和ub参数没有关系，
+  // ub的大小不会影响多核的切分，这种schedule无需做平衡策略
+  for (const auto &pair : hardware_use_map_) {
+    if (pair.first != HardwareDef::CORENUM) {
+      continue;
+    }
+    auto &mc_cons = pair.second;
+    for (const auto &mc_arg : mc_cons.FreeSymbols()) {
+      for (const auto &local_arg : local_buffer_tiling_vars_) {
+        if (Str(mc_arg) == Str(local_arg)) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+std::string AxesReorderSolverGen::GenUBThresholdFunc() {
+  std::string codes;
+  codes += "  bool AxesReorderSolver" + tiling_case_id_ + "::SatisfyThresholdUBSize() {\n";
+  if (!enable_multicore_ub_tradeoff_ || !NeedUBMultiCoreBalance()) {
+    codes += "    return false;\n";
+    codes += "  }\n";
+    return codes;
+  }
+  for (uint32_t i=0u; i < input_args_.size(); ++i) {
+    codes += "  double " + Str(input_args_[i]) + " = static_cast<double>(input_.input_vars["
+        + std::to_string(i) + "]->value);\n";
+  }
+  for (uint32_t i=0u; i < local_buffer_tiling_vars_.size(); ++i) {
+    codes += "  double " + Str(local_buffer_tiling_vars_[i]) + " = static_cast<double>(input_.local_buffer_vars["
+        + std::to_string(i) + "]->value);\n";
+  }
+  bool ub_exist = false;
+  for (const auto &pair : hardware_use_map_) {
+    if (pair.first != HardwareDef::UB) {
+      continue;
+    }
+    codes += "  int32_t ub_size = " + Str(pair.second) + ";\n";
+    ub_exist = true; 
+    break;
+  }
+  if (!ub_exist) {
+    codes += "    return false;\n";
+  } else {
+    codes += "    return ub_size > static_cast<int32_t>(input_.ub_threshold * input_.ub_size);\n";
+  }
+  codes += "  }\n";
+  codes += "\n";
+  return codes;
+}
+
 std::string AxesReorderSolverGen::GenSolverClassImpl() {
   std::string codes;
   codes += "class AxesReorderSolver" + tiling_case_id_ + " : public AxesReorderSolver {\n";
@@ -487,6 +553,14 @@ std::string AxesReorderSolverGen::GenInput(std::vector<Expr> &all_cons) {
   strs += SetTilingVars(VarsType::PUREMC);
   strs += SetTilingVars(VarsType::LOCALBUFFER);
   strs += "    input.core_num = corenum_;\n";
+  strs += "    input.ub_threshold = " + std::to_string(ub_threshold_) + ";\n";
+  strs += "    input.corenum_threshold = " + std::to_string(corenum_threshold_) + ";\n";
+  for (const auto &pair : hardware_use_map_) {
+    if (pair.first == HardwareDef::UB) {
+      std::string ub_name = BaseTypeUtils::DumpHardware(pair.first);
+      strs += "    input.ub_size = tiling_data.get_" + ub_name + "();\n";
+    }
+  }
   return strs;
 }
 

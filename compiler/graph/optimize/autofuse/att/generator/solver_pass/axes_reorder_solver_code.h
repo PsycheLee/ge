@@ -94,12 +94,14 @@ inline std::string GenAxesReorderSolverInput() {
   std::string codes = "";
   codes += "struct AxesReorderSolverInput {\n";
   codes += "  uint32_t core_num = 0u;\n";
+  codes += "  uint32_t ub_size = 0u;\n";
   codes += "  uint32_t input_vars_size = 0u;\n";
   codes += "  uint32_t tiling_vars_size = 0u;\n";
   codes += "  uint32_t pure_mc_vars_size = 0u;\n";
   codes += "  uint32_t local_buffer_vars_size = 0u;\n";
   codes += "  uint32_t all_cons_size = 0u;\n";
-  codes += "  double THRESHOLD = 0.4f;\n";
+  codes += "  double ub_threshold = 0.2f;\n";
+  codes += "  double corenum_threshold = 0.8f;\n";
   codes += "  Variable **input_vars = nullptr;\n";
   codes += "  TilingVariable **tiling_vars = nullptr;\n";
   codes += "  TilingVariable **pure_mc_vars = nullptr;\n";
@@ -276,6 +278,26 @@ inline std::string GenTuneNoTailVar() {
   codes += "  return var->value != 0;\n";
   codes += "}\n";
   codes += "\n";
+  return codes;
+}
+
+// 通过双阈值平衡多核占用和ub利用，双阈值分别是ub和多核的占比，默认ub为0.2，多核为0.8，满足如下两条规则，需要停止增大ub
+// 1.ub至少达到总UB*ub_threshold
+// 2.最大使用核数不大于总CORENUM*corenum_threshold
+inline std::string GenBalanceMultiCore() {
+  std::string codes = "";
+  codes += "      if (SatisfyThresholdUBSize()) {\n";
+  codes += "        if (!GetMinMulticoreVars()) {\n";
+  codes += "          OP_LOGW(OP_NAME, \"GetMinMulticoreVars failed\");\n";
+  codes += "          return false;\n";
+  codes += "        }\n";
+  codes += "        int32_t max_corenum = 0;\n";
+  codes += "        double threshold = input_.corenum_threshold;\n";
+  codes += "        CalRealUsedCoreNum(max_corenum);\n";
+  codes += "        if (max_corenum < static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {\n";
+  codes += "          break;\n";
+  codes += "        }\n";
+  codes += "      }\n";
   return codes;
 }
 

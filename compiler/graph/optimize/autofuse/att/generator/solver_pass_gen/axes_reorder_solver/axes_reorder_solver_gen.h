@@ -83,6 +83,15 @@ namespace att {
     }
     void SetIsConcatOuterMap(const ExprUintMap &is_concat_outer_map) { is_concat_outer_map_ = is_concat_outer_map; }
     void SetConcatInnerDims(const std::vector<Expr> &concat_inner_dims) { concat_inner_dims_ = concat_inner_dims; }
+    void SetUBThreshold(const double &ub_threshold) { 
+      ub_threshold_ = ub_threshold;
+    }
+    void SetCoreNumThreshold(const double &corenum_threshold) { 
+      corenum_threshold_ = corenum_threshold;
+    };  
+    void SetEnableMulticoreUBTradeoff(const bool enable_multicore_ub_tradeoff) {
+      enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -91,7 +100,9 @@ namespace att {
     void GetLargestAlign(const Expr &arg, uint32_t &max_align);
     bool IsBindMulticore(const Expr &arg);
     bool IsMulticoreArg(const Expr &arg);
+    bool NeedUBMultiCoreBalance();
     std::string GenObjFunc();
+    std::string GenUBThresholdFunc();
     std::pair<std::vector<Expr>, std::vector<Expr>> SortConsArgs(const Expr &expr, bool &is_mc_mixed);
     std::string ObtainRelatedVars(Expr &expr);
     std::string InitiateArgs();
@@ -124,6 +135,9 @@ namespace att {
     Expr head_cost_;
     ExprUintMap is_concat_outer_map_;
     std::vector<Expr> concat_inner_dims_;
+    double ub_threshold_{0.2};
+    double corenum_threshold_{0.8};
+    bool enable_multicore_ub_tradeoff_{false};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

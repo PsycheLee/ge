@@ -2819,6 +2819,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_by_env)
 
 TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
 {
+  setenv("experimental_autofusion_att_tiling_algorithm", "HighPerf", 1);
   std::ofstream config_file("att_config.ini");
   if (config_file.is_open()) {
     config_file << "experimental.autofusion.att.max_iter_num = 1234" << std::endl;
@@ -2873,12 +2874,15 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_max_iter_num_by_ini)
   oss << tiling_func;
   oss.close();
   EXPECT_EQ(res, true);
+  unsetenv("experimental_autofusion_att_tiling_algorithm");
 }
 
 TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
 {
+  setenv("experimental_autofusion_att_enable_multicore_ub_tradeoff", "1", 1);
   setenv("experimental_autofusion_att_tiling_algorithm", "AxesReorder", 1);
   setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -2930,6 +2934,8 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_add_layer_norm");
+  unsetenv("experimental_autofusion_att_enable_multicore_ub_tradeoff");
   unsetenv("experimental_autofusion_att_tiling_algorithm");
   unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+  unsetenv("experimental_autofusion_att_enable_score_func");
 }

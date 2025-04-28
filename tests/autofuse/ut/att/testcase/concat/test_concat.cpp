@@ -672,3 +672,40 @@ TEST_F(TestGenConcat, case_axes_reorder)
   options["solver_type"] = "AxesReorder";
   EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
 }
+
+TEST_F(TestGenConcat, case_axes_reorder_by_env)
+{
+  setenv("experimental_autofusion_att_enable_multicore_ub_tradeoff", "1", 1);
+  setenv("experimental_autofusion_att_corenum_threshold", "70", 1);
+  setenv("experimental_autofusion_att_ub_threshold", "30", 1);
+  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  Concat_Normal_BeforeAutofuse(graph_normal);
+  Concat_Normal_AfterScheduler(graph_normal);
+  Concat_Normal_AfterQueBufAlloc(graph_normal);
+  graphs.emplace_back(graph_normal);
+
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["dump_debug_info"] = "./";
+  options["gen_extra_info"] = "1";
+  options["duration_level"] = "1";
+  options["solver_type"] = "AxesReorder";
+  EXPECT_EQ(GenTilingImpl("Concat", graphs, options), true);
+  unsetenv("experimental_autofusion_att_enable_multicore_ub_tradeoff");
+  unsetenv("experimental_autofusion_att_corenum_threshold");
+  unsetenv("experimental_autofusion_att_ub_threshold");
+  unsetenv("experimental_autofusion_att_enable_score_func");
+}

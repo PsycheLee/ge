@@ -26,6 +26,7 @@
 #include "parser/tuning_space.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "schedule_result.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace att {
 ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
