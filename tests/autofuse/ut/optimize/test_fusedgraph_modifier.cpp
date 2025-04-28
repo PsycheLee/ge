@@ -29,7 +29,7 @@
 #include "ascgen_log.h"
 #include "schedule_utils.h"
 #include "autofuse/utils/autofuse_attrs.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/expression/const_values.h"
 
 namespace optimize {

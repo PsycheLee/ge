@@ -18,7 +18,7 @@
 #define __COMMON_UTILS_H__
 
 #include <string>
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "external/ge_common/ge_api_types.h"
 
 namespace ascgen_utils {
