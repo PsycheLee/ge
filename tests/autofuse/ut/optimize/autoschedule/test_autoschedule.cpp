@@ -1711,6 +1711,62 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 
+TEST(AutoSchedulerUT, align_vectorized_strides_store_same_with_input) {
+  ge::AscGraph graph("align_vectorize");
+  auto s0 = ge::Symbol(7);
+  auto s1 = ge::Symbol(9);
+  auto s2 = ge::Symbol(8);
+  auto s3 = ge::Symbol(1);
+
+  auto s10 = Symbol(10);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.y.dtype = ge::DT_FLOAT16;
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *load.y.repeats = {s0, s1, s2, s10};
+  *load.y.strides = {s1 * s2 * s10, s2 * s10, s10, One};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+  *load.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  ge::ascir_op::Store store("store");
+  store.y.dtype = ge::DT_FLOAT16;
+  store.x = load.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.axis = {z0.id, z1.id, z2.id, z3.id};
+  *store.y.repeats = {s0, s1, s2, s3};
+  *store.y.strides = {s2 * s3, s3, One, Zero};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  *store.y.vectorized_axis = {z1.id, z2.id, z3.id};
+
+  AxisGroup axis_group;
+  axis_group.y_group = {0};
+  TilingCase tiling_case;
+  Scheduler scheduler(graph, axis_group, tiling_case, 1);
+
+  auto s16 = Symbol(16);
+  std::vector<Expression> golden_stride = {s2 * s16, s16, One};
+
+  auto load_node = graph.FindNode("load");
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), 0);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
+
+  auto store_node = graph.FindNode("store");
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(store_node, false, false), 0);
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_strides, golden_stride);
+}
+
 TEST(AutoSchedulerUT, merge_axis_x_y) {
   ge::AscGraph graph("graph_merge_axis");
   auto s0 = graph.CreateSizeVar("s0");

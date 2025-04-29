@@ -378,6 +378,11 @@ Status Scheduler::DoScheduler() {
 }
 
 Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const {
+  // 由于codegen需要，将store的vetorized_stride刷成与输入保持一致, 表示输入在ub的stride
+  if (ScheduleUtils::IsStore(node)) {
+    node->outputs[0].attr.vectorized_strides = node->inputs[0].attr.vectorized_strides;
+    return ge::SUCCESS;
+  }
   for (auto &output : node->outputs()) {
     GE_ASSERT_NOTNULL(output);
     const auto &output_attr = output->attr;
