@@ -3,11 +3,16 @@
 #include "base/base_types.h"
 #include "base/model_info.h"
 #include "generator/preprocess/var_info.h"
+#include "common/util/mem_utils.h"
 #include <iostream>
 #include <fstream>
 #define private public
 #include "generator/preprocess/args_replace.h"
 #include "generator/preprocess/args_manager.h"
+#define private public
+#define protected public
+#include "generator/tiling_code_gen_impl.h"
+#include "generator/axes_reorder_tiling_code_gen_impl.h"
 using namespace att;
 using namespace testing;
 
@@ -740,4 +745,26 @@ TEST_F(ArgsManagerUtest, IsConcatInnerDim) {
   EXPECT_TRUE(manager.IsConcatInnerDim(var1));
   EXPECT_FALSE(manager.IsConcatInnerDim(var2));
   EXPECT_FALSE(manager.IsConcatInnerDim(undefined_var));
+}
+
+TEST_F(ArgsManagerUtest, test_small_shape_pattern) {
+  ModelInfo model_info;
+  Expr s0 = CreateExpr("s0");
+  Expr s1 = CreateExpr("s1");
+  SymVarInfoPtr sym_m = std::make_shared<SymVarInfo>(s0 * s1);
+  AttAxisPtr z0 = std::make_shared<AttAxis>();
+  z0->axis_pos = AxisPosition::ORIGIN;
+  z0->size = sym_m;
+  model_info.arg_list.emplace_back(z0);
+  ArgsManager args_manager(model_info);
+  EXPECT_TRUE(args_manager.Process(true));
+  std::map<HardwareDef, Expr> hardware_cons;
+  hardware_cons[HardwareDef::UB] = CreateExpr(1024) * s1;
+  hardware_cons[HardwareDef::CORENUM] = CreateExpr(1024) * s0;
+  TilingCodeGenConfig config;
+  TilingModelInfo model_infos;
+  ScoreFuncs score_funcs;
+  TilingCodeGenImplPtr impl = std::shared_ptr<AxesReorderTilingCodeGenImpl>(ge::MakeShared<AxesReorderTilingCodeGenImpl>(
+    "op", config, model_infos, score_funcs, false));
+  EXPECT_FALSE(impl->HitSmallShapePattern(args_manager));
 }

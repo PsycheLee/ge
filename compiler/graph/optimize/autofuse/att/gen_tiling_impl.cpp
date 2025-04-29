@@ -37,7 +37,7 @@ TilingImplType GetTilingAlgorithm(const std::string &algorithm_name) {
   if (iter != kAttTilingAlgorithmMap.cend()) {
     return iter->second;
   }
-  return TilingImplType::UNKNOWN;
+  return TilingImplType::AXES_REORDER;
 }
 
 SocVersion GetSocVersion(const std::string &sov_version) {

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "axes_reorder_solver_gen.h"
+#include "autofuse_config/auto_fuse_config.h"
 
 namespace att {
 ExprUintMap AxesReorderSolverGen::priority_map_;
@@ -330,10 +331,12 @@ std::string AxesReorderSolverGen::GenSolverClassImpl() {
   codes += "  ~AxesReorderSolver" + tiling_case_id_ + "() = default;\n";
   codes += "  bool CalUsedCoreNum(double &used_core_num) override;\n";
   codes += "  bool CalRealUsedCoreNum(int32_t &used_corenum) override;\n";
+  codes += "  bool SatisfyThresholdUBSize() override;\n";
   codes += "  double GetPerf() override;\n";
   codes += "};\n";
   codes += "\n";
   codes += GenObjFunc();
+  codes += GenUBThresholdFunc();
   codes += "bool AxesReorderSolver" + tiling_case_id_ + "::CalUsedCoreNum(double &used_core_num) {\n";
   if (hardware_use_map_.find(HardwareDef::CORENUM) != hardware_use_map_.end()) {
     Expr corenum_cons = hardware_use_map_[HardwareDef::CORENUM];

@@ -106,9 +106,11 @@ Status AttStrategyConfig::Init(const std::string &path) {
     merged_configs[env_config.first] = env_config.second;
   }
   GE_ASSERT_SUCCESS(SetEnvVal(merged_configs));
-  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
-         kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level, kExperimentalAutofusionAttMaxIterNum,
-         max_iter_num, kExperimentalAutofusionAttUbRatio, ub_ratio, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy);
+  GELOGI("Init config [%s=%s], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d], [%s=%d]", kExperimentalAutofusionAttTilingAlgorithm, tiling_algorithm.c_str(),
+  kExperimentalAutofusionAttSolutionAccuracyLevel, solution_accuracy_level, kExperimentalAutofusionAttMaxIterNum,
+  max_iter_num, kExperimentalAutofusionAttUbRatio, ub_ratio, kExperimentalAutofusionAttUbThreshold, ub_threshold, kExperimentalAutofusionAttCorenumThreshold, 
+  corenum_threshold, kExperimentalAutofusionAttEnableSmallShapeStrategy, enable_small_shape_strategy, kExperimentalAutofusionAttEnableMulticoreUBTradeoff, 
+   enable_multicore_ub_tradeoff, kExperimentalAutofusionAttEnableScoreFunc, enable_score_func);
   return SUCCESS;
 }
 }  // namespace ge

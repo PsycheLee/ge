@@ -486,6 +486,9 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetObjFunc(args_manager_.GetHeadCost(), args_manager_.GetObjectFunc());
   solver_gen.SetIsConcatOuterMap(is_concat_outer_map);
   solver_gen.SetConcatInnerDims(concat_inner_dims);
+  solver_gen.SetUBThreshold(ub_threshold_);
+  solver_gen.SetCoreNumThreshold(corenum_threshold_);
+  solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
   solver_gen.Arrange();
   return solver_gen;
 }

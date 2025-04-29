@@ -29,6 +29,9 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverBaseClass() {
 ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name);
+  solver_pass_manager.SetUBThreshold(config_.ub_threshold);
+  solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
+  solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff);
   tiling_func_.AddLine(solver_pass_manager.GenAxesReorderClass());
   return ge::SUCCESS;
 }
@@ -36,6 +39,9 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
 ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info) {
   ArgsManager args_manager(model_info);
   SolverPassManager solver_pass_manager(args_manager, args_manager.GetTilingCaseId(), config_.tiling_data_type_name, config_.open_dt, config_.training_phase);
+  solver_pass_manager.SetUBThreshold(config_.ub_threshold);
+  solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
+  solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff);
   GenGetSetTilingImpl(model_info);
   const auto codes = solver_pass_manager.GenAxesReorderFunc();
   tiling_func_.AddLine(codes.first);

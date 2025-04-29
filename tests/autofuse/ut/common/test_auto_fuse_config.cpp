@@ -105,4 +105,34 @@ TEST_F(AutoFuseConfigTest, SetIniValid) {
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.max_iter_num, kExpectMaxIterNum);
   EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.solution_accuracy_level, 1);
 }
+TEST_F(AutoFuseConfigTest, SetUbThresholdValid) {
+  setenv(kExperimentalAutofusionAttUbThreshold, "50", 1);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  constexpr double kExpectUbThreshold = 50;
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_threshold, kExpectUbThreshold);
+  unsetenv(kExperimentalAutofusionAttUbThreshold);
+}
+
+TEST_F(AutoFuseConfigTest, SetUbThresholdInvalidDefault) {
+  setenv(kExperimentalAutofusionAttUbThreshold, "150", 1);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  // default is 0.2
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_threshold, 20);
+  unsetenv(kExperimentalAutofusionAttUbThreshold);
+}
+TEST_F(AutoFuseConfigTest, SetCorenumThresholdValid) {
+  setenv(kExperimentalAutofusionAttCorenumThreshold, "50", 1);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  constexpr double kExpectCorenumThreshold = 50;
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.corenum_threshold, kExpectCorenumThreshold);
+  unsetenv(kExperimentalAutofusionAttCorenumThreshold);
+}
+TEST_F(AutoFuseConfigTest, SetCorenumThresholdInvalidDefault) {
+  setenv(kExperimentalAutofusionAttCorenumThreshold, "150", 1);
+  ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
+  // default is 0.8
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.corenum_threshold, 80);
+  unsetenv(kExperimentalAutofusionAttCorenumThreshold);
+}
+
 } //namespace

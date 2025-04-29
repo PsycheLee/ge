@@ -45,6 +45,15 @@ namespace att
     static std::string GenAxesReorderBaseClasses();
     std::string GenAxesReorderClass();
     std::pair<std::string, std::string> GenAxesReorderFunc();
+    void SetUBThreshold(double &ub_threshold) {
+      ub_threshold_ = ub_threshold;
+    }
+    void SetCoreNumThreshold(double &corenum_threshold) {
+      corenum_threshold_ = corenum_threshold;
+    }
+    void SetEnableMulticoreUBTradeoff(bool &enable_multicore_ub_tradeoff) {
+      enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
+    }
   private:
     // solver pass
     static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
@@ -84,6 +93,9 @@ namespace att
     std::string tiling_data_type_;
     bool open_dt_{false};
     bool training_{false};
+    bool enable_multicore_ub_tradeoff_{false};
+    double ub_threshold_;
+    double corenum_threshold_;
   };
 } // namespace att
 #endif

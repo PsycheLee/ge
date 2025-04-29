@@ -163,6 +163,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  virtual bool CalUsedCoreNum(double &used_core_num) = 0;\n";
   codes += "  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;\n";
   codes += "  virtual double GetPerf() = 0;\n";
+  codes += "  virtual bool SatisfyThresholdUBSize() = 0;\n";
   codes += "  AxesReorderSolverInput input_;\n";
   codes += "private:\n";
   codes += "  bool TuneNotailVar(TilingVariable *var);\n";
@@ -171,6 +172,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool SatisfyMCCons();\n";
   codes += "  bool InitLocalBufferVars();\n";
   codes += "  bool InitMulticoreVars();\n";
+  codes += "  bool GetMinMulticoreVars();\n";
   codes += "  bool MulticoreTiling();\n";
   codes += "  bool LocalBufTiling();\n";
   codes += "};\n";
@@ -205,6 +207,18 @@ inline std::string GenInitAllVars() {
   codes += "    }\n";
   codes += "    upper_bound_val = CeilDiv(upper_bound_val, var->align) * var->align;\n";
   codes += "    if (!var->SetValue(upper_bound_val)) {\n";
+  codes += "      OP_LOGW(OP_NAME, \"Failed to init multicore value.\");\n";
+  codes += "      return false;\n";
+  codes += "    }\n";
+  codes += "  }\n";
+  codes += "  return true;\n";
+  codes += "}\n";
+  codes += "bool AxesReorderSolver::GetMinMulticoreVars() {\n";
+  codes += "  uint32_t size = input_.pure_mc_vars_size;\n";
+  codes += "  auto *vars = input_.pure_mc_vars;\n";
+  codes += "  for (uint32_t i = 0u; i < size; i++) {\n";
+  codes += "    auto &var = vars[i];\n";
+  codes += "    if (!var->SetValue(var->align)) {\n";
   codes += "      OP_LOGW(OP_NAME, \"Failed to init multicore value.\");\n";
   codes += "      return false;\n";
   codes += "    }\n";
@@ -392,6 +406,7 @@ inline std::string GenLocalBufTiling() {
   codes += "          boundary = var->value;\n";
   codes += "          var->value = last_val; \n";
   codes += "        }\n";
+  codes += GenBalanceMultiCore();
   codes += "      }\n";
   codes += "    }\n";
   codes += "    if (!TuneNotailVar(var)) {\n";

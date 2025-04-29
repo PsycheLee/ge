@@ -70,6 +70,8 @@ class TilingCodeGenImpl {
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  // -----------------------小shape优化相关---------------------------
+  bool HitSmallShapePattern(ArgsManager &args_manager);
   // 生成TilingCaseNum获取接口函数
   ge::Status GenGetTilingOptionRange();
   // 生成GetTiling的PGO接口函数
