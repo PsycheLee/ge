@@ -154,17 +154,25 @@ graphStatus GetSplitVInput(gert::InferSymbolShapeContext *context, int64_t &num_
 graphStatus InferShape4SplitV(gert::InferSymbolShapeContext *context) {
   auto in_shape = context->GetInputSymbolShape(0);
   GE_ASSERT_NOTNULL(in_shape);
-  int64_t num_split = 0;
-  int64_t split_dim = 0;
+  int64_t num_split = 0L;
+  int64_t split_dim = 0L;
   std::vector<int64_t> size_splits;
   auto ret = GetSplitVInput(context, num_split, split_dim, in_shape->GetDimNum(), size_splits);
   if (ret != SUCCESS) {
     return ret;
   }
-  // todo 是否要加guard保证size_splits之和小于等于dim
+  // guard保证size_splits之和小于等于dim
+  int64_t sum_split = 0L;
+  for (auto val_split : size_splits) {
+    if (val_split != -1) {
+      GE_ASSERT_TRUE(!AddOverflow(sum_split, val_split, sum_split),
+                     "sum_split is overflow max value,sum_split[%lld], val_split[%lld]", sum_split, val_split);
+    }
+  }
+  ASSERT_SYMBOL_LE(Symbol(sum_split), in_shape->GetDim(split_dim));
   int64_t dynamic_value_idx = -1L;
-  int64_t split_size_value_sum = 0;
-  int64_t dynamic_value_num = 0;
+  int64_t split_size_value_sum = 0L;
+  int64_t dynamic_value_num = 0L;
   for (int32_t i = 0; i < num_split; i++) {
     if (size_splits[i] == -1) {
       dynamic_value_num++;

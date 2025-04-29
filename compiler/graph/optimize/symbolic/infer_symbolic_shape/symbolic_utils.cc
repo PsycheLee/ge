@@ -39,6 +39,9 @@ Status SymbolicInfoUtils::Broadcast(const std::vector<std::vector<Expression>> &
           continue;
         }
         if (EXPECT_SYMBOL_EQ(b_shape[dim], s)) {
+          if (s.IsConstExpr()) {
+            b_shape[dim] = s;
+          }
           GELOGI("Symbol input0[%zu]:%s is equal to input1[%zu]:%s, no need broadcast.",
               true_idx, b_shape[dim].Serialize().get(), true_idx, s.Serialize().get());
         }  else if (EXPECT_SYMBOL_EQ(s, Symbol(1))) {
