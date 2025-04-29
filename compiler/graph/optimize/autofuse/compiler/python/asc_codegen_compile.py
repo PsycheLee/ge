@@ -72,7 +72,7 @@ def ascbc_host_compile(graph_name, kernel_name, host_build_dir):
     # 切换到临时工作目录
     os.chdir(host_build_dir)
 
-    cmake_command = ["cmake", "-S", ".", "-B", "./"]
+    cmake_command = ["cmake", "-S", ".", "-B", "./", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"]
 
     # 运行CMake
     cmake_ret = subprocess.run(cmake_command, capture_output=True, text=True)
