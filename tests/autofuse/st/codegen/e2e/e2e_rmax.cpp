@@ -35,6 +35,7 @@ void LoadRmaxStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) {
   *rmax.y.axis = {z0.id, z1.id};
   *rmax.y.repeats = {s0, One};
   *rmax.y.strides = {One, Zero};
+  rmax.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

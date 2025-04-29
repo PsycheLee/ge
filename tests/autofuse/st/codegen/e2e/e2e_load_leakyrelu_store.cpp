@@ -42,6 +42,7 @@ void LoadLeakyreluStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType in_data
 
   *leakyrelu.y.repeats = {s0, s1, s2};
   *leakyrelu.y.strides = {s1*s2, s2, One};
+  leakyrelu.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

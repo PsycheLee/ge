@@ -34,6 +34,7 @@ void LoadRminStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) {
   *rmin.y.axis = {z0.id, z1.id};
   *rmin.y.repeats = {s0, One};
   *rmin.y.strides = {One, Zero};
+  rmin.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

@@ -65,6 +65,7 @@ void LoadCompareTensorGtStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType d
   gt.x1 = load1.y;
   gt.x2 = load2.y;
   gt.attr.sched.axis = {z0.id};
+  gt.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

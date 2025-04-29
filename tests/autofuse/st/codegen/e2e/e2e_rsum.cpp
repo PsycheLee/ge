@@ -35,6 +35,7 @@ void LoadRsumStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type) {
   *rsum.y.axis = {z0.id, z1.id};
   *rsum.y.repeats = {s0, One};
   *rsum.y.strides = {One, Zero};
+  rsum.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

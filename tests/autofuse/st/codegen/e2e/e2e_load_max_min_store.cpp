@@ -58,6 +58,7 @@ void LoadMaxMinStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type)
   *max.y.axis = {z0.id, z1.id};
   *max.y.repeats = {s0, s1};
   *max.y.strides = {s1, One};
+  max.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   ge::ascir_op::Minimum min("min");
   graph.AddNode(min);
@@ -67,6 +68,7 @@ void LoadMaxMinStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType data_type)
   *min.y.axis = {z0.id, z1.id};
   *min.y.repeats = {s0, s1};
   *min.y.strides = {s1, One};
+  min.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

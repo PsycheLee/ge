@@ -86,7 +86,7 @@ REG_ASC_IR(Erf).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Sign).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcSignTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Tanh).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcTanhTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Isnan).Input("x", "T1").Output("y", "T2").CalcTmpBufSize("CalcIsnanTmpSize")
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})

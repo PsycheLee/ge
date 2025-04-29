@@ -65,6 +65,7 @@ void LoadCompareUbScalarEqStore_BeforeAutofuse(ge::AscGraph &graph, ge::DataType
   eq.x1 = load1.y;
   eq.x2 = load2.y;
   eq.attr.sched.axis = {z0.id};
+  eq.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

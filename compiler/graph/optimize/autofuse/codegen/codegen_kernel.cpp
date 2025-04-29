@@ -1257,28 +1257,22 @@ std::string TPipe::TmpBufAlloc(const ascir::ImplGraph &graph) const {
       max_size[size.first] = ge::sym::Max(max_size[size.first], size.second);
     }
   }
-  if (max_size.size() == 0) {
-    ss << "TBuf<TPosition::VECCALC> tmp_tbuf;" << std::endl;
-    ss << "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);" <<std::endl;
-    ss << this->tmp_buf.AsArg() << " = tmp_tbuf.Get<uint8_t>();" << std::endl;
-  } else{
-    for (const auto& size : max_size) {
-      ge::Expression final_size = ge::sym::Max(ge::Symbol(8192), size.second);
-      std::string tmp_tbuf_name;
-      std::string tmp_buf_name;
-      if (size.first == -1) {
-        tmp_tbuf_name = "tmp_tbuf";
-        tmp_buf_name = this->tmp_buf.AsArg();
-      } else {
-        tmp_tbuf_name = "tmp_tbuf_" + std::to_string(size.first);
-        tmp_buf_name = this->tmp_buf.AsArg() + "_" + std::to_string(size.first);
-      }
-      ss << "TBuf<TPosition::VECCALC> " << tmp_tbuf_name << ";" << std::endl;
-      ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
-      ss << tiler.Size(final_size);
-      ss << ");" <<std::endl;
-      ss << tmp_buf_name << " = " << tmp_tbuf_name << ".Get<uint8_t>();" << std::endl;
+  for (const auto& size : max_size) {
+    ge::Expression final_size = ge::sym::Max(ge::Symbol(8192), size.second);
+    std::string tmp_tbuf_name;
+    std::string tmp_buf_name;
+    if (size.first == -1) {
+      tmp_tbuf_name = "tmp_tbuf";
+      tmp_buf_name = this->tmp_buf.AsArg();
+    } else {
+      tmp_tbuf_name = "tmp_tbuf_" + std::to_string(size.first);
+      tmp_buf_name = this->tmp_buf.AsArg() + "_" + std::to_string(size.first);
     }
+    ss << "TBuf<TPosition::VECCALC> " << tmp_tbuf_name << ";" << std::endl;
+    ss << "tpipe.InitBuffer(" << tmp_tbuf_name << ", ";
+    ss << tiler.Size(final_size);
+    ss << ");" <<std::endl;
+    ss << tmp_buf_name << " = " << tmp_tbuf_name << ".Get<uint8_t>();" << std::endl;
   }
   return ss.str();
 }

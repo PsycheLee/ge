@@ -56,6 +56,7 @@ void ConstantLoadLeStore_BeforeAutofuse(ge::AscGraph &graph) {
   le.x1 = load.y;
   le.x2 = constant.y;
   le.attr.sched.axis = {z0.id};
+  le.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   Store store("store");
   graph.AddNode(store);

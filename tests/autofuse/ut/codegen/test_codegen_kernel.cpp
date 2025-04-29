@@ -3561,6 +3561,7 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   load_op.y.dtype = ge::DT_FLOAT16;
   store_op.x = load_op.y;
   y_op.x = store_op.y;
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -3596,7 +3597,7 @@ TEST(CodegenKernel, Kernel_LocalTensorQueBufAlloc) {
   EXPECT_EQ(result, std::string{
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
     "const uint32_t local_1_que_buf_num = 2;\n\n\n"
@@ -3642,6 +3643,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
   add_op.y.dtype = ge::DT_FLOAT16;
   store_op.x = add_op.y;
   y_op.x = store_op.y;
+  add_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x1 = graph.FindNode("x1");
   auto x2 = graph.FindNode("x2");
@@ -3716,7 +3718,7 @@ TEST(CodegenKernel, Kernel_LocalTensorShareReuseQueAlloc) {
   EXPECT_EQ(result, std::string{
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_3_size = KernelUtils::BlkAlign<uint8_t>((t.s0 - 1) + 1);\n"
     "const uint32_t local_3_que_buf_num = 2;\n"
@@ -3749,6 +3751,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
   store_op.x = load_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
   y_op.x = store_op.y;
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -3813,7 +3816,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3831,7 +3834,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3849,7 +3852,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3867,7 +3870,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3885,7 +3888,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3903,7 +3906,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3921,7 +3924,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -3975,6 +3978,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
   store_op.x = load_op.y;
   store_op.y.dtype = ge::DT_FLOAT16;
   y_op.x = store_op.y;
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4028,7 +4032,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -4046,7 +4050,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -4064,7 +4068,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "global_2.SetGlobalBuffer((__gm__ half*)y);\n\n"
     "TPipe tpipe;\n\n"
     "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-    "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+    "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
     "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
     "const uint32_t local_1_size = 1;\n\n"
     "const uint32_t m0_size = KernelUtils::Sum(local_1_size * sizeof(half));\n"
@@ -4106,6 +4110,7 @@ TEST(CodegenKernel, DynamicInputsAndOutputs) {
   load_op.y.dtype = ge::DT_FLOAT16;
   store_op.x = load_op.y;
   y_op.x = store_op.y;
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4920,6 +4925,7 @@ TEST(CodegenKernel, GenerateTQueBind) {
   store_op.x = load_op.y;
   y_op.x = store_op.y;
   y_op_1.x = store_op.y;
+  store_op.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
 
   auto x = graph.FindNode("x");
   auto load = graph.FindNode("load");
@@ -4957,7 +4963,7 @@ TEST(CodegenKernel, GenerateTQueBind) {
   EXPECT_EQ(result, std::string{
       "TPipe tpipe;\n\n"
       "TBuf<TPosition::VECCALC> tmp_tbuf;\n"
-      "tpipe.InitBuffer(tmp_tbuf, 8 * 1024);\n"
+      "tpipe.InitBuffer(tmp_tbuf, 8192);\n"
       "LocalTensor<uint8_t> tmp_buf = tmp_tbuf.Get<uint8_t>();\n\n\n"
       "const uint32_t local_1_size = KernelUtils::BlkAlign<half>((t.s0 - 1) + 1);\n"
       "const uint32_t local_1_que_buf_num = 2;\n\n\n"
