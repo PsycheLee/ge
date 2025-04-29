@@ -407,12 +407,14 @@ TEST_F(MemoryKernelUT, AllocFixedFeatureMemory_Success_CheckAddress) {
   uint32_t mem_size = 4U * 1024U * 1024U;
   rtGetDevice(&device_id);
   auto allocator = ge::SessionMemAllocator<ge::FixedBaseExpandableAllocator>::Instance().GetMemAllocator(session_id, device_id);
-
+  memory::CachingMemAllocator caching_mem_allocator(0, RT_MEMORY_HBM);
+  memory::SingleStreamL2Allocator single_stream_l2_allocator(&caching_mem_allocator);
   ge::Allocator *interface_allocator = allocator.get();
   auto hbm_context_holder =
       KernelRunContextFaker()
-          .KernelIONum(2, 1)
-          .Inputs({reinterpret_cast<void *>(interface_allocator), reinterpret_cast<void *>(mem_size)})
+          .KernelIONum(3, 1)
+          .Inputs({reinterpret_cast<void *>(interface_allocator), reinterpret_cast<void *>(mem_size),
+                   reinterpret_cast<void *>(&single_stream_l2_allocator)})
           .Build();
   auto context = hbm_context_holder.GetContext<KernelContext>();
   ASSERT_EQ(registry.FindKernelFuncs("AllocFixedFeatureMemory")->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
@@ -425,8 +427,19 @@ TEST_F(MemoryKernelUT, AllocFixedFeatureMemory_Success_CheckAddress) {
   ASSERT_EQ(tensor_data->GetAddr(), mem_block->GetAddr());
   ASSERT_EQ(tensor_data->GetSize(), mem_size);
 
+  auto msb = reinterpret_cast<memory::MultiStreamMemBlock *>(tensor_data->GetGertMemBlock());
+  ASSERT_NE(msb, nullptr);
+  auto ti_block = reinterpret_cast<memory::TiBlock *>(msb->GetMemBlock());
+  ASSERT_NE(ti_block, nullptr);
+  TensorAddrManager manager;
+  void *block = ti_block->GetTd().Release(manager);
+  ASSERT_NE(block, nullptr);
+  auto mb = reinterpret_cast<ge::MemBlock *>(block);
+  ASSERT_EQ(mb->GetCount(), 1);
+
   mem_block->Free();
-  tensor_data->MutableTensorData().Free();
+  tensor_data->Free();
+  mb->Free();
   ge::SessionMemAllocator<ge::FixedBaseExpandableAllocator>::Instance().RemoveAllocator(session_id, device_id);
 }
 
@@ -445,10 +458,13 @@ TEST_F(MemoryKernelUT, FreeFixedFeatureMemory_Success) {
   rtGetDevice(&device_id);
   auto allocator = ge::SessionMemAllocator<ge::FixedBaseExpandableAllocator>::Instance().GetMemAllocator(session_id, device_id);
   ge::Allocator *interface_allocator = allocator.get();
+  memory::CachingMemAllocator caching_mem_allocator(0, RT_MEMORY_HBM);
+  memory::SingleStreamL2Allocator single_stream_l2_allocator(&caching_mem_allocator);
   auto hbm_context_holder =
       KernelRunContextFaker()
-          .KernelIONum(2, 1)
-          .Inputs({reinterpret_cast<void *>(interface_allocator), reinterpret_cast<void *>(mem_size)})
+          .KernelIONum(3, 1)
+          .Inputs({reinterpret_cast<void *>(interface_allocator), reinterpret_cast<void *>(mem_size),
+                   reinterpret_cast<void *>(&single_stream_l2_allocator)})
           .Build();
   auto context = hbm_context_holder.GetContext<KernelContext>();
   ASSERT_EQ(registry.FindKernelFuncs("AllocFixedFeatureMemory")->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);

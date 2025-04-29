@@ -90,7 +90,8 @@ enum class GerUserAllocatorOrFixedBaseAllocatorInputs {
 
 enum class AllocFixedFeatureMemoryInputs {
   kAllocator,
-  kSize
+  kSize,
+  kL2Allocator
 };
 
 enum class FreeFixedFeatureMemoryInputs {
