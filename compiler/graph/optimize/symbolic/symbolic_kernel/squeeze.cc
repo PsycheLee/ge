@@ -75,7 +75,7 @@ static graphStatus SqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext 
   }
   auto input_shape = context->GetInputSymbolTensor(kXInputIndex)->GetOriginSymbolShape();
   auto output_desc = context->GetOutputSymbolTensor(kOutputIndex);
-
+  GE_ASSERT_NOTNULL(output_desc);
   std::vector<Expression> output_shape;
   auto ret = CalSqueezeOutShape(input_shape, axis, output_shape);
   if (ret != SUCCESS) {

@@ -12,7 +12,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_register_v2_impl.h"
 
 namespace ge {

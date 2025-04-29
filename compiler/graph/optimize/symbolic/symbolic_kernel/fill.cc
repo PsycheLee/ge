@@ -28,13 +28,16 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
 
   // 获取dim的值
   const auto dim_input_shape = context->GetInputSymbolShape(kDimsInputIndex);
+  GE_ASSERT_NOTNULL(dim_input_shape);
   if (dim_input_shape->GetDimNum() != 1) {
     GELOGW("SymbolicKernel compute unsupported, reason: dim num %zu not equal to 1, node %s[%s].",
            dim_input_shape->GetDimNum(), context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 
-  auto dims_symbols = context->GetInputSymbolTensor(kDimsInputIndex)->GetSymbolicValue();
+  auto dims_input_tensor = context->GetInputSymbolTensor(kDimsInputIndex);
+  GE_ASSERT_NOTNULL(dims_input_tensor);
+  auto dims_symbols = dims_input_tensor->GetSymbolicValue();
   if (dims_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
            context->GetNodeType());
@@ -47,6 +50,7 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   }
 
   auto symbolic_tensor = context->GetOutputSymbolTensor(kOutputIndex);
+  GE_ASSERT_NOTNULL(symbolic_tensor);
   symbolic_tensor->MutableOriginSymbolShape().MutableDims() = *dims_symbols;
   // 获取value个数
   int64_t element_num = 1L;
@@ -62,7 +66,9 @@ static graphStatus FillSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   GELOGD("Node: %s value element: %lld", context->GetNodeName(), element_num);
 
   // 获取value的值
-  auto value_symbols = context->GetInputSymbolTensor(kValueInputIndex)->GetSymbolicValue();
+  auto value_input_tensor = context->GetInputSymbolTensor(kValueInputIndex);
+  GE_ASSERT_NOTNULL(value_input_tensor);
+  auto value_symbols = value_input_tensor->GetSymbolicValue();
   if (value_symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu symbolic value failed, node %s[%s].", kValueInputIndex,
            context->GetNodeName(), context->GetNodeType());

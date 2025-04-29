@@ -10,7 +10,7 @@
 #ifndef AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESB_TENSOR_H_
 #define AIR_CXX_COMPILER_GRAPH_EAGER_STYLE_GRAPH_BUILDER_ESB_TENSOR_H_
 #include "graph/node.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 class EsbGraph;
 class EsbTensor {

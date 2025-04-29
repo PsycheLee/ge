@@ -13,7 +13,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 
@@ -40,7 +39,7 @@ graphStatus InferShape4Pad(gert::InferSymbolShapeContext *context) {
   const auto paddings_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(paddings_tensor);
   if (paddings_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get padding tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 

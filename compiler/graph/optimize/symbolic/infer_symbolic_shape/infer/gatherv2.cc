@@ -12,7 +12,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
@@ -48,14 +47,15 @@ graphStatus InferShape4GatherV2(gert::InferSymbolShapeContext *context) {
   auto axes_tensor = context->GetInputSymbolTensor(axes_idx);
   GE_ASSERT_NOTNULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get axes tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
   auto axes_size = static_cast<int32_t>(axes_tensor->GetSymbolicValue()->size());
   GE_ASSERT_EQ(axes_size, 1);
   int64_t axis = 0;
-  GE_ASSERT_GRAPH_SUCCESS(
-      SymbolicInferUtil::GetConstInt(axes_tensor, context->GetInputDesc(axes_idx)->GetDataType(), axis));
+  auto axes_desc = context->GetInputDesc(axes_idx);
+  GE_ASSERT_NOTNULL(axes_desc);
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicInferUtil::GetConstInt(axes_tensor, axes_desc->GetDataType(), axis));
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto batchdims = attrs->GetAttrPointer<int64_t>(0);

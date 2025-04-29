@@ -13,7 +13,7 @@
 #include "common/checker.h"
 #include "ge_common/ge_api_error_codes.h"
 #include "graph/debug/ge_attr_define.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/ge_context.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/op_type_utils.h"

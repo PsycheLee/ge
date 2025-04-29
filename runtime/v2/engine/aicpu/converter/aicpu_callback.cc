@@ -61,7 +61,13 @@ std::vector<bg::DevMemValueHolderPtr> AllocMemcpyInput(const size_t output_num, 
     // copy task need copy output_data and output_shape, max len is 2 * output_num
     const size_t copy_buf_len = output_num * 2U * sizeof(void *);
     auto copy_buf_len_holder = bg::ValueHolder::CreateConst(&copy_buf_len, sizeof(copy_buf_len));
-    // Init graph must be in main stream
+    /**
+     * Init graph must be in main stream
+     * The four inputs represent the input parameters of the MemCopy operator,
+     * which are release_flag, data_size, src_ptr, dst_ptr.
+     * For details, see the enum class CopyInputs in memcpy_task.cc on the host
+     * and file mem_copy_ops.cc on the device.
+     */
     res.emplace_back(bg::AllocMem(kOnDeviceHbm, copy_buf_len_holder, global_data, bg::kMainStream));
     res.emplace_back(bg::AllocMem(kOnDeviceHbm, copy_buf_len_holder, global_data, bg::kMainStream));
     res.emplace_back(bg::AllocMem(kOnDeviceHbm, copy_buf_len_holder, global_data, bg::kMainStream));

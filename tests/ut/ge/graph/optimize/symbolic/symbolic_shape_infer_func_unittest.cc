@@ -25,6 +25,7 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "register/op_impl_register_v2_impl.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include <common_error_codes.h>
 
 namespace ge {
@@ -321,11 +322,12 @@ class SymbolicShapeInferFuncUT : public testing::Test {
 static void TestForSoftmax(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
-  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 4));
+
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 4));
   auto input_shape0 = gert::SymbolShape({s0, s1, s2, s3});
   auto input_shape1 = gert::SymbolShape({s1, s2, s3, s4});
   InferSymbolShapeContextTestBuilder builder(op_type, op_name);
@@ -353,11 +355,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 static void TestForSoftmaxbig(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
-  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 4));
   auto input_shape0 = gert::SymbolShape({s1, s2, s3, s4});
   auto input_shape1 = gert::SymbolShape({s0, s1, s2, s3});
   InferSymbolShapeContextTestBuilder builder(op_type, op_name);
@@ -385,9 +387,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 static void TestForSoftmax2(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
   auto input_shape0 = gert::SymbolShape({s0, s1});
   auto input_shape1 = gert::SymbolShape({s1, s2});
   auto input_shape2 = gert::SymbolShape({s1});
@@ -403,8 +405,8 @@ static void TestForSoftmax2(const std::string &op_name, const std::string &op_ty
 
   const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 2);
-  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(s1 < s2)");
-  EXPECT_EQ(std::string(guard_infos[1].expr.Serialize().get()), "(s0 < s1)");
+  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(s0 < s1)");
+  EXPECT_EQ(std::string(guard_infos[1].expr.Serialize().get()), "(s1 < s2)");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLogits2) {
@@ -414,9 +416,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 static void TestForSoftmax2big(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
   auto input_shape0 = gert::SymbolShape({s1, s2});
   auto input_shape1 = gert::SymbolShape({s0, s1});
   auto input_shape2 = gert::SymbolShape({s1});
@@ -432,8 +434,8 @@ static void TestForSoftmax2big(const std::string &op_name, const std::string &op
 
   const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 2);
-  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(s1 <= s2)");
-  EXPECT_EQ(std::string(guard_infos[1].expr.Serialize().get()), "(s0 <= s1)");
+  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "(s0 <= s1)");
+  EXPECT_EQ(std::string(guard_infos[1].expr.Serialize().get()), "(s1 <= s2)");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLogits2big) {
@@ -443,8 +445,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxCrossEntropyWithLog
 static void TestForElementWise(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
   auto input_shape0 = gert::SymbolShape({s0, s1});
   InferSymbolShapeContextTestBuilder builder(op_type, op_name);
   auto infer_context = builder.AppendInputSymbolTensor(input_shape0).OutputNum(1).Build();
@@ -532,10 +534,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGradExt) {
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
-  auto s3 = shape_env.CreateSymbol(7, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
   auto kOne = ge::Symbol(1);
   auto kTwo = ge::Symbol(2);
 
@@ -653,10 +655,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
 static void TestForReduce(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
-  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   auto kZero = ge::Symbol(0);
   auto kOne = ge::Symbol(1);
@@ -769,17 +771,17 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   auto func = GetInferFunc("Split");
   ASSERT_TRUE(func.first != nullptr);
 
-  // 1. input_shape是null
+  // input_shape是null
   InferSymbolShapeContextTestBuilder builder("Split", "split");
   auto infer_context = builder.Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 2. 不存在attr
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // 不存在attr
   builder.Destroy();
 
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
 
   std::vector<ge::Expression> symbol_value = {Symbol(1)};
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
@@ -787,7 +789,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 3. num_split不是正数
+  // num_split不是正数
   builder.Destroy();
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -797,7 +799,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 4. split_num不合法
+  // split_num不合法
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -808,7 +810,39 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
                          .OutputNum(2)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 5. 正常split_dim = 1
+  // split_dim nullptr
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), false, &symbol_value)
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                         .OutputNum(2)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // split_dim value为空
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  symbol_value = {};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                         .OutputNum(2)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // split_dim value为空
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 2);
+  symbol_value = {s0};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
+                         .AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                         .OutputNum(2)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // 正常split_dim = 1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -833,7 +867,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   ASSERT_EQ(dim2_expect, output_shape0->GetDim(1));
   ASSERT_EQ(dim2_expect, output_shape1->GetDim(1));
 
-  // 6. 正常split_dim = -1
+  // 正常split_dim = -1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("num_split");
@@ -873,8 +907,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   AttrUtils::SetInt(op_desc, "num_split", -1);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
 
   std::vector<ge::Expression> size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
   std::vector<ge::Expression> split_dim_symbol_value = {Symbol(0)};
@@ -905,6 +939,20 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   AttrUtils::SetInt(op_desc, "num_split", 2);
   infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
       .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+      .OutputNum(3)
+      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+
+  // test no symbol value case 3
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AppendIrAttrName("num_split");
+  AttrUtils::SetInt(op_desc, "num_split", 3);
+  size_splits_symbol_value = {s0, Symbol(-1), Symbol(2)};
+  split_dim_symbol_value = {Symbol(1)};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+      .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
       .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
       .OutputNum(3)
       .Build();
@@ -994,8 +1042,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFill) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSlice) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  Symbol s0 = shape_env.CreateSymbol(8, InputSource(0, 0));
-  Symbol s1 = shape_env.CreateSymbol(6, InputSource(0, 1));
+  Symbol s0 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 1));
   auto unkown = Symbol(-1);
   auto unkown2 = Symbol(-2);
   auto k0 = Symbol(0);
@@ -1165,8 +1213,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
     // 场景15：都非空，范围符号，步长整数，start < end -> 正常
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
     data_depends = {SymbolTensor({k1}, {s0}), // start
                     SymbolTensor({k1}, {s1}), // end
                     SymbolTensor({k1}, {Symbol(1)})};   // 步长
@@ -1199,7 +1247,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
     // 场景18：有且仅有第一个输入 -> 正常
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(3, InputSource(0, 1));
+    auto s0 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
     data_depends = {SymbolTensor({}, {s0}), SymbolTensor(), SymbolTensor()};
     output_shapes = {SymbolShape({sym::Ceiling(s0)})};
     EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
@@ -1216,9 +1264,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRange) {
     // 场景19：start>end, delta为负数  -> 异常
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(10, InputSource(0, 0));
-    auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-    auto s2 = shape_env.CreateSymbol(-1, InputSource(0, 2));
+    auto s0 = shape_env.CreateSymbol(10, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(-1, MakeShared<InputShapeSource>(0, 2));
     data_depends = {SymbolTensor({}, {s0}), SymbolTensor({}, {s1}), SymbolTensor({}, {s2})};
     output_shapes = {SymbolShape({sym::Ceiling((s1 - s0) / s2)})};
     EXPECT_EXPECT_RUN_COMMON_TEST(input_shapes, output_shapes, data_depends, GRAPH_SUCCESS);
@@ -1241,11 +1289,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
   using namespace gert;
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
-  auto s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 4));
 
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
@@ -1334,10 +1382,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2D) {
 static void TestForReduceD(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
-  auto s3 = shape_env.CreateSymbol(6, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  auto s3 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 3));
 
   auto kOne = ge::Symbol(1);
 
@@ -1407,8 +1455,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
 
   auto condition = gert::SymbolShape({s0, s1});
   auto input_shape0 = gert::SymbolShape({s0, s1});
@@ -1418,12 +1466,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
     // 全相等
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
-    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
-    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
     auto condition = gert::SymbolShape({s0, s1});
     auto input_shape0 = gert::SymbolShape({s2, s3});
     auto input_shape1 = gert::SymbolShape({s4, s5});
@@ -1447,12 +1495,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
     builder.Destroy();
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
-    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
-    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
     auto condition = gert::SymbolShape({s0});
     auto input_shape0 = gert::SymbolShape({s2, s3});
     auto input_shape1 = gert::SymbolShape({s4, s5});
@@ -1475,12 +1523,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
     builder.Destroy();
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
-    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 4));
-    auto s5 = shape_env.CreateSymbol(4, InputSource(0, 5));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
     auto condition = gert::SymbolShape({});
     auto input_shape0 = gert::SymbolShape({s2, s3});
     auto input_shape1 = gert::SymbolShape({s4, s5});
@@ -1503,14 +1551,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelect) {
     builder.Destroy();
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-    auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s3 = shape_env.CreateSymbol(4, InputSource(0, 3));
-    auto s4 = shape_env.CreateSymbol(4, InputSource(0, 4));
-    auto s5 = shape_env.CreateSymbol(2, InputSource(0, 5));
-    auto s6 = shape_env.CreateSymbol(4, InputSource(0, 6));
-    auto s7 = shape_env.CreateSymbol(4, InputSource(0, 7));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 7));
     auto condition = gert::SymbolShape({s0, s1});
     auto input_shape0 = gert::SymbolShape({s2, s3, s4});
     auto input_shape1 = gert::SymbolShape({s5, s6, s7});
@@ -1534,9 +1582,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTile) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
   InferSymbolShapeContextTestBuilder builder("Tile", "tile");
 
   // 场景1: 输入shape和重复次数大小相等
@@ -1598,9 +1646,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTileD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   InferSymbolShapeContextTestBuilder builder("TileD", "tile");
 
@@ -1656,9 +1704,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranpose) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
   InferSymbolShapeContextTestBuilder builder("Transpose", "transpose");
   // 1. 异常场景1：perm的维度跟输入维度不同
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -1739,9 +1787,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTranposeD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   InferSymbolShapeContextTestBuilder builder("TransposeD", "transposeD");
   // 1. 异常场景1：perm的维度跟输入维度不同
@@ -1784,11 +1832,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   InferSymbolShapeContextTestBuilder builder("Reshape", "reshape");
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(1, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(4, InputSource(0, 5));
+  auto s0 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
+  auto s4 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
   // 1. 异常场景：shape为0的下标大于输入数据的维度
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1800,7 +1848,19 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
                               .OutputNum(1)
                               .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 2. 异常场景：shape里有多个-1
+  // 2. 异常场景：shape里的常量符号不为int32或者int64
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
+
+  symbol_value = {Symbol(1.1), Symbol(2), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1, s2}))
+                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &symbol_value)
+                         .OutputNum(1)
+                         .Build();
+  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+  // 3. 异常场景：shape里有多个-1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1812,7 +1872,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
                          .OutputNum(1)
                          .Build();
   ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 3. 异常场景：shape的长度为0
+  // 4. 异常场景：shape的长度为0
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1825,7 +1885,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
   auto out_shape = infer_context->GetOutputSymbolShape(0);
   ASSERT_EQ(out_shape->GetDimNum(), 0);
-  // 4. 正常场景：含有-1
+  // 5. 正常场景：含有-1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1843,7 +1903,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   auto expect_dim = (s0 * s1 * s2) / (Symbol(1) * Symbol(3));
   ASSERT_EQ(out_shape->GetDim(1), expect_dim);
   ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
-  // 5. 正常场景：不含-1
+  // 6. 正常场景：不含-1
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1862,7 +1922,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReshape) {
   ASSERT_EQ(out_shape->GetDim(1), infer_context->GetInputSymbolShape(0)->GetDim(1));
   ASSERT_EQ(out_shape->GetDim(2), Symbol(3));
 
-  // 6. 正常场景，包含符号
+  // 7. 正常场景，包含符号
   builder.Destroy();
   op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AddInputDesc(GeTensorDesc());
@@ -1893,8 +1953,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqueeze) {
   // 期望out_shape={s0, s1}
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
   auto input_shape = gert::SymbolShape({s0, ge::Symbol(1), s1, ge::Symbol(1)});
   auto op_desc = builder.GetOrCreateOpDescPtr();
   op_desc->AppendIrAttrName("axis");
@@ -1935,9 +1995,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnSqueeze) {
   InferSymbolShapeContextTestBuilder builder("UnSqueeze", "unSqueeze");
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
   // 正常场景1：不传入axis，输出shape等于输入shape
   auto input_shape = gert::SymbolShape({s0, s1, s2});
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -1995,9 +2055,9 @@ static void EXPECT_GatherV2CommonTest(int64_t axis, int64_t batch_dims, graphSta
   op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, dt));
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   // x shape: {s0, s1, s2}
   // indices shape: 函数入参输入, 可能是标量，向量，张量
@@ -2075,10 +2135,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGathverV2) {
   EXPECT_GatherV2CommonTest(1, 1, PARAM_INVALID);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
 
   // batch_dims大于axis
   auto indices_shape = gert::SymbolShape({s0, s1});
@@ -2106,10 +2166,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPack) {
   using namespace gert;
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  Symbol s2 = shape_env.CreateSymbol(4, InputSource(0, 2));
-  Symbol s3 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  Symbol s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  Symbol s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+  Symbol s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
@@ -2160,10 +2220,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
   using namespace gert;
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
 
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
@@ -2208,10 +2268,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnPack) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForExpandDims) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
 
   auto kNeg1 = Symbol(-1);
   auto k0 = Symbol(0);
@@ -2267,9 +2327,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPad) {
   InferSymbolShapeContextTestBuilder builder("Pad", "pad");
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   // 正常场景1： paddings 的shape是[n,2] n-input 的 dim number
   auto input_shape = gert::SymbolShape({s0, s1, s2});
@@ -2360,11 +2420,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
 
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
@@ -2378,11 +2438,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
   {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
     // 稠密模式：begin end strides跟input长度相同
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
                                   {c1, c1, c1, c1, c1});
@@ -2496,11 +2556,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     // 稀疏模式：begin end strides小于input的长度
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1});
     auto infer_context = builder.Build();
@@ -2670,7 +2730,40 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     }
   }
 }
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlicewithBeginIsNull) {
+  auto func = GetInferFunc("StridedSlice");
+  ASSERT_TRUE(func.first != nullptr);
 
+  InferSymbolShapeContextTestBuilder builder("StridedSlice", "stridedslice");
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  // 设置各种mask
+  op_desc->AppendIrAttrName("start_mask");
+  op_desc->AppendIrAttrName("end_mask");
+  op_desc->AppendIrAttrName("ellipsis_mask");
+  op_desc->AppendIrAttrName("new_axis_mask");
+  op_desc->AppendIrAttrName("shrink_axis_mask");
+  AttrUtils::SetInt(op_desc, "start_mask", 0);
+  AttrUtils::SetInt(op_desc, "end_mask", 0);
+  AttrUtils::SetInt(op_desc, "ellipsis_mask", 0);
+  AttrUtils::SetInt(op_desc, "new_axis_mask", 0);
+  AttrUtils::SetInt(op_desc, "shrink_axis_mask", 0);
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+
+  auto c1 = Symbol(1);
+  const std::vector<Expression> &end_values{c1};
+  const std::vector<Expression> &strides_values{c1};
+  builder
+      .AppendInputSymbolTensor(gert::SymbolShape({c1}))                                               // input_x
+      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(0)}), false)     // begin
+      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(1)}), true, &end_values)         // end
+      .AppendInputSymbolTensor(gert::SymbolShape({Symbol(1)}), true, &strides_values) // strides
+      .OutputNum(1);
+  auto infer_context = builder.Build();
+  ASSERT_EQ(func.first(infer_context), UNSUPPORTED);
+}
 void EXPECT_BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::SymbolShape &x2, bool adj_x1, bool adj_x2,
                                     const gert::SymbolShape &expect_out, graphStatus expect_status) {
   auto func = GetInferFunc("BatchMatMulV2");
@@ -2696,11 +2789,11 @@ void EXPECT_BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::Sym
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
 
   auto c1 = Symbol(1);
   // x1, x2仅有1维
@@ -2743,10 +2836,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMatmulV2) {
   AttrUtils::SetBool(op_desc, "transpose_x2", true);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
 
   auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
                               .AppendInputSymbolTensor(gert::SymbolShape({s3, s0}))
@@ -2765,11 +2858,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConcatV2) {
   using namespace gert;
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  Symbol s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  Symbol s1 = shape_env.CreateSymbol(3, InputSource(0, 1));
-  Symbol s2 = shape_env.CreateSymbol(5, InputSource(0, 2));
-  Symbol s3 = shape_env.CreateSymbol(6, InputSource(0, 3));
-  Symbol s4 = shape_env.CreateSymbol(8, InputSource(0, 4));
+  Symbol s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  Symbol s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+  Symbol s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+  Symbol s3 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 3));
+  Symbol s4 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
 
   auto k1 = Symbol(1);
   auto k3 = Symbol(3);
@@ -2893,9 +2986,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   InferSymbolShapeContextTestBuilder builder("PadD", "padd");
   // 正常场景1： paddings 的shape是[n,2] n-input 的 dim number
@@ -2950,8 +3043,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitD) {
   // 1. input_shape是null
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
 
   InferSymbolShapeContextTestBuilder builder("SplitD", "splitd");
   auto infer_context = builder.Build();
@@ -3045,8 +3138,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitVD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
 
   InferSymbolShapeContextTestBuilder builder("SplitVD", "splitvd");
   // 1. num_split校验失败
@@ -3123,9 +3216,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNorm) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
 
   InferSymbolShapeContextTestBuilder builder("LayerNorm", "layernorm");
   auto input_shape = gert::SymbolShape({s0, s1, s2});
@@ -3191,11 +3284,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(5, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(6, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(8, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(9, InputSource(0, 5));
+  auto s0 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
+  auto s4 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 5));
 
   auto c0 = Symbol(0);
   auto c1 = Symbol(1);
@@ -3208,11 +3301,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
   {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(5, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(6, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(8, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(9, InputSource(0, 5));
+    auto s0 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 5));
     // 稠密模式：begin end strides跟input长度相同
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1});
     auto infer_context = builder.Build();
@@ -3476,12 +3569,12 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForClipByValue) {
   using namespace gert;
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-  auto s4 = shape_env.CreateSymbol(6, InputSource(0, 5));
-  auto s5 = shape_env.CreateSymbol(7, InputSource(0, 6));
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+  auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
 
   auto kOne = ge::Symbol(1);
   auto kTwo = ge::Symbol(2);
@@ -3574,9 +3667,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddN_2) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
   auto input_shape = gert::SymbolShape({s0, s1, s2});
   InferSymbolShapeContextTestBuilder builder("BiasAddGrad", "BiasAddGrad");
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -3607,8 +3700,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBiasAddGrad) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBroadcastTo) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
   auto input_shape = gert::SymbolShape({s0});
   InferSymbolShapeContextTestBuilder builder("BroadcastTo", "BroadcastTo");
   std::vector<ge::Expression> symbol_value = {s0, s1};
@@ -3628,9 +3721,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConfusionSoftmaxGrad) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackpropV2) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
   auto kone = ge::Symbol(1);
   auto ktwo = ge::Symbol(2);
   auto dy_shape = gert::SymbolShape({s0, s1, s2});
@@ -3667,9 +3760,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormBetaGammaBackprop
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
   auto kone = ge::Symbol(1);
   auto x_shape = gert::SymbolShape({s0, s1, s2});
   auto gamma_shape = gert::SymbolShape({s0, s1, s2});
@@ -3695,8 +3788,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormV3) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV3) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
   auto input_shape0 = gert::SymbolShape({s0, s1});
   auto input_shape1 = gert::SymbolShape({s0, s1});
   auto input_shape2 = gert::SymbolShape({s0, s1});
@@ -3721,10 +3814,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(4, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
   InferSymbolShapeContextTestBuilder builder("Conv2DBackpropInputD", "conv2DBackpropInputD");
   // 1. 异常场景1：Attr input原始形状输入维度不为4
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -3765,10 +3858,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropFilterD) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-  auto s2 = shape_env.CreateSymbol(3, InputSource(0, 3));
-  auto s3 = shape_env.CreateSymbol(4, InputSource(0, 4));
+  auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
   InferSymbolShapeContextTestBuilder builder("Conv2DBackpropFilterD", "conv2DBackpropFilterD");
   // 1. 异常场景1：Attr input原始形状输入维度不为4
   auto op_desc = builder.GetOrCreateOpDescPtr();
@@ -3809,9 +3902,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSquareSumV1) {
   ASSERT_TRUE(func.first != nullptr);
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, InputSource(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, InputSource(0, 1));
-  auto s2 = shape_env.CreateSymbol(6, InputSource(0, 2));
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s2 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 2));
   auto x_shape = gert::SymbolShape({s0, s1, s2});
   InferSymbolShapeContextTestBuilder builder("SquareSumV1", "SquareSumV1");
 
@@ -3916,14 +4009,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
   {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 8));
     // 异常场景：输入x格式异常
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
@@ -3940,7 +4033,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
     // 异常场景：in_channels(>0) should be divisible by kernel_channels when groups = 1
     builder.Destroy();
-    auto s8 = shape_env.CreateSymbol(4, InputSource(0, 4));
+    auto s8 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
     BuildConv2DInferContext(builder, {s0,s1, s2, s8}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 1,
                             FORMAT_NHWC, FORMAT_HWCN);
     infer_context = builder.Build();
@@ -3965,14 +4058,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvGuarder guarder(&shape_env);
     // 异常场景：out_channels should be divisible by groups.
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(15, InputSource(0, 7));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(15, MakeShared<InputShapeSource>(0, 7));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -3995,14 +4088,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvGuarder guarder(&shape_env);
     // 异常场景：strides list should be 4D
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, InputSource(0, 7));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
     std::vector<int64_t> input_list0 = {1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4047,14 +4140,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(0, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, InputSource(0, 7));
+    auto s0 = shape_env.CreateSymbol(0, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4094,14 +4187,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(2, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(28, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(28, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(16, InputSource(0, 7));
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(28, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(16, MakeShared<InputShapeSource>(0, 7));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4187,14 +4280,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(32, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(32, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(1, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(5, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(5, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(1, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(8, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(32, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {2, 2, 2, 2};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4242,14 +4335,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(7, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(7, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(4, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
     std::vector<int64_t> input_list2 = {1, 2, 2, 1};
@@ -4288,14 +4381,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(2, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(2, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(1, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(3, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(3, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(1, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(1, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {0, 0, 0, 0};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4325,14 +4418,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(1, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(5, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(5, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(2, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(2, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(2, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(2, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(4, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 1, 1, 1};
     std::vector<int64_t> input_list1 = {1, 0, 1, 0};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4369,14 +4462,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(48, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(112, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(112, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(7, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(7, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(64, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 2, 2, 1};
     std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4441,14 +4534,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(48, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(112, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(112, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(7, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(7, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(64, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 2, 2, 1};
     std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};
@@ -4499,14 +4592,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ShapeEnvAttr shape_env;
     ShapeEnvGuarder guarder(&shape_env);
     builder.Destroy();
-    auto s0 = shape_env.CreateSymbol(48, InputSource(0, 1));
-    auto s1 = shape_env.CreateSymbol(112, InputSource(0, 2));
-    auto s2 = shape_env.CreateSymbol(112, InputSource(0, 3));
-    auto s3 = shape_env.CreateSymbol(3, InputSource(0, 4));
-    auto s4 = shape_env.CreateSymbol(7, InputSource(0, 5));
-    auto s5 = shape_env.CreateSymbol(7, InputSource(0, 6));
-    auto s6 = shape_env.CreateSymbol(3, InputSource(0, 7));
-    auto s7 = shape_env.CreateSymbol(64, InputSource(0, 8));
+    auto s0 = shape_env.CreateSymbol(48, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(112, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 6));
+    auto s6 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 7));
+    auto s7 = shape_env.CreateSymbol(64, MakeShared<InputShapeSource>(0, 8));
     std::vector<int64_t> input_list0 = {1, 2, 2, 1};
     std::vector<int64_t> input_list1 = {-1, -1, -1, -1};
     std::vector<int64_t> input_list2 = {1, 1, 1, 1};

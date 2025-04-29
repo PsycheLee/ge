@@ -15,7 +15,6 @@
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_utils.h"
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 
@@ -62,7 +61,7 @@ Status NormalizeInput(std::vector<Expression> &input_indexes, const std::vector<
                  "input indexes size: %zu should not more than input shape size: %zu", input_indexes.size(),
                  input_dims.size());
   for (size_t i = 0UL; i < input_indexes.size(); i++) {
-    bool ltzero = EXPECT_SYMBOL_LT(input_indexes[i] , kSymbolZero);
+    bool ltzero = EXPECT_SYMBOL_LT(input_indexes[i], kSymbolZero);
     input_indexes[i] = (ltzero == true) ? input_indexes[i] + input_dims[i] : input_indexes[i];
   }
   return SUCCESS;
@@ -120,7 +119,7 @@ Status AppendNewAxis(const std::pair<int64_t, int64_t> &ellipsis_mask_range, con
       mask_pos++;
     }
   }
-  while(new_axis_num--) {
+  while (new_axis_num--) {
     input_append_axis_shape.emplace_back(Symbol(1));
     index_input.isnewaxis.emplace_back(true);
   }
@@ -196,8 +195,8 @@ Status HandleShrinkAxisShape(const std::set<int64_t> &shrink_axis_indexes, Strde
   return SUCCESS;
 }
 
-Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, const std::vector<Expression> &input_dims,
-                      StrdedSliceIndexInputs &index_input) {
+Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
+                        const std::vector<Expression> &input_dims, StrdedSliceIndexInputs &index_input) {
   std::vector<Expression> origin_start_indexes = index_input.start_indexes;
   std::vector<Expression> origin_end_indexes = index_input.end_indexes;
   std::vector<Expression> origin_strides_indexes = index_input.strides_indexes;
@@ -299,17 +298,23 @@ Status GetStridedSliceDIndexInput(gert::InferSymbolShapeContext *context, Strded
   GE_ASSERT_NOTNULL(attrs);
 
   for (size_t i = 0; i < attrs->GetListInt(kAttrStartInputIndex)->GetSize(); i++) {
-    int64_t start_value = attrs->GetListInt(kAttrStartInputIndex)->GetData()[i];
+    auto start_vec_ptr = attrs->GetListInt(kAttrStartInputIndex);
+    GE_ASSERT_NOTNULL(start_vec_ptr);
+    int64_t start_value = start_vec_ptr->GetData()[i];
     index_input.start_indexes.push_back(Symbol(start_value));
   }
 
   for (size_t i = 0; i < attrs->GetListInt(kAttrEndInputIndex)->GetSize(); i++) {
-    int64_t end_value = attrs->GetListInt(kAttrEndInputIndex)->GetData()[i];
+    auto end_vec_ptr = attrs->GetListInt(kAttrEndInputIndex);
+    GE_ASSERT_NOTNULL(end_vec_ptr);
+    int64_t end_value = end_vec_ptr->GetData()[i];
     index_input.end_indexes.push_back(Symbol(end_value));
   }
 
   for (size_t i = 0; i < attrs->GetListInt(kAttrStridesInputIndex)->GetSize(); i++) {
-    int64_t strides_value = attrs->GetListInt(kAttrStridesInputIndex)->GetData()[i];
+    auto strides_vec_ptr = attrs->GetListInt(kAttrStridesInputIndex);
+    GE_ASSERT_NOTNULL(strides_vec_ptr);
+    int64_t strides_value = strides_vec_ptr->GetData()[i];
     index_input.strides_indexes.push_back(Symbol(strides_value));
   }
   return SUCCESS;
@@ -317,7 +322,9 @@ Status GetStridedSliceDIndexInput(gert::InferSymbolShapeContext *context, Strded
 
 graphStatus GetValueFromInputConstData(gert::InferSymbolShapeContext *context, const size_t index,
                                        std::vector<Expression> &dims) {
-  auto symbols = context->GetInputSymbolTensor(index)->GetSymbolicValue();
+  auto input_tensor = context->GetInputSymbolTensor(index);
+  GE_ASSERT_NOTNULL(input_tensor);
+  auto symbols = input_tensor->GetSymbolicValue();
   if (symbols == nullptr) {
     GELOGW("Symbolic infer shape unsupported, reason: get symbolic value failed, node %s[%s].", context->GetNodeName(),
            context->GetNodeType());
@@ -353,22 +360,41 @@ Status GetStridedSliceIndexInput(gert::InferSymbolShapeContext *context, StrdedS
 Status GetStridedSliceMaskAttr(gert::InferSymbolShapeContext *context, StridedSliceAttr &strided_slice_attr) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  strided_slice_attr.begin_mask = *attrs->GetInt(kAttrBeginMaskIndex);
-  strided_slice_attr.end_mask = *attrs->GetInt(kAttrEndMaskIndex);
-  strided_slice_attr.ellipsis_mask = *attrs->GetInt(kAttrEllipsisMaskIndex);
-  strided_slice_attr.new_axis_mask = *attrs->GetInt(kAttrNewAxisMaskIndex);
-  strided_slice_attr.shrink_axis_mask = *attrs->GetInt(kAttrShrinkAxisMaskIndex);
+  auto begin_ptr = attrs->GetInt(kAttrBeginMaskIndex);
+  GE_ASSERT_NOTNULL(begin_ptr);
+  strided_slice_attr.begin_mask = *begin_ptr;
+  auto end_ptr = attrs->GetInt(kAttrEndMaskIndex);
+  GE_ASSERT_NOTNULL(end_ptr);
+  strided_slice_attr.end_mask = *end_ptr;
+  auto ellipsis_ptr = attrs->GetInt(kAttrEllipsisMaskIndex);
+  GE_ASSERT_NOTNULL(ellipsis_ptr);
+  strided_slice_attr.ellipsis_mask = *ellipsis_ptr;
+  auto new_axis_ptr = attrs->GetInt(kAttrNewAxisMaskIndex);
+  GE_ASSERT_NOTNULL(new_axis_ptr);
+  strided_slice_attr.new_axis_mask = *new_axis_ptr;
+  auto shrink_axis_ptr = attrs->GetInt(kAttrShrinkAxisMaskIndex);
+  strided_slice_attr.shrink_axis_mask = *shrink_axis_ptr;
   return SUCCESS;
 }
 
 Status GetStridedSliceDMaskAttr(gert::InferSymbolShapeContext *context, StridedSliceAttr &strided_slice_attr) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  strided_slice_attr.begin_mask = *attrs->GetInt(kAttrDBeginMaskIndex);
-  strided_slice_attr.end_mask = *attrs->GetInt(kAttrDEndMaskIndex);
-  strided_slice_attr.ellipsis_mask = *attrs->GetInt(kAttrDEllipsisMaskIndex);
-  strided_slice_attr.new_axis_mask = *attrs->GetInt(kAttrDNewAxisMaskIndex);
-  strided_slice_attr.shrink_axis_mask = *attrs->GetInt(kAttrDShrinkAxisMaskIndex);
+  auto begin_ptr = attrs->GetInt(kAttrDBeginMaskIndex);
+  GE_ASSERT_NOTNULL(begin_ptr);
+  strided_slice_attr.begin_mask = *begin_ptr;
+  auto end_ptr = attrs->GetInt(kAttrDEndMaskIndex);
+  GE_ASSERT_NOTNULL(end_ptr);
+  strided_slice_attr.end_mask = *end_ptr;
+  auto ellipsis_ptr = attrs->GetInt(kAttrDEllipsisMaskIndex);
+  GE_ASSERT_NOTNULL(ellipsis_ptr);
+  strided_slice_attr.ellipsis_mask = *ellipsis_ptr;
+  auto new_axis_ptr = attrs->GetInt(kAttrDNewAxisMaskIndex);
+  GE_ASSERT_NOTNULL(new_axis_ptr);
+  strided_slice_attr.new_axis_mask = *new_axis_ptr;
+  auto shrink_axis_ptr = attrs->GetInt(kAttrDShrinkAxisMaskIndex);
+  GE_ASSERT_NOTNULL(shrink_axis_ptr);
+  strided_slice_attr.shrink_axis_mask = *shrink_axis_ptr;
   return SUCCESS;
 }
 
@@ -409,7 +435,8 @@ graphStatus InferShape4StridedSlice(gert::InferSymbolShapeContext *context) {
     input_x_dims.push_back(s);
   }
   HandleMaskConflict(strided_slice_attr);
-  std::pair<int64_t, int64_t> ellipsis_mask_range = GetEllipsisMaskRange(strided_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
+  std::pair<int64_t, int64_t> ellipsis_mask_range =
+      GetEllipsisMaskRange(strided_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
                            static_cast<int64_t>(input_x_dims.size()));
   std::vector<Expression> input_append_axis_shape;
   GE_ASSERT_SUCCESS(AppendNewAxis(ellipsis_mask_range, strided_slice_attr.new_axis_mask, input_x_dims,

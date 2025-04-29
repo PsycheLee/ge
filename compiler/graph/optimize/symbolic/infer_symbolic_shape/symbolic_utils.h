@@ -11,7 +11,6 @@
 #define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_SYMBOLIC_UTILS_AUTOFUSE_UTILS_H_
 #include <sstream>
 #include "ge_common/ge_api_types.h"
-#include "graph/symbolic.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/node.h"
 #include "exe_graph/runtime/symbolic_tensor.h"

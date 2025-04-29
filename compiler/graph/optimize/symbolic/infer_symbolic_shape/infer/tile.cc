@@ -12,7 +12,6 @@
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "register/op_impl_registry.h"
 #include "register/op_impl_register_v2_impl.h"
 
@@ -30,7 +29,8 @@ graphStatus InferShape4Tile(gert::InferSymbolShapeContext *context) {
   const auto multiples = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(multiples);
   if (multiples->GetSymbolicValue() == nullptr) {
-    GELOGW("get multiples tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(),
+           context->GetNodeType());
     return UNSUPPORTED;
   }
   const auto out_shape = context->GetOutputSymbolShape(0);

@@ -20,7 +20,9 @@ namespace ge {
 namespace {
 graphStatus BuildOutWithOneInput(gert::InferSymbolComputeContext *context, gert::SymbolTensor &out_tesnor) {
   std::vector<int64_t> input_dims;
-  auto symbolic_value = context->GetInputSymbolTensor(0)->GetSymbolicValue();
+  auto symbol_tensor = context->GetInputSymbolTensor(0);
+  GE_ASSERT_NOTNULL(symbol_tensor);
+  auto symbolic_value = symbol_tensor->GetSymbolicValue();
   if (symbolic_value == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
            context->GetNodeType());
@@ -46,6 +48,7 @@ graphStatus GetInputsValueAndShape(gert::InferSymbolComputeContext *context, con
   size_t dim_num = 0;
   for (int64_t i = 0; i < N; ++i) {
     std::vector<int64_t> input_dims;
+    GE_ASSERT_NOTNULL(context->GetInputSymbolTensor(i));
     auto input_sym_values = context->GetInputSymbolTensor(i)->GetSymbolicValue();
     if (input_sym_values == nullptr) {
       GELOGW("SymbolicKernel compute unsupported, reason: no symbolic value, node %s[%s].", context->GetNodeName(),
@@ -154,6 +157,7 @@ static graphStatus ConcatV2DSymbolicKernelCompute(gert::InferSymbolComputeContex
   int64_t attr_N = context->GetComputeNodeInputNum();
 
   auto symbolic_tensor = context->GetOutputSymbolTensor(0);
+  GE_ASSERT_NOTNULL(symbolic_tensor);
   // 如果只有一个输入则输出跟输入相同
   if (attr_N == 1) {
     return BuildOutWithOneInput(context, *symbolic_tensor);

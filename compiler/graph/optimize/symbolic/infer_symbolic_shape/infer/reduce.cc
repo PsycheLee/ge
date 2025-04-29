@@ -10,7 +10,6 @@
 #include <cstdlib>
 #include "common/checker.h"
 #include "common/types.h"
-#include "graph/symbolic.h"
 #include "graph/compute_graph.h"
 #include "exe_graph/runtime/infer_symbol_shape_context.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
@@ -27,7 +26,7 @@ graphStatus InferShape4ReduceCommon(gert::InferSymbolShapeContext *context) {
   auto axes_tensor = context->GetInputSymbolTensor(1);
   GE_ASSERT_NOTNULL(axes_tensor);
   if (axes_tensor->GetSymbolicValue() == nullptr) {
-    GELOGW("get axes tensor symbolic value failed");
+    GELOGW("Symbol Infer unsupported, get symbolic value is nullptr, node %s[%s]", context->GetNodeName(), context->GetNodeType());
     return UNSUPPORTED;
   }
 

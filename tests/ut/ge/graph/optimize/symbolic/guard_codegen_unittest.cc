@@ -21,7 +21,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/utils/attr_utils.h"
 #include "common/share_graph.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
@@ -67,7 +67,7 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   auto symbol6 = attr->CreateSymbol(5, MakeShared<InputShapeSource>(1, 3));
   EXPECT_SYMBOL_EQ(symbol0, symbol4);
   EXPECT_SYMBOL_NE(symbol1, symbol2);
-  EXPECT_SYMBOL_LE(sym::Max(symbol0, symbol1), sym::Min(symbol6, Symbol(8)));
+  EXPECT_SYMBOL_LE(sym::Max(symbol0, symbol5), sym::Min(symbol6, Symbol(8)));
   EXPECT_SYMBOL_LT(sym::Pow(symbol1, sym::Rational(1, 2)), symbol3);
   EXPECT_SYMBOL_GE(sym::Pow(symbol4 + symbol5, Symbol(2)), sym::Ceiling(symbol3));
   EXPECT_SYMBOL_GT(sym::Abs(symbol0 - symbol6), sym::Log(Symbol(1)));

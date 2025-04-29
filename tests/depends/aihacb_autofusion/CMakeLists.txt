@@ -38,6 +38,7 @@ target_include_directories(aihacb_autofusion_stub PRIVATE
         ${AIR_CODE_DIR}/base/ascgen-dev/autofuse/utils
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${METADEF_DIR}/inc/
+        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
         ${CMAKE_BINARY_DIR}/proto/graphengine_protos
         )

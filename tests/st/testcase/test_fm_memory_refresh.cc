@@ -3609,10 +3609,10 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   const auto add1_op_desc = compute_graph->FindNode("add_1")->GetOpDesc();
   const auto add2_op_desc = compute_graph->FindNode("add_2")->GetOpDesc();
   AttrUtils::SetListStr(add1_op_desc, "_hccl_group_id_list", {"group0", "group1"});
-  AttrUtils::SetListStr(add2_op_desc, "_hccl_group_id_list", {"group1", "group2"});
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group0", (void*)1), GRAPH_SUCCESS);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group1", (void*)2), GRAPH_SUCCESS);
-  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream("group2", (void*)3), GRAPH_SUCCESS);
+  AttrUtils::SetListStr(add2_op_desc, "_hccl_group_id_list", {"group1", "group2", "group3"});
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group0", (void*)1), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group1", (void*)2), GRAPH_SUCCESS);
+  EXPECT_EQ(HcomTopoInfo::Instance().SetGroupOrderedStream(0, "group2", (void*)3), GRAPH_SUCCESS);
 
   const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
   EXPECT_NE(summary, nullptr);
