@@ -36,13 +36,16 @@ inline Status SerilizeAscBackendNode(const ComputeGraphPtr &graph) {
         })));
     GE_ASSERT_TRUE(op_desc->SetExtAttr(
         "_hashed_extra_param_builder", std::function<std::string(std::string)>([](std::string output) -> std::string {
-          // 去除字符中name字段对应的值（graph_name、op_name）便于缓存复用,正则表达式模式：匹配name:及其后值
-          std::regex pattern(R"(\bname\s*:\s*\\*"[^"]*")");
-
-          // 使用 std::regex_replace 替换匹配的键值对为空字符串
+          std::regex pattern(R"(\bname\s*:\s*\\*"[^"]*")");          // 去掉name
+          std::regex pattern1(R"(input\s*:\s*\\*"[^"]*")");          // 去掉input
+          std::regex pattern2(R"(output\s*:\s*\\*"[^"]*")");         // 去掉output
+          std::regex pattern3(R"(src_node_name\s*:\s*\\*"[^"]*")");  // 去掉src_node_name
           std::string output_exclude_name = std::regex_replace(output, pattern, "");
+          output_exclude_name = std::regex_replace(output_exclude_name, pattern1, "");
+          output_exclude_name = std::regex_replace(output_exclude_name, pattern2, "");
+          output_exclude_name = std::regex_replace(output_exclude_name, pattern3, "");
 
-          // 根据除掉name后的json生成hash
+          // 根据除掉敏感词后的字符串生成hash
           return std::to_string(ge::HashUtils::HashCombine(ge::HashUtils::MultiHash(), output_exclude_name));
         })));
   }

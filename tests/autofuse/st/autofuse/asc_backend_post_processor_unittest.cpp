@@ -6669,7 +6669,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
   ASSERT_EQ(broadcast_cnt, 6);
 }
 
-TEST_F(AscBackendPostProcessorTest, Serialize_OK) {
+TEST_F(AscBackendPostProcessorTest, Serialize_GetHashedExtraParamBuilder_Ok) {
   ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
 
@@ -6709,5 +6709,80 @@ TEST_F(AscBackendPostProcessorTest, Serialize_OK) {
   auto hash_str = (*hash_function)(serialize_str);
   ASSERT_NE(serialize_str, "");
   ASSERT_NE(hash_str, "");
+}
+
+TEST_F(AscBackendPostProcessorTest, Serialize_SameGraph_HashedExtraParamBuilder_Equal) {
+  ComputeGraphPtr compute_graph1 = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph1->GetAllNodesSize(), 5);
+  auto addn1 = compute_graph1->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {
+      {"const1", DT_FLOAT16}, {"const2", DT_FLOAT16}, {"shape1", DT_FLOAT16}, {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph1->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAddAscGraphWithEmptyRepeatsAfterLoad(add_graph1));
+  auto attr3 = compute_graph1->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr3, nullptr);
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(compute_graph1), SUCCESS);
+
+  // 校验属性设置成功，方法运行无报错
+  auto *serialize_function = op_desc1->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
+  auto *hash_function = op_desc1->GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  ASSERT_NE(serialize_function, nullptr);
+  ASSERT_NE(hash_function, nullptr);
+  auto serialize_str = (*serialize_function)();
+  auto hash_str = (*hash_function)(serialize_str);
+  ASSERT_NE(serialize_str, "");
+  ASSERT_NE(hash_str, "");
+
+  // 结构完全相同的计算图2
+  ComputeGraphPtr compute_graph2 = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph2->GetAllNodesSize(), 5);
+  auto addn2 = compute_graph2->FindNode("addn1");
+  ASSERT_NE(addn2, nullptr);
+  auto op_desc2 = addn2->GetOpDescBarePtr();
+  ASSERT_NE(op_desc2, nullptr);
+  auto attr2 = GetOrCreateAutoFuseAttrs(op_desc2);
+  ASSERT_NE(attr2, nullptr);
+  for (auto name : names) {
+    auto node = compute_graph2->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+  ge::AscGraph add_graph2("add");
+  attr2->SetAscGraph(CreatAddAscGraphWithEmptyRepeatsAfterLoad(add_graph2));
+  auto attr4 = compute_graph2->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(attr4, nullptr);
+  EXPECT_EQ(post_processor.Do(compute_graph2), SUCCESS);
+
+  auto *serialize_function2 = op_desc2->GetExtAttr<std::function<std::string()>>("_extra_param_builder");
+  auto *hash_function2 = op_desc2->GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  ASSERT_NE(serialize_function2, nullptr);
+  ASSERT_NE(hash_function2, nullptr);
+
+  auto serialize_str2 = (*serialize_function2)();
+  auto hash_str2 = (*hash_function2)(serialize_str2);
+  ASSERT_NE(serialize_str2, "");
+  ASSERT_NE(hash_str2, "");
+
+  // 校验相同图求得hash值完全相同
+  ASSERT_EQ(hash_str2, hash_str);
 }
 }  // namespace ge
