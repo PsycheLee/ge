@@ -101,6 +101,19 @@ void HashBuffer::AddParamToBuf(const Tensor &tensor) {
   AddSeparator();
 }
 
+void HashBuffer::AddParamToBuf(const int64_t &dim) {
+  if (occupier_ != this) {
+    return;
+  }
+  if (offset_ + sizeof(int64_t) > kMaxHashBufSize) {
+    offset_ = kInvalidHashBufOffset;
+    return;
+  }
+  *static_cast<int64_t *>(static_cast<void *>(&hash_buf_[offset_])) = dim;
+  offset_ += sizeof(int64_t);
+  AddSeparator();
+}
+
 TilingCacheKey HashBuffer::GetTilingCacheKey() const {
   return (occupier_ == this) ? TilingCacheKey{hash_buf_, offset_} : TilingCacheKey{nullptr, 0};
 }

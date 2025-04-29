@@ -137,7 +137,7 @@
 #include "utils/extern_math_util.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-#include "graph/optimize/symbolic/codegen/guard_codegen.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
 
@@ -4721,8 +4721,7 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
   GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
-  GuardCodegen guard_codegen{};
-  GE_ASSERT_SUCCESS(guard_codegen.GuardFuncCodegenAndCompile(compute_graph));
+  GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
   GE_DUMP(compute_graph, "After_AutoFusePass");
   return SUCCESS;
 }

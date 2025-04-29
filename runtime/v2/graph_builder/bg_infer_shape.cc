@@ -132,7 +132,20 @@ std::vector<ValueHolderPtr> BuildSymbolInferShapeGraph(const ge::NodePtr &node,
   GE_ASSERT_NOTNULL(get_infer_shape_func);
   inputs_holders.emplace_back(get_infer_shape_func);
 
-  return bg::ValueHolder::CreateDataOutput("InferShape", inputs_holders, op_desc->GetOutputsSize());
+  auto output_num = op_desc->GetOutputsSize();
+
+  std::string infer_merge_key;
+  bool get_key_success = ge::AttrUtils::GetStr(op_desc, "_symbol_infer_shape_cache_key", infer_merge_key);
+  if (get_key_success && !infer_merge_key.empty()) {
+    GELOGD("[%s][%s] get infer merge key[%s] success, merge infer node.", node->GetNamePtr(), node->GetTypePtr(),
+           infer_merge_key.c_str());
+    auto builder = [&inputs_holders, &output_num]() -> std::vector<ValueHolderPtr> {
+      return bg::ValueHolder::CreateDataOutput("InferShape", inputs_holders, output_num);
+    };
+    return global_data.GetOrCreateUniqueValueHolder(infer_merge_key, builder);
+  } else {
+    return bg::ValueHolder::CreateDataOutput("InferShape", inputs_holders, output_num);
+  }
 }
 } // namespace
 

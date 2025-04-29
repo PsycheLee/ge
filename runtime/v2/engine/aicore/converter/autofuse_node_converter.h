@@ -11,6 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_NODE_CONVERTER_AUTOFUSE_NODE_CONVERTER_H_
 
 #include "register/node_converter_registry.h"
+#include "kernel/common_kernel_impl/tiling.h"
 
 namespace gert {
 enum class SymbolTilingInputIndex {
@@ -22,10 +23,31 @@ enum class SymbolTilingInputIndex {
   kEnd
 };
 
+enum class CacheableSymbolTilingInput {
+  kUsedSymbolSource,
+  kCacheableFwkData,
+  // 由于codegen出来的tiling获取不到input_shape的个数，同时还需要使用platform
+  // 信息，platform需要放到最后一个位置，方便获取
+  kPlatform,
+  kEnd
+};
+
 enum class DlsymKernelInputIndex {
   kFuncName,
   kSoHandles,
   kEnd
+};
+
+enum class PrepareSymbolTilingCacheInput {
+  kGetSymbolTilingCacheKeyFunc = static_cast<int32_t>(kernel::TilingFwkDataInput::kNum),
+  kAllSymbolNum,
+  kNum
+};
+
+enum class PrepareSymbolTilingCacheOutput {
+  kUsedSymbolSource,
+  kCacheableFwkData,
+  kNum
 };
 
 LowerResult LoweringAutofuseNode(const ge::NodePtr &node, const LowerInput &lower_input);

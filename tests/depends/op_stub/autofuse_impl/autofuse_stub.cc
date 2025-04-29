@@ -73,3 +73,21 @@ graphStatus InferShape(GetInputFromGraphDataContext *context) {
   context->GetOutputShape(0)->AppendDim(s0 + s2);
   return GRAPH_SUCCESS;
 }
+
+graphStatus GetSymbolTilingCacheKey(TilingSymbolEvalContext *context) {
+  auto kernel_context = reinterpret_cast<KernelContext *>(context);
+  auto symbol_source_vector = kernel_context->GetOutputPointer<TypedContinuousVector<int64_t>>(0U);
+
+  auto s0 = context->GetDimValueFromGraphInputData(0, 0);
+  symbol_source_vector->MutableData()[0] = s0;
+
+  auto s1 = context->GetDimValueFromGraphInputData(0, 1);
+  symbol_source_vector->MutableData()[1] = s1;
+
+  auto s2 = context->GetDimValueFromGraphInputData(1, 0);
+  symbol_source_vector->MutableData()[2] = s2;
+
+  symbol_source_vector->SetSize(3);
+
+  return GRAPH_SUCCESS;
+}

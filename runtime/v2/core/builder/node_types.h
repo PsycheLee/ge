@@ -154,7 +154,8 @@ inline bool IsInitNode(const char *const node_type) {
 inline bool IsTilingNode(const char *const node_type) {
   static std::vector<const char *> kTilingKernels = {"Tiling",           "FallibleTiling",
                                                      "CompatibleTiling", "FallibleCompatibleTiling",
-                                                     "CacheableTiling",  "CacheableFallibleTiling"};
+                                                     "CacheableTiling",  "CacheableFallibleTiling",
+                                                     "SymbolTiling",     "CacheableSymbolTiling"};
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kTilingKernels.begin(), kTilingKernels.end(), func);
 }
