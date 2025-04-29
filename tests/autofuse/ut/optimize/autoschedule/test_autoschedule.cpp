@@ -1670,7 +1670,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   Scheduler scheduler(graph, axes_group, tiling_case);
   EXPECT_EQ(scheduler.AlignVectorizedStrides(abs_node, false, false), SUCCESS);
 
-  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "(16 * Ceiling((Rational(1 , 16) * s1)))");
+  EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "s1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[2].Str().get()), "0");
 }
@@ -1707,7 +1707,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
 
   auto load_node = graph.FindNode("load_i");
   EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), 0);
-  std::vector<Expression> golden_stride = {Symbol(24), One, Zero};
+  std::vector<Expression> golden_stride = {Symbol(20), One, Zero};
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
 

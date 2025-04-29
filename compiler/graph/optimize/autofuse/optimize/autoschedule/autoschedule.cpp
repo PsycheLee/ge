@@ -407,6 +407,8 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
             // if exist last broadcast, need align to one block. 
             last_brc_before_reduce = true;
           }
+        } else {
+          last_vec_axis_size = false;
         }
         vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {

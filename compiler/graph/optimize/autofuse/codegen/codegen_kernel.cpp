@@ -1572,7 +1572,7 @@ bool GenerateApiLoopParams(const std::vector<Tensor> &inputs,
         vec_cur_idx--;
         continue;
       }
-      bool has_non_zero_axis = true;
+      has_non_zero_axis = true;
       if (!CheckAxisContinuous(inputs, outputs, axis_info, vec_cur_idx)) {
         SaveApiLoopAxisStatus(inputs, outputs, i, vec_cur_idx, axis_info, merge_info, tpipe);
         vec_cur_idx--;
