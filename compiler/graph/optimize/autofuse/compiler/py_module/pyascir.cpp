@@ -121,20 +121,21 @@ bool CountInputsOutputs(GraphObj *graph, size_t &input_size, std::set<int64_t> &
 template <typename OpT>
 struct GraphHandler {};
 
-static ge::loop::FuseType InferFuseType(const ge::AscGraph &graph) {
+static uint64_t InferFuseType(const ge::AscGraph &graph) {
   static const std::map<ge::ComputeType, ge::loop::FuseType> kComputeTypeToFuseType = {
       {ge::ComputeType::kComputeElewise, ge::loop::FuseType::kPointwise},
       {ge::ComputeType::kComputeReduce, ge::loop::FuseType::kReduction},
-      {ge::ComputeType::kComputeConcat, ge::loop::FuseType::kConcat}
+      {ge::ComputeType::kComputeConcat, ge::loop::FuseType::kConcat},
+      {ge::ComputeType::kComputeTranspose, ge::loop::FuseType::kTranspose},
+      {ge::ComputeType::kComputeGather, ge::loop::FuseType::kGather}
   };
 
-  ge::loop::FuseType fuse_type = ge::loop::FuseType::kExtern;
+  uint64_t fuse_type = (1UL << static_cast<uint64_t>(ge::loop::FuseType::kExtern));
   if (optimize::AscGraphInfoComplete::CompleteApiInfo(graph) == ge::SUCCESS) {
     for (const auto &node : graph.GetAllNodes()) {
       auto it = kComputeTypeToFuseType.find(node->attr.api.compute_type);
       if (it != kComputeTypeToFuseType.end()) {
-        fuse_type = it->second;
-        break;
+        fuse_type |= (1UL << static_cast<uint64_t>(it->second));
       }
     }
   }
@@ -149,7 +150,8 @@ struct GraphHandler<geir_op::AscBackend> {
     auto auto_fuse_attr = op_desc->GetOrCreateAttrsGroup<ge::AutoFuseAttrs>();
     PY_ASSERT_NOTNULL(auto_fuse_attr);
     std::shared_ptr<ge::AscGraph> asc_graph_ptr(graph, [](ge::AscGraph *) {});
-    auto_fuse_attr->SetAscGraph(asc_graph_ptr, InferFuseType(*graph));
+    auto_fuse_attr->SetAscGraph(asc_graph_ptr);
+    GetInterAttrs(auto_fuse_attr).fuse_type = InferFuseType(*graph);
     return true;
   }
 };
@@ -727,10 +729,6 @@ class OpsOperator {
     }
 
     auto op = new OpType(name);
-    if (op == nullptr) {
-      return -1;
-    }
-
     auto ops_type = OpsOperatorTypeObject::GetOpsType(Py_TYPE(self_pyobject));
     // Ascir only need start node to pass graph as in_param
     if (ops_type.input_defs.empty()) {
@@ -757,18 +755,15 @@ class OpsOperator {
     self->op_base.op = op;
     self->op = op;
     self->attr = AscNodeAttr::FromAscNode<OpType>(op->attr, op_type.GetString());;
-    for (size_t i = 0; i < op->GetOutputsSize(); ++i) {
+    for (size_t i = 0UL; i < op->GetOutputsSize(); ++i) {
       PY_ASSERT(i < ops_type.output_defs.size());
       PY_ASSERT(ops_type.output_defs[i].second != ge::kIrOutputDynamic,
                 "%s %s output idx %zu is dynamic but is not inited", name, op_type.GetString(), i);
       auto &attr_group = ge::AscTensorAttr::GetTensorAttr(op, i);
       auto output = OpsOperatorOutput::FromOp(i, op, attr_group);
-      if (output == nullptr) {
-        return -1;
-      }
+      PY_ASSERT_NOTNULL(output);
       self->input_outputs[self->input_output_num++] = output;
     }
-
     return 0;
   }
 
@@ -831,10 +826,7 @@ int CommonOpsOperatorInit(PyObject *self_pyobject, PyObject *args, PyObject *kwa
   if (!PyArg_ParseTuple(args, "sO|O", &name, &ascgraph_object, &fusedgraph_object)) {
     return -1;
   }
-  auto op = new (std::nothrow) OpType(name);
-  if (op == nullptr) {
-    return -1;
-  }
+  auto op = new OpType(name);
   PY_ASSERT_NOTNULL(ascgraph_object);
   PY_ASSERT(PyObject_IsInstance(ascgraph_object, (PyObject *)&pyascir::HintGraph::type),
             "The asc graph node requires hitgraph to be passed in as an input parameter.");

@@ -25,68 +25,6 @@
 
 namespace ge {
 namespace {
-Status FindReduceType(const NodePtr &node, const NodePtr &asc_node, const ComputeGraphPtr &graph,
-                      const AscTensorAttr *output_desc_tensor_attr, AutoFuseAttrs *attr) {
-  for (size_t index = 0U; index < output_desc_tensor_attr->axis.size(); index++) {
-    if ((output_desc_tensor_attr->repeats[index] == kSymbolOne) &&
-        (output_desc_tensor_attr->strides[index] == kSymbolZero)) {
-      auto graph_attr = graph->GetAttrsGroup<AscGraphAttr>();
-      GE_ASSERT_NOTNULL(graph_attr);
-      auto axis_id = output_desc_tensor_attr->axis[index];
-      for (const auto &graph_axis : graph_attr->axis) {
-        if ((graph_axis->id == axis_id) && (graph_axis->size != kSymbolOne)) {
-          GELOGI("node: %s(%s) have reduction node: %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
-                 asc_node->GetNamePtr(), asc_node->GetType().c_str());
-          GetInterAttrs(attr).fuse_type |= (1UL << static_cast<uint64_t>(loop::FuseType::kReduction));
-          break;
-        }
-      }
-    }
-  }
-  return SUCCESS;
-}
-
-Status CompleteAutoFuseAttr(const NodePtr &node) {
-  auto op_desc = node->GetOpDescBarePtr();
-  GE_ASSERT_NOTNULL(op_desc);
-  auto attr = op_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
-  GE_ASSERT_NOTNULL(attr);
-  auto asc_graph = attr->GetAscGraph();
-  GE_ASSERT_NOTNULL(asc_graph);
-  const auto graph = AscGraphUtils::GetComputeGraph(*asc_graph);
-  GetInterAttrs(attr).fuse_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
-
-  for (auto &asc_node : graph->GetAllNodes()) {
-    if (asc_node->GetType() == kTransposeType) {
-      GetInterAttrs(attr).fuse_type |= (1UL << static_cast<uint64_t>(loop::FuseType::kTranspose));
-      GELOGI("node: %s(%s) have transpose node: %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
-             asc_node->GetNamePtr(), asc_node->GetType().c_str());
-      continue;
-    }
-    if (asc_node->GetType() == kConcatType) {
-      GetInterAttrs(attr).fuse_type |= (1UL << static_cast<uint64_t>(loop::FuseType::kConcat));
-      GELOGI("node: %s(%s) have concat node: %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
-             asc_node->GetNamePtr(), asc_node->GetType().c_str());
-      continue;
-    }
-    GE_ASSERT_NOTNULL(asc_node);
-    auto asc_node_op_desc = asc_node->GetOpDesc();
-    GE_ASSERT_NOTNULL(asc_node_op_desc);
-
-    for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {
-      GE_ASSERT_NOTNULL(output_desc);
-      auto output_desc_tensor_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
-      GE_ASSERT_NOTNULL(output_desc_tensor_attr);
-      GE_ASSERT_TRUE(output_desc_tensor_attr->axis.size() == output_desc_tensor_attr->repeats.size());
-      GE_ASSERT_TRUE(output_desc_tensor_attr->axis.size() == output_desc_tensor_attr->strides.size());
-      // 如果tensor的repeat是1，stride是0，且graph上对应的轴size不为1，说明是reduce node
-      GE_ASSERT_SUCCESS(FindReduceType(node, asc_node, graph, output_desc_tensor_attr, attr));
-    }
-  }
-
-  return SUCCESS;
-}
-
 bool IsProduct(const ge::Expression &target, const std::deque<ge::Expression> &vec, uint32_t &size) {
   ge::Expression product = kSymbolOne;
   for (size_t i = 0U; i < vec.size(); ++i) {
@@ -928,8 +866,6 @@ bool AscBackendTorchFusionDecider::CheckFusionStrategy(const NodePtr &node1, con
   if (!BackendUtils::IsBackendFuseNode(node1) || !BackendUtils::IsBackendFuseNode(node2)) {
     return false;
   }
-  GE_ASSERT_SUCCESS(CompleteAutoFuseAttr(node1));
-  GE_ASSERT_SUCCESS(CompleteAutoFuseAttr(node2));
 
   const auto fuse_type = BackendUtils::GetAllFuseType(node1, node2);
   for (const auto fusion_strategy : FusionStrategyRegistry::Instance().Get(fuse_type)) {

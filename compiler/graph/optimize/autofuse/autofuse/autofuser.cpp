@@ -22,6 +22,35 @@
 #include "utils/auto_fuse_config.h"
 
 namespace ge {
+namespace {
+ge::Status InitFuseGraphOpTernsor(const ge::ComputeGraphPtr &graph) {
+  gert::SymbolShape symbol_shape({ge::Symbol(1)});
+  for (const auto &ascbc_node : graph->GetAllNodesPtr()) {
+    GE_ASSERT_NOTNULL(ascbc_node);
+    const auto op_desc = ascbc_node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    for (size_t i = 0UL; i < op_desc->GetAllInputsSize(); ++i) {
+      const auto input_desc = op_desc->MutableInputDesc(i);
+      GE_ASSERT_NOTNULL(input_desc);
+      auto input_attr = input_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+      GE_ASSERT_NOTNULL(input_attr);
+      input_attr->symbolic_tensor.MutableOriginSymbolShape() = symbol_shape;
+      input_desc->SetDataType(ge::DT_INT8);
+    }
+
+    for (size_t i = 0UL; i < op_desc->GetOutputsSize(); ++i) {
+      const auto output_desc = op_desc->MutableOutputDesc(i);
+      GE_ASSERT_NOTNULL(output_desc);
+      auto output_attr = output_desc->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>();
+      GE_ASSERT_NOTNULL(output_attr);
+      output_attr->symbolic_tensor.MutableOriginSymbolShape() = symbol_shape;
+      output_desc->SetDataType(ge::DT_INT8);
+    }
+  }
+  return ge::SUCCESS;
+}
+}  // namespace
+
 REG_OP(AscBackend)
     .DYNAMIC_INPUT(inputs, TensorType::ALL())
     .DYNAMIC_OUTPUT(outputs, TensorType::ALL())
@@ -85,6 +114,8 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
 
 ge::Status Autofuser::FuseLite(const ge::ComputeGraphPtr &graph) const {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 1U;
+  // torch fusegraph 没有输入输出信息，后端融合需要使用，此处补填
+  GE_ASSERT_SUCCESS(InitFuseGraphOpTernsor(graph));
   ge::FusionStrategySolver fusion_strategy_solver;
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
   GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");

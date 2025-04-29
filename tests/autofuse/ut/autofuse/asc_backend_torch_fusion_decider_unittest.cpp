@@ -1544,6 +1544,68 @@ std::shared_ptr<AscGraph> CreatMergeAddErrAscGraph(ge::AscGraph &graph, bool is_
   compute_graph->SetGraphOutNodesInfo(output_nodes);
   return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
 }
+
+Status FindReduceType(const NodePtr &node, const NodePtr &asc_node, const ComputeGraphPtr &graph,
+                      const AscTensorAttr *output_desc_tensor_attr, AutoFuseAttrs *attr) {
+  for (size_t index = 0U; index < output_desc_tensor_attr->axis.size(); index++) {
+    if ((output_desc_tensor_attr->repeats[index] == kSymbolOne) &&
+        (output_desc_tensor_attr->strides[index] == kSymbolZero)) {
+      auto graph_attr = graph->GetAttrsGroup<AscGraphAttr>();
+      GE_ASSERT_NOTNULL(graph_attr);
+      auto axis_id = output_desc_tensor_attr->axis[index];
+      for (const auto &graph_axis : graph_attr->axis) {
+        if ((graph_axis->id == axis_id) && (graph_axis->size != kSymbolOne)) {
+          GELOGI("node: %s(%s) have reduction node: %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
+                 asc_node->GetNamePtr(), asc_node->GetType().c_str());
+          GetInterAttrs(attr).fuse_type |= (1UL << static_cast<uint64_t>(loop::FuseType::kReduction));
+          break;
+        }
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status CompleteAutoFuseAttr(const NodePtr &node) {
+  auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  auto attr = op_desc->GetOrCreateAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(attr);
+  auto asc_graph = attr->GetAscGraph();
+  GE_ASSERT_NOTNULL(asc_graph);
+  const auto graph = AscGraphUtils::GetComputeGraph(*asc_graph);
+  GetInterAttrs(attr).fuse_type = (1UL << static_cast<uint64_t>(loop::FuseType::kPointwise));
+
+  for (auto &asc_node : graph->GetAllNodes()) {
+    if (asc_node->GetType() == kTransposeType) {
+      GetInterAttrs(attr).fuse_type |= (1UL << static_cast<uint64_t>(loop::FuseType::kTranspose));
+      GELOGI("node: %s(%s) have transpose node: %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
+             asc_node->GetNamePtr(), asc_node->GetType().c_str());
+      continue;
+    }
+    if (asc_node->GetType() == kConcatType) {
+      GetInterAttrs(attr).fuse_type |= (1UL << static_cast<uint64_t>(loop::FuseType::kConcat));
+      GELOGI("node: %s(%s) have concat node: %s(%s).", node->GetNamePtr(), node->GetType().c_str(),
+             asc_node->GetNamePtr(), asc_node->GetType().c_str());
+      continue;
+    }
+    GE_ASSERT_NOTNULL(asc_node);
+    auto asc_node_op_desc = asc_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(asc_node_op_desc);
+
+    for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {
+      GE_ASSERT_NOTNULL(output_desc);
+      auto output_desc_tensor_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
+      GE_ASSERT_NOTNULL(output_desc_tensor_attr);
+      GE_ASSERT_TRUE(output_desc_tensor_attr->axis.size() == output_desc_tensor_attr->repeats.size());
+      GE_ASSERT_TRUE(output_desc_tensor_attr->axis.size() == output_desc_tensor_attr->strides.size());
+      // 如果tensor的repeat是1，stride是0，且graph上对应的轴size不为1，说明是reduce node
+      GE_ASSERT_SUCCESS(FindReduceType(node, asc_node, graph, output_desc_tensor_attr, attr));
+    }
+  }
+
+  return SUCCESS;
+}
 }  // namespace
 
 // elementwise和elementwise可以融合
@@ -1570,6 +1632,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_CanFuse1_Ok) {
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatAddAscGraph(add_graph));
   attr2->SetAscGraph(CreatSubAscGraph(sub_graph));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
 }
 
@@ -1596,6 +1660,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_CanFuse2_Ok) {
   attr1->SetAscGraph(CreatAddAscGraph(add_graph));
   ge::AscGraph reduce_graph("reduce");
   attr2->SetAscGraph(CreatReduceAscGraph(reduce_graph));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
 }
 
@@ -1623,6 +1689,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_CanFuse3_Ok) {
   ge::AscGraph abs_graph2("abs");
   attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1));
   attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
 }
 
@@ -1661,6 +1729,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_
   attr1->SetAscGraph(CreatAddAscGraph(add_graph1));
   ge::AscGraph add_graph2("add2");
   attr2->SetAscGraph(CreatAddAscGraph(add_graph2));
+  CompleteAutoFuseAttr(add1);
+  CompleteAutoFuseAttr(assign1);
   ASSERT_EQ(decider.CanFuseVertical(add1, assign1), true);
   auto fused_node = decider.Fuse(add1, assign1);
   ASSERT_NE(fused_node, nullptr);
@@ -1713,6 +1783,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_
   ge::AscGraph abs_graph2("abs");
   attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1));
   attr2->SetAscGraph(CreatAbsAfterReduceAscGraph(abs_graph2));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
   auto fused_node = decider.Fuse(addn1, shape1);
   ASSERT_NE(fused_node, nullptr);
@@ -1744,6 +1816,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_
   ge::AscGraph abs_graph2("abs");
   attr1->SetAscGraph(CreatReduceAscGraph(reduce_graph1));
   attr2->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(abs_graph2));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
   auto fused_node = decider.Fuse(addn1, shape1);
   ASSERT_NE(fused_node, nullptr);
@@ -1775,6 +1849,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_
   attr1->SetAscGraph(CreatBroadcastAddAscGraph(add_graph1));
   ge::AscGraph abs_graph2("abs");
   attr2->SetAscGraph(CreatBroadcastAbsAfterBroadcastAscGraph(abs_graph2));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
   auto fused_node = decider.Fuse(addn1, shape1);
   ASSERT_NE(fused_node, nullptr);
@@ -1812,7 +1888,9 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge5_
   attr2->SetAscGraph(CreatCalcRstdAscGraph(calcRstd_graph2));
   ge::AscGraph abs_graph2("abs");
   attr3->SetAscGraph(CreatReduceAscGraph(abs_graph2));
-
+  CompleteAutoFuseAttr(huber_loss1);
+  CompleteAutoFuseAttr(add1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(huber_loss1, add1), true);
   auto fused_node = decider.Fuse(huber_loss1, add1);
   fused_node = decider.Fuse(fused_node, shape1);
@@ -1841,6 +1919,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose_Ok) {
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatTransposeAscGraph(add_graph));
   attr2->SetAscGraph(CreatTransposeAfterTransposeAscGraph(sub_graph));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
   auto fused_node = decider.Fuse(addn1, shape1);
   ASSERT_NE(fused_node, nullptr);
@@ -1868,6 +1948,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose1_Ok) 
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatTransposeAscGraph(add_graph));
   attr2->SetAscGraph(CreatTransposeAfterTranspose1AscGraph(sub_graph));
+  CompleteAutoFuseAttr(add1);
+  CompleteAutoFuseAttr(assign1);
   ASSERT_EQ(decider.CanFuseVertical(add1, assign1), true);
   auto fused_node = decider.Fuse(add1, assign1);
   ASSERT_NE(fused_node, nullptr);
@@ -1896,6 +1978,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_AxisMerge_Ok) {
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatMergeAdd1AscGraph(add_graph));
   attr2->SetAscGraph(CreatMergeAdd2AscGraph(sub_graph));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
   auto fused_node = decider.Fuse(addn1, shape1);
   ASSERT_NE(fused_node, nullptr);
@@ -1928,6 +2012,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_CanFuse_failed)
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatMergeAdd1AscGraph(add_graph), loop::FuseType::kConcat);
   attr2->SetAscGraph(CreatConcatAscGraph(sub_graph), loop::FuseType::kConcat);
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), false);
 
   attr1->SetAscGraph(CreatMergeAdd1AscGraph(add_graph));
@@ -1961,6 +2047,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose_faile
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatTranspose1AscGraph(add_graph));
   attr2->SetAscGraph(CreatTransposeAfterTransposeAscGraph(sub_graph));
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), false);
 }
 
@@ -1986,6 +2074,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose1_fail
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatInvalidTransposeAscGraph(add_graph));
   attr2->SetAscGraph(CreatTransposeAfterTranspose1AscGraph(sub_graph));
+  CompleteAutoFuseAttr(add1);
+  CompleteAutoFuseAttr(assign1);
   ASSERT_EQ(decider.CanFuseVertical(add1, assign1), false);
 }
 
@@ -2011,6 +2101,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose2_fail
   ge::AscGraph sub_graph("sub");
   attr1->SetAscGraph(CreatInvalidTranspose1AscGraph(add_graph));
   attr2->SetAscGraph(CreatTransposeAfterTranspose1AscGraph(sub_graph));
+  CompleteAutoFuseAttr(add1);
+  CompleteAutoFuseAttr(assign1);
   ASSERT_EQ(decider.CanFuseVertical(add1, assign1), false);
 }
 
@@ -2043,6 +2135,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose3_fail
     axis_info->id = 100;
     break;
   }
+  CompleteAutoFuseAttr(addn1);
+  CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), false);
 }
 }  // namespace ge
