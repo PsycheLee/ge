@@ -69,39 +69,12 @@ bool IsContinuesBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodeP
     return false;
   }
 
-  std::vector<bool> brc_axes(in_vec_repeats.size(), false);
-  for (size_t i = 0UL; i < in_vec_repeats.size(); i++) {
-    brc_axes[i] = in_vec_repeats[i] != out_vec_repeats[i];
-    GELOGD("Graph [%s], Node [%s] and [%s], index: %zu, in_repeat: %s, out_repeat: %s, is brc: %d",
-           impl_graph.GetName().c_str(), brc_node->GetNamePtr(), pre_node->GetNamePtr(), i,
-           in_vec_repeats[i].Serialize().get(), out_vec_repeats[i].Serialize().get(), static_cast<bool>(brc_axes[i]));
+  bool is_continues = optimize::ScheduleUtils::IsContinuesBroadcast(in_vec_repeats, out_vec_repeats);
+  if (is_continues) {
+    GELOGD("Graph [%s], [%s] and [%s], find continues broadcast", impl_graph.GetName().c_str(), brc_node->GetNamePtr(),
+           pre_node->GetNamePtr());
   }
-
-  auto pattern = [&in_vec_repeats](std::vector<size_t> indices) {
-    std::vector<bool> pattern_axes(in_vec_repeats.size(), false);
-    for (const size_t index : indices) {
-      pattern_axes[index] = true;
-    }
-    return pattern_axes;
-  };
-
-  // 场景1: 右侧连续2个广播轴
-  auto right_two_continues = pattern({in_vec_repeats.size() - 1UL, in_vec_repeats.size() - 2UL});
-  if (right_two_continues == brc_axes) {
-    GELOGD("Graph [%s], [%s] and [%s], find two continues brc axes starting from right.", impl_graph.GetName().c_str(),
-           brc_node->GetNamePtr(), pre_node->GetNamePtr());
-    return true;
-  }
-
-  // 场景2: 左侧连续2个广播轴
-  auto left_two_continues = pattern({0UL, 1UL});
-  if (left_two_continues == brc_axes) {
-    GELOGD("Graph [%s], [%s] and [%s], find two continues brc axes starting from left.", impl_graph.GetName().c_str(),
-           brc_node->GetNamePtr(), pre_node->GetNamePtr());
-    return true;
-  }
-
-  return false;
+  return is_continues;
 }
 
 Status RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
@@ -329,7 +302,6 @@ void Scheduler::Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vect
 }
 
 Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph) {
-  ascir::utils::DumpGraph(impl_graph, "BeforeRemoveRedundantBroadcastNode");
   for (const auto &node : impl_graph.GetAllNodes()) {
     if (!ScheduleUtils::IsBroadcast(node) || node->inputs.Size() != 1) {
       continue;

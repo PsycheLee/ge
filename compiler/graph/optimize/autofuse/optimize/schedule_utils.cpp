@@ -9,6 +9,7 @@
 
 #include "schedule_utils.h"
 #include <unordered_map>
+#include <optional>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
@@ -69,6 +70,27 @@ bool IsMulConsumerStruct(const NodePtr &node) {
     }
   }
   return false;
+}
+
+bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
+                                         const std::vector<ge::Expression> &out_repeats) {
+  // 输入和输出size不同，认为不是连续的广播轴
+  if (in_repeats.size() != out_repeats.size()) {
+    return false;
+  }
+
+  std::optional<size_t> last_one_index;
+  for (size_t i = 0UL; i < in_repeats.size(); ++i) {
+    // 连续广播轴是只有一处repeat不同，其余全部相同，比如：(1,1,1,3) -> (1,4,2,3)，
+    // 则是将中间的两个轴(1,1)->(4,2)，则是连续的。
+    if (in_repeats[i] != out_repeats[i]) {
+      if (last_one_index.has_value() && i != *last_one_index + 1) {
+        return false;
+      }
+      last_one_index = i;
+    }
+  }
+  return true;
 }
 
 std::vector<NodePtr> FindNodeSequence(NodePtr start_node) {

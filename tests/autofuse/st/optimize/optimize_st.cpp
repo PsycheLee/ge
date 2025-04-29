@@ -1689,9 +1689,9 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(impl_graph);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 9);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 8);
   EXPECT_EQ(compute_graph->FindNode("brc1"), nullptr);
-  EXPECT_NE(compute_graph->FindNode("brc2"), nullptr);
+  EXPECT_EQ(compute_graph->FindNode("brc2"), nullptr);
   EXPECT_NE(compute_graph->FindNode("brc3"), nullptr);
 
   auto impl_graph_1 = schedule_results[0].schedule_groups[0].impl_graphs[1];
@@ -1856,35 +1856,30 @@ TEST_F(OptimizerSt, MultiBroadcastCancellation_All_One) {
   EXPECT_EQ(impl_graphs.size(), 5);
 
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc2"), nullptr);
   EXPECT_EQ(impl_graphs[0].FindNode("brc3"), nullptr);
-  auto impl_grp_0_brc1 = impl_graphs[0].FindNode("brc1");
-  EXPECT_NE(impl_grp_0_brc1, nullptr);
-  EXPECT_EQ(impl_grp_0_brc1->GetAllInDataAnchorsSize(), 1);
-  EXPECT_EQ(impl_grp_0_brc1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
   auto impl_grp_0_brc4 = impl_graphs[0].FindNode("brc4");
   EXPECT_NE(impl_grp_0_brc4, nullptr);
   EXPECT_EQ(impl_grp_0_brc4->GetAllInDataAnchorsSize(), 1);
-  EXPECT_EQ(impl_grp_0_brc4->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc2");
+  EXPECT_EQ(impl_grp_0_brc4->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
 
   EXPECT_EQ(impl_graphs[1].FindNode("brc0"), nullptr);
+  EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc2"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc4"), nullptr);
-  auto impl_grp_1_brc1 = impl_graphs[1].FindNode("brc1");
-  EXPECT_NE(impl_grp_1_brc1, nullptr);
-  EXPECT_EQ(impl_grp_1_brc1->GetAllInDataAnchorsSize(), 1);
-  EXPECT_EQ(impl_grp_1_brc1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
   auto impl_grp_1_brc3 = impl_graphs[1].FindNode("brc3");
   EXPECT_NE(impl_grp_1_brc3, nullptr);
   EXPECT_EQ(impl_grp_1_brc3->GetAllInDataAnchorsSize(), 1);
-  EXPECT_EQ(impl_grp_1_brc3->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc1");
+  EXPECT_EQ(impl_grp_1_brc3->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
 
   EXPECT_EQ(impl_graphs[2].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[2].FindNode("brc3"), nullptr);
   EXPECT_EQ(impl_graphs[2].FindNode("brc4"), nullptr);
-  auto impl_grp_2_brc1 = impl_graphs[2].FindNode("brc1");
-  EXPECT_NE(impl_grp_2_brc1, nullptr);
-  EXPECT_EQ(impl_grp_2_brc1->GetAllInDataAnchorsSize(), 1);
-  EXPECT_EQ(impl_grp_2_brc1->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
+  auto impl_grp_2_brc2 = impl_graphs[2].FindNode("brc2");
+  EXPECT_NE(impl_grp_2_brc2, nullptr);
+  EXPECT_EQ(impl_grp_2_brc2->GetAllInDataAnchorsSize(), 1);
+  EXPECT_EQ(impl_grp_2_brc2->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
 
   EXPECT_EQ(impl_graphs[3].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[3].FindNode("brc2"), nullptr);
@@ -2030,8 +2025,8 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   data1.attr.api.type = ge::ApiType::kAPITypeBuffer;
   data1.y.dtype = ge::DT_FLOAT16;
   *data1.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *data1.y.repeats = {s0, s1, s2, One, One};
-  *data1.y.strides = {s1 * s2, s2, One, Zero, Zero};
+  *data1.y.repeats = {s0, s1, One, One, One};
+  *data1.y.strides = {s1, One, Zero, Zero, Zero};
 
   ge::ascir_op::Load load1("load1");
   graph.AddNode(load1);
@@ -2040,8 +2035,8 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   load1.attr.api.compute_type = ComputeType::kComputeLoad;
   load1.y.dtype = ge::DT_FLOAT16;
   *load1.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *load1.y.repeats = {s0, s1, s2, One, One};
-  *load1.y.strides = {s1 * s2, s2, One, Zero, Zero};
+  *load1.y.repeats = {s0, s1, One, One, One};
+  *load1.y.strides = {s1, One, Zero, Zero, Zero};
 
   ge::ascir_op::Broadcast brc0("brc0");
   graph.AddNode(brc0);
@@ -2050,8 +2045,8 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc0.y.dtype = ge::DT_FLOAT16;
   *brc0.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *brc0.y.repeats = {s0, s1, s2, One, s4};
-  *brc0.y.strides = {s1 * s2 * s4, s2 * s4, s4, Zero, One};
+  *brc0.y.repeats = {s0, s1, One, One, s4};
+  *brc0.y.strides = {s1 * s4, s4, Zero, Zero, One};
 
   ge::ascir_op::Broadcast brc1("brc1");
   graph.AddNode(brc1);
@@ -2060,13 +2055,23 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.y.dtype = ge::DT_FLOAT16;
   *brc1.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
-  *brc1.y.repeats = {s0, s1, s2, s3, s4};
-  *brc1.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, One};
+  *brc1.y.repeats = {s0, s1, One, s3, s4};
+  *brc1.y.strides = {s1 * s3 * s4, s3 * s4, Zero, s4, One};
+
+  ge::ascir_op::Broadcast brc2("brc2");
+  graph.AddNode(brc2);
+  brc2.x = brc1.y;
+  brc2.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc2.y.dtype = ge::DT_FLOAT16;
+  *brc2.y.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
+  *brc2.y.repeats = {s0, s1, s2, s3, s4};
+  *brc2.y.strides = {s1 * s2 * s3 * s4, s2 * s3 * s4, s3 * s4, s4, One};
 
   ge::ascir_op::Add add0("add0");
   graph.AddNode(add0);
   add0.x1 = abs0.y;
-  add0.x2 = brc1.y;
+  add0.x2 = brc2.y;
   add0.attr.sched.axis = {z0.id, z1.id, z2.id, z3.id, z4.id};
   add0.attr.api.compute_type = ComputeType::kComputeElewise;
   add0.y.dtype = ge::DT_FLOAT16;
@@ -2101,18 +2106,19 @@ TEST_F(OptimizerSt, RemoveContinuesBroadcast) {
   EXPECT_EQ(schedule_results.size(), 1UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
-  EXPECT_EQ(impl_graphs.size(), 3);
+  EXPECT_EQ(impl_graphs.size(), 4);
   EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
-  EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
-  auto impl_grp_0_brc1 = impl_graphs[0].FindNode("brc1");
-  auto brc1_input_repeats = ExpressToStr(impl_grp_0_brc1->inputs[0].attr.repeats);
-  EXPECT_EQ(brc1_input_repeats, "(s0 * s1 * s2 / (z0z1z2Tb_size * z0z1z2t_size)), z0z1z2Tb_size, z0z1z2t_size, 1, 1, ");
+  EXPECT_EQ(impl_graphs[0].FindNode("brc1"), nullptr);
+  EXPECT_NE(impl_graphs[0].FindNode("brc2"), nullptr);
+  auto impl_grp_0_brc2 = impl_graphs[0].FindNode("brc2");
+  auto brc2_input_repeats = ExpressToStr(impl_grp_0_brc2->inputs[0].attr.repeats);
+  EXPECT_EQ(brc2_input_repeats, "(s0 * s1 / (z0z1Tb_size * z0z1t_size)), z0z1Tb_size, z0z1t_size, 1, 1, 1, ");
 
   auto impl_grp_0_add0 = impl_graphs[0].FindNode("add0");
   EXPECT_NE(impl_grp_0_add0, nullptr);
   EXPECT_EQ(impl_grp_0_add0->GetAllInDataAnchorsSize(), 2);
   EXPECT_EQ(impl_grp_0_add0->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "abs0");
-  EXPECT_EQ(impl_grp_0_add0->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc1");
+  EXPECT_EQ(impl_grp_0_add0->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetName(), "brc2");
 }
 
 TEST_F(OptimizerSt, concat_last1dim) {

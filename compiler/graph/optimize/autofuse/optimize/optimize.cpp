@@ -295,27 +295,10 @@ Status IsContinuousBroadcastNode(const ge::AscNodePtr &brc_node, bool &is_find, 
                  "The output size of Broadcast node [%s] is 0, should >= 1.", next_brc_node->GetNamePtr());
 
   auto next_node_output_repeats = next_brc_node->outputs[0].attr.repeats;
-  GE_ASSERT_EQ(brc_node_input_repeats.size(), next_node_output_repeats.size());
-
-  std::vector<bool> brc_axes(brc_node_input_repeats.size(), false);
-  for (size_t i = 0UL; i < brc_node_input_repeats.size(); i++) {
-    brc_axes[i] = brc_node_input_repeats[i] != next_node_output_repeats[i];
-    GELOGD("Nodes [%s] and [%s], brc axis: %zu", out_node->GetTypePtr(), out_node->GetNamePtr(), i);
+  is_find = ScheduleUtils::IsContinuesBroadcast(brc_node_input_repeats, next_node_output_repeats);
+  if (is_find) {
+    GELOGD("Nodes [%s] and [%s] have continuous broadcast axes.", brc_node->GetNamePtr(), next_brc_node->GetNamePtr());
   }
-
-  std::optional<size_t> last_one_index;
-  for (size_t i = 0UL; i < brc_axes.size(); ++i) {
-    if (brc_axes[i]) {
-      if (last_one_index.has_value() && i != *last_one_index + 1) {
-        GELOGD("Nodes [%s] and [%s] have not continuous broadcast axes", brc_node->GetNamePtr(),
-               next_brc_node->GetNamePtr());
-        return ge::SUCCESS;
-      }
-      last_one_index = i;
-    }
-  }
-  is_find = true;
-  GELOGD("Nodes [%s] and [%s] have continuous broadcast axes.", brc_node->GetNamePtr(), next_brc_node->GetNamePtr());
   return ge::SUCCESS;
 }
 
