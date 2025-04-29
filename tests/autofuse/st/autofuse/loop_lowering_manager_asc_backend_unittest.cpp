@@ -3443,14 +3443,14 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleBitwiseAndInt64) {
   auto nodeptr1 = cg->FindNode("data0");
   auto nodeptr2 = cg->FindNode("data1");
   auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
-  tmp_desc->SetDataType(DT_INT64);
-  tmp_desc->SetOriginDataType(DT_INT64);
+  tmp_desc->SetDataType(DT_INT32);
+  tmp_desc->SetOriginDataType(DT_INT32);
   auto tmp_desc1 = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
-  tmp_desc1->SetDataType(DT_INT64);
-  tmp_desc1->SetOriginDataType(DT_INT64);
+  tmp_desc1->SetDataType(DT_INT32);
+  tmp_desc1->SetOriginDataType(DT_INT32);
   auto tmp_desc2 = nodeptr2->GetOpDesc()->MutableOutputDesc(0);
-  tmp_desc2->SetDataType(DT_INT64);
-  tmp_desc2->SetOriginDataType(DT_INT64);
+  tmp_desc2->SetDataType(DT_INT32);
+  tmp_desc2->SetOriginDataType(DT_INT32);
 
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
