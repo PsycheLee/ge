@@ -36,7 +36,6 @@
 #include "register/op_tiling_registry.h"
 #include "runtime/mem.h"
 #include "exe_graph/runtime/storage_shape.h"
-#include "parse_context_cache_manager.h"
 #include "graph/ge_local_context.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/op_kernel_bin.h"
@@ -114,7 +113,8 @@ ge::graphStatus RtTilingParse(const ge::OpDescPtr &op_desc, const char_t *const 
                               const gert::OpImplSpaceRegistryArray &space_registries) {
   bool is_soft_sync = false;
   (void)ge::AttrUtils::GetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync);
-  context_holder = ParseContextCacheManager::Instance().GetParseContext(compile_info);
+  ParseContextHolderPtr default_context_holder;
+  context_holder = op_desc->TryGetExtAttr(OP_TILING_PARSE_RESULT, default_context_holder);
   if ((context_holder != nullptr) && (!is_soft_sync)) {
     return ge::GRAPH_SUCCESS;
   }
@@ -131,7 +131,7 @@ ge::graphStatus RtTilingParse(const ge::OpDescPtr &op_desc, const char_t *const 
   GE_ASSERT_NOTNULL(context_holder->context_);
   GE_ASSERT_GRAPH_SUCCESS((funcs->tiling_parse)(context_holder->context_), "Op %s tiling parse failed",
                           op_desc->GetType().c_str());
-  ParseContextCacheManager::Instance().AddParseContext(compile_info, context_holder);
+  op_desc->SetExtAttr(OP_TILING_PARSE_RESULT, context_holder);
   return ge::GRAPH_SUCCESS;
 }
 

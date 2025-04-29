@@ -193,6 +193,9 @@ TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwice) {
   graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
   EXPECT_EQ(tiling_parse_count, 1U);
+  const auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(op);
+  ParseContextHolderPtr default_context_holder;
+  EXPECT_NE(op_desc->TryGetExtAttr(OP_TILING_PARSE_RESULT, default_context_holder), nullptr);
 
   // check tiling output
   EXPECT_EQ(run_info.GetTilingKey(), 123);
@@ -247,52 +250,6 @@ TEST_F(RegisterOpTilingRT2UT, AutofuseNodeAicoreParseAndTilingSuccess) {
   auto workspace = run_info.GetAllWorkspaces();
   EXPECT_EQ(run_info.GetWorkspaceNum(), 1);
   EXPECT_EQ(workspace[0], 32);
-}
-
-// 校验compile info json null, no cache
-TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
-  tiling_parse_count = 0U;
-  SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
-  auto graph = ShareGraph::ConcatV2ConstDependencyGraph();
-  auto concatv2_node = graph->FindNode("concatv2");
-  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), COMPILE_INFO_JSON, "");
-  utils::OpRunInfo run_info;
-  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
-  fe::PlatFormInfos platform_infos;
-  graphStatus ret = AicoreRtParseAndTiling(op, platform_infos, run_info);
-  EXPECT_EQ(ret, GRAPH_SUCCESS);
-  EXPECT_EQ(tiling_parse_count, 1U);
-
-  // check tiling output
-  EXPECT_EQ(run_info.GetTilingKey(), 123);
-  EXPECT_EQ(run_info.GetBlockDim(), 456);
-  EXPECT_EQ(run_info.GetClearAtomic(), true);
-  EXPECT_EQ(run_info.GetTilingCond(), 789);
-  std::string tiling_data_str = parse_int(run_info.GetAllTilingData().str());
-  EXPECT_EQ(tiling_data_str, "1 2 ");
-  auto workspace = run_info.GetAllWorkspaces();
-  EXPECT_EQ(run_info.GetWorkspaceNum(), 3);
-  EXPECT_EQ(workspace[0], 0);
-  EXPECT_EQ(workspace[1], 1);
-  EXPECT_EQ(workspace[2], 2);
-
-  ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), COMPILE_INFO_JSON, "");
-  utils::OpRunInfo run_info2;
-  ret = AicoreRtParseAndTiling(op, platform_infos, run_info2);
-  EXPECT_EQ(ret, GRAPH_SUCCESS);
-  EXPECT_EQ(tiling_parse_count, 2U);
-  // check tiling output
-  EXPECT_EQ(run_info2.GetTilingKey(), 123);
-  EXPECT_EQ(run_info2.GetBlockDim(), 456);
-  EXPECT_EQ(run_info2.GetClearAtomic(), true);
-  EXPECT_EQ(run_info2.GetTilingCond(), 789);
-  tiling_data_str = parse_int(run_info2.GetAllTilingData().str());
-  EXPECT_EQ(tiling_data_str, "1 2 ");
-  workspace = run_info2.GetAllWorkspaces();
-  EXPECT_EQ(run_info2.GetWorkspaceNum(), 3);
-  EXPECT_EQ(workspace[0], 0);
-  EXPECT_EQ(workspace[1], 1);
-  EXPECT_EQ(workspace[2], 2);
 }
 
 TEST_F(RegisterOpTilingRT2UT, AicoreParseAndTilingMemCheckDynamicInputDescSuccess) {
