@@ -37,13 +37,23 @@ using namespace ge::ops;
 namespace {
 const char *const kAttrAscGraph = "ascgraph";
 
-/**
- * first  param: Node Type
- * second param: necessary to swap two inputs to ensure the second input is a scalar.
- */
-const std::map<std::string, bool> kApiScalarInputSupportMap = {
-    {Add::Type, true},  // noqa
-    {Mul::Type, true}   // noqa
+struct ScalarInputSupportInfo {
+  std::vector<int32_t> ir_indies;   // ir定义中支持scalar输入的索引
+  std::vector<int32_t> api_indies;  // api定义中实际支持scalar输入的索引
+  // 如果ir定义中支持的scalar输入不在实际支持的范围中，是否支持与第2个输入交换顺序，针对add/mul/max/min，其他场景暂不支持调换
+  bool swap_with_2nd_input = false;
+};
+const std::map<std::string, ScalarInputSupportInfo> kApiScalarInputSupportMap = {
+    {Add::Type, {{0, 1}, {1}, true}},      // API只支持索引1是scalar，调换两个输入不影响结果
+    {Mul::Type, {{0, 1}, {1}, true}},      // API只支持索引1是scalar，调换两个输入不影响结果
+    {Maximum::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
+    {Minimum::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
+    {Ge::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Eq::Type, {{0, 1}, {1}, true}},       // API只支持索引1是scalar，调换两个输入不影响结果
+    {Ne::Type, {{0, 1}, {1}, true}},       // API只支持索引1是scalar，调换两个输入不影响结果
+    {Gt::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Le::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Lt::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
 };
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id, const int64_t post_id) {
@@ -305,41 +315,11 @@ Status IsContinuousBroadcastNode(const ge::AscNodePtr &brc_node, bool &is_find, 
 bool IsScalarBroadcastNode(const ascir::NodeView &brc_node) {
   GELOGD("%s[%s] output_size=%u, input_size=%u", brc_node->GetTypePtr(), brc_node->GetNamePtr(),
          brc_node->GetOutDataNodesSize(), brc_node->GetInDataNodesSize());
-  if (brc_node->GetOutDataNodesSize() != 1UL || brc_node->GetInDataNodesSize() != 1UL ||
-      brc_node->GetInDataAnchor(0) == nullptr || brc_node->GetInDataAnchor(0)->GetPeerOutAnchor() == nullptr ||
-      brc_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode() == nullptr) {
+  // 当前只支持输入输入输出节点数是1的Scalar广播场景
+  if (brc_node->GetOutDataNodesSize() != 1UL || brc_node->GetInDataNodesSize() != 1UL) {
     return false;
   }
-  const std::vector<ge::Expression> &src_repeats = brc_node->inputs[0].attr.repeats;
-  // 判断broadcast的输入是否是scalar节点
-  for (size_t i = 0UL; i < src_repeats.size(); i++) {
-    if (src_repeats[i] != ge::sym::kSymbolOne) {
-      GELOGD("%s[%s] repeat[%zu]=%s, is not 1, not scalar.", brc_node->GetTypePtr(), brc_node->GetNamePtr(), i,
-             src_repeats[i].Str().get());
-      return false;
-    }
-  }
-
-  return true;
-}
-
-bool IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, std::set<ge::NodePtr> &optimized_scalar_nodes) {
-  if (!IsOps<Broadcast>(brc_node)) {
-    return false;
-  }
-
-  for (const auto &out_node : brc_node->GetOutDataNodes()) {
-    if (out_node != nullptr && kApiScalarInputSupportMap.count(out_node->GetType()) == 0UL) {
-      GELOGD("Next node %s[%s] is not support scalar input.", out_node->GetTypePtr(), out_node->GetNamePtr());
-      return false;
-    }
-    if (optimized_scalar_nodes.count(out_node) != 0UL) {
-      GELOGD("Node %s[%s] has been optimized, skip it.", out_node->GetTypePtr(), out_node->GetNamePtr());
-      return false;
-    }
-    optimized_scalar_nodes.insert(out_node);
-  }
-  return true;
+  return ScheduleUtils::IsScalarInput(brc_node->inputs[0].attr.repeats);
 }
 
 Status FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
@@ -358,35 +338,54 @@ Status FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::A
   return ge::SUCCESS;
 }
 
-Status KeepSecondInputIsScalar(const ascir::NodeView &node, const ge::InDataAnchorPtr &scalar_in_anchor) {
-  auto it = kApiScalarInputSupportMap.find(node->GetType());
-  GE_ASSERT_TRUE(it != kApiScalarInputSupportMap.end());
-  bool need_swap = it->second;
-  //  不需要调换顺序 或者 需要调换但是恰好输入2是scalar，则实际不需要调换，直接返回。
-  if (!need_swap || scalar_in_anchor->GetIdx() == 1) {
+Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_supported) {
+  is_supported = false;
+  if (!IsOps<Broadcast>(brc_node)) {
     return ge::SUCCESS;
   }
-  GELOGD("The first input of Node %s[%s] is scalar, will swap two inputs", node->GetTypePtr(), node->GetNamePtr());
-  GE_ASSERT_EQ(node->GetAllInDataAnchorsSize(), 2U);
-  const auto &first_in_anchor = node->GetInDataAnchor(0);
-  const auto &second_in_anchor = node->GetInDataAnchor(1);
-  GE_ASSERT_NOTNULL(first_in_anchor);
-  GE_ASSERT_NOTNULL(second_in_anchor);
-  const auto &first_out_anchor = first_in_anchor->GetPeerOutAnchor();
-  const auto &second_out_anchor = second_in_anchor->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(first_out_anchor);
-  GE_ASSERT_NOTNULL(second_out_anchor);
 
-  GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(first_out_anchor, first_in_anchor));
-  GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(second_out_anchor, second_in_anchor));
-  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(first_out_anchor, second_in_anchor));
-  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(second_out_anchor, first_in_anchor));
+  for (const auto &out_anchor : brc_node->GetAllOutDataAnchors()) {
+    GE_CHECK_NOTNULL(out_anchor);
+    for (const auto &next_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_CHECK_NOTNULL(next_in_anchor);
+      GE_CHECK_NOTNULL(next_in_anchor->GetOwnerNode());
+      const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
+      // step1: 判断节点在IR定义的时候是否支持scalar输入
+      const auto it = kApiScalarInputSupportMap.find(next_node->GetType());
+      if (it == kApiScalarInputSupportMap.end()) {
+        GELOGD("Next node %s[%s] is not support scalar input.", next_node->GetTypePtr(), next_node->GetNamePtr());
+        return ge::SUCCESS;
+      }
+      // step2: 判断在IR定义中，该node当前输入是否支持scalar
+      const auto &suppt_info = it->second;
+      const auto idx = next_in_anchor->GetIdx();
+      if (std::find(suppt_info.ir_indies.begin(), suppt_info.ir_indies.end(), idx) == suppt_info.ir_indies.end()) {
+        GELOGD("The input index %d of %s[%s] is not support scalar.", idx, next_node->GetTypePtr(),
+               next_node->GetNamePtr());
+        return ge::SUCCESS;
+      }
+      // step3: 判断后端api的当前输入是否支持scalar，如果不支持，跳转step4
+      if (std::find(suppt_info.api_indies.begin(), suppt_info.api_indies.end(), idx) != suppt_info.api_indies.end()) {
+        continue;
+      }
+      // step4: 如果可以交换顺序，并且要交换的输入是scalar，也不可以支持
+      constexpr int32_t swap_input_index = 1;
+      if (suppt_info.swap_with_2nd_input && next_node->inputs.Size() > swap_input_index &&
+          ScheduleUtils::IsScalarInput(next_node->inputs[swap_input_index].attr.repeats)) {
+        GELOGD("The input index 1 of %s[%s] is already scalar, not support swap with %d.", next_node->GetTypePtr(),
+               next_node->GetNamePtr(), idx);
+        return ge::SUCCESS;
+      }
+      // step5: 交换两个输入
+      GE_ASSERT_SUCCESS(ScheduleUtils::SwapInputIndex(next_node, idx, swap_input_index));
+    }
+  }
+  // 所有输入都支持scalar输入，才算支持
+  is_supported = true;
   return ge::SUCCESS;
 }
 
 Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
-  utils::DumpGraph(owner_graph, "BeforeOptimizeScalarBroadcast");
-  std::set<ge::NodePtr> optimized_scalar_nodes;
   for (auto node : owner_graph.GetAllNodes()) {
     GE_CHECK_NOTNULL(node);
     GELOGD("Check node : %s %s, out size: %d, in size: %d", node->GetTypePtr(), node->GetNamePtr(),
@@ -405,7 +404,9 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
     const auto &last_brc_node = continues_brc_nodes[continues_brc_nodes.size() - 1UL];
 
     // Determine whether the next node supports scalar input ?
-    if (!IsNextNodeSupportScalarInput(last_brc_node, optimized_scalar_nodes)) {
+    bool is_next_node_supported_scalar = false;
+    GE_ASSERT_SUCCESS(IsNextNodeSupportScalarInput(last_brc_node, is_next_node_supported_scalar));
+    if (!is_next_node_supported_scalar) {
       continues_brc_nodes.clear();
       continue;
     }
@@ -422,7 +423,6 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
         const auto &next_node = std::dynamic_pointer_cast<ge::AscNode>(next_in_anchor->GetOwnerNode());
         next_node->inputs[next_in_anchor->GetIdx()].attr = node->inputs[0].attr;
         GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, next_in_anchor, pre_node_out_anchor));
-        GE_ASSERT_SUCCESS(KeepSecondInputIsScalar(next_node, next_in_anchor));
       }
     }
 

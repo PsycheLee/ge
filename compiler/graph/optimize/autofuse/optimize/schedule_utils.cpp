@@ -9,14 +9,12 @@
 
 #include "schedule_utils.h"
 #include <unordered_map>
+#include <stack>
 #include <optional>
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
-
-#include <stack>
-
-#include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "graph_utils.h"
 
 namespace optimize {
 using NodePtr = std::shared_ptr<ge::Node>;
@@ -462,4 +460,30 @@ bool ScheduleUtils::HasReduceNode(const ascir::ImplGraph &impl_graph) {
   }
   return false;
 }
+
+bool ScheduleUtils::IsScalarInput(const std::vector<ge::Expression> &repeats) {
+  return std::all_of(repeats.begin(), repeats.end(),
+                     [](const ge::Expression &repeat) { return repeat == ge::sym::kSymbolOne; });
+}
+
+Status ScheduleUtils::SwapInputIndex(const ascir::NodeView &node, const int32_t idx1, const int32_t idx2) {
+  GELOGD("Swap input %d and %d for node %s[%s].", idx1, idx2, node->GetTypePtr(), node->GetNamePtr());
+  GE_ASSERT_TRUE(static_cast<uint32_t>(std::max(idx1, idx2)) < node->GetAllInDataAnchorsSize());
+  const auto &first_in_anchor = node->GetInDataAnchor(idx1);
+  const auto &second_in_anchor = node->GetInDataAnchor(idx2);
+  GE_ASSERT_NOTNULL(first_in_anchor);
+  GE_ASSERT_NOTNULL(second_in_anchor);
+  const auto &first_out_anchor = first_in_anchor->GetPeerOutAnchor();
+  const auto &second_out_anchor = second_in_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(first_out_anchor);
+  GE_ASSERT_NOTNULL(second_out_anchor);
+
+  GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(first_out_anchor, first_in_anchor));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::RemoveEdge(second_out_anchor, second_in_anchor));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(first_out_anchor, second_in_anchor));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(second_out_anchor, first_in_anchor));
+  return ge::SUCCESS;
+}
+
+
 }  // namespace optimize
