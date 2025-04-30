@@ -2738,20 +2738,31 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
     return ge::FAILED;
   }
 
-  uint32_t ori_concat_dim{0U};
-  for (uint32_t i = 0U; i < x0.axis_size.size(); ++i) {
-    if (x0.axis_size[i] != y.axis_size[i]) {
-      ori_concat_dim = i;
+  // 遍历向量化轴, 确定concat轴
+  size_t concat_dim = 0;
+  bool find_concat_dim = false;
+  for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
+    auto pos = y.vectorized_axis_pos[i];
+    if (x0.axis_size[pos] != y.axis_size[pos]) {
+      concat_dim = i;
+      find_concat_dim = true;
+      ss << "uint32_t concat_dim = " << i <<";" << std::endl;
+      GELOGI("find concat_dim:%zu, ", concat_dim);
       break;
     }
   }
-  for (size_t i = 0; i < y.vectorized_axis.size(); i++) {
-    auto pos = y.vectorized_axis_pos[i];
-    if (pos == ori_concat_dim) {
-      ss << "uint32_t concat_dim = " << i <<";" << std::endl;
-    }
-  }
-
+  GELOGD("x0_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s", 
+    x0.name.c_str(),
+    VectorToStr(x0.axis).c_str(), VectorToStr(x0.axis_size).c_str(), VectorToStr(x0.axis_strides).c_str(),
+    VectorToStr(x0.vectorized_axis).c_str(), VectorToStr(x0.vectorized_axis_pos).c_str(), 
+    VectorToStr(x0.vectorized_strides).c_str());
+  GELOGD("y_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s", 
+    y.name.c_str(),
+    VectorToStr(y.axis).c_str(), VectorToStr(y.axis_size).c_str(), VectorToStr(y.axis_strides).c_str(),
+    VectorToStr(y.vectorized_axis).c_str(), VectorToStr(y.vectorized_axis_pos).c_str(), 
+    VectorToStr(y.vectorized_strides).c_str());
+  GE_ASSERT_TRUE((find_concat_dim == true), "not find concat dim in vectorized_axis");
+ 
   ge::Expression y_first_shape_expr = One;
   ge::Expression y_first_stride_expr = One;
   ge::Expression y_last_shape_expr = One;
