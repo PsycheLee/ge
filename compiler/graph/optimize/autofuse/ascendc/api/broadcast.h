@@ -371,35 +371,9 @@ inline __aicore__ void BroadcastInt64(const LocalTensor<T> &dst, const LocalTens
   uint32_t kRatio = sizeof(T) / sizeof(int32_t);
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     if (src_z == 0) {
-      const int32_t scalar = 0.0;
-      const uint32_t one_max_rpt_calc_m = MAX_REPEAT_NUM * k_repeat_size / dst_inner_offset;
-      const uint32_t max_cnt = one_max_rpt_calc_m * dst_inner_offset;
-      const uint32_t rpt_loop_num = dst_m / one_max_rpt_calc_m;
-      uint32_t dst_offset = 0;
-      uint32_t dst_rpt_stride = (dst_inner_offset * sizeof(T)) / ONE_BLK_SIZE;
-      if (dst_rpt_stride < 256) {
-        AscendC::SetMaskCount();
-        AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
-        for (int32_t idx = 0; idx < rpt_loop_num; idx++) {
-          AscendC::Adds<int32_t, false>(dst_int32[dst_offset],
-            src_int32, scalar, MASK_PLACEHOLDER, MAX_REPEAT_NUM, {1, 1, (uint8_t)dst_rpt_stride, 0});
-          dst_offset += max_cnt;
-        }
-        uint32_t tail_cnt = dst_m - rpt_loop_num * one_max_rpt_calc_m;
-        AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(tail_cnt * dst_inner_offset * kRatio);
-        if (tail_cnt != 0) {
-          uint32_t tail_rpt = (tail_cnt * dst_inner_offset * sizeof(T) + ONE_REPEAT_BYTE_SIZE - 1) /
-            ONE_REPEAT_BYTE_SIZE;
-          AscendC::Adds<int32_t, false>(dst_int32[dst_offset],
-            src_int32, scalar, MASK_PLACEHOLDER, tail_rpt, {1, 1, (uint8_t)dst_rpt_stride, 0});
-        }
-        AscendC::SetMaskNorm();
-        AscendC::ResetMask();
-      } else {
-        for (int i = 0; i < dst_m; i++) {
-          AscendC::Adds(dst_int32[i * dst_inner_offset * kRatio], src_int32, scalar, dst_inner_offset * kRatio);
-        }
-      }
+      const uint32_t dst_shape[2] { dst_m, dst_k * kRatio};
+      const uint32_t src_shape[2] { src_m, src_k * kRatio};
+      AscendC::Broadcast<int32_t, 2, 0>(dst_int32, src_int32, dst_shape, src_shape, tmp_buf);
     } else {
       for (int i = 0; i < dst_m; i++) {
         DataCopy(dst_int32[i * dst_inner_offset * kRatio], src_int32, dst_inner_offset * kRatio);
