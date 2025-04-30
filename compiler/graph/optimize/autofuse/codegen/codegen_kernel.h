@@ -237,7 +237,8 @@ class Tiler : public Code {
 
   /* 尾块生成处理 */
   std::string GenAxisSizeNew(const ascir::AxisId id) const;
-  std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis, bool is_define = true) const;
+  std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis,
+                                            bool is_need_divide_sum, bool is_define = true) const;
   std::string CalcFromAxis(const ascir::AxisId id, bool is_define = true) const;
 };
 
@@ -320,7 +321,6 @@ struct ApiCall {
   std::vector<ApiTensor> outputs;
   ApiAttr api_attr;
   bool enable_cache { false };
-  std::string enable_cache_with_index;
 
   explicit ApiCall(const ascir::NodeView &node);
   Status Init(const ascir::NodeView &node);

@@ -24,7 +24,7 @@ constexpr uint64_t kStrideOne = 1U;
 constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
 const std::string kEnCache = "enable_cache";
-const std::string kEnCacheR = "enable_cache_r";
+const std::string kEnCacheR = "dis_enable_cache_r";
 constexpr int64_t kMaxGroupPerCompileUnit = 5;
 constexpr uint32_t kFuncIdBegin = 20000000;
 constexpr const char kInputTensorDescName[] = "input_tensor_desc";
@@ -470,6 +470,10 @@ static const bool IsInner(const ascir::Axis &axis) {
   return (axis.type == ascir::Axis::Type::kAxisTypeBlockInner || axis.type == ascir::Axis::Type::kAxisTypeTileInner);
 }
 
+static const bool IsTileInner(const ascir::Axis &axis) {
+  return (axis.type == ascir::Axis::Type::kAxisTypeTileInner);
+}
+
 const bool Tiler::IsFrom(ascir::AxisId src, ascir::AxisId dst) const {
   if (src == dst) {
     return true;
@@ -657,7 +661,8 @@ std::string codegen::Tiler::GenAxisSizeNew(const ascir::AxisId id) const {
   return ss.str();
 }
 
-std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis, bool is_define) const {
+std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis,
+                                                          bool is_need_divide_sum, bool is_define) const {
   stringstream ss;
 
   auto axis = this->GetAxis(id);
@@ -672,6 +677,10 @@ std::string codegen::Tiler::GenInnerLoopSizeAndActualSize(const ascir::AxisId id
         " ? " << axis.axis_size.Str() <<
         " : " << axis.tail_size.Str() << ";" << endl;
     ss << (is_define ? axis.loop_size.AsArg() : axis.loop_size.Str()) << " = " << axis.actual_size.Str() << ";" << endl;
+    if (is_need_divide_sum && IsTileInner(axis)) {
+      ss << "is_last_inner_block_tail" << " = (" << axis.actual_size.Str() << " == " << axis.tail_size.Str() << ");" << endl;
+    }
+
     ge::Expression actual_size = ge::Symbol(axis.actual_size.name.c_str());
     this->actual_sizes.emplace_back(std::make_pair(axis.size_expr, actual_size));
   }
@@ -3436,7 +3445,7 @@ bool IsLinkToBrdcst(const ascir::NodeView &node)
   return false;
 }
 
-bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string& enable_cache_with_index, bool is_ar,
+bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, bool is_ar,
                   bool is_link_to_brc = false) {
   if (IsOps<Data>(node) || node->GetInDataNodesSize() == 0U) {
     return false;
@@ -3445,7 +3454,6 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string& 
   if (IsOps<Load>(node)) {
     auto out = node->outputs[0];
     bool split_b = false;
-    std::ostringstream ss;
     int32_t matching_counts = 0;
     int32_t matching_success_counts = 0;
     int32_t matching_success_current = 0;
@@ -3465,14 +3473,12 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string& 
       }
     }
 
-    if (matching_success_counts > 1) {
-      ss << kEnCacheR << "_0 || " << kEnCacheR << "_1";
-    } else if (matching_success_counts == 1) {
-      bool condition = (matching_success_current == 1 && is_ar) || (matching_success_current != 1 && !is_ar);
-      ss << kEnCacheR << "_" << (condition ? "0" : "1");
+    if (matching_success_counts == 1) {
+      if ((matching_success_current == 1 && is_ar) || (matching_success_current != 1 && !is_ar)) {
+        split_b = false;
+      }
     }
 
-    enable_cache_with_index = ss.str();
     if (is_link_to_brc) {
       return split_b;
     } else {
@@ -3486,7 +3492,7 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string& 
   for (auto &in : node->inputs()) {
     if (in != nullptr) {
       auto prev_node = in->anchor.GetOwnerNode();
-      if (IsNodeSplitB(std::dynamic_pointer_cast<ge::AscNode>(prev_node), tiler, enable_cache_with_index, is_ar, true)) {
+      if (IsNodeSplitB(std::dynamic_pointer_cast<ge::AscNode>(prev_node), tiler, is_ar, true)) {
         return true;
       }
     }
@@ -3548,7 +3554,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     GE_CHK_STATUS_RET(call->Init(node));
     current_loop->AddCall(call);
     call->api_attr.offset = Zero;
-    call->enable_cache = IsNodeSplitB(node, tiler, call->enable_cache_with_index, current_loop->is_ar);
+    call->enable_cache = IsNodeSplitB(node, tiler, current_loop->is_ar);
     call->axis = current_loop->axis_id;
     call->depth = current_axis.size();
     if (node->GetType() == Store::Type || node->GetType() == Load::Type) {
@@ -3711,7 +3717,7 @@ Status Loop::GenerateBody(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       if (this->axis_id != ge::kIdNone) {
         auto axis = tiler.GetAxis(this->axis_id);
         if (axis.is_split_b && body.call->enable_cache && this->is_graph_has_reduce_node) {
-          ss << "if (" << body.call->enable_cache_with_index << ") {" << std::endl;
+          ss << "if (" << kEnCacheR << ") {" << std::endl;
         } else if (axis.is_split_b && body.call->enable_cache) {
           ss << "if (" << kEnCache << ") {" << std::endl;
         }
@@ -3835,7 +3841,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
   current_axis.push_back(this->axis_id);
 
   if (axis.type == Axis::Type::kAxisTypeBlockOuter) {
-    ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id, this->axis_id);
+    ss << tiler.GenInnerLoopSizeAndActualSize(axis.split_pair_other_id, this->axis_id, false);
     GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
     "Codegen generate body failed when axis type is block outer");
   } else {
@@ -3858,6 +3864,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
          << std::endl;
 
       ss << "int prev_index = -1;" << std::endl;
+      ss << "bool is_last_inner_block_tail = true;" << std::endl;
       ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << " - " <<
          KernelUtils::FindNearestPower2() << "(" << axis.loop_size.Str() << "); " << axis << "++) " << "{" << std::endl;
       /* 计算axis在尾块的索引 */
@@ -3880,7 +3887,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       for (const auto& tensor : tpipe.tensors) {
         for (auto axis_id: tensor.second.vectorized_axis) {
           if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
-            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id);
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, true);
             vectorized_axis.insert(axis_id);
           }
         }
@@ -3908,7 +3915,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       for (const auto& tensor : tpipe.tensors) {
         for (auto axis_id: tensor.second.vectorized_axis) {
           if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
-            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, false);
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, true, false);
             vectorized_axis.insert(axis_id);
           }
         }
@@ -3972,7 +3979,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       for (const auto& tensor : tpipe.tensors) {
         for (auto axis_id: tensor.second.vectorized_axis) {
           if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
-            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id);
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, true);
             vectorized_axis.insert(axis_id);
           }
         }
@@ -4047,7 +4054,7 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       for (const auto& tensor : tpipe.tensors) {
         for (auto axis_id: tensor.second.vectorized_axis) {
           if (vectorized_axis.find(axis_id) == vectorized_axis.end()) {
-            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id);
+            ss << tpipe.tiler.GenInnerLoopSizeAndActualSize(axis_id, this->axis_id, false);
             vectorized_axis.insert(axis_id);
           }
         }
@@ -4108,31 +4115,27 @@ void Loop::GenerateEnCacheCondition(const Tiler &tiler, const TPipe &tpipe, cons
   if (this->is_graph_has_reduce_node) {
     Axis thile_out_axis_another = GetTileOutAxisAnother(tiler, axis);
     for (auto body: this->bodys) {
-      if (body.type == LoopType::LOOP) {
-        ss << "bool " << kEnCacheR << "_0" <<" = (" << axis << " < 1) || ((" << tiler.block_dim << " * "
-           << block_in_size.Str().get() << " + " << axis << ") % " << tile_out_axis.loop_size << " < 1);" << std::endl;
-        break;
+      if (body.type != LoopType::CALL || body.call->unit == ge::ComputeUnit::kUnitNone || !body.call->enable_cache) {
+        continue;
       }
 
-      if (body.call->unit != ge::ComputeUnit::kUnitNone && body.call->enable_cache) {
-        if (is_need_divide_sum) {
-          std::stringstream ss1;
-          ss1 << kEnCacheR << "_1" << " = (" << " prev_index == -1) || (" << axis << " / "
-              << thile_out_axis_another.loop_size << " != prev_index / " << thile_out_axis_another.loop_size << ");"
-              << std::endl;
-          ss1 << "prev_index = " << axis << ";" << std::endl;
-          std::string ss2 = ss1.str();
-          if (is_redefine_var) {
-            ss << ss2;
-          } else {
-            ss << "bool " << ss2;
-          }
+      if (is_need_divide_sum) {
+        std::stringstream ss1;
+        ss1 << kEnCacheR  << " = (" << " prev_index == -1) || (" << axis << " / "
+            << thile_out_axis_another.loop_size << " != prev_index / " << thile_out_axis_another.loop_size
+            << ") || (is_last_inner_block_tail);" << std::endl;
+        ss1 << "prev_index = " << axis << ";" << std::endl;
+        std::string ss2 = ss1.str();
+        if (is_redefine_var) {
+          ss << ss2;
         } else {
-          ss << "bool " << kEnCacheR << "_1" << " = (" << axis << " < 1) || ((" << axis << ") % "
-             << thile_out_axis_another.loop_size << " < 1);" << std::endl;
+          ss << "bool " << ss2;
         }
-        break;
+      } else {
+        ss << "bool " << kEnCacheR  << " = (" << axis << " < 1) || ((" << axis << ") % "
+            << thile_out_axis_another.loop_size << " < 1);" << std::endl;
       }
+      break;
     }
   } else {
     for (auto body : this->bodys) {

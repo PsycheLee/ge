@@ -202,12 +202,12 @@ class ScheduleUtils {
         if (axis_ids[i] != origin_ids[j]) {
           continue;
         }
-        if (axis_strides[j] != ge::ops::Zero) {
-          return false;
+        if (axis_strides[j] == ge::ops::Zero) {
+          return true;
         }
       }
     }
-    return true;
+    return false;
   }
 
   static bool IsBroadcastNeedMemUnique(const ascir::NodeView &node, const std::vector<ascir::AxisId> &axis_ids) {
