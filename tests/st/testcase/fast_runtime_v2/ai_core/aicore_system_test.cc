@@ -594,7 +594,6 @@ TEST_F(AICoreLoweringST, TestOptAndDynamic) {
 }
 
 TEST_F(AICoreLoweringST, TestAutofuseNode) {
-  //dlog_setlevel(-1, 0, 1);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevelInfo();
   // 1、构图
@@ -604,11 +603,13 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("AscBackend", false).Build();
   // 2、设置bin_path
   auto fused_graph_node = graph->FindNode("fused_graph");
+  auto fused_graph_node1 = graph->FindNode("fused_graph1");
+
   std::string cmake_binary_dir = CMAKE_BINARY_DIR;
   std::string autofuse_stub_so_path = cmake_binary_dir + "/tests/depends/op_stub/libautofuse_stub.so";
   (void)ge::AttrUtils::SetStr(fused_graph_node->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
-  auto fused_graph_node1 = graph->FindNode("fused_graph1");
   (void)ge::AttrUtils::SetStr(fused_graph_node1->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
+
   // 3、设置lowringfunc
   auto op_desc = fused_graph_node->GetOpDesc();
   (void)ge::AttrUtils::SetStr(op_desc, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
@@ -658,6 +659,83 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
   ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbolic infer: symbol is from graph input"), -1);
+  stub.GetSlogStub().Clear();
+}
+
+TEST_F(AICoreLoweringST, TestAutofuseNodeWithTilingCacheAndInferMerge) {
+  GertRuntimeStub stub;
+  stub.GetSlogStub().SetLevelInfo();
+  setenv("ENABLE_TILING_CACHE", "1", 1);
+  // 构图
+  auto graph = ShareGraph::AutoFuseNodeGraph();
+  graph->TopologicalSorting();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("AscBackend", false).Build();
+  // 设置bin_path
+  auto fused_graph_node = graph->FindNode("fused_graph");
+  auto fused_graph_node1 = graph->FindNode("fused_graph1");
+
+  std::string cmake_binary_dir = CMAKE_BINARY_DIR;
+  std::string autofuse_stub_so_path = cmake_binary_dir + "/tests/depends/op_stub/libautofuse_stub.so";
+  (void)ge::AttrUtils::SetStr(fused_graph_node->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
+  (void)ge::AttrUtils::SetStr(fused_graph_node1->GetOpDesc(), "bin_file_path", autofuse_stub_so_path);
+
+  // 设置used_sym_num
+  constexpr int64_t all_sym_num = 16;
+  (void)ge::AttrUtils::SetInt(graph, "_all_symbol_num", all_sym_num);
+
+  // 设置lowringfunc
+  auto op_desc = fused_graph_node->GetOpDesc();
+  (void)ge::AttrUtils::SetStr(op_desc, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
+  auto op_desc1 = fused_graph_node1->GetOpDesc();
+  (void)ge::AttrUtils::SetStr(op_desc1, ge::kAttrLowingFunc, "kAutoFuseLoweringFunc");
+
+  // 设置_symbol_infer_shape_cache_key
+  (void)ge::AttrUtils::SetStr(fused_graph_node->GetOpDesc(), "_symbol_infer_shape_cache_key", "xxxxxx");
+  (void)ge::AttrUtils::SetStr(fused_graph_node1->GetOpDesc(), "_symbol_infer_shape_cache_key", "xxxxxx");
+
+  // 图执行器
+  ModelDescHolder model_desc_holder = ModelDescHolderFaker().Build();
+  model_desc_holder.SetSpaceRegistry(gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+  auto graph_convert = GraphConverter().SetModelDescHolder(&model_desc_holder);
+  bg::ValueHolder::PopGraphFrame();
+  auto exe_graph = graph_convert.ConvertComputeGraphToExecuteGraph(graph, global_data);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "AutofuseSTGraph");
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, root_model);
+  ASSERT_NE(model_executor, nullptr);
+
+  // 图执行
+  auto ess = StartExecutorStatistician(model_executor);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+  FakeTensors inputs = FakeTensors({2, 3}, 4);
+  FakeTensors outputs = FakeTensors({3, 4}, 2);
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+  ess->Clear();
+  // 第一次迭代，添加Tiling缓存
+  ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Not find cache, execute tiling and add cache."), -1);
+  ASSERT_EQ(stub.GetSlogStub().FindLog(DLOG_INFO, "Find cache, start to apply cache."), -1);
+  // 第二次迭代
+  ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.GetTensorList(), inputs.size(),
+                                    outputs.GetTensorList(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Find cache, start to apply cache."), -1);
+
+  ess->PrintExecutionSummary();
+  // 打开Tiling缓存不在构造SymbolTiling节点，改为构造CacheableSymbolTiling
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "SymbolTiling"), 0);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "CacheableSymbolTiling"), 4);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "PrepareSymbolTilingCache"), 4);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("AscBackend", "InferShape"), 2);
+  rtStreamDestroy(stream);
+  unsetenv("ENABLE_TILING_CACHE");
+  stub.GetSlogStub().SetLevel(DLOG_ERROR);
   stub.GetSlogStub().Clear();
 }
 // todo test launch with flag

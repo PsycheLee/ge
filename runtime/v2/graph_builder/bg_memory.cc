@@ -263,8 +263,10 @@ ValueHolderPtr AllocFixedFeatureMemory(const ValueHolderPtr &session_id_holder,
         auto allocator_holder = bg::ValueHolder::CreateSingleDataOutput("GetUserAllocatorOrFixedBaseAllocator",
             {placement_holder, session_id_holder, global_data.GetStreamById(kDefaultMainStreamId)});
         GE_ASSERT_NOTNULL(allocator_holder);
+        AllocatorDesc allocator_desc = {placement, AllocatorUsage::kAllocNodeOutput};
+        auto init_l2_allocator = global_data.GetOrCreateAllocator(allocator_desc);
         auto out_addr = ValueHolder::CreateSingleDataOutput("AllocFixedFeatureMemory",
-                                                            {allocator_holder, size_holder});
+                                                            {allocator_holder, size_holder, init_l2_allocator});
         return {out_addr};
       });
   GE_ASSERT_TRUE(!addr_vec.empty());

@@ -42,7 +42,9 @@ graphStatus InferShape4ReduceCommon(gert::InferSymbolShapeContext *context) {
     return ge::GRAPH_SUCCESS;
   }
   auto axes_size = axes_tensor->GetSymbolicValue()->size();
-  auto dtype = context->GetInputDesc(1)->GetDataType();
+  auto input1_desc = context->GetInputDesc(1);
+  GE_ASSERT_NOTNULL(input1_desc);
+  auto dtype = input1_desc->GetDataType();
   GE_ASSERT(dtype == DT_INT32 || dtype == DT_INT64, "axes datatype %s, must in (DT_INT32，DT_INT64)",
             TypeUtils::DataTypeToSerialString(dtype).c_str());
   if (dtype == DT_INT32) {
@@ -87,6 +89,7 @@ graphStatus InferShape4BiasAddGrad(gert::InferSymbolShapeContext *context) {
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
   auto data_format = attrs->GetStr(0);
+  GE_ASSERT_NOTNULL(data_format);
   std::vector<int64_t> reduce_axes;
   if (strcmp(data_format, "NCHW") && strcmp(data_format, "NHWC")) {
     GELOGE(PARAM_INVALID, "data_format should be NHWC or NCHW");
@@ -174,8 +177,9 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
   GE_ASSERT_NOTNULL(attrs);
 
   size_t real_dim_num = x_shape->GetDimNum();
-  GE_ASSERT_NOTNULL(attrs->GetListInt(0));
-  int64_t begin_norm_axis = *(attrs->GetInt(0));
+  auto begin_norm_axis_ptr = attrs->GetInt(0);
+  GE_ASSERT_NOTNULL(begin_norm_axis_ptr);
+  int64_t begin_norm_axis = *(begin_norm_axis_ptr);
   if (begin_norm_axis < 0) {
     begin_norm_axis += static_cast<int64_t>(real_dim_num);
   }

@@ -114,6 +114,10 @@ struct CacheableTilingFwkData {
   size_t data_dependency;
 };
 
+ge::graphStatus ApplyTilingCache(KernelContext *context, const TilingCacheValue &buffer);
+ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key,
+                               CacheableTilingFwkData &cacheable_fwk_data);
+
 inline ge::graphStatus BuildTilingOutputs(const ge::FastNode *node, KernelContext *context) {
   (void) node;
   //todo tilingfunc
