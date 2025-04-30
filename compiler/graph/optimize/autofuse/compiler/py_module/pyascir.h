@@ -66,6 +66,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Select)           \
   OP(Sigmoid)          \
   OP(Concat)           \
-  OP(Where)
-
+  OP(Where)            \
+  OP(Gather)
 #endif

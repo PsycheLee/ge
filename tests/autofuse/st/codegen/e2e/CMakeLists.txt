@@ -36,6 +36,7 @@ add_library(e2e_com SHARED
     ./e2e_load_bitwiseand_store.cpp
     ./e2e_load_where_store.cpp
     ./e2e_load_strided_slice_store.cpp
+    ./e2e_gather_abs_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     ascir
@@ -91,3 +92,4 @@ add_subdirectory(load_bitwiseand_store)
 add_subdirectory(load_where_store_expect_code)
 add_subdirectory(load_strided_slice_store)
 add_subdirectory(load_rsum_ra_store)
+add_subdirectory(gather_abs_one_axis)

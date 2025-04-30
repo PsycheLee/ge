@@ -310,6 +310,7 @@ struct ApiAttr {
   bool isNumericReduce = false;
   bool isTailBlock = false;
   float negative_slope = 0.0;
+  int64_t gather_axis = 0;
 };
 
 struct ApiCall {

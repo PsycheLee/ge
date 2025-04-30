@@ -10,6 +10,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/compare.cpp
         ../reg_func/concat.cpp
         ../reg_func/div.cpp
+        ../reg_func/gather.cpp
         ../reg_func/logical_and.cpp
         ../reg_func/logical_not.cpp
         ../reg_func/logical_or.cpp
@@ -65,6 +66,7 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/compare.cpp
     ../reg_func/concat.cpp
     ../reg_func/div.cpp
+    ../reg_func/gather.cpp
     ../reg_func/logical_and.cpp
     ../reg_func/logical_not.cpp
     ../reg_func/logical_or.cpp

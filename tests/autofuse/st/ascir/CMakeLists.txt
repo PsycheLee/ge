@@ -20,6 +20,7 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_reduce.cpp
     reg_func/test_reg_func_cast.cpp
     reg_func/test_reg_func_isfinite.cpp
+    reg_func/test_reg_func_gather.cpp
 )
 
 target_include_directories(test_ascir_st PRIVATE

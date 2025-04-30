@@ -30,6 +30,7 @@ inline constexpr char kIndexAttr[] = "index";
 inline constexpr char kValueAttr[] = "value";
 inline constexpr char kExprAttr[] = "expr";
 inline constexpr char kOffsetAttr[] = "offset";
+inline constexpr char kAxisAttr[] = "axis";
 inline constexpr char kOutputOpType[] = "Output";
 inline constexpr char kDataOpType[] = "Data";
 inline constexpr char kAscGraphAttr[] = "ascgraph";
@@ -194,6 +195,7 @@ int ApiInfo::set(PyObject *self, PyObject *value, void *closure) {
       {"store", ge::ComputeType::kComputeStore},         {"elemwise", ge::ComputeType::kComputeElewise},
       {"broadcast", ge::ComputeType::kComputeBroadcast}, {"reduce", ge::ComputeType::kComputeReduce},
       {"transpose", ge::ComputeType::kComputeTranspose},  {"concat", ge::ComputeType::kComputeConcat},
+      {"gather", ge::ComputeType::kComputeGather},
   };
 
   auto type_iter = name_to_type.find(string(val));
@@ -217,7 +219,7 @@ PyObject *ApiInfo::get(PyObject *self, void *closure) {
       {ge::ComputeType::kComputeStore, "store"},         {ge::ComputeType::kComputeReduceStore, "reduce_store"},
       {ge::ComputeType::kComputeElewise, "elewise"},     {ge::ComputeType::kComputeBroadcast, "broadcast"},
       {ge::ComputeType::kComputeReduce, "reduce"},       {ge::ComputeType::kComputeTranspose, "transpose"},
-      {ge::ComputeType::kComputeConcat, "concat"},
+      {ge::ComputeType::kComputeConcat, "concat"},       {ge::ComputeType::kComputeGather, "gather"},
   };
 
   auto type_iter = type_to_name.find(hint_type->api_info->compute_type);
@@ -997,6 +999,8 @@ DEFINE_IR_ATTR_ACCESSORS(Output, AscOutputIrAttrDef, kIndexAttr, int64_t, PyLong
                          SetIndex, GetIndex)
 DEFINE_IR_ATTR_ACCESSORS(IndexExpr, AscIndexExprIrAttrDef, kExprAttr, int64_t, PyLong_Check, PyLong_FromLong,
                          PyLong_AsLong, SetExpr, GetExpr)
+DEFINE_IR_ATTR_ACCESSORS(Gather, AscGatherIrAttrDef, kAxisAttr, int64_t, PyLong_Check, PyLong_FromLong,
+                         PyLong_AsLong, SetAxis, GetAxis)
 
 DEFINE_IR_ATTR_ACCESSORS(
     Scalar, AscScalarIrAttrDef, kValueAttr, std::string, PyUnicode_Check,
@@ -1079,6 +1083,7 @@ const std::map<std::string, typename IrAttr<OpType>::handler> IrAttr<OpType>::at
     {"Output", AutoRegAttrHandle<ge::ascir_op::Output, kIndexAttr>::RegHandle},
     {"Load", AutoRegAttrHandle<ge::ascir_op::Load, kOffsetAttr>::RegHandle},
     {"Store", AutoRegAttrHandle<ge::ascir_op::Store, kOffsetAttr>::RegHandle},
+    {"Gather", AutoRegAttrHandle<ge::ascir_op::Gather, kAxisAttr>::RegHandle},
 };
 PyTypeObject &OpsOperatorTypeObject::GetPyType() {
   return pytype;

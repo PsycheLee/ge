@@ -69,6 +69,7 @@ static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
     {ge::ComputeType::kComputeReduce, "reduce"},
     {ge::ComputeType::kComputeConcat, "concat"},
     {ge::ComputeType::kComputeTranspose, "transpose"},
+    {ge::ComputeType::kComputeGather, "gather"},
     {ge::ComputeType::kComputeInvalid, "invalid"}
   };
 

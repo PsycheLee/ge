@@ -140,7 +140,7 @@ class TestAscir():
         cast.x = x
         cast.attr.api.compute_type = "elemwise"
         try:
-          graph.infer_dtypes()
+            graph.infer_dtypes()
         except Exception as e:
             assert e.args[0] == 'Infer dtype failed for cast Cast; input_dtypes: [2], output_dytpes: [29]'
 
@@ -461,6 +461,168 @@ class TestAutofuseLoadAbsStore():
         impl_graphs = fuser.autofuse(hint_graph)
         op_proto, tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graph)
 
+
+class TestAutofuseGatherAbsStore():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("GatherAbsStore")
+        size_of_z0 = ascir.SizeExpr(4001)
+        z0 = graph.create_axis("z0", size_of_z0)
+        size_of_z1 = ascir.SizeExpr(100)
+        z1 = graph.create_axis("z1", size_of_z1)
+        size_of_z2 = ascir.SizeExpr(1000)
+        z2 = graph.create_axis("z2", size_of_z2)
+
+        assert z0.size.expression == "4001"
+        assert z1.size.expression == "100"
+        assert z2.size.expression == "1000"
+
+        data_0 = ascir.ops.Data("data_0", graph)
+        data_0.attr.sched.axis = [z0]
+        data_0.y.axis = [z0]
+        data_0.y.size = [4001]
+        data_0.y.strides = [1]
+        data_0.y.dtype = ascir.dtypes.float32
+
+        data_1 = ascir.ops.Data("data_1", graph)
+        data_1.attr.sched.axis = [z1, z2]
+        data_1.y.axis = [z1, z2]
+        data_1.y.size = [100, 1000]
+        data_1.y.strides = [1000, 1]
+        data_1.y.dtype = ascir.dtypes.int64
+
+        gather_0 = ascir.ops.Gather("gather_0")
+        gather_0.attr.ir_attr.axis = 0
+        gather_0.attr.api.compute_type = "gather"
+        gather_0.attr.sched.axis = [z1, z2]
+        gather_0.x1 = data_0.y
+        gather_0.x2 = data_1.y
+        gather_0.y.axis = [z1, z2]
+        gather_0.y.size = [100, 1000]
+        gather_0.y.strides = [1000, 1]
+        gather_0.y.dtype = ascir.dtypes.float32
+
+        abs_0 = ascir.ops.Abs("abs_0")
+        abs_0.attr.sched.axis = [z1, z2]
+        abs_0.x = gather_0.y
+        abs_0.y.axis = [z1, z2]
+        abs_0.y.size = [100, 1000]
+        abs_0.y.strides = [1000, 1]
+        abs_0.y.dtype = ascir.dtypes.float32
+
+        store_0 = ascir.ops.Store("store_0")
+        store_0.attr.sched.axis = [z1, z2]
+        store_0.x = abs_0.y
+        store_0.y.axis = [z1, z2]
+        store_0.y.size = [100, 1000]
+        store_0.y.strides = [1000, 1]
+        store_0.y.dtype = ascir.dtypes.float32
+
+        output_0 = ascir.ops.Output("output_0")
+        output_0.attr.sched.axis = [z1, z2]
+        output_0.x = store_0.y
+        output_0.y.dtype = ascir.dtypes.float32
+        graph.set_axis_map({z0:[z0], z1:[z1], z2:[z2]})
+        return graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: GatherAbsStore\n",
+            "Sizes:\n",
+            "Axis:\n",
+            "  z0: 4001, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1: 100, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2: 1000, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "Nodes:\n",
+            "  data_0: Data (0)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z0, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z0, }\n",
+            "    .y.repeats = {4001, }\n",
+            "    .y.strides = {1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  data_1: Data (1)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = int64_t\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  gather_0: Gather (2)\n",
+            "    .ir_attr =  {.axis = i: 0\n",
+            "    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .api:\n",
+            "      .compute_type = gather\n",
+            "    .x1 = data_0.y\n",
+            "    .x2 = data_1.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  abs_0: Abs (3)\n",
+            "    .axis = {z1, z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = gather_0.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  store_0: Store (4)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = abs_0.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {z1, z2, }\n",
+            "    .y.repeats = {100, 1000, }\n",
+            "    .y.strides = {1000, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  output_0: Output (5)\n",
+            "    .ir_attr =  {    }\n",
+            "    .axis = {z1, z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = store_0.y\n",
+            "    .y.dtype = float32\n",
+            "    .y.axis = {}\n",
+            "    .y.repeats = {}\n",
+            "    .y.strides = {}\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    def test_optimize(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+        hint_graph = self.construct_graph()
+        schedule_results = fuser.autofuse(hint_graph)
+        assert len(schedule_results) == 0
+
+    def test_codegen(self):
+        options = AutofuserOptions()
+        fuser = Autofuser(options)
+
+        hint_graph = self.construct_graph()
+        impl_graphs = fuser.autofuse(hint_graph)
+        op_proto, tiling_def, host_tiling, op_kernel = fuser.codegen(hint_graph, impl_graphs)
 
 class TestAutofuseLoadConcatStore():
     @staticmethod
@@ -1068,7 +1230,7 @@ class TestCodeGenLoadAbsStore():
     def test_construct_graph(self):
         graph = self.construct_graph()
         try :
-          graph.infer_dtypes()
+            graph.infer_dtypes()
         except Exception as e:
             print(e.args)
         debug_str = ascir.utils.debug_str(graph)

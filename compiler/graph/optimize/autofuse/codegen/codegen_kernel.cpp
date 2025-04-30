@@ -1455,6 +1455,12 @@ Status ApiCall::ParseAttr(const ascir::NodeView& node) {
     GELOGI("name:%s, negative_slope:%f", node->GetNamePtr(), api_attr.negative_slope);
   }
 
+  if (IsOps<Gather>(node)) {
+    GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", api_attr.gather_axis),
+                            "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
+    GELOGI("name:%s, axis:%lld", node->GetNamePtr(), api_attr.gather_axis);
+  }
+
   return ge::SUCCESS;
 }
 
@@ -3019,6 +3025,36 @@ Status LeakyReluApiCall(std::string binaryname, const TPipe &tpipe, const std::v
     return ge::SUCCESS;
 }
 
+Status LoadGatherApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
+                         std::string &result) {
+  std::stringstream ss;
+  const auto& x1 = inputs[0].get(); // param_gm
+  const auto& x2 = inputs[1].get(); // indices_gm
+  const auto& y = outputs[0].get(); // dst_ub
+  DataCopyParams param_x1;
+  DataCopyParams param_x2;
+  DataCopyParams param;
+  std::string x1_offset = tpipe.tiler.Offset(current_axis, x1.axis, x1.axis_strides);
+  std::string dst_offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
+  if (api_attr.gather_axis + 1 != x1.axis_size.size()) {
+    // 非尾轴及其他不支持场景报错并给出维测信息
+    GELOGE(ge::FAILED, "Gather not support auto fuse when axis is not last axis, current axis = %d", api_attr.gather_axis);
+    return ge::FAILED;
+  } else {
+    if (x1.axis_size.size() == 1) { // param only have 1 axis
+      ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << dst_offset << "], "
+         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
+         << tpipe.tmp_buf << ");" << std::endl;
+    } else {
+      GELOGE(ge::FAILED, "too many axis, current axis only support 1");
+      return ge::FAILED;
+    }
+  }
+  result = ss.str();
+  return ge::SUCCESS;
+}
 
 Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const {
   using Funcptr = std::function<int32_t(std::string, const TPipe&, const std::vector<ascir::AxisId>&,
@@ -3078,7 +3114,8 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
       {LeakyRelu::Type, {"LeakyRelu", LeakyReluApiCall}},
       {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}},
-      {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}}
+      {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}},
+      {Gather::Type, {"GatherExtend", LoadGatherApiCall}}
   };
 
   std::vector<reference_wrapper<const Tensor>> input_tensors;
@@ -3571,7 +3608,6 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     if (node->GetType() == Store::Type || node->GetType() == Load::Type) {
       node->attr.ir_attr->GetAttrValue("offset", call->api_attr.offset);
     }
-
     for (auto in : node->inputs()) {
       if (in == nullptr) {
         call->inputs.emplace_back(nullptr);
