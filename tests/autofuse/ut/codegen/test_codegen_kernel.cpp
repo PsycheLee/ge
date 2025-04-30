@@ -8,6 +8,7 @@
 #include "ascir_ops_utils.h"
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
+#include "common_utils.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -3417,8 +3418,10 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
 
   store1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store1->outputs[0].attr.mem.tensor_id = 1;
+  store1->outputs[0].attr.repeats = {s0, s1};
   store2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   store2->outputs[0].attr.mem.tensor_id = 2;
+  store2->outputs[0].attr.repeats = {s0, s1};
 
   workspace1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   workspace1->outputs[0].attr.mem.tensor_id = 1;
@@ -3430,8 +3433,10 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
 
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load1->outputs[0].attr.mem.tensor_id = 3;
+  load1->outputs[0].attr.repeats = {s0, s1};
   load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load2->outputs[0].attr.mem.tensor_id = 4;
+  load2->outputs[0].attr.repeats = {s0, s1};
 
   y1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   y1->outputs[0].attr.mem.tensor_id = 5;
@@ -3462,7 +3467,101 @@ TEST(CodegenKernel, TwoWorkspaceCodegen) {
     "GlobalTensor<half> global_1;\n"
     "global_1.SetGlobalBuffer((__gm__ half*)workspace);\n"
     "GlobalTensor<half> global_2;\n"
-    "global_2.SetGlobalBuffer((__gm__ half*)(workspace) + (0 + KernelUtils::BlkAlign<uint8_t>((t.s0 * t.s1))));\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)((__gm__ uint8_t*)(workspace) + (0 + (Max(0, (2 * t.s0 * t.s1))))));\n"
+  });
+}
+
+TEST(CodegenKernel, TwoWorkspaceReuseAsInputCodegen) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Workspace workspace_op1("workspace1");
+  Workspace workspace_op2("workspace2");
+
+  Load load_op1("load1");
+  Load load_op2("load2");
+
+  Output y_op1("y1");
+  Output y_op2("y2");
+
+  graph.AddNode(workspace_op1);
+  graph.AddNode(workspace_op2);
+  graph.AddNode(load_op1);
+  graph.AddNode(load_op2);
+  graph.AddNode(y_op1);
+  graph.AddNode(y_op2);
+
+  workspace_op1.y.dtype = ge::DT_FLOAT16;
+  *workspace_op1.y.axis = {z0.id, z1.id};
+
+  workspace_op2.y.dtype = ge::DT_FLOAT16;
+  *workspace_op2.y.axis = {z0.id, z1.id};
+
+  load_op1.x = workspace_op1.y;
+  load_op1.y.dtype = ge::DT_FLOAT16;
+  *load_op1.y.axis = {z0.id, z1.id};
+
+  load_op2.x = workspace_op2.y;
+  load_op2.y.dtype = ge::DT_FLOAT16;
+  *load_op2.y.axis = {z0.id, z1.id};
+
+  y_op1.x = load_op1.y;
+  y_op1.ir_attr.SetIndex(0);
+  y_op2.x = load_op2.y;
+  y_op2.ir_attr.SetIndex(1);
+
+  auto load1 = graph.FindNode("load1");
+  auto load2 = graph.FindNode("load2");
+  auto workspace1 = graph.FindNode("workspace1");
+  auto workspace2 = graph.FindNode("workspace2");
+  auto y1 = graph.FindNode("y1");
+  auto y2 = graph.FindNode("y2");
+
+  workspace1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  workspace1->outputs[0].attr.mem.tensor_id = 1;
+  workspace1->outputs[0].attr.repeats = {s0, s1};
+
+  workspace2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  workspace2->outputs[0].attr.mem.tensor_id = 1;
+  workspace2->outputs[0].attr.repeats = {s0, s1};
+
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load1->outputs[0].attr.mem.tensor_id = 3;
+  load1->outputs[0].attr.repeats = {s0, s1};
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load2->outputs[0].attr.mem.tensor_id = 4;
+  load2->outputs[0].attr.repeats = {s0, s1};
+
+  y1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  y1->outputs[0].attr.mem.tensor_id = 5;
+  y2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  y2->outputs[0].attr.mem.tensor_id = 6;
+
+  workspace1->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  workspace2->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+
+  ::ascir::ScheduleResult schedule_result;
+  schedule_result.output_nodes.push_back(y1);
+  schedule_result.output_nodes.push_back(y2);
+  schedule_result.workspace_nodes.push_back(workspace1);
+  schedule_result.workspace_nodes.push_back(workspace2);
+
+  codegen::Kernel kernel(graph.GetName());
+  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  std::string result;
+  kernel.GlobalTensorInit(result);
+  EXPECT_EQ(result, std::string{
+    "GlobalTensor<half> global_3;\n"
+    "global_3.SetGlobalBuffer((__gm__ half*)y1);\n"
+    "GlobalTensor<half> global_4;\n"
+    "global_4.SetGlobalBuffer((__gm__ half*)y2);\n"
+    "GlobalTensor<half> global_1;\n"
+    "global_1.SetGlobalBuffer((__gm__ half*)workspace);\n"
   });
 }
 
@@ -5102,4 +5201,196 @@ TEST(CodegenKernel, GenerateTQueBind) {
       "TQueBind<TPosition::VECIN, TPosition::VECOUT, 1> q0;\n"
       "tpipe.InitBuffer(q0, q0_buf_num, KernelUtils::BlkAlign<uint8_t>(q0_size));\n\n\n"
   });
+}
+
+TEST(CodegenKernel, CalculateWorkspaceSize_Test) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Store store_op1("store1");
+  Store store_op2("store2");
+
+  Workspace workspace_op1("workspace1");
+  Workspace workspace_op2("workspace2");
+
+  Load load_op1("load1");
+  Load load_op2("load2");
+
+  graph.AddNode(store_op1);
+  graph.AddNode(store_op2);
+  graph.AddNode(workspace_op1);
+  graph.AddNode(workspace_op2);
+  graph.AddNode(load_op1);
+  graph.AddNode(load_op2);
+
+  store_op1.y.dtype = ge::DT_FLOAT16;
+  *store_op1.y.axis = {z0.id, z1.id};
+
+  workspace_op1.x = store_op1.y;
+  workspace_op1.y.dtype = ge::DT_FLOAT16;
+  *workspace_op1.y.axis = {z0.id, z1.id};
+
+  store_op2.y.dtype = ge::DT_FLOAT16;
+  *store_op2.y.axis = {z0.id, z1.id};
+
+  workspace_op2.x = store_op2.y;
+  workspace_op2.y.dtype = ge::DT_FLOAT16;
+  *workspace_op2.y.axis = {z0.id, z1.id};
+
+  load_op1.x = workspace_op1.y;
+  load_op1.y.dtype = ge::DT_FLOAT16;
+  *load_op1.y.axis = {z0.id, z1.id};
+
+  load_op2.x = workspace_op2.y;
+  load_op2.y.dtype = ge::DT_FLOAT16;
+  *load_op2.y.axis = {z0.id, z1.id};
+
+  auto load1 = graph.FindNode("load1");
+  auto load2 = graph.FindNode("load2");
+  auto workspace1 = graph.FindNode("workspace1");
+  auto workspace2 = graph.FindNode("workspace2");
+  auto store1 = graph.FindNode("store1");
+  auto store2 = graph.FindNode("store2");
+
+  store1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store1->outputs[0].attr.mem.tensor_id = 1;
+  store1->outputs[0].attr.repeats = {s0, s1, s2, s3};
+  store2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store2->outputs[0].attr.mem.tensor_id = 2;
+  store2->outputs[0].attr.repeats = {s0, s1, s2};
+
+  workspace1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  workspace1->outputs[0].attr.mem.tensor_id = 1;
+
+  workspace2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  workspace2->outputs[0].attr.mem.tensor_id = 2;
+
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load1->outputs[0].attr.mem.tensor_id = 3;
+  load1->outputs[0].attr.repeats = {s2, s3};
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load2->outputs[0].attr.mem.tensor_id = 4;
+  load2->outputs[0].attr.repeats = {s0, s1};
+
+  workspace1->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+  workspace2->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+
+  std::vector<ge::AscNodePtr> workspace_nodes = {workspace1, workspace2};
+  auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
+  EXPECT_EQ(ws_size.ToString(), "(512 * Ceiling(((Max(Max(0, (2 * s0 * s1)), (2 * s0 * s1 * s2)) + Max(Max(0, (2 * s2 * s3)), (2 * s0 * s1 * s2 * s3))) * Rational(1 , 512))))");
+}
+
+TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar(4);
+  auto s1 = graph.CreateSizeVar(8);
+  auto s2 = graph.CreateSizeVar(16);
+  auto s3 = graph.CreateSizeVar(32);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  // workspace被2个load多引用，引用大小不同
+  Store store_op1("store1");
+  Workspace workspace_op1("workspace1");
+  Load load_op1("load1");
+  Load load_op2("load2");
+
+  graph.AddNode(store_op1);
+  graph.AddNode(workspace_op1);
+  graph.AddNode(load_op1);
+  graph.AddNode(load_op2);
+
+  store_op1.y.dtype = ge::DT_FLOAT16;
+  *store_op1.y.axis = {z0.id, z1.id};
+
+  workspace_op1.x = store_op1.y;
+  workspace_op1.y.dtype = ge::DT_FLOAT16;
+  *workspace_op1.y.axis = {z0.id, z1.id};
+
+  load_op1.x = workspace_op1.y;
+  load_op1.y.dtype = ge::DT_FLOAT16;
+  *load_op1.y.axis = {z0.id, z1.id};
+
+  load_op2.x = workspace_op1.y;
+  load_op2.y.dtype = ge::DT_FLOAT16;
+  *load_op2.y.axis = {z0.id, z1.id};
+
+  auto load1 = graph.FindNode("load1");
+  auto load2 = graph.FindNode("load2");
+  auto workspace1 = graph.FindNode("workspace1");
+  auto store1 = graph.FindNode("store1");
+
+  store1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  store1->outputs[0].attr.mem.tensor_id = 1;
+
+  workspace1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  workspace1->outputs[0].attr.mem.tensor_id = 1;
+
+  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load1->outputs[0].attr.mem.tensor_id = 3;
+  
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load2->outputs[0].attr.mem.tensor_id = 4;
+
+  workspace1->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+
+  {
+    // ws size为完整大小4*8*16*32 * sizeof(fp16)
+    store1->outputs[0].attr.repeats = {s0, s1, s2, s3};
+    load1->outputs[0].attr.repeats = {s1, s3};
+    load2->outputs[0].attr.repeats = {s2, s3};
+    std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
+    auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
+    EXPECT_EQ(ws_size.ToString(), "32768");
+  }
+
+  {
+    // ws size为完整大小4*8*16*32 * sizeof(fp16)
+    store1->outputs[0].attr.repeats = {s1, s3};
+    load1->outputs[0].attr.repeats = {s1, s3};
+    load2->outputs[0].attr.repeats = {s0, s1, s2, s3};
+    std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
+    auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
+    EXPECT_EQ(ws_size.ToString(), "32768");
+  }
+
+  {
+    // ws size为取最大值4*8*16*32
+    store1->outputs[0].attr.repeats = {s1, s3};
+    load1->outputs[0].attr.repeats = {s1, s2, s3};
+    load2->outputs[0].attr.repeats = {s1, s3};
+    std::vector<ge::AscNodePtr> workspace_nodes = {workspace1};
+    auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
+    EXPECT_EQ(ws_size.ToString(), "8192");
+  }
+}
+
+TEST(CodegenKernel, CalculateWorkspaceSize_WarnTest) {
+  ge::AscGraph graph("test_graph");
+  Workspace workspace_op1("workspace1");
+  Load load_op1("load1");
+  graph.AddNode(workspace_op1);
+  graph.AddNode(load_op1);
+
+  auto load1 = graph.FindNode("load1");
+  {
+    std::vector<ge::AscNodePtr> workspace_nodes = {load1};
+    auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
+    EXPECT_EQ(ws_size.ToString(), "0");
+  }
+
+  {
+    std::vector<ge::AscNodePtr> workspace_nodes = {nullptr, nullptr};
+    auto ws_size = ascgen_utils::CalculateWorkspaceSize(workspace_nodes);
+    EXPECT_EQ(ws_size.ToString(), "0");
+  }
 }

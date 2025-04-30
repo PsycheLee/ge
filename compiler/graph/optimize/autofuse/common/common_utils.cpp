@@ -36,8 +36,11 @@
 #include <vector>
 #include <regex>
 #include <climits>
+#include "common/ge_common/debug/log.h"
 
 namespace ascgen_utils {
+constexpr int WORKSPACE_ALIGN_SIZE = 512;
+
 std::string CamelToLowerSneak(const std::string &str) {
   std::string s1 = std::regex_replace(str, std::regex("(.)([A-Z][a-z]+)"),"$1_$2");
   std::string s2 = std::regex_replace(s1, std::regex("([a-z0-9])([A-Z])"), "$1_$2");
@@ -81,5 +84,67 @@ bool GetRealPath(const std::string& file_path, std::string& real_file_path)
   }
   real_file_path = buf;
   return true;
+}
+
+ge::Expression GetTensorSize(const ge::AscTensor &tensor) {
+  if (tensor.attr.repeats.size() == 0U) {
+    return ge::Symbol(0);
+  }
+  ge::Expression tensor_size = ge::Symbol(1);
+  for (const auto &repeat : tensor.attr.repeats) {
+    tensor_size = ge::sym::Mul(tensor_size, repeat);
+  }
+  auto dtype_size = ge::GetSizeByDataType(tensor.attr.dtype);
+  tensor_size = ge::sym::Mul(tensor_size, ge::Symbol(dtype_size));
+  return tensor_size;
+}
+
+ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &ws_node) {
+  ge::Expression ws_size = ge::Symbol(0);
+  if (ws_node->inputs().size() > 0) {
+    auto in = ws_node->inputs[0U];
+    int64_t tensor_id = in.attr.mem.tensor_id;
+    auto in_size = GetTensorSize(in);
+    ws_size = ge::sym::Max(ws_size, in_size);
+  }
+  auto out = ws_node->outputs[0U];
+  for (auto &peer_input :  out.anchor.GetPeerInDataAnchors()) {
+    auto load_node = std::dynamic_pointer_cast<ge::AscNode>(peer_input->GetOwnerNode());
+    auto out_size = GetTensorSize(load_node->outputs[0U]);
+    ws_size = ge::sym::Max(ws_size, out_size);
+  }
+  return ws_size;
+}
+
+ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspace_nodes) {
+  ge::Expression total_workspace_size = ge::Symbol(0);
+  if (workspace_nodes.empty()) {
+    return total_workspace_size;
+  }
+  std::unordered_map<int64_t, ge::Expression> max_sizes;
+  for (const auto &node : workspace_nodes) {
+    if (node == nullptr) {
+      GELOGW("[AscgenCommon][CalculateWorkspaceSize] node is nullptr");
+      return total_workspace_size;
+    }
+    if (node->GetType() != "Workspace") {
+      GELOGW("[AscgenCommon][CalculateWorkspaceSize] node[%s] is not workspace", node->GetName().c_str());
+      return total_workspace_size;
+    }
+    auto ws_size = CalculateOneWorkspaceSize(node);
+    int64_t tensor_id = node->outputs[0U].attr.mem.tensor_id;
+    if (max_sizes.find(tensor_id) == max_sizes.end()) {
+      max_sizes[tensor_id] = ws_size;
+    } else {
+      max_sizes[tensor_id] = ge::sym::Max(max_sizes[tensor_id], ws_size);
+    }
+    GELOGD("[AscgenCommon][CalculateWorkspaceSize] node[%s] tensor id[%ld] tensor size[%s]",
+           node->GetName().c_str(), tensor_id, max_sizes[tensor_id].ToString());
+  }
+  for (const auto &pair : max_sizes) {
+    total_workspace_size = ge::sym::Add(total_workspace_size, pair.second);
+  }
+  GELOGD("[AscgenCommon][CalculateWorkspaceSize] workspace total size[%s]", total_workspace_size.ToString());
+  return ge::sym::Align(total_workspace_size, WORKSPACE_ALIGN_SIZE);
 }
 }

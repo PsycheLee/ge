@@ -190,6 +190,9 @@ add_library(ascgen_common SHARED
 if (ENABLE_OPEN_SRC)
     target_link_libraries(ascgen_common PUBLIC
         -lgcov
+        graph
+        ascir
+        aihac_symbolizer
         mmpa
         c_sec
         slog
@@ -203,6 +206,7 @@ else ()
         mmpa
         c_sec
         slog
+        graph
         json
         ascend_protobuf
     )

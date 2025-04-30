@@ -454,7 +454,7 @@ class Kernel {
   std::vector<ascir::TensorId> constant_tensors;
   std::vector<ascir::TensorId> ub_scalar_tensors;
   std::vector<GM_ADDR> workspaces;
-  std::vector<ascir::TensorId> workspace_tensors;
+  std::map<ascir::TensorId, ge::Expression> workspace_tensors;
 
   std::string name;
 

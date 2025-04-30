@@ -239,7 +239,7 @@ Status Tensor::SetGlobalBuffer(GM_ADDR global, const std::string &offset, std::s
 
   if (!offset.empty() && offset != "0") {
     ss << name << ".SetGlobalBuffer("
-      << "(__gm__ " << dtype_name << "*)(" << global << ") + (" << offset << "));";
+      << "(__gm__ " << dtype_name << "*)((__gm__ uint8_t*)(" << global << ") + (" << offset << ")));";
   } else {
     ss << name << ".SetGlobalBuffer("
       << "(__gm__ " << dtype_name << "*)" << global << ");";
@@ -4296,10 +4296,11 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
 
   std::stringstream offset_ss;
   offset_ss << "0";
+  auto it_ws_tensors = this->workspace_tensors.begin();
   for (size_t i = 0UL; i < this->workspaces.size(); i++) {
-    auto tensor = this->tpipe.tensors.find(this->workspace_tensors[i]);
+    auto tensor = this->tpipe.tensors.find(it_ws_tensors->first);
     if (tensor == this->tpipe.tensors.end()) {
-      GELOGE(ge::FAILED, "Codegen workspace tensor id[%ld] not found", this->workspace_tensors[i]);
+      GELOGE(ge::FAILED, "Codegen workspace tensor id[%ld] not found", it_ws_tensors->first);
       return ge::FAILED;
     }
 
@@ -4308,9 +4309,8 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
     GE_CHK_STATUS_RET(tensor->second.SetGlobalBuffer(this->workspaces[i], offset_ss.str(), local_result),
       "Codegen set global buffer failed");
     ss << local_result << std::endl;
-    GE_CHK_STATUS_RET(KernelUtils::BlkAlign(ge::DT_UINT8, local_result),
-      "Codegen tensor[%ld, %s] merge scope[%ld] not supported");
-    offset_ss << " + " << local_result << "(" << this->tiler.Size(tensor->second.GetTensorSize()) << ")";
+    offset_ss << " + " << "(" << this->tiler.Size(it_ws_tensors->second) << ")";
+    it_ws_tensors++;
   }
   result = ss.str();
   return ge::SUCCESS;
@@ -4399,8 +4399,15 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     }
   }
   for (auto workspace : schedule_result.workspace_nodes) {
-    kernel.workspaces.emplace_back(GM_ADDR("workspace"));
-    kernel.workspace_tensors.emplace_back(workspace->outputs[0].attr.mem.tensor_id);
+    GE_ASSERT_NOTNULL(workspace, "schedule_result workspace node is null");
+    auto ws_size = CalculateOneWorkspaceSize(workspace);
+    ascir::TensorId t_id = workspace->outputs[0].attr.mem.tensor_id;
+    if (kernel.workspace_tensors.find(t_id) != kernel.workspace_tensors.end()) {
+      kernel.workspace_tensors[t_id] = ge::sym::Max(kernel.workspace_tensors[t_id], ws_size);
+    } else {
+      kernel.workspaces.emplace_back(GM_ADDR("workspace"));
+      kernel.workspace_tensors[t_id] = ws_size;
+    }
   }
 
   for (auto node: graph.GetAllNodes()) {
@@ -4474,10 +4481,11 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         auto all_sizevar = graph.GetAllSizeVar();
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
           "Codegen add tensor failed");
-      } else if (IsWorkspaceTensor(*output)) {
+      } else if (IsOps<Workspace>(node)) {
         continue;  // has same id with workspace, add tensor by store node(workspace`s in node)
       } else if (IsOps<Store>(node)) {
-        // 存在多个Store节点写同一个Output的不同offset场景
+        // 1. 多个Store节点写同一个Output的不同offset场景
+        // 2. 多个schedule group之间通过workspace承接输出
         if (kernel.tpipe.tensors.find(output->attr.mem.tensor_id) == kernel.tpipe.tensors.cend()) {
           GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, tensor_name), "Codegen add tensor failed");
         }
@@ -4493,6 +4501,18 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     for (auto output : node->outputs()) {
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(ge::ascir::AscTensorUtils::Index(*output));
       kernel.tpipe.AddTensor(*output, tensor_name);
+    }
+  }
+
+  for (auto node : schedule_result.workspace_nodes) {
+    GE_ASSERT_TRUE(IsOps<Workspace>(node), "schedule_result node[%s] is not workspace", node->GetName().c_str());
+    auto &output = node->outputs[0U];
+    // workspace作为schedule group之间的输入时需要在此处AddTensor
+    // 作为schedule group之间的输出时映射为store的输出，在Store节点被AddTensor
+    if (kernel.tpipe.tensors.find(output.attr.mem.tensor_id) == kernel.tpipe.tensors.cend()) {
+      GELOGD("Workspace node[%s] is input in a schedule group, tensor id[%ld]",
+             node->GetName().c_str(), output.attr.mem.tensor_id);
+      GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(output, "workspace"), "Codegen add tensor failed");
     }
   }
 

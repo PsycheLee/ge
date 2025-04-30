@@ -38,6 +38,11 @@ namespace codegen {
     void TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
                            const std::vector<ascir::ScheduleResult>& schedule_results) const;
     std::string GenTilingCacheFunc(const ascir::HintGraph &graph, const std::map<std::string, std::string> &shape_info) const;
+    std::string TilingGenWorkspaceSize(const std::vector<ascir::ScheduleResult>& schedule_results) const;
+    void TilingMappingSymbolToTiling(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                     std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
+    void TilingProcessSymbolToTiling(const ascir::ImplGraph &graph, size_t res_num, size_t group_num,
+                                     std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
 }

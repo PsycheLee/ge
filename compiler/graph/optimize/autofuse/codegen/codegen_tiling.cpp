@@ -101,6 +101,62 @@ std::string TilingLib::TilingFuncDef(const HintGraph &graph, const std::vector<a
   return ss.str();
 }
 
+void TilingLib::TilingProcessSymbolToTiling(const ascir::ImplGraph &graph, size_t res_num, size_t group_num,
+                                            std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const {
+  for (auto size : graph.GetAllSizeVar()) {
+    if (size->expr.IsConstExpr()) {
+      continue;
+    }
+    std::string ori_sym = size->expr.ToString();
+    std::string tiling_var = "tiling->schedule_result" + std::to_string(res_num) +
+                             "_g" + std::to_string(group_num) + "_tiling_data";
+                             ori_sym_tiling_map[ori_sym] = tiling_var;
+    GELOGD("TilingProcessSymbolToTiling make tiling var set [%s:%s]", ori_sym.c_str(), tiling_var.c_str());
+  }
+}
+
+void TilingLib::TilingMappingSymbolToTiling(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                            std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const {
+  if ((schedule_results.size() == 0) || ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1))) {
+    ori_sym_tiling_map.clear();
+  } else {
+    for (size_t i = 0; i < schedule_results.size(); i++) {
+      for (size_t j = 0; j < schedule_results[i].schedule_groups.size(); j++) {
+        for (auto graph : schedule_results[i].schedule_groups[j].impl_graphs) {
+          TilingProcessSymbolToTiling(graph, i, j, ori_sym_tiling_map);
+        }
+      }
+    }
+  }
+}
+
+std::string TilingLib::TilingGenWorkspaceSize(const std::vector<ascir::ScheduleResult>& schedule_results) const {
+  ge::Expression ws_size = ge::Symbol(0);
+  if (!schedule_results.empty()) {
+    ws_size = ascgen_utils::CalculateWorkspaceSize(schedule_results[0].workspace_nodes);
+  }
+  GELOGI("TilingGenWorkspaceSize generate workspace size is %s", ws_size.ToString().c_str());
+  std::unordered_map<std::string, std::string> ori_sym_tiling_map;
+  TilingMappingSymbolToTiling(schedule_results, ori_sym_tiling_map);
+  std::vector<std::pair<ge::Expression, ge::Expression>> sizes;
+  std::vector<ge::Expression> ori_symbols = ws_size.FreeSymbols();
+  for (auto &ori : ori_symbols) {
+    if (!(ori.IsConstExpr())) {
+      std::string tiling_var;
+      if (ori_sym_tiling_map.empty()) {
+        tiling_var = "tiling->" + ori.ToString();
+      } else {
+        tiling_var = ori_sym_tiling_map.at(ori.ToString()) + "." + ori.ToString();
+      }
+      ge::Expression tiling_sizevar = ge::Symbol(tiling_var.c_str());
+      GELOGD("TilingGenWorkspaceSize make tiling var set [%s:%s]", ori.ToString().c_str(), tiling_var.c_str());
+      sizes.emplace_back(std::make_pair(ori, tiling_sizevar));
+    }
+  }
+  std::string ws_size_str = ws_size.Replace(sizes).ToString();
+  return ws_size_str;
+}
+
 void TilingLib::TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const std::string& var_define, 
                                   const std::vector<ascir::ScheduleResult>& schedule_results) const {
   if ((schedule_results.size() == 0) || ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1))) {
@@ -145,7 +201,7 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std:
   ss << "  tiling->set_ub_size(ub_size);" << std::endl;
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
-  ss << "  *workspaceSize = 32 * 1024;" << std::endl;
+  ss << "  *workspaceSize = " << TilingGenWorkspaceSize(schedule_results) << ";" << std::endl;
   ss << std::endl;
 
   ss << "  return ge::GRAPH_SUCCESS;" << std::endl;

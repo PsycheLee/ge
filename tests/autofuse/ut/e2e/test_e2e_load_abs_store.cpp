@@ -207,7 +207,7 @@ extern "C" ge::graphStatus test_graphTilingFunc(uint32_t s0, uint32_t s1, uint32
   tiling->set_ub_size(ub_size);
   if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}
   *blockDim = tiling->get_block_dim();
-  *workspaceSize = 32 * 1024;
+  *workspaceSize = 0;
 
   return ge::GRAPH_SUCCESS;
 }
