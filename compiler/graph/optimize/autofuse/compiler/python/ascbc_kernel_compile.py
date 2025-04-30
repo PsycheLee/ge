@@ -145,6 +145,9 @@ def ascbc_kernel_compile(
     if enable_parallel_compile:
         _options_ += ['--cce-long-call=true']
         os.environ['ASCENDC_PAR_COMPILE_JOB'] = '1'
+        # 防止compile_op组件编译时make信息打屏
+        if 'MAKEFLAGS' not in os.environ:
+            os.environ['MAKEFLAGS'] = '-s'
 
     origin_func_name = graph_name
     ascendc_src_file = graph_name + "_op_kernel.cpp"
