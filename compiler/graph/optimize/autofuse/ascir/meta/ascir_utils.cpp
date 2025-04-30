@@ -9,14 +9,14 @@
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "ascendc_ir/utils/ascend_graph_code_dumper.h"
 #include "file_utils.h"
-#include "graph/ge_context.h"
 
 namespace {
 constexpr int32_t DUMP_ID_WIDTH = 8;
-const int32_t kBaseOfIntegerValue = 10;
+constexpr int32_t kBaseOfIntegerValue = 10;
 }  // namespace
 
 namespace ascir::utils {
+static uint64_t kDumpGraphIndex = 0UL;
 static std::string DtypeToStr(ge::DataType dtype) {
   const char *kTypeName[] = {
       [ge::DT_FLOAT] = "float32", [ge::DT_FLOAT16] = "float16", [ge::DT_INT8] = "int8_t",
@@ -61,17 +61,16 @@ std::stringstream GetDumpGraphPrefixAndCreateDir() {
 
 static std::string ComputeTypeToStr(ge::ComputeType compute_type) {
   static const std::map<ge::ComputeType, std::string> kTypeToStr = {
-    {ge::ComputeType::kComputeLoad, "load"},
-    {ge::ComputeType::kComputeStore, "store"},
-    {ge::ComputeType::kComputeReduceStore, "reduce_store"},
-    {ge::ComputeType::kComputeElewise, "elewise"},
-    {ge::ComputeType::kComputeBroadcast, "broadcast"},
-    {ge::ComputeType::kComputeReduce, "reduce"},
-    {ge::ComputeType::kComputeConcat, "concat"},
-    {ge::ComputeType::kComputeTranspose, "transpose"},
-    {ge::ComputeType::kComputeGather, "gather"},
-    {ge::ComputeType::kComputeInvalid, "invalid"}
-  };
+      {ge::ComputeType::kComputeLoad, "load"},
+      {ge::ComputeType::kComputeStore, "store"},
+      {ge::ComputeType::kComputeReduceStore, "reduce_store"},
+      {ge::ComputeType::kComputeElewise, "elewise"},
+      {ge::ComputeType::kComputeBroadcast, "broadcast"},
+      {ge::ComputeType::kComputeReduce, "reduce"},
+      {ge::ComputeType::kComputeConcat, "concat"},
+      {ge::ComputeType::kComputeTranspose, "transpose"},
+      {ge::ComputeType::kComputeGather, "gather"},
+      {ge::ComputeType::kComputeInvalid, "invalid"}};
 
   auto it = kTypeToStr.find(compute_type);
   if (it != kTypeToStr.end()) {
@@ -138,11 +137,10 @@ static std::string MemHardwareToStr(ge::MemHardware mem_hardware) {
 
 static std::string PositionToStr(ge::Position position) {
   static const std::map<ge::Position, std::string> gPositionToStr = {
-    {ge::Position::kPositionGM, "TPosition::GM"},
-    {ge::Position::kPositionVecIn, "TPosition::VECIN"},
-    {ge::Position::kPositionVecCalc, "TPosition::VECCALC"},
-    {ge::Position::kPositionVecOut, "TPosition::VECOUT"}
-  };
+      {ge::Position::kPositionGM, "TPosition::GM"},
+      {ge::Position::kPositionVecIn, "TPosition::VECIN"},
+      {ge::Position::kPositionVecCalc, "TPosition::VECCALC"},
+      {ge::Position::kPositionVecOut, "TPosition::VECOUT"}};
   auto it = gPositionToStr.find(position);
   if (it != gPositionToStr.end()) {
     return it->second;
@@ -201,17 +199,23 @@ static std::stringstream &GraphSizeStr(std::stringstream &ss, const ascir::Graph
 }
 
 static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph &graph) {
+  static const std::map<ge::Axis::Type, std::string> kTypeToStr = {
+      {ge::Axis::Type::kAxisTypeOriginal, "ORIGINAL"},   {ge::Axis::Type::kAxisTypeBlockOuter, "BLOCK_OUT"},
+      {ge::Axis::Type::kAxisTypeBlockInner, "BLOCK_IN"}, {ge::Axis::Type::kAxisTypeTileOuter, "TILE_OUT"},
+      {ge::Axis::Type::kAxisTypeTileInner, "TILE_IN"},   {ge::Axis::Type::kAxisTypeMerged, "MERGED"},
+  };
+
   ss << "Axis:" << std::endl;
   auto all_axis = graph.GetAllAxis();
   std::map<ge::AxisId, std::string> axis_id_to_name = GetAxisIdToName(all_axis);
   for (auto &axis : all_axis) {
-    ss << "  " << axis->name << ": " << std::string(axis->size.Str().get()) << ", ";
-
-    const char *axis_type_str[] = {
-        [ascir::Axis::Type::kAxisTypeOriginal] = "ORIGINAL",   [ascir::Axis::Type::kAxisTypeBlockOuter] = "BLOCK_OUT",
-        [ascir::Axis::Type::kAxisTypeBlockInner] = "BLOCK_IN", [ascir::Axis::Type::kAxisTypeTileOuter] = "TILE_OUT",
-        [ascir::Axis::Type::kAxisTypeTileInner] = "TILE_IN",   [ascir::Axis::Type::kAxisTypeMerged] = "MERGED"};
-    ss << axis_type_str[axis->type];
+    ss << "  " << axis->name << "(" << axis->id << ") : " << std::string(axis->size.Str().get()) << ", ";
+    auto iter = kTypeToStr.find(axis->type);
+    if (iter != kTypeToStr.end()) {
+      ss << iter->second;
+    } else {
+      ss << "UNKNOWN";
+    }
 
     if (!axis->from.empty()) {
       ss << ", from: {";
@@ -228,70 +232,6 @@ static std::stringstream &GraphAxisStr(std::stringstream &ss, const ascir::Graph
     ss << std::endl;
   }
   return ss;
-}
-
-template <typename T>
-static void PrintTensorData(const T *data, size_t len, std::stringstream &ss) {
-  bool first = true;
-  for (size_t i = 0; i < len; ++i) {
-    if (first) {
-      first = false;
-    } else {
-      ss << ',';
-    }
-    ss << data[i];
-  }
-}
-
-static void PrintShape(const ge::GeShape &shape, std::stringstream &ss) {
-  ss << "Shape[";
-  PrintTensorData(shape.GetDims().data(), shape.GetDims().size(), ss);
-  ss << "]";
-}
-
-static void PrintTensor(const ge::GeTensor &t, std::stringstream &ss) {
-  auto &shape = t.GetTensorDesc().GetShape();
-  if (shape.GetDimNum() > 1 || shape.GetShapeSize() > 64) {
-    PrintShape(shape, ss);
-    return;
-  }
-  if (shape.GetDimNum() == 1) {
-    ss << '[';
-  }
-
-#define PT(type)                                                                               \
-  PrintTensorData(static_cast<const type *>(static_cast<const void *>(t.GetData().GetData())), \
-                  t.GetData().GetSize() / sizeof(type), ss)
-
-#define CASE(gdt, cdt) \
-  case gdt:            \
-    PT(cdt);           \
-    break
-
-  switch (t.GetTensorDesc().GetDataType()) {
-    CASE(ge::DT_FLOAT, float);
-    CASE(ge::DT_INT8, int8_t);
-    CASE(ge::DT_INT32, int32_t);
-    CASE(ge::DT_UINT8, uint8_t);
-    CASE(ge::DT_INT16, int16_t);
-    CASE(ge::DT_UINT16, uint16_t);
-    CASE(ge::DT_UINT32, uint32_t);
-    CASE(ge::DT_INT64, int64_t);
-    CASE(ge::DT_UINT64, uint64_t);
-    CASE(ge::DT_DOUBLE, double);
-    CASE(ge::DT_BOOL, bool);
-      // does not support float16
-    default:
-      ss << "Data type " << DtypeToStr(t.GetTensorDesc().GetDataType()) << ", ";
-      PrintShape(shape, ss);
-      break;
-  }
-#undef CASE
-#undef PT
-
-  if (shape.GetDimNum() == 1) {
-    ss << ']';
-  }
 }
 
 static std::stringstream &NodeAttrStr(std::stringstream &ss, const ascir::Graph &graph, ascir::NodeView &node,
@@ -421,20 +361,31 @@ void DumpGraph(const ascir::Graph &graph, const std::string &suffix, const uint3
     return;
   }
 
-  static uint64_t total_id{0UL};
+  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  DumpComputeGraph(compute_graph, suffix);
+
   static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
   std::stringstream ss;
   ss << prefix.str();
-  const auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
-  ge::GraphUtils::DumpGrphToOnnx(*compute_graph, ss.str(), suffix);
   auto dump_asc_graph = DebugStr(graph, verbose);
-  ss << "ascgraph_" << std::setw(DUMP_ID_WIDTH) << std::setfill('0') << total_id++;
+  ss << "ascgraph_" << std::setw(DUMP_ID_WIDTH) << std::setfill('0') << kDumpGraphIndex;
   ss << "_" << graph.GetName() << "_" << suffix << "_" << graph_id << ".txt";
   std::ofstream f_stream(ss.str());
   if (f_stream.is_open()) {
     f_stream << dump_asc_graph << std::endl;
     f_stream.close();
   }
+  ++kDumpGraphIndex;
+}
+
+void DumpComputeGraph(const ge::ComputeGraphPtr &compute_graph, const std::string &suffix) {
+  if (IsNoNeedDump() || (compute_graph == nullptr)) {
+    return;
+  }
+  static std::stringstream prefix = GetDumpGraphPrefixAndCreateDir();
+  std::stringstream gss;
+  gss << compute_graph->GetName() << "_" << suffix;
+  ge::GraphUtils::DumpGrphToOnnx(*compute_graph, prefix.str(), gss.str());
 }
 
 void DumpImplGraphs(const std::vector<ascir::Graph> &graphs, const std::string &suffix) {
@@ -483,7 +434,7 @@ std::string DebugStr(const ascir::Graph &graph, bool verbose) {
 
     // Node inputs
     for (uint32_t index = 0U; index < node->GetAllInDataAnchorsSize(); index++) {
-      auto in_anchor = node->GetInDataAnchor(index);
+      auto in_anchor = node->GetInDataAnchor(static_cast<int32_t>(index));
       if (in_anchor == nullptr) {
         continue;
       }
@@ -507,9 +458,7 @@ std::string DebugImplGraphStr(const ascir::ImplGraph &graph) {
   return DebugStr(graph, true);
 }
 
-void DumpScheduleResult(const ScheduleResult &schedule_result,
-                        const std::string &suffix,
-                        uint32_t graph_id,
+void DumpScheduleResult(const ScheduleResult &schedule_result, const std::string &suffix, uint32_t graph_id,
                         bool verbose) {
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     for (const auto &impl_graph : schedule_group.impl_graphs) {

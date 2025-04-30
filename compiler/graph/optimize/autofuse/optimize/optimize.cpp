@@ -510,6 +510,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
                            std::vector<::ascir::ScheduleResult> &fused_schedule_results) {
   GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
+  ascir::utils::DumpComputeGraph(fused_graph, "BaseFusedGraph");
   if (options_.graph_type == GraphType::kFusedAscBackend) {
     return OptimizeFusedAscBackend(fused_graph, fused_schedule_results);
   }
