@@ -3097,6 +3097,30 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringStrideLessZero) {
   ASSERT_EQ(asc_graph, nullptr);
 }
 
+TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringInDimNotEqualOutDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    std::vector<int64_t> begin = {0, 0, 1};
+    std::vector<int64_t> end = {60, 60, 10};
+    std::vector<int64_t> stride = {2, 1, 1};
+    auto slice = es::StridedSliceD(data0, begin, end, stride);
+    slice.SetSymbolShape({"o0", "o1", "o2", "o3"});
+    es_graph_->SetOutput(slice, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto slice = cg->FindNode("StridedSliceD_0");
+  ASSERT_NE(slice, nullptr);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(asc_graph, nullptr);
+}
+
 TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringBeginLessZero) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

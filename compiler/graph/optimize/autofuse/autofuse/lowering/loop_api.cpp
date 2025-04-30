@@ -295,6 +295,12 @@ KernelBox StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &
     GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
     return StoreExtern(dst);
   }
+  if (output_dims.size() != input_dims.size()) {
+    GELOGW("Skip lowering since the input dim %lu does not match the output dim %lu.",
+      input_dims.size(), output_dims.size());
+    return StoreExtern(dst);
+  }
+
   const auto config = StrideSliceParam(start, stride);
   auto loop_var = LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
   return SetLoopKernel(dst, loop_var).Realize();
