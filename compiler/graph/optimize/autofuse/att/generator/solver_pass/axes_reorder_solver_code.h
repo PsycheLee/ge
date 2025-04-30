@@ -114,41 +114,7 @@ inline std::string GenAxesReorderSolverInput() {
 
 inline std::string GenDestructor() {
   std::string codes = "";
-  codes += "  ~AxesReorderSolver() {\n";
-  codes += "   if (input_.input_vars != nullptr) {\n";
-  codes += "     delete[] input_.input_vars;\n";
-  codes += "   }\n";
-  codes += "   if (input_.tiling_vars != nullptr) {\n";
-  codes += "     for (uint32_t i = 0; i < input_.tiling_vars_size; ++i) {\n";
-  codes += "       if (input_.tiling_vars[i]!= nullptr) {\n";
-  codes += "         if (input_.tiling_vars[i]->rel_cons!= nullptr) {\n";
-  codes += "           delete[] input_.tiling_vars[i]->rel_cons;\n";
-  codes += "         }\n";
-  codes += "         if (input_.tiling_vars[i]->upper_bound_vars!= nullptr) {\n";
-  codes += "           delete[] input_.tiling_vars[i]->upper_bound_vars;\n";
-  codes += "         }\n";
-  codes += "       }\n";
-  codes += "     }\n";
-  codes += "     delete[] input_.tiling_vars;\n";
-  codes += "   }\n";
-  codes += "   if (input_.pure_mc_vars!= nullptr) {\n";
-  codes += "     delete[] input_.pure_mc_vars;\n";
-  codes += "   }\n";
-  codes += "   if (input_.local_buffer_vars!= nullptr) {\n";
-  codes += "     delete[] input_.local_buffer_vars;\n";
-  codes += "   }\n";
-  codes += "   if (input_.all_cons!= nullptr) {\n";
-  codes += "     for (uint32_t i = 0; i < input_.all_cons_size; ++i) {\n";
-  codes += "       if (input_.all_cons[i]->rel_tiling_vars!= nullptr) {\n";
-  codes += "         delete[] input_.all_cons[i]->rel_tiling_vars;\n";
-  codes += "       }\n";
-  codes += "       if (input_.all_cons[i]->rel_in_shapes!= nullptr) {\n";
-  codes += "         delete[] input_.all_cons[i]->rel_in_shapes;\n";
-  codes += "       }\n";
-  codes += "     }\n";
-  codes += "     delete[] input_.all_cons;\n";
-  codes += "   }\n";
-  codes += "  }\n";
+  codes += "  ~AxesReorderSolver() {}\n";
   return codes;
 }
 

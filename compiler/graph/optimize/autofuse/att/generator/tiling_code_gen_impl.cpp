@@ -1680,17 +1680,13 @@
    tiling_func_.AddLine("  if (tilingCaseId == -1) {");
    tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The user didn't specify tilingCaseId, iterate all templates.\");");
    tiling_func_.AddLine("    TilingDataCopy tmp_tiling;");
-   tiling_func_.AddLine("    size_t malloc_size = 0;");
    GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(tiling_model_info_.size()), "Gen SaveCaseNumInfo failed.");
-   for (const auto &model_info : tiling_model_info_) {
-     tiling_func_.AddLine("    malloc_size = Max(malloc_size, sizeof(TilingCase" + std::to_string(model_info.tiling_case_id) + "Impl));");
-   }
-   tiling_func_.AddLine("    void* memory = malloc(malloc_size);");
    tiling_func_.AddLine("    TilingCaseImpl *tilingCaseImplPtr;");
    for (const auto &model_info : tiling_model_info_) {
      std::string tiling_id_str = std::to_string(model_info.tiling_case_id);
-     tiling_func_.AddLine("    tilingCaseImplPtr = new (memory) TilingCase" + std::to_string(model_info.tiling_case_id) +
-                          "Impl(corenum);");
+     tiling_func_.AddLine("    TilingCase" + std::to_string(model_info.tiling_case_id) +
+                          "Impl case" + std::to_string(model_info.tiling_case_id) + "(corenum);");
+     tiling_func_.AddLine("    tilingCaseImplPtr = &case" + std::to_string(model_info.tiling_case_id) + ";");
      tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId " + tiling_id_str +
                           ".\");");
      if (config_.with_tiling_ctx) {
@@ -1707,7 +1703,6 @@
    tiling_func_.AddLine("      OP_LOGI(OP_NAME, \"[PROF]Among the templates, tiling case %u is the best choice.\""
        ", tiling_data.get_tiling_key());");
    tiling_func_.AddLine("    }");
-   tiling_func_.AddLine("    free(memory);");
    tiling_func_.AddLine("  } else {");
    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"[PROF]Calculating the tiling data for tilingCaseId %u.\", tilingCaseId);");
    GE_ASSERT_SUCCESS(GenSaveCaseNumInfo(1), "Gen SaveCaseNumInfo failed.");
