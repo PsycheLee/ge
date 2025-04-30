@@ -163,7 +163,7 @@ inline Status GetPeerOutNode(const NodePtr &node, NodePtr &peer_out_node, const 
 inline Status GetPeerInNodes(const NodePtr &node, std::vector<NodePtr> &peer_in_nodes, const int32_t out_data_idx) {
   const auto out_anchor = node->GetOutDataAnchor(out_data_idx);
   GE_ASSERT_NOTNULL(out_anchor);
-  for (const auto& peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+  for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
     GE_ASSERT_NOTNULL(peer_in_anchor);
     const auto peer_in_node = peer_in_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(peer_in_node);
@@ -187,6 +187,15 @@ inline bool CheckNodeType(const NodePtr &node, const std::string &node_type) {
     return true;
   }
   return false;
+}
+
+// 获取当前节点的输出属性
+inline Status GetOutputTensorAttr(const NodePtr &node, AscTensorAttr *&output_tensor_attr) {
+  GeTensorDescPtr peer_output_tensor_desc;
+  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorDesc(node, peer_output_tensor_desc));
+  output_tensor_attr = peer_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(output_tensor_attr);
+  return SUCCESS;
 }
 
 inline void TopologicalSorting(const ComputeGraphPtr graph) {
@@ -232,8 +241,7 @@ void RemoveDuplicatesConditional(Container &container, Compare compare) {
 }
 
 // 更新子图的fused_subgraph_outputs属性，保证cse融合后的节点输出和ascgraph的输出节点对应，简化对子图输出的管理
-inline Status UpdateSubgraphOutputAttr(const std::unordered_set<NodePtr> &removed_output_nodes,
-                                       const NodePtr &node) {
+inline Status UpdateSubgraphOutputAttr(const std::unordered_set<NodePtr> &removed_output_nodes, const NodePtr &node) {
   auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(autofuse_attr);
   auto &outputs = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
@@ -242,11 +250,11 @@ inline Status UpdateSubgraphOutputAttr(const std::unordered_set<NodePtr> &remove
   for (auto output_node = outputs.begin(); output_node != outputs.end();) {
     // 检查当前 node 是否在 removed_output_nodes 中
     if (removed_output_nodes.find(*output_node) != removed_output_nodes.end()) {
-      output_node = outputs.erase(output_node); // 删除并更新迭代器
+      output_node = outputs.erase(output_node);  // 删除并更新迭代器
       GELOGI("node %s %s del from fused_subgraph_outputs.", (*output_node)->GetName().c_str(),
              (*output_node)->GetType().c_str());
     } else {
-      ++output_node; // 如果未删除，继续遍历下一个元素
+      ++output_node;  // 如果未删除，继续遍历下一个元素
     }
   }
   return SUCCESS;
