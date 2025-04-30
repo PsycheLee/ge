@@ -1218,4 +1218,20 @@ Status InnerSession::CheckPaRemappedResult(const uint64_t va, const uint64_t len
   }
   return PARAM_INVALID;
 }
+Status InnerSession::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {
+  return graph_manager_.ForkGraph(origin_graph_id, forked_graph_id);
+}
+Status InnerSession::CompileGraph(uint32_t graph_id, const vector<ge::Tensor> &inputs) {
+  GELOGI("[InnerSession:%lu] CompileGraph on session, graph_id=%u.", session_id_, graph_id);
+  UpdateThreadContext(graph_id);
+  std::vector<ge::GeTensor> ge_inputs;
+  for (const auto &input : inputs) {
+    ge_inputs.emplace_back(TensorAdapter::AsGeTensor(input));
+  }
+  FlowModelPtr flow_model = nullptr;
+  Status ret = graph_manager_.BuildGraphWithoutLoad(graph_id, ge_inputs, flow_model, session_id_, true);
+  GE_ASSERT_SUCCESS(ret, "[CompileGraph] failed, InnerSession:%lu graph_id=%u.", session_id_, graph_id);
+  GELOGI("[InnerSession:%lu] CompileGraph success, graph_id=%u.", session_id_, graph_id);
+  return ret;
+}
 }  // namespace ge

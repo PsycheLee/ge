@@ -17,6 +17,7 @@
 #include "exe_graph/runtime/tensor_data.h"
 
 #include "common/dump/dump_manager.h"
+#include "common/memory/tensor_trans_utils.h"
 #include "common/checker.h"
 #include "graph/ge_context.h"
 #include "graph/manager/mem_manager.h"
@@ -42,7 +43,6 @@
 namespace ge {
 namespace hybrid {
 namespace {
-constexpr uint64_t kMemAlignSize = 32U;
 constexpr uint32_t kMaxThreadNum = 16U;
 constexpr uint64_t kMaxStringSize = 1024U;
 const std::string kGuardCheckSoName = "libguard_check.so";
@@ -787,7 +787,6 @@ Status HybridModelRtV2Executor::Init(CallbackManager *const callback_manager) {
   GE_ASSERT_NOTNULL(ge_root_model);
   auto root_graph = ge_root_model->GetRootGraph();
   GE_ASSERT_NOTNULL(root_graph);
-  GE_ASSERT_SUCCESS(LoadGuardFunc(root_graph)); // 该接口调用在guardmiss重编方案交付后删除
   name_ = root_graph->GetName();
   model_id_ = model_->GetModelId();
   ge_root_model->SetCurModelId(model_id_);
@@ -1226,18 +1225,11 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
       input->SetData(
           gert::TensorData(input_data.blobs[i].data, nullptr, input_data.blobs[i].length, gert::kOnDeviceHbm));
     } else {
-      const auto size = input_data.blobs[i].length;
-      GE_CHECK_LE(size, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
-      const auto aligned_size = ((size + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
-      auto mem_block = allocator->Malloc(aligned_size);
-      GE_ASSERT_NOTNULL(mem_block);
-      GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", aligned_size);
-      input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
-      input_mem_block.emplace_back(mem_block);
-      if (size > 0U) {
-        GE_ASSERT_RT_OK(rtMemcpy(input->GetAddr(), aligned_size, input_data.blobs[i].data, input_data.blobs[i].length,
-                                 RT_MEMCPY_HOST_TO_DEVICE));
-      }
+      MemBlock *mem_block_to_keep = nullptr;
+      GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(allocator, input_data.blobs[i].data,
+                                                                       input_data.blobs[i].length, *input, mem_block_to_keep));
+      GE_ASSERT_NOTNULL(mem_block_to_keep);
+      input_mem_block.emplace_back(mem_block_to_keep);
     }
     GELOGI("  Input %zu %s", i, DebugString(*input).c_str());
   }
@@ -1264,7 +1256,6 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   model_args.external_event_allocator = &(run_ctx_.dev_resource_allocator_.event_allocator);
   model_args.external_notify_allocator = &(run_ctx_.dev_resource_allocator_.notify_allocator);
 
-  GE_ASSERT_SUCCESS(CheckGuard()); // 该接口调用在guardmiss重编方案交付后删除
   const auto ret = executor_->Execute(model_args, rt_inputs_.data(), rt_inputs_.size(), rt_outputs_.data(),
                                       rt_outputs_.size(), config);
   free_mem_block_callback();

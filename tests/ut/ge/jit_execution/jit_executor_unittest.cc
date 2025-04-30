@@ -1,0 +1,432 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+#include "ge_graph_dsl/graph_dsl.h"
+#include "eager_style_graph_builder/all_ops_cpp.h"
+#include "eager_style_graph_builder/esb_graph.h"
+#include "eager_style_graph_builder/compliant_op_desc_builder.h"
+#include "graph/utils/graph_utils_ex.h"
+#include "jit_execution/jit_executor.h"
+#include <vector>
+#include "jit_share_graph.h"
+#include "common/model/external_allocator_manager.h"
+#include "ge/ge_api.h"
+#include "stub/gert_runtime_stub.h"
+#include "ge_running_env/dir_env.h"
+#include "common_setup.h"
+#include "jit_execution/utils/partitioner/binary_partitioner.h"
+#include "utils/taskdef_builder.h"
+
+using namespace testing;
+using namespace ge;
+
+class JitExecutorUT : public testing::Test {
+ protected:
+  static void SetUpTestSuite() {
+    DirEnv::GetInstance().InitDir();
+  }
+  void SetUp() override {
+    CommonSetupUtil::CommonSetup();
+    auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+    gert_stub_.GetKernelStub().StubTiling();
+    RuntimeStub::Install(&rts_stub);
+  }
+  void TearDown() override {
+    CommonSetupUtil::CommonTearDown();
+    auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+    rts_stub.Clear();
+    RuntimeStub::UnInstall(&rts_stub);
+  }
+  gert::GertRuntimeStub gert_stub_;
+};
+
+TEST_F(JitExecutorUT, CreateJitExecutor_Success) {
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 校验卸载资源成功
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1);
+  auto stream_after = rts_stub.GetAllRtStreams().at(0);
+  EXPECT_EQ(stream_after, nullptr);
+  auto allocator_after = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_EQ(allocator_after, nullptr);
+
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+// to stub rts return fail when create stream
+TEST_F(JitExecutorUT, CreateJitExecutor_Failed) {
+  class MockBrokenRTS : public gert::RuntimeStubImpl {
+    rtError_t rtStreamCreate(rtStream_t *stream, int32_t priority) {
+      return -1;
+    }
+  };
+  auto mock_runtime = std::make_shared<MockBrokenRTS>();
+  RuntimeStub::Install(mock_runtime.get());
+
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_EQ(jit_executor, nullptr);
+
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  mock_runtime->Clear();
+}
+
+/*
+ * 构造一个最简单的图，该图无切分机会
+ *       data
+ *        |
+ *       relu
+ *        |
+ *       relu1
+ *        |
+ *    netoutput
+ */
+TEST_F(JitExecutorUT, Run_Success) {
+  // 1 准备构造jit executor的入参
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  // 3 构造jit executor
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 4 准备执行接口的入参并触发执行
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+  Tensor tensor(td);
+  std::vector<Tensor> inputs{tensor};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+
+  UserGraphExecution task(user_graph_id, inputs, callback);
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+
+  // 5 清理本用例相关资源
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
+  // 1 准备构造jit executor的入参
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::OneReshapeNode();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  // 2 构造jit executor
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 3 准备执行接口的入参并触发执行
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim));
+  Tensor tensor(td);
+  std::vector<int64_t> input_data_2{2, 3, 3, 2};
+  TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
+  desc_2.SetOriginShape(Shape({4}));
+  Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
+  std::vector<Tensor> inputs{tensor, input_tensor_2};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+
+  UserGraphExecution task(user_graph_id, inputs, callback);
+  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+
+  // 4 清理本用例相关资源
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_node) {
+  // 1 准备构造jit executor的入参
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::OneReshapeNodeTwoRelu();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  // 2 构造jit executor
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 3 准备执行接口的入参并触发执行
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim));
+  Tensor tensor(td);
+  std::vector<int64_t> input_data_2{2, 3, 3, 2};
+  TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
+  desc_2.SetOriginShape(Shape({4}));
+  Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
+  std::vector<int64_t> data3_shape_dim = {2, 3, 3};
+  TensorDesc td3(Shape(data3_shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td3.SetOriginShape(Shape(data3_shape_dim));
+  Tensor tensor3(td3);
+  std::vector<Tensor> inputs{tensor, input_tensor_2, tensor3};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 2);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    EXPECT_EQ(outputs[1].GetTensorDesc().GetShape().GetDims(), data3_shape_dim);
+    return SUCCESS;
+  };
+
+  UserGraphExecution task(user_graph_id, inputs, callback);
+  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+
+  // 4 清理本用例相关资源
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+// 该用例放开需要解决：1、reshape算子原型中默认的attr定义；2、netout节点配置了ATTR_NAME_PARENT_NODE_INDEX属性
+TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {
+  // 1 准备构造jit executor的入参
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::TwoReshapeNodeTwoRelu();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  // 2 构造jit executor
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 3 准备执行接口的入参并触发执行
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim));
+  Tensor tensor(td);
+  std::vector<int64_t> input_data_2{2, 3, 3, 2};
+  TensorDesc desc_2(Shape({4}), FORMAT_NCHW, DT_INT32);
+  desc_2.SetOriginShape(Shape({4}));
+  Tensor input_tensor_2{desc_2};
+  input_tensor_2.SetData(reinterpret_cast<uint8_t *>(input_data_2.data()), input_data_2.size() * sizeof(int64_t));
+  std::vector<Tensor> inputs{tensor, input_tensor_2};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+
+  UserGraphExecution task(user_graph_id, inputs, callback);
+  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+
+  // 4 清理本用例相关资源
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+// 该用例放开需要解决：1、unique算子原型中默认的attr定义；2、unique三类算子执行报错；3、切图前未作infershape
+//TEST_F(JitExecutorUT, run_success_add_unique) {
+//  // 1 准备构造jit executor的入参
+//  uint64_t session_id = 0;
+//  InnerSession inner_session(session_id, {});
+//  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+//  UserGraphExecutionQueue task_queue;
+//  uint32_t user_graph_id = 0u;
+//  auto graph = JitShareGraph::AddUniqueNode();
+//  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+//  for(auto node : compute_graph->GetDirectNode()) {
+//    std::cout << node->GetName() << std::endl;
+//  }
+//  auto unique_node1 = compute_graph->FindNode("Unique_1");
+//  EXPECT_NE(unique_node1, nullptr);
+//  unique_node1->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+//  unique_node1->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+//  ExecutionOrder order({user_graph_id, compute_graph});
+//  CompileContext compile_context(inner_session);
+//  std::mutex tmp_mutex;
+//
+//  // 3 构造jit executor
+//  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+//  EXPECT_NE(jit_executor, nullptr);
+//  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+//  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+//  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+//  auto stream = rts_stub.GetAllRtStreams().at(0);
+//  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+//  EXPECT_NE(allocator, nullptr); // required 1 allocator
+//
+//  // 4 准备执行接口的入参并触发执行
+//  std::vector<int64_t> output_shape_dim = {100};
+//  std::vector<int64_t> shape_dim = {2, 3, 3, 2};
+//  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+//  td.SetOriginShape(Shape(shape_dim)); // todo check tfa set origin shape?
+//  Tensor tensor(td);
+//  std::vector<Tensor> inputs{tensor, tensor};
+//  std::vector<Tensor> outputs;
+//  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+//    EXPECT_EQ(status, SUCCESS);
+//    EXPECT_EQ(outputs.size(), 1);
+//    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), output_shape_dim);
+//    return SUCCESS;
+//  };
+//
+//  UserGraphExecution task(inputs, callback);
+//  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+//  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+//
+//  // 5 清理本用例相关资源
+//  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+//  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+//}
+
+TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contain_add_node) {
+  // 1 准备构造jit executor的入参
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphExecutionQueue task_queue;
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::OneAddNode();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  ExecutionOrder order({user_graph_id, compute_graph});
+  CompileContext compile_context(inner_session);
+  std::mutex tmp_mutex;
+
+  // 3 构造jit executor
+  auto jit_executor = JitExecutor::Create(inner_session, task_queue, order, compile_context, tmp_mutex);
+  EXPECT_NE(jit_executor, nullptr);
+  // 校验本次创建jit executor申请了1个stream，注册了1个device allocator
+  auto &rts_stub = gert_stub_.GetRtsRuntimeStub();
+  EXPECT_EQ(rts_stub.GetAllRtStreams().size(), 1); // required 1 stream
+  auto stream = rts_stub.GetAllRtStreams().at(0);
+  auto allocator = ExternalAllocatorManager::GetExternalAllocator(stream);
+  EXPECT_NE(allocator, nullptr); // required 1 allocator
+
+  // 4 准备执行接口的入参并触发执行
+  std::vector<int64_t> shape_dim = {2, 3, 3, 2}; // 第一次出发guard命中场景
+  TensorDesc td(Shape(shape_dim), FORMAT_NCHW, DT_FLOAT);
+  td.SetOriginShape(Shape(shape_dim));
+  Tensor tensor(td);
+  std::vector<Tensor> inputs{tensor, tensor};
+  std::vector<Tensor> outputs;
+  const RunAsyncCallback callback = [&](Status status, std::vector<Tensor> &outputs) {
+    EXPECT_EQ(status, SUCCESS);
+    EXPECT_EQ(outputs.size(), 1);
+    EXPECT_EQ(outputs[0].GetTensorDesc().GetShape().GetDims(), shape_dim);
+    return SUCCESS;
+  };
+
+  UserGraphExecution task(user_graph_id, inputs, callback);
+  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
+  EXPECT_TRUE(!jit_executor->IsUserGraphNeedRebuild());
+
+  std::vector<int64_t> shape_dim2 = {2, 3, 3, 1};// 第二次触发guard miss场景
+  TensorDesc td2(Shape(shape_dim2), FORMAT_NCHW, DT_FLOAT);
+  td2.SetOriginShape(Shape(shape_dim2)); 
+  Tensor tensor2(td2);
+  std::vector<Tensor> inputs_boardcast{tensor, tensor2};
+  UserGraphExecution task_boardcast(user_graph_id, inputs_boardcast, callback);
+  EXPECT_EQ(jit_executor->Run(std::move(task_boardcast)), SUCCESS);
+  // 5 清理本用例相关资源
+  EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}

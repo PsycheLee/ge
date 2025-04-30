@@ -42,6 +42,13 @@ struct GraphFactory{
   static Graph HybridSingeOpGraphForHostMemInput();
   static Graph HybridSingeOpGraphAicpuForHostMemInput();
   static Graph BuildInputMergeCopyGraph();
+  static Graph BuildStaticInputGraph();
+  static Graph BuildDynamicInputGraph();
+  static Graph BuildDynamicInputGraphWithVarAndConst();
+  static Graph BuildDynamicInputGraphWithVarAndConst2();
+  static Graph BuildEnhancedUniqueGraph();
+  static Graph BuildDynamicAndBoarderInputGraph();
+  static Graph BuildOutPutGraph();
 };
 
 FAKE_NS_END

@@ -1794,4 +1794,811 @@ Graph GraphFactory::BuildInputMergeCopyGraph() {
   return ToGeGraph(graph);
 }
 
+/*
+
+┌────────┐  (0,0)   ┌────────┐  (0,0)   ┌────────┐  (0,0)   ┌─────────┐  (0,0)   ┌─────────────┐
+│ _arg_0 │ ───────> │  add   │ ───────> │ unique │ ───────> │   mul   │ ───────> │ Node_Output │
+└────────┘          └────────┘          └────────┘          └─────────┘          └─────────────┘
+                      ∧                                       ∧
+                      │ (0,1)                                 │ (0,1)
+                      │                                       │
+                    ┌────────┐                              ┌─────────┐
+                    │ _arg_1 │                              │ const_0 │
+                    └────────┘                              └─────────┘
+
+*/
+Graph GraphFactory::BuildDynamicInputGraph() {
+    DEF_GRAPH(dynamic_graph2) {
+        // GeTensorDesc tensor_desc(GeShape({2, 16}));
+        GeTensorDesc tensor_desc(GeShape({1}), FORMAT_ND, DT_FLOAT);
+        GeTensor tensor(tensor_desc);
+        int32_t value = 2;
+        tensor.SetData((uint8_t *) &value, sizeof(value));
+    
+        auto data_0 = OP_CFG(DATA)
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .Attr(ATTR_NAME_INDEX, 0)
+                            .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    
+        auto data_1 = OP_CFG(DATA)
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .Attr(ATTR_NAME_INDEX, 1)
+                            .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    
+        auto add = OP_CFG(ADD)
+                        .InCnt(2)
+                        .OutCnt(1)
+                        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+                
+        auto unique_op = OP_CFG("Unique")
+                            .InCnt(1)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        auto const_0 = OP_CFG(CONSTANTOP)
+                            .OutCnt(1)
+                            .Attr(ATTR_NAME_WEIGHTS, tensor)
+                            .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+                            .TensorDesc(FORMAT_ND, DT_FLOAT, {});
+
+        auto mul = OP_CFG(MUL)
+                            .InCnt(2)
+                            .OutCnt(1)
+                            .TensorDesc(FORMAT_ND, DT_FLOAT, {});
+        auto net_output = OP_CFG(NETOUTPUT)
+                                .InCnt(1)
+                                .OutCnt(1)
+                                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        CHAIN(NODE("_arg_0", data_0)->NODE("add", add));
+        CHAIN(NODE("_arg_1", data_1)->NODE("add", add));
+
+        CHAIN(NODE("add", add)->NODE("unique", unique_op));
+        CHAIN(NODE("unique", unique_op)->NODE("mul", mul));    
+        CHAIN(NODE("const_0", const_0)->NODE("mul", mul));    
+
+        CHAIN(NODE("mul", mul)->NODE("Node_Output", net_output));
+    };
+
+return ToGeGraph(dynamic_graph2);
+}
+/*
+
+┌────────┐  (0,0)   ┌──────────┐  (0,0)   ┌─────────────┐  (0,0)   ┌──────────┐  (0,0)   ┌─────────────┐  (0,0)   ┌──────────┐  (0,0)   ┌─────────────┐  (0,0)   ┌──────────┐  (0,0)   ┌────────────┐
+│ _arg_0 │ ───────> │ unique_1 │ ───────> │ add_bridge1 │ ───────> │ unique_2 │ ───────> │ add_bridge2 │ ───────> │ unique_3 │ ───────> │ add_bridge3 │ ───────> │ unique_4 │ ───────> │ net_output │
+└────────┘          └──────────┘          └─────────────┘          └──────────┘          └─────────────┘          └──────────┘          └─────────────┘          └──────────┘          └────────────┘
+                                        ∧                                              ∧                                              ∧
+                                        │ (0,1)                                        │ (0,1)                                        │
+                                        │                                              │                                              │
+                                      ┌─────────────┐                                ┌─────────────┐  (1,1)                           │
+                                      │ variable_1  │                                │   const_0   │ ─────────────────────────────────┘
+                                      └─────────────┘                                └─────────────┘
+*/ 
+Graph GraphFactory::BuildDynamicInputGraphWithVarAndConst() {
+DEF_GRAPH(dynamic_graph_4) {
+    // 初始化常量Tensor（用于ADD的第二个输入）
+    GeTensorDesc const_tensor_desc(GeShape({1}), FORMAT_ND, DT_FLOAT);
+    GeTensor const_tensor(const_tensor_desc);
+    int32_t const_value = 2;
+    const_tensor.SetData((uint8_t*)&const_value, sizeof(const_value));
+
+    auto data_0 = OP_CFG(DATA)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_INDEX, 0)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto variable_1 = OP_CFG(VARIABLE)
+                    .OutCnt(1)
+                    //.Attr(ATTR_NAME_WEIGHTS, const_tensor)
+                    .Attr(ATTR_VARIABLE_PLACEMENT, "host")  
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_1 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_2 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_3 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_4 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    // 定义3个ADD算子作为桥接
+    auto add_bridge1 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto add_bridge2 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto add_bridge3 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    // 常量节点（为ADD提供第二个输入）
+    auto const_0 = OP_CFG(CONSTANTOP)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {16});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    /******************** 构图逻辑 ********************/
+    // 主数据流
+    CHAIN(NODE("_arg_0", data_0) 
+        -> NODE("unique_1", unique_1) 
+        -> NODE("add_bridge1", add_bridge1) 
+        -> NODE("unique_2", unique_2)
+        -> NODE("add_bridge2", add_bridge2)
+        -> NODE("unique_3", unique_3)
+        -> NODE("add_bridge3", add_bridge3)
+        -> NODE("unique_4", unique_4)
+        -> NODE("net_output", net_output));
+
+    // 修改连接：将data_1替换为variable_1
+    CHAIN(NODE("variable_1", variable_1) -> NODE("add_bridge1", add_bridge1)); // 变量输入
+    CHAIN(NODE("const_0", const_0) -> NODE("add_bridge2", add_bridge2));
+    CHAIN(NODE("const_0", const_0) ->EDGE(0, 0)-> NODE("add_bridge3", add_bridge3));
+};
+
+return ToGeGraph(dynamic_graph_4);
+}
+/*
+                                                                ┌──────────┐  (0,1)   ┌────────┐  (1,1)
+                                                                │  add1_3  │ <─────── │  var1  │ ─────────────────────────────────┐
+                                                                └──────────┘          └────────┘                                  │
+                                                                  │                                                               │
+                                                                  │                                                               │
+                                                                  │                                                               │
+                                                                  │                                                               │
+                                                                  │ (0,2)                                                         │
+                                                                  │                                                               │
+                                                                  │                              (0,1)                            │                              (0,2)
+             ┌────────────────────────────────────────────────────┼─────────────────────────────────────────┐                     │                   ┌───────────────────────────────────┐
+             │                                                    ∨                                         ∨                     ∨                   ∨                                   │
+             │  ┌──────────────┐  (0,1)   ┌──────────┐  (0,0)   ┌──────────┐  (0,0)   ┌────────┐  (0,0)   ┌──────────┐  (0,0)   ┌────────┐  (0,0)   ┌──────────┐  (0,0)   ┌────────────┐  │
+             │  │ const_layer1 │ ───────> │  add1_1  │ ───────> │          │ ───────> │ add2_1 │ ───────> │          │ ───────> │ add3_1 │ ───────> │ unique_4 │ ───────> │ net_output │  │
+             │  └──────────────┘          └──────────┘          │          │          └────────┘          │          │          └────────┘          └──────────┘          └────────────┘  │
+             │    │                         ∧                   │          │            ∧                 │          │                                ∧                                   │
+┌──────────────┼────┘                         │ (0,0)             │ unique_2 │            │ (0,1)           │ unique_3 │                                │                                   │
+│              │                              │                   │          │            │                 │          │                                │                                   │
+│              │  ┌──────────────┐  (0,0)   ┌──────────┐          │          │          ┌────────┐          │          │  (2,0)   ┌────────┐            │                                   │
+│              │  │    data_0    │ ───────> │ unique_1 │          │          │ ─┐       │  var2  │          │          │ ───────> │ add3_3 │ ───────────┼───────────────────────────────────┘
+│              │  └──────────────┘          └──────────┘          └──────────┘  │       └────────┘          └──────────┘          └────────┘            │
+│              │                              │                     ∧           │                             │                     ∧        (1,1)      │
+│              │                              │ (1,0)               │ (0,1)     │                             │                     └───────────────────┼─────────────────────┐
+│              │                              ∨                     │           │                             │                                         │                     │
+│              │  ┌──────────────┐  (0,1)   ┌──────────┐            │           │                             │                                         │                     │
+│              │  │    data_1    │ ───────> │  add1_2  │ ───────────┘           │                             │                                         │                     │
+│              │  └──────────────┘          └──────────┘                        │                             │                                         │                     │
+│              │    │                                                           │                             │                                         │                     │
+│              │    │ (1,1)                                                     │                             │                                         │                     │
+│              │    ∨                                                           │                             │                                         │                     │
+│              │  ┌──────────────┐  (0,1)                                       │                             │                                         │                     │
+│    ┌─────────┼> │    add3_2    │ ─────────────────────────────────────────────┼─────────────────────────────┼─────────────────────────────────────────┘                     │
+│    │         │  └──────────────┘                                              │                             │                                                               │
+│    │         │                                                                │                             │                                                               │
+│    │ (1,0)   └──────────────────────────────┐                                 │                             │                                                               │
+│    │                                        │                                 │                             │                                                               │
+│    │            ┌──────────────┐  (0,1)   ┌──────────┐                        │                             │                                                               │
+│    │            │ const_layer2 │ ───────> │  add2_2  │                        │                             │                                                               │
+│    │            └──────────────┘          └──────────┘                        │                             │                                                               │
+│    │                                        ∧          (1,0)                  │                             │                                                               │
+│    │                                        └─────────────────────────────────┘                             │                                                               │
+│    │                                                                                                        │                                                               │
+│    │                                                                                                        │                                                               │
+│    └────────────────────────────────────────────────────────────────────────────────────────────────────────┘                                                               │
+│                                                                                                                                                                             │
+│                                                                                                                                                                             │
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+*/
+Graph GraphFactory::BuildEnhancedUniqueGraph() {
+    DEF_GRAPH(enhanced_graph) {
+        // ================== 初始化常量/VARIABLE ==================
+        // 常量组1 (固定形状)
+        GeTensorDesc const_desc1(GeShape({1}), FORMAT_ND, DT_FLOAT);
+        GeTensor const_tensor1(const_desc1);
+        int32_t const_val1 = 2;
+        const_tensor1.SetData((uint8_t*)&const_val1, sizeof(const_val1));
+
+        GeTensorDesc const_desc2(GeShape({1}), FORMAT_ND, DT_INT64);
+        GeTensor const_tensor2(const_desc2);
+        int64_t  const_val2 = 2;
+        const_tensor2.SetData((uint8_t*)&const_val2, sizeof(const_val2));
+
+        // VARIABLE组 (动态兼容形状)
+        auto var1 = OP_CFG(VARIABLE)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_WEIGHTS, const_tensor1)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {16});
+
+        auto var2 = OP_CFG(VARIABLE)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_WEIGHTS, const_tensor1)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {8});
+
+        // ================== 输入节点 ======================
+        auto data_0 = OP_CFG(DATA)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_INDEX, 0)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        auto data_1 = OP_CFG(DATA)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_INDEX, 1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        // ================== Unique层次结构 ==================
+        // Layer 1: Unique1
+        auto unique_1 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        // Layer 2: Unique2
+        auto unique_2 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        // Layer 3: Unique3
+        auto unique_3 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        // ================== 过渡算子组 ==================
+        // Layer1→Layer2过渡算子 (3个ADD + 1个CONST)
+        auto add1_1 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+        auto add1_2 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+        auto add1_3 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+        auto const_layer1 = OP_CFG(CONSTANTOP)
+                        .Attr(ATTR_NAME_WEIGHTS, const_tensor1)
+                        .TensorDesc(FORMAT_ND, DT_FLOAT, {1});
+        auto const_layer2 = OP_CFG(CONSTANTOP)
+                        .Attr(ATTR_NAME_WEIGHTS, const_tensor1)
+                        .TensorDesc(FORMAT_ND, DT_FLOAT, {1});
+
+        // Layer2→Layer3过渡算子 (2个ADD + 1个VARIABLE)
+        auto add2_1 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+        auto add2_2 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        // Layer3→Layer4过渡算子 (3个ADD + 混合输入)
+        auto add3_1 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+        auto add3_2 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+        auto add3_3 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+        // 新增reshape和shape算子,以及variable和const分别连接add和断点unique
+        auto shape = OP_CFG(SHAPE)
+                .InCnt(1)
+                .OutCnt(1)
+                .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                .Attr("_force_infershape_when_running", true)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}) 
+                .Build("shape");
+
+        auto reshape = OP_CFG(RESHAPE)
+                .InCnt(2)
+                .OutCnt(1)
+                .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                .Attr("_force_infershape_when_running", true)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}) 
+                .Build("reshape");
+
+        auto data_2 = OP_CFG(DATA)
+                .InCnt(1)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_INDEX, 2)
+                .TensorDesc(FORMAT_ND, DT_INT64, {-1})  
+                .Build("data_2");
+
+        auto var3 = OP_CFG(VARIABLE)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_WEIGHTS, const_tensor2)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {16})
+                .Build("var3");
+
+        auto const_layer3 = OP_CFG(CONSTANTOP)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_WEIGHTS, const_tensor2)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {16})
+                .Build("const_layer3");
+
+        auto add4_1 = OP_CFG(ADD)
+                .InCnt(2)
+                .OutCnt(1)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1})
+                .Build("add4_1");
+
+        auto unique_4 = OP_CFG("Unique")
+                .InCnt(1)
+                .OutCnt(1)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1})
+                .Build("unique_4");
+
+        auto unique_5 = OP_CFG("Unique")
+                .InCnt(1)
+                .OutCnt(1)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1})
+                .Build("unique_5");
+
+        // ================== 网络输出 ==================
+        auto net_output = OP_CFG(NETOUTPUT)
+                        .InCnt(6)
+                        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1})
+                        .Build("net_output");
+
+        // ================== 分层连接逻辑 ==================
+        // Layer1: data_0 → unique_1
+        CHAIN(NODE("data_0", data_0) -> NODE("unique_1", unique_1));
+
+        // Layer1→Layer2过渡 (多路径ADD)
+        CHAIN(NODE("unique_1", unique_1) -> NODE("add1_1", add1_1));
+        CHAIN(NODE("unique_1", unique_1) -> NODE("add1_2", add1_2));
+        CHAIN(NODE("unique_1", unique_1) -> NODE("add1_3", add1_3));
+        // 注入外部输入到ADD
+        CHAIN(NODE("const_layer1", const_layer1) -> NODE("add1_1", add1_1));
+        CHAIN(NODE("data_1", data_1) -> NODE("add1_2", add1_2));
+        CHAIN(NODE("var1", var1) -> NODE("add1_3", add1_3));
+        // 聚合到Layer2的Unique
+        CHAIN(NODE("add1_1", add1_1) -> NODE("unique_2", unique_2));
+        CHAIN(NODE("add1_2", add1_2) -> NODE("unique_2", unique_2));  // 多输入到同一Unique
+        CHAIN(NODE("add1_3", add1_3) -> NODE("unique_2", unique_2));
+
+        // Layer2→Layer3过渡
+        CHAIN(NODE("unique_2", unique_2) -> NODE("add2_1", add2_1));
+        CHAIN(NODE("unique_2", unique_2) -> NODE("add2_2", add2_2));
+        // 注入变量和常量
+        CHAIN(NODE("var2", var2) -> NODE("add2_1", add2_1));
+        CHAIN(NODE("const_layer2", const_layer2) -> NODE("add2_2", add2_2));
+        // 连接到Layer3
+        CHAIN(NODE("add2_1", add2_1) -> NODE("unique_3", unique_3));
+        CHAIN(NODE("add2_2", add2_2) -> NODE("unique_3", unique_3));
+
+        // Layer3→Layer4过渡
+        CHAIN(NODE("unique_3", unique_3) -> NODE("add3_1", add3_1));
+        CHAIN(NODE("unique_3", unique_3) -> NODE("add3_2", add3_2));
+        CHAIN(NODE("unique_3", unique_3) -> NODE("add3_3", add3_3));
+        // 混合输入源
+        CHAIN(NODE("var1", var1) -> NODE("add3_1", add3_1));
+        CHAIN(NODE("data_1", data_1) -> NODE("add3_2", add3_2));
+        CHAIN(NODE("const_layer1", const_layer1) -> NODE("add3_3", add3_3));
+        // 二类算子特殊验证层
+        CHAIN(NODE(var3) -> EDGE(0, 0) -> NODE(add4_1));
+        CHAIN(NODE(const_layer3) -> EDGE(0, 1) -> NODE(add4_1));
+        CHAIN(NODE(add4_1) -> EDGE(0, 0) -> NODE(reshape));
+        CHAIN(NODE(data_2) -> EDGE(0, 0) -> NODE(shape) -> EDGE(0, 1) -> NODE(reshape));
+        CHAIN(NODE(var3) -> EDGE(0, 0) -> NODE(unique_4) -> EDGE(0, 1) -> NODE(net_output));
+        CHAIN(NODE(const_layer3) -> EDGE(0, 0) -> NODE(unique_5) -> EDGE(0, 2) -> NODE(net_output));
+        CHAIN(NODE(reshape) -> EDGE(0, 0) -> NODE(net_output));
+        // 最终输出
+        CHAIN(NODE("add3_1", add3_1) -> NODE(net_output));
+        CHAIN(NODE("add3_2", add3_2) -> NODE(net_output));
+        CHAIN(NODE("add3_3", add3_3) -> NODE(net_output));
+
+    };
+    return ToGeGraph(enhanced_graph);
+}
+
+/*
+
+                                                                                                               (2,2)
+                                                                                                   ┌────────────────────────────────────┐
+                                                                                                   ∨                                    │
+ ┌────────────┐  (0,0)   ┌─────────────┐  (0,0)   ┌─────────────┐  (0,0)   ┌──────────┐  (0,0)   ┌───────────┐  (0,0)   ┌────────────┐  │
+ │   _arg_0   │ ───────> │  unique_1   │ ───────> │ add_bridge1 │ ───────> │ unique_2 │ ───────> │ add_merge │ ───────> │ net_output │  │
+ └────────────┘          └─────────────┘          └─────────────┘          └──────────┘          └───────────┘          └────────────┘  │
+                                                    ∧                                              ∧                                    │
+┌───────────────────────────────────────────┐         │ (0,1)                                        │                                    │
+│                                           │         │                                              │                                    │
+│  ┌────────────┐  (0,0)   ┌─────────────┐  │       ┌─────────────┐                                  │                                    │
+│  │ variable_1 │ ───────> │  unique_3   │  └────── │   const_0   │ ─────────────────────────────────┼────────────────────────────────────┘
+│  └────────────┘          └─────────────┘          └─────────────┘                                  │
+│                            │                                                                       │
+│                            │ (0,0)                                                                 │
+│                            ∨                                                                       │
+│                 (1,1)    ┌─────────────┐  (0,0)   ┌─────────────┐  (0,1)                           │
+└────────────────────────> │ add_branch1 │ ───────> │  unique_4   │ ─────────────────────────────────┘
+                         └─────────────┘          └─────────────┘
+
+*/
+Graph GraphFactory::BuildDynamicInputGraphWithVarAndConst2() {
+DEF_GRAPH(parallel_graph) {
+    GeTensorDesc const_tensor_desc(GeShape({1}), FORMAT_ND, DT_FLOAT);
+    GeTensor const_tensor(const_tensor_desc);
+    int32_t const_value = 2;
+    const_tensor.SetData((uint8_t*)&const_value, sizeof(const_value));
+
+    auto data_0 = OP_CFG(DATA)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_INDEX, 0)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto variable_1 = OP_CFG(VARIABLE)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+                    .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {16}); 
+
+    auto unique_1 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_2 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_3 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_4 = OP_CFG("Unique")
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto add_bridge1 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto add_branch1 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto add_bridge2 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto add_merge = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto const_0 = OP_CFG(CONSTANTOP)
+                    .OutCnt(1)
+                    .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {16});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+                    .InCnt(1)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    CHAIN(NODE("_arg_0", data_0)
+        -> NODE("unique_1", unique_1)
+        -> NODE("add_bridge1", add_bridge1)
+        -> NODE("unique_2", unique_2)
+        -> NODE("add_merge", add_merge));
+
+    CHAIN(NODE("variable_1", variable_1)
+        -> NODE("unique_3", unique_3)
+        -> NODE("add_branch1", add_branch1)
+        -> NODE("unique_4", unique_4)
+        -> NODE("add_merge", add_merge));
+
+    CHAIN(NODE("const_0", const_0) ->  EDGE(0, 0)->NODE("add_bridge1", add_bridge1));
+    CHAIN(NODE("const_0", const_0) -> EDGE(0, 0)->NODE("add_branch1", add_branch1));
+    CHAIN(NODE("const_0", const_0) -> EDGE(0, 0)->NODE("add_merge", add_merge));
+
+    CHAIN(NODE("add_merge", add_merge) -> NODE("net_output", net_output));
+};
+
+return ToGeGraph(parallel_graph);
+}
+
+/*
+data_0
+├─ (data_0 + variable_0) → Add1 → Unique1 → net_output
+├─ (data_0 + variable_1) → Add2 → (Add2 + variable_2) → Add3 → Unique2 → net_output
+├─ (data_0 + variable_1) → Add4 → (Add4 + variable_3) → Add5 → (Add5 + variable_4) → Add6 → Unique3 → net_output
+├─ (data_0 + variable_0) → Add7 → (Add7 + variable_5) → Add8 → Unique4 → net_output
+└─ (data_0 + variable_0) → Add7 → (Add7 + variable_6) → Add9 → Unique5 → net_output
+*/
+Graph GraphFactory::BuildDynamicAndBoarderInputGraph() {
+DEF_GRAPH(dynamic_boarder_graph) {
+    GeTensorDesc tensor_desc(GeShape({16}), FORMAT_ND, DT_FLOAT);
+    GeTensor const_tensor(tensor_desc);
+    int32_t const_value = 2;
+    const_tensor.SetData((uint8_t*)&const_value, sizeof(const_value));
+    
+    // ================== 输入节点 ==================
+    auto data_0 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}); 
+
+    auto data_1 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}); 
+
+    auto data_2 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}); 
+
+    auto data_3 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}); 
+
+    auto data_4 = OP_CFG(DATA)
+        .InCnt(1)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_INDEX, 0)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1}); 
+
+    // ================== Variable 节点 ==================
+    auto variable_0 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {64}); 
+
+        auto variable_1 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {16});  
+
+        auto variable_2 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {32});  
+
+        auto variable_3 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {64});  
+
+        auto variable_4 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {16});  
+
+    auto variable_5 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {64});  
+
+    auto variable_6 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {32});   
+
+    auto variable_7 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {16});  
+
+    auto variable_8 = OP_CFG(VARIABLE)
+        .OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {32});  
+
+    auto variable_9 = OP_CFG(VARIABLE).OutCnt(1)
+        .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+        .Attr(ATTR_VARIABLE_PLACEMENT, "host")
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {64}); 
+
+    // ================== Unique 节点 ==================
+    auto unique_1 = OP_CFG("Unique").InCnt(1).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_2 = OP_CFG("Unique").InCnt(1).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_3 = OP_CFG("Unique").InCnt(1).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_4 = OP_CFG("Unique").InCnt(1).OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    auto unique_5 = OP_CFG("Unique").InCnt(1).OutCnt(1) 
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    // ADD节点集群（与拓扑图严格对应）
+    auto add_1 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_2 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_3 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_4 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_5 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_6 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_7 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_8 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_9 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    auto add_10 = OP_CFG(ADD).InCnt(2).TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+    
+    auto net_output = OP_CFG(NETOUTPUT)
+                    .InCnt(5)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
+
+    // 分支1: (data_0 + variable_0) → Add1 → Unique1 → net_output
+    CHAIN(NODE("_arg_0", data_0) -> NODE("add_1", add_1));
+    CHAIN(
+        NODE("variable_0", variable_0)
+        -> NODE("add_1", add_1)
+        -> NODE("unique_1", unique_1)
+        -> NODE("net_output", net_output)
+    );
+
+    // 分支2: (data_0 + variable_1) → Add2 → (Add2 + variable_5) → Add3 → Unique2 → net_output
+    CHAIN(NODE("_arg_1", data_1) -> NODE("add_2", add_2));
+    CHAIN(NODE("variable_5", variable_5) -> NODE("add_3", add_3));
+    CHAIN(
+        NODE("variable_1", variable_1)
+        -> NODE("add_2", add_2)
+        -> NODE("add_3", add_3)
+        -> NODE("unique_2", unique_2)
+        -> NODE("net_output", net_output)
+    );
+
+    // 分支3:  (data_0 + variable_1) → Add4 → (Add4 + variable_6) → Add5 → (Add5 + variable_7) → Add6 → Unique3 → net_output
+    CHAIN(NODE("_arg_2", data_2) -> NODE("add_4", add_4));
+    CHAIN(NODE("variable_6", variable_6) -> NODE("add_5", add_5));
+    CHAIN(NODE("variable_7", variable_7) -> NODE("add_6", add_6));
+    CHAIN(
+        NODE("variable_2", variable_2)
+        -> NODE("add_4", add_4)
+        -> NODE("add_5", add_5)
+        -> NODE("add_6", add_6)
+        -> NODE("unique_3", unique_3)
+        -> NODE("net_output", net_output)
+    );
+
+    // 分支4: (data_0 + variable_0) → Add7 → (Add7 + variable_8) → Add8 → Unique4 → net_output
+    CHAIN(NODE("_arg_3", data_3) -> NODE("add_7", add_7));
+    CHAIN(NODE("variable_8", variable_8) -> NODE("add_8", add_8));
+    CHAIN(
+        NODE("variable_3", variable_3)
+        -> NODE("add_7", add_7)
+        -> NODE("add_8", add_8)
+        -> NODE("unique_4", unique_4)
+        -> NODE("net_output", net_output)
+    );
+
+    // 分支5: (data_0 + variable_0) → Add9 → (Add9 + variable_9) → Add10 → Unique5 → net_output
+    CHAIN(NODE("_arg_4", data_4) -> NODE("add_9", add_9));
+    CHAIN(NODE("variable_9", variable_9) -> NODE("add_10", add_9));
+    CHAIN(
+        NODE("variable_4", variable_4)
+        -> NODE("add_9", add_9)
+        -> NODE("add_10", add_9)
+        -> NODE("unique_5", unique_5)
+        -> NODE("net_output", net_output)
+    ); 
+};
+return ToGeGraph(dynamic_boarder_graph);
+}
+
+/*
+┌────────┐  (0,0)   ┌───────┐  (0,1)   ┌────────┐
+│ data_1 │ ───────> │ add_1 │ <─────── │ data_2 │
+└────────┘          └───────┘          └────────┘
+*/
+Graph GraphFactory::BuildStaticInputGraph() {
+DEF_GRAPH(slice_scheduler_static_graph) {
+    auto data1 = OP_CFG(DATA)
+                   .InCnt(1)
+                   .OutCnt(1)
+                   .Attr(ATTR_NAME_INDEX, 0)
+                   .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 24, 24});
+    auto data2 = OP_CFG(DATA).InCnt(1)
+                     .OutCnt(1)
+                     .Attr(ATTR_NAME_INDEX, 1)
+        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 24, 24});
+    auto add1 = OP_CFG(ADD)
+        .InCnt(2)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 24, 24});
+    auto net_output = OP_CFG(NETOUTPUT)
+        .InCnt(1)
+        .OutCnt(1)
+        .TensorDesc(FORMAT_ND, DT_FLOAT, {1, 1, 24, 24});
+
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1)->NODE("neoutput", net_output));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));        
+};
+return ToGeGraph(slice_scheduler_static_graph);
+}
+
+Graph GraphFactory::BuildOutPutGraph() {
+    DEF_GRAPH(outputTest) {    
+        GeTensorDesc const_desc(GeShape({16, 16}), FORMAT_ND, DT_INT64);
+        GeTensor const_tensor(const_desc);
+        int64_t  const_val = 2;
+        const_tensor.SetData((uint8_t*)&const_val, sizeof(const_val));
+                // 新增reshape和shape算子,以及variable和const分别连接add和断点unique
+        auto shape = OP_CFG(SHAPE)
+                .InCnt(1)
+                .OutCnt(1)
+                .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                .Attr("_force_infershape_when_running", true)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1}) 
+                .Build("shape");
+
+        auto reshape = OP_CFG(RESHAPE)
+                .InCnt(2)
+                .OutCnt(1)
+                .Attr("_ge_attr_op_kernel_lib_name", "DNN_VM_GE_LOCAL_OP_STORE")
+                .Attr("_force_infershape_when_running", true)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1}) 
+                .Build("reshape");
+
+        auto data = OP_CFG(DATA)
+                .InCnt(1)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_INDEX, 2)
+                .TensorDesc(FORMAT_ND, DT_INT64, {-1, -1})  
+                .Build("data");
+
+        auto var = OP_CFG(VARIABLE)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {16, 16})
+                .Build("var");
+
+        auto const_layer = OP_CFG(CONSTANTOP)
+                .OutCnt(1)
+                .Attr(ATTR_NAME_WEIGHTS, const_tensor)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {16, 16})
+                .Build("const_layer");
+
+        auto add = OP_CFG(ADD)
+                .InCnt(2)
+                .OutCnt(1)
+                .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1})
+                .Build("add");
+
+        // ================== 网络输出 ==================
+        auto net_output = OP_CFG(NETOUTPUT)
+                        .InCnt(1)
+                        .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, -1})
+                        .Build("net_output");
+        // 二类算子特殊验证层
+        CHAIN(NODE(var) -> EDGE(0, 0) -> NODE(add));
+        CHAIN(NODE(const_layer) -> EDGE(0, 1) -> NODE(add));
+        CHAIN(NODE(add) -> EDGE(0, 0) -> NODE(reshape));
+        CHAIN(NODE(data) -> EDGE(0, 0) -> NODE(shape) -> EDGE(0, 1) -> NODE(reshape));
+        CHAIN(NODE(reshape) -> EDGE(0, 0) -> NODE(net_output));
+    };
+    return ToGeGraph(outputTest);
+}
+
+
+
 FAKE_NS_END

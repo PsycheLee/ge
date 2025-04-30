@@ -32,6 +32,7 @@ target_link_libraries(gert_op_impl
             -Wl,--no-whole-archive
             gert_op_impl2  #本不需要该库文件，这里是为了触发gert_op_impl2动态库的编译
             autofuse_stub
+            slice_autofuse_stub
         )
 target_compile_options(gert_op_impl PRIVATE ${AIR_COMMON_COMPILE_OPTION})
 
@@ -84,3 +85,26 @@ target_link_libraries(autofuse_stub
         -Wl,--no-whole-archive
 )
 target_compile_options(autofuse_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})
+
+file(GLOB_RECURSE SLICE_AUTOFUSE_SRC CONFIGURE_DEPENDS "slice_autofuse_impl/*.cc")
+add_library(slice_autofuse_stub SHARED ${SLICE_AUTOFUSE_SRC})
+target_include_directories(slice_autofuse_stub PRIVATE
+        ${AIR_CODE_DIR}/inc/external
+
+)
+target_compile_definitions(slice_autofuse_stub PRIVATE
+        PROTOBUF_INLINE_NOT_IN_HEADERS=0
+        google=ascend_private
+        $<$<STREQUAL:${TARGET_SYSTEM_NAME},Windows>:SECUREC_USING_STD_SECURE_LIB=0 NOMINMAX>
+        $<$<STREQUAL:${ENABLE_OPEN_SRC},True>:ONLY_COMPILE_OPEN_SRC>
+)
+target_link_libraries(slice_autofuse_stub
+        PRIVATE
+        metadef_headers
+        ${AIR_COMMON_LINK_OPTION}
+        #   metadef_graph
+        -Wl,--whole-archive
+        rt2_registry_static
+        -Wl,--no-whole-archive
+)
+target_compile_options(slice_autofuse_stub PRIVATE ${AIR_COMMON_COMPILE_OPTION})

@@ -60,6 +60,9 @@ ge::Status ScalableAllocator::Finalize(bool no_log) {
   if (!occupied_spans_.empty()) {
     if (!no_log) {
       GELOGW("%s [ScalableAllocator]: memory leaks, occupied spans = %zu", GetId().c_str(), occupied_spans_.size());
+      for (auto &span : occupied_spans_) {
+        GELOGW("%s [ScalableAllocator]: memory leaks, occupied spans = %p", GetId().c_str(), span.GetAddr());
+      }
     }
     return ge::FAILED;
   }

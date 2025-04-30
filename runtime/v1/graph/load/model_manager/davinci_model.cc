@@ -4973,6 +4973,7 @@ void DavinciModel::DestroyStream() {
     }
   }
   if (rt_stream_to_destroy_ != nullptr) {
+    GELOGD("Npu model: %u rt_stream_to_destroy_ %p.", model_id_, rt_stream_to_destroy_);
     (void)reusable_stream_allocator_->DestroyStream(rt_stream_to_destroy_);
     rt_stream_to_destroy_ = nullptr;
   }
@@ -6725,6 +6726,11 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   }
   // gert::tensor入参的Nnexecute由ExecuteGraphWithStreamAsync调用，只支持异步场景
   GE_ASSERT_TRUE(is_async_mode_);
+
+  if ((rt_model_stream_ != nullptr) && is_inner_model_stream_) {
+    GELOGI("need to destroy rt_model_stream_ %p", rt_model_stream_);
+    rt_stream_to_destroy_ = rt_model_stream_;
+  }
 
   rt_model_stream_ = stream;
   is_inner_model_stream_ = false;

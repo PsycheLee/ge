@@ -159,6 +159,7 @@ struct FixedFeatureMemory {
   const std::vector<std::string> &GetOpMasterDeviceSoList() const {
     return op_master_device_so_list_;
   }
+  std::shared_ptr<GeRootModel> Fork();
 
  private:
   Status SetLogicDeviceId(const std::string &logic_device_id, bool is_redundant);

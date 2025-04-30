@@ -28,6 +28,9 @@ void TearDownForGenerateTask(const std::string &engine_name);
 MockOpsKernelBuilderPtr MockOnceForOnceSkipGenerateTask(const std::string &name, const GenerateTaskFun &func1,
                                                         const GenerateTaskFun &func2,
                                                         MockOpsKernelBuilderPtr builder = nullptr);
+
+MockOpsKernelBuilderPtr MockForAiCoreGenerateTask();
+void TearDownForAiCoreGenerateTask();
 }  // namespace ge
 
 #endif  // AIR_CXX_TESTS_ST_STUBS_UTILS_MOCK_OPS_KERNEL_BUILDER_H_

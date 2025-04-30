@@ -114,6 +114,41 @@ void GraphNode::SetLoaded() {
   ++load_record_;
   load_flag_ = true;
 }
+// 只fork编译时信息
+std::shared_ptr<GraphNode> GraphNode::Fork(uint32_t forked_graph_id) {
+  GraphNodePtr graph_node = MakeShared<GraphNode>(forked_graph_id);
+  GE_ASSERT_NOTNULL(graph_node, "[Fork][GraphNode] fail, graph_id:%u", forked_graph_id);
+  graph_node->origin_graph_id_ = this->graph_id_;
+  graph_node->options_ = this->options_;
+  graph_node->context_ = this->context_;
+  graph_node->graph_ = this->graph_;
+  graph_node->compute_graph_ = this->compute_graph_;
+  graph_node->compiled_flag_ = this->compiled_flag_;
+  graph_node->build_flag_ = this->GetBuildFlag();
+  if (this->GetBuildFlag()) {
+    // 当前状态机管理不好，build flag意味着编译加载成功
+    // 因此fork时若原始graph node已经build成功，则fork的node也认为build成功
+    graph_node->compiled_flag_ = true;
+  }
+  graph_node->async_ = this->async_;
+  graph_node->is_specific_stream_ = this->is_specific_stream_;
+  // todo GeModelPtr ge_model_;
+  // todo FlowModelPtr flow_model_的fork, not support helper
+  const auto origin_ge_root_model = std::dynamic_pointer_cast<GeRootModel>(flow_model_->GetSubmodels().begin()->second);
+  auto forked_root_model = origin_ge_root_model->Fork();
+  GE_ASSERT_NOTNULL(forked_root_model);
+  FlowModelPtr fork_flow_model = MakeShared<FlowModel>(origin_ge_root_model->GetRootGraph());
+  GE_ASSERT_NOTNULL(fork_flow_model);
+  fork_flow_model->AddSubModel(forked_root_model);
+  graph_node->flow_model_ = fork_flow_model;
+  graph_node->is_feature_base_refreshable_ = this->is_feature_base_refreshable_;
+  graph_node->compiled_summary_ = this->compiled_summary_;
+  graph_node->net_output_node_ = this->net_output_node_;
+  graph_node->tensor_sizes_ = this->tensor_sizes_;
+  graph_node->is_saved_net_output_tensor_info_flag_ = this->is_saved_net_output_tensor_info_flag_;
+  graph_node->ge_tensor_descs_ = this->ge_tensor_descs_;
+  return graph_node;
+}
 
 SubGraphInfo::SubGraphInfo() : subgraph_ptr_(nullptr), ge_model_ptr_(nullptr) {}
 

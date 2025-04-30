@@ -65,6 +65,16 @@ struct FakeOperator : Operator {
     }
     return *this;
   }
+
+  FakeOperator& AttrRegister(const std::map<std::string, std::variant<int64_t>>& attrs) {
+    for (auto& attr : attrs) {
+      std::visit([this, name = attr.first](const auto& value) {
+        Operator::AttrRegister(name, value);
+      }, attr.second);
+    }
+    
+    return *this;
+  }
 };
 }  // namespace
 
@@ -80,8 +90,8 @@ void FakeOp::InstallTo(std::map<string, OpsKernelInfoStorePtr>& info_stores) con
 void FakeOp::Install() const {
   FakeOpRepo::Regist(
     op_type_,
-    [op_type = this->op_type_, inputs = this->inputs_, outputs = this->outputs_](const std::string&) -> Operator {
-      return FakeOperator(op_type).RegistInputs(inputs).RegistOutputs(outputs);
+    [op_type = this->op_type_, inputs = this->inputs_, outputs = this->outputs_, attrs = this->attrs_](const std::string&) -> Operator {
+      return FakeOperator(op_type).RegistInputs(inputs).RegistOutputs(outputs).AttrRegister(attrs);
     });
   if (info_fun_) {
     FakeOpRepo::Regist(op_type_, info_fun_);

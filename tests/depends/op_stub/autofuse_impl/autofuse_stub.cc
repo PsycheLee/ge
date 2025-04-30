@@ -71,6 +71,7 @@ graphStatus InferShape(GetInputFromGraphDataContext *context) {
   context->GetOutputShape(0)->AppendDim(s4 + s7);
   context->GetOutputShape(0)->AppendDim(s5 * s6);
   context->GetOutputShape(0)->AppendDim(s0 + s2);
+  std::cout << "InferShape success from stub" << std::endl;
   return GRAPH_SUCCESS;
 }
 

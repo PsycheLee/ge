@@ -9,6 +9,7 @@
 
 #include <memory>
 #include "adx_datadump_server.h"
+#include "adump_api.h"
 
 #include "dump_stub.h"
 
