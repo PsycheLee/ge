@@ -3551,6 +3551,52 @@ tmp3 = ascir.Output(Output_0, [tmp2])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, SimpleSelect) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s0", "s1"});
+    auto select = es::Select(data0, data1, data2);
+    select.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(select, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("Select_0");
+  auto nodeptr1 = cg->FindNode("data0");
+  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_UINT8);
+  tmp_desc->SetOriginDataType(DT_UINT8);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1], repeats = [s0, 1], strides = [1, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp2 = ascir.Data(Data_1, [])
+tmp2.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp3 = ascir.Load(Load_1, [tmp2])
+tmp3.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp4 = ascir.Data(Data_2, [])
+tmp4.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp5 = ascir.Load(Load_2, [tmp4])
+tmp5.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp6 = ascir.Where(Where_0, [tmp1, tmp3, tmp5])
+tmp7 = ascir.Store(Store_0, [tmp6])
+tmp7.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
+tmp8 = ascir.Output(Output_0, [tmp7])
+)");
+}
+
 #define TEST_F_LOWER_ASCBACKEND_INST1(LOOPOP, ESOP)                                                    \
   TEST_F(LoopLoweringToAscBackendUT, Simple##LOOPOP) {                                                 \
     [this]() {                                                                                         \
@@ -3822,6 +3868,7 @@ TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Eq, Equal, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Ge, GreaterEqual, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Gt, Greater, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Le, LessEqual, DT_BOOL)
+TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(Lt, Less, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(LogicalAnd, LogicalAnd, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2_WITH_DTYPE(LogicalOr, LogicalOr, DT_BOOL)
 TEST_F_LOWER_ASCBACKEND_INST2(Maximum, Maximum)
@@ -3860,7 +3907,6 @@ TEST_F_NOTIMPLEMENT_INST2(BitwiseOr, BitwiseOr)
 TEST_F_NOTIMPLEMENT_INST2(BitwiseXor, BitwiseXor)
 TEST_F_NOTIMPLEMENT_INST2(FloorDiv, FloorDiv)
 TEST_F_NOTIMPLEMENT_INST2(Fmod, FloorMod)
-TEST_F_NOTIMPLEMENT_INST2(Lt, Less)
 TEST_F_NOTIMPLEMENT_INST2(NextAfter, NextAfter)
 TEST_F_NOTIMPLEMENT_INST2(TruncDiv, TruncateDiv)
 

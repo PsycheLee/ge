@@ -1889,6 +1889,41 @@ TEST_F(LoopNodeLoweringUT, LoweringExpandDims) {
   ASSERT_TRUE(kernel2.IsExternKernel());
 }
 
+TEST_F(LoopNodeLoweringUT, SelectLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s0", "s1"});
+    auto select = es::Select(data0, data1, data2);
+    select.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(select, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto select = cg->FindNode("Select_0");
+  ASSERT_NE(select, nullptr);
+  auto nodeptr1 = cg->FindNode("data0");
+  auto tmp_desc = nodeptr1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_UINT8);
+  tmp_desc->SetOriginDataType(DT_UINT8);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(select->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Unsqueeze(tmp0, 1)\n"
+            "tmp2 = ops.Broadcast(tmp1, \"[d0, 1]->[d0, d1]\")\n"
+            "tmp3 = ops.Load(\"data1:0\")\n"
+            "tmp4 = ops.Load(\"data2:0\")\n"
+            "tmp5 = ops.Where(tmp2, tmp3, tmp4)\n"
+            "tmp6 = ops.Store(\"Select_0:0\", tmp5)\n");
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \
@@ -2000,6 +2035,7 @@ TEST_F_LOWER_INST2(Eq, Equal)
 TEST_F_LOWER_INST2(Ge, GreaterEqual)
 TEST_F_LOWER_INST2(Gt, Greater)
 TEST_F_LOWER_INST2(Le, LessEqual)
+TEST_F_LOWER_INST2(Lt, Less)
 TEST_F_LOWER_INST2(LogicalAnd, LogicalAnd)
 TEST_F_LOWER_INST2(LogicalOr, LogicalOr)
 TEST_F_LOWER_INST2(Maximum, Maximum)
@@ -2010,6 +2046,5 @@ TEST_F_LOWER_INST2(Pow, Pow)
 TEST_F_LOWER_INST2(Sub, Sub)
 TEST_F_LOWER_INST2(TrueDiv, RealDiv)
 
-TEST_F_LOWER_INST3(Where, Select)
 TEST_F_LOWER_INST3(ClipByValue, ClipByValue)
 }  // namespace ge

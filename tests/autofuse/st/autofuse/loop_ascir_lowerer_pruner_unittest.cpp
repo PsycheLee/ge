@@ -583,4 +583,28 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleReshapeConst) {
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
 }
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleUnsqueezeSqueeze) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1"});
+    auto unsqueeze = es::Unsqueeze(x, {2});
+    unsqueeze.SetSymbolShape({"s0", "s1", "1"});
+    auto squeeze = es::Squeeze(unsqueeze, {2});
+    squeeze.SetSymbolShape({"s0", "s1"});
+    auto abs = es::Abs(unsqueeze);
+    abs.SetSymbolShape({"s0", "s1", "1"});
+    es_graph_->SetOutput(squeeze, 0);
+    es_graph_->SetOutput(abs, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ge::AscIrLowerer lowerer;
+  GE_DUMP(cg, "lowering0");
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  GE_DUMP(cg, "lowering1");
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  GE_DUMP(cg, "lowering2");
+}
 }  // namespace ge

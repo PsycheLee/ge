@@ -92,6 +92,17 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
   return "";
 }
 
+static vector<string> view_type = {"ExpandDims", "Reshape", "Squeeze", "Unsqueeze"};
+std::vector<const ge::Node *> GetComputeOps(const std::vector<const ge::Node *> &nodes) {
+  std::vector<const ge::Node *> compute_ops;
+  for (auto &node : nodes) {
+    if (find(view_type.begin(), view_type.end(), node->GetType()) == view_type.end()) {
+      compute_ops.emplace_back(node);
+    }
+  }
+  return compute_ops;
+}
+
 std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, const AscBackendFuseConfig &config) {
   std::vector<loop::KernelBox> realized_kernel_boxes;
   if (node->GetAllOutDataAnchorsSize() == 0) {
@@ -105,7 +116,9 @@ std::vector<loop::KernelBox> GetRealizedKernelBoxes(const ge::NodePtr &node, con
       GELOGI("Kernel box %s is external.", node->GetName().c_str(), kernel_box.Name().c_str());
       return {};
     }
-    if (kernel_box.IsRealized()) {
+    auto nodes = kernel_box.GetAscendIrNodes();
+    vector<const ge::Node *> compute_ops = GetComputeOps(nodes);
+    if (kernel_box.IsRealized() && !compute_ops.empty()) {
       realized_kernel_boxes.emplace_back(kernel_box);
     }
   }
@@ -764,11 +777,13 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   return GRAPH_SUCCESS;
 }
 
-bool CheckNormalIgnoreLifting(NodePtr &node, size_t min_compute_nodes, size_t min_onenode_indata) {
+bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
-  if (fuse_attrs->GetOriginNodes().size() >= min_compute_nodes) {
+  auto nodes = fuse_attrs->GetOriginNodes();
+  vector<const Node*> compute_ops =GetComputeOps(nodes);
+  if (compute_ops.size() >= min_compute_nodes) {
     GELOGD("Skip lifting node %s as num fused nodes num %zu >= %zu", node->GetName().c_str(),
-           fuse_attrs->GetOriginNodes().size(), min_compute_nodes);
+           compute_ops.size(), min_compute_nodes);
     return true;
   }
   if (fuse_attrs->GetOriginOutputBuffers().size() > 1U) {
@@ -789,7 +804,8 @@ bool CheckNormalIgnoreLifting(NodePtr &node, size_t min_compute_nodes, size_t mi
     }
   }
 
-  if (fuse_attrs->GetOriginNodes().size() == 1U && node->GetAllInDataAnchorsSize() >= min_onenode_indata) {
+  static constexpr size_t kMinOneNodeInData = 64U;
+  if (fuse_attrs->GetOriginNodes().size() == 1U && node->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
     GELOGD("Skip lifting node %s as it Only one node But Input Size %s", node->GetName().c_str(),
            node->GetAllInDataAnchorsSize());
     return true;
@@ -811,8 +827,7 @@ graphStatus LoweringManager::LiftingOneNodeAscBackendOp(const ComputeGraphPtr &g
       continue;
     }
     static constexpr size_t kMinComputeNodes = 2U;
-    static constexpr size_t kMinOneNodeInData = 64U;
-    if (CheckNormalIgnoreLifting(node, kMinComputeNodes, kMinOneNodeInData)) {
+    if (IsSkipLifting(node, kMinComputeNodes)) {
       continue;
     }
     auto &origin_output = fuse_attrs->GetOriginOutputBuffers()[0];
@@ -1020,16 +1035,16 @@ graphStatus GetReduceDims(const NodePtr &node, std::vector<int64_t> &reduce_axes
   return GRAPH_SUCCESS;
 }
 
-graphStatus CheckReduceAxesAllOne(const std:: vector<Expression> &src_dims, std::vector<int64_t> &reduce_axes, bool &all_one) {
+graphStatus IsReduceAxesAllOne(const std:: vector<Expression> &src_dims, std::vector<int64_t> &reduce_axes, bool &all_one) {
   for (int64_t &reduce_axe : reduce_axes) {
     int64_t axis = reduce_axe;
     if (axis < 0) {
       GE_WARN_ASSERT(axis + static_cast<int64_t>(src_dims.size()) >= 0, "Reduce axis %ld over rank %zu", axis,
                      src_dims.size());
       axis += static_cast<int64_t>(src_dims.size());
-      GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
-               "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
     }
+    GE_WARN_ASSERT(axis >= 0 && static_cast<size_t>(axis) < src_dims.size(),
+         "Reduce axis %ld must >=0 and within rank %zu", axis, src_dims.size());
     if (src_dims[axis] != Symbol(1)) {
       all_one = false;
     }
@@ -1062,7 +1077,7 @@ graphStatus LowerReduction(const NodePtr &node, loop::ReduceType reduce_type) {
 
   // reduce的所有轴都为1，可由squeeze进行减轴
   all_one = true;
-  GE_WARN_ASSERT(CheckReduceAxesAllOne(src_dims, reduce_axes, all_one) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(IsReduceAxesAllOne(src_dims, reduce_axes, all_one) == GRAPH_SUCCESS);
   if (all_one) {
     if (keep_dim) {
       GELOGI("Optimize reduce %s to store as keep dim", node->GetName().c_str());
@@ -1218,7 +1233,6 @@ REGISTER_POINTWISE_LOWER(Sigmoid, loop::Sigmoid);
 REGISTER_POINTWISE_LOWER(Sign, loop::Sign);
 REGISTER_POINTWISE_LOWER(Sqrt, loop::Sqrt);
 REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
-REGISTER_POINTWISE_LOWER(Select, loop::Where);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::SUM);
@@ -1625,7 +1639,6 @@ REGISTER_LOWERING(SquareSumV1) {
 
 REGISTER_LOWERING(Unsqueeze) {
   auto x = loop::Load(node->GetInDataAnchor(0));
-  int32_t data_type = 0;
   std::vector<int64_t> vec_axes;
   GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axes", vec_axes));
   for (const auto vec_axe : vec_axes) {
@@ -1637,7 +1650,6 @@ REGISTER_LOWERING(Unsqueeze) {
 
 REGISTER_LOWERING(Squeeze) {
   auto x = loop::Load(node->GetInDataAnchor(0));
-  int32_t data_type = 0;
   std::vector<int64_t> vec_axes;
   GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axis", vec_axes));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
@@ -1812,16 +1824,16 @@ REGISTER_LOWERING(Pack) {
 }
 
 bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expression> &short_dims, vector<int64_t> &dims) {
-  vector<bool> checkExist(long_dims.size(), false);
+  vector<bool> isExist(long_dims.size(), false);
   size_t dimsIdx = 0U;
   for (const auto &short_dim : short_dims) {
     bool isFind = false;
     string longDims;
     for (size_t i = dimsIdx; i < long_dims.size(); i++) {
       longDims += " " + long_dims[i].ToString();
-      if (long_dims[i] == short_dim && !checkExist[i]) {
+      if (long_dims[i] == short_dim && !isExist[i]) {
         isFind = true;
-        checkExist[i] = true;
+        isExist[i] = true;
         dimsIdx = i;
         break;
       }
@@ -1830,12 +1842,12 @@ bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expressio
                    short_dim.ToString().c_str(), longDims.c_str());
   }
 
-  for (size_t i = 0U; i < checkExist.size(); i++) {
-    if (!checkExist[i] && long_dims[i] != Symbol(1)) {
+  for (size_t i = 0U; i < isExist.size(); i++) {
+    if (!isExist[i] && long_dims[i] != Symbol(1)) {
       GELOGW("Axes that do not exist must be 1, Long axes: %zu, not equal than 1", i);
       return false;
     }
-    if (!checkExist[i]) {
+    if (!isExist[i]) {
       dims.push_back(static_cast<int64_t>(i));
     }
   }
@@ -1854,7 +1866,6 @@ REGISTER_LOWERING(Reshape) {
   GE_ASSERT_NOTNULL(src);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
-  auto dtype = desc->GetDataType();
   std::vector<Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
   std::vector<Expression> output_dims;
@@ -1905,6 +1916,50 @@ REGISTER_LOWERING(ExpandDims) {
 
   x = loop::Unsqueeze(x, dim);
   loop::Store(node->GetOutDataAnchor(0), x);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Select) {
+  // 如果cond shape 只有一维且和input0的shape[0]相同时，先进行unsqueeze再和其他输入进行broadcast
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+
+  auto cond = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  auto input0 = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  auto input1 = node->GetInDataAnchor(2)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(cond);
+  GE_ASSERT_NOTNULL(input0);
+  GE_ASSERT_NOTNULL(input1);
+  auto cond_desc = cond->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(cond->GetIdx());
+  auto input0_desc = input0->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input0->GetIdx());
+  auto input1_desc = input1->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input1->GetIdx());
+  GE_ASSERT_NOTNULL(cond_desc);
+  GE_ASSERT_NOTNULL(input0_desc);
+  GE_ASSERT_NOTNULL(input1_desc);
+  std::vector<Expression> cond_dims;
+  std::vector<Expression> input0_dims;
+  std::vector<Expression> input1_dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(cond, cond_dims) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(input0, input0_dims) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(input1, input1_dims) == GRAPH_SUCCESS);
+
+  auto cond_tensor = loop::Load(node->GetInDataAnchor(0));
+  if (cond_dims.size() == 1 && input0_dims.size() > 1 && cond_dims[0] == input0_dims[0]) {
+    for (size_t i = cond_dims.size(); i < input0_dims.size(); i++) {
+      cond_tensor = loop::Unsqueeze(cond_tensor, static_cast<int64_t>(i));
+      cond_dims.emplace_back(Symbol(1));
+    }
+  }
+  indices.emplace_back(cond_dims);
+  indices.emplace_back(input0_dims);
+  indices.emplace_back(input1_dims);
+
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  constexpr size_t input1_idx = 2;
+  auto cond_var = loop::Broadcast(cond_tensor, indices[0], broadcasted);
+  auto input1_var = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
+  auto input2_var = loop::Broadcast(loop::Load(node->GetInDataAnchor(input1_idx)), indices[input1_idx], broadcasted);
+  loop::Store(node->GetOutDataAnchor(0), loop::Where(cond_var, input1_var, input2_var));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge
