@@ -366,7 +366,7 @@ Status IsOutputRwConfilctAmongSubGraph(const NodePtr &parent_node, uint32_t pare
     auto sub_graph = root_graph->GetSubgraph(sub_graph_name);
     GE_ASSERT_NOTNULL(sub_graph);
     auto netoutput_node = sub_graph->GetOrUpdateNetOutputNode();
-    GE_ASSERT_NOTNULL(sub_graph);
+    GE_ASSERT_NOTNULL(netoutput_node);
     auto in_anchor = netoutput_node->GetInDataAnchor(parent_index);
     GE_ASSERT_NOTNULL(in_anchor);
     auto peer_out_anchor = in_anchor->GetPeerOutAnchor();

@@ -122,7 +122,9 @@ Status Dim1TransposeToSqueezePass::ReplaceTransposeToSqueeze(const GeTensorDescP
   auto graph = transpose_node->GetOwnerComputeGraph();
 
   // 创建squeeze和unsqueeze,并继承transpose节点的边
+  GE_CHECK_NOTNULL(input_tensor_desc);
   auto squeeze_op_desc = CreateOpDescPtr(transpose_node, SQUEEZE, *input_tensor_desc, *tensor, squeeze_axis);
+  GE_CHECK_NOTNULL(output_tensor_desc);
   auto unsqueeze_op_desc = CreateOpDescPtr(transpose_node, UNSQUEEZE, *tensor, *output_tensor_desc, unsqueeze_axis);
   const auto created_ops = graph->FuseNodeKeepTopo({transpose_node}, {squeeze_op_desc, unsqueeze_op_desc});
   // created_ops中应该正好包含squeeze和unsqueeze两个算子

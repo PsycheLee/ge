@@ -186,6 +186,7 @@ ge::graphStatus GetConv2DStrides(gert::InferSymbolShapeContext *context, Conv2DA
   }
   auto strides_array = reinterpret_cast<const int64_t *>(strides_ptr->GetData());
   GE_ASSERT_NOTNULL(strides_array);
+  GE_ASSERT_NOTNULL(context->GetInputDesc(kXIdxConv2d));
   ge::Format x_format = context->GetInputDesc(kXIdxConv2d)->GetOriginFormat();
   int64_t strideh = 0;
   int64_t stridew = 0;
