@@ -362,6 +362,8 @@ ge::Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_
     }
   }
 
+  GELOGD("Try to add combined tensors of type %s, container id = %s, reuse_id = %ld", node_type.c_str(),
+         container == nullptr ? "nil" : container->name.c_str(), ascir_tensor_info.mem.reuse_id);
   if ((container != nullptr) && (ascir_tensor_info.mem.reuse_id != ge::kIdNone)) {
     combined_tensors_[container][ascir_tensor_info.mem.reuse_id].emplace_back(tensor);
   }

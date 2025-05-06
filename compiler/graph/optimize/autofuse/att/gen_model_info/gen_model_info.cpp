@@ -229,7 +229,7 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
 }
 
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
-                         const std::map<std::string, std::string> &options) {
+                             const std::map<std::string, std::string> &options) {
   GE_ASSERT_SUCCESS(CheckKeyValid(graph_list));
   uint32_t tiling_key = 0U;
   for (auto &graph : graph_list) {

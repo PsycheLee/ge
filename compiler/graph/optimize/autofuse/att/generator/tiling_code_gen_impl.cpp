@@ -1788,6 +1788,7 @@
      tiling_func_.AddLine("      UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
      tiling_func_.AddLine("      obj = cur_obj;");
      tiling_func_.AddLine("      ub_ratio = cur_ub_ratio;");
+     tiling_func_.AddLine("      return true;");
      tiling_func_.AddLine("    }");
      GenSelectBetterTilingBasedOnObjAndUbRatio();
    } else {
@@ -2057,10 +2058,12 @@
      tiling_func_.AddLine("      continue;");
      tiling_func_.AddLine("    }");
    }
-   GenScheduleResultGetTilingCalling("index", "  ");
+   tiling_func_.AddLine(
+       "    (void)kScheduleResultFunctions[index](ori_block_dim, tiling_option->tiling_case_id, tiling_data, cur_perf, "
+       "best_perf, cur_block_dim);");
    tiling_func_.AddLine("  }");
  }
- 
+
  ge::Status TilingCodeGenImpl::GenGetTilingForAll() {
    std::string cur_block;
    std::map<std::string, std::set<std::string>> hardware_map;
