@@ -64,6 +64,7 @@ void CreateGraph(ge::AscGraph &graph) {
   *gather.y.axis = {z1.id, z2.id};
   *gather.y.repeats = {indices_first_exp, indices_second_exp};
   *gather.y.strides = {indices_second_exp, One};
+  gather.ir_attr.SetAxis(0);
 
   store.x = gather.y;
   store.attr.sched.axis = {z1.id, z2.id};
@@ -246,9 +247,25 @@ TEST_F(LoadGatherApiCallTest, LoadGatherApiCall_ShouldReturnFalse_WhenAttrAxisIs
   inputs.push_back(std::ref(tensor1));
   inputs.push_back(std::ref(tensor2));
 
-  Tensor output_tensor(asc_tensor3, dtype_name);;
+  Tensor output_tensor(asc_tensor3, dtype_name);
   outputs.push_back(std::ref(output_tensor));
 
   Status status = LoadGatherApiCall(binaryname, tpipe, current_axis, inputs, outputs, api_attr, result);
   EXPECT_EQ(status, ge::FAILED);
+}
+
+/**
+ * @tc.name  : ApiCallParseAttr_ShouldReturnSuccess_WhenAttrSet
+ * @tc.number: LoadGatherApiCall_004
+ * @tc.desc  : Test scenario where all inputs are normal
+ */
+TEST_F(LoadGatherApiCallTest, ApiCallParseAttr_ShouldReturnSuccess_WhenAttrSet) {
+  ge::AscGraph graph("test");
+  CreateGraph<ge::DT_FLOAT>(graph);
+  auto node = graph.FindNode("gather");
+
+  codegen::ApiCall call(node);
+  Status status = call.ParseAttr(node);
+  EXPECT_EQ(call.api_attr.gather_axis, 0);
+  EXPECT_EQ(status, ge::SUCCESS);
 }
