@@ -142,7 +142,7 @@ class TestAscir():
         try:
             graph.infer_dtypes()
         except Exception as e:
-            assert e.args[0] == 'Infer dtype failed for cast Cast; input_dtypes: [2], output_dytpes: [29]'
+            assert e.args[0] == 'Check dtype failed for cast Cast; input_dtypes: [DT_INT8], output_dytpes: [DT_INT4]'
 
     @staticmethod
     def test_graph_create_const_node_with_value_str_attr():
@@ -220,9 +220,14 @@ class TestAscir():
         graph = ascir.HintGraph("test")
 
         x = ascir.ops.Data("x", graph)
-
+        x.y.dtype = ascir.dtypes.int64
         load = ascir.ops.Load("load")
         load.x = x
+        try:
+            graph.infer_dtypes()
+        except Exception as e:
+            assert e.args[0] == 'Infer dtype failed for load Load; input_dtypes: [DT_INT64] is not supportted now'
+        x.y.dtype = ascir.dtypes.float32
         graph.infer_dtypes()
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([

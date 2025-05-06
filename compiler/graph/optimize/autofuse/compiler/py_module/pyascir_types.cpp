@@ -3,6 +3,8 @@
 #include "ascir_ops_utils.h"
 #include "ascgen_log.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "autofuse/lowering/loop_common.h"
+
 #include "pyascir_types.h"
 
 /** SizeExpr */
@@ -106,13 +108,18 @@ bool DoInference(const ge::AscNodePtr &node, InferDtypeFunc infer_func,
   }
 
   // 执行推导或者校验
-  PY_ASSERT_SUCCESS(infer_func(input_dtypes, output_dtyps),
-                    "Infer dtype failed for %s %s; input_dtypes: %s, output_dytpes: %s", node->GetNamePtr(),
-                    node->GetTypePtr(), ge::ViewMemberToString(input_dtypes).c_str(),
-                    ge::ViewMemberToString(output_dtyps).c_str());
   if (!for_infer) {
+    PY_ASSERT_SUCCESS(infer_func(input_dtypes, output_dtyps),
+                      "Check dtype failed for %s %s; input_dtypes: %s, output_dytpes: %s", node->GetNamePtr(),
+                      node->GetTypePtr(), ge::loop::StrJoin(input_dtypes).c_str(),
+                      ge::loop::StrJoin(output_dtyps).c_str());
     return true;
   }
+  PY_ASSERT_SUCCESS(infer_func(input_dtypes, output_dtyps),
+                    "Infer dtype failed for %s %s; input_dtypes: %s is not supportted now", node->GetNamePtr(),
+                    node->GetTypePtr(), ge::loop::StrJoin(input_dtypes).c_str(),
+                    ge::loop::StrJoin(output_dtyps).c_str());
+
   auto op_desc = node->GetOpDesc();
   PY_ASSERT_NOTNULL(op_desc, "op_desc is null!");
   PY_ASSERT_EQ(output_dtyps.size(), op_desc->GetOutputsSize());
