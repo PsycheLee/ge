@@ -1240,6 +1240,32 @@ class CodegenKernel_CallSync : public ::testing::Test {
   }
 };
 
+TEST_F(CodegenKernel_CallSync, Load_Store_ShouldSyncMte2ToMte3) {
+  auto load = Load("Load", x);
+  auto store = Store("Store", load);
+
+  EXPECT_EQ(Generate(), std::string{
+    "uint32_t q1_reuse1_offset = 0;\n"
+    "LocalTensor<uint8_t> q1_buf = q1.AllocTensor<uint8_t>();\n"
+    "const uint32_t local_1_actual_size = 1;\n"
+    "LocalTensor<half> local_1;\n"
+    "local_1 = q1_buf[q1_reuse1_offset].template ReinterpretCast<half>();\n"
+    "Load();\n"
+    "q1.EnQue(q1_buf);\n"
+    "\n"
+    "auto local_1_e = tpipe.AllocEventID<HardEvent::MTE2_MTE3>();\n"
+    "TQueSync<PIPE_MTE2, PIPE_MTE3> local_1_s;\n"
+    "local_1_s.SetFlag(local_1_e);\n"
+    "local_1_s.WaitFlag(local_1_e);\n"
+    "tpipe.ReleaseEventID<HardEvent::MTE2_MTE3>(local_1_e);\n"
+    "\n"
+    "q1_buf = q1.DeQue<uint8_t>();\n"
+    "Store();\n"
+    "q1.FreeTensor(q1_buf);\n"
+    "\n"
+  });
+}
+
 TEST_F(CodegenKernel_CallSync, Load_Vec__ShouldAllocFromQue_Enq_Deq_Free) {
   auto load = Load("load1", x);
   auto vec = Vec("vec1", {load});
@@ -3191,7 +3217,7 @@ TEST(CodegenKernel, BroadcastApiCallAllCommonAxis) {
   });
 }
 
-TEST(CodegenKernel, BroadcastApiCallScalar) {
+TEST(CodegenKernel, BroadcastApiCallUBScalar) {
   ge::AscGraph graph("test_graph");
 
   auto s0 = graph.CreateSizeVar("s0");
@@ -3264,6 +3290,86 @@ TEST(CodegenKernel, BroadcastApiCallScalar) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
+    "Duplicate(local_1[0], local_0_ub_scalar, local_1_actual_size, tmp_buf);\n"
+  });
+}
+
+TEST(CodegenKernel, BroadcastApiCallScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Broadcast broadcast_op("broadcast");
+  graph.AddNode(load_op);
+  graph.AddNode(broadcast_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, One};
+  *load_op.y.strides = {One, Zero};
+  broadcast_op.x = load_op.y;
+  *broadcast_op.y.axis = {z0.id, z1.id};
+  *broadcast_op.y.repeats = {s0, s1};
+  *broadcast_op.y.strides = {s1, One};
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z1.id};
+  load->outputs[0].attr.vectorized_strides = {Zero};
+  load->outputs[0].attr.dtype = ge::DT_INT64;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto broadcast = graph.FindNode("broadcast");
+  broadcast->attr.api.compute_type = ge::ComputeType::kComputeBroadcast;
+  broadcast->attr.api.type = ge::ApiType::kAPITypeCompute;
+  broadcast->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  broadcast->attr.sched.loop_axis = z0.id;
+  broadcast->outputs[0].attr.vectorized_axis = {z1.id};
+  broadcast->outputs[0].attr.vectorized_strides = {One};
+  broadcast->outputs[0].attr.dtype = ge::DT_INT64;
+  broadcast->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  broadcast->outputs[0].attr.mem.tensor_id = 1;
+  broadcast->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  broadcast->outputs[0].attr.que.id = 2;
+  broadcast->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(broadcast->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  codegen::ApiCall call(broadcast);
+  EXPECT_EQ(call.Init(broadcast), 0);
+
+  call.inputs.push_back(&x1);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result, std::string{
+    "event_t local_0_event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_S));\n"
+    "SetFlag<HardEvent::MTE2_S>(local_0_event_id);\n"
+    "WaitFlag<HardEvent::MTE2_S>(local_0_event_id);\n"
     "Duplicate(local_1[0], local_0.GetValue(0), local_1_actual_size, tmp_buf);\n"
   });
 }

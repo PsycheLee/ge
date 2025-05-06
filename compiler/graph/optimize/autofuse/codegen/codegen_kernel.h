@@ -275,6 +275,7 @@ class TPipe : public Variable {
   Status LocalTQueAlloc(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result) const;
   std::string SyncMte3ToMte2(const Tensor in_tensor) const;
+  std::string SyncMte2ToMte3(const Tensor in_tensor) const;
 };
 
 struct ApiCall;
@@ -333,6 +334,8 @@ struct ApiCall {
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
   Status ParseAttr(const ascir::NodeView &node);
+  std::string WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
+  std::string WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
   bool WaitShareInputs(const TPipe &tpipe, const ApiTensor* in, const Tensor t, std::stringstream &ss) const;
   bool AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const Tensor t, std::stringstream& ss) const;

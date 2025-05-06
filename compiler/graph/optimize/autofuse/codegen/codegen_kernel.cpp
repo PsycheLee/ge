@@ -1374,6 +1374,19 @@ std::string TPipe::SyncMte3ToMte2(const Tensor in_tensor) const {
   return ss.str();
 }
 
+std::string TPipe::SyncMte2ToMte3(const Tensor in_tensor) const {
+  stringstream ss;
+  std::string event_name = in_tensor.Str() + "_e";
+  std::string sync_name = in_tensor.Str() + "_s";
+
+  ss << "auto " << event_name << " = tpipe.AllocEventID<HardEvent::MTE2_MTE3>();" << std::endl
+      << "TQueSync<PIPE_MTE2, PIPE_MTE3> " << sync_name << ";" << std::endl
+      << sync_name << ".SetFlag(" << event_name << ");" << std::endl
+      << sync_name << ".WaitFlag(" << event_name << ");" << std::endl
+      << "tpipe.ReleaseEventID<HardEvent::MTE2_MTE3>(" << event_name << ");" << std::endl;
+  return ss.str();
+}
+
 Status LoopAxisDistance(const std::vector<ascir::AxisId> &current_loop,
                      const std::vector<ascir::AxisId> &node_sched_axis,
                      const ascir::AxisId node_loop_axis, int32_t &distance) {
@@ -2514,7 +2527,16 @@ void BroadcastScalar(const TPipe &tpipe, const std::vector<ascir::AxisId> &curre
   if (in.is_constant) {
     ss << "Duplicate(" << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], " << in.name << ", "
        << out.actual_size << int64_tmp_buf << ");" << std::endl;
+  } else if (in.is_ub_scalar) {
+    ss << "Duplicate(" << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], "
+       << in.ub_scalar_name << ", " << out.actual_size << int64_tmp_buf << ");" << std::endl;
   } else {
+    if (in.position == ge::Position::kPositionVecIn) {
+      std::string event_id = in.name + "_event_id";
+      ss << "event_t " << event_id << " = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_S));" << std::endl;
+      ss << "SetFlag<HardEvent::MTE2_S>(" << event_id << ");" << std::endl;
+      ss << "WaitFlag<HardEvent::MTE2_S>(" << event_id << ");" << std::endl;
+    }
     ss << "Duplicate(" << out << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, out) << "], " << in << ".GetValue(0), "
        << out.actual_size << int64_tmp_buf << ");" << std::endl;
   }
@@ -3282,6 +3304,37 @@ bool ApiCall::AllocShareOutputs(const TPipe& tpipe, const ApiTensor &out, const 
   return false;
 }
 
+std::string ApiCall::WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const {
+  std::stringstream ss;
+  if (t.position == ge::Position::kPositionVecIn && IsFirstRead(*this, *in)) {
+    ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+  } else if (t.position == ge::Position::kPositionVecCalc && IsFirstRead(*this, *in)) {
+    ss << "pipe_barrier(PIPE_V);" << std::endl;
+  } else if (t.position == ge::Position::kPositionVecOut && IsUnitFirstRead(*this, *in)) {
+    ss << "pipe_barrier(PIPE_V);" << std::endl;
+  }
+  return ss.str();
+}
+
+std::string ApiCall::WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const {
+  std::stringstream ss;
+  // 1. load->store 2. load->store store 3. load->vec store store
+  if (this->type == Store::Type && in->write->type == Load::Type && IsUnitFirstRead(*this, *in)) {
+    ss << tpipe.SyncMte2ToMte3(t) << std::endl;
+  }
+  if ((t.position == ge::Position::kPositionVecOut) && IsUnitFirstRead(*this, *in)) {
+    // 1. vec->store 2. vec->vec store store 3. vec->store vec store
+    ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+  } else if ((t.position == ge::Position::kPositionVecIn) && IsFirstRead(*this, *in)) {
+    // 1. load->store
+    ss << tpipe.GetQue(t.que_id).DequeBuf(false);
+  } else if (t.position == ge::Position::kPositionGM && IsUnitFirstRead(*this, *in) && in->write->type == Store::Type) {
+    // store->workspace->load
+    ss << tpipe.SyncMte3ToMte2(t) << std::endl;
+  }
+  return ss.str();
+}
+
 void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
   std::vector<int64_t> handled_tensors;
   for (auto in : this->inputs) {
@@ -3296,20 +3349,9 @@ void ApiCall::WaitInputs(const TPipe &tpipe, std::stringstream &ss) const {
       if (this->WaitShareInputs(tpipe, in, t, ss)) {
         continue;
       }
-      if (t.position == ge::Position::kPositionVecIn && IsFirstRead(*this, *in)) {
-        ss << tpipe.GetQue(t.que_id).DequeBuf(false);
-      } else if (t.position == ge::Position::kPositionVecCalc && IsFirstRead(*this, *in)) {
-        ss << "pipe_barrier(PIPE_V);" << std::endl;
-      } else if (t.position == ge::Position::kPositionVecOut && IsUnitFirstRead(*this, *in)) {
-        ss << "pipe_barrier(PIPE_V);" << std::endl;
-      }
+      ss << this->WaitInputVector(tpipe, in, t);
     } else if (this->unit == ge::ComputeUnit::kUnitMTE2) {
-      if ((t.position == ge::Position::kPositionVecOut || t.position == ge::Position::kPositionVecIn) &&
-          IsUnitFirstRead(*this, *in)) {
-        ss << tpipe.GetQue(t.que_id).DequeBuf(false);
-      } else if (t.position == ge::Position::kPositionGM && IsUnitFirstRead(*this, *in) && in->write->type == Store::Type) {
-        ss << tpipe.SyncMte3ToMte2(t) << std::endl;
-      }
+      ss << this->WaitInputMte(tpipe, in, t);
     }
   }
 }
