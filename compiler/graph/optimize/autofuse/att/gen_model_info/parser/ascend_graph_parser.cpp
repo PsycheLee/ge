@@ -666,10 +666,7 @@ void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t n
           tensor_list.emplace_back(tensor);
         }
       }
-      // 如果共存节点只有1，那么当前tensor会占用两份空间，例如ping/pong
-      if (tensor_list.size() == 1U) {
-        tensor_list.emplace_back(tensor_list[0]);
-      }
+      // 这里tensor_list只有1个时，在FA场景需要考虑ping/pang，但是在自动融合场景通过buffer_num表达，当前暂去掉该隐式double buffer
       container->coexist_tensors.emplace_back(std::move(tensor_list));
     }
   }

@@ -21,7 +21,6 @@
 namespace att {
 constexpr char kKernelInitBuffer[] = "KERNEL_INIT_BUFFER";
 constexpr int32_t kKernelInitBufferSize = 8 * 1024;
-constexpr int32_t kDefaultUBAlignSize = 32;
 const std::unordered_map<HardwareDef, std::string> kScope2Str = {
     {HardwareDef::L1, "L1"},   {HardwareDef::UB, "UB"},
     {HardwareDef::L0A, "L0A"}, {HardwareDef::L0B, "L0B"},
@@ -104,7 +103,8 @@ ge::Status BufOccupyExpr::GetBufferOccupInContainer(std::unordered_map<HardwareD
       GELOGD("Get scope [%d] occupy : [%s]", static_cast<int32_t>(scope), buffer_occup[scope].Str().get());
     }
   }
-  auto tmp_buffer_expr = ArgListManager::GetInstance().GetArgExpr(kArgsNameTmpBuffer) + CreateExpr(kDefaultUBAlignSize);
+  // 临时增加，后续CodeGen去掉默认8K Buffer后可以删除
+  auto tmp_buffer_expr = ArgListManager::GetInstance().GetArgExpr(kArgsNameTmpBuffer) + CreateExpr(kKernelInitBufferSize);
   container_exprs[kKernelInitBuffer] = tmp_buffer_expr;
   SummaryBufferOccup(buffer_occup, HardwareDef::UB, tmp_buffer_expr);
   GELOGD("Add temp buffer[%s] occupy for UB", tmp_buffer_expr.Str().get());

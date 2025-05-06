@@ -113,6 +113,8 @@ TEST(CodegenKernel, Tiler_TensorVectorizedSize) {
   auto node = graph.FindNode("x");
   ge::AscTensor tensor = node->outputs[0];
 
+  tensor.attr.dtype = ge::DT_FLOAT16;
+  tensor.attr.mem.tensor_id = 0;
   tensor.attr.axis = {z0.id, z1.id, z2.id};
   tensor.attr.vectorized_axis = {z1.id, z2.id};
   tensor.attr.repeats = {z0.size, z1.size, z2.size};
@@ -124,8 +126,52 @@ TEST(CodegenKernel, Tiler_TensorVectorizedSize) {
 
   std::string dtype_name;
   codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
-  EXPECT_EQ(tiler.TensorVectorizedSize(codegen::Tensor(tensor, dtype_name)), std::string{
-    "KernelUtils::BlkAlign<float>((t.s1 - 1) * t.s2 + (t.s2 - 1) + 1)"});
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), ge::SUCCESS);
+  EXPECT_EQ(tiler.TensorVectorizedSize(t),
+            std::string{"KernelUtils::BlkAlign<half>((t.s1 - 1) * t.s2 + (t.s2 - 1) + 1)"});
+}
+
+TEST(CodegenKernel, Tiler_ShapeOneTensorVectorizedSize) {
+  ge::SizeVar s0(ge::Symbol("s0"));
+  ge::SizeVar s1(ge::Symbol("s1"));
+  ge::SizeVar s2(ge::Symbol("s2"));
+
+  ge::Axis z0{.id = 0, .name = "z0", .type = ge::Axis::Type::kAxisTypeTileOuter, .size = s0.expr};
+  ge::Axis z1{.id = 1, .name = "z1", .type = ge::Axis::Type::kAxisTypeTileInner, .size = s1.expr};
+  ge::Axis z2{.id = 2, .name = "z2", .type = ge::Axis::Type::kAxisTypeOriginal, .size = s2.expr};
+
+  codegen::Tiler tiler;
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+  tiler.AddSizeVar(s2);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddAxis(z2);
+
+  ge::AscGraph graph("test");
+  ge::ascir_op::Data x("x", graph);
+  ge::ascir_op::Load load("load");
+  graph.AddNode(load);
+  load.x = x.y;
+  load.attr.sched.axis = {z0.id, z1.id, z2.id};
+  *load.y.axis = {z0.id, z1.id, z2.id};
+  *load.y.repeats = {One, One, One};
+  *load.y.strides = {One, One, One};
+  auto node = graph.FindNode("load");
+  ge::AscTensor tensor = node->outputs[0];
+
+  tensor.attr.dtype = ge::DT_FLOAT;
+  tensor.attr.mem.tensor_id = 0;
+  tensor.attr.vectorized_axis = {z1.id, z2.id};
+  tensor.attr.vectorized_strides = {ge::sym::Align(One, 32 / sizeof(float)), One};
+
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(tensor.attr.dtype, dtype_name);
+  codegen::Tensor t(tensor, dtype_name, "t");
+  EXPECT_EQ(t.Init(), ge::SUCCESS);
+  EXPECT_EQ(tiler.TensorVectorizedSize(t), std::string{"KernelUtils::BlkAlign<float>((1 - 1) * 8 + (1 - 1) + 1)"});
 }
 
 TEST(CodegenKernel, Tiler_TensorVectorizedSize_WhenNotVectorized) {

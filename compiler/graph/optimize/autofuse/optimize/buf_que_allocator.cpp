@@ -536,7 +536,7 @@ static void AllocateReuseId(const ge::AscGraph &graph,
       } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
         output->attr.mem.reuse_id = reuse_id++;
       } else {
-        output->attr.mem.reuse_id = 0;  // tbuf的reuse id 暂未使用
+        output->attr.mem.reuse_id = ge::kIdNone;
       }
     }
   }

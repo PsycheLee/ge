@@ -91,13 +91,13 @@ TEST(BufQueAllocatorUT, test_reuse_id_vecacc) {
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
   auto abs0_result = graph.FindNode(abs0.GetName().c_str());  // vec calc
   EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
-  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, 0);
+  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs1_result = graph.FindNode(abs1.GetName().c_str());  // vec calc
   EXPECT_EQ(abs1_result->outputs[0].attr.buf.id, 1);
-  EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, 0);
+  EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs2_result = graph.FindNode(abs2.GetName().c_str());  // vec calc
   EXPECT_EQ(abs2_result->outputs[0].attr.buf.id, 0);
-  EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, 0);
+  EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs3_result = graph.FindNode(abs3.GetName().c_str());  // vecout
   EXPECT_EQ(abs3_result->outputs[0].attr.que.id, 1);
   EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, 1);
@@ -142,7 +142,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reuse_input) {
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
   auto abs0_result = graph.FindNode(abs0.GetName().c_str());
   EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
-  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, 0);
+  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs1_result = graph.FindNode(abs1.GetName().c_str());
   EXPECT_EQ(abs1_result->outputs[0].attr.que.id, 1);
   EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, 1);  // vecout should not reuse vecin
@@ -212,7 +212,7 @@ TEST(BufQueAllocatorUT, test_reuse_id_no_reduce_to_broadcast) {
   EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
   auto abs0_result = graph.FindNode(abs0.GetName().c_str());
   EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
-  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, 0);
+  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
   auto abs1_result = graph.FindNode(abs1.GetName().c_str());
   auto abs3_result = graph.FindNode(abs3.GetName().c_str());
   EXPECT_NE(abs1_result->outputs[0].attr.buf.id, abs3_result->outputs[0].attr.buf.id);  // not reuse after reduce
