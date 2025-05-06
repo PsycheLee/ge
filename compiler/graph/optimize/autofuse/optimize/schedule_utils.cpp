@@ -486,4 +486,18 @@ Status ScheduleUtils::SwapInputIndex(const ascir::NodeView &node, const int32_t 
 }
 
 
+int ScheduleUtils::GetMinDatatypeSize(const ascir::ImplGraph &impl_graph) {
+  int min_datatype_size = INT_MAX;
+  for (const auto& node : impl_graph.GetAllNodes()) {
+    if (ScheduleUtils::IsBuffer(node)) {
+      continue;
+    }
+    for (auto &output : node->outputs()) {
+      GE_ASSERT_NOTNULL(output);
+      min_datatype_size = std::min(min_datatype_size, ge::GetSizeByDataType(output->attr.dtype));
+    }
+  }
+  return min_datatype_size;
+}
+
 }  // namespace optimize

@@ -1835,7 +1835,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides) {
   tiling_case.ub_tiling_id_y = 1;
   tiling_case.block_tiling_id = 0;
   Scheduler scheduler(graph, axes_group, tiling_case);
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(abs_node, false, false), SUCCESS);
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(abs_node, false, 2), SUCCESS);
 
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[0].Str().get()), "s1");
   EXPECT_EQ(std::string(abs_node->outputs[0].attr.vectorized_strides[1].Str().get()), "1");
@@ -1873,7 +1873,7 @@ TEST(AutoSchedulerUT, align_vectorized_strides_last_zero) {
   Scheduler scheduler(graph, axis_group, tiling_case, 1);
 
   auto load_node = graph.FindNode("load_i");
-  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, false), 0);
+  EXPECT_EQ(scheduler.AlignVectorizedStrides(load_node, false, 2), 0);
   std::vector<Expression> golden_stride = {Symbol(20), One, Zero};
   EXPECT_EQ(load_node->outputs[0].attr.vectorized_strides, golden_stride);
 }
