@@ -60,7 +60,9 @@ struct StrdedSliceIndexInputs {
 
 graphStatus GetValueFromInputConstData(gert::InferSymbolComputeContext *context, const size_t index,
                                        std::vector<int64_t> &dims) {
-  auto symbols = context->GetInputSymbolTensor(index)->GetSymbolicValue();
+  auto symbol_tensor = context->GetInputSymbolTensor(index);
+  GE_ASSERT_NOTNULL(symbol_tensor);
+  auto symbols = symbol_tensor->GetSymbolicValue();
   if (symbols == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get %zu input symbolic value failed, node %s[%s].", index,
            context->GetNodeName(), context->GetNodeType());
