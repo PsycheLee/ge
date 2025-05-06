@@ -319,7 +319,7 @@ Status DumpOp::SetDumpModelName() {
   const bool not_find_by_modelname = model_list.find(dynamic_model_name_) == model_list.cend();
   const std::string dump_model_name = not_find_by_omname ? dynamic_model_name_ : dynamic_om_name_;
   if ((!dump_model_name.empty()) && (dump_properties_.IsOpDebugOpen())) {
-    GELOGI("Debug dump model name is %s", dump_model_name.c_str());
+    GELOGI("Dump model name is %s", dump_model_name.c_str());
     op_mapping_info_.set_model_name(dump_model_name);
     return SUCCESS;
   }
