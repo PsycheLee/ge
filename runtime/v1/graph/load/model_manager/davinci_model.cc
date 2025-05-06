@@ -73,6 +73,7 @@ constexpr int64_t kCloseSkt = 100;
 constexpr int32_t kDynamicOutInfoMinSize = 2; // 0 is output index, 1 is branch index
 constexpr int32_t kBase = 10;
 constexpr int32_t kDefaultTimeout = -1;
+constexpr uint8_t kConstructInputLogicalAllcationLoop = 2; // frozen input index loop
 const std::string kGetDynamicDimsName = "ascend_mbatch_get_dynamic_dims_node";
 const std::string kAddrRefreshOpPath = "/UpdateModelParam";
 const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
@@ -1741,6 +1742,55 @@ Status DavinciModel::InitInputZeroCopy(const OpDescPtr &op_desc,
   return SUCCESS;
 }
 
+Status DavinciModel::GenFmMemAllocations() {
+  fm_mem_allocations_start_id_ = logical_mem_allocations_.size();
+
+  for (const auto &mem_info : runtime_param_.fm_memory_infos) {
+    refreshable_fm_index_and_allocation_ids_.emplace_back(
+        std::make_pair(static_cast<uint32_t>(logical_fm_mem_allocations_size_),
+        static_cast<uint32_t>(logical_mem_allocations_.size())));
+
+    MemAllocation fm_mem_allocation = {static_cast<uint32_t>(logical_mem_allocations_.size()),
+                                       PtrToValue(mem_info.memory_base),
+                                       static_cast<uint64_t>(mem_info.memory_size),
+                                       ge::MemAllocation::Type::FEATURE_MAP,
+                                       static_cast<uint32_t>(logical_fm_mem_allocations_size_),
+                                       kFmMemType, 0UL, 0UL};
+    GELOGI("[mem allocation][feature map] model_id %u, %s.", model_id_, fm_mem_allocation.ToString().c_str());
+    logical_mem_allocations_.emplace_back(fm_mem_allocation);
+    ++logical_fm_mem_allocations_size_;
+  }
+  return SUCCESS;
+}
+
+Status DavinciModel::GenFixedFmMemAllocations() {
+  fixed_fm_mem_allocations_start_id_ = logical_mem_allocations_.size();
+  for (const auto &mem_info : runtime_param_.fixed_fm_memory_infos) {
+    fixed_fm_index_and_allocation_ids_.emplace_back(
+        std::make_pair(static_cast<uint32_t>(logical_fixed_fm_mem_allocations_size_),
+        static_cast<uint32_t>(logical_mem_allocations_.size())));
+    MemAllocation fm_mem_allocation = {static_cast<uint32_t>(logical_mem_allocations_.size()),
+                                       PtrToValue(mem_info.memory_base),
+                                       static_cast<uint64_t>(mem_info.memory_size),
+                                       ge::MemAllocation::Type::FIXED_FEATURE_MAP,
+                                       static_cast<uint32_t>(logical_fixed_fm_mem_allocations_size_),
+                                       kFmMemType, 0UL, 0UL};
+    GELOGI("[mem allocation][fixed feature map] model_id %u, %s.", model_id_, fm_mem_allocation.ToString().c_str());
+    logical_mem_allocations_.emplace_back(fm_mem_allocation);
+    ++logical_fixed_fm_mem_allocations_size_;
+  }
+  return SUCCESS;
+}
+
+void DavinciModel::ConstructFixedFmActiveMemBase() {
+  for (const auto &it : fixed_fm_index_and_allocation_ids_) {
+    allocation_ids_to_active_base_addr_[static_cast<size_t>(it.second)] =
+        PtrToValue(runtime_param_.fixed_fm_memory_infos[static_cast<size_t>(it.first)].memory_base);
+    GELOGI("[ActiveMemBase][FIXED], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
+           model_id_, it.second, allocation_ids_to_active_base_addr_[static_cast<size_t>(it.second)], it.first);
+  }
+}
+
 ///
 /// @ingroup ge
 /// @brief Sort Data op list by index.
@@ -1802,53 +1852,22 @@ Status DavinciModel::GenInputOutputInfo(const std::map<uint32_t, OpDescPtr> &ind
   return SUCCESS;
 }
 
-Status DavinciModel::GenFmMemAllocations() {
-  fm_mem_allocations_start_id_ = logical_mem_allocations_.size();
-
-  for (const auto &mem_info : runtime_param_.fm_memory_infos) {
-    refreshable_fm_index_and_allocation_ids_.emplace_back(
-        std::make_pair(static_cast<uint32_t>(logical_fm_mem_allocations_size_),
-        static_cast<uint32_t>(logical_mem_allocations_.size())));
-
-    MemAllocation fm_mem_allocation = {static_cast<uint32_t>(logical_mem_allocations_.size()),
-                                       PtrToValue(mem_info.memory_base),
-                                       static_cast<uint64_t>(mem_info.memory_size),
-                                       ge::MemAllocation::Type::FEATURE_MAP,
-                                       static_cast<uint32_t>(logical_fm_mem_allocations_size_),
-                                       kFmMemType, 0UL, 0UL};
-    GELOGI("[mem allocation][feature map] model_id %u, %s.", model_id_, fm_mem_allocation.ToString().c_str());
-    logical_mem_allocations_.emplace_back(fm_mem_allocation);
-    ++logical_fm_mem_allocations_size_;
+void DavinciModel::PrintNoFrozenInputIndexes() {
+  std::string input_indexes_nofrozen = "";
+  std::string refreshable_ids_nofrozen_str = "";
+  for (size_t i = 0; i < zero_copy_input_indexes_no_frozen_.size(); i++) {
+    input_indexes_nofrozen += std::to_string(zero_copy_input_indexes_no_frozen_[i]);
+    input_indexes_nofrozen += ", ";
+    refreshable_ids_nofrozen_str += "(";
+    refreshable_ids_nofrozen_str += std::to_string(refreshable_input_index_no_frozen_and_allocation_ids_[i].first);
+    refreshable_ids_nofrozen_str += ", ";
+    refreshable_ids_nofrozen_str += std::to_string(refreshable_input_index_no_frozen_and_allocation_ids_[i].second);
+    refreshable_ids_nofrozen_str += "), ";
   }
-  return SUCCESS;
-}
-
-Status DavinciModel::GenFixedFmMemAllocations() {
-  fixed_fm_mem_allocations_start_id_ = logical_mem_allocations_.size();
-  for (const auto &mem_info : runtime_param_.fixed_fm_memory_infos) {
-    fixed_fm_index_and_allocation_ids_.emplace_back(
-        std::make_pair(static_cast<uint32_t>(logical_fixed_fm_mem_allocations_size_),
-        static_cast<uint32_t>(logical_mem_allocations_.size())));
-    MemAllocation fm_mem_allocation = {static_cast<uint32_t>(logical_mem_allocations_.size()),
-                                       PtrToValue(mem_info.memory_base),
-                                       static_cast<uint64_t>(mem_info.memory_size),
-                                       ge::MemAllocation::Type::FIXED_FEATURE_MAP,
-                                       static_cast<uint32_t>(logical_fixed_fm_mem_allocations_size_),
-                                       kFmMemType, 0UL, 0UL};
-    GELOGI("[mem allocation][fixed feature map] model_id %u, %s.", model_id_, fm_mem_allocation.ToString().c_str());
-    logical_mem_allocations_.emplace_back(fm_mem_allocation);
-    ++logical_fixed_fm_mem_allocations_size_;
-  }
-  return SUCCESS;
-}
-
-void DavinciModel::ConstructFixedFmActiveMemBase() {
-  for (const auto &it : fixed_fm_index_and_allocation_ids_) {
-    allocation_ids_to_active_base_addr_[static_cast<size_t>(it.second)] =
-        PtrToValue(runtime_param_.fixed_fm_memory_infos[static_cast<size_t>(it.first)].memory_base);
-    GELOGI("[ActiveMemBase][FIXED], model_id:%u, id:%u, active mem base:0x%lx, fm_idx:%u.",
-           model_id_, it.second, allocation_ids_to_active_base_addr_[static_cast<size_t>(it.second)], it.first);
-  }
+  GELOGI("[Gen][FrozenInputIndexes], zero_copy_input_indexes_no_frozen is: %s",
+         input_indexes_nofrozen.c_str());
+  GELOGI("[Gen][RefreshableFrozenInputIndexes], refreshable_input_index_no_frozen_and_allocation_ids is: %s",
+         refreshable_ids_nofrozen_str.c_str());
 }
 
 Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> &index_to_data) {
@@ -1856,84 +1875,102 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
   copy_host_input_infos_.clear();
   copy_host_input_infos_.resize(index_to_data.size());
 
-  uint32_t input_index = 0U;
   input_index_to_allocation_ids_.resize(index_to_data.size(), UINT32_MAX);
-  for (const auto &item : index_to_data) {
-    std::vector<uint64_t> mem_types;
-    const auto virtual_addr_list = ModelUtils::GetOutputAddrsValue(runtime_param_, item.second, mem_types);
-    const auto output_size_list = ModelUtils::GetOutputSize(item.second);
+  uint32_t input_base_allocation_id = logical_mem_allocations_.size();
+  // 两次轮询，先放frozen index部分，后续排放no frozen部分
+  for (size_t construct_input_logical_allcation_loop = 0;
+       construct_input_logical_allcation_loop < kConstructInputLogicalAllcationLoop; construct_input_logical_allcation_loop++) {
+    uint32_t input_index = 0U;
+    for (const auto &item : index_to_data) {
+      if ((construct_input_logical_allcation_loop == 0 && frozen_input_indexes_.count(input_index) == 0) ||
+      (construct_input_logical_allcation_loop != 0 && frozen_input_indexes_.count(input_index) != 0)){
+        input_index++;
+        continue;
+      }
+      std::vector<uint64_t> mem_types;
+      const auto virtual_addr_list = ModelUtils::GetOutputAddrsValue(runtime_param_, item.second, mem_types);
+      const auto output_size_list = ModelUtils::GetOutputSize(item.second);
 
-    GELOGD("Data node is: %s, output size is %zu, virtual_addr size is %zu.", item.second->GetName().c_str(),
-           output_size_list.size(), virtual_addr_list.size());
-    GE_ASSERT_EQ(output_size_list.size(), virtual_addr_list.size());
-    GE_ASSERT_EQ(virtual_addr_list.size(), mem_types.size());
-    if (virtual_addr_list.empty() || output_size_list.empty()) {
-      GELOGE(PARAM_INVALID, "[Check][Param] Data[%s] failed: output size is %zu, virtual_addr size is %zu.",
-             item.second->GetName().c_str(), output_size_list.size(), virtual_addr_list.size());
-      return PARAM_INVALID;
-    }
+      GELOGD("Data node is: %s, output size is %zu, virtual_addr size is %zu.", item.second->GetName().c_str(),
+            output_size_list.size(), virtual_addr_list.size());
+      GE_ASSERT_EQ(output_size_list.size(), virtual_addr_list.size());
+      GE_ASSERT_EQ(virtual_addr_list.size(), mem_types.size());
+      if (virtual_addr_list.empty() || output_size_list.empty()) {
+        GELOGE(PARAM_INVALID, "[Check][Param] Data[%s] failed: output size is %zu, virtual_addr size is %zu.",
+              item.second->GetName().c_str(), output_size_list.size(), virtual_addr_list.size());
+        return PARAM_INVALID;
+      }
 
-    const uint64_t logical_addr = virtual_addr_list[kDataIndex];
-    const uint64_t data_size = static_cast<uint64_t>(output_size_list[kDataIndex]);
-    MemAllocationAndOffset mem_allocation_and_offset{};
-    if (GetMemAllocationByLogicAddr(logical_addr, mem_allocation_and_offset) == SUCCESS) {
-      // id 0 indicates that the input address is within the feature map address range
-      input_indexes_to_copy_info_[input_index] =
-        {static_cast<uint32_t>(mem_allocation_and_offset.id), mem_allocation_and_offset.offset, data_size};
-      GELOGW("[mem allocation][input] model_id %u, input_index %u, op_name %s op_type %s not support zero copy, %s.",
-             model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str(),
-             input_indexes_to_copy_info_[input_index].ToString().c_str());
-      // RefData 被识别不能零拷贝的可定位手段
-      GE_ASSERT_TRUE((item.second->GetType() != REFDATA),
-          "model_id %u, input_index %u, op_name %s op_type %s not support zero copy",
-          model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
+      const uint64_t logical_addr = virtual_addr_list[kDataIndex];
+      const uint64_t data_size = static_cast<uint64_t>(output_size_list[kDataIndex]);
+      MemAllocationAndOffset mem_allocation_and_offset{};
+      if (GetMemAllocationByLogicAddr(logical_addr, mem_allocation_and_offset) == SUCCESS) {
+        // id 0 indicates that the input address is within the feature map address range
+        input_indexes_to_copy_info_[input_index] =
+          {static_cast<uint32_t>(mem_allocation_and_offset.id), mem_allocation_and_offset.offset, data_size};
+        GELOGW("[mem allocation][input] model_id %u, input_index %u, op_name %s op_type %s not support zero copy, %s.",
+              model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str(),
+              input_indexes_to_copy_info_[input_index].ToString().c_str());
+        // RefData 被识别不能零拷贝的可定位手段
+        GE_ASSERT_TRUE((item.second->GetType() != REFDATA),
+            "model_id %u, input_index %u, op_name %s op_type %s not support zero copy",
+            model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
 
-      // host input index随路拷贝只支持零拷贝场景
-      GE_ASSERT_TRUE((copy_host_input_indexes_.count(input_index) == 0U),
-          "model_id %u, host input_index %u, op_name %s op_type %s not support zero copy",
-          model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
+        // host input index随路拷贝只支持零拷贝场景
+        GE_ASSERT_TRUE((copy_host_input_indexes_.count(input_index) == 0U),
+            "model_id %u, host input_index %u, op_name %s op_type %s not support zero copy",
+            model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
 
+        input_index++;
+        continue;
+      }
+
+      refreshable_input_index_and_allocation_ids_.emplace_back(
+          std::make_pair(input_index, static_cast<uint32_t>(logical_mem_allocations_.size())));
+
+      uint64_t tensor_size = data_size;
+      int64_t size = 0L;
+      const OpDescPtr &op_desc = item.second;
+      const auto tensor_desc = op_desc->GetOutputDescPtr(kDataIndex);
+      if ((tensor_desc != nullptr) && (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) == GRAPH_SUCCESS)) {
+        tensor_size = static_cast<uint64_t>(size);
+      }
+
+      MemAllocation mem_allocation = {static_cast<uint32_t>(logical_mem_allocations_.size()), logical_addr, data_size,
+                                      ge::MemAllocation::Type::INPUT, input_index, mem_types[kDataIndex], 0UL, 0UL};
+      mem_allocation.tensor_size = tensor_size;
+      GELOGI("[mem allocation][input] model_id %u, input_index %u, op_name %s op_type %s, %s, tensor_size %" PRIu64,
+            model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str(),
+            mem_allocation.ToString().c_str(), tensor_size);
+      logical_mem_allocations_.emplace_back(mem_allocation);
+      input_index_to_allocation_ids_[input_index] = mem_allocation.id;
+      zero_copy_input_indexes_.push_back(input_index);
+      // 保存随路拷贝的io的索引以及长度，预留保存device地址的成员，只有支持零拷贝的走该流程
+      if (copy_host_input_indexes_.count(input_index) > 0U) {
+        CopyHostInputInfo copy_host_input = {};
+        copy_host_input.input_index = input_index;
+        copy_host_input.tensor_size = tensor_size;
+        copy_host_input_infos_[input_index] = std::move(copy_host_input);
+        host_input_size_ += tensor_size;
+      }
+      if (frozen_input_indexes_.count(input_index) == 0) {
+        refreshable_input_index_no_frozen_and_allocation_ids_.push_back(std::make_pair(input_index, 
+          mem_allocation.id));
+        zero_copy_input_indexes_no_frozen_.push_back(input_index);
+      }
       input_index++;
-      continue;
     }
-
-    refreshable_input_index_and_allocation_ids_.emplace_back(
-        std::make_pair(input_index, static_cast<uint32_t>(logical_mem_allocations_.size())));
-
-    uint64_t tensor_size = data_size;
-    int64_t size = 0L;
-    const OpDescPtr &op_desc = item.second;
-    const auto tensor_desc = op_desc->GetOutputDescPtr(kDataIndex);
-    if ((tensor_desc != nullptr) && (TensorUtils::GetTensorSizeInBytes(*tensor_desc, size) == GRAPH_SUCCESS)) {
-      tensor_size = static_cast<uint64_t>(size);
-    }
-
-    MemAllocation mem_allocation = {static_cast<uint32_t>(logical_mem_allocations_.size()), logical_addr, data_size,
-                                    ge::MemAllocation::Type::INPUT, input_index, mem_types[kDataIndex], 0UL, 0UL};
-    mem_allocation.tensor_size = tensor_size;
-    GELOGI("[mem allocation][input] model_id %u, input_index %u, op_name %s op_type %s, %s, tensor_size %" PRIu64,
-           model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str(),
-           mem_allocation.ToString().c_str(), tensor_size);
-    logical_mem_allocations_.emplace_back(mem_allocation);
-    input_index_to_allocation_ids_[input_index] = mem_allocation.id;
-    zero_copy_input_indexes_.push_back(input_index);
-    // 保存随路拷贝的io的索引以及长度，预留保存device地址的成员，只有支持零拷贝的走该流程
-    if (copy_host_input_indexes_.count(input_index) > 0U) {
-      CopyHostInputInfo copy_host_input = {};
-      copy_host_input.input_index = input_index;
-      copy_host_input.tensor_size = tensor_size;
-      copy_host_input_infos_[input_index] = std::move(copy_host_input);
-      host_input_size_ += tensor_size;
-    }
-
-    input_index++;
   }
 
   if (host_input_size_ > 0U) {
     host_input_size_ = ge::MemSizeAlign(host_input_size_, kAlign32B); // 后续可能会通过算子计算方式刷新，此处先做32字节对齐
   }
 
+  no_frozen_input_allocation_base_id_ = frozen_input_indexes_.size() + input_base_allocation_id;
   InitModelInputsMergeCopyHostMem();
+  if (logLevel_ <= DLOG_INFO) {
+    PrintNoFrozenInputIndexes();
+  }
   return SUCCESS;
 }
 
@@ -3292,44 +3329,6 @@ Status DavinciModel::GetInputOutputDescInfo(std::vector<InputOutputDescInfo> &in
                     "[Get][OutputDescInfo] failed, model_id: %u", model_id_);
   return SUCCESS;
 }
-
-Status DavinciModel::GenNoFrozenInputIndexes(
-  std::unordered_set<uint32_t> &frozen_input_indexes) {
-    if (frozen_input_indexes.empty()) {
-      return SUCCESS;
-    }
-
-    for (size_t i = 0; i < zero_copy_input_indexes_.size(); i++) {
-      auto input_index_frozen = zero_copy_input_indexes_[i];
-      if (frozen_input_indexes.count(zero_copy_input_indexes_[i]) == 0) {
-        zero_copy_input_indexes_no_frozen_.push_back(zero_copy_input_indexes_[i]);
-        if (!refreshable_input_index_and_allocation_ids_.empty()) {
-          GE_ASSERT_EQ(refreshable_input_index_and_allocation_ids_[i].first, input_index_frozen);
-          refreshable_input_index_no_frozen_and_allocation_ids_.push_back(refreshable_input_index_and_allocation_ids_[i]);
-        }
-      }
-    }
-
-    if (logLevel_ <= DLOG_DEBUG) {
-      std::string input_indexes_nofrozen = "";
-      std::string refreshable_ids_nofrozen_str = "";
-      for (size_t i = 0; i < zero_copy_input_indexes_no_frozen_.size(); i++) {
-        input_indexes_nofrozen += std::to_string(zero_copy_input_indexes_no_frozen_[i]);
-        input_indexes_nofrozen += ", ";
-        refreshable_ids_nofrozen_str += "(";
-        refreshable_ids_nofrozen_str += std::to_string(refreshable_input_index_no_frozen_and_allocation_ids_[i].first);
-        refreshable_ids_nofrozen_str += ", ";
-        refreshable_ids_nofrozen_str += std::to_string(refreshable_input_index_no_frozen_and_allocation_ids_[i].second);
-        refreshable_ids_nofrozen_str += "), ";
-      }
-      GELOGI("[Gen][FrozenInputIndexes], zero_copy_input_indexes_no_frozen is: %s",
-             input_indexes_nofrozen.c_str());
-      GELOGI("[Gen][RefreshableFrozenInputIndexes], refreshable_input_index_no_frozen_and_allocation_ids is: %s",
-             refreshable_ids_nofrozen_str.c_str());
-    }
-
-    return SUCCESS;
-  }
 
 ///
 /// @ingroup ge
@@ -6687,6 +6686,17 @@ Status DavinciModel::InitModelStream(rtStream_t const stream) {
   return SUCCESS;
 }
 
+void DavinciModel::RecordProfileTime() {
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+      gert::profiling::kDavinciModelCopyH2D, ExecutorEvent::kExecuteStart, davinci_model_stage_time_[kStageBeforeH2D]);
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+    gert::profiling::kDavinciModelCopyH2D, ExecutorEvent::kExecuteEnd, davinci_model_stage_time_[kStageBeforeRtExecute]);
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+    gert::profiling::kRtModelExecute, ExecutorEvent::kExecuteStart, davinci_model_stage_time_[kStageBeforeRtExecute]);
+  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
+    gert::profiling::kRtModelExecute, ExecutorEvent::kExecuteEnd, davinci_model_stage_time_[kStageAfterRtExecute]);
+}
+
 Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
   if (rt_ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT) {
     is_stream_sync_timeout_ = true;
@@ -6702,17 +6712,6 @@ Status DavinciModel::CheckRtStreamSynchronize(rtError_t rt_ret) {
     return FAILED;
   }
   return SUCCESS;
-}
-
-void DavinciModel::RecordProfileTime() {
-  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
-      gert::profiling::kDavinciModelCopyH2D, ExecutorEvent::kExecuteStart, davinci_model_stage_time_[kStageBeforeH2D]);
-  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
-    gert::profiling::kDavinciModelCopyH2D, ExecutorEvent::kExecuteEnd, davinci_model_stage_time_[kStageBeforeRtExecute]);
-  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
-    gert::profiling::kRtModelExecute, ExecutorEvent::kExecuteStart, davinci_model_stage_time_[kStageBeforeRtExecute]);
-  gert::GlobalProfilingWrapper::GetInstance()->Record(gert::profiling::kUnknownName,
-    gert::profiling::kRtModelExecute, ExecutorEvent::kExecuteEnd, davinci_model_stage_time_[kStageAfterRtExecute]);
 }
 
 Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
