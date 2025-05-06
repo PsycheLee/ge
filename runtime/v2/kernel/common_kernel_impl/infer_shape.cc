@@ -53,8 +53,7 @@ bool IsSymbolNode(const KernelContext *context) {
 }
 } // namespace
 
-std::string
-PrintNodeType(const KernelContext *context) {
+std::string PrintNodeType(const KernelContext *context) {
   std::stringstream ss;
   auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(context);
   auto compute_node_info = extend_context->GetComputeNodeInfo();
