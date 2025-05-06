@@ -24,6 +24,7 @@
 #include "utils/auto_fuse_config.h"
 #include "ascgen_log.h"
 #include "autofuser.h"
+#include "post_process/asc_backend_post_processor.h"
 
 using namespace std;
 using namespace testing;
@@ -43,7 +44,6 @@ vector<int32_t> data_value(1 * 2 * 3 * 4, 0);
 GeTensorDesc data_tensor_desc(GeShape({1,2,3,4}), FORMAT_NCHW, DT_INT32);
 GeTensorPtr tensor = std::make_shared<GeTensor>(data_tensor_desc, (uint8_t *)data_value.data(), sizeof(int32_t));
 auto b = OP_CFG("Data").InCnt(0).OutCnt(1).Weight(tensor).Build("B");
-const char_t *const NETOUTPUT = "NETOUTPUT";
 
 class UtestFusionStrategySolver : public testing::Test {
  public:
@@ -478,7 +478,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_none) {
 
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d)->Ctrl()->NODE(e));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -516,7 +516,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_all) {
   };
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -586,7 +586,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_cycle) {
       .OutNames({"y"}).Build("K");
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->EDGE(0, 0)->NODE(f)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->EDGE(0, 0)->NODE(f)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(g)->NODE(h)->NODE(k)->NODE(d)->EDGE(0, 1)->NODE(e));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -630,7 +630,7 @@ auto c = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCn
       .OutNames({"y"}).Build("E");
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d)->EDGE(0, 1)->NODE(e));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -662,7 +662,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_exceed_max_fusion_size_22) {
       .OutNames({"y"}).Build("E");
   DEF_GRAPH(g) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d)->EDGE(0, 1)->NODE(e));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -720,7 +720,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_increase_peak_emory) {
       .Build("H");
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE(h)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE(h)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->EDGE(0, 1)->NODE(h));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(d)->EDGE(0, 2)->NODE(h));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->EDGE(0, 3)->NODE(h));
@@ -747,7 +747,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_fail) {
 
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d)->EDGE(0, 1)->NODE(e));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -765,7 +765,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_fail) {
 TEST_F(UtestFusionStrategySolver, Fuse_graph_has_group_attr) {
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->EDGE(0, 0)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d)->EDGE(0, 1)->NODE(e));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -825,8 +825,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat) {
       CHAIN(NODE(d)->EDGE(0, 0)->NODE(concat));
       CHAIN(NODE(data)->EDGE(1, 0)->NODE(b)->EDGE(0, 0)->NODE(e)->EDGE(0, 1)->NODE(concat));
       CHAIN(NODE(data)->EDGE(2, 0)->NODE(c)->EDGE(0, 0)->NODE(f)->EDGE(0, 2)->NODE(concat));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-      CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -890,8 +890,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_and_other) {
       CHAIN(NODE(concat)->CTRL_EDGE()->NODE(h));
       CHAIN(NODE(data)->EDGE(1, 0)->NODE(e)->EDGE(0, 1)->NODE(concat));
       CHAIN(NODE(data)->EDGE(2, 0)->NODE(f)->EDGE(0, 2)->NODE(concat));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-      CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(h)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -949,8 +949,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_concat) {
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(e)->EDGE(0, 0)->NODE(concat));
       CHAIN(NODE(d)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE(concat1));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-      CHAIN(NODE(concat1)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(concat1)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1109,7 +1109,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_no_limit) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(concat));
       CHAIN(NODE(data)->EDGE(1, 0)->NODE(e)->EDGE(0, 1)->NODE(concat));
       CHAIN(NODE(data)->EDGE(2, 0)->NODE(f)->EDGE(0, 2)->NODE(concat));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1176,7 +1176,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_change_order) {
       CHAIN(NODE(e)->EDGE(0, 0)->NODE(g));
       CHAIN(NODE(d)->EDGE(0, 1)->NODE(f)->EDGE(0, 0)->NODE(h));
       CHAIN(NODE(d)->EDGE(1, 1)->NODE(g)->EDGE(0, 1)->NODE(h));
-      CHAIN(NODE(h)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(h)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1229,7 +1229,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_OutputAnchorNoPeerIn) {
   DEF_GRAPH(g1) {
     CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a1));
     CHAIN(NODE(data2)->EDGE(0, 1)->NODE(a1));
-    CHAIN(NODE(a1)->EDGE(1, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(a1)->EDGE(1, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1272,7 +1272,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_slice_split) {
       .OutNames({"y"}).Build("D");
   DEF_GRAPH(g1) {
     CHAIN(NODE(data)->EDGE(0, 0)->NODE(stridedslice0)->EDGE(0, 0)->NODE(stridedslice1));
-    CHAIN(NODE(stridedslice1)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(stridedslice1)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1319,7 +1319,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_other) {
       CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
       CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
       CHAIN(NODE(data3)->EDGE(0, 2)->NODE(gather));
-      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(abs)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1380,7 +1380,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_gather) {
       CHAIN(NODE(data3)->EDGE(0, 2)->NODE(gather));
       CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather1));
       CHAIN(NODE(data3)->EDGE(1, 2)->NODE(gather1));
-      CHAIN(NODE(gather)->EDGE(0, 1)->NODE(gather1)->EDGE(0, 0)->NODE(add)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(gather)->EDGE(0, 1)->NODE(gather1)->EDGE(0, 0)->NODE(add)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1451,8 +1451,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
       CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
       CHAIN(NODE(data2)->EDGE(0, 0)->NODE(abs)->EDGE(0, 1)->NODE(gather));
       CHAIN(NODE(data3)->EDGE(0, 2)->NODE(gather));
-      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(reduce)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(abs1)->EDGE(0, 0)->NODE(add)->EDGE(0, 1)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(reduce)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(gather)->EDGE(0, 0)->NODE(abs1)->EDGE(0, 0)->NODE(add)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(data4)->EDGE(0, 1)->NODE(add));
   };
   auto graph = ToComputeGraph(g1);
@@ -1504,7 +1504,7 @@ TEST_F(UtestFusionStrategySolver, FuseTorch) {
 
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
-      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(a)->NODE(e)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(a)->EDGE(0, 0)->NODE(c)->NODE(d));
       CHAIN(NODE(b)->EDGE(0, 1)->NODE(c));
   };
@@ -1525,5 +1525,47 @@ TEST_F(UtestFusionStrategySolver, FuseTorch) {
   ASSERT_EQ(ret, SUCCESS);
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
+}
+
+TEST_F(UtestFusionStrategySolver, Fuse_CreateDirFailed_Use_Current_Dir) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto a1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+                .OutNames({"y"}).Build("A1");
+  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT16, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+               .OutNames({"y"}).Build("B");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(a1));
+    CHAIN(NODE(a1)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+
+  // 修改kCanFuseDir、kPostProcessDir，长度超过255创建目录失败，使用当前目录
+  const std::string default_canfuse_dir = kCanFuseDir;
+  const std::string default_postprocess_dir = kPostProcessDir;
+  std::string tmp_canfuse_dir(256, 'a');
+  kCanFuseDir = tmp_canfuse_dir;
+  std::string tmp_postprocess_dir(256, 'b');
+  kPostProcessDir = tmp_postprocess_dir;
+
+  FusionStrategySolver fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+
+  // 预期A1, B融合在一起
+  // 后处理
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+  // 还原kCanFuseDir、kPostProcessDir
+  kCanFuseDir = default_canfuse_dir;
+  kPostProcessDir = default_postprocess_dir;
 }
 } // namespace ge

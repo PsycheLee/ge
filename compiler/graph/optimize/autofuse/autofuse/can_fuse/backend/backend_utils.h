@@ -35,6 +35,8 @@ const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "Concat";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
+inline std::string kCanFuseDir = "./canfuse";
+inline std::string kPostProcessDir = "./postprocess";
 
 struct ComparePairs;
 using AxisPair = std::pair<int64_t, int64_t>;

@@ -8,10 +8,17 @@
  * ===================================================================================================================*/
 
 #include "common/checker.h"
+#include "graph/utils/file_utils.h"
+#include "can_fuse/backend/backend_utils.h"
 #include "asc_backend_post_processor.h"
 
 namespace ge {
 Status AscBackendPostProcessor::Do(const ComputeGraphPtr &graph) const {
+  const int32_t ret = CreateDir(kPostProcessDir);
+  if (ret != 0) {
+    GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", kPostProcessDir.c_str());
+    kPostProcessDir = "./";
+  }
   const auto start = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(adapter_.DoBeforePass(graph));
   GE_ASSERT_SUCCESS(pass_.Run(graph));
