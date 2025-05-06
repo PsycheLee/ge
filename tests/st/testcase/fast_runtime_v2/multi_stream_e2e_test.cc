@@ -82,6 +82,7 @@ IMPL_OP(Relu).InferShape(InferShapeStub);
 class GraphExecutorMultiStreamSystemTest : public bg::BgTest {
  protected:
   void SetUp() override {
+    setenv("ENABLE_TILING_CACHE", "0", 1);
     bg::BgTest::SetUp();
     rtSetDevice(0);
     std::string opp_path = "./";
@@ -97,6 +98,7 @@ class GraphExecutorMultiStreamSystemTest : public bg::BgTest {
     Test::TearDown();
     system("rm -f ./version.info");
     unsetenv("ASCEND_OPP_PATH");
+    unsetenv("ENABLE_TILING_CACHE");
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {}
   }
 };
