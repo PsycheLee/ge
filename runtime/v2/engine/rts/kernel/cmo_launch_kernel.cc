@@ -28,11 +28,11 @@ ge::graphStatus InitCmoArgs(KernelContext *context) {
 ge::graphStatus CreateCmoLaunchArgs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   const uint32_t op_code = context->GetInputValue<uint32_t>(0UL);
+  auto launch_result = context->GetOutput(0UL);
+  GE_ASSERT_NOTNULL(launch_result);
   auto *cmo_task_info = new (std::nothrow) rtCmoTaskInfo_t();
   GE_ASSERT_NOTNULL(cmo_task_info);
   cmo_task_info->opCode = static_cast<uint16_t>(op_code);
-  auto launch_result = context->GetOutput(0UL);
-  GE_ASSERT_NOTNULL(launch_result);
   launch_result->SetWithDefaultDeleter(cmo_task_info);
   return ge::GRAPH_SUCCESS;
 }
