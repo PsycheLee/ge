@@ -1,0 +1,291 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include <gtest/gtest.h>
+
+#include "jit_execution/utils/partitioner/binary_graph_builder.h"
+#include "graph/passes/graph_builder_utils.h"
+#include "graph/debug/ge_op_types.h"
+#include "graph/debug/ge_attr_define.h"
+#include "graph/utils/graph_dump_utils.h"
+
+using namespace testing;
+using namespace ge;
+
+class BinaryGraphBuilderUT : public testing::Test {
+ protected:
+  void SetUp() override {
+    setenv("DUMP_GE_GRAPH", "2", 1);
+    setenv("DUMP_GRAPH_LEVEL", "1", 1);
+  }
+  void TearDown() override {
+    unsetenv("DUMP_GE_GRAPH");
+    unsetenv("DUMP_GRAPH_LEVEL");
+  }
+  BinaryGraphBuilder graph_builder_;
+};
+
+bool CheckNodesIsExistInGraph(const ComputeGraphPtr &graph, const std::vector<NodePtr> &nodes) {
+  for (const auto &node : nodes) {
+    auto it = graph->FindNode(node->GetName());
+    if (it == nullptr) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool CheckNodesIsSameLinkInGraph(const ComputeGraphPtr &graph, const std::vector<NodePtr> &nodes) {
+  for (const auto &node : nodes) {
+    auto it = graph->FindNode(node->GetName());
+    if (it == nullptr) {
+      return false;
+    }
+    if (!(*it == *node)) {
+      std::cout << it->GetName() << ", " << node->GetName() << std::endl;
+      return false;
+    }
+  }
+  return true;
+}
+
+/*
+ *      data1  data2
+ *         \    /
+ *          add1     var   data3
+ *            \     /   \   /
+ *              add2     mul
+ *                \      /
+ *                netoutput
+ */
+void BuildGraphForTestInOrOutNodeGenerate(ComputeGraphPtr &graph, std::vector<NodePtr> &sliced_nodes, std::vector<NodePtr> &remaining_nodes) {
+  auto builder = ut::GraphBuilder("Origin_Graph");
+  const auto &data1 = builder.AddNode("data1", DATA, 1, 1);
+  const auto &data2 = builder.AddNode("data2", DATA, 1, 1);
+  const auto &add1 = builder.AddNode("add1", "Add", 2, 1);
+  const auto &var = builder.AddNode("var", VARIABLE, 0, 1);
+  const auto &data3 = builder.AddNode("data3", DATA, 1, 1);
+  const auto &add2 = builder.AddNode("add2", "Add", 2, 1);
+  const auto &mul = builder.AddNode("mul", "Mul", 2, 1);
+  const auto &netoutput = builder.AddNode("netoutput", NETOUTPUT, 2, 0);
+
+  builder.AddDataEdge(data1, 0, add1, 0);
+  builder.AddDataEdge(data2, 0, add1, 1);
+  builder.AddDataEdge(add1, 0, add2, 0);
+  builder.AddDataEdge(var, 0, add2, 1);
+  builder.AddDataEdge(var, 0, mul, 0);
+  builder.AddDataEdge(data3, 0, mul, 1);
+  builder.AddDataEdge(add2, 0, netoutput, 0);
+  builder.AddDataEdge(mul, 0, netoutput, 1);
+
+  graph = builder.GetGraph();
+
+  sliced_nodes.push_back(data1);
+  sliced_nodes.push_back(data2);
+  sliced_nodes.push_back(var);
+  sliced_nodes.push_back(data3);
+
+  remaining_nodes.push_back(add1);
+  remaining_nodes.push_back(add2);
+  remaining_nodes.push_back(mul);
+  remaining_nodes.push_back(netoutput);
+}
+
+TEST_F(BinaryGraphBuilderUT, return_nullptr_when_input_null_nodes) {
+  std::vector<NodePtr> infered_nodes;
+  auto graph = graph_builder_.BuildGraph(infered_nodes, "Sliced_Graph");
+  EXPECT_EQ(graph, nullptr);
+}
+
+TEST_F(BinaryGraphBuilderUT, return_graph_with_same_node_link_when_give_all_nodes_in_origin_graph) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+  std::vector<NodePtr> all_nodes;
+  all_nodes.insert(all_nodes.end(), sliced_nodes.begin(), sliced_nodes.end());
+  all_nodes.insert(all_nodes.end(), remaining_nodes.begin(), remaining_nodes.end());
+  auto origin_graph = graph_builder_.BuildGraph(all_nodes, "Origin_Graph");
+  EXPECT_TRUE(CheckNodesIsExistInGraph(origin_graph, all_nodes));
+
+  EXPECT_EQ(origin_graph->GetAllNodesSize(), all_nodes.size());
+  EXPECT_TRUE(CheckNodesIsSameLinkInGraph(origin_graph, all_nodes));
+}
+
+TEST_F(BinaryGraphBuilderUT, return_graph_with_add_input_data_node_and_link_when_give_nodes_without_input_node) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+  auto remaining_graph = graph_builder_.BuildGraph(remaining_nodes, "Remaining_Graph");
+  EXPECT_TRUE(CheckNodesIsExistInGraph(remaining_graph, remaining_nodes));
+
+  EXPECT_EQ(remaining_graph->GetAllNodesSize(), remaining_nodes.size() + 5);
+  EXPECT_EQ(remaining_graph->GetInputNodes().size(), 5);
+}
+
+TEST_F(BinaryGraphBuilderUT, return_graph_with_add_netout_node_and_link_when_give_nodes_without_output_node) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  EXPECT_TRUE(CheckNodesIsExistInGraph(sliced_graph, sliced_nodes));
+
+  EXPECT_EQ(sliced_graph->GetAllNodesSize(), sliced_nodes.size() + 1);
+  EXPECT_NE(sliced_graph->GetOrUpdateNetOutputNode(), nullptr);
+  EXPECT_EQ(sliced_graph->GetOrUpdateNetOutputNode()->GetAllInDataAnchors().size(), 4);
+}
+
+TEST_F(BinaryGraphBuilderUT, return_two_graph_with_io_link_when_give_two_nodes_from_one_graph) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  auto remaining_graph = graph_builder_.BuildGraph(remaining_nodes, "Remaining_Graph");
+
+  BinaryGraphIOLinkage io_link;
+  io_link.sliced_graph = sliced_graph;
+  io_link.remaining_graph = remaining_graph;
+  io_link.infered_nodes = sliced_nodes;
+  io_link.uninfer_nodes = remaining_nodes;
+
+  auto ret = graph_builder_.GetIOMapping(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  GraphMapping target_mapping = {{"data1", {{0, {{"add1", 0}}}}},
+                                {"data2", {{0, {{"add1", 1}}}}},
+                                {"var", {{0, {{"add2", 1}, {"mul", 0}}}}},
+                                {"data3", {{0, {{"mul", 1}}}}}};
+  EXPECT_EQ(io_link.binary_graph_mapping, target_mapping);
+
+  auto netout_node = sliced_graph->GetOrUpdateNetOutputNode();
+  auto in_data_nodes = remaining_graph->GetInputNodes();
+  for (const auto &io_idx_pair : io_link.out_idx_2_in_idxs) {
+    auto out_name = netout_node->GetInDataAnchor(io_idx_pair.first)->GetPeerOutAnchor()->GetOwnerNode()->GetName();
+    auto out_idx = netout_node->GetInDataAnchor(io_idx_pair.first)->GetPeerOutAnchor()->GetIdx();
+    auto in_name = in_data_nodes.at(io_idx_pair.second)->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName();
+    auto in_idx = in_data_nodes.at(io_idx_pair.second)->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetIdx();
+    int64_t data_index;
+    ASSERT_TRUE(AttrUtils::GetInt(in_data_nodes.at(io_idx_pair.second)->GetOpDesc(), ATTR_NAME_INDEX, data_index));
+    ASSERT_EQ(data_index, io_idx_pair.first);
+    auto out_to_in_idx = target_mapping.find(out_name);
+    ASSERT_TRUE(out_to_in_idx != target_mapping.end());
+    auto peer_datas = out_to_in_idx->second.find(out_idx);
+    std::pair<std::string, uint32_t> peer_data{in_name, in_idx};
+    auto it = std::find(peer_datas->second.begin(), peer_datas->second.end(), peer_data);
+    ASSERT_TRUE(it != peer_datas->second.end());
+  }
+  GE_DUMP(sliced_graph, "sliced_graph");
+  GE_DUMP(remaining_graph, "remaining_graph");
+}
+
+TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_with_var_node_when_sliced_graph_out_is_var) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  auto remaining_graph = graph_builder_.BuildGraph(remaining_nodes, "Remaining_Graph");
+
+  BinaryGraphIOLinkage io_link;
+  io_link.sliced_graph = sliced_graph;
+  io_link.remaining_graph = remaining_graph;
+  io_link.infered_nodes = sliced_nodes;
+  io_link.uninfer_nodes = remaining_nodes;
+
+  auto ret = graph_builder_.GetIOMapping(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  auto mul_node = remaining_graph->FindNode("mul");
+  auto node_type = mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType();
+  EXPECT_EQ(node_type, DATA);
+
+  auto add2_node = remaining_graph->FindNode("add2");
+  node_type = add2_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType();
+  EXPECT_EQ(node_type, DATA);
+
+  EXPECT_EQ(remaining_graph->GetAllNodesSize(), 9);
+  EXPECT_EQ(remaining_graph->GetInputNodes().size(), 5);
+
+  ret = graph_builder_.ReplaceVarInputNode(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  node_type = mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType();
+  EXPECT_EQ(node_type, VARIABLE);
+
+  node_type = add2_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode()->GetType();
+  EXPECT_EQ(node_type, VARIABLE);
+
+  EXPECT_EQ(remaining_graph->GetAllNodesSize(), 8);
+  EXPECT_EQ(remaining_graph->GetInputNodes().size(), 3);
+  EXPECT_EQ(io_link.out_idx_2_in_idxs.size(), 3);
+
+  auto var_node = remaining_graph->FindNode("var");
+  EXPECT_EQ(mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode(),
+            var_node);
+  EXPECT_EQ(mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode(),
+            add2_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode());
+}
+
+TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_merge_node_when_sliced_graph_out_is_same_one_node) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  auto remaining_graph = graph_builder_.BuildGraph(remaining_nodes, "Remaining_Graph");
+
+  BinaryGraphIOLinkage io_link;
+  io_link.sliced_graph = sliced_graph;
+  io_link.remaining_graph = remaining_graph;
+  io_link.infered_nodes = sliced_nodes;
+  io_link.uninfer_nodes = remaining_nodes;
+
+  auto ret = graph_builder_.GetIOMapping(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  EXPECT_EQ(remaining_graph->GetInputNodes().size(), 5);
+  ret = graph_builder_.MergeSameInputNode(io_link);
+  EXPECT_EQ(remaining_graph->GetInputNodes().size(), 4);  
+  auto mul_node = remaining_graph->FindNode("mul");
+  auto add2_node = remaining_graph->FindNode("add2");
+  EXPECT_EQ(mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode(),
+            add2_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode());
+}
+
+TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_node_with_desc_when_origin_graph_has_desc) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  auto remaining_graph = graph_builder_.BuildGraph(remaining_nodes, "Remaining_Graph");
+
+  BinaryGraphIOLinkage io_link;
+  io_link.sliced_graph = sliced_graph;
+  io_link.remaining_graph = remaining_graph;
+  io_link.infered_nodes = sliced_nodes;
+  io_link.uninfer_nodes = remaining_nodes;
+
+  auto ret = graph_builder_.GetIOMapping(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  ret = graph_builder_.SetInputNodeDesc(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+  auto in_data_nodes = remaining_graph->GetInputNodes();
+  for (const auto & in_node : in_data_nodes) {
+      EXPECT_EQ(in_node->GetOpDesc()->GetOutputDescPtr(0)->GetShape(), GeShape({1, 1, 224, 224}));
+      EXPECT_EQ(in_node->GetOpDesc()->GetOutputDescPtr(0)->GetFormat(), FORMAT_NCHW);
+      EXPECT_EQ(in_node->GetOpDesc()->GetOutputDescPtr(0)->GetDataType(), DT_FLOAT);
+  }
+}

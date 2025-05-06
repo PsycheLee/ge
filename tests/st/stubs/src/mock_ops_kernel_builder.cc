@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include "utils/mock_ops_kernel_builder.h"
+#include "common/taskdown_common.h"
 namespace ge {
 MockOpsKernelBuilderPtr MockForGenerateTask(const std::string &engine_name, const GenerateTaskFun &func,
                                             MockOpsKernelBuilderPtr builder) {
@@ -30,5 +31,31 @@ MockOpsKernelBuilderPtr MockOnceForOnceSkipGenerateTask(const std::string &name,
   OpsKernelBuilderRegistry::GetInstance().kernel_builders_[name] = builder;
   EXPECT_CALL(*builder, GenerateTask).WillOnce(testing::Invoke(func1)).WillRepeatedly(testing::Invoke(func2));
   return builder;
+}
+MockOpsKernelBuilderPtr MockForAiCoreGenerateTask() {
+  auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AIcoreEngine");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    tasks.emplace_back(task_def);
+    return SUCCESS;
+  };
+  return MockForGenerateTask("AIcoreEngine", aicore_func);
+}
+void TearDownForAiCoreGenerateTask() {
+  TearDownForGenerateTask("AIcoreEngine");
 }
 }  // namespace ge

@@ -1840,11 +1840,12 @@ target_include_directories(helper_ut_runtime PRIVATE
 )
 
 # ut binary
-
+file(GLOB_RECURSE JIT_EXECUTION_SRC_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/runner/jit_execution/*.cc")
 # libge_mutiparts_utest
 add_executable(ut_libge_multiparts_utest
     ${COMMON_TEST_FILES}
     ${MULTI_PARTS_TEST_FILES}
+    ${JIT_EXECUTION_SRC_FILES}
 )
 
 target_compile_options(ut_libge_multiparts_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
@@ -1865,9 +1866,9 @@ target_link_libraries(ut_libge_multiparts_utest
     metadef_headers
     ${AIR_COMMON_LINK_OPTION}
     -Wl,--whole-archive
-    ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
+    gert gert_op_impl ge_davinci_model eager_graph_builder ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
     -Wl,--no-whole-archive
-    ge_running_env ge_runtime_stub gert_op_impl GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+    ge_running_env ge_runtime_stub st_stubs  GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
 )
 
 set_target_properties(ut_libge_multiparts_utest PROPERTIES CXX_STANDARD 17)
@@ -1877,6 +1878,7 @@ set_target_properties(ut_libge_multiparts_utest PROPERTIES CXX_STANDARD 17)
 add_executable(ut_libge_common_utest
     ${COMMON_TEST_FILES}
     ${BASE_COMMON_TEST_FILES}
+    ${JIT_EXECUTION_SRC_FILES}
 )
 
 target_compile_options(ut_libge_common_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION}
@@ -1909,7 +1911,9 @@ add_executable(ut_libge_others_utest
     ${PASS_TEST_FILES}
     ${EXECUTE_TEST_FILES}
     ${OTHERS_TEST_FILES}
-    ${GE_OPT_INFO_TEST_FILES})
+    ${GE_OPT_INFO_TEST_FILES}
+    ${JIT_EXECUTION_SRC_FILES}
+)
 
 add_dependencies(ut_libge_others_utest mdat)
 
@@ -1943,6 +1947,7 @@ add_executable(ut_libge_label_maker_utest
     ${COMMON_TEST_FILES}
     ${LABEL_MAKER_SRC_FILES}
     ${LABEL_MAKER_TEST_FILES}
+    ${JIT_EXECUTION_SRC_FILES}
 )
 
 target_compile_options(ut_libge_label_maker_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION}
@@ -1969,6 +1974,7 @@ add_executable(ut_libge_kernel_utest
         ${KERNEL_TEST_FILES}
         ${FORMAT_TRANSFERS_TEST_FILES}
         ${KERNEL_SRC_FILES}
+        ${JIT_EXECUTION_SRC_FILES}
 )
 
 target_compile_options(ut_libge_kernel_utest PRIVATE -g ${AIR_COV_COMPILE_OPTION}
@@ -1998,6 +2004,7 @@ add_executable(ut_libge_distinct_load_utest
         ${SINGLE_OP_TEST_FILES}
         ${PROFILING_MNG_TEST_FILES}
         ${HYBRID_TEST_FILES}
+        ${JIT_EXECUTION_SRC_FILES}
 )
 
 target_compile_options(ut_libge_distinct_load_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
@@ -2040,6 +2047,7 @@ set_target_properties(ut_libge_distinct_load_utest PROPERTIES CXX_STANDARD 17)
 add_executable(ut_libge_helper_utest
     ${COMMON_TEST_FILES}
     ${HELPER_RUNTIME_TEST_FILES}
+    ${JIT_EXECUTION_SRC_FILES}
 )
 
 target_include_directories(ut_libge_helper_utest PRIVATE
@@ -2179,6 +2187,7 @@ add_executable(ut_llm_engine_utest
         ${LLM_V2_SRC_LIST}
         ${LLM_ENGINE_STUB_SRC_FILES}
         ${LLM_ENGINE_TEST_FILES}
+        ${JIT_EXECUTION_SRC_FILES}
         )
 
 target_compile_options(ut_llm_engine_utest PRIVATE ${AIR_COMMON_COMPILE_OPTION}
@@ -2226,4 +2235,44 @@ target_link_libraries(ut_llm_engine_utest
         )
 
 set_target_properties(ut_llm_engine_utest PROPERTIES CXX_STANDARD 17)
+
+file(GLOB_RECURSE JIT_EXECUTION_TEST_FILES CONFIGURE_DEPENDS "${AIR_CODE_DIR}/tests/ut/ge/jit_execution/*.cc")
+file(GLOB_RECURSE JIT_EXECUTION_UTIL_SRC_FILES CONFIGURE_DEPENDS "graph/passes/graph_builder_utils.cc")
+
+# libjit_execution_utest
+add_executable(ut_jit_execution
+        ${JIT_EXECUTION_SRC_FILES}
+        ${JIT_EXECUTION_TEST_FILES}
+        ${JIT_EXECUTION_UTIL_SRC_FILES}
+)
+
+target_compile_options(ut_jit_execution PRIVATE ${AIR_COMMON_COMPILE_OPTION}
+        -Werror=format
+        -Wno-deprecated-declarations
+        -Wall -Wfloat-equal -Werror
+        -Wno-write-strings
+)
+
+target_compile_definitions(ut_jit_execution PRIVATE
+        google=ascend_private
+)
+
+target_include_directories(ut_jit_execution PRIVATE
+        ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${AIR_CODE_DIR}/tests/st/stubs/utils
+)
+
+target_link_libraries(ut_jit_execution
+        intf_pub
+        metadef_headers
+        ${AIR_COMMON_LINK_OPTION}
+        -Wl,--whole-archive
+        ge_common_base
+        ge_graph_dsl
+        eager_graph_builder ge_davinci_model gert gert_op_impl ge_single_op ge_build_common ge_prepare_common ge_pass_common ge_ut_common_format ge_ut_common
+        -Wl,--no-whole-archive
+        ge_running_env ge_runtime_stub st_stubs GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl -lgcov
+)
+
+set_target_properties(ut_jit_execution PROPERTIES CXX_STANDARD 17)
 

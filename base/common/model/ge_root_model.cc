@@ -354,4 +354,25 @@ Status GeRootModel::GetSummaryFeatureMemory(std::vector<FeatureMemoryPtr> &all_f
 HostResourceCenterPtr GeRootModel::GetHostResourceCenterPtr() const {
   return host_resource_center_;
 }
+std::shared_ptr<GeRootModel> GeRootModel::Fork() {
+  std::shared_ptr<GeRootModel> ge_root_model = MakeShared<ge::GeRootModel>();
+  GE_ASSERT_NOTNULL(ge_root_model);
+  auto pne_model = std::dynamic_pointer_cast<PneModel>(ge_root_model);
+  GE_ASSERT_NOTNULL(pne_model);
+  pne_model->SetRootGraph(this->GetRootGraph());
+  pne_model->SetSubmodels(this->GetSubmodels());
+  ge_root_model->flatten_graph_ = this->flatten_graph_;
+  ge_root_model->subgraph_instance_name_to_model_ = this->subgraph_instance_name_to_model_;
+  ge_root_model->is_specific_stream_ = this->is_specific_stream_;
+  ge_root_model->total_weight_size_ = this->total_weight_size_;
+  ge_root_model->nodes_to_task_defs_ = this->nodes_to_task_defs_;
+  ge_root_model->graph_to_static_models_ = this->graph_to_static_models_;
+  ge_root_model->op_so_store_ = this->op_so_store_;
+  ge_root_model->so_in_om_ = this->so_in_om_;
+  ge_root_model->so_info_ = this->so_info_;
+  ge_root_model->file_constant_weight_dir_ = this->file_constant_weight_dir_;
+  ge_root_model->host_resource_center_ = this->host_resource_center_;
+  ge_root_model->op_master_device_so_list_ = this->op_master_device_so_list_;
+  return ge_root_model;
+}
 }  // namespace ge

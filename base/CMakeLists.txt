@@ -157,6 +157,7 @@ set(SRC_BASE_LIST
     "common/allocator/event_allocator.cc"
     "common/memory/mem_type_utils.cc"
     "common/memory/feature_memory_impl.cc"
+    "common/memory/tensor_trans_utils.cc"
     "common/host_resource_center/host_resource_center.cc"
     "common/host_resource_center/host_resource_serializer.cc"
     "common/host_resource_center/tiling_resource_manager.cc"
@@ -406,6 +407,8 @@ target_link_libraries(ge_common
 add_library(ge_common_base SHARED
     ${SRC_BASE_LIST}
     ${SRC_FORMAT_TRANSFERS}
+        common/memory/tensor_trans_utils.cc
+        common/memory/tensor_trans_utils.h
 )
 add_dependencies(ge_common_base
     graphengine_protos

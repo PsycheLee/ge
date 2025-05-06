@@ -10,6 +10,8 @@
 cmake_minimum_required(VERSION 3.14)
 project(CANN-GRAPH-ENGINE)
 
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # 存在`.dev_env`文件说明是蓝区开发环境，并且调用了`prepare_dev_env.sh`完成了开发环境准备
 # 除了设置好`.dev_env`中有的环境变量外，还会设置其他几个蓝区开发的必要变量
 if(EXISTS "${CMAKE_SOURCE_DIR}/.dev_env")
@@ -216,6 +218,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             llm_wrapper
                                             metadef_wrapper
                                             ut_libge_kernel_utest
+                                            ut_jit_execution
                                             ut_libge_common_utest
                                             graphtuner_executor
                                             st_fast_runtime2_test
@@ -236,6 +239,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                         llm_engine_test
                                         autofuse_test
                                         ut_libge_kernel_utest
+                                        ut_jit_execution
                                         ut_libge_common_utest
                                         graphtuner_executor)
     elseif(ENABLE_PYTHON_ST)
@@ -259,7 +263,8 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             llm_wrapper
                                             ut_llm_engine_utest
                                             ut_fast_runtime2_test
-                                            ut_parser)
+                                            ut_parser
+                                            ut_jit_execution)
         else()
             add_dependencies(select_targets ut_libgraph
                                             ut_libge_multiparts_utest
@@ -268,6 +273,7 @@ if ((CMAKE_BUILD_TYPE MATCHES GCOV) OR ENABLE_GE_DT)
                                             ut_libge_kernel_utest
                                             ut_libge_label_maker_utest
                                             ut_libge_common_utest
+                                            ut_jit_execution
                                             graphtuner_executor)
         endif()
     elseif(ENABLE_RT2_UT)
@@ -320,6 +326,7 @@ else ()
                                         engine_conf.json
                                         optimizer_priority.pbtxt
                                         ge_runner
+                                        jit_exe
                                         ge_compiler
                                         fwk_atc.bin
                                         atc_atc.bin
@@ -341,7 +348,7 @@ endif ()
 if (NOT BUILD_OPEN_PROJECT)
     # blue zone for ge
     if (ENABLE_OPEN_SRC)
-        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner jit_exe
                 ge_compiler slice air_headers _caffe_parser fmk_onnx_parser fmk_parser parser_common
                 EXPORT air-targets
                 LIBRARY DESTINATION ${INSTALL_LIBRARY_DIR} OPTIONAL COMPONENT opensdk
@@ -350,7 +357,7 @@ if (NOT BUILD_OPEN_PROJECT)
                 )
     # yellow zone for ge/fe/others
     else ()
-        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner
+        install(TARGETS gert ge_common ge_common_base ge_executor_shared davinci_executor hybrid_executor ge_runner jit_exe
                 ge_compiler aicore_utils slice air_headers
                 # 黄区某些没有下载parser目录
                 # _caffe_parser fmk_onnx_parser fmk_parser parser_common
@@ -465,6 +472,7 @@ if (BUILD_OPEN_PROJECT OR ENABLE_OPEN_SRC)
                         atc_atc.bin
                         ge_compiler
                         ge_runner
+                        jit_exe
                         slice
             LIBRARY DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
             ARCHIVE DESTINATION ${ARCH_LINX_PATH}/lib64 OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL

@@ -17,6 +17,7 @@
 #include "external/graph/types.h"
 #include "graph/ge_tensor.h"
 #include "formats/register_format_transfer.h"
+#include "exe_graph/runtime/shape.h"
 
 namespace ge {
 namespace formats {
@@ -44,6 +45,8 @@ std::string JoinToString(const std::vector<T> &vec) {
 }
 
 std::string ShapeToString(const GeShape &shape);
+
+std::string GertShapeToString(const gert::Shape &shape);
 
 std::string ShapeToString(const std::vector<int64_t> &shape);
 

@@ -36,6 +36,14 @@ std::string ShapeToString(const GeShape &shape) {
   return ShapeToString(shape.GetDims());
 }
 
+std::string GertShapeToString(const gert::Shape &shape) {
+  std::vector<int64_t> shape_vec(shape.GetDimNum());
+  for (size_t i = 0u; i < shape.GetDimNum(); ++i) {
+    shape_vec[i] = shape.GetDim(i);
+  }
+  return JoinToString(shape_vec);
+}
+
 std::string ShapeToString(const std::vector<int64_t> &shape) {
   return JoinToString(shape);
 }

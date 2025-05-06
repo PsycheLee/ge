@@ -340,6 +340,11 @@ Status MallocOutputsMemory(const GraphId &graph_id, const GraphNodePtr &graph_no
     if (outputs[i].GetSize() != 0 && outputs[i].GetAddr() != nullptr) {
       continue;
     }
+    // for outputs not init
+    if (outputs[i].GetFormat().GetOriginFormat() == FORMAT_RESERVED) {
+      auto &gert_tensor = outputs[i];
+      CreateGertTensor(ge_tensor_descs[i], gert_tensor);
+    }
     auto mem_block = external_allocator->Malloc(ret_tensor_size[i]);
     GE_ASSERT((mem_block != nullptr), "malloc output memory failed by external allocator, graph_id:%u.", graph_id);
     GE_ASSERT((mem_block->GetAddr() != nullptr),
