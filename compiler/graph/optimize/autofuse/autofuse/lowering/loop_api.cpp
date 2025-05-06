@@ -92,6 +92,37 @@ LoopVar Load(const ge::InDataAnchorPtr &src) {
   return kernel_box.Load(src);
 }
 
+LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params, 
+    const ge::InDataAnchorPtr &indices, int64_t axis) {
+  std::vector<Expression> dims;
+  if (GetBufferShape(dst, dims) != GRAPH_SUCCESS) {
+    GELOGE(PARAM_INVALID, "Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
+  }
+  
+  std::vector<InDataAnchorPtr> inputs;
+  std::vector<std::vector<Expression>> input_dims;
+  inputs.emplace_back(params);
+  inputs.emplace_back(indices);
+  input_dims.resize(inputs.size());
+
+  std::vector<ge::OutDataAnchorPtr> outputs;
+  for (size_t i = 0U; i < inputs.size(); i++) {
+    if (inputs[i] == nullptr || inputs[i]->GetPeerOutAnchor() == nullptr) {
+      GELOGE(PARAM_INVALID, "Drop lower result of %s as input %zu is nullptr", BufferName(dst).c_str(), i);
+    }
+
+    outputs.emplace_back(inputs[i]->GetPeerOutAnchor());
+
+    const auto buffer = inputs[i]->GetPeerOutAnchor().get();
+    if (GetBufferShape(buffer, input_dims[i]) != GRAPH_SUCCESS) {
+      GELOGE(PARAM_INVALID, "Drop lower result of %s as input %s has no sym shape", BufferName(dst).c_str(),
+             BufferName(buffer).c_str());
+    }
+  }
+  auto loop_var = LoopVar(std::make_shared<LoadGatherOp>(dst.get(), outputs, input_dims, dims, axis));
+  return loop_var;
+}
+
 KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src) {
   std::vector<Expression> dims;
   if (loop::GetBufferShape(dst, dims) != GRAPH_SUCCESS) {

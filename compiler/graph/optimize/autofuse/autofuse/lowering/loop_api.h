@@ -102,6 +102,8 @@ namespace loop {
   }
 
 LoopVar Load(const ge::InDataAnchorPtr &src);
+LoopVar GatherLoad(const ge::OutDataAnchorPtr &dst, const ge::InDataAnchorPtr &params, 
+    const ge::InDataAnchorPtr &indices, int64_t axis);
 KernelBox Store(const ge::OutDataAnchorPtr &dst, const LoopVar &src);
 KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const LoopVar &src,
                          const std::vector<Expression> &src_dims, const std::vector<size_t> &reduced_axis);

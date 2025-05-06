@@ -91,6 +91,10 @@ class LoopOp {
     return false;
   }
 
+  [[nodiscard]] virtual bool IsGather() const {
+    return false;
+  }
+
   [[nodiscard]] virtual ge::NodePtr GetAscendIrNode() const {
     return nullptr;
   }
@@ -207,6 +211,63 @@ class LoadOp : public LoopOp {
  private:
   const ge::OutDataAnchor *src_;
   const ge::InDataAnchor *dst_;
+};
+
+class LoadGatherOp : public LoopOp {
+ public:
+  explicit LoadGatherOp(const ge::OutDataAnchor *dst, 
+                      const std::vector<ge::OutDataAnchorPtr> &outputs, 
+                      std::vector<std::vector<Expression>> input_dims,
+                      std::vector<Expression> dims,
+                      int64_t axis)
+        : dst_(dst),
+          outputs_(outputs),
+          input_dims_(input_dims),
+          dims_(dims),
+          axis_(axis) {}
+
+  [[nodiscard]] CseVar Compute(const LoopCtx &ctx) const override;
+
+  [[nodiscard]] bool IsGather() const override {
+    return true;
+  }
+
+  [[nodiscard]] const std::string &Type() const override {
+    const static std::string kType = "ops.LoadGather";
+    return kType;
+  }
+
+  [[nodiscard]] std::string ReadableLine(const std::vector<std::string> &var_names) const override {
+    std::stringstream ss;
+    ss << Type() << "(\"";
+    ss << dst_->GetOwnerNode()->GetName() << ":" << dst_->GetIdx() << "\", ";
+    ss << loop::StrJoin(var_names) << ")";
+    return ss.str();
+  }
+
+  graphStatus RealizeImpl() override {
+    // 对于已经是Load的节点，Realize无需做任何事情
+    GELOGW("Realize LoadGatherOp %s has not effect", dst_->GetOwnerNode()->GetName().c_str());
+    return GRAPH_SUCCESS;
+  }
+
+  [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
+    return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
+  }
+  
+private:
+  [[nodiscard]] std::string Buffer() const {
+    if (!dst_ || !dst_->GetOwnerNode()) {
+      return "Invalid dst_"; // 或 throw std::runtime_error("Invalid dst_");
+    }
+    return dst_->GetOwnerNode()->GetName() + ":" + std::to_string(dst_->GetIdx());
+  }
+
+  const ge::OutDataAnchor *dst_;
+  std::vector<ge::OutDataAnchorPtr> outputs_;
+  std::vector<std::vector<Expression>> input_dims_;
+  std::vector<Expression> dims_;
+  int64_t axis_;
 };
 
 class StoreOp : public LoopOp {

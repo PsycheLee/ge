@@ -56,6 +56,8 @@ struct KernelBoxMeta {
         LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
           if (op != nullptr && op->IsReduction()) {
             type = FuseType::kReduction;
+          } else if (op != nullptr && op->IsGather()) {
+            type = FuseType::kGather;
           }
           return GRAPH_SUCCESS;
         });

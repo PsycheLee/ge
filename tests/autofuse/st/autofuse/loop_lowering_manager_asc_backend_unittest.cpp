@@ -2343,6 +2343,113 @@ es::Tensor CreateConst(es::Graph &graph, ge::DataType dtype, const std::vector<i
   return result;
 }
 
+TEST_F(LoopLoweringToAscBackendUT, LoweringDimEndGather) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s3", "s4"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+    axis.SetSymbolShape({"0"});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    es_graph_->SetOutput(gather, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto gather = cg->FindNode("GatherV2_1");
+  auto nodeptr = cg->FindNode("data1");
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+  ASSERT_NE(gather, nullptr);
+  ge::AttrUtils::SetInt(gather->GetOpDesc(), "_op_impl_mode_enum", 0x4);
+  ge::AttrUtils::SetInt(gather->GetOpDesc(), "batch_dims", 0x0);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  int64_t op_impl_mode = -1;
+  ge::AttrUtils::GetInt(gather->GetOpDesc(), "_op_impl_mode_enum", op_impl_mode);
+  EXPECT_TRUE(op_impl_mode == 4);
+
+  int64_t batch_dims = -1;
+  ge::AttrUtils::GetInt(gather->GetOpDesc(), "batch_dims", batch_dims);
+  EXPECT_TRUE(batch_dims == 0);
+
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(gather->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsRealized());
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+  ASSERT_NE(asc_graph, nullptr);
+
+  auto gather_node = asc_graph->Graph().FindNode("graph/Gather_0");
+  ASSERT_NE(gather_node, nullptr);
+  ASSERT_NE(gather_node->GetOpDesc(), nullptr);
+
+  const auto &attr = gather_node->GetOpDesc()->GetAttrsGroup<AscNodeAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto gather_attr = dynamic_cast<ascir_op::Gather::AscGatherIrAttrDef *>(attr->ir_attr.get());
+  ASSERT_NE(gather_attr, nullptr);
+  int64_t gather_axis;
+  ASSERT_EQ(gather_attr->GetAxis(gather_axis), 0);
+  EXPECT_EQ(gather_axis, 2);
+  std::cout << ReadableAscGraph(asc_graph->Graph()) << std::endl;
+}
+
+TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Gather) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s3", "s4"});
+    auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+    axis.SetSymbolShape({"0"});
+    auto gather = es::GatherV2(data0, data1, axis);
+    gather.SetSymbolShape({"s0", "s1", "s3", "s4"});
+    es_graph_->SetOutput(gather, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto gather = cg->FindNode("GatherV2_1");
+  ASSERT_NE(gather, nullptr);
+  auto nodeptr = cg->FindNode("data1");
+  ASSERT_NE(nodeptr, nullptr);
+  auto tmp_desc = nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetDataType(DT_INT64);
+  tmp_desc->SetOriginDataType(DT_INT64);
+
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+
+  auto sum_asc_node_name = loop::BufferName(gather->GetOutDataAnchor(0)) + "_asc";
+  auto asc_node = cg->FindNode(sum_asc_node_name);
+  ASSERT_NE(asc_node, nullptr);
+
+  ge::AttrUtils::SetInt(asc_node->GetOpDesc(), "_op_impl_mode_enum", 0x4);
+
+  int64_t op_impl_mode = -1;
+  ge::AttrUtils::GetInt(asc_node->GetOpDesc(), "_op_impl_mode_enum", op_impl_mode);
+  EXPECT_TRUE(op_impl_mode == 4);
+
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  EXPECT_EQ(fused_attrs->GetFuseType(), loop::FuseType::kGather);
+
+  EXPECT_EQ(ReadableAscGraph(*fused_attrs->GetAscGraph()), R"(AscGraph(GatherV2_1_out0_graph, axis=[0:s0, 1:s1, 2:s3, 3:s4])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Data(Data_1, [])
+tmp1.attr = {axis = [0, 1], repeats = [s3, s4], strides = [s4, 1]}
+tmp2 = ascir.Scalar(Scalar_0, [])
+tmp3 = ascir.Gather(Gather_0, [tmp0, tmp1])
+tmp3.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s3, s4], strides = [(s1 * s3 * s4), (s3 * s4), s4, 1]}
+tmp4 = ascir.Store(Store_0, [tmp3])
+tmp4.attr = {axis = [0, 1, 2, 3], repeats = [s0, s1, s3, s4], strides = [(s1 * s3 * s4), (s3 * s4), s4, 1]}
+tmp5 = ascir.Output(Output_0, [tmp4])
+)");
+}
+
 TEST_F(LoopLoweringToAscBackendUT, TestSliceLoweringStaticSuccess) {
   [this]() {
     auto data0 = es_graph_->CreateInput(0, "data0", nullptr);

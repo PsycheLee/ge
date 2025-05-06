@@ -176,6 +176,24 @@ CseVar LoadOp::Compute(const LoopCtx &ctx) const {
   return Ops()->Load(buffer, TensorLoopDesc(axis_repeats, axis_strides), offset);
 }
 
+CseVar LoadGatherOp::Compute(const LoopCtx &ctx) const {
+  std::vector<Expression> params_repeats = input_dims_[0];
+  std::vector<Expression> params_strides = ContiguousStrides(params_repeats);
+
+  std::vector<Expression> indices_repeats = input_dims_[1];
+  std::vector<Expression> indices_strides = ContiguousStrides(indices_repeats);
+
+  std::string buffer_params = BufferName(outputs_[0]);
+  Ops()->SetBufferSrc(buffer_params, outputs_[0].get());
+  std::string buffer_indices = BufferName(outputs_[1]);
+  Ops()->SetBufferSrc(buffer_indices, outputs_[1].get());
+
+  const TensorLoopDesc loop_desc_params(params_repeats, params_strides);
+  const TensorLoopDesc loop_desc_indices(indices_repeats, indices_strides);
+
+  return Ops()->GatherLoad(buffer_params, buffer_indices, loop_desc_params, loop_desc_indices, axis_);
+}
+
 graphStatus StoreOp::RealizeImpl() {
   LoopCtx loop_ctx(dims_);
   Ops()->SetLoopAxis(loop_ctx.loop_axis);

@@ -194,6 +194,49 @@ class AscOverrides final : public OpOverrides {
     return Load(buffer, loop_desc, TensorLoopDesc(asc_axis_repeats_, ContiguousStrides(asc_axis_repeats_)), offset);
   }
 
+  AscVar AddScalar(const std::string buffer, ge::DataType dtype) {
+    auto scalar = MakeAscVar<ascir_op::Scalar>(dtype);
+    GE_WARN_ASSERT(scalar.Src() != nullptr);
+    auto ir_attr = scalar.Src()->attr.ir_attr.get();
+    GET_IR_ATTR(Scalar, scalar.Src())->SetValue(buffer);
+    return scalar;
+  }
+  
+  CseVar GatherLoad(const std::string &params, const std::string &indices,
+            const TensorLoopDesc &loop_desc_params, const TensorLoopDesc &loop_desc_indices, int64_t axis) override {
+    const auto cse_key = CseKey<ascir_op::Gather>(params, indices, loop_desc_params, loop_desc_indices, axis); // 所有入参
+    auto cached = LookUp(cse_key);
+    if (cached.IsValid()) {
+      return cached;
+    }
+
+    // add data
+    std::vector<int64_t> params_axis(loop_desc_params.repeats.size());
+    for (size_t i = 0; i < loop_desc_params.repeats.size(); i ++ ) {
+      params_axis[i] = i;
+    }
+    auto data_params = AddInput(params);
+    data_params.SetTensorLoop(params_axis, loop_desc_params.repeats, loop_desc_params.strides);
+
+    std::vector<int64_t> indices_axis(loop_desc_indices.repeats.size());
+    for (size_t i = 0; i < loop_desc_indices.repeats.size(); i ++ ) {
+      indices_axis[i] = i;
+    }
+    auto data_indices = AddInput(indices);
+    data_indices.SetTensorLoop(indices_axis, loop_desc_indices.repeats, loop_desc_indices.strides);
+
+    // add scalar
+    auto scalar_axis = AddScalar(std::to_string(axis), ge::DT_INT64);
+
+    auto gatherload = MakeAscVar<ascir_op::Gather>(data_params, data_indices);
+
+    GE_WARN_ASSERT(gatherload.Src() != nullptr);
+    GET_IR_ATTR(Gather, gatherload.Src())->SetAxis(axis);
+
+    gatherload.SetTensorLoop(asc_axis_, asc_axis_repeats_, ContiguousStrides(asc_axis_repeats_));
+    return MakeCse(cse_key, gatherload);
+  }
+
   CseVar Store(const std::string &buffer, const CseVar &src, const TensorLoopDesc &loop_desc,
                const Expression &offset) override {
     static_cast<void>(offset);
