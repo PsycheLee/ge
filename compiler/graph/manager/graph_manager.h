@@ -182,7 +182,7 @@ class GraphManager : public ProcessNodeEngineImpl {
   Status RegisterCallBackFunc(const std::string &key,
                               const std::function<Status(uint32_t, const std::map<AscendString, Tensor> &)> &callback);
 
-  const bool GetTrainFlag() const { return options_.train_graph_flag; }
+  bool GetTrainFlag() const { return options_.train_graph_flag; }
 
   bool IsGraphNeedRebuild(uint32_t graph_id);
 
