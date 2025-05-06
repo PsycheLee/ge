@@ -41,7 +41,9 @@ class GraphOptimize {
   // original graph optimize
   Status OptimizeOriginalGraph(const ComputeGraphPtr &compute_graph) const;
 
-  Status OptimizeOriginalGraphJudgeInsert(const ComputeGraphPtr &compute_graph) const;
+  Status OptimizeOriginalGraphJudgePrecisionInsert(const ComputeGraphPtr &compute_graph) const;
+
+  Status OptimizeOriginalGraphJudgeFormatInsert(const ComputeGraphPtr &compute_graph) const;
 
   Status OptimizeAfterGraphNormalization(const ComputeGraphPtr& compute_graph) const;
 
