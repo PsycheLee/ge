@@ -39,6 +39,7 @@ class ExecutionPoint {
     return remaining_graph_;
   }
   GuardedExecutionPoint *FindGuarded(const std::vector<gert::Tensor> &inputs) const {
+    (void)inputs;
     return nullptr;
   }
 
