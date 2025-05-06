@@ -20,6 +20,7 @@
 #include "post_process/asc_backend_post_processor.h"
 #include "utils/autofuse_utils.h"
 #include "utils/auto_fuse_config.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 namespace {
@@ -65,8 +66,9 @@ REG_OP(AscGraph)
     .ATTR(ascgraph, String, "")
     .OP_END_FACTORY_REG(AscGraph);
 
-Autofuser::Autofuser(AutofuserOptions &options) {
+Autofuser::Autofuser(AutofuserOptions &options, CounterPtr counter) {
   options_ = options;
+  counter_ = counter;
 }
 
 ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
@@ -87,7 +89,7 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_ASSERT_SUCCESS(patter_fusion.RunAllPatternFusion(graph));
   GE_DUMP(graph, "AutoFuser_AfterPatternFusion");
 
-  ge::AscIrLowerer lowerer;
+  ge::AscIrLowerer lowerer(counter_);
   auto start_lowering = std::chrono::high_resolution_clock::now();
   GE_ASSERT_SUCCESS(lowerer.Lowering(graph));
   auto end_lowering = std::chrono::high_resolution_clock::now();
@@ -130,6 +132,12 @@ extern "C" {
 ge::Status LoweringAndCanFuse(const ge::ComputeGraphPtr &graph) {
   AutofuserOptions options;
   Autofuser autofuser(options);
+  return autofuser.Fuse(graph);
+}
+
+ge::Status LoweringAndCanFuseWithCounter(const ge::ComputeGraphPtr &graph, CounterPtr counter) {
+  AutofuserOptions options;
+  Autofuser autofuser(options, counter);
   return autofuser.Fuse(graph);
 }
 }

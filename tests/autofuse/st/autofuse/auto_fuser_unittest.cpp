@@ -136,6 +136,11 @@ TEST_F(AutofuserTest, EleAndReduceAutofuse1) {
   ASSERT_EQ(LoweringAndCanFuse(cg), SUCCESS);
 }
 
+TEST_F(AutofuserTest, EleAndReduceAutofuse2) {
+  auto cg = CreateGraphEleAndRed();
+  ASSERT_EQ(LoweringAndCanFuseWithCounter(cg, nullptr), SUCCESS);
+}
+
 TEST_F(AutofuserTest, SubGraphOk) {
   auto cg = CreateGraphEleAndEle();
   auto sub_cg = CreateGraphEleAndRed();

@@ -15,6 +15,7 @@
 #include "graph/compute_graph.h"
 #include "ascir.h"
 #include "common/autofuse_base_type.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 struct AutofuserOptions {
@@ -24,7 +25,7 @@ struct AutofuserOptions {
 class Autofuser {
  public:
   // 调用侧是非const类型
-  explicit Autofuser(AutofuserOptions &options);
+  explicit Autofuser(AutofuserOptions &options, CounterPtr counter = nullptr);
   explicit Autofuser(const AutofuserOptions &options) = delete;
   Autofuser() = delete;
   ge::Status Fuse(const ge::ComputeGraphPtr &graph) const;
@@ -32,6 +33,7 @@ class Autofuser {
 
  private:
   AutofuserOptions options_;
+  CounterPtr counter_ = nullptr;
 };
 }  // namespace ge
 

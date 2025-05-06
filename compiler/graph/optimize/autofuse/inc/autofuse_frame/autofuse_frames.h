@@ -21,10 +21,17 @@
 
 namespace ge {
 extern "C" {
-
+class Counter;
+using CounterPtr = Counter*;
 ge::Status LoweringAndCanFuse(const ge::ComputeGraphPtr &graph);
+ge::Status LoweringAndCanFuseWithCounter(const ge::ComputeGraphPtr &graph, CounterPtr counter);
 }
+class Counter {
+ public:
+  Counter() = default;
+  virtual ~Counter() = default;
+  virtual int64_t NextId() = 0;
+};
 }  // namespace autofusion
 
 #endif
-

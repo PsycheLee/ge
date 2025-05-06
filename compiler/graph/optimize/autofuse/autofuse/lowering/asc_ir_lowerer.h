@@ -16,10 +16,12 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 class AscIrLowerer {
  public:
+  explicit AscIrLowerer(CounterPtr counter = nullptr) : counter_(counter) {}
   graphStatus Lowering(const ComputeGraphPtr &graph);
   graphStatus Lifting(const ComputeGraphPtr &graph) const;
 
@@ -29,6 +31,7 @@ class AscIrLowerer {
   graphStatus PruneUnusedNodesAfterLifting(const ge::ComputeGraphPtr &graph) const;
   graphStatus DfxForAscBackendOp(const ComputeGraphPtr &graph) const;
   std::set<NodePtr> replaced_nodes_;
+  CounterPtr counter_ = nullptr;
 };
 }  // namespace ge
 
