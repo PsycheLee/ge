@@ -7,10 +7,9 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "code_printer.h"
 #include <fstream>
-#include <vector>
 #include "debug/ge_log.h"
+#include "code_printer.h"
 
 namespace ge {
 void CodePrinter::AddInclude(const std::string &include_name) {

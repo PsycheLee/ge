@@ -113,6 +113,8 @@ class InnerSession {
 
   Status CompileGraph(uint32_t graph_id);
 
+  Status CompileGraph(uint32_t graph_id, const std::vector<ge::Tensor> &inputs);
+
   Status GetCompiledGraphSummary(uint32_t graph_id, CompiledGraphSummaryPtr &summary);
 
   Status SetGraphConstMemoryBase(uint32_t graph_id, const void *const memory, size_t size);
@@ -134,6 +136,20 @@ class InnerSession {
   Status SaveGraphsToPb(const char_t *file_path);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len) const;
+
+  /*
+   * @brief 将origin_graph_id图的fork一份，fork出的图与原始图共享编译model，fork出的图可以独立加载出新实例并执行
+   * 原始图应该是已编译的状态
+   * 当原始图被卸载的时候，fork图也会被卸载
+   */
+  Status ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id);
+  uint64_t GetSessionId() const {
+    return session_id_;
+  }
+  void UpdateThreadContext(const std::map<std::string, std::string> &options) const;
+  void UpdateThreadContext(uint32_t graph_id);
+  void UpdateGlobalSessionContext() const;
+
  private:
   Status InnerInitialize();
   Status InnerFinalize();
@@ -149,9 +165,6 @@ class InnerSession {
   ModelExecutor model_executor_;
   std::mutex resource_mutex_;  // AddGraph, RemoveGraph and Finalize use
   std::mutex build_run_mutex_;  // BuildGraph and RunGraph use
-  void UpdateThreadContext(const std::map<std::string, std::string> &options) const;
-  void UpdateThreadContext(uint32_t graph_id);
-  void UpdateGlobalSessionContext() const;
   Status CheckPaRemappedResult(const uint64_t va, const uint64_t len,
                                std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
   Status InitializeVarManager();

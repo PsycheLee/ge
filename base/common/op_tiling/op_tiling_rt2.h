@@ -17,9 +17,11 @@
 #include "exe_graph/runtime/kernel_context.h"
 #include "runtime/kernel.h"
 #include "register/op_impl_space_registry.h"
+#include "exe_graph/lowering/kernel_run_context_builder.h"
 
 namespace optiling {
 using OutputsConvertorFun = std::function<ge::graphStatus(gert::KernelContext *kernel_context)>;
+using ParseContextHolderPtr = std::shared_ptr<gert::KernelContextHolder>;
 bool EnableRt2Tiling(const ge::OpDescPtr &op_desc);
 bool EnableAtomicRt2Tiling(const ge::OpDescPtr &op_desc);
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
@@ -34,6 +36,7 @@ ge::graphStatus SoftSyncOpRtParseAndTiling(const ge::Operator &op, fe::PlatFormI
                                            const gert::OpImplSpaceRegistryArray &space_registries);
 ge::graphStatus FftsRtParseAndTiling(const ge::Operator &op, const fe::PlatFormInfos &platform_infos,
                                      std::vector<OpRunInfoV2> &op_run_infos);
+constexpr char_t OP_TILING_PARSE_RESULT[] = "tiling_parse_result";
 }  // namespace optiling
 
 #endif  // GE_COMMON_TILING_OP_TILING_RT2_H_

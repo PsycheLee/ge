@@ -6,6 +6,7 @@
 # INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
 # See LICENSE in the root of the software repository for the full text of the License.
 # ======================================================================================================================
+add_subdirectory(jit_execution)
 
 set(RUNNER_SRC_LIST
     "client/ge_api.cc"
@@ -84,6 +85,7 @@ target_link_libraries(ge_runner
         ascend_protobuf
         json
         qos_manager
+        jit_exe
         -Wl,--no-as-needed
         -lrt
         -ldl

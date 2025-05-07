@@ -1852,7 +1852,7 @@ void DavinciModel::ConstructFixedFmActiveMemBase() {
 }
 
 Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> &index_to_data) {
-  ParseHostInputIndexOption(index_to_data.size());
+  GE_ASSERT_SUCCESS(ParseHostInputIndexOption(index_to_data.size()));
   copy_host_input_infos_.clear();
   copy_host_input_infos_.resize(index_to_data.size());
 
@@ -4973,6 +4973,7 @@ void DavinciModel::DestroyStream() {
     }
   }
   if (rt_stream_to_destroy_ != nullptr) {
+    GELOGD("Npu model: %u rt_stream_to_destroy_ %p.", model_id_, rt_stream_to_destroy_);
     (void)reusable_stream_allocator_->DestroyStream(rt_stream_to_destroy_);
     rt_stream_to_destroy_ = nullptr;
   }
@@ -6126,9 +6127,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
                        std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
           "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal. "
-          "Or output size:%zu from model and output blobs size:%zu are not equal. "
-          "Or input size:%zu from model and input tensor size:%zu are not equal. "
-          "Or output size:%zu from model and output tensor size:%zu are not equal.",
+          "Or output size:%zu from model and output blobs size:%zu are not equal. ",
           input_index_to_allocation_ids_.size(), input_data.blobs.size(),
           output_index_to_allocation_ids_.size(), output_data.blobs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
@@ -6184,9 +6183,7 @@ Status DavinciModel::UpdateAllNodeArgs(const InputData &input_data, const Output
                         std::vector<std::string>({reason}));
     GELOGE(ACL_ERROR_GE_PARAM_INVALID,
           "[Check][Param] data size:%zu from model and input blobs.size:%zu are not equal. "
-          "Or output size:%zu from model and output blobs size:%zu are not equal. "
-          "Or input size:%zu from model and input tensor size:%zu are not equal. "
-          "Or output size:%zu from model and output tensor size:%zu are not equal.",
+          "Or output size:%zu from model and output blobs size:%zu are not equal. ",
           input_index_to_allocation_ids_.size(), input_data.blobs.size(),
           output_index_to_allocation_ids_.size(), output_data.blobs.size());
     return ACL_ERROR_GE_PARAM_INVALID;
@@ -6724,11 +6721,16 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode,
   InitModelExecuteProf();
   is_async_mode_ = async_mode;
   if (logLevel_ <= DLOG_INFO) {
-    GELOGD("Model Run start, model id:%u, data index:%u, flag:%d.",
+    GELOGI("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, 0, static_cast<int32_t>(is_async_mode_));
   }
   // gert::tensor入参的Nnexecute由ExecuteGraphWithStreamAsync调用，只支持异步场景
   GE_ASSERT_TRUE(is_async_mode_);
+
+  if ((rt_model_stream_ != nullptr) && is_inner_model_stream_) {
+    GELOGI("need to destroy rt_model_stream_ %p", rt_model_stream_);
+    rt_stream_to_destroy_ = rt_model_stream_;
+  }
 
   rt_model_stream_ = stream;
   is_inner_model_stream_ = false;
@@ -6808,7 +6810,7 @@ Status DavinciModel::NnExecute(rtStream_t const stream, const bool async_mode, c
   is_async_mode_ = async_mode;
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   if (logLevel_ <= DLOG_INFO) {
-    GELOGD("Model Run start, model id:%u, data index:%u, flag:%d.",
+    GELOGI("Model Run start, model id:%u, data index:%u, flag:%d.",
          model_id_, input_data.index, static_cast<int32_t>(is_async_mode_));
   }
   GE_CHK_STATUS_RET(InitModelStream(stream), "[Init][ModelStream] failed, model_id:%u.", model_id_);
@@ -8158,7 +8160,7 @@ Status DavinciModel::ParseHostInputIndexOption(const size_t input_num) {
     int32_t input_index;
     GE_ASSERT_SUCCESS(ConvertToInt32(input, input_index));
     GE_ASSERT_TRUE((input_index >= 0) && static_cast<uint32_t>(input_index) < input_num,
-      "host input index:%d no less than input num:%uz", input_index, input_num);
+      "host input index:%d no less than input num:%zu", input_index, input_num);
     GELOGI("model:%u, host input index:%d", model_id_, input_index);
     (void)copy_host_input_indexes_.insert(input_index);
   }

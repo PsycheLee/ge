@@ -1438,6 +1438,16 @@ TEST_F(UtestGraphManagerTest, test_remove_graph_2) {
   EXPECT_EQ(graph_manager.RemoveGraph(graph_id), SUCCESS);
 }
 
+TEST_F(UtestGraphManagerTest, test_remove_fork_graph) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetOriginGraphId(0);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  EXPECT_EQ(graph_manager.RemoveGraph(graph_id), SUCCESS);
+}
+
 TEST_F(UtestGraphManagerTest, test_decrease_graph_count) {
   GraphId graph_id = 1;
   GraphId graph_id1 = 2;
@@ -5128,5 +5138,65 @@ TEST_F(UtestGraphManagerTest, BuildGraph_Ok_GraphWithAippData) {
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
   PneModelPtr pne_model = nullptr;
   EXPECT_EQ(graph_manager.BuildGraph(compute_graph, pne_model), ge::SUCCESS);
+}
+
+TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_inputs_empty) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  const std::vector<GeTensor> inputs;
+  uint64_t session_id = 1;
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  bool async = false;
+  EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_GRAPH_NOT_EXIST);
+}
+
+TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_graphnode_null) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  GraphNodePtr graph_node = nullptr;
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  const std::vector<GeTensor> inputs;
+  uint64_t session_id = 1;
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  bool async = false;
+  EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_GRAPH_NODE_NULL);
+}
+
+TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_is_running) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetRunFlag(true);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  const std::vector<GeTensor> inputs;
+  uint64_t session_id = 1;
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  bool async = false;
+  EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_ALREADY_RUNNING);
+}
+
+TEST_F(UtestGraphManagerTest, test_BuildGraphWithoutLoad_is_compiled) {
+  GraphId graph_id = 1;
+  GraphManager graph_manager;
+  StubExecutor executor;
+  graph_manager.executor_ = &executor;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetCompiledFlag(true);
+  graph_manager.AddGraphNode(graph_id, graph_node);
+  const std::vector<GeTensor> inputs;
+  uint64_t session_id = 1;
+  ComputeGraphPtr compute_graph = MakeShared<ComputeGraph>("test_graph");
+  FlowModelPtr ge_root_model = MakeShared<FlowModel>(compute_graph);
+  bool async = false;
+  EXPECT_EQ(graph_manager.BuildGraphWithoutLoad(graph_id, inputs, ge_root_model, session_id, async), GE_GRAPH_UNSUPPORTED);
 }
 } // namespace ge

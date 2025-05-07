@@ -29,6 +29,15 @@
 #include "common/env_path.h"
 #include "depends/mmpa/src/mmpa_stub.h"
 #include "runtime/local_execution_runtime.h"
+#include "ge_running_env/ge_running_env_faker.h"
+#include "ge_running_env/fake_op.h"
+#include "ge_running_env/dir_env.h"
+#include "faker/space_registry_faker.h"
+#include "faker/magic_ops.h"
+#include "st/stubs/utils/mock_ops_kernel_builder.h"
+#include "ge/framework/common/taskdown_common.h"
+#include "stub/gert_runtime_stub.h"
+#include "common/share_graph.h"
 
 using namespace std;
 namespace ge {
@@ -951,5 +960,101 @@ TEST_F(UtestInnerSession, CheckPaRemappedResult_test) {
   EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, fail_ranges1), PARAM_INVALID);
   EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, fail_ranges2), PARAM_INVALID);
   EXPECT_EQ(inner_session.CheckPaRemappedResult(100UL, 300UL, fail_ranges3), PARAM_INVALID);
+}
+
+TEST_F(UtestInnerSession, ForkGraph_OriginGraphNotCompiled_Failed) {
+  uint64_t session_id = 1UL;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  ComputeGraphPtr origin_compute_graph = ge::MakeShared<ComputeGraph>("origin_g");
+  EXPECT_NE(origin_compute_graph, nullptr);
+  ge::Graph origin_g = ge::GraphUtilsEx::CreateGraphFromComputeGraph(origin_compute_graph);
+  GraphId origin_graph_id = 1;
+  EXPECT_EQ(inner_session.AddGraph(origin_graph_id, origin_g, {}), SUCCESS);
+  GraphId forked_graph_id = 2;
+  EXPECT_NE(inner_session.ForkGraph(origin_graph_id, forked_graph_id), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, ForkGraph_GraphIdExists_Failed) {
+  uint64_t session_id = 1UL;
+  std::map<std::string, std::string> options;
+  InnerSession inner_session(session_id, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  ComputeGraphPtr origin_compute_graph = ge::MakeShared<ComputeGraph>("origin_g");
+  EXPECT_NE(origin_compute_graph, nullptr);
+  ge::Graph origin_g = ge::GraphUtilsEx::CreateGraphFromComputeGraph(origin_compute_graph);
+  GraphId origin_graph_id = 1;
+  EXPECT_EQ(inner_session.AddGraph(origin_graph_id, origin_g, {}), SUCCESS);
+  EXPECT_NE(inner_session.ForkGraph(origin_graph_id, origin_graph_id), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestInnerSession, ForkAndLoadGraph_SUCCESS) {
+  GeRunningEnvFaker().InstallDefault();
+  GeRunningEnvFaker ge_env;
+  ge_env.Reset()
+      .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
+      .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
+      .Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(CONSTANT).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
+      .Install(FakeOp(ADD).Inputs({"x1", "x2"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine"));
+
+  MockForAiCoreGenerateTask();
+  gert::GertRuntimeStub rtstub;
+  rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
+  rtstub.GetRtsRuntimeStub().Clear();
+  rtstub.StubByNodeTypes({"Data", "Add", "NetOutput"});
+  rtstub.GetKernelStub().AllKernelRegisteredAndSuccess();
+
+  std::vector<Tensor> inputs;
+  ge::Tensor tensor1;
+  TensorDesc tensor_desc1(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor1.SetTensorDesc(tensor_desc1);
+  std::vector<uint8_t> data({1, 2, 3, 4});
+  tensor1.SetData(data);
+  inputs.emplace_back(tensor1);
+
+  ge::Tensor tensor2;
+  TensorDesc tensor_desc2(Shape({3, 3, 3}), FORMAT_NCHW, DT_FLOAT);
+  tensor2.SetTensorDesc(tensor_desc2);
+  std::vector<uint8_t> data2({1, 2, 3, 4});
+  tensor2.SetData(data2);
+  inputs.emplace_back(tensor2);
+
+  std::map<std::string, std::string> options;
+  EXPECT_EQ(GEInitialize(options), SUCCESS);
+  InnerSession inner_session(0, options);
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+
+  ComputeGraphPtr com_graph = gert::ShareGraph::AicoreGraph();
+  auto graph = GraphUtilsEx::CreateGraphFromComputeGraph(com_graph);
+  GraphId origin_graph_id = 1;
+  EXPECT_EQ(inner_session.AddGraph(origin_graph_id, graph, options), SUCCESS);
+  EXPECT_NE(inner_session.BuildGraph(origin_graph_id, inputs), SUCCESS); // load fail but compile success
+
+  GraphId forked_graph_id = 2;
+  EXPECT_EQ(inner_session.ForkGraph(origin_graph_id, forked_graph_id), SUCCESS);
+
+  std::map<AscendString, AscendString> load_options;
+  EXPECT_NE(inner_session.LoadGraph(forked_graph_id, load_options, nullptr), SUCCESS); // mock lowering func failed
+
+  // remove origin graph, fork graph will removed together
+  EXPECT_EQ(inner_session.RemoveGraph(origin_graph_id), SUCCESS);
+  EXPECT_TRUE(inner_session.getGraphManagerObj().graph_ids_to_forked_ids_.empty());
+  EXPECT_TRUE(inner_session.getGraphManagerObj().graph_ids_.empty());
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+
+  TearDownForAiCoreGenerateTask();
+  rtstub.Clear();
+  ge_env.InstallDefault();
+  ge_env.Reset();
 }
 }  // namespace ge

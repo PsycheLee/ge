@@ -46,9 +46,10 @@ Status CalBatchOutShape(gert::SymbolShape *out_shape, const gert::SymbolShape &s
   for (size_t i = valid_offset; i < shape_long.GetDimNum() - kMatmulDimNum; ++i) {
     const auto &dim_long = shape_long.GetDim(i);
     const auto &dim_short = shape_short.GetDim(i - valid_offset);
-    // todo 添加guard 如果dim_long和dim_short都不为1，需要相等
+    // 添加guard 如果dim_long和dim_short需要相等或者为1
     if (EXPECT_SYMBOL_EQ(dim_long, dim_short)) {
-      out_shape->AppendDim(dim_long);
+      auto dim_out = dim_long.IsConstExpr() ? dim_long : dim_short;
+      out_shape->AppendDim(dim_out);
     } else if (EXPECT_SYMBOL_EQ(dim_long, sym_1)) {
       out_shape->AppendDim(dim_short);
     } else if (EXPECT_SYMBOL_EQ(dim_short, sym_1)) {
@@ -105,7 +106,6 @@ graphStatus InferShape4BatchMatMulV2(gert::InferSymbolShapeContext *context) {
   size_t idx_n;
   GetMatMulDim(shape_x2_new.GetDimNum(), *adj_x2, idx_k_b, idx_n);
 
-  // 添加guard idx_k_a和idx_k_b应相等
   // 添加guard idx_k_a和idx_k_b应相等
   ASSERT_SYMBOL_EQ(shape_x1_new.GetDim(idx_k_a), shape_x2_new.GetDim(idx_k_b));
   if (shape_x1_new.GetDimNum() > shape_x2_new.GetDimNum()) {

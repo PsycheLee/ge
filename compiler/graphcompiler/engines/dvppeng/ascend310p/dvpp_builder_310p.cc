@@ -264,8 +264,8 @@ DvppErrorCode DvppBuilder310P::GenerateTask(const ge::Node& node,
       return DvppErrorCode::kInputParamNull);
 
   DVPP_CHECK_IF_THEN_DO(
-      (context.model == nullptr) || (context.stream == nullptr),
-      DVPP_ENGINE_LOG_ERROR("op[%s] run context's model or stream is nullptr",
+      (context.model == nullptr),
+      DVPP_ENGINE_LOG_ERROR("op[%s] run context's model is nullptr",
                             node.GetType().c_str());
       return DvppErrorCode::kInputParamNull);
 

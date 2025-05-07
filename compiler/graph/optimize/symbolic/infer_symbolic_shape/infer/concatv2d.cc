@@ -39,7 +39,9 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
 
   auto concat_axis = concat_dim;
   auto concat_num = context->GetComputeNodeInputNum();
-  if (!is_d) concat_num -= 1;
+  if (!is_d) {
+    concat_num -= 1;
+  }
   // 把第1个输入的shape赋值给输出shape
   *out_shape = *fst_in_shape;
 

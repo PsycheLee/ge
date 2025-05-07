@@ -137,10 +137,10 @@
 #include "utils/extern_math_util.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-#include "graph/optimize/symbolic/codegen/guard_codegen.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
-
+namespace ge {
 namespace {
 const char *const kSummary = "Summary";
 const char *const kSave = "Save";
@@ -261,8 +261,37 @@ bool IsMemoryAndTypeSupport(const ge::GraphNodePtr &graph_node, const ge::Memory
   }
   return true;
 }
+
+Status GetValidGraphNodeForBuild(const GraphManager *const graph_manager, const GraphId &graph_id,
+                                 GraphNodePtr &graph_node) {
+  Status ret = graph_manager->GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
+    return ret;
+  }
+
+  if (graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graphId = %u.", graph_id);
+    return GE_GRAPH_GRAPH_NODE_NULL;
+  }
+
+  if (graph_node->GetRunFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, "
+                       "check invalid", graph_id);
+    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_node->GetGraphId());
+    return GE_GRAPH_ALREADY_RUNNING;
+  }
+
+  if (graph_node->GetCompiledFlag()) {
+    REPORT_INNER_ERROR("E19999", "BuildGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
+    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
+    return GE_GRAPH_UNSUPPORTED;
+  }
+  return SUCCESS;
+}
 }  // namespace
-namespace ge {
 GraphManager::~GraphManager() {
   // set threal local omg_contex to defaut, to avoid other use invalid memory
   SetLocalOmgContext(domi::GetContext());
@@ -1736,30 +1765,9 @@ Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTen
 
   // find graph
   GraphNodePtr graph_node = nullptr;
-  Status ret = GetGraphNode(graph_id, graph_node);
+  Status ret = GetValidGraphNodeForBuild(this, graph_id, graph_node);
   if (ret != SUCCESS) {
-    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
-    GELOGE(ret, "[Get][GraphNode] failed, graph not exist, graph_id = %u.", graph_id);
     return ret;
-  }
-
-  if (graph_node == nullptr) {
-    REPORT_INNER_ERROR("E19999", "Graph node is nullptr in graph_map, graph_id:%u, check invalid", graph_id);
-    GELOGE(GE_GRAPH_GRAPH_NODE_NULL, "[Check][Param] graph node is NULL, graphId = %u.", graph_id);
-    return GE_GRAPH_GRAPH_NODE_NULL;
-  }
-
-  if (graph_node->GetRunFlag()) {
-    REPORT_INNER_ERROR("E19999", "Graph is already running, can't be run again, graph_id:%u, "
-                       "check invalid", graph_id);
-    GELOGE(GE_GRAPH_ALREADY_RUNNING, "[Get][RunFlag] graph already running, graph id = %u", graph_node->GetGraphId());
-    return GE_GRAPH_ALREADY_RUNNING;
-  }
-
-  if (graph_node->GetCompiledFlag()) {
-    REPORT_INNER_ERROR("E19999", "BuildGraph is incompatible with CompileGraph, graph_id = %u", graph_id);
-    GELOGE(GE_GRAPH_UNSUPPORTED, "[Check][CompileFlag] Incompatible with API CompileGraph, graph_id = %u", graph_id);
-    return GE_GRAPH_UNSUPPORTED;
   }
 
   UpdateLocalOmgContext(graph_id);
@@ -1780,6 +1788,72 @@ Status GraphManager::BuildGraph(const GraphId &graph_id, const std::vector<GeTen
   }
 
   GELOGI("[BuildGraph] build graph success, graph_id=%u, is feature refreshable:%d.",
+         graph_id, graph_node->IsFeatureBaseRefreshable());
+  return ret;
+}
+
+Status GraphManager::BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs,
+                                           FlowModelPtr &flow_model, uint64_t session_id, bool async) {
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
+  GELOGD("[BuildGraph] start to build graph, graph_id:%u", graph_id);
+  if (inputs.empty()) {
+    GELOGW("[BuildGraph] BuildGraph warning: empty GeTensor inputs");
+  }
+
+  // find graph
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetValidGraphNodeForBuild(this, graph_id, graph_node);
+  if (ret != SUCCESS) {
+    return ret;
+  }
+
+  if (!IsGraphNeedBuild(graph_node)) {
+    GELOGI("[Check][CompileFlag] Graph has built no need to build, graph_id = %u", graph_id);
+    return SUCCESS;
+  }
+  if (graph_node->GetBuildFlag()) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u has not build before, can't run directly, check invalid",
+                       graph_node->GetGraphId());
+    GELOGE(PARAM_INVALID,
+           "[Get][BuildFlag] The graph %u need to re-build, you should remove it from GE "
+           "first, then AddGraph again and rebuild it.",
+           graph_node->GetGraphId());
+    return PARAM_INVALID;
+  }
+
+  UpdateLocalOmgContext(graph_id);
+  graph_node->SetAsync(async);
+  // set graph's run flag
+  graph_node->SetRunFlag(true);
+  GE_MAKE_GUARD(graph_node_guard, [&graph_node]() {
+    graph_node->SetRunFlag(false);
+  });
+
+  std::string refreshable = "0";  // default is not refreshable
+  (void)GetContext().GetOption(OPTION_FEATURE_BASE_REFRESHABLE, refreshable);
+  graph_node->SetFeatureBaseRefreshable(refreshable.compare("1") == 0);
+
+  ret = PreRun(graph_node, inputs, flow_model, session_id);
+  // release rts generate context
+  RtContextUtil::GetInstance().DestroyRtContexts(session_id, graph_node->GetGraphId());
+  GE_ASSERT_SUCCESS(ret, "[Call][PreRun] Failed, graph_id:%u, session_id:%lu.", graph_node->GetGraphId(), session_id);
+
+  graph_node->SetBuildFlag(true);
+  graph_node->SetCompiledFlag(true);
+  GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
+  graph_rebuild_state_ctrl_->SetGraphBuildEnd(graph_node->GetGraphId());
+
+  GE_CHECK_NOTNULL(graph_node->GetGraph());
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*(graph_node->GetGraph()));
+  GE_CHECK_NOTNULL(compute_graph);
+  int64_t graph_stage = static_cast<int64_t>(GraphStage::GRAPH_STAGE_RESERVED);
+  (void)AttrUtils::GetInt(compute_graph, kGraphDumpStage, graph_stage);
+  if (graph_stage == static_cast<int64_t>(GraphStage::GRAPH_STAGE_FUZZ)) {
+    GELOGD("graph_stage:%d.", static_cast<int32_t>(graph_stage));
+    return SUCCESS;
+  }
+
+  GELOGI("[BuildGraphWithoutLoad] build graph success, graph_id=%u, is feature refreshable:%d.",
          graph_id, graph_node->IsFeatureBaseRefreshable());
   return ret;
 }
@@ -1816,7 +1890,32 @@ bool GraphManager::CheckModelLoad(const FlowModelPtr &flow_model, bool load_flag
   return ((flow_model != nullptr) && load_flag);
 }
 
-Status GraphManager::RemoveGraph(const GraphId &graph_id) {
+Status GraphManager::TryUnloadModel(GraphId graph_id, const GraphNodePtr &graph_node) {
+  auto flow_root_model = graph_node->GetFlowModel();
+  if (CheckModelLoad(flow_root_model, graph_node->GetLoadFlag())) {
+    // Free const memory before unload model
+    auto mem_block = graph_node->GetConstMemBlock();
+    if (mem_block != nullptr) {
+      mem_block->Free();
+      graph_node->SetConstMemBlock(nullptr);
+    }
+    // Free feature memory before unload model when ge.featureBaseRefreshable disabled
+    mem_block = graph_node->GetFeatureMemBlock();
+    if (mem_block != nullptr) {
+      mem_block->Free();
+      graph_node->SetFeatureMemBlock(nullptr);
+    }
+
+    Status middle_ret = UnloadModel(flow_root_model, graph_id);
+    if (middle_ret != SUCCESS) {
+      REPORT_INNER_ERROR("E19999", "UnloadModel for graph:%u failed, check invalid", graph_id);
+      GELOGE(middle_ret, "[Unload][Model] model failed, graph_id=%u.", graph_id);
+      return middle_ret;
+    }
+  }
+  return SUCCESS;
+}
+Status GraphManager::InnerRemoveGraph(const GraphId &graph_id) {
   std::set<GraphId>::const_iterator it = to_be_deleted_graphs_.find(graph_id);
   if (it != to_be_deleted_graphs_.cend()) {
     (void)to_be_deleted_graphs_.erase(it);
@@ -1839,35 +1938,38 @@ Status GraphManager::RemoveGraph(const GraphId &graph_id) {
   GE_ASSERT_NOTNULL(graph_rebuild_state_ctrl_);
   graph_rebuild_state_ctrl_->RemoveGraph(graph_id);
   RemoveGraphNode(graph_id);
-  auto flow_root_model = graph_node->GetFlowModel();
-  if (CheckModelLoad(flow_root_model, graph_node->GetLoadFlag())) {
-    // Free const memory before unload model
-    auto mem_block = graph_node->GetConstMemBlock();
-    if (mem_block != nullptr) {
-      mem_block->Free();
-      graph_node->SetConstMemBlock(nullptr);
-    }
-    // Free feature memory before unload model when ge.featureBaseRefreshable disabled
-    mem_block = graph_node->GetFeatureMemBlock();
-    if (mem_block != nullptr) {
-      mem_block->Free();
-      graph_node->SetFeatureMemBlock(nullptr);
-    }
-
-    Status middle_ret = UnloadModel(flow_root_model, graph_id);
-    if (middle_ret != SUCCESS) {
-      REPORT_INNER_ERROR("E19999", "UnloadModel for graph:%u failed, check invalid", graph_id);
-      GELOGE(middle_ret, "[Unload][Model] model failed, graph_id=%u.", graph_id);
-      ret = middle_ret;
-    }
-  }
+  GE_ASSERT_SUCCESS(TryUnloadModel(graph_id, graph_node));
 
   RemoveCompilerStages(graph_id);
   RemoveGraphCount(graph_id);
   RemoveAddGraphCondition(graph_id);
-
   GE_CHK_STATUS_RET(ret, "[Remove][Graph] failed, graph_id=%u.", graph_id);
   GELOGI("[GraphManager] remove graph success, graph_id=%u.", graph_id);
+  return SUCCESS;
+}
+
+Status GraphManager::RemoveGraph(const GraphId &graph_id) {
+  GraphNodePtr graph_node = nullptr;
+  Status ret = GetGraphNode(graph_id, graph_node);
+  if (ret != SUCCESS || graph_node == nullptr) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u not exist in graph_map, check invalid", graph_id);
+    GELOGE(GE_GRAPH_GRAPH_NOT_EXIST, "[Get][GraphNode] Id %u does not exists.", graph_id);
+    return GE_GRAPH_GRAPH_NOT_EXIST;
+  }
+  GE_ASSERT_NOTNULL(graph_node);
+  GE_ASSERT_SUCCESS(InnerRemoveGraph(graph_id));
+
+  if (!graph_node->IsForkedGraph()) {
+    for (const auto forked_graph_id : graph_ids_to_forked_ids_[graph_id]) {
+      GE_ASSERT_SUCCESS(InnerRemoveGraph(forked_graph_id));
+      GELOGI("[GraphManager] remove forked graph success, graph_id=%u.", forked_graph_id);
+    }
+    graph_ids_to_forked_ids_.erase(graph_id);
+    GELOGI("[GraphManager] remove origin graph success, graph_id=%u.", graph_id);
+  } else {
+    GELOGI("[GraphManager] remove forked graph success, graph_id=%u.", graph_id);
+    graph_ids_to_forked_ids_[graph_node->GetOriginGraphId()].erase(graph_id);
+  }
   return SUCCESS;
 }
 
@@ -4721,9 +4823,38 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
   GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
-  GuardCodegen guard_codegen{};
-  GE_ASSERT_SUCCESS(guard_codegen.GuardFuncCodegenAndCompile(compute_graph));
+  GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
   GE_DUMP(compute_graph, "After_AutoFusePass");
+  return SUCCESS;
+}
+
+Status GraphManager::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {
+  bool is_fork_exist = false;
+  GE_ASSERT_SUCCESS(CheckGraphExisted(forked_graph_id, is_fork_exist));
+  if (is_fork_exist) {
+    GELOGE(PARAM_INVALID, "Forked Graph %u is already exist", forked_graph_id);
+    return PARAM_INVALID;
+  }
+
+  GraphNodePtr origin_graph_node = nullptr;
+  Status ret = GetGraphNode(origin_graph_id, origin_graph_node);
+  if (ret != SUCCESS) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u to fork not exist in graph_map, check invalid", origin_graph_id);
+    GELOGE(ret, "[Get][GraphNode] failed, graph to fork not exist, graph_id = %u.", origin_graph_id);
+    return ret;
+  }
+  bool is_compiled = origin_graph_node->GetCompiledFlag() || origin_graph_node->GetBuildFlag();
+  if (!is_compiled) {
+    REPORT_INNER_ERROR("E19999", "Graph:%u to fork not compiled, check invalid", origin_graph_id);
+    GELOGE(GRAPH_FAILED, "[Get][GraphNode] failed, graph to fork not compiled, graph_id = %u.", origin_graph_id);
+    return GRAPH_FAILED;
+  }
+  auto fork_graph_node = origin_graph_node->Fork(forked_graph_id);
+  GE_ASSERT_NOTNULL(fork_graph_node);
+  AddGraphNode(forked_graph_id, fork_graph_node);
+  GE_ASSERT_TRUE(graph_ids_to_forked_ids_[origin_graph_id].emplace(forked_graph_id).second,
+                 "Forked graph id %u already exists", forked_graph_id);
+  GELOGI("Fork graph %u success from graph %u", forked_graph_id, origin_graph_id);
   return SUCCESS;
 }
 }  // namespace ge

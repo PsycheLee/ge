@@ -51,11 +51,44 @@ std::string GetFileHeader() {
 #include <unordered_map>
 #include <string>
 #include <iostream>
+#include <limits>
 #include "exe_graph/runtime/tensor.h"
 #include "securec.h"
 
 using char_t = char;
 namespace {
+// 整数比较
+template <typename T>
+typename std::enable_if<std::is_integral<T>::value, bool>::type
+CompareEqual(T a, T b) {
+  return a == b;
+}
+
+// 浮点数比较（绝对误差 + 相对误差）
+template <typename T>
+typename std::enable_if<std::is_floating_point<T>::value, bool>::type
+CompareEqual(T a, T b) {
+  const T abs_diff = std::abs(a - b);
+  if (abs_diff <= std::numeric_limits<T>::epsilon()) {
+    return true;
+  }
+  const T rel_diff = abs_diff / std::max(std::abs(a), std::abs(b));
+  return rel_diff <= static_cast<T>(1e-6); // 可调整阈值
+}
+
+template <typename TA, typename TB,
+    typename std::enable_if<(std::is_floating_point<TA>::value || std::is_integral<TA>::value) &&
+    (std::is_floating_point<TB>::value || std::is_integral<TB>::value), bool>::type = 0>
+bool CompareEqual(TA a, TB b) {
+  if (std::is_same<TA, TB>::value) {
+    return CompareEqual(a, b);
+  }
+  if ((std::is_floating_point<TA>::value) && (std::is_integral<TB>::value)) {
+    return CompareEqual(a, static_cast<TA>(b));
+  }
+  return CompareEqual(static_cast<TB>(a), b);
+}
+
 #define Max(a, b) ((a) > (b) ? (a) : (b))
 #define Min(a, b) ((a) < (b) ? (a) : (b))
 #define Pow(a, b) (std::pow(a, b))
@@ -66,6 +99,13 @@ namespace {
 #define Floor(a) (std::floor(a))
 #define Abs(a) (std::abs(a))
 #define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
+#define ExpectEq(a, b) (CompareEqual(a, b))
+#define ExpectNe(a, b) (!CompareEqual(a, b))
+#define ExpectLe(a, b) (a <= b)
+#define ExpectLt(a, b) (a < b)
+#define True true
+#define False false
+
 struct GraphInputsContext {
   GraphInputsContext(gert::Tensor **tensors, size_t num_tensors)
       : input_tensors_(tensors), num_inputs_(num_tensors) {}

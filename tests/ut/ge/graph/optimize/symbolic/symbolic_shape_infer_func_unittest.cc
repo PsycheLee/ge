@@ -532,40 +532,71 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGradExt) {
   TestForElementWise("softmaxGradExt", "SoftmaxGradExt");
 }
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
-  auto s3 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
-  auto kOne = ge::Symbol(1);
-  auto kTwo = ge::Symbol(2);
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 3));
+    auto kOne = ge::Symbol(1);
+    auto kTwo = ge::Symbol(2);
 
-  auto func = GetInferFunc(op_type);
-  ASSERT_TRUE(func.first != nullptr);
-  // Test cases
-  RUN_BROADCAST_TEST(gert::SymbolShape({s0, s0}), gert::SymbolShape({s0, s0}),
-                     gert::SymbolShape({s0, s0})); // {s0, s0} {s0, s0} -> {s0, s0}
+    auto func = GetInferFunc(op_type);
+    ASSERT_TRUE(func.first != nullptr);
+    // Test cases
+    RUN_BROADCAST_TEST(gert::SymbolShape({s0, s0}), gert::SymbolShape({s0, s0}),
+                       gert::SymbolShape({s0, s0}));  // {s0, s0} {s0, s0} -> {s0, s0}
 
-  RUN_BROADCAST_TEST(gert::SymbolShape({kOne, s0}), gert::SymbolShape({s0, kOne}),
-                     gert::SymbolShape({s0, s0})); // broadcast {1, s0} {s0, 1} -> {s0, s0}
+    RUN_BROADCAST_TEST(gert::SymbolShape({kOne, s0}), gert::SymbolShape({s0, kOne}),
+                       gert::SymbolShape({s0, s0}));  // broadcast {1, s0} {s0, 1} -> {s0, s0}
 
-  RUN_BROADCAST_TEST(gert::SymbolShape({kOne, s0}), gert::SymbolShape({s0, kOne, s0}),
-                     gert::SymbolShape({s0, kOne, s0})); // broadcast {1, s0} {s0, 1, s0} -> {s0, 1, s0}
+    RUN_BROADCAST_TEST(gert::SymbolShape({kOne, s0}), gert::SymbolShape({s0, kOne, s0}),
+                       gert::SymbolShape({s0, kOne, s0}));  // broadcast {1, s0} {s0, 1, s0} -> {s0, 1, s0}
 
-  RUN_BROADCAST_TEST(gert::SymbolShape({s2, s1, s0}), gert::SymbolShape({s0}),
-                     gert::SymbolShape({s2, s1, s0})); // broadcast {s2, s1, s0} {s0} -> {s2, s1, s0}
+    RUN_BROADCAST_TEST(gert::SymbolShape({s2, s1, s0}), gert::SymbolShape({s0}),
+                       gert::SymbolShape({s2, s1, s0}));  // broadcast {s2, s1, s0} {s0} -> {s2, s1, s0}
 
-  RUN_BROADCAST_TEST(gert::SymbolShape({s3, s2, kOne, s0}), gert::SymbolShape({kOne, s0}),
-                     gert::SymbolShape({s3, s2, kOne, s0})); // broadcast {s2, s1, s0} {s0} -> {s2, s1, s0}
+    RUN_BROADCAST_TEST(gert::SymbolShape({s3, s2, kOne, s0}), gert::SymbolShape({kOne, s0}),
+                       gert::SymbolShape({s3, s2, kOne, s0}));  // broadcast {s2, s1, s0} {s0} -> {s2, s1, s0}
 
-  RUN_BROADCAST_TEST(gert::SymbolShape({s3, s2, kOne, s0}), gert::SymbolShape(),
-                     gert::SymbolShape({s3, s2, kOne, s0})); // broadcast {s3, s2, 1, s0} {} -> {s3, s2, 1, s0}
+    RUN_BROADCAST_TEST(gert::SymbolShape({s3, s2, kOne, s0}), gert::SymbolShape(),
+                       gert::SymbolShape({s3, s2, kOne, s0}));  // broadcast {s3, s2, 1, s0} {} -> {s3, s2, 1, s0}
 
-  // broadcast {10, 1, 9} {10, 7, 1} -> {10, 7, 9}
-  RUN_BROADCAST_TEST(gert::SymbolShape({ge::Symbol(10), ge::Symbol(1), ge::Symbol(9)}),
-                     gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(1)}),
-                     gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(9)}));
+    // broadcast {10, 1, 9} {10, 7, 1} -> {10, 7, 9}
+    RUN_BROADCAST_TEST(gert::SymbolShape({ge::Symbol(10), ge::Symbol(1), ge::Symbol(9)}),
+                       gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(1)}),
+                       gert::SymbolShape({ge::Symbol(10), ge::Symbol(7), ge::Symbol(9)}));
+  }
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 5));
+    auto s5 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 6));
+
+    auto kOne = ge::Symbol(1);
+    auto kThree = ge::Symbol(3);
+
+    auto func = GetInferFunc(op_type);
+    ASSERT_TRUE(func.first != nullptr);
+
+    RUN_BROADCAST_TEST(gert::SymbolShape({s0, s1, s2,kThree}),
+                       gert::SymbolShape({s3,s4,kOne,s5}),
+                       gert::SymbolShape({s0, s4, s2,kThree}));
+
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 7);
+    const std::set<std::string> expect_guard = {"(1 == s1)",  "(1 == s3)", "(3 == s5)", "(1 != s2)",
+                                                "(1 != s4)", "(s0 != s3)", "(s1 != s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForMul) {
@@ -901,118 +932,154 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplitV) {
   auto func = GetInferFunc("SplitV");
   ASSERT_TRUE(func.first != nullptr);
   InferSymbolShapeContextTestBuilder builder("SplitV", "splitv");
-  // 1. num_split校验失败
-  auto op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", -1);
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
-  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  {
+    // 1. num_split校验失败
+    auto op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", -1);
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
 
-  std::vector<ge::Expression> size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
-  std::vector<ge::Expression> split_dim_symbol_value = {Symbol(0)};
+    std::vector<ge::Expression> size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
+    std::vector<ge::Expression> split_dim_symbol_value = {Symbol(0)};
 
-  auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
-                              .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
-                              .OutputNum(3)
-                              .Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+    auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                                .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
+                                .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+                                .OutputNum(3)
+                                .Build();
+    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 
-  // test no symbol value case 1
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", 2);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
-      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
-      .OutputNum(3)
-      .Build();
-  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+    // test no symbol value case 1
+    builder.Destroy();
+    op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 2);
+    infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+        .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+        .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+        .OutputNum(3)
+        .Build();
+    ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 
-  // test no symbol value case 2
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", 2);
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-      .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
-      .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
-      .OutputNum(3)
-      .Build();
-  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+    // test no symbol value case 2
+    builder.Destroy();
+    op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 2);
+    infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+        .AppendInputSymbolTensor(gert::SymbolShape(), true, nullptr)
+        .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+        .OutputNum(3)
+        .Build();
+    ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 
-  // test no symbol value case 3
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", 3);
-  size_splits_symbol_value = {s0, Symbol(-1), Symbol(2)};
-  split_dim_symbol_value = {Symbol(1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-      .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
-      .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
-      .OutputNum(3)
-      .Build();
-  ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
+    // test no symbol value case 3
+    builder.Destroy();
+    op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 3);
+    size_splits_symbol_value = {s0, Symbol(-1), Symbol(2)};
+    split_dim_symbol_value = {Symbol(1)};
+    infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+        .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
+        .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+        .OutputNum(3)
+        .Build();
+    ASSERT_EQ(func.first(infer_context), ge::UNSUPPORTED);
 
-  // 2. split_dim 校验失败
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", 3);
-  size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
-  split_dim_symbol_value = {Symbol(3)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
-                         .OutputNum(3)
-                         .Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 3. dynamic_value_num校验失败
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", 3);
-  size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(-1)};
-  split_dim_symbol_value = {Symbol(1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
-                         .OutputNum(3)
-                         .Build();
-  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
-  // 4. 正常情况
-  builder.Destroy();
-  op_desc = builder.GetOrCreateOpDescPtr();
-  op_desc->AppendIrAttrName("num_split");
-  AttrUtils::SetInt(op_desc, "num_split", 3);
-  size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
-  split_dim_symbol_value = {Symbol(1)};
-  infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
-                         .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
-                         .OutputNum(3)
-                         .Build();
-  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
-  auto output_shape0 = infer_context->GetOutputSymbolShape(0);
-  auto output_shape1 = infer_context->GetOutputSymbolShape(1);
-  auto output_shape2 = infer_context->GetOutputSymbolShape(2);
-  auto in_shape = infer_context->GetInputSymbolShape(0);
-  ASSERT_EQ(in_shape->GetDimNum(), output_shape0->GetDimNum());
-  ASSERT_EQ(in_shape->GetDimNum(), output_shape1->GetDimNum());
-  ASSERT_EQ(in_shape->GetDimNum(), output_shape2->GetDimNum());
+    // 2. split_dim 校验失败
+    builder.Destroy();
+    op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 3);
+    size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
+    split_dim_symbol_value = {Symbol(3)};
+    infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+                           .OutputNum(3)
+                           .Build();
+    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
 
-  // dim 1
-  ASSERT_EQ(in_shape->GetDim(0), output_shape0->GetDim(0));
-  ASSERT_EQ(in_shape->GetDim(0), output_shape1->GetDim(0));
-  ASSERT_EQ(in_shape->GetDim(0), output_shape2->GetDim(0));
-  // dim 2
-  ASSERT_EQ(Symbol(1), output_shape0->GetDim(1));
-  ASSERT_EQ(in_shape->GetDim(1) - Symbol(3), output_shape1->GetDim(1));
-  ASSERT_EQ(Symbol(2), output_shape2->GetDim(1));
+    // 3. dynamic_value_num校验失败,有多个-1
+    builder.Destroy();
+    op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 3);
+    size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(-1)};
+    split_dim_symbol_value = {Symbol(1)};
+    infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+                           .OutputNum(3)
+                           .Build();
+    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+  }
+  {
+    // 4. 正常情况
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 3);
+    std::vector<ge::Expression> size_splits_symbol_value = {Symbol(1), Symbol(-1), Symbol(2)};
+    std::vector<ge::Expression> split_dim_symbol_value = {Symbol(1)};
+    auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+                           .OutputNum(3)
+                           .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    auto output_shape0 = infer_context->GetOutputSymbolShape(0);
+    auto output_shape1 = infer_context->GetOutputSymbolShape(1);
+    auto output_shape2 = infer_context->GetOutputSymbolShape(2);
+    auto in_shape = infer_context->GetInputSymbolShape(0);
+    ASSERT_EQ(in_shape->GetDimNum(), output_shape0->GetDimNum());
+    ASSERT_EQ(in_shape->GetDimNum(), output_shape1->GetDimNum());
+    ASSERT_EQ(in_shape->GetDimNum(), output_shape2->GetDimNum());
+
+    // dim 1
+    ASSERT_EQ(in_shape->GetDim(0), output_shape0->GetDim(0));
+    ASSERT_EQ(in_shape->GetDim(0), output_shape1->GetDim(0));
+    ASSERT_EQ(in_shape->GetDim(0), output_shape2->GetDim(0));
+    // dim 2
+    ASSERT_EQ(Symbol(1), output_shape0->GetDim(1));
+    ASSERT_EQ(in_shape->GetDim(1) - Symbol(3), output_shape1->GetDim(1));
+    ASSERT_EQ(Symbol(2), output_shape2->GetDim(1));
+
+    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_infos.size(), 1);
+    const std::set<std::string> assert_guard = {
+      "(3 <= s1)"};
+    for (auto &iter : assert_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
+  {
+    // 5. 异常情况：size_splits之和大于dim
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto op_desc = builder.GetOrCreateOpDescPtr();
+    op_desc->AppendIrAttrName("num_split");
+    AttrUtils::SetInt(op_desc, "num_split", 3);
+    std::vector<ge::Expression> size_splits_symbol_value = {Symbol(3), Symbol(-1), Symbol(2)};
+    std::vector<ge::Expression> split_dim_symbol_value = {Symbol(1)};
+    auto infer_context = builder.AppendInputSymbolTensor(gert::SymbolShape({s0, s1}))
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &size_splits_symbol_value)
+                           .AppendInputSymbolTensor(gert::SymbolShape(), true, &split_dim_symbol_value)
+                           .OutputNum(3)
+                           .Build();
+    ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFill) {
@@ -2787,32 +2854,59 @@ void EXPECT_BatchMatMulV2TestCommon(const gert::SymbolShape &x1, const gert::Sym
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBatchMatMulV2) {
-  ShapeEnvAttr shape_env;
-  ShapeEnvGuarder guarder(&shape_env);
-  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
-  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
-  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
-  auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
-  auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
 
-  auto c1 = Symbol(1);
-  // x1, x2仅有1维
-  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0}), gert::SymbolShape({s0}), false, false, gert::SymbolShape({c1, c1}),
-                                 GRAPH_SUCCESS);
+    auto c1 = Symbol(1);
+    // x1, x2仅有1维
+    EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0}), gert::SymbolShape({s0}), false, false,
+                                   gert::SymbolShape({c1, c1}), GRAPH_SUCCESS);
 
-  // 两个张量维度不同
-  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), false, false,
-                                 gert::SymbolShape({s0, s1, s2, s3, s3}), GRAPH_SUCCESS);
+    // 两个张量维度不同
+    EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), false,
+                                   false, gert::SymbolShape({s0, s1, s2, s3, s3}), GRAPH_SUCCESS);
 
-  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s2, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false, false,
-                                 gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+    EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s2, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false,
+                                   false, gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
 
-  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({c1, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false, false,
-                                 gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+    EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({c1, s4, s3}), gert::SymbolShape({s0, s1, s2, s3, s4}), false,
+                                   false, gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
 
-  // adj为true
-  EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), true, true,
-                                 gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+    // adj为true
+    EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, s1, s2, s3, s4}), gert::SymbolShape({s2, s4, s3}), true, true,
+                                   gert::SymbolShape({s0, s1, s2, s4, s4}), GRAPH_SUCCESS);
+  }
+  {
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(1, MakeShared<InputShapeSource>(0, 1));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+    auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 5));
+    auto kThree = ge::Symbol(3);
+
+    EXPECT_BatchMatMulV2TestCommon(gert::SymbolShape({s0, kThree, s1}), gert::SymbolShape({s2, s3, s4}), false, false,
+                                   gert::SymbolShape({s2, kThree, s4}), GRAPH_SUCCESS);
+    const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
+    ASSERT_EQ(guard_infos.size(), 3);
+    const std::set<std::string> expect_guard = {"(1 == s0)", "(1 != s2)", "(s0 != s2)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
+    const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
+    ASSERT_EQ(assert_infos.size(), 1);
+    const std::set<std::string> assert_guard = {"(s1 == s3)"};
+    for (auto &iter : assert_infos) {
+      EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+    }
+  }
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeTestCommon) {

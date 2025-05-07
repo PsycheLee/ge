@@ -1,0 +1,78 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "autofuse_stub.h"
+#include "platform/platform_infos_def.h"
+#include "exe_graph/runtime/tiling_context.h"
+#include "exe_graph/runtime/infer_shape_context.h"
+
+using namespace gert;
+using namespace ge;
+
+class TilingSymbolEvalContext : public TilingContext {
+ public:
+  int64_t GetDimValueFromGraphInputData(const int64_t index, const int64_t dim_index) {
+    auto *shape = GetInputPointer<gert::Shape>(index);
+    if (shape == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return shape->GetDim(dim_index);
+  }
+};
+
+class GetInputFromGraphDataContext : public InferShapeContext {
+ public:
+  int64_t GetDimValueFromGraphInputData(const size_t data_index, const size_t idx) const {
+    auto *shape = GetInputPointer<gert::Shape>(data_index);
+    if (shape == nullptr) {
+      return gert::Shape::kInvalidDimValue;
+    }
+    return shape->GetDim(idx);
+  }
+};
+
+uint32_t TilingFunc(TilingSymbolEvalContext *context) {
+  auto kernel_context = reinterpret_cast<KernelContext *>(context);
+  auto tiling_data_ptr = kernel_context->GetOutputPointer<TilingData *>(TilingContext::kOutputTilingData);
+  int64_t data1 = 1L;
+  (*tiling_data_ptr)->Append(data1);
+  int64_t data2 = 2L;
+  (*tiling_data_ptr)->Append(data2);
+  int64_t data3 = 3L;
+  (*tiling_data_ptr)->Append(data3);
+  auto input_num = kernel_context->GetInputNum();
+  auto *platform = kernel_context->GetInputValue<fe::PlatFormInfos *>(input_num - 1);
+  auto block_dim = platform->GetCoreNum();
+
+  context->SetBlockDim(block_dim);
+  *context->GetWorkspaceSizes(1) = 32;
+  return 0;
+}
+
+size_t GetTilingDataSize() { return 128; }
+
+graphStatus InferShape(InferShapeContext *context) {
+  auto extend_kernel_context = reinterpret_cast<ExtendedKernelContext *>(context);
+  auto input_num = extend_kernel_context->GetComputeNodeInputNum();
+  auto output_num = extend_kernel_context->GetComputeNodeOutputNum();
+  if (input_num < 1) {
+    return FAILED;
+  }
+  auto x_shape = context->GetInputShape(0);
+  std::cout << "InferShape: x_shape size = " << x_shape->GetShapeSize() << std::endl;
+  for (size_t i = 0U; i < output_num; ++i) {
+    auto y_shape = context->GetOutputShape(i);
+    if ((x_shape == nullptr) || (y_shape == nullptr)) {
+      return ge::GRAPH_FAILED;
+    }
+    *y_shape = *x_shape;
+    std::cout << "InferShape: y_shape size = " << y_shape->GetShapeSize() << std::endl;
+  }
+  return ge::GRAPH_SUCCESS;
+}

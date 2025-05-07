@@ -12,6 +12,7 @@
 
 #include <string>
 #include <set>
+#include <variant>
 #include "fake_ns.h"
 #include "ge_running_env/env_installer.h"
 #include "graph/operator_factory.h"
@@ -25,6 +26,11 @@ struct FakeOp : EnvInstaller {
   FakeOp& Outputs(const std::vector<std::string>&);
   FakeOp& InferShape(InferShapeFunc);
   FakeOp& InfoStoreAndBuilder(const std::string&);
+  template<typename  T>
+  FakeOp& AttrsDef(const std::string& name, const T value) {
+    attrs_.emplace(name, value);
+    return *this;
+  }
 
  private:
   void Install() const override;
@@ -36,6 +42,7 @@ struct FakeOp : EnvInstaller {
   std::vector<std::string> outputs_;
   InferShapeFunc info_fun_;
   std::set<std::string> info_store_names_;
+  std::map<std::string, std::variant<int64_t>> attrs_;
 };
 
 FAKE_NS_END

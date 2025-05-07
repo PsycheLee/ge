@@ -11,6 +11,7 @@
 #define AIR_CXX_RUNTIME_V2_KERNEL_AUTOFUSE_OP_KERNEL_H_
 
 #include "graph/ge_error_codes.h"
+#include "graph/fast_graph/fast_node.h"
 #include "exe_graph/runtime/kernel_context.h"
 
 namespace gert {
@@ -19,9 +20,9 @@ ge::graphStatus DlopenSoHandles(KernelContext *context);
 ge::graphStatus DlcloseSoHandles(KernelContext *context);
 ge::graphStatus DlsymFunctionFromHandles(KernelContext *context);
 ge::graphStatus SymbolTilingKernel(KernelContext *context);
-ge::graphStatus AllocTilingDataHandles(KernelContext *context);
-ge::graphStatus BuildTilingOutputs(const ge::FastNode *node, KernelContext *context);
-ge::graphStatus BuildInferShapeOutputs(const ge::FastNode *node, KernelContext *context);
+ge::graphStatus PrepareSymbolTilingCache(KernelContext *context);
+ge::graphStatus BuildPrepareSymbolTilingCacheOutput(const ge::FastNode *node, KernelContext *context);
+ge::graphStatus CacheableSymbolTilingKernel(KernelContext *context);
 }
 }
 #endif  // AIR_CXX_RUNTIME_V2_KERNEL_AUTOFUSE_OP_KERNEL_H_

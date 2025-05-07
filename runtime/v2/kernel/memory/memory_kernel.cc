@@ -736,6 +736,8 @@ REGISTER_KERNEL(GetUserAllocatorOrFixedBaseAllocator).RunFunc(GetUserAllocatorOr
 
 ge::graphStatus AllocFixedFeatureMemory(KernelContext *context) {
   const auto tensor_size = context->GetInputValue<size_t>(static_cast<size_t>(AllocFixedFeatureMemoryInputs::kSize));
+  const auto l2_allocator =
+      context->GetInputValue<GertAllocator *>(static_cast<size_t>(AllocFixedFeatureMemoryInputs::kL2Allocator));
   auto gert_tensor_data = context->GetOutputPointer<GertTensorData>(0U);
   KERNEL_CHECK_NOTNULL(gert_tensor_data);
 
@@ -745,7 +747,8 @@ ge::graphStatus AllocFixedFeatureMemory(KernelContext *context) {
   auto mem_block = allocator->Malloc(tensor_size);
   KERNEL_CHECK((mem_block != nullptr) && (mem_block->GetAddr() != nullptr), "allocator malloc %zu failed.",
                tensor_size);
-  gert_tensor_data->MutableTensorData() = TensorUtils::ToTensorData(mem_block, mem_block->GetSize(), kOnDeviceHbm);
+  auto td = TensorUtils::ToTensorData(mem_block, mem_block->GetSize(), kOnDeviceHbm);
+  GE_ASSERT_SUCCESS(TensorUtils::ShareTdToGtd(td, *l2_allocator, *gert_tensor_data));
   KERNEL_TRACE("[MEM] alloc fixed_feature_memory, block: %p, addr: %p, size %zu",
                mem_block, mem_block->GetAddr(), tensor_size);
   return ge::GRAPH_SUCCESS;
@@ -761,7 +764,7 @@ ge::graphStatus FreeFixedFeatureMemory(KernelContext *context) {
       static_cast<int32_t>(FreeFixedFeatureMemoryInputs::kGertTensorData));
   GE_ASSERT_NOTNULL(gert_tensor_data);
   KERNEL_TRACE("[MEM] free fixed_feature_memory, addr: %p", gert_tensor_data->GetAddr());
-  (void)gert_tensor_data->MutableTensorData().Free();
+  (void)gert_tensor_data->Free();
   return ge::GRAPH_SUCCESS;
 }
 

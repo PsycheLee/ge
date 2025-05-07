@@ -2127,8 +2127,7 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph1) {
   EXPECT_EQ(std::string(squeeze_symbol_shape.GetDim(3).Serialize().get()), "(Rational(1 , 9) * s5 * s6)");
 
   const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env_attr->GetAllSymbolAssertInfos();
-  ASSERT_EQ(assert_guard_infos.size(), 1);
-  EXPECT_EQ(std::string(assert_guard_infos[0].expr.Serialize().get()), "(3 == s2)");
+  ASSERT_EQ(assert_guard_infos.size(), 0);
 
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 8);
@@ -4391,5 +4390,265 @@ TEST_F(SymbolicShapeInferenceST, test_splitv_input1_with_not_const_value) {
 
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+}
+
+TEST_F(SymbolicShapeInferenceST, test_splitv_with_symbolic_value) {
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 7})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data0");
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {2})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data1");
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data2");
+  auto splitv = OP_CFG("SplitV")
+                    .TensorDesc(FORMAT_ND, DT_INT32, {-1, -1})
+                    .InCnt(3)
+                    .OutCnt(2)
+                    .Attr("num_split", 2)
+                    .Build("splitv1");
+
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(splitv));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(splitv));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(splitv));
+    CHAIN(NODE(splitv)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(splitv)->EDGE(1, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDescBarePtr();
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDescBarePtr();
+  gert::SymbolShape data_symbol_shape1({Symbol(2)});
+
+  auto sym0 = Symbol(2);
+  auto sym1 = Symbol(-1);
+  auto ptr1 = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr1, nullptr);
+  ptr1->emplace_back(sym0);
+  ptr1->emplace_back(sym1);
+
+  data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      data_symbol_shape1);
+  data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(
+      std::move(ptr1));
+
+  auto sym2 = Symbol(0);
+  auto data_node2 = cg->FindNode("data2");
+  ASSERT_NE(data_node2, nullptr);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(sym2);
+
+  auto data_op_desc2 = data_node2->GetOpDescBarePtr();
+  ASSERT_NE(data_op_desc2, nullptr);
+  gert::SymbolShape data_symbol_shape2({Symbol(1)});
+  data_op_desc2->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      data_symbol_shape2);
+  data_op_desc2->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(
+      std::move(ptr));
+
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  ge::AttrUtils::SetInt(data_op_desc2, "index", 2);
+
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {4, 7};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {2};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  std::vector<int64_t> dims_vec2 = {1};
+  ge::Shape shape2({dims_vec2});
+  ge::TensorDesc td2{shape2, ge::FORMAT_ND, DT_INT64};
+  td2.SetOriginShape(shape2);
+  ge::Tensor tensor2{td2};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+
+  auto splitv_node = cg->FindFirstNodeMatchType("SplitV");
+  ASSERT_NE(splitv_node, nullptr);
+  auto splitv_op_desc = splitv_node->GetOpDesc();
+  ASSERT_NE(splitv_op_desc, nullptr);
+
+  auto attr0 = splitv_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr0, nullptr);
+  auto output0 = attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(output0.GetDimNum(), 2);
+  EXPECT_EQ(std::string(output0.GetDim(0).Serialize().get()), "2");
+  EXPECT_EQ(std::string(output0.GetDim(1).Serialize().get()), "s1");
+
+  auto attr1 = splitv_op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+  auto output1 = attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(output1.GetDimNum(), 2);
+  EXPECT_EQ(std::string(output1.GetDim(0).Serialize().get()), "(-2 + s0)");
+  EXPECT_EQ(std::string(output1.GetDim(1).Serialize().get()), "s1");
+
+  const std::vector<SymbolCheckInfo> assert_infos = shape_env_attr->GetAllSymbolAssertInfos();
+  ASSERT_EQ(assert_infos.size(), 1);
+  const std::set<std::string> assert_guard = {"(2 <= s0)"};
+  for (auto &iter : assert_infos) {
+    EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
+  }
+}
+
+TEST_F(SymbolicShapeInferenceST, test_splitv_with_wrong_size_splits) {
+  auto data0 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {4, 7})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data0");
+  auto data1 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {2})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data1");
+  auto data2 = OP_CFG("Data")
+                   .TensorDesc(FORMAT_ND, DT_FLOAT, {1})
+                   .InCnt(0)
+                   .OutCnt(1)
+                   .InNames({"x"})
+                   .OutNames({"y"})
+                   .Build("data2");
+  auto splitv = OP_CFG("SplitV")
+                    .TensorDesc(FORMAT_ND, DT_INT32, {-1, -1})
+                    .InCnt(3)
+                    .OutCnt(2)
+                    .Attr("num_split", 2)
+                    .Build("splitv1");
+
+  DEF_GRAPH(graph) {
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(splitv));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(splitv));
+    CHAIN(NODE(data2)->EDGE(0, 2)->NODE(splitv));
+    CHAIN(NODE(splitv)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+    CHAIN(NODE(splitv)->EDGE(1, 0)->NODE("NetOutput", NETOUTPUT));
+  };
+
+  auto cg = ToComputeGraph(graph);
+  cg->TopologicalSorting();
+  ASSERT_NE(cg, nullptr);
+
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDescBarePtr();
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDescBarePtr();
+  gert::SymbolShape data_symbol_shape1({Symbol(2)});
+
+  auto sym0 = Symbol(5);
+  auto sym1 = Symbol(-1);
+  auto ptr1 = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr1, nullptr);
+  ptr1->emplace_back(sym0);
+  ptr1->emplace_back(sym1);
+
+  data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      data_symbol_shape1);
+  data_op_desc1->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(
+      std::move(ptr1));
+
+  auto sym2 = Symbol(0);
+  auto data_node2 = cg->FindNode("data2");
+  ASSERT_NE(data_node2, nullptr);
+  auto ptr = std::make_unique<std::vector<ge::Expression>>();
+  ASSERT_NE(ptr, nullptr);
+  ptr->emplace_back(sym2);
+
+  auto data_op_desc2 = data_node2->GetOpDescBarePtr();
+  ASSERT_NE(data_op_desc2, nullptr);
+  gert::SymbolShape data_symbol_shape2({Symbol(1)});
+  data_op_desc2->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(
+      data_symbol_shape2);
+  data_op_desc2->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolicValue(
+      std::move(ptr));
+
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  ge::AttrUtils::SetInt(data_op_desc2, "index", 2);
+
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {4, 7};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {2};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT64};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  std::vector<int64_t> dims_vec2 = {1};
+  ge::Shape shape2({dims_vec2});
+  ge::TensorDesc td2{shape2, ge::FORMAT_ND, DT_INT64};
+  td2.SetOriginShape(shape2);
+  ge::Tensor tensor2{td2};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::PARAM_INVALID);
 }
 }  // namespace ge

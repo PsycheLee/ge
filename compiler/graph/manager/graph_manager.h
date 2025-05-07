@@ -64,6 +64,8 @@ class GraphManager : public ProcessNodeEngineImpl {
   Status AddGraph(const GraphId &graph_id, const Graph &graph, const std::map<std::string, std::string> &options,
                   const OmgContext &omg_context);
 
+  Status ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id);
+
   Status AddGraphForBuild(const GraphId &graph_id,
                           const ComputeGraphPtr &compute_graph,
                           const std::map<std::string, std::string> &options,
@@ -125,7 +127,9 @@ class GraphManager : public ProcessNodeEngineImpl {
   /// @return Status result of function
   Status BuildGraph(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
                     uint64_t session_id = 0, bool async = false);
-  
+  Status BuildGraphWithoutLoad(const GraphId &graph_id, const std::vector<GeTensor> &inputs, FlowModelPtr &flow_model,
+                               uint64_t session_id = 0, bool async = false);
+
   Status InnerLoadGraph(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node,
                         const rtStream_t stream = nullptr) const;
   
@@ -178,7 +182,7 @@ class GraphManager : public ProcessNodeEngineImpl {
   Status RegisterCallBackFunc(const std::string &key,
                               const std::function<Status(uint32_t, const std::map<AscendString, Tensor> &)> &callback);
 
-  const bool GetTrainFlag() const { return options_.train_graph_flag; }
+  bool GetTrainFlag() const { return options_.train_graph_flag; }
 
   bool IsGraphNeedRebuild(uint32_t graph_id);
 
@@ -462,12 +466,16 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   static Status ComputeHashForConstNodes(const ComputeGraphPtr &compute_graph);
   void SaveCompiledMemSize(const GraphNodePtr &graph_node, const CompiledGraphSummaryPtr &summary) const;
+  Status TryUnloadModel(GraphId graph_id, const GraphNodePtr &graph_node);
+
+  Status InnerRemoveGraph(const GraphId &graph_id);
 
   std::atomic_bool thread_run_flag_{false};
   BlockingQueue<std::shared_ptr<RunArgs>> prerun_args_q_{};
   std::thread prerun_thread_;
   std::map<GraphId, GraphNodePtr> graph_map_;
   std::vector<GraphId> graph_ids_;
+  std::unordered_map<GraphId, std::unordered_set<GraphId>> graph_ids_to_forked_ids_;
 
   // summary and checkpoint callback function list for ME, key is summary or checkpoint
   std::map<std::string, std::function<Status(uint32_t, const std::map<std::string, Tensor> &)>> me_callback_map_;

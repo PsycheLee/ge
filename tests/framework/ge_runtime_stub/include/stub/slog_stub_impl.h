@@ -107,6 +107,18 @@ class SlogStubImpl : public ge::SlogStub {
     return -1;
   }
 
+  int64_t CountLog(int level, const char *s) const {
+    int64_t log_count = 0;
+    for (const auto &log : logs_) {
+      if (level < 0 || level == log.level) {
+        if (log.content.find(s) != std::string::npos) {
+          log_count++;
+        }
+      }
+    }
+    return log_count;
+  }
+
   /**
    * 使用正则表达式搜索指定level的日志，如果找到了，继续使用expect_groups中指定的group判断是否正确，
    * 如果expect_groups指定的内容也对应，那么返回本条log对应的index。如果全部日志遍历完也没有匹配的日志，那么返回-1
