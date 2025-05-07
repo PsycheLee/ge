@@ -2367,9 +2367,10 @@ TEST_F(TestGenAddLayerNormalModelInfo, test_autofuse_v2_axes_reorder_with_score_
   std::string tiling_func;
   std::string op_name = "AddLayerNorm";
   options.emplace(kGenConfigType, "AxesReorder");
-  options.emplace("enable_score_func", "1");
-
+  setenv("experimental_autofusion_att_enable_score_func", "1", 1);
   auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  EXPECT_NE(tiling_func.find("ScheduleResult0::CalcScore"), std::string::npos);
+  unsetenv("experimental_autofusion_att_enable_score_func");
   std::ofstream oss;
   oss.open("add_layer_norm_autofuse_tiling_func.cpp", std::ios::out);
   oss << "#include \"AddLayerNorm_tiling_data.h\"\n";

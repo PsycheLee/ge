@@ -188,8 +188,6 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
     options[kTilingDataTypeName] = all_graphs_lists[0][0][0].GetName() + "TilingData";
     GELOGD("Set tiling data type name %s", options[kTilingDataTypeName].c_str());
   }
-  std::map<size_t, ParsedScheduleResult> all_model_infos;
-  GE_ASSERT_SUCCESS(GetModelInfoMap(schedule_results, options, all_model_infos));
   TilingCodeGenConfig generator_config;
   generator_config.type = GetTilingAlgorithm(options[kGenConfigType]);
   generator_config.scenario_type = TilingScenarioType::CANN_AUTOFUSED;
@@ -199,6 +197,8 @@ bool GenTilingImplAutoFuseV2(const std::string &op_name, const std::vector<ascir
   InitializeConfigByEnvOrIni(generator_config);
   std::map<std::string, std::string> tiling_res;
   TilingCodeGenerator generator;
+  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  GE_ASSERT_SUCCESS(GetModelInfoMap(schedule_results, options, all_model_infos));
   GE_ASSERT_SUCCESS(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res));
   GE_ASSERT_TRUE(tiling_res.find(kTilingFuncIdentify) != tiling_res.cend(), "Get tiling func failed.");
   tiling_func = tiling_res[kTilingFuncIdentify];
