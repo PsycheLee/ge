@@ -574,15 +574,15 @@ TEST_F(UtestFusionStrategySolver, Fuse_cycle) {
       return CanFuseVertical(node1, node2);
     }
   };
-  auto e = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("E");
-  auto f = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("F");
-  auto g = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("G");
-  auto h = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto h = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("H");
-  auto k = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto k = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("K");
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));
@@ -1008,8 +1008,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_reduce) {
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(e)->EDGE(0, 0)->NODE(concat));
       CHAIN(NODE(d)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE(f));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-      CHAIN(NODE(f)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(f)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1057,8 +1057,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_reduce_and_concat) {
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(e)->EDGE(0, 0)->NODE(f));
       CHAIN(NODE(d)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE(concat));
-      CHAIN(NODE(f)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-      CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
+      CHAIN(NODE(f)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+      CHAIN(NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
       CHAIN(NODE(f)->CTRL_EDGE()->NODE(concat));
   };
   auto graph = ToComputeGraph(g1);

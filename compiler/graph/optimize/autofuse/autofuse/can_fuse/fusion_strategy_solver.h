@@ -64,7 +64,16 @@ class MemoryBuffer {
   MemoryBuffer &operator=(MemoryBuffer &&other) = default;
 
   MemoryBuffer(const Anchor *const b, const Expression &s)
-      : buffer(b), size(s) {}
+      : buffer(b), size(s), node(nullptr), hash_name(0U), index(0) {
+    if (b != nullptr) {
+      index = b->GetIdx();
+      node = b->GetOwnerNodeBarePtr();
+      if (node != nullptr) {
+        std::hash<std::string> hash_fn;
+        hash_name = hash_fn(node->GetName());
+      }
+    }
+  }
 
   bool operator<(const MemoryBuffer &other) const;
 
@@ -74,6 +83,9 @@ class MemoryBuffer {
 
   const Anchor *buffer;
   const Expression size;
+  Node *node;
+  size_t hash_name;
+  int32_t index;
 };
 
 // 融合处理中间过程的临时node主要用于存储读写内存大小，原始节点数，最大最小排序等信息，用于融合决策判断

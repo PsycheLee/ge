@@ -554,15 +554,15 @@ TEST_F(UtestFusionStrategySolver, Fuse_cycle) {
       return CanFuseVertical(node1, node2);
     }
   };
-  auto e = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
+  auto e = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("E");
-  auto f = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto f = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("F");
-  auto g = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("G");
-  auto h = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto h = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("H");
-  auto k = OP_CFG("test_op").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+  auto k = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
       .OutNames({"y"}).Build("K");
   DEF_GRAPH(g1) {
       CHAIN(NODE(data)->EDGE(0, 0)->NODE(a));

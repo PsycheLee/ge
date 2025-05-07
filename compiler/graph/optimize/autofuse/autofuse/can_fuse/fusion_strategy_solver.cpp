@@ -19,6 +19,8 @@
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
+#include "can_fuse/backend/backend_utils.h"
+#include "utils/autofuse_utils.h"
 #include "graph/utils/file_utils.h"
 
 namespace {
@@ -145,32 +147,22 @@ ge::Status CheckCycle(const ge::NodePtr &node) {
 
 namespace ge {
 // 内存大小符号比较结果不稳定，这里用name保证顺序稳定
-struct CompareBuffer {
-  bool operator() (const Anchor *const left,  const Anchor *const right) const {
-    if (left == right) {
-      return false;
-    }
-    GE_ASSERT_NOTNULL(left);
-    GE_ASSERT_NOTNULL(right);
-    const auto node_left = left->GetOwnerNodeBarePtr();
-    const auto node_right = right->GetOwnerNodeBarePtr();
-    GE_ASSERT_NOTNULL(node_left);
-    GE_ASSERT_NOTNULL(node_right);
-    // node相同用index比较
-    if (node_left == node_right) {
-      return left->GetIdx() < right->GetIdx();
-    }
-    // node不同用名字比较
-    return node_left->GetName() < node_right->GetName();
+static bool CompareBuffer(const MemoryBuffer *const left, const MemoryBuffer *const right) {
+  GE_ASSERT_NOTNULL(left);
+  GE_ASSERT_NOTNULL(right);
+  // node相同用index比较
+  if (left->node == right->node) {
+    return left->index < right->index;
   }
-};
+  // node不同用名字比较
+  return left->hash_name < right->hash_name;
+}
 
 bool MemoryBuffer::operator<(const MemoryBuffer &other) const {
   if (buffer == other.buffer) {
     return false;
   }
-  CompareBuffer cmp;
-  return cmp(buffer, other.buffer);
+  return CompareBuffer(this, &other);
 }
 
 FusingNode::FusingNode(const NodePtr &node)
@@ -528,10 +520,10 @@ NodePairList FusionStrategySolver::GetPossibleFusions(const uint32_t round, cons
   };
 
   // 先按照读写相同内存把节点进行分组
-  std::map<const Anchor *, std::vector<FusingNodePtr>, CompareBuffer> buffer_grouping;
+  std::map<const MemoryBuffer*, std::vector < FusingNodePtr>, decltype(&CompareBuffer)> buffer_grouping(&CompareBuffer);
   for (const auto &node : nodes) {
     for (const auto &buf : node->GetReadWrites()) {
-      buffer_grouping[buf.Buffer()].emplace_back(node);
+      buffer_grouping[&buf].emplace_back(node);
     }
   }
 
@@ -686,7 +678,10 @@ FusingNodePtr FusionStrategySolver::CreateFusingNode(const NodePtr &node) const 
   GE_ASSERT_NOTNULL(node->GetOpDesc());
   const auto snode = MakeShared<FusingNode>(node);
   GE_ASSERT_NOTNULL(snode);
-  GE_ASSERT_SUCCESS(snode->Init());
+  // 非可融合节点不需要处理，提高性能
+  if (ge::AutofuseUtils::IsAutoFuseNode(node->GetOpDesc())) {
+    GE_ASSERT_SUCCESS(snode->Init());
+  }
   return snode;
 }
 
