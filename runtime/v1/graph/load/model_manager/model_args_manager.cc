@@ -979,14 +979,8 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
             ValueToPtr(host_input_host_addr), host_input_size_, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
         return SUCCESS;
       }
-      if (up > static_cast<uint32_t>(kUpdateModelIo)) {
-        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get()), args_active_mem_base_size,
+      GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get()), args_active_mem_base_size,
           static_cast<void*>(active_mem_base_addr), args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
-        } else {
-        args_active_mem_base_size = args_active_mem_base_size - davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t);
-        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get() + davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t)), args_active_mem_base_size,
-          static_cast<void*>(active_mem_base_addr + davinci_model_->GetNoFrozenInputAllocationBaseId()), args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
-      }
     }
 
     GetStageTimeInfo(kStageKernelLaunchBegin);

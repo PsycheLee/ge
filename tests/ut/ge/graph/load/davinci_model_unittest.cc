@@ -1596,6 +1596,19 @@ TEST_F(UtestDavinciModel, InitRealSizeAndShapeInfo_succ1) {
   EXPECT_EQ(model.InitRealSizeAndShapeInfo(graph, node_output), SUCCESS);
 }
 
+TEST_F(UtestDavinciModel, test_GenFrozenInputIndex) {
+  dlog_setlevel(0, 0, 1);
+  DavinciModel model(0, nullptr);
+  model.zero_copy_input_indexes_ = {1};
+  model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(1,0));
+  unordered_set<uint32_t> frozen_input_indexes;
+  frozen_input_indexes.insert(0);
+  model.GenNoFrozenInputIndexes(frozen_input_indexes);
+  dlog_setlevel(0, 3, 1);
+  EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(),1);
+  EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(),1);
+}
+
 TEST_F(UtestDavinciModel, InitRealSizeAndShapeInfo_succ2) {
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("test_graph");
@@ -2935,6 +2948,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   unordered_set<uint32_t> frozen_input_indexes;
   frozen_input_indexes.insert(0);
   model.refreshable_input_index_and_allocation_ids_.emplace_back(std::make_pair(0,0));
+  model.GenNoFrozenInputIndexes(frozen_input_indexes);
   EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 0);
   EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 0);
 
@@ -2963,6 +2977,7 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   model.allocation_ids_to_active_base_addr_[1] = 0x1;
   EXPECT_EQ(model.ConstructZeroCopyIoActiveBaseAddrs(model.refreshable_input_index_and_allocation_ids_,
                                            {}, input_tensor, true, ret_up, id_to_up), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
 
@@ -2985,6 +3000,11 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   // 先规避，后续更新用例
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
 
+  frozen_input_indexes.clear();
+  frozen_input_indexes.insert(1);
+  model.GenNoFrozenInputIndexes(frozen_input_indexes);
+  EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 1);
+  EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 1);
   model.input_index_to_active_mem_base_addrs_[0] = 0x1234;
   EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
@@ -2993,6 +3013,11 @@ TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_frozen_input) {
   EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
                                               model.output_index_to_active_mem_base_addrs_), SUCCESS);
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
+  model.refreshable_output_index_and_allocation_ids_.emplace_back(std::make_pair(0,0));
+  EXPECT_EQ(model.ConstructActiveMemBaseAddrsForKnownNode(ret_up, model.input_index_to_active_mem_base_addrs_,
+                                              model.output_index_to_active_mem_base_addrs_), SUCCESS);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[0], 0);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 }
 
 TEST_F(UtestDavinciModel, UpdateAllNodeArgs_with_GeTensor) {
@@ -6854,35 +6879,6 @@ TEST_F(UtestDavinciModel, CheckRefDataDisableZeroCopy_ReportError) {
   graph_options[OPTION_EXEC_REUSE_ZERO_COPY_MEMORY] = "";
   GetThreadLocalContext().SetGraphOption(graph_options);
 }
-
-TEST_F(UtestDavinciModel, test_GenFrozenInputIndex_no_frozen) {
-  DavinciModel model(0, nullptr);
-  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-
-  ProfilingProperties::Instance().is_load_profiling_ = true;
-  GeModelPtr ge_model = MakeShared<GeModel>();
-  ge_model->SetGraph(graph);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 2560);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 2560);
-  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
-
-  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
-  ge_model->SetModelTaskDef(model_task_def);
-  BuildGraphRefdataToMemcpy(graph, model_task_def);
-  auto memcpy_node = graph->FindFirstNodeMatchType(MEMCPYASYNC);
-  memcpy_node->GetOpDesc()->SetInputOffset({});
-  
-  std::unordered_set<uint32_t> frozen_input_indexes_;
-  frozen_input_indexes_.insert(1);
-  model.SetNoFrozenInputIndexes(frozen_input_indexes_);
-  model.Assign(ge_model);
-  EXPECT_EQ(model.Init(), SUCCESS);
-
-  EXPECT_EQ(model.refreshable_input_index_and_allocation_ids_.size(), 1);
-  EXPECT_EQ(model.zero_copy_input_indexes_no_frozen_.size(), 1);
-  EXPECT_EQ(model.refreshable_input_index_no_frozen_and_allocation_ids_.size(), 1);
-}
-
 
 TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty) {
   DavinciModel model(0, nullptr);
