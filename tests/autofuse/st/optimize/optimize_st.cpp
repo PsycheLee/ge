@@ -1296,9 +1296,17 @@ TEST_F(OptimizerSt, TestFusedAscBackend_MultiIO_OptimizeSuccess) {
   ASSERT_NE(ws1_1, nullptr);
   auto ws2_1 = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspace1");
   ASSERT_NE(ws2_1, nullptr);
+  auto ws2_fused = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspaceg2_data1");
+  ASSERT_NE(ws2_fused, nullptr);
   EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
   EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
   EXPECT_EQ(ws1_1->inputs[0].attr.mem.tensor_id, ws2_1->outputs[0].attr.mem.tensor_id);
+  auto out1 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("g0_out1");
+  ASSERT_NE(out1, nullptr);
+  EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, out1->outputs[0].attr.mem.tensor_id);
+  auto store1 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("g0_store1");
+  ASSERT_NE(store1, nullptr);
+  EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, store1->outputs[0].attr.mem.tensor_id);
 }
 
 TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {

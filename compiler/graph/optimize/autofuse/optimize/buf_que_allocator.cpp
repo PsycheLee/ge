@@ -59,8 +59,8 @@ int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) 
 
 int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, int64_t &cur_id, const bool reusable) {
   int64_t reuse_id;
-  if (reusable && (free_budget.size() >= kVecOutReuseThreshold || 
-     (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold))) {
+  if (reusable && (free_budget.size() >= kVecOutReuseThreshold ||
+    (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold))) {
     reuse_id = free_budget.front();
     free_budget.pop();
     return reuse_id;
@@ -216,9 +216,7 @@ Status BufQueAllocator::AllocateForIoNodes(const ge::AscGraph &impl_graph) {
         if (node->GetInDataNodesSize() != 0UL) {
           SetGlobalMemInfo(node->inputs[0], tensor_id);
         }
-        if (node->GetOutDataNodesSize() != 0UL) {
-          SetGlobalMemInfo(node->outputs[0], tensor_id);
-        }
+        SetGlobalMemInfo(node->outputs[0], tensor_id);
       }
       GELOGI("node: %s[%s] set tensor_id = %ld", node->GetName().c_str(), node->GetType().c_str(), tensor_id);
       continue;
@@ -267,7 +265,8 @@ Status BufQueAllocator::SetOutputTensorAttr(const ge::AscGraph &impl_graph) cons
   auto tensor_id = prev_tensor_id_;
   for (const auto &node : impl_graph.GetAllNodes()) {
     // 前面在IO分配时已经分配过了
-    if (IsOps<Data>(node) || IsOps<Store>(node) || IsOps<Workspace>(node)) {
+    static std::set<std::string> allocated_types = {Data::Type, Workspace::Type, Store::Type, Output::Type};
+    if (allocated_types.count(node->GetType()) > 0UL) {
       continue;
     }
 
