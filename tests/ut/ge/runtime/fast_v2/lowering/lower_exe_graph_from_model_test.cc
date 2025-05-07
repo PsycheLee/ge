@@ -128,7 +128,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
   std::map<std::string, size_t> expect_init_graph_nodes{{"AllocLaunchArg", 7},
                                                         {"AssignWeightMemory", 3},
                                                         {"BuildTensor", 2},
-                                                        {"Const", 209},
+                                                        {"Const", 216},
                                                         {"ConstData", 3},
                                                         {"Data", 4},
                                                         {"CreateL1Allocator", 1},
@@ -149,7 +149,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
                                                         {"NoOp", 1},
                                                         {"CreateInitL2Allocator", 1},
                                                         {"CreateL2Allocators", 1},
-                                                        {"PrepareTilingFwkData", 7}};
+                                                        {"PrepareCacheableTilingFwkData", 7}};
   EXPECT_EQ(GetNodeTypesToNum(init_graph), expect_init_graph_nodes)
             << PrintNodesDetail("Check init graph failed: ", GetNodeTypesToNum(init_graph), expect_init_graph_nodes);
 
@@ -171,7 +171,7 @@ TEST_F(LowerExeGraphFromModelUT, LowerFromGeModel) {
                                                         {"SelectL1Allocator", 1},
                                                         {"SelectL2Allocator", 1},
                                                         {"SplitDataTensor", 3},
-                                                        {"Tiling", 7},
+                                                        {"CacheableTiling", 7},
                                                         {"TilingAppendWorkspace", 7},
                                                         {"TilingAppendDfxInfo", 7}};
   EXPECT_EQ(GetNodeTypesToNum(main_graph), expect_main_graph_nodes)

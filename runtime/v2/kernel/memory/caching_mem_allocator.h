@@ -29,8 +29,7 @@
 namespace gert {
 constexpr uint32_t MEM_QUEUE_NUM = 21U;
 namespace memory {
-// 临时增加可见配置，后续考虑jix exeuctor析构的时候，统一释放
-struct VISIBILITY_EXPORT CachingMemAllocator : public ge::Allocator, public MemSynchronizer {
+struct CachingMemAllocator : public ge::Allocator, public MemSynchronizer {
   CachingMemAllocator(const uint32_t device_id, const rtMemType_t memory_type);
   CachingMemAllocator(const std::string &graph_name, const uint32_t device_id, const rtMemType_t memory_type);
   CachingMemAllocator(const uint32_t device_id, const rtMemType_t memory_type, ScalableConfig &config);

@@ -450,7 +450,7 @@ Status DeployContext::VarManagersPreAlloc(DeployState &deploy_state) {
   return SUCCESS;
 }
 
-Status DeployContext::VarManagerPreAlloc(bool is_device_soc, DeployerVarManager &var_manager) {
+Status DeployContext::VarManagerPreAlloc(bool is_device_soc, DeployerVarManager &var_manager) const {
   auto &var_manager_info = var_manager.MutableVarManagerInfo();
   if (var_manager.IsVarMemAutoMalloc()) {
     auto var_resource = var_manager_info.mutable_var_resource();

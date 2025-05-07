@@ -63,11 +63,14 @@ static graphStatus SqueezeSymbolicKernelCompute(gert::InferSymbolComputeContext 
   std::vector<int64_t> axis;
   auto attrs = context->GetAttrs();
   GE_ASSERT_NOTNULL(attrs);
-  for (size_t i = 0; i < attrs->GetListInt(0)->GetSize(); i++) {
-    axis.push_back(attrs->GetListInt(0)->GetData()[i]);
+  auto attr_index = attrs->GetListInt(0);
+  GE_ASSERT_NOTNULL(attr_index);
+  for (size_t i = 0; i < attr_index->GetSize(); i++) {
+    axis.push_back(attr_index->GetData()[i]);
   }
-
-  auto symbol_values = context->GetInputSymbolTensor(kXInputIndex)->GetSymbolicValue();
+  auto symbol_tensor = context->GetInputSymbolTensor(kXInputIndex);
+  GE_ASSERT_NOTNULL(symbol_tensor);
+  auto symbol_values = symbol_tensor->GetSymbolicValue();
   if (symbol_values == nullptr) {
     GELOGW("SymbolicKernel compute unsupported, reason: get input symbolic value failed, node %s[%s].",
            context->GetNodeName(), context->GetNodeType());

@@ -136,7 +136,9 @@ static graphStatus TileSymbolicKernelCompute(gert::InferSymbolComputeContext *co
   // 扩展x_symbols
   auto output_symbols = context->GetOutputSymbolTensor(kOutputIndex);
   GE_ASSERT_NOTNULL(output_symbols);
-  GE_ASSERT_SUCCESS(TileInputXSymbols(x_dims, multiples_dims, *x_symbols, *output_symbols->MutableSymbolicValue()));
+  auto output_symbols_value = output_symbols->MutableSymbolicValue();
+  GE_ASSERT_NOTNULL(output_symbols_value);
+  GE_ASSERT_SUCCESS(TileInputXSymbols(x_dims, multiples_dims, *x_symbols, *output_symbols_value));
   // 计算输出shape
   std::vector<Expression> output_shape_symbols;
   GE_ASSERT_SUCCESS(CalcOutputShapeSymbols(x_dims, multiples_dims, output_shape_symbols));

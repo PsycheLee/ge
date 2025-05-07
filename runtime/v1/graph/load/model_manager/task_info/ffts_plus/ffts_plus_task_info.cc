@@ -688,6 +688,7 @@ Status FftsPlusTaskInfo::PrePareForTransfer(const domi::TaskDef &task_def) {
     }
     const auto ctx_type = static_cast<rtFftsPlusContextType_t>(ctx_def.context_type());
     if (kCalTilingSizeCtxType.count(ctx_type) > 0U) {
+      GE_CHECK_NOTNULL(sub_op_desc);
       GE_ASSERT_SUCCESS(CalculateTilingDataSize(sub_op_desc, is_atomic_op_type),
                         "[Calc][CalculateTilingSize] failed, node:%s", sub_op_desc->GetName().c_str());
     }

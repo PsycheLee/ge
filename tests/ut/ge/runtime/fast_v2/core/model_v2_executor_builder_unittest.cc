@@ -123,7 +123,7 @@ TEST_F(ModelV2ExecutorBuilderUT, RefsHasTheSameAddr) {
   ASSERT_EQ(alloc_nodes.size(), 1);
   auto alloc_node = alloc_nodes[0];
 
-  auto tiling_nodes = ModelV2ExecutorTestHelper::GetNodesByKernelType(execution_data, "Tiling");
+  auto tiling_nodes = ModelV2ExecutorTestHelper::GetNodesByKernelType(execution_data, "CacheableTiling");
   ASSERT_EQ(tiling_nodes.size(), 1);
   auto tiling_node = tiling_nodes[0];
 

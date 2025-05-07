@@ -594,6 +594,7 @@ TEST_F(AICoreLoweringST, TestOptAndDynamic) {
 }
 
 TEST_F(AICoreLoweringST, TestAutofuseNode) {
+  setenv("ENABLE_TILING_CACHE", "0", 1);
   GertRuntimeStub stub;
   stub.GetSlogStub().SetLevelInfo();
   // 1、构图
@@ -659,6 +660,7 @@ TEST_F(AICoreLoweringST, TestAutofuseNode) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
   ASSERT_NE(stub.GetSlogStub().FindLog(DLOG_INFO, "Symbolic infer: symbol is from graph input"), -1);
+  unsetenv("ENABLE_TILING_CACHE");
   stub.GetSlogStub().Clear();
 }
 

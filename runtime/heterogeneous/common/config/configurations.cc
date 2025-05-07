@@ -227,7 +227,7 @@ Status Configurations::GetResourceConfigPath(std::string &config_dir) {
     GEEVENT("Get config dir[%s] success from option[%s]", resource_path.c_str(), RESOURCE_CONFIG_PATH);
   } else {
     resource_path = file_path;
-    GEEVENT("Get config dir[%s] success from env[%s]", file_path, kResourceConfigPath);
+    GEEVENT("Get config dir[%s] success from env[%s]", resource_path.c_str(), kResourceConfigPath);
   }
   const std::string real_path = RealPath(resource_path.c_str());
   GE_CHK_BOOL_RET_STATUS(!real_path.empty(),

@@ -13,7 +13,6 @@
 #include <runtime/stream.h>
 #include "framework/runtime/gert_api.h"
 #include "common/memory/tensor_trans_utils.h"
-#include "kernel/memory/caching_mem_allocator.h"
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/ge_context.h"
 
@@ -99,8 +98,7 @@ Status JitExecutor::Finalize() {
   compiled_ge_graph_id_.clear();
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   GE_ASSERT_SUCCESS(inner_session_.UnregisterExternalAllocator(stream_));
-  auto caching_allocator = dynamic_cast<gert::memory::CachingMemAllocator*>(device_allocator_.get());
-  caching_allocator->Finalize();
+  device_allocator_ = nullptr;
   GE_ASSERT_RT_OK(rtStreamDestroy(stream_));
   GE_ASSERT_RT_OK(rtDeviceReset(device_id_));
   return SUCCESS;
@@ -110,7 +108,7 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()));
   JIT_ASSERT_SUCCESS(order_.FirstPoint(task.rt_inputs, ep));
-  GELOGI("Get EP[%ld] of USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
+  GELOGD("Get EP[%ld] of USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
 
   std::vector<gert::Tensor> tensors0 = std::move(task.rt_inputs);
   std::vector<gert::Tensor> tensors1;
@@ -120,13 +118,13 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
   while (ep != nullptr) {
     auto gep = ep->FindOrCreateGuarded(*inputs);
     JIT_ASSERT_NOTNULL(gep);
-    GELOGI("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
+    GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
            gep->Compiled(), ep->GetId(), task.user_graph_id);
 
     uint32_t guarded_ep_instance_id;
     JIT_ASSERT_SUCCESS(CompileAndLoad(*inputs, gep, guarded_ep_instance_id, stream_));
     PrepareOutputs(*ep, *outputs);
-    GELOGI("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
+    GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
            gep->GetOwnerEp()->GetId(), task.user_graph_id);
     GE_ASSERT_RT_OK(rtSetDevice(device_id_));
     JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream_, *inputs, *outputs));
@@ -141,7 +139,6 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
   GE_CHECK_NOTNULL(task.callback);
   task.callback(SUCCESS, final_outputs);
   GE_ASSERT_GRAPH_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
-  GELOGI("USER_GRAPH[%u] Run graph async success.", task.user_graph_id);
   return SUCCESS;
 }
 Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep,

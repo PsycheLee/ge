@@ -1092,6 +1092,7 @@ Status GeGenerator::BuildSingleOp(OpDescPtr &op_desc, const std::vector<GeTensor
   if (model_file_name == kFileNameSuffix) {
     GE_CHECK_NOTNULL(comp_graph);
     auto node = comp_graph->FindNode(op_desc->GetName());
+    GE_CHECK_NOTNULL(node);
     // 2. check engine type when compile online
     ret = CheckEngineTypeSupport(node, engine_type);
     if (ret != SUCCESS) {

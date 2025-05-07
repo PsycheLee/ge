@@ -122,7 +122,7 @@ Status FlowModelCache::InitSubmodelCache(const ComputeGraphPtr &root_graph,
   build_info_path_ = sub_cache_dir + "buildinfo";
   cache_enable_ = true;
   is_subgraph_cache_ = true;
-  GELOGI("Cache init end, cache_dir=%s, graph_key=%s, cache_file=%s, cache manual check = %d.",
+  GELOGI("Cache init end, cache_dir=%s, graph_key=%s, cache_file=%s, cache manual check=%d.",
          sub_cache_dir.c_str(), cache_index_.graph_key.c_str(),
          cache_index_.cache_file_name.c_str(), static_cast<int32_t>(cache_manual_check_));
   return SUCCESS;
@@ -155,7 +155,7 @@ Status FlowModelCache::Init(const ComputeGraphPtr &root_graph, GraphRebuildState
 
   var_accelerate_ctrl_ = ctrl;
   if (cache_dir_.empty() || cache_index_.graph_key.empty()) {
-    GELOGI("Cache is disable due to cache dir %s or graph key %s is empty. No need to load cache.",
+    GELOGI("Cache is disable due to cache dir[%s] or graph key[%s] is empty. No need to load cache.",
            cache_dir_.c_str(), cache_index_.graph_key.c_str());
     return SUCCESS;
   }

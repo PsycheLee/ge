@@ -39,7 +39,7 @@ class TilingWatcher {
     if (extend_info == nullptr) {
       return;
     }
-    if (strcmp(extend_info->GetKernelType(), "Tiling") == 0) {
+    if (strcmp(extend_info->GetKernelType(), "Tiling") == 0 || strcmp(extend_info->GetKernelType(), "CacheableTiling") == 0) {
       auto tiling_context = reinterpret_cast<const TilingContext *>(&node->context);
       out_shape_ = *tiling_context->GetOutputShape(0);
     }

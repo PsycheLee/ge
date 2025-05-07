@@ -380,7 +380,7 @@ Status HeterogeneousExchangeService::InitHeadInfo(const ControlInfo &control_inf
   void *priv_info = nullptr;
   uint64_t priv_size = 0UL;
   GE_CHK_RT_RET(rtMbufGetPrivInfo(mbuf, &priv_info, &priv_size));
-  if (priv_size > kMbufHeadEndOfSequencePos) {
+  if ((priv_info != nullptr) && (priv_size > kMbufHeadEndOfSequencePos)) {
     *(static_cast<uint8_t *>(priv_info) + kMbufHeadEndOfSequencePos) = 0U;
   }
   if ((priv_info != nullptr) && (priv_size >= sizeof(MsgInfo))) {
@@ -726,8 +726,8 @@ Status HeterogeneousExchangeService::UpdateTensorDesc(const RuntimeTensorDesc &r
                          UNSUPPORTED,
                          "original shape dim number out of range, num_dims = %ld, max = %ld",
                          num_ori_dims, kMaxDimSize);
-  GeShape shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1 + num_dims]));
-  GeShape ori_shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1 + num_dims]));
+  GeShape shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1] + num_dims));
+  GeShape ori_shape(std::vector<int64_t>(&runtime_tensor_desc.shape[1], &runtime_tensor_desc.shape[1] + num_dims));
   tensor_desc.MutableShape() = std::move(shape);
   tensor_desc.MutableShape() = std::move(ori_shape);
   tensor_desc.SetDataType(static_cast<DataType>(runtime_tensor_desc.dtype));
@@ -776,7 +776,7 @@ Status HeterogeneousExchangeService::ProcessDequeueBuffTensor(int32_t device_id,
   rtMemQueueBuffInfo queue_buf_info = {};
   uint8_t *aligned_ptr = nullptr;
   GE_CHK_STATUS_RET(AllocAlignedBuffer(data_buffer_size, aligned_ptr, device_id), "Failed to alloc buffer");
-  auto deleter = [aligned_ptr](uint8_t *ptr) {
+  auto deleter = [aligned_ptr](const uint8_t *ptr) {
     (void) ptr;
     GE_CHK_RT(rtFreeHost(aligned_ptr));
   };
