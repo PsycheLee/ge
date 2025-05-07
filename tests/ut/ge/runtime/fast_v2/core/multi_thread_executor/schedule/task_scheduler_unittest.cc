@@ -16,6 +16,7 @@
 #include "common/global_variables/diagnose_switch.h"
 #include "runtime/subscriber/executor_subscribers_scheduler.h"
 #include "subscriber/profiler/cann_profiler_v2.h"
+#include "subscriber/tracer/executor_tracer.h"
 
 using namespace gert;
 
@@ -234,9 +235,10 @@ TEST_F(TaskSchedulerUnitTest, sub_thread_profiling_report_success) {
 
   ASSERT_EQ(ge::GRAPH_SUCCESS, scheduler->Prepare(TaskScheduler::ScheduleData(executionData.Data())));
 
+  sleep(1);
   ExecutorSubscribersScheduler ess;
   const auto kEnableFunc = []() -> bool { return true; };
-  ess.AddBuiltIn<CannProfilerV2>(BuiltInSubscriberType::kNum, 1UL, nullptr, kMainExeGraph, kEnableFunc);
+  ess.AddBuiltIn<ExecutorTracer>(BuiltInSubscriberType::kTracer, 1UL, nullptr, kMainExeGraph, kEnableFunc);
 
   ASSERT_EQ(kStatusSuccess, scheduler->Schedule(kMainExeGraph, &ess.GetSubscriber(kMainExeGraph)));
 
