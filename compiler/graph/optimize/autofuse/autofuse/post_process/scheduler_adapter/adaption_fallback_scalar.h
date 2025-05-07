@@ -53,8 +53,68 @@ inline Status FallbackScalar(AscGraph &asc_graph, [[maybe_unused]] const NodePtr
   return SUCCESS;
 }
 
+inline Status GetTensorInfoFromAscgraph(asc_adapt::TensorInfo &tensor_info, const AscGraph &asc_graph) {
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  tensor_info.axis.clear();
+  tensor_info.repeats.clear();
+  tensor_info.strides.clear();
+  for (const auto &axis_info : graph_attr->axis) {
+    tensor_info.axis.push_back(axis_info->id);
+    tensor_info.repeats.push_back(axis_info->size);
+  }
+  tensor_info.strides.insert(tensor_info.strides.begin(), kSymbolOne);
+  for (size_t i = tensor_info.axis.size(); i > 1; --i) {
+    tensor_info.strides.insert(tensor_info.strides.begin(), tensor_info.repeats[i - 1] * tensor_info.strides[0]);
+  }
+  return SUCCESS;
+}
+
+// 默认都插broadcast,scheduler会判断并删除多余的broadcast
+// scalar后面插的broadcast的轴信息来自graph
+inline Status FallbackScalarWithoutCheckType(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  for (const auto &node : asc_graph.GetAllNodes()) {
+    if (node->GetType() != kScalarType) {
+      continue;
+    }
+
+    asc_adapt::TensorInfo tensor_info;
+    GE_ASSERT_SUCCESS(GetTensorInfoFromAscgraph(tensor_info, asc_graph));
+    tensor_info.broadcast_info = tensor_info.axis;
+    const auto scalar_node_opdesc = node->GetOpDesc();
+    GE_ASSERT_NOTNULL(scalar_node_opdesc);
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, node, tensor_info.broadcast_info.size()));
+    tensor_info.current_topo_id = scalar_node_opdesc->GetId() + tensor_info.broadcast_info.size();
+    const auto scalar_output_tensor_desc = scalar_node_opdesc->MutableOutputDesc(0);
+    GE_ASSERT_NOTNULL(scalar_output_tensor_desc);
+    auto scalar_dtype = scalar_output_tensor_desc->GetDataType();
+    const auto &broadcast_info = tensor_info.broadcast_info;
+    for (auto index = 0U; index < broadcast_info.size(); index++) {
+      const auto b_node = CreateBroadcastNode(asc_graph, node, broadcast_info, index);
+      GE_ASSERT_NOTNULL(b_node);
+      GE_ASSERT_SUCCESS(asc_adapt::ConnectNodeAfterLoad(node, b_node));
+      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, tensor_info.axis, tensor_info.repeats,
+                                                            tensor_info.strides, broadcast_info[index]));
+      GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, tensor_info.axis));
+      GE_ASSERT_SUCCESS(asc_adapt::UpdateNodeTopoInfo(b_node, tensor_info.current_topo_id));
+      GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, scalar_dtype));  // 默认类型是DT_FLOAT
+      tensor_info.current_topo_id--;
+    }
+  }
+  // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
+  asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));
+  return SUCCESS;
+}
+
 inline Status FallbackScalarToBroadcast(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackScalar, "fallback_scalar"));
+  return SUCCESS;
+}
+
+// scheduler暂时未完成所有节点类型的scalar后面插入的多余的broadcast删除流程修改，因此后处理暂时使用上面的接口FallbackScalarToBroadcast，此接口待scheduleer完成所有合入后使用
+inline Status FallbackScalarToBroadcastWithoutCheckType(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
+  GE_ASSERT_SUCCESS(
+      ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, FallbackScalarWithoutCheckType, "fallback_scalar"));
   return SUCCESS;
 }
 }  // namespace asc_adapt

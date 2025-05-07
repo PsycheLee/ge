@@ -18,6 +18,7 @@
 #include "utils/autofuse_utils.h"
 #include "post_process/scheduler_adapter/asc_backend_scheduler_adapter.h"
 #include "post_process/scheduler_adapter/adaption_fallback_load.h"
+#include "post_process/scheduler_adapter/adaption_fallback_scalar.h"
 #include "post_process/asc_backend_post_processor.h"
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
@@ -30,14 +31,14 @@ namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
-    setenv("DUMP_GE_GRAPH", "1", 1);
-    setenv("DUMP_GRAPH_LEVEL", "1", 1);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    // setenv("DUMP_GE_GRAPH", "1", 1);
+    // setenv("DUMP_GRAPH_LEVEL", "1", 1);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    unsetenv("DUMP_GE_GRAPH");
-    unsetenv("DUMP_GRAPH_LEVEL");
+    // unsetenv("DUMP_GE_GRAPH");
+    // unsetenv("DUMP_GRAPH_LEVEL");
   }
   std::string work_path;
 };
@@ -2393,6 +2394,83 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     compute_graph->SetGraphOutNodesInfo(output_nodes);
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
+
+  std::shared_ptr<AscGraph> CreatAscGraphWithScalarToAdd1Int8(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    auto ZERO = Symbol(0);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+  
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+  
+    ge::ascir_op::Data x1("x1_1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_INT16;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {ONE, ONE, ONE, D, E};
+    *x1.y.strides = {ZERO, ZERO, ZERO, E, ONE};
+
+    ge::ascir_op::Load x1Local("x1Local_2");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Local.y.dtype = DT_INT16;
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Scalar x2_scalar("scalar_to_add", graph);
+    x2_scalar.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x2_scalar.attr.sched.loop_axis = c.id;
+    x2_scalar.y.dtype = DT_INT8;
+    *x2_scalar.y.axis = {};
+    *x2_scalar.y.repeats = {};
+    *x2_scalar.y.strides = {};
+  
+    ge::ascir_op::Add add("add_4");
+    add.x1 = x2_scalar.y;
+    add.x2 = x1Local.y;
+    add.attr.sched.axis = {};
+    add.y.dtype = DT_FLOAT16;
+    AscOutputAttrDataType x2Local_output_data_type(&add, 0);
+    x2Local_output_data_type = ge::DT_FLOAT16;
+    *add.y.axis = {};
+    *add.y.repeats = {};
+    *add.y.strides = {};
+
+    ge::ascir_op::Store x_out0("x_out_4");
+    x_out0.x = x2_scalar.y;
+    x_out0.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out0.attr.sched.loop_axis = c.id;
+    x_out0.y.dtype = DT_FLOAT16;
+    *x_out0.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out0.y.repeats = {A, B, C, D, E};
+    *x_out0.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out("x_out_5");
+    x_out.x = add.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node0 = graph.FindNode("x_out_4");
+    auto x_out_node = graph.FindNode("x_out_5");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node0, 0}, {x_out_node, 0}};
+    compute_graph->SetOutputSize(2U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
 
   std::shared_ptr<AscGraph> CreatAscGraphWithScalarToAdd1(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
@@ -5322,6 +5400,119 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0_OK) {
   }
   ASSERT_EQ(broadcast_cnt, 3);
   ASSERT_EQ(cast_cnt, 2);
+}
+
+TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0WithoutCheckoutType_OK) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT16}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("add");
+  attr1->SetAscGraph(CreatAscGraphWithScalarToAdd1Int8(add_graph1));
+  EXPECT_EQ(asc_adapt::FallbackScalarToBroadcastWithoutCheckType(compute_graph), SUCCESS);
+
+  // 校验结果
+  auto ONE = Symbol(1);
+  auto ZERO = Symbol(0);
+  const Expression A = add_graph1.CreateSizeVar("A");
+  const Expression B = add_graph1.CreateSizeVar("B");
+  const Expression C = add_graph1.CreateSizeVar("C");
+  const Expression D = add_graph1.CreateSizeVar("D");
+  const Expression E = add_graph1.CreateSizeVar("E");
+  size_t broadcast_cnt = 0;
+  size_t cast_cnt = 0;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    printf("AscAdapterTest_Ok node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
+    if (node->GetType() == "Output" || node->GetType() == "Data" ) {
+      continue;
+    }
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Broadcast") {
+      if (broadcast_cnt == 0) {
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        // 循环外提把broadcast移到了最下面
+        std::vector<ge::Expression> expect_repeats = {ONE, ONE, ONE, ONE, E};
+        std::vector<ge::Expression> expect_strides = {ZERO, ZERO, ZERO, ZERO, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      } else if (broadcast_cnt == 1) {
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        // 循环外提把broadcast移到了最下面
+        std::vector<ge::Expression> expect_repeats = {ONE, ONE, ONE, D, E};
+        std::vector<ge::Expression> expect_strides = {ZERO, ZERO, ZERO, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      } else if (broadcast_cnt == 2) {
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        // 循环外提把broadcast移到了最下面
+        std::vector<ge::Expression> expect_repeats = {ONE, ONE, C, D, E};
+        std::vector<ge::Expression> expect_strides = {ZERO,ZERO, D * E, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      } else if (broadcast_cnt == 3) {
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        // 循环外提把broadcast移到了最下面
+        std::vector<ge::Expression> expect_repeats = {ONE, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {ZERO, C * D * E, D * E, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      } else if (broadcast_cnt == 4) {
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        // 循环外提把broadcast移到了最下面
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        ASSERT_EQ(attr->axis, expect_axis);
+        ASSERT_EQ(attr->repeats, expect_repeats);
+        ASSERT_EQ(attr->strides, expect_strides);
+      } 
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_INT8);
+      broadcast_cnt++;
+    }
+    if (node->GetType() == "Scalar") {
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_INT8);
+    }
+    if (node->GetType() == "Add") {
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT16);
+      continue;
+    }
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+      continue;
+    }
+    printf("AscAdapterTest_Ok To find node to change precision, current node(%s), type:%s, speats %s, dtype:%s in graph %s.\n",
+      node->GetName().c_str(), node->GetType().c_str(),
+      AutofuseUtils::VectorToStr(attr->repeats).c_str(),
+      TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
+  }
+  ASSERT_EQ(broadcast_cnt, 5);
+  ASSERT_EQ(cast_cnt, 0);
 }
 
 TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd1_OK) {
