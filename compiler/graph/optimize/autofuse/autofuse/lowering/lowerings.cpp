@@ -71,7 +71,7 @@ std::string WhyRealizeByKernelBoxCategory(loop::KernelBox &kernel_box, const Low
     return "num loop ops reach limited " + std::to_string(config.max_loop_ops);
   }
   if (kernel_box.NumLoads() >= config.max_loop_loads) {
-    return "num loads " + std::to_string(kernel_box.NumLoads()) + "reach limited " +
+    return "num loads " + std::to_string(kernel_box.NumLoads()) + " reach limited " +
            std::to_string(config.max_loop_loads);
   }
   if (kernel_box.TargetBuffer()->GetPeerInDataNodesSize() > config.max_buffer_readers) {
@@ -191,6 +191,7 @@ graphStatus GetUnusedInNodes(loop::KernelBox &kernel_box, const std::set<const g
 
 graphStatus LiftingAscBackendOp(const NodePtr &node) {
   const auto asc_output = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(asc_output);
   const auto fuse_attr = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   GE_WARN_ASSERT(fuse_attr != nullptr, "Node %s has no AutoFuseAttrs", node->GetName().c_str());
 
@@ -357,6 +358,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
     GE_ASSERT_NOTNULL(buffer_desc);
     GE_ASSERT_GRAPH_SUCCESS(asc_desc->UpdateInputDesc(i, *buffer_desc));
   }
+  GE_ASSERT_NOTNULL(asc_desc->MutableOutputDesc(0));
   const auto sym_attr = asc_desc->MutableOutputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
   GE_ASSERT_NOTNULL(sym_attr);
   GE_ASSERT_GRAPH_SUCCESS(
@@ -662,6 +664,49 @@ graphStatus LoweringManager::Lowering(const NodePtr &node) {
   return Instance().LowerImpl(node);
 }
 
+graphStatus GetOriginToReplaced(const string &name, const Node *const &node, const ComputeGraphPtr &graph,
+                                std::map<const OutDataAnchor *, OutDataAnchorPtr> &origin_to_replaced) {
+  GE_ASSERT_NOTNULL(node);
+  GELOGD("Copy node %s to graph %s", node->GetName().c_str(), name.c_str());
+  for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
+    auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
+    GE_ASSERT_NOTNULL(origin_input);
+    auto peer_out = origin_input->GetPeerOutAnchor().get();
+    if (peer_out == nullptr) {
+      continue;
+    }
+    auto iter = origin_to_replaced.find(origin_input->GetPeerOutAnchor().get());
+    if (iter == origin_to_replaced.end()) {
+      GE_ASSERT_NOTNULL(peer_out->GetOwnerNode());
+      GE_ASSERT_NOTNULL(peer_out->GetOwnerNode()->GetOpDesc());
+      GELOGD("Graph %s add data for source %s", name.c_str(), peer_out->GetOwnerNode()->GetName().c_str());
+      const auto op_desc = std::make_shared<OpDesc>(loop::BufferName(peer_out), DATA);
+      op_desc->AddOutputDesc(peer_out->GetOwnerNode()->GetOpDesc()->GetOutputDesc(peer_out->GetIdx()));
+      NodePtr data = graph->AddNode(op_desc);
+      GE_ASSERT_NOTNULL(data);
+      GE_ASSERT_NOTNULL(data->GetOutDataAnchor(0));
+      origin_to_replaced[peer_out] = data->GetOutDataAnchor(0);
+    }
+  }
+  const auto copied = graph->AddNode(GraphUtils::CopyOpDesc(node->GetOpDesc()));
+  GE_ASSERT_NOTNULL(copied);
+  for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
+    auto copied_input = copied->GetInDataAnchor(static_cast<int32_t>(i));
+    auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
+    auto peer_out = origin_input->GetPeerOutAnchor().get();
+    if (peer_out != nullptr) {
+      GELOGD("Graph %s add edge from %s to %s", name.c_str(), loop::BufferName(peer_out).c_str(),
+             loop::BufferName(copied_input).c_str());
+      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_to_replaced[peer_out], copied_input));
+    }
+  }
+  for (uint32_t i = 0U; i < node->GetAllOutDataAnchorsSize(); i++) {
+    origin_to_replaced[node->GetOutDataAnchor(static_cast<int32_t>(i)).get()] =
+        copied->GetOutDataAnchor(static_cast<int32_t>(i));
+  }
+  return GRAPH_SUCCESS;
+}
+
 ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs) {
   GE_ASSERT_NOTNULL(attrs.GetAscGraph());
   std::string name = attrs.GetAscGraph()->GetName() + "_origin";
@@ -673,40 +718,7 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
     origin_ge_node.insert(node);
   }
   for (auto &node : origin_ge_node) {
-    GE_ASSERT_NOTNULL(node);
-    GELOGD("Copy node %s to graph %s", node->GetName().c_str(), name.c_str());
-    for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
-      auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
-      auto peer_out = origin_input->GetPeerOutAnchor().get();
-      if (peer_out == nullptr) {
-        continue;
-      }
-      auto iter = origin_to_replaced.find(origin_input->GetPeerOutAnchor().get());
-      if (iter == origin_to_replaced.end()) {
-        GE_ASSERT_NOTNULL(peer_out->GetOwnerNode());
-        GE_ASSERT_NOTNULL(peer_out->GetOwnerNode()->GetOpDesc());
-        GELOGD("Graph %s add data for source %s", name.c_str(), peer_out->GetOwnerNode()->GetName().c_str());
-        const auto op_desc = std::make_shared<OpDesc>(loop::BufferName(peer_out), DATA);
-        op_desc->AddOutputDesc(peer_out->GetOwnerNode()->GetOpDesc()->GetOutputDesc(peer_out->GetIdx()));
-        NodePtr data = graph->AddNode(op_desc);
-        origin_to_replaced[peer_out] = data->GetOutDataAnchor(0);
-      }
-    }
-    const auto copied = graph->AddNode(GraphUtils::CopyOpDesc(node->GetOpDesc()));
-    for (uint32_t i = 0U; i < node->GetAllInDataAnchorsSize(); i++) {
-      auto copied_input = copied->GetInDataAnchor(static_cast<int32_t>(i));
-      auto origin_input = node->GetInDataAnchor(static_cast<int32_t>(i));
-      auto peer_out = origin_input->GetPeerOutAnchor().get();
-      if (peer_out != nullptr) {
-        GELOGD("Graph %s add edge %s->%s", name.c_str(), loop::BufferName(peer_out).c_str(),
-               loop::BufferName(copied_input).c_str());
-        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(origin_to_replaced[peer_out], copied_input));
-      }
-    }
-    for (uint32_t i = 0U; i < node->GetAllOutDataAnchorsSize(); i++) {
-      origin_to_replaced[node->GetOutDataAnchor(static_cast<int32_t>(i)).get()] =
-          copied->GetOutDataAnchor(static_cast<int32_t>(i));
-    }
+    GE_ASSERT(GetOriginToReplaced(name, node, graph, origin_to_replaced) == GRAPH_SUCCESS);
   }
   for (auto target_buffer : attrs.GetOriginOutputBuffers()) {
     auto iter = origin_to_replaced.find(target_buffer);
@@ -779,6 +791,7 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
 
 bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
   auto fuse_attrs = node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(fuse_attrs);
   auto nodes = fuse_attrs->GetOriginNodes();
   vector<const Node*> compute_ops =GetComputeOps(nodes);
   if (compute_ops.size() >= min_compute_nodes) {
@@ -1264,6 +1277,7 @@ REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
@@ -1292,8 +1306,11 @@ REGISTER_LOWERING(BiasAdd) {
 }
 
 REGISTER_LOWERING(ZerosLike) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
   auto dtype = desc->GetDataType();
@@ -1321,6 +1338,7 @@ REGISTER_LOWERING(SigmoidGrad) {
 REGISTER_LOWERING(Fill) {
   std::vector<loop::Index> indices;
   std::vector<Expression> src_dims;
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
   auto src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   GE_WARN_ASSERT(loop::GetBufferShape(src, src_dims) == GRAPH_SUCCESS);
@@ -1431,6 +1449,7 @@ REGISTER_LOWERING(BatchMatMulV2) {
 
 REGISTER_LOWERING(BiasAddGrad) {
   std::vector<Expression> dims;
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
@@ -1481,6 +1500,7 @@ REGISTER_LOWERING(BroadcastTo) {
 }
 
 REGISTER_LOWERING(ConfusionSoftmaxGrad) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
   auto grad = loop::Load(node->GetInDataAnchor(0));
   auto x = loop::Load(node->GetInDataAnchor(1));
 
@@ -1489,6 +1509,8 @@ REGISTER_LOWERING(ConfusionSoftmaxGrad) {
   std::vector<ge::Expression> x_dims;
   auto x_src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(x_src);
+  GE_ASSERT_NOTNULL(x_src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(x_src->GetOwnerNode()->GetOpDesc());
   auto x_desc = x_src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(x_src->GetIdx());
   GE_ASSERT_NOTNULL(x_desc);
   GE_WARN_ASSERT(loop::GetBufferShape(x_src, x_dims) == GRAPH_SUCCESS);
@@ -1505,6 +1527,8 @@ REGISTER_LOWERING(ConfusionSoftmaxGrad) {
 }
 
 REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
   auto dy = loop::Load(node->GetInDataAnchor(0));
   auto res_for_gamma = loop::Load(node->GetInDataAnchor(1));
   auto mul = loop::Mul(dy, res_for_gamma);
@@ -1549,7 +1573,7 @@ REGISTER_LOWERING(LayerNormBetaGammaBackpropV2) {
 REGISTER_LOWERING(ReluGrad) {
   auto gradients = loop::Load(node->GetInDataAnchor(0));
   auto features = loop::Load(node->GetInDataAnchor(1));
-
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
@@ -1573,6 +1597,7 @@ REGISTER_LOWERING(ReluGrad) {
 REGISTER_LOWERING(RsqrtGrad) {
   auto y = loop::Load(node->GetInDataAnchor(0));
   auto dy = loop::Load(node->GetInDataAnchor(1));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   vector<Expression> dims;
@@ -1590,6 +1615,7 @@ REGISTER_LOWERING(RsqrtGrad) {
 
 REGISTER_LOWERING(Muls) {
   auto x = loop::Load(node->GetInDataAnchor(0));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   vector<Expression> dims;
@@ -1617,6 +1643,7 @@ REGISTER_LOWERING(IsFinite) {
 }
 
 REGISTER_LOWERING(SquareSumV1) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto x_anchor = loop::Load(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   std::vector<int64_t> axis;
@@ -1652,6 +1679,7 @@ REGISTER_LOWERING(Squeeze) {
   auto x = loop::Load(node->GetInDataAnchor(0));
   std::vector<int64_t> vec_axes;
   GE_ASSERT_TRUE(AttrUtils::GetListInt(node->GetOpDesc(), "axis", vec_axes));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   std::vector<ge::Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
@@ -1673,9 +1701,11 @@ REGISTER_LOWERING(Squeeze) {
 REGISTER_LOWERING(DivNoNan) {
   auto x1 = loop::Load(node->GetInDataAnchor(0));
   auto x2 = loop::Load(node->GetInDataAnchor(1));
-
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
   auto src = node->GetInDataAnchor(1)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
   auto dtype = desc->GetDataType();
@@ -1702,11 +1732,14 @@ REGISTER_LOWERING(LeakyRelu) {
 }
 
 REGISTER_LOWERING(LeakyReluGrad) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto gradients = loop::Load(node->GetInDataAnchor(0));
   auto features = loop::Load(node->GetInDataAnchor(1));
 
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
   GE_ASSERT_NOTNULL(desc);
   auto dtype = desc->GetDataType();
@@ -1748,6 +1781,7 @@ REGISTER_LOWERING(Log) {
   GE_ASSERT(base > 0 || std::abs(base - (-1.0)) < epsilon, "Log base should be greater than 0");
   (void)AttrUtils::GetFloat(node->GetOpDesc(), "scale", scale);
   (void)AttrUtils::GetFloat(node->GetOpDesc(), "shift", shift);
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
@@ -1785,6 +1819,7 @@ REGISTER_LOWERING(Log) {
 }
 
 REGISTER_LOWERING(Log1p) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
@@ -1824,30 +1859,30 @@ REGISTER_LOWERING(Pack) {
 }
 
 bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expression> &short_dims, vector<int64_t> &dims) {
-  vector<bool> isExist(long_dims.size(), false);
-  size_t dimsIdx = 0U;
+  vector<bool> is_exist(long_dims.size(), false);
+  size_t dims_idx = 0U;
   for (const auto &short_dim : short_dims) {
-    bool isFind = false;
-    string longDims;
-    for (size_t i = dimsIdx; i < long_dims.size(); i++) {
-      longDims += " " + long_dims[i].ToString();
-      if (long_dims[i] == short_dim && !isExist[i]) {
-        isFind = true;
-        isExist[i] = true;
-        dimsIdx = i;
+    bool is_find = false;
+    string longdim_str;
+    for (size_t i = dims_idx; i < long_dims.size(); i++) {
+      longdim_str += " " + long_dims[i].ToString();
+      if (long_dims[i] == short_dim && !is_exist[i]) {
+        is_find = true;
+        is_exist[i] = true;
+        dims_idx = i;
         break;
       }
     }
-    GE_WARN_ASSERT(isFind, "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s",
-                   short_dim.ToString().c_str(), longDims.c_str());
+    GE_WARN_ASSERT(is_find, "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s",
+                   short_dim.ToString().c_str(), longdim_str.c_str());
   }
 
-  for (size_t i = 0U; i < isExist.size(); i++) {
-    if (!isExist[i] && long_dims[i] != Symbol(1)) {
+  for (size_t i = 0U; i < is_exist.size(); i++) {
+    if (!is_exist[i] && long_dims[i] != Symbol(1)) {
       GELOGW("Axes that do not exist must be 1, Long axes: %zu, not equal than 1", i);
       return false;
     }
-    if (!isExist[i]) {
+    if (!is_exist[i]) {
       dims.push_back(static_cast<int64_t>(i));
     }
   }
@@ -1862,6 +1897,7 @@ REGISTER_LOWERING(Reshape) {
   GE_WARN_ASSERT(AttrUtils::GetInt(op_desc, "axis", axis), "Failed to get attr axis");
   GE_WARN_ASSERT(AttrUtils::GetInt(op_desc, "num_axes", num_axes), "Failed to get attr num_axes");
   GE_WARN_ASSERT(axis == 0 && num_axes == -1L, "Attr axis must be 0 and num_axes must be -1");
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   GE_ASSERT_NOTNULL(src);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());

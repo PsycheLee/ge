@@ -49,11 +49,19 @@ class LoweringResultAttrs : public ge::AttrGroupsBase {
 };
 
 KernelBox GetKernelBox(const ge::OutDataAnchorPtr &dst) {
+  if (dst == nullptr || dst->GetOwnerNode() == nullptr || dst->GetOwnerNode()->GetOpDesc() == nullptr) {
+    GELOGW("The output node is null.");
+    return KernelBox(dst, std::make_shared<KernelBoxMeta>());
+  }
   auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
   return lowered->Get(dst);
 }
 
 KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
+  if (dst == nullptr || dst->GetOwnerNode() == nullptr || dst->GetOwnerNode()->GetOpDesc() == nullptr) {
+    GELOGW("The output node is null.");
+    return KernelBox(dst, std::make_shared<KernelBoxMeta>());
+  }
   const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
   return lowered->Set(dst, std::make_shared<KernelBoxMeta>());
 }
