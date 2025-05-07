@@ -41,8 +41,7 @@ template <typename T1, typename T2>
 inline __aicore__ void GatherUbFullLoad(const LocalTensor<T1>& dst, const GlobalTensor<T1>& src0,
                                         const GlobalTensor<T2>& src1, uint32_t param_last_axis_size,
                                         uint32_t vectorized_axis_size, uint32_t param_last_axis_bytes,
-                                        uint32_t vectorized_axis_bytes, uint32_t ub_full_load_bytes,
-                                        LocalTensor<uint8_t>& tmp_buf) {
+                                        uint32_t vectorized_axis_bytes, LocalTensor<uint8_t>& tmp_buf) {
   AscendC::DataCopyExtParams param_src0;
   param_src0.blockCount = 1;
   param_src0.blockLen = param_last_axis_size * sizeof(T1);
@@ -115,7 +114,7 @@ inline __aicore__ void GatherExtend(const LocalTensor<T1>& dst,
       GatherUbNotFullLoad(dst, src0, src1, vectorized_axis_size, tmp_buf);
     } else { // tmpbuffer大于param尾轴空间+向量化轴空间，param和indices都从UB取数据
       GatherUbFullLoad(dst, src0, src1, param_last_axis_size, vectorized_axis_size, param_last_axis_bytes,
-                       vectorized_axis_bytes, ub_full_load_bytes, tmp_buf);
+                       vectorized_axis_bytes, tmp_buf);
     }
   }
 }

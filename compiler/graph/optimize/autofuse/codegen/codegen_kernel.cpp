@@ -3083,18 +3083,24 @@ Status LoadGatherApiCall(std::string binaryname, const TPipe &tpipe, const std::
   DataCopyParams param;
   std::string x1_offset = tpipe.tiler.Offset(current_axis, x1.axis, x1.axis_strides);
   std::string dst_offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
+  size_t pos = dst_offset.rfind('+');
+  std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
+  x2_offset.erase(0, x2_offset.find_first_not_of(" "));
   if (api_attr.gather_axis + 1 != x1.axis_size.size()) {
-    // 非尾轴及其他不支持场景报错并给出维测信息
     GELOGE(ge::FAILED, "Gather not support auto fuse when axis is not last axis, current axis = %d", api_attr.gather_axis);
     return ge::FAILED;
   } else {
-    if (x1.axis_size.size() == 1) { // param only have 1 axis
+    if (x1.axis_size.size() == 1) {
       ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << dst_offset << "], "
          << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     } else {
-      GELOGE(ge::FAILED, "too many axis, current axis only support 1");
-      return ge::FAILED;
+      auto first_merge_axis = tpipe.tiler.GetAxis(x2.axis[x2.axis_size.size()-1] + 1); // 获取首轴合轴之后的拼接字符串
+      std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
+      x1_offset = first_merge_axis.Str() + " * " + param_last_axis_size;
+      ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
+         << param_last_axis_size << ", " << y.actual_size << ", "
+         << tpipe.tmp_buf << ");" << std::endl;
     }
   }
   result = ss.str();
