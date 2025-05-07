@@ -4933,3 +4933,61 @@ TEST_F(FEOpsKernelInfoStoreTest, subformat_support_check_fail2) {
   bool res = fe_ops_kernel_info_store_ptr->CheckSupported(dy_node, un_supported_reason);
   EXPECT_EQ(res, false);
 }
+
+TEST_F(FEOpsKernelInfoStoreTest, test_set_hashed_extram_params)
+{
+  shared_ptr<ge::OpDesc> op_desc_ptr_t = make_shared<ge::OpDesc>("test", "AscBackend");
+  shared_ptr<ge::GeTensorDesc> input0_desc_ptr = make_shared<ge::GeTensorDesc>();
+  shared_ptr<ge::GeTensorDesc> output0_desc_ptr = make_shared<ge::GeTensorDesc>();
+
+  ge::DataType set_dtype = ge::DT_BOOL;
+  ge::Format set_format = ge::FORMAT_NCHW;
+  std::vector<int64_t> shape_vec{4, 16, 100, 100};
+  ge::GeShape shape_desc = GeShape(shape_vec);
+
+  input0_desc_ptr->SetDataType(set_dtype);
+  input0_desc_ptr->SetFormat(set_format);
+  input0_desc_ptr->SetShape(shape_desc);
+  input0_desc_ptr->SetOriginDataType(set_dtype);
+  input0_desc_ptr->SetOriginFormat(set_format);
+  input0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddInputDesc("x", input0_desc_ptr->Clone());
+
+  output0_desc_ptr->SetDataType(set_dtype);
+  output0_desc_ptr->SetFormat(set_format);
+  output0_desc_ptr->SetShape(shape_desc);
+  output0_desc_ptr->SetOriginDataType(set_dtype);
+  output0_desc_ptr->SetOriginFormat(set_format);
+  output0_desc_ptr->SetOriginShape(shape_desc);
+  op_desc_ptr_t->AddOutputDesc("y", output0_desc_ptr->Clone());
+
+  op_desc_ptr_t->SetExtAttr("_extra_param_builder",
+    std::function<std::string()>([]() -> std::string {
+    std::string output = "{name:Relu_1_out0_asc}";
+    return output;
+  }));
+
+  op_desc_ptr_t->SetExtAttr("_hashed_extra_param_builder",
+    std::function<std::string(std::string)>([](std::string output) -> std::string {
+    std::string extra_str = "{type:Data}";
+    output = output + extra_str;
+    return output;
+  }));
+
+  ge::ComputeGraphPtr graph = std::make_shared<ge::ComputeGraph>("test_graph");
+  auto node = graph->AddNode(op_desc_ptr_t);
+  shared_ptr<ge::OpDesc> data1 = make_shared<ge::OpDesc>("data1", DATA);
+  (void)ge::AttrUtils::SetBool(graph, ge::ATTR_SINGLE_OP_SCENE, true);
+  auto node_data = graph->AddNode(data1);
+  TbeInfoAssembler t;
+  t.Initialize();
+  te::TbeOpInfo info("test",
+                     "test1",
+                     "AscBackend",
+                     fe::AI_CORE_NAME);
+  (void)ge::AttrUtils::SetBool(op_desc_ptr_t, ge::ATTR_NAME_DISABLE_ATTACHED_RESOURCE, true);
+  Status ret = t.AssembleAutoFuseTbeInfo(node.get(), info);
+  EXPECT_EQ(ret, fe::SUCCESS);
+  EXPECT_EQ(info.GetExtraParams(), "{name:Relu_1_out0_asc}");
+  EXPECT_EQ(info.GetHashedExtraParams(), "{name:Relu_1_out0_asc}{type:Data}");
+}
