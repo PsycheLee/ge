@@ -755,6 +755,8 @@ static Status SetAttrsGroup(const NodePtr &node) {
     attr->SetAscGraph(CreatAbsBroadcastAfterReduceAscGraph(add_graph));
   } else if (node->GetName() == "BroadcastAbsAfterBroadcast") {
     attr->SetAscGraph(CreatBroadcastAbsAfterBroadcastAscGraph(add_graph));
+  } else if (node->GetName() == "HuberLoss2") {
+    attr->SetAscGraph(CreatCalcRstdAscGraph(add_graph), loop::FuseType::kConcat);
   } else {
     attr->SetAscGraph(CreatAddAscGraph(add_graph));
   }
@@ -922,16 +924,16 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge1_Ok)
                    .OutNames({"y"}).Build("data4");
   auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("AddN1");
-  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
-                    .OutNames({"y"}).Build("Concat");
+  auto huber_loss2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                         .OutNames({"y"}).Build("HuberLoss2");
   DEF_GRAPH(g1) {
     CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
     CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
-    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(concat));
-    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(concat));
-    CHAIN(NODE(data4)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(data2)->EDGE(0, 0)->NODE(huber_loss2));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(huber_loss2));
+    CHAIN(NODE(data4)->EDGE(0, 2)->NODE(huber_loss2));
     CHAIN(NODE(addn1)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -940,7 +942,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge1_Ok)
   EXPECT_EQ(graph->GetAllNodesSize(), 7);
   auto node1 = graph->FindNode("AddN1");
   ASSERT_NE(node1, nullptr);
-  auto node2 = graph->FindNode("Concat");
+  auto node2 = graph->FindNode("HuberLoss2");
   ASSERT_NE(node2, nullptr);
 
   AscBackendFusionDecider decider;
@@ -983,17 +985,17 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge2_Ok)
                    .OutNames({"y"}).Build("AddN1");
   auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("ShapeNo1");
-  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
-                    .OutNames({"y"}).Build("Concat");
+  auto huber_loss2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                         .OutNames({"y"}).Build("HuberLoss2");
   DEF_GRAPH(g1) {
     CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
     CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
-    CHAIN(NODE(data2)->EDGE(1, 1)->NODE(concat));
-    CHAIN(NODE(data3)->EDGE(0, 2)->NODE(concat));
-    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(data2)->EDGE(1, 1)->NODE(huber_loss2));
+    CHAIN(NODE(data3)->EDGE(0, 2)->NODE(huber_loss2));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(huber_loss2));
     CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape));
     CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1002,7 +1004,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMerge2_Ok)
   EXPECT_EQ(graph->GetAllNodesSize(), 7);
   auto node1 = graph->FindNode("AddN1");
   ASSERT_NE(node1, nullptr);
-  auto node2 = graph->FindNode("Concat");
+  auto node2 = graph->FindNode("HuberLoss2");
   ASSERT_NE(node2, nullptr);
 
   auto op_desc1 = node1->GetOpDescBarePtr();
@@ -1660,19 +1662,19 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
                  .OutNames({"y"}).Build("Add");
   auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("ShapeNo1");
-  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
-                    .OutNames({"y"}).Build("Concat");
+  auto huber_loss2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                         .OutNames({"y"}).Build("HuberLoss2");
   DEF_GRAPH(g1) {
     CHAIN(NODE(data1)->EDGE(0, 0)->NODE(huber_loss1));
     CHAIN(NODE(data2)->EDGE(0, 1)->NODE(huber_loss1));
     CHAIN(NODE(data3)->EDGE(0, 2)->NODE(huber_loss1));
-    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(huber_loss2));
     CHAIN(NODE(data4)->EDGE(0, 0)->NODE(add));
-    CHAIN(NODE(add)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(add)->EDGE(0, 2)->NODE(huber_loss2));
     CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(shape));
-    CHAIN(NODE(huber_loss1)->EDGE(1, 0)->NODE(concat));
+    CHAIN(NODE(huber_loss1)->EDGE(1, 0)->NODE(huber_loss2));
     CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -1683,7 +1685,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFu
   EXPECT_EQ(graph->GetAllNodesSize(), 9);
   auto node1 = graph->FindNode("Add");
   ASSERT_NE(node1, nullptr);
-  auto node2 = graph->FindNode("Concat");
+  auto node2 = graph->FindNode("HuberLoss2");
   ASSERT_NE(node2, nullptr);
   auto node3 = graph->FindNode("HuberLoss1");
   ASSERT_NE(node3, nullptr);
@@ -2119,19 +2121,19 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
                  .OutNames({"y"}).Build("Add");
   auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("ShapeNo1");
-  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
-                    .OutNames({"y"}).Build("Concat");
+  auto huber_loss2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                         .OutNames({"y"}).Build("HuberLoss2");
   DEF_GRAPH(g1) {
     CHAIN(NODE(data1)->EDGE(0, 0)->NODE(huber_loss1));
     CHAIN(NODE(data2)->EDGE(0, 1)->NODE(huber_loss1));
     CHAIN(NODE(data3)->EDGE(0, 2)->NODE(huber_loss1));
-    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(huber_loss2));
     CHAIN(NODE(data4)->EDGE(0, 0)->NODE(add));
-    CHAIN(NODE(add)->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(add)->EDGE(0, 2)->NODE(huber_loss2));
     CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(shape));
-    CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(huber_loss2));
     CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-    CHAIN(NODE(concat)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -2140,7 +2142,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
   EXPECT_EQ(graph->GetAllNodesSize(), 9);
   auto node1 = graph->FindNode("HuberLoss1");
   ASSERT_NE(node1, nullptr);
-  auto node2 = graph->FindNode("Concat");
+  auto node2 = graph->FindNode("HuberLoss2");
   ASSERT_NE(node2, nullptr);
 
   AscBackendFusionDecider decider;
