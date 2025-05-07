@@ -44,6 +44,7 @@ file(GLOB SOURCES
     ${ATT_DIR}/../common/autofuse_config/*.cc
     ${ATT_DIR}/util/*.cpp
     ${ATT_DIR}/gen_model_info/axes_priority_reg/*.cpp
+    ${ATT_DIR}/gen_model_info/api_perf_register/utils/*.cpp
     ${ATT_DIR}/gen_model_info/api_perf_register/*.cpp
     ${ATT_DIR}/gen_model_info/expr_gen/*.cpp
     ${ATT_DIR}/gen_model_info/parser/*.cpp

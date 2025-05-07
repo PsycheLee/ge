@@ -13,8 +13,7 @@ int main() {
     std::cout << "z0t"<< " = " << tilingData.get_z0t_size() << std::endl;
     std::cout << "z1t"<< " = " << tilingData.get_z1t_size() << std::endl;
     std::cout << "z0Tz1Tb_size"<< " = " << tilingData.get_z0Tz1Tb_size() << std::endl;
-    std::cout << "z1t"<< " = " << tilingData.get_z0z1Tb_size() << std::endl;
-    std::cout << "z1t"<< " = " << tilingData.get_z0b_size() << std::endl;
+    std::cout << "z0b_size"<< " = " << tilingData.get_z0b_size() << std::endl;
     std::cout << "block_dim"<< " = " << tilingData.get_block_dim() << std::endl;
     std::cout << "tiling_key"<< " = " << tilingData.get_tiling_key() << std::endl;
     std::cout << "tiling func execute success." << std::endl;

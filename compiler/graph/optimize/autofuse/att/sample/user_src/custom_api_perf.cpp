@@ -56,14 +56,14 @@ namespace att {
 // 3. 这个API使用的PipeType
 // 示例:
 constexpr char kVfCall1[] = "VfCall1";
-std::map<PipeType, Expr> VfCall1Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                        const std::vector<TensorShapeInfo> &output_shapes,
-                                        const std::map<HardwareDef, ge::expression::ExpressionPtr> &left_space) {
-  (void)op_type;
+ge::Status VfCall1Compute(const std::vector<TensorShapeInfo> &input_shapes,
+              const std::vector<TensorShapeInfo> &output_shapes,
+              const ge::AscNodePtr &node,
+              Expr &res) {
   (void)input_shapes;
   (void)output_shapes;
-  (void)left_space;
-  return std::map<PipeType, ge::expression::ExpressionPtr>{};
+  (void)node;
+  return ge::SUCCESS;
 }
 REGISTER_EVAL_FUNC(kVfCall1, VfCall1Compute, PipeType::AICORE_VEC);
 

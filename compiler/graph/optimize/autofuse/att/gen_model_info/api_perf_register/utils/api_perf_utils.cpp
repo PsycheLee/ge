@@ -1,0 +1,119 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "api_perf_utils.h"
+
+namespace att {
+namespace {
+std::string GetDefaultDataType(const std::string dtype) {
+    static const std::map<std::string, std::string> kTypeToDType = {
+        {"int8", "float16"},
+        {"uint8", "float16"},
+        {"uint16", "float16"},
+        {"int16", "float16"},
+        {"uint32", "float32"},
+        {"int32", "float32"},
+        {"uint64", "float32"},
+        {"int64", "float32"}
+    };
+    auto it = kTypeToDType.find(dtype);
+    if (it != kTypeToDType.end()) {
+        return it->second;
+    }
+    return "float16";
+}
+
+ge::Status LinearFunc(const std::map<std::string, float> &param_map, 
+                      const std::vector<Expr> &dims, Expr &res) {
+    GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+    GE_ASSERT_TRUE(param_map.find("k") != param_map.end(), "Param k not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
+    Expr k = CreateExpr(param_map.at("k"));
+    Expr b = CreateExpr(param_map.at("b"));
+    Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+    res = k * dim_product + b;
+    return ge::SUCCESS;
+}
+ge::Status LoadStoreFunc(const std::map<std::string, float> &param_map,
+                         const std::vector<Expr> &dims, Expr &res) {
+    GE_ASSERT_TRUE(!dims.empty(), "Dims is empty.");
+    GE_ASSERT_TRUE(param_map.find("h") != param_map.end(), "Param h not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("a") != param_map.end(), "Param a not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("b") != param_map.end(), "Param b not found in param_map.");
+    GE_ASSERT_TRUE(param_map.find("data_type_size") != param_map.end(), "Param data_type_size not found in param_map.");
+    Expr h = CreateExpr(param_map.at("h"));
+    Expr a = CreateExpr(param_map.at("a"));
+    Expr b = CreateExpr(param_map.at("b"));
+    Expr data_type_size = CreateExpr(static_cast<int32_t>(param_map.at("data_type_size")));
+    Expr dim_product =  accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return a * b; });
+    Expr ub_align = CreateExpr(32);
+    Expr blockdim = CreateExpr("block_dim");
+    Expr t = ge::sym::Add(a, ge::sym::Div(b, blockdim));
+    Expr data_size = ge::sym::Mul(dim_product, data_type_size);
+    auto cycles = ge::sym::Div(data_size, t);
+    res = ge::sym::Add(cycles, h);
+    return ge::SUCCESS;
+}
+const std::map<std::string, Func> kModelMap = {
+    {"SimpleLinear", LinearFunc},
+    {"LoadStoreFunc", LoadStoreFunc},
+};
+}
+
+ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims, Expr &res) {
+  /*
+  TTODO: 解耦为json文件形式
+  */
+  Json params_data = Json::parse(kparams_info);
+  GE_ASSERT_TRUE(params_data.find(optype) != params_data.end(), "Optype[%s] not found!", optype.c_str());
+  auto op_model = params_data.at(optype);
+  std::string model_type = op_model.at("model_type");
+  GE_ASSERT_TRUE(kModelMap.find(model_type) != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(), optype.c_str());
+  auto model_params = op_model.at("model_params");
+  std::string dtype = input_dtype + "to" + output_dtype;
+  if (model_params.find(dtype) == model_params.end()) {
+    GELOGW("Dtype[%s] is not registered for optype[%s]!", dtype.c_str(), optype.c_str());
+    dtype = GetDefaultDataType(input_dtype) + "to" + GetDefaultDataType(output_dtype);
+    GELOGD("Use default dtype[%s] for optype[%s].", dtype.c_str(), optype.c_str());
+    auto used_params = model_params.at(dtype);
+  }
+  auto used_params = model_params.at(dtype);
+  Func perf_func = kModelMap.at(model_type);
+  GE_ASSERT_SUCCESS(perf_func(used_params, dims, res), "Get Perf Func failed!");
+  return ge::SUCCESS;
+}
+
+ge::Status UtilSinPerf(const std::string &input_dtype, const std::string &output_dtype,
+                       const std::vector<Expr> &data_size, const Perf &op, Expr &res) {
+    ge::AscNodePtr node;
+    TensorShapeInfo input;
+    input.data_type = input_dtype;
+    input.dims = data_size;
+    TensorShapeInfo output;
+    output.data_type = output_dtype;
+    output.dims = data_size;
+    std::vector<TensorShapeInfo> input_shapes = {input};
+    std::vector<TensorShapeInfo> output_shapes = {output};
+    return op(input_shapes, output_shapes, node, res);
+}
+
+ge::Status UtilBiPerf(const std::string &input_dtype, const std::string &output_dtype,
+                      const std::vector<Expr> &data_size, const Perf &op, Expr &res) {
+    ge::AscNodePtr node;
+    TensorShapeInfo input;
+    input.data_type = input_dtype;
+    input.dims = data_size;
+    TensorShapeInfo output;
+    output.data_type = output_dtype;
+    output.dims = data_size;
+    std::vector<TensorShapeInfo> input_shapes = {input, input};
+    std::vector<TensorShapeInfo> output_shapes = {output};
+    return op(input_shapes, output_shapes, node, res);
+}
+}

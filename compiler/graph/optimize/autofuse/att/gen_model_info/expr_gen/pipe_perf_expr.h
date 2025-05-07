@@ -37,7 +37,7 @@ private:
                          std::vector<TensorShapeInfo> &output_dims);
 
   // 获取node 性能计算表达式
-  ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);
+  ge::Status GetNodePerf(const NodeInfo &node, Expr &node_perf);
   
   // 获取node loop times
   ge::Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const;
@@ -46,7 +46,7 @@ private:
 
   // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式
-  ge::Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+  ge::Status GetNodePerfWithL2(const NodeInfo &node, Expr &node_perf,
                            std::map<uint32_t, HardwareDef> &buffer_map);
 
   // 判断node是否涉及L2， broadcast场景

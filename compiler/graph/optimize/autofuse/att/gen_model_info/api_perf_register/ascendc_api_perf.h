@@ -20,40 +20,9 @@
 #include <map>
 #include <unordered_map>
 #include <sstream>
-#include "base/base_types.h"
+#include "utils/api_perf_utils.h"
 
 namespace att {
-struct TensorShapeInfo {
-  inline std::string GetDimExpr() const
-  {
-    std::stringstream ss;
-    for (size_t i = 0U; i < dims.size(); i++) {
-      if (i == (dims.size() - 1U)) {
-        ss << dims[i];
-      } else {
-        ss << dims[i] << ",";
-      }
-    }
-    return ss.str();
-  }
-#ifndef FORMULAS_PERF
-  inline std::string GetHashKey() const
-  {
-    std::stringstream ss;
-    ss << "D" << data_type_size << "P" << static_cast<uint32_t>(loc) << "L" << dims.size();
-    return ss.str();
-  }
-#endif
-  uint32_t data_type_size;
-  std::string data_type;
-  HardwareDef loc;
-  std::vector<Expr> dims;
-};
-
-typedef std::map<PipeType, Expr> (*Perf)(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                         const std::vector<TensorShapeInfo> &output_shapes,
-                                         const std::map<HardwareDef, Expr> &left_space);
-
 class EvalCosts {
 public:
   static EvalCosts &Instance();

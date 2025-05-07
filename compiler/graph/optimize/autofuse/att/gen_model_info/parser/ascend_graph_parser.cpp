@@ -49,7 +49,15 @@ std::string DtypeToStr(ge::DataType dtype) {
       {ge::DT_FLOAT, "float32"},
       {ge::DT_FLOAT16, "float16"},
       {ge::DT_BF16, "bfloat16"},
+      {ge::DT_INT8, "int8"},
       {ge::DT_UINT8, "uint8"},
+      {ge::DT_INT16, "int16"},
+      {ge::DT_UINT16, "uint16"},
+      {ge::DT_INT32, "int32"},
+      {ge::DT_UINT32, "uint32"},
+      {ge::DT_INT64, "int64"},
+      {ge::DT_UINT64, "uint64"},
+      {ge::DT_DOUBLE, "double"}
   };
   if (kTypeName.find(dtype) == kTypeName.end()) {
     return "unknown";
@@ -704,6 +712,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
       node_info.loop_axes.emplace_back(sub_axes_info_[axis_info->id].get());
     }
   }
+  node_info.node_ptr = ge_node;
   auto vectorized_axis_ids = GetNodeVectorizedAxis(ge_node, loop_axis);
   for (const auto &axis_info : vectorized_axis_ids) {
     auto sub_axis_iter = sub_axes_info_.find(axis_info);

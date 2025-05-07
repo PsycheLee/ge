@@ -20,12 +20,12 @@
 namespace att {
 constexpr char kVfCall1[] = "VfCall1";
 constexpr char kVfCall2[] = "VfCall2";
-std::map<PipeType, Expr> VfCall1Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                       const std::vector<TensorShapeInfo> &output_shapes,
-                                       const std::map<HardwareDef, Expr> &left_space) {
+ge::Status VfCall1Compute(const std::vector<TensorShapeInfo> &input_shapes,
+              const std::vector<TensorShapeInfo> &output_shapes,
+              const ge::AscNodePtr &node,
+              Expr &res) {
  (void)output_shapes;
- (void)left_space;
- std::map<PipeType, Expr> perf;
+ (void)node;
  Expr t = CreateExpr(4232.45f);
  Expr a = CreateExpr(0.0f);
  Expr b = CreateExpr(0.0f);
@@ -37,23 +37,23 @@ std::map<PipeType, Expr> VfCall1Compute(const std::string &op_type, const std::v
  auto cycles = ge::sym::Div(dim_product, t);
  auto weight = ge::sym::Add(ge::sym::Div(a, ge::sym::Add(dims.back(), b)), c);
  cycles = ge::sym::Mul(cycles, weight);
- perf[EvalCosts::Instance().GetPipeType(op_type)] = ge::sym::Add(cycles, h);
- return perf;
+ res = ge::sym::Add(cycles, h);
+ return ge::SUCCESS;
 }
 
-std::map<PipeType, Expr> VfCall2Compute(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                                       const std::vector<TensorShapeInfo> &output_shapes,
-                                       const std::map<HardwareDef, Expr> &left_space) {
+ge::Status VfCall2Compute(const std::vector<TensorShapeInfo> &input_shapes,
+              const std::vector<TensorShapeInfo> &output_shapes,
+              const ge::AscNodePtr &node,
+              Expr &res) {
  (void)output_shapes;
- (void)left_space;
- std::map<PipeType, Expr> perf;
+ (void)node;
  Expr t = CreateExpr(4232.45f);
  Expr h = CreateExpr(1.04f);
  auto dims = input_shapes[0].dims;
  Expr dim_product = std::accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr &a, Expr &b) { return ge::sym::Mul(a, b);});
  auto cycles = ge::sym::Mul(dim_product, t);
- perf[EvalCosts::Instance().GetPipeType(op_type)] = ge::sym::Add(cycles, h);
- return perf;
+ res = ge::sym::Add(cycles, h);
+ return ge::SUCCESS;
 }
 
 REGISTER_EVAL_FUNC(kVfCall1, VfCall1Compute, PipeType::AICORE_VEC);

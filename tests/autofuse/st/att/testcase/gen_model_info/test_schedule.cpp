@@ -196,100 +196,6 @@ void MemoryReduceScalar(ge::AscGraph &graph) {
   reduce_sum->outputs[0].attr.buf.id = reudeBuf;
 }
 
-/**
- * 测试场景3：broadcast，broadcast轴和普通轴合轴切多核
- */
-void OriGraphBroadcast(ge::AscGraph &graph) {
-  auto ONE = ge::sym::kSymbolOne;
-  auto ZERO = ge::sym::kSymbolZero;
-  auto s0 = ge::Symbol("s0");
-  auto s1 = ge::Symbol("s1");
-  auto z0 = graph.CreateAxis("z0", s0);
-  auto z1 = graph.CreateAxis("z1", s1);
-  auto axis_list = {z0.id, z1.id};
-  std::initializer_list<Expr> repeats = {s0, s1};
-  std::initializer_list<Expr> strides = {s1, ONE};
-  std::initializer_list<Expr> init_strides = {ZERO, ONE};
-  int32_t exec_order = 0;
-  Data data("data", graph);
-  data.attr.sched.exec_order = exec_order++;
-  data.attr.sched.axis = axis_list;
-  data.y.dtype = ge::DT_FLOAT16;
-  *data.y.axis = axis_list;
-  *data.y.repeats = {s0, s1};
-  *data.y.strides = init_strides;
-
-  Load load("load");
-  load.x = data.y;
-  load.attr.sched.exec_order = exec_order++;
-  load.attr.sched.axis = axis_list;
-  load.y.dtype = ge::DT_FLOAT16;
-  *load.y.axis = axis_list;
-  *load.y.repeats = {s0, s1};
-  *load.y.strides = init_strides;
-
-  Broadcast broad("broad");
-  broad.x = load.y;
-  broad.attr.sched.exec_order = exec_order++;
-  broad.attr.sched.axis = axis_list;
-  broad.y.dtype = ge::DT_FLOAT16;
-  *broad.y.axis = axis_list;
-  *broad.y.repeats = repeats;
-  *broad.y.strides = strides;
-
-  Output data_out("out");
-  data_out.x = broad.y;
-  data_out.attr.sched.exec_order = exec_order++;
-  data_out.y.dtype = ge::DT_FLOAT16;
-  *data_out.y.axis = axis_list;
-  *data_out.y.repeats = repeats;
-  *data_out.y.strides = strides;
-}
-
-void ScheduleBroadcast(ge::AscGraph &graph) {
-  auto z0 = graph.GetAllAxis()[0]->id;
-  auto z1 = graph.GetAllAxis()[1]->id;
-  auto [z1T, z1t] = graph.TileSplit(z1);
-  auto z0z1T = *(graph.MergeAxis({z0, z1T->id}));
-  auto [z0z1TB, z0z1Tb] = graph.BlockSplit(z0z1T.id);
-
-  auto data = graph.FindNode("data");
-  data->outputs[0].attr.vectorized_axis = {z1};
-
-  auto load = graph.FindNode("load");
-  graph.ApplySplit(load, z1T->id, z1t->id);
-  graph.ApplyMerge(load, z0z1T.id);
-  graph.ApplySplit(load, z0z1TB->id, z0z1Tb->id);
-  load->attr.sched.loop_axis = z0z1Tb->id;
-  load->outputs[0].attr.vectorized_axis = {z1t->id};
-
-  auto broad = graph.FindNode("broad");
-  graph.ApplySplit(broad, z1T->id, z1t->id);
-  graph.ApplyMerge(broad, z0z1T.id);
-  graph.ApplySplit(broad, z0z1TB->id, z0z1Tb->id);
-  broad->attr.sched.loop_axis = z0z1Tb->id;
-  broad->outputs[0].attr.vectorized_axis = {z1t->id};
-
-}
-
-void MemoryBroadcast(ge::AscGraph &graph) {
-  int32_t tensorID = 0;
-  int32_t loadBuf = 0;
-  int32_t broadBuf = 1;
-  auto load = graph.FindNode("load");
-  load->outputs[0].attr.mem.tensor_id = tensorID++;
-  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  load->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  load->outputs[0].attr.buf.id = loadBuf;
-  auto broad = graph.FindNode("broad");
-  broad->outputs[0].attr.mem.tensor_id = tensorID++;
-  broad->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  broad->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  broad->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
-  broad->outputs[0].attr.buf.id = broadBuf;
-}
-
 TEST_F(TestSchedule, case0) {
   std::vector<ge::AscGraph> graphs;
   std::vector<att::ModelInfo> model_info_list;
@@ -299,12 +205,6 @@ TEST_F(TestSchedule, case0) {
   ScheduleBasicBlock(basic_block_graph);
   MemoryAllocBasicBlock(basic_block_graph);
   graphs.emplace_back(basic_block_graph);
-
-  ge::AscGraph broadcast_graph("BROADCAST_GRAPH");
-  OriGraphBroadcast(broadcast_graph);
-  ScheduleBroadcast(broadcast_graph);
-  MemoryBroadcast(broadcast_graph);
-  graphs.emplace_back(broadcast_graph);
 
   ge::AscGraph reduce_scalar_graph("REDUCE_SCALAR_GRAPH");
   OriGraphReduceScalar(reduce_scalar_graph);

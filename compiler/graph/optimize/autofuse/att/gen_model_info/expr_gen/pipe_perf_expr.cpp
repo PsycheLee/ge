@@ -332,23 +332,30 @@ ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<Tenso
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf) {
+ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, Expr &node_perf) {
   const auto &node_type = node.node_type;
   const auto &node_unit = node.node_unit;
   std::vector<TensorShapeInfo> inputs;
   std::vector<TensorShapeInfo> outputs;
-  std::map<HardwareDef, Expr> left_space;
   GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
+  for (size_t i = 0; i < inputs.size(); i++) {
+    GELOGD("input[%zu] shape: {%s}", i, inputs[i].GetDimExpr().c_str());
+  }
+  for (size_t i = 0; i < outputs.size(); i++) {
+    GELOGD("output[%zu] shape: {%s}", i, outputs[i].GetDimExpr().c_str());
+  }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   if (perf_func == nullptr) {
     perf_func = EvalCosts::Instance().GetFunc(node_unit);
   }
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed, node unit[%s].", node_type.c_str(), node_unit.c_str());
-  node_perf = perf_func(node_type, inputs, outputs, left_space);
+  if (perf_func(inputs, outputs, node.node_ptr, node_perf) != ge::SUCCESS) {
+    node_perf = ge::sym::kSymbolZero;
+  }
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
+ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, Expr &node_perf,
                                        std::map<uint32_t, HardwareDef> &buffer_map) {
   const auto &node_type = node.node_type;
   std::vector<TensorShapeInfo> inputs;
@@ -365,9 +372,7 @@ ge::Status PipePerfExpr::GetNodePerfWithL2(const NodeInfo &node, std::map<PipeTy
   }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   GE_ASSERT_NOTNULL(perf_func, "Get node type [%s] perf func failed.", node_type.c_str());
-  std::map<HardwareDef, Expr> left_space;
-  node_perf = perf_func(node_type, inputs, outputs, left_space);
-  return ge::SUCCESS;
+  return perf_func(inputs, outputs, node.node_ptr, node_perf);
 }
 
 // 如果node类型是data且输入tensor是gm，此时如果tensor有stride==0情况就认为数据来源是L2, broadcast场景
@@ -421,18 +426,17 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
       GE_ASSERT_SUCCESS(GetNodeExeTime(node, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
       GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.Str().get());
-      std::map<PipeType, Expr> node_perf;
+      Expr node_perf;
       GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf),
                          "Get node [%s] perf failed.", node.name.c_str());
-      for (auto &pipe_cost : node_perf) {
-        GELOGD("Get node [%s] perf times [%s]", node.name.c_str(), pipe_cost.second.Str().get());
-        auto node_total_perf = ge::sym::Mul(node_exe_times, pipe_cost.second);
-        auto iter = pipe_costs.find(pipe_cost.first);
-        if (iter == pipe_costs.end()) {
-          pipe_costs[pipe_cost.first] = node_total_perf;
-        } else {
-          pipe_costs[pipe_cost.first] = ge::sym::Add(pipe_costs[pipe_cost.first], node_total_perf);
-        }
+      GELOGD("Get node [%s] perf times [%s]", node.name.c_str(), node_perf.Str().get());
+      auto node_total_perf = ge::sym::Mul(node_exe_times, node_perf);
+      auto node_pipe = EvalCosts::Instance().GetPipeType(node.node_type);
+      auto iter = pipe_costs.find(node_pipe);
+      if (iter == pipe_costs.end()) {
+        pipe_costs[node_pipe] = node_total_perf;
+      } else {
+        pipe_costs[node_pipe] = ge::sym::Add(pipe_costs[node_pipe], node_total_perf);
       }
     }
   }

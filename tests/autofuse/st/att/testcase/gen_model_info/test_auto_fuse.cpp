@@ -41,8 +41,7 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
 
   auto axis_list = {z0.id, z1.id};
   std::initializer_list<Expr> repeats = {s0*s1, s2};
-  std::initializer_list<Expr> broad_strides = {s2, ONE};
-  std::initializer_list<Expr> init_strides = {ZERO, ONE};
+  std::initializer_list<Expr> strides = {ZERO, ONE};
   
   int32_t exec_order = 0;
   Data data("data", graph);
@@ -51,7 +50,7 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   data.y.dtype = ge::DT_FLOAT16;
   *data.y.axis = axis_list;
   *data.y.repeats = repeats;
-  *data.y.strides = init_strides;
+  *data.y.strides = strides;
 
   Load load("load");
   load.x = data.y;
@@ -60,7 +59,7 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   load.y.dtype = ge::DT_FLOAT16;
   *load.y.axis = axis_list;
   *load.y.repeats = repeats;
-  *load.y.strides = init_strides;
+  *load.y.strides = strides;
 
   Data data1("data1", graph);
   data1.attr.sched.exec_order = exec_order++;
@@ -68,7 +67,7 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   data1.y.dtype = ge::DT_FLOAT16;
   *data1.y.axis = axis_list;
   *data1.y.repeats = repeats;
-  *data1.y.strides = broad_strides;
+  *data1.y.strides = strides;
 
   Load load1("load1");
   load1.x = data1.y;
@@ -77,26 +76,17 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   load1.y.dtype = ge::DT_FLOAT16;
   *load1.y.axis = axis_list;
   *load1.y.repeats = repeats;
-  *load1.y.strides = broad_strides;
-
-  Broadcast bro("bro");
-  bro.x = load.y;
-  bro.attr.sched.exec_order = exec_order++;
-  bro.attr.sched.axis = axis_list;
-  bro.y.dtype = ge::DT_FLOAT16;
-  *bro.y.axis = axis_list;
-  *bro.y.repeats = repeats;
-  *bro.y.strides = broad_strides;
+  *load1.y.strides = strides;
 
   ge::ascir_op::Add add("add");
-  add.x1 = bro.y;
+  add.x1 = load.y;
   add.x2 = load1.y;
   add.attr.sched.exec_order = exec_order++;
   add.attr.sched.axis = axis_list;
   add.y.dtype = ge::DT_FLOAT16;
   *add.y.axis = axis_list;
   *add.y.repeats = repeats;
-  *add.y.strides = broad_strides;
+  *add.y.strides = strides;
 
   Store store("store");
   store.x = add.y;
@@ -105,7 +95,7 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   store.y.dtype = ge::DT_FLOAT16;
   *store.y.axis = axis_list;
   *store.y.repeats = repeats;
-  *store.y.strides = broad_strides;
+  *store.y.strides = strides;
 
   Output data_out("out");
   data_out.x = store.y;
@@ -113,7 +103,7 @@ void AutoFuseBeforeAutoFuse(ge::AscGraph &graph) {
   data_out.y.dtype = ge::DT_FLOAT16;
   *data_out.y.axis = axis_list;
   *data_out.y.repeats = repeats;
-  *data_out.y.strides = broad_strides;
+  *data_out.y.strides = strides;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
   std::cout << graph.GetAllAxis()[0]->id << std::endl;
@@ -171,13 +161,6 @@ void AutoFuseAfterScheduler(ge::AscGraph &graph) {
   load1->attr.sched.loop_axis = z0z1Tb->id;
   load1->outputs[0].attr.vectorized_axis = {z1t->id};
 
-  auto bro = graph.FindNode("bro");
-  graph.ApplySplit(bro, z1T->id, z1t->id);
-  graph.ApplyMerge(bro, z0z1T.id);
-  graph.ApplySplit(bro, z0z1TB->id, z0z1Tb->id);
-  bro->attr.sched.loop_axis = z0z1Tb->id;
-  bro->outputs[0].attr.vectorized_axis = {z1t->id};
-
   auto add =  graph.FindNode("add");
   graph.ApplySplit(add, z1T->id, z1t->id);
   graph.ApplyMerge(add, z0z1T.id);
@@ -199,7 +182,6 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
   int32_t loadBuf = bufID++;
   int32_t addBuf = bufID++;
   int32_t load1Buf = bufID++;
-  int32_t broadBuf = bufID++;
   auto data = graph.FindNode("data");
   data->outputs[0].attr.mem.tensor_id = tensorID++;
   data->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareGM;
@@ -225,13 +207,6 @@ void AutoFuseAfterQueBufAlloc(ge::AscGraph &graph) {
   load1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
   load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
   load1->outputs[0].attr.buf.id = load1Buf;
-
-  auto bro = graph.FindNode("bro");
-  load1->outputs[0].attr.mem.tensor_id = tensorID++;
-  load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeBuffer;
-  load1->outputs[0].attr.mem.hardware = ge::MemHardware::kMemHardwareUB;
-  load1->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
-  load1->outputs[0].attr.buf.id = broadBuf;
 
   auto add =  graph.FindNode("add");
   add->outputs[0].attr.mem.tensor_id = tensorID++;
