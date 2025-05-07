@@ -93,15 +93,15 @@ ComputeGraphPtr CaseGraphWithRwConflict() {
          .InCnt(1)
          .OutCnt(1)
          .TensorDesc(FORMAT_ND, DT_FLOAT, {32, 32})
-         .Build("data");
+         .Build("data_case1");
       auto mul = OP_CFG(MUL)
          .InCnt(2)
          .OutCnt(1)
-         .Build("mul");
+         .Build("mul_case1");
       auto add = OP_CFG(ADD)
          .InCnt(2)
          .OutCnt(1)
-         .Build("addd");
+         .Build("add_case1");
      std::vector<int64_t> shape = {32, 32};
      auto data_tensor = GenerateTensor(shape);
      auto const_node = OP_CFG(CONSTANT)
@@ -109,12 +109,12 @@ ComputeGraphPtr CaseGraphWithRwConflict() {
          .OutCnt(1)
          .Weight(data_tensor)
          .TensorDesc(FORMAT_ND, DT_INT32, shape)
-         .Build("constant");
+         .Build("constant_case1");
       auto net_output = OP_CFG(NETOUTPUT)
          .InCnt(2)
          .OutCnt(1);
-      CHAIN(NODE(data)->EDGE(0, 0)->NODE(mul)->EDGE(0, 0)->NODE("NetOutput", net_output));
-      CHAIN(NODE(data)->EDGE(0, 0)->NODE(add)->EDGE(0, 1)->NODE("NetOutput", net_output));
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(mul)->EDGE(0, 0)->NODE("NetOutput_case1", net_output));
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(add)->EDGE(0, 1)->NODE("NetOutput_case1", net_output));
       CHAIN(NODE(mul)->EDGE(0, 1)->NODE(add));
       CHAIN(NODE(const_node)->EDGE(0, 1)->NODE(mul));
       CHAIN(NODE(data)->CTRL_EDGE()->NODE(const_node));
@@ -134,25 +134,25 @@ ComputeGraphPtr CaseGraphWithRwConflict() {
          .InCnt(1)
          .OutCnt(1)
          .TensorDesc(FORMAT_ND, DT_FLOAT, {32, 32})
-         .Build("data");
+         .Build("data_case2");
       auto assign = OP_CFG(ASSIGN)
          .InCnt(2)
          .OutCnt(1)
-         .Build("assign");
+         .Build("assign_case2");
       auto var_node = OP_CFG(VARIABLE)
          .InCnt(1)
          .OutCnt(1)
-         .Build("var1");
+         .Build("var1_case2");
       auto cast = OP_CFG(CAST)
          .InCnt(1)
          .OutCnt(1)
-         .Build("var1");
+         .Build("var1_case2");
       auto net_output = OP_CFG(NETOUTPUT)
          .InCnt(2)
          .OutCnt(1);
-      CHAIN(NODE(data)->EDGE(0, 1)->NODE(assign)->EDGE(0, 0)->NODE("netOutput", net_output));
+      CHAIN(NODE(data)->EDGE(0, 1)->NODE(assign)->EDGE(0, 0)->NODE("netOutput_case2", net_output));
       CHAIN(NODE(var_node)->EDGE(0, 0)->NODE(assign));
-      CHAIN(NODE(data)->EDGE(0, 0)->NODE(cast)->EDGE(0, 1)->NODE("netOutput", net_output));
+      CHAIN(NODE(data)->EDGE(0, 0)->NODE(cast)->EDGE(0, 1)->NODE("netOutput_case2", net_output));
       };
     return ToComputeGraph(g);
   }();

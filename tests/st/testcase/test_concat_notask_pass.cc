@@ -2088,7 +2088,7 @@ static ComputeGraphPtr BuildControlOpIfGraph(const ComputeGraphPtr &root_graph, 
          .OutCnt(1)
          .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape).Build("else_Node_Output");
     AttrUtils::SetInt(net_output->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
-     CHAIN(NODE("else_arg_0", data)->NODE("neg", neg_op)->NODE(net_output));
+     CHAIN(NODE("else_arg_0", data)->NODE("neg_else", neg_op)->NODE(net_output));
   };
 
   auto then_graph = ToComputeGraph(then_branch);
@@ -2126,7 +2126,7 @@ static ComputeGraphPtr BuildControlOpIfGraph(const ComputeGraphPtr &root_graph, 
         .OutCnt(1)
         .TensorDesc(FORMAT_ND, DT_FLOAT, input_shape);
 
-    CHAIN(NODE("arg_pred", pred_data)->NODE(if_op)->NODE("Node_Output", net_output));
+    CHAIN(NODE("arg_pred", pred_data)->NODE(if_op)->NODE("If_Node_Output", net_output));
     CHAIN(NODE("arg_value", value_data)->NODE(if_op));
   };
 
@@ -2323,11 +2323,11 @@ static ComputeGraphPtr BuildControlOpIfGraphWithConcat(const ComputeGraphPtr &ro
      auto net_output = OP_CFG(NETOUTPUT)
          .InCnt(1)
          .OutCnt(1)
-         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape).Build("else_Node_Output");
+         .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape).Build("then_Node_Output");
      AttrUtils::SetInt(net_output->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
      AttrUtils::SetInt(net_output->MutableInputDesc(1), ATTR_NAME_PARENT_NODE_INDEX, 1);
-     CHAIN(NODE("else_arg_0", data)->NODE("relu_op", relu_op)->EDGE(0, 0)->NODE(concat)->NODE(net_output));
-     CHAIN(NODE("else_arg_1", data2)->NODE("relu_op2", relu_op2)->EDGE(0, 1)->NODE(concat));
+     CHAIN(NODE("then_arg_0", data)->NODE("relu_op_then", relu_op)->EDGE(0, 0)->NODE(concat)->NODE(net_output));
+     CHAIN(NODE("then_arg_1", data2)->NODE("relu_op2_then", relu_op2)->EDGE(0, 1)->NODE(concat));
  };
 
   DEF_GRAPH(else_branch) {
@@ -2357,8 +2357,8 @@ static ComputeGraphPtr BuildControlOpIfGraphWithConcat(const ComputeGraphPtr &ro
          .TensorDesc(FORMAT_ND, DT_FLOAT16, input_shape).Build("else_Node_Output");
     AttrUtils::SetInt(net_output->MutableInputDesc(0), ATTR_NAME_PARENT_NODE_INDEX, 0);
     AttrUtils::SetInt(net_output->MutableInputDesc(1), ATTR_NAME_PARENT_NODE_INDEX, 1);
-     CHAIN(NODE("else_arg_0", data)->NODE("relu_op", relu_op)->EDGE(0, 0)->NODE(concat)->NODE(net_output));
-     CHAIN(NODE("else_arg_1", data2)->NODE("relu_op2", relu_op2)->EDGE(0, 1)->NODE(concat));
+     CHAIN(NODE("else_arg_0", data)->NODE("relu_op_else", relu_op)->EDGE(0, 0)->NODE(concat)->NODE(net_output));
+     CHAIN(NODE("else_arg_1", data2)->NODE("relu_op2_else", relu_op2)->EDGE(0, 1)->NODE(concat));
   };
 
   auto then_graph = ToComputeGraph(then_branch);
@@ -2401,7 +2401,7 @@ static ComputeGraphPtr BuildControlOpIfGraphWithConcat(const ComputeGraphPtr &ro
         .OutCnt(1)
         .TensorDesc(FORMAT_ND, DT_FLOAT, input_shape);
 
-    CHAIN(NODE("arg_pred", pred_data)->EDGE(0, 0)->NODE(if_op)->NODE("Node_Output", net_output));
+    CHAIN(NODE("arg_pred", pred_data)->EDGE(0, 0)->NODE(if_op)->NODE("If_Node_Output", net_output));
     CHAIN(NODE("arg_value", value_data)->EDGE(0, 1)->NODE(if_op));
     CHAIN(NODE("arg_value2", value_data2)->EDGE(0, 2)->NODE(if_op));
   };
@@ -2570,7 +2570,7 @@ TEST_F(ConcatNotaskPassTest, dynamic_graph_with_concat_in_static_subgraph_succes
   auto concat_then = then_branch->FindNode("concat_then");
   auto concat_then_desc = concat_then->GetOpDesc();
   (void)ge::AttrUtils::SetInt(concat_then_desc, "concat_dim", 1);
-  
+
   // 4.add graph
   auto ret = session.AddGraph(1, train_graph);
   EXPECT_EQ(ret, SUCCESS);

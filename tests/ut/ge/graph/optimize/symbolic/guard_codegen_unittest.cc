@@ -112,7 +112,7 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: (Sqrt(s1) < s3) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectLt(Sqrt(s1), s3) failed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }
@@ -195,7 +195,51 @@ TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 4, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: (s0 == s4) failed."), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed."), std::string::npos);
+  close(so_fd);
+  dlclose(handle);
+}
+TEST_F(GuardCodeGenUT, GenGuardCodeFloat) {
+  // dlog_setlevel(0, 1, 0);
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+  auto symbol0 = attr->CreateSymbol(3, MakeShared<InputShapeSource>(0, 0));
+  EXPECT_SYMBOL_EQ(Symbol(28), sym::Floor(Symbol(84) / Symbol(3)) * sym::Rational(1, 3) * symbol0);
+
+  // 根据guard生成代码
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 检查生成的代码
+  std::string buffer;
+  AttrUtils::GetStr(compute_graph, "_guard_check_so_data", buffer);
+
+  int so_fd = memfd_create("libdemo.so", 0);
+  write(so_fd, buffer.c_str(), buffer.size());
+
+  char so_path[128];
+  // 通过/proc访问文件描述符对应的"文件"
+  snprintf_s(so_path, sizeof(so_path), sizeof(so_path), "/proc/self/fd/%d", so_fd);
+
+  void* handle = dlopen(so_path, RTLD_NOW | RTLD_LOCAL);
+  ASSERT_NE(handle, nullptr);
+  // 传入合法参数，校验返回值成功
+  void* func = dlsym(handle, "GuardCheckFunc");
+  std::vector<int32_t> data_value0{3, 4, 5};
+
+  gert::Tensor tensor0 = {{{3}, {3}},                          // shape
+                          {ge::FORMAT_ND, ge::FORMAT_ND, {}},  // format
+                          gert::kOnHost,                       // placement
+                          ge::DT_INT32,                        // data type
+                          reinterpret_cast<void *>(data_value0.data()), nullptr};
+
+  std::vector<gert::Tensor*> inputs;
+  inputs.emplace_back(&tensor0);
+  char_t reason[1024];
+  bool ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 4, reason, 1024);
+  EXPECT_EQ(ret, true);
   close(so_fd);
   dlclose(handle);
 }
