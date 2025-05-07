@@ -237,6 +237,11 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
   }
   ge::ModelParam param{};
   GE_ASSERT_SUCCESS(InitParam(context, param));
+  ret = davinci_model_ptr->Init(param);
+  if (ret != ge::SUCCESS) {
+    GELOGE(ge::GRAPH_FAILED, "davinci model init failed");
+    return ret;
+  }
   const auto frozen_indices_holder = context->GetInputPointer<ge::char_t *>(
       static_cast<size_t>(DavinciModelCreateInput::kFrozenInputIndicies));
   GE_ASSERT_NOTNULL(frozen_indices_holder);
@@ -244,9 +249,7 @@ ge::graphStatus DavinciModelCreate(KernelContext *context) {
   std::unordered_set<uint32_t> valid_frozen_inputs;
   GE_ASSERT_SUCCESS(GetValidFrozenIndicies(frozen_inputs, ge_model->GetGraph(), input_index_set, valid_frozen_inputs),
                     "Get valid frozen indicies failed");
-  davinci_model_ptr->SetNoFrozenInputIndexes(valid_frozen_inputs);
-  ret = davinci_model_ptr->Init(param);
-  GE_ASSERT_SUCCESS(ret, "davinci model init failed");
+  GE_ASSERT_SUCCESS(davinci_model_ptr->GenNoFrozenInputIndexes(valid_frozen_inputs), "Gen frozen inputs failed");
   auto chain = context->GetOutput(0U);
   GE_CHECK_NOTNULL(chain);
   chain->SetWithDefaultDeleter(davinci_model_ptr.get());
