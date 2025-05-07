@@ -691,7 +691,8 @@ const std::set<std::string> session_options = {OPTION_GRAPH_RUN_MODE,
   OO_CONSTANT_FOLDING,
   OO_DEAD_CODE_ELIMINATION,
   OPTION_EXPORT_COMPILE_STAT,
-  OPTION_VARIABLE_USE_1G_HUGE_PAGE
+  OPTION_VARIABLE_USE_1G_HUGE_PAGE,
+  configure_option::INPUT_BATCH_CPY
 };
 
 const std::set<std::string> graph_options = {OPTION_EXEC_DEVICE_ID,

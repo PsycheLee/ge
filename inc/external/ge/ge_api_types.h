@@ -382,6 +382,8 @@ const char_t *const OPTION_GE_MAX_DUMP_FILE_NUM = "ge.maxDumpFileNum";
 const char_t *const OPTION_GE_MAX_DUMP_FILE_SIZE = "ge.maxDumpFileSize";
 const char_t *const OPTION_GE_MAX_DUMP_OP_NUM = "ge.maxDumpOpNum";
 
+const char_t *const INPUT_BATCH_CPY = "ge.inputBatchCpy";
+
 // Configure for print op pass
 // Its value should be "0" or "1", default value is "1"
 const char_t *const ENABLE_PRINT_OP_PASS = "ge.enablePrintOpPass";
