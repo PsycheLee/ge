@@ -1701,11 +1701,13 @@ Status InferShapeUtils::PropagateOutputDescs(const NodePtr &node) {
     const auto &peer_in_anchor = peer_node_and_anchor.second;
     auto peer_idx = peer_in_anchor->GetIdx();
     auto out_anchor = peer_in_anchor->GetPeerOutAnchor();
+    GE_CHECK_NOTNULL(out_anchor);
     const auto &output_tensor = op_desc->GetOutputDesc(out_anchor->GetIdx());
     GELOGD("src tensor = [%s:%d], dst tensor = [%s:%d]",
            node->GetName().c_str(), out_anchor->GetIdx(),
            peer_node->GetName().c_str(), peer_idx);
     const auto &peer_input_desc = peer_op_desc->MutableInputDesc(peer_idx);
+    GE_CHECK_NOTNULL(peer_input_desc);
     UpdateTensorDesc(output_tensor, *peer_input_desc);
 
     if (peer_op_desc->GetType() == PARTITIONEDCALL) {

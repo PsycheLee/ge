@@ -374,13 +374,13 @@ TEST_F(HostCacheTest, single_input_once_no_cache) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs1.data(), inputs1.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
   }
 
@@ -447,19 +447,19 @@ TEST_F(HostCacheTest, single_input_twice_no_cache) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs1.data(), inputs1.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
   }
 
@@ -526,19 +526,19 @@ TEST_F(HostCacheTest, single_input_third_cache_hit) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 0);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 0);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 0);
     ess->Clear();
   }
 
@@ -593,25 +593,25 @@ TEST_F(HostCacheTest, cond_op_by_value_third_cache_hit) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "CacheableTiling"), 1);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "CacheableTiling"), 1);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "InferShape"), 0);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "Tiling"), 0);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "CacheableTiling"), 0);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
   }
 
@@ -667,25 +667,25 @@ TEST_F(HostCacheTest, cond_op_by_shape_third_cache_hit) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "CacheableTiling"), 1);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "CacheableTiling"), 1);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "InferShape"), 0);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "Tiling"), 0);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Add, "CacheableTiling"), 0);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
   }
 
@@ -819,26 +819,26 @@ TEST_F(HostCacheTest, multi_input_cache_hit_check_precision) {
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 1);
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs1.data(), inputs1.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 1);
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs2.data(), inputs2.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 0);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 0);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 0);
   EXPECT_EQ(outputs[0]->GetStorageShape(), gert::Shape({2, 3, 4, 6})); // 精度验证
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs2.data(), inputs2.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 0);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 0);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 0);
   EXPECT_EQ(outputs[0]->GetStorageShape(), gert::Shape({2, 3, 4, 6})); // 精度验证
 
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
@@ -897,20 +897,20 @@ TEST_F(HostCacheTest, value_depend_host_cpu_cache_hit) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("GatherShapes", "InferShape"), 0);          
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "InferShape"), 0);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "Tiling"), 0);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("ConcatV2", "CacheableTiling"), 0);
     ess->Clear();
   }
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
@@ -968,19 +968,19 @@ TEST_F(HostCacheTest, value_depend_input_third_cache_hit) {
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "CacheableTiling"), 1);
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs1.data(), inputs1.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "CacheableTiling"), 1);
 
   ess->Clear();
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs2.data(), inputs2.size(), outputs.data(), outputs.size()),
             ge::GRAPH_SUCCESS);
   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "InferShape"), 1);
-  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "Tiling"), 1);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("StridedSlice", "CacheableTiling"), 1);
 
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
@@ -1210,19 +1210,19 @@ TEST_F(HostCacheTest, ffts_subgraph_cache_hit) {
      ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
                ge::GRAPH_SUCCESS);
      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 1);
-     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 1);
+     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 1);
 
      ess->Clear();
      ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
                ge::GRAPH_SUCCESS);
      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 1);
-     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 1);
+     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 1);
 
      ess->Clear();
      ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
                ge::GRAPH_SUCCESS);
      EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 0);
-     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 0);
+     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 0);
    }
 
    auto inputs = std::vector<Tensor *>({fake_tensors[0].holder.get(), fake_tensors[0].holder.get()});
@@ -1230,7 +1230,7 @@ TEST_F(HostCacheTest, ffts_subgraph_cache_hit) {
    ASSERT_EQ(model_executor->Execute({i3.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
              ge::GRAPH_SUCCESS);
    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 1);
-   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 1);
+   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 1);
 
    inputs = std::vector<Tensor *>({fake_tensors[2].holder.get(), fake_tensors[2].holder.get()});
    ess->Clear();
@@ -1238,7 +1238,7 @@ TEST_F(HostCacheTest, ffts_subgraph_cache_hit) {
              ge::GRAPH_SUCCESS);
   
    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "InferShape"), 0);
-   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "Tiling"), 0);
+   EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 0);
 
    ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
    rtStreamDestroy(stream);
@@ -1406,19 +1406,19 @@ TEST_F(HostCacheTest, host_cache_capacity_no_ok) {
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
 
     ASSERT_EQ(model_executor->Execute({i3.value}, inputs0.data(), inputs0.size(), outputs.data(), outputs.size()),
               ge::GRAPH_SUCCESS);
     EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "InferShape"), 1);
-    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "Tiling"), 1);
+    EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType(Cast, "CacheableTiling"), 1);
     ess->Clear();
   }
 

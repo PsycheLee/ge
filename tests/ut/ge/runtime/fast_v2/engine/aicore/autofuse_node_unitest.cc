@@ -112,6 +112,7 @@ class AutofuseNodeUT : public bg::BgTestAutoCreate3StageFrame {
 };
 
 TEST_F(AutofuseNodeUT, autofuse_convert_test) {
+  setenv("ENABLE_TILING_CACHE", "0", 1);
   auto graph = BuildAutofuseGraph();
   auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).FakeWithHandleAiCore("AscBackend", false).Build();

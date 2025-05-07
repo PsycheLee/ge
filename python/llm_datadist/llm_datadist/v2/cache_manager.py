@@ -128,7 +128,6 @@ class CacheManager(object):
         param = (cache.cache_id, cache.cache_id, 0, 0, 0, -1, _INVALID_ID, copy_block_infos)
         ret = self._llm_datadist.copy_cache_v2(param)
         handle_llm_status(ret, '[copy_blocks]', "cache id is:%s" % cache.cache_id)
-        log.info('[copy_blocks] success')
 
     def copy_cache(self,
                    dst: Cache,
@@ -169,7 +168,6 @@ class CacheManager(object):
         param = (dst.cache_id, src.cache_id, dst_batch_index, src_batch_index, offset, size, req_id, [])
         ret = self._llm_datadist.copy_cache_v2(param)
         handle_llm_status(ret, '[copy_cache]', param)
-        log.info('[copy_cache] success')
 
     def deallocate_blocks_cache(self, cache: Cache) -> None:
         check_isinstance("cache", cache, Cache)
@@ -179,7 +177,6 @@ class CacheManager(object):
         handle_llm_status(ret, '[deallocate_blocks_cache]', f'cache_id = {cache.cache_id}')
         cache._tensor_addrs = []
         cache._valid = False
-        log.info('[deallocate_blocks_cache] success')
 
     def deallocate_cache(self, cache: Cache) -> None:
         """
@@ -199,7 +196,6 @@ class CacheManager(object):
         handle_llm_status(ret, '[deallocate_cache]', f'cache_id = {cache.cache_id}')
         cache._tensor_addrs = []
         cache._valid = False
-        log.info('[deallocate_cache] success')
 
     def pull_blocks(self, src_cache_key: Union[CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey],
                     dst_cache: Cache, src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
@@ -242,7 +238,6 @@ class CacheManager(object):
         param = (-1, 0, src_blocks, dst_blocks, src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_datadist.pull_cache_v2(dst_cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_blocks]', src_cache_key)
-        log.info('[pull_blocks] success')
 
     def pull_cache(self,
                    cache_key: Union[CacheKey, CacheKeyByIdAndIndex],
@@ -285,7 +280,6 @@ class CacheManager(object):
         param = (size, batch_index, [], [], src_tensor_indices, dst_tensor_indices, -1, -1)
         ret = self._llm_datadist.pull_cache_v2(cache.cache_id, packed_cache_key, param)
         handle_llm_status(ret, '[pull_cache]', cache_key)
-        log.info('[pull_cache] success')
 
     def register_cache(self, cache_desc: CacheDesc, addrs: List[int],
                        cache_keys: Union[Tuple[CacheKey], List[CacheKey]] = (),
@@ -358,7 +352,6 @@ class CacheManager(object):
         log.info('[remove_cache_key] start, cache_key = %s', cache_key)
         ret = self._llm_datadist.remove_cache_key_v2(pack_cache_key(cache_key))
         handle_llm_status(ret, '[remove_cache_key]', cache_key)
-        log.info('[remove_cache_key] success')
 
     def set_is_call_linked(self):
         self._is_call_linked = True
@@ -420,7 +413,6 @@ class CacheManager(object):
                                                 (default_cache_id, [dst_cache.tensor_addrs]),
                                                 block_size, swap_type, self._llm_datadist.dict_to_vector(src_to_dst))
         handle_llm_status(ret, '[swap_blocks]', 'swap blocks failed')
-        log.info('[swap_blocks] success')
 
     def transfer_cache_async(self,
                              src_cache: Cache,
@@ -470,7 +462,6 @@ class CacheManager(object):
             block_config = (0, [], [])
             ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
             handle_llm_status(ret, '[push_cache]', dst_cache_key)
-        log.info('[push_cache] success')
 
     def push_blocks(self,
                     dst_cache_key: BlocksCacheKey,
@@ -507,7 +498,6 @@ class CacheManager(object):
                             dst_blocks if dst_blocks is not None else [])
             ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
             handle_llm_status(ret, '[push_cache]', dst_cache_key)
-        log.info('[push_cache] success')
 
     def _get_remote_accessible(self, func_name, cache_desc: CacheDesc, remote_accessible: Optional[bool] = None):
         if remote_accessible is None:

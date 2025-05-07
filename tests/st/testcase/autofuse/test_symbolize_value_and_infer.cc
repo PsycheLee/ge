@@ -178,25 +178,25 @@ TEST_F(SymbolizeValueST, test_symbolize_value_and_repeat_infer) {
                    .Build("data4");
 
   auto repeat1 = OP_CFG("Repeat")
-                     .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4})
+                     .TensorDesc(FORMAT_ND, DT_INT32, {-1, 2, 3, 4})
                      .InCnt(2)
                      .OutCnt(1)
                      .OutNames({"y"})
                      .Build("repeat1");
   auto repeat2 = OP_CFG("Repeat")
-                     .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4})
+                     .TensorDesc(FORMAT_ND, DT_INT64, {-1, 2, 3, 4})
                      .InCnt(2)
                      .OutCnt(1)
                      .OutNames({"y"})
                      .Build("repeat2");
   auto repeat3 = OP_CFG("Repeat")
-                     .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4})
+                     .TensorDesc(FORMAT_ND, DT_UINT32, {-1, 2, 3, 4})
                      .InCnt(2)
                      .OutCnt(1)
                      .OutNames({"y"})
                      .Build("repeat3");
   auto repeat4 = OP_CFG("Repeat")
-                     .TensorDesc(FORMAT_ND, DT_FLOAT, {-1, 2, 3, 4})
+                     .TensorDesc(FORMAT_ND, DT_UINT64, {-1, 2, 3, 4})
                      .InCnt(2)
                      .OutCnt(1)
                      .OutNames({"y"})
@@ -251,7 +251,6 @@ TEST_F(SymbolizeValueST, test_symbolize_value_and_repeat_infer) {
   GraphManager graph_manager;
   auto ret = graph_manager.AutoFuseForGraph(graph, {tensor0, tensor1, tensor2, tensor3, tensor4});
   ASSERT_EQ(ret, GRAPH_SUCCESS);
-
   auto shape_env = graph->GetAttrsGroup<ShapeEnvAttr>();
   ASSERT_NE(shape_env, nullptr);
   ShapeEnvGuarder guarder(shape_env);  // 此处是为了用例最后校验hint，需要保证有shape_env

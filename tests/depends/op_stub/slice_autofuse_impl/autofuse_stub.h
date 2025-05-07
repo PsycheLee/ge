@@ -16,3 +16,4 @@ class TilingSymbolEvalContext;
 extern "C" uint32_t TilingFunc(TilingSymbolEvalContext *context);
 extern "C" size_t GetTilingDataSize();
 extern "C" ge::graphStatus InferShape(gert::InferShapeContext *context);
+extern "C" ge::graphStatus GetSymbolTilingCacheKey(TilingSymbolEvalContext *context);

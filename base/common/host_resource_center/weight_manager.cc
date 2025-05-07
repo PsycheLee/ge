@@ -31,6 +31,7 @@ Status WeightManager::AddResource(const std::shared_ptr<AttrHolder> &attr_holder
 
 Status WeightManager::TakeoverResources(const std::shared_ptr<AttrHolder> &attr_holder) {
   auto op_desc = std::dynamic_pointer_cast<OpDesc>(attr_holder);
+  GE_ASSERT_NOTNULL(op_desc);
   if (!ConstantUtils::IsRealConst(op_desc)) {
     return SUCCESS;
   }

@@ -292,7 +292,10 @@ TEST_F(UtestGraphOptimizeTest, test_optimizers_succ) {
   ret = base_optimize.OptimizeOriginalGraph(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 
-  ret = base_optimize.OptimizeOriginalGraphJudgeInsert(compute_graph);
+  ret = base_optimize.OptimizeOriginalGraphJudgePrecisionInsert(compute_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  ret = base_optimize.OptimizeOriginalGraphJudgeFormatInsert(compute_graph);
   EXPECT_EQ(ret, SUCCESS);
 
   ret = base_optimize.OptimizeOriginalGraphForQuantize(compute_graph);
@@ -324,7 +327,7 @@ TEST_F(UtestGraphOptimizeTest, test_optimizers_fail) {
   ret = base_optimize.OptimizeOriginalGraph(compute_graph);
   EXPECT_EQ(ret, FAILED);
 
-  ret = base_optimize.OptimizeOriginalGraphJudgeInsert(compute_graph);
+  ret = base_optimize.OptimizeOriginalGraphJudgePrecisionInsert(compute_graph);
   EXPECT_EQ(ret, FAILED);
 
   ret = base_optimize.OptimizeOriginalGraphForQuantize(compute_graph);
@@ -361,7 +364,7 @@ TEST_F(UtestGraphOptimizeTest, test_optimizers_composite) {
   GraphOptimize base_optimize;
   EXPECT_EQ(base_optimize.OptimizeOriginalGraph(compute_graph), SUCCESS);
 
-  EXPECT_EQ(base_optimize.OptimizeOriginalGraphJudgeInsert(compute_graph), SUCCESS);
+  EXPECT_EQ(base_optimize.OptimizeOriginalGraphJudgePrecisionInsert(compute_graph), SUCCESS);
 
   EXPECT_EQ(base_optimize.OptimizeOriginalGraphForQuantize(compute_graph), SUCCESS);
 
@@ -392,7 +395,7 @@ TEST_F(UtestGraphOptimizeTest, test_optimizers_exclude) {
   base_optimize.exclude_engines_.insert("DNN_VM_DVPP");
   EXPECT_EQ(base_optimize.OptimizeOriginalGraph(compute_graph), SUCCESS);
 
-  EXPECT_EQ(base_optimize.OptimizeOriginalGraphJudgeInsert(compute_graph), SUCCESS);
+  EXPECT_EQ(base_optimize.OptimizeOriginalGraphJudgePrecisionInsert(compute_graph), SUCCESS);
 
   EXPECT_EQ(base_optimize.OptimizeOriginalGraphForQuantize(compute_graph), SUCCESS);
 

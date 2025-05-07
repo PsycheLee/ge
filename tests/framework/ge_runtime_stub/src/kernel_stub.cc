@@ -78,12 +78,14 @@ KernelStub &KernelStub::SetUp(const std::string &kernel_name, const KernelRegist
 KernelStub &KernelStub::StubTiling() {
   SetUp("TilingParse", FakeTilingParse);
   SetUp("Tiling", FakeTiling);
+  SetUp("CacheableTiling", FakeTiling);
   return *this;
 }
 
 KernelStub &KernelStub::StubTilingWithCustomTiling(KernelRegistry::KernelFunc stub_run_func) {
   SetUp("TilingParse", FakeTilingParse);
   SetUp("Tiling", stub_run_func);
+  SetUp("CacheableTiling", stub_run_func);
   return *this;
 }
 

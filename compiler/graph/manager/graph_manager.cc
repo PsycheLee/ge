@@ -969,7 +969,10 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
                     compute_graph->GetName().c_str());
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kPrepareOptimize);
   GM_RUN_AND_DUMP_PERF("PrepareRunningFormatRefiner", stages.preparer.PrepareRunningFormatRefiner);
-  GM_RUN_AND_DUMP_PERF("RefineRunningFormat", stages.optimizer.OptimizeOriginalGraphJudgeInsert, compute_graph);
+  GM_RUN_AND_DUMP_PERF("RefineRunningPrecision",
+      stages.optimizer.OptimizeOriginalGraphJudgePrecisionInsert, compute_graph);
+  GM_RUN_AND_DUMP_PERF("RefineRunningFormat",
+      stages.optimizer.OptimizeOriginalGraphJudgeFormatInsert, compute_graph);
   GM_RUN_AND_DUMP_PERF("SubexpressionMigration", SubexpressionMigration, compute_graph);
   GE_RUN(GraphManager, stages.preparer.RecordAIPPInfo, compute_graph);
   if (IsTailingOptimization()) {

@@ -263,6 +263,7 @@ class BgTilingUT : public BgTestAutoCreateFrame {
 
  protected:
   void SetUp() override {
+    setenv("ENABLE_TILING_CACHE", "0", 1);
     ValueHolder::PushGraphFrame();
     auto init = ValueHolder::CreateVoid<bg::ValueHolder>("Init", {});
     auto main = ValueHolder::CreateVoid<bg::ValueHolder>("Main", {});
@@ -284,6 +285,7 @@ class BgTilingUT : public BgTestAutoCreateFrame {
     BgTest::TearDown();
     init_frame_.reset();
     de_init_frame_.reset();
+    unsetenv("ENABLE_TILING_CACHE");
   }
 
   std::unique_ptr<GraphFrame> init_frame_;

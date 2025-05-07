@@ -220,20 +220,20 @@ Status GraphOptimize::OptimizeAfterGraphNormalization(const ComputeGraphPtr& com
   return ret;
 }
 
-Status GraphOptimize::OptimizeOriginalGraphJudgeInsert(const ComputeGraphPtr &compute_graph) const {
-  GELOGD("OptimizeOriginalGraphJudgeInsert in");
+Status GraphOptimize::OptimizeOriginalGraphJudgePrecisionInsert(const ComputeGraphPtr &compute_graph) const {
+  GELOGD("OptimizeOriginalGraphJudgePrecisionInsert in");
 
   GE_CHECK_NOTNULL(compute_graph);
   std::vector<std::pair<std::string, GraphOptimizerPtr>> graph_optimizer;
-  const bool hostExecFlag = GetContext().GetHostExecFlag();
+  const bool host_exec_flag = GetContext().GetHostExecFlag();
   Status ret = GetValidGraphOptimizer(graph_optimizer);
   if (ret == SUCCESS) {
     for (auto iter = graph_optimizer.begin(); iter != graph_optimizer.end(); ++iter) {
-      if (hostExecFlag && (iter->first != kHostCpuEngine)) {
-        // graph exec on host, no need OptimizeOriginalGraphJudgeInsert for other engine.
+      if (host_exec_flag && (iter->first != kHostCpuEngine)) {
+        // graph exec on host, no need OptimizeOriginalGraphJudgePrecisionInsert for other engine.
         continue;
       }
-      GELOGD("Begin to refine running format by engine %s for graph %s", iter->first.c_str(),
+      GELOGD("Begin to refine running precision by engine %s for graph %s", iter->first.c_str(),
              compute_graph->GetName().c_str());
       ret = (iter->second)->OptimizeOriginalGraphJudgeInsert(*compute_graph);
       if (ret != SUCCESS) {
@@ -244,6 +244,28 @@ Status GraphOptimize::OptimizeOriginalGraphJudgeInsert(const ComputeGraphPtr &co
                ret, iter->first.c_str(), compute_graph->GetName().c_str());
         return ret;
       }
+    }
+  }
+  return ret;
+}
+
+Status GraphOptimize::OptimizeOriginalGraphJudgeFormatInsert(const ComputeGraphPtr &compute_graph) const {
+  GELOGD("OptimizeOriginalGraphJudgeFormatInsert in");
+  GE_CHECK_NOTNULL(compute_graph);
+  std::vector<std::pair<std::string, GraphOptimizerPtr>> graph_optimizer;
+  const bool host_exec_flag = GetContext().GetHostExecFlag();
+  Status ret = GetValidGraphOptimizer(graph_optimizer);
+  if (ret == SUCCESS) {
+    for (auto iter = graph_optimizer.begin(); iter != graph_optimizer.end(); ++iter) {
+      if (host_exec_flag && (iter->first != kHostCpuEngine)) {
+        // graph exec on host, no need OptimizeOriginalGraphJudgeFormatInsert for other engine.
+        continue;
+      }
+      GELOGD("Begin to refine running format by engine %s for graph %s", iter->first.c_str(),
+             compute_graph->GetName().c_str());
+      GE_ASSERT_SUCCESS((iter->second)->OptimizeOriginalGraphJudgeFormatInsert(*compute_graph),
+          "Call OptimizeOriginalGraphJudgeFormatInsert failed, engine_name:%s, graph_name:%s",
+          iter->first.c_str(), compute_graph->GetName().c_str());
     }
   }
   return ret;

@@ -224,12 +224,13 @@ bool TilingCacheUtils::IsTilingCacheEnabled() {
   const char *enable_tiling_cache_env = nullptr;
   MM_SYS_GET_ENV(MM_ENV_ENABLE_TILING_CACHE, enable_tiling_cache_env);
   if (enable_tiling_cache_env != nullptr) {
-    if (strcmp(enable_tiling_cache_env, "1") == 0) {
-      GELOGD("[TilingCache]Enable CacheableTiling, ENABLE_TILING_CACHE = %s", enable_tiling_cache_env);
-      return true;
+    if (strcmp(enable_tiling_cache_env, "0") == 0) {
+      GELOGD("[TilingCache]Disable CacheableTiling, ENABLE_TILING_CACHE = %s", enable_tiling_cache_env);
+      return false;
     }
   }
-  return false;
+  GELOGD("[TilingCache]Enable CacheableTiling");
+  return true;
 }
 
 bool TilingCacheUtils::IsOpSupportTilingCache(const ge::NodePtr &node, LoweringGlobalData &global_data,

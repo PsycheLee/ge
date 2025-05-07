@@ -99,7 +99,7 @@ TEST_F(HostInputsProcFuseUT, TestSingleAicoreGraph) {
                                         {"SelectL1Allocator", 1},
                                         {"SelectL2Allocator", 1},
                                         {"SplitDataTensor", 2},
-                                        {"Tiling", 1},
+                                        {"CacheableTiling", 1},
                                         {"TilingAppendWorkspace", 1},
                                         {"TilingAppendDfxInfo", 1}}),
             "success");
@@ -210,7 +210,7 @@ TEST_F(HostInputsProcFuseUT, TestTwoAicoreGraph) {
                                         {"SelectL1Allocator", 1},
                                         {"SelectL2Allocator", 1},
                                         {"SplitDataTensor", 2},
-                                        {"Tiling", 2},
+                                        {"CacheableTiling", 2},
                                         {"TilingAppendWorkspace", 2},
                                         {"TilingAppendDfxInfo", 2}}),
             "success");
