@@ -67,5 +67,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Sigmoid)          \
   OP(Concat)           \
   OP(Where)            \
-  OP(Gather)
+  OP(Gather)           \
+  OP(BitwiseAnd)       \
+  OP(Ln)
 #endif
