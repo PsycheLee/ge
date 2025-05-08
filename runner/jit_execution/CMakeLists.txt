@@ -38,3 +38,6 @@ target_link_libraries(jit_exe PRIVATE
         json
         static_mmpa
 )
+
+install(TARGETS jit_exe OPTIONAL
+   ARCHIVE DESTINATION ${INSTALL_LIBRARY_DIR})
