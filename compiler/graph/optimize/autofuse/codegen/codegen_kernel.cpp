@@ -1682,19 +1682,6 @@ void CreateComputeNodeOuterFor(const TPipe &tpipe, const std::vector<std::string
   ss << "}" << std::endl;
 }
 
-// if input stride and ouput stride is same, will be process as continuous
-bool IsCastContinuous(const Tensor &input, const Tensor &output) {
-  if (input.vectorized_strides.size() != output.vectorized_strides.size()) {
-    return false;
-  }
-  for (int64_t i = input.vectorized_strides.size() - 1; i >= 0; i--) {
-    if (input.vectorized_strides[i] != output.vectorized_strides[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-
 Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -1711,15 +1698,6 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   std::string y_dtype;
   GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
   GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, y_dtype), "get name of dtype:%d failed", static_cast<int32_t>(y.dtype));
-  stringstream ss;
-  if (IsCastContinuous(x, y)) {
-    ss << "CastExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "[" <<
-      tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "<< x.actual_size << ", " <<
-      tpipe.tmp_buf << ");" << std::endl;
-      result = ss.str();
-      return ge::SUCCESS;
-  }
-
   ApiLoopParams param;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
@@ -1727,7 +1705,7 @@ Status CastApicall(std::string unaryname, const TPipe &tpipe, const std::vector<
   ub_outputs.push_back(y);
   bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
   GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
-
+  stringstream ss;
   if (param.outer_repeats.size() == 0) {
     ss << "CastExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " << x << "[" <<
       tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "<< x.actual_size << ", " <<
