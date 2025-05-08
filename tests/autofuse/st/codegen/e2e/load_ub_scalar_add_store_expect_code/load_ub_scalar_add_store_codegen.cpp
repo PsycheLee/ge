@@ -25,7 +25,7 @@ TEST_F(LoadUbScalarAddStoreTest, LoadUbScalarAddStoreCodegen) {
   ge::AscGraph test_graph("load_ub_scalar_add_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_ub_scalar_add_storeTilingData t = *(load_ub_scalar_add_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadUbScalarAddStore_BeforeAutofuse(test_graph, ge::DT_FLOAT, ge::DT_FLOAT);
   LoadUbScalarAddStore_AfterInferOutput(test_graph, ge::DT_FLOAT, ge::DT_FLOAT);
@@ -51,6 +51,7 @@ TEST_F(LoadUbScalarAddStoreTest, LoadUbScalarAddStoreCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_ub_scalar_add_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

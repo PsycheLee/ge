@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_where_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_where_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data);
-extern "C" void GetTiling(load_where_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadWhereStore_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -14,7 +14,7 @@ TEST_P(E2E_LoadWhereStore_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
-  load_where_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   uint8_t *x1 = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t));
   float *x2 = (float *)AscendC::GmAlloc(test_size * sizeof(float));
   float *x3 = (float *)AscendC::GmAlloc(test_size * sizeof(float));

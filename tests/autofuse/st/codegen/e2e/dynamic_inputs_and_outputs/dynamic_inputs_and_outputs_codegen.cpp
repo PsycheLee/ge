@@ -60,12 +60,12 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
   ge::AscGraph test_graph("dynamic_inputs_and_outputs");
   std::string tiling_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  dynamic_inputs_and_outputsTilingData t = *(dynamic_inputs_and_outputsTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_cast_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_cast_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_cast_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -76,6 +76,7 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     auto schedule_result = GenTestCase(10);
+    schedule_result.fused_graph_name = ge::AscendString("dynamic_inputs_and_outputs");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     codegen::CodegenResult result;
     EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);

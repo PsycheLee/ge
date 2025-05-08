@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "concat_last_dim_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void concat_last_dim(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(concat_last_dimTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_ConcatLastDim_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -15,7 +15,7 @@ TEST_P(E2E_ConcatLastDim_Code, ConcatLastDim) {
   int test_size_x2 = test_shape[2] * test_shape[3];
   int test_size_y = test_shape[0] * (test_shape[1] + test_shape[3]);
 
-  concat_last_dimTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x1 = (float*)AscendC::GmAlloc(test_size_x1 * sizeof(float));
   float* x2 = (float*)AscendC::GmAlloc(test_size_x2 * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(test_size_y * sizeof(float));

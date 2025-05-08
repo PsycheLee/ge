@@ -229,6 +229,8 @@ if (ENABLE_OPEN_SRC)
     install(FILES compiler/python/__init__.py
                   compiler/python/asc_codegen_compile.py
                   compiler/python/ascbc_kernel_compile.py
+                  compiler/python/compile_adapter.py
+                  compiler/python/ascendc_compile.py
         DESTINATION python/site-packages/autofuse OPTIONAL COMPONENT packages EXCLUDE_FROM_ALL
     )
 

@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_compare_ub_scalar_tensor_eq_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_compare_ub_scalar_tensor_eq_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_compare_ub_scalar_tensor_eq_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadCompareHalfTensorEqStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -29,7 +29,7 @@ TEST_P(E2E_LoadCompareHalfTensorEqStore_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0];
 
-  load_compare_ub_scalar_tensor_eq_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   half *x1 = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
   half *x2 = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
   uint8_t *expect = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);

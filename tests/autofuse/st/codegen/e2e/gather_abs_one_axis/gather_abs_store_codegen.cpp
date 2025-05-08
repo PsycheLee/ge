@@ -38,7 +38,7 @@ TEST_F(GatherAbsStoreTest, GatherAbsStoreCodegen) {
   ge::AscGraph test_graph(ascgen_utils::GenValidName(graph_name).c_str());
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  gather_abs_storeTilingData t = *(gather_abs_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   GatherAbsStore_BeforeAutofuse(test_graph);
   GatherAbsStore_AfterInferOutput(test_graph);
@@ -58,7 +58,7 @@ TEST_F(GatherAbsStoreTest, GatherAbsStoreCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // gather_abs_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // gather_abs_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // gather_abs_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -69,6 +69,7 @@ TEST_F(GatherAbsStoreTest, GatherAbsStoreCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result0;
+    schedule_result0.fused_graph_name = ge::AscendString(ascgen_utils::GenValidName(graph_name).c_str());
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result0};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

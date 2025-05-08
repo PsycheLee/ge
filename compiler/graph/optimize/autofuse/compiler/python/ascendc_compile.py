@@ -4,8 +4,11 @@ import shutil
 import tempfile
 import argparse
 import subprocess
+import platform
 from typing import List
 from tbe.common.platform.platform_info import get_soc_spec
+PYF_PATH = os.path.dirname(os.path.realpath(__file__))
+ASCEND_PATH = os.path.join(PYF_PATH, "..", "..", "..", "..", "latest")
 
 class ExtractError(Exception):
     """Extract host stub base exception."""
@@ -19,8 +22,8 @@ def generate_cmake_lists(args: argparse.Namespace):
     source += "project(Ascend_C)\n"
     source += "set(CMAKE_CXX_STANDARD 17)\n"
     source += "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
-
-    source += f"set(SOC_VERSION {get_soc_spec("SHORT_SOC_VERSION")} CACHE STRING \"system on chip type\")\n"
+    soc_version = get_soc_spec("FULL_SOC_VERSION").lower()
+    source += f"set(SOC_VERSION {soc_version} CACHE STRING \"system on chip type\")\n"
 
     # 获取特定环境变量的值
     home_dir = os.environ.get('ASCEND_OPP_PATH')
@@ -71,9 +74,18 @@ def generate_cmake_lists(args: argparse.Namespace):
     source += f"     OUTPUT_NAME {base_file}.so\n"
     source += f"     PREFIX \"\"\n"
     source += f"     SUFFIX \"\")\n"
+    machine = platform.machine()
 
-    source += f"target_link_libraries({base_file} PRIVATE {base_file}_kernel)\n\n"
-
+    source += f"target_link_libraries({base_file} PRIVATE {base_file}_kernel c_sec ascendalog platform tiling_api)\n"
+    source += f"target_include_directories({base_file} PRIVATE\n"
+    source += f"    {ASCEND_PATH}/include\n"
+    source += f"    {ASCEND_PATH}/include/experiment\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
+    source += "    )\n\n"
+    source += f"target_compile_options({base_file} PRIVATE\n"
+    source += ("    -O2 -fno-common -Werror -Wextra -Wfloat-equal -fvisibility=default -DLOG_CPP"
+               " -ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}/=\n")
+    source += ")\n\n"
     source += f"ascendc_compile_options({base_file}_kernel PRIVATE\n"
     source += "  -DHAVE_TILING\n"
 
@@ -92,6 +104,7 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--compile_options',  help='Compile options.')
     parser.add_argument('--job', type=str, help='Jobs num.')
     parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
+    parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
 
     return parser.parse_args(argv)
 

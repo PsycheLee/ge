@@ -33,7 +33,7 @@ TEST_F(LoadStoreUT, DiscreteStoreMergeAxisCodegen) {
   ge::AscGraph test_graph("discrete_store_merge_axis");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  discrete_store_merge_axisTilingData t = *(discrete_store_merge_axisTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadAbsStore_BeforeAutofuse_DiscreteStoreMergeAxis(test_graph);
   LoadAbsStore_AfterInferOutput(test_graph);
@@ -61,6 +61,7 @@ TEST_F(LoadStoreUT, DiscreteStoreMergeAxisCodegen) {
 
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("discrete_store_merge_axis");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

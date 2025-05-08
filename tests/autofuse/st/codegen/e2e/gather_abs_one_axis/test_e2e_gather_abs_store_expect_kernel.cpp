@@ -2,9 +2,9 @@
 #include <iostream>
 #include "tikicpulib.h"
 
-#include "gather_abs_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void gather_abs_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(gather_abs_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_GatherAbsStore_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -15,7 +15,7 @@ TEST_P(E2E_GatherAbsStore_Code, CalculateCorrect) {
   uint32_t block_dim = 20;
   int test_size = test_shape[1] * test_shape[2];
 
-  gather_abs_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *x1 = (float *)AscendC::GmAlloc(test_shape[0] * sizeof(float));
   int64_t *x2 = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t));
   float *y = (float *)AscendC::GmAlloc(test_size * sizeof(float));

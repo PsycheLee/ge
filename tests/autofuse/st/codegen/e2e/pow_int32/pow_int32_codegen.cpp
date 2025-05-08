@@ -33,7 +33,7 @@ TEST_F(PowInt32UT, CompareTwoHalfTensorCodegen) {
   ge::AscGraph test_graph("pow_int32");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  pow_int32TilingData t = *(pow_int32TilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> test_impl_graphs;
   PowInt32_AfterAutofuse(test_graph, test_impl_graphs, ge::DT_INT32);
@@ -43,7 +43,7 @@ TEST_F(PowInt32UT, CompareTwoHalfTensorCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // pow_int32_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // pow_int32_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // pow_int32_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -54,6 +54,7 @@ TEST_F(PowInt32UT, CompareTwoHalfTensorCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("pow_int32");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

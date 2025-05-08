@@ -29,7 +29,7 @@ TEST_F(LoadBroadcastAxisS1StoreTest, LoadBroadcastAxisS1StoreCodegen) {
   ge::AscGraph graph("load_broadcast_axis_s1_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_axis_s1_storeTilingData t = *(load_broadcast_axis_s1_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadBroadcastStore_BeforeAutofuse(graph, 1, ge::DT_FLOAT);
 
@@ -42,7 +42,7 @@ TEST_F(LoadBroadcastAxisS1StoreTest, LoadBroadcastAxisS1StoreCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_broadcast_axis_s1_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_broadcast_axis_s1_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_broadcast_axis_s1_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
   
   try {
     codegen::Codegen c(codegen::CodegenOptions{
@@ -50,6 +50,7 @@ TEST_F(LoadBroadcastAxisS1StoreTest, LoadBroadcastAxisS1StoreCodegen) {
         .tiling_lib_codegen_symbol = "CodegenTiling",
     });
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_broadcast_axis_s1_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
     codegen::CodegenResult result;

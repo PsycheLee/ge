@@ -1,7 +1,7 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "schedule_multi_group_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void schedule_multi_group(GM_ADDR data0, GM_ADDR data1, GM_ADDR output0, GM_ADDR workspace, GM_ADDR gm_tiling_data);
 
 class E2E_ScheduleMultiGroup_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>>  {
@@ -14,7 +14,7 @@ TEST_P(E2E_ScheduleMultiGroup_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1];
 
-  schedule_multi_groupTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   half *x1 = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
   half *x2 = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
   half *y = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);

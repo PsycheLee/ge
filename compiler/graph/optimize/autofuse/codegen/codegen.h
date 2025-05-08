@@ -24,18 +24,20 @@ class Codegen {
  public:
   explicit Codegen(const CodegenOptions& options);
   Status Generate(const ascir::HintGraph &graph,
-                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
+                  const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
   Status Generate(const ascir::HintGraph &graph,
-                         const std::map<std::string, std::string> &shape_info,
-                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
+                  const std::map<std::string, std::string> &shape_info,
+                  const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
+  Status GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
 
   std::string GenerateProto(const ascir::HintGraph& graph) const;
-  std::string GenerateTilingData(const ascir::HintGraph& graph,
-                                 const std::vector<ascir::ScheduleResult>& schedule_results) const;
-  std::string GenerateTiling(const ascir::HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
+  std::string GenerateTilingData(const std::vector<ascir::ScheduleResult>& schedule_results) const;
+  std::string GenerateTiling(const std::vector<ascir::ScheduleResult>& schedule_results,
                              const std::map<std::string, std::string> &shape_info) const;
-  Status GenerateKernel(const ascir::HintGraph &graph,
-                        const std::vector<ascir::ScheduleResult> &schedule_results, std::string &result) const;
+  std::string GenerateTilingForInductor(const std::vector<ascir::ScheduleResult>& schedule_results) const;
+                             
+  Status GenerateKernel(const std::vector<ascir::ScheduleResult> &schedule_results, std::string &result,
+                        bool is_inductor = false) const;
   std::string GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const;
   std::string GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
                                  const std::map<std::string, std::string> &shape_info) const;

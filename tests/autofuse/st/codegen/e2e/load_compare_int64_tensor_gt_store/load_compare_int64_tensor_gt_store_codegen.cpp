@@ -33,7 +33,7 @@ TEST_F(LoadCompareTensorGtStoreUT, CompareTwoInt64TensorCodegen) {
   ge::AscGraph test_graph("load_compare_int64_tensor_gt_store");
   std::string tilig_stub = R"(
     #define REGISTER_TILING_DEFAULT(tiling)
-    #define GET_TILING_DATA(t, tiling)  load_compare_int64_tensor_gt_storeTilingData t = *(load_compare_int64_tensor_gt_storeTilingData*)tiling;
+    #define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
     )";
   std::vector<ge::AscGraph> test_impl_graphs;
   LoadCompareTensorGtStore_AfterAutofuse(test_graph, test_impl_graphs, ge::DT_INT64);
@@ -43,7 +43,7 @@ TEST_F(LoadCompareTensorGtStoreUT, CompareTwoInt64TensorCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_compare_int64_tensor_gt_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_compare_int64_tensor_gt_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_compare_int64_tensor_gt_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -54,6 +54,7 @@ TEST_F(LoadCompareTensorGtStoreUT, CompareTwoInt64TensorCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_compare_int64_tensor_gt_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

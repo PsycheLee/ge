@@ -4,5 +4,5 @@ add_codegen_e2e_st_test(discrete_store_merge_axis        # 用于拼接生成第
     KERNEL_SRC                                           # 第一类用例执行生成的文件，同时也作为第二类用例的源文件
         discrete_store_merge_axis_kernel.cpp
         discrete_store_merge_axis_tiling.cpp
-        discrete_store_merge_axis_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_discrete_store_merge_axis_kernel.cpp)   # 第二类用例的源文件

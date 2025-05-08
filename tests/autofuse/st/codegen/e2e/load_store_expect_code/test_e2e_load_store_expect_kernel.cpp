@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_store(GM_ADDR x, GM_ADDR y, GM_ADDR y2, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadBroadcastShapeOneStoreTest_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -30,7 +30,7 @@ TEST_P(E2E_LoadBroadcastShapeOneStoreTest_Code, CalculateCorrect) {
   uint32_t s1 = GetParam()[1];
   uint32_t out_size = s0 * s1;
 
-  load_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   half *x = (half *)AscendC::GmAlloc(s0 * sizeof(half) + 32);
   half *expect1 = (half *)AscendC::GmAlloc(s0 * sizeof(half) + 32);
   half *y1 = (half *)AscendC::GmAlloc(s0 * sizeof(half) + 32);

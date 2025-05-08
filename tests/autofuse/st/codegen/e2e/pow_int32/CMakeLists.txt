@@ -4,5 +4,5 @@ add_codegen_e2e_st_test(pow_int32
     KERNEL_SRC
         pow_int32_kernel.cpp
         pow_int32_tiling.cpp
-        pow_int32_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_pow_int32_expect_kernel.cpp)

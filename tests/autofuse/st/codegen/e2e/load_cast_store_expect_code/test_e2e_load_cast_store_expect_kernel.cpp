@@ -1,11 +1,10 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_cast_store_tiling_data.h"
-#include "load_cast_store_uint8_tiling_data.h"
+#include "autofuse_tiling_data.h"
 
 extern "C" __global__ __aicore__ void load_cast_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_cast_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadCastStore_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -16,7 +15,7 @@ TEST_P(E2E_LoadCastStore_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
-  load_cast_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *x = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   int16_t *y = (int16_t *)AscendC::GmAlloc(test_size * sizeof(int16_t) + 32);
   int16_t *expect = (int16_t *)AscendC::GmAlloc(test_size * sizeof(int16_t) + 32);
@@ -72,7 +71,7 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, E2E_LoadCastStore_Code,
                       ));
 
 extern "C" __global__ __aicore__ void load_cast_store_uint8(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling_uint8(load_cast_store_uint8TilingData& tiling_data);
+extern "C" void GetTiling_uint8(AutofuseTilingData& tiling_data);
 
 class E2E_LoadCastStore_Code_U8 : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -82,7 +81,7 @@ TEST_P(E2E_LoadCastStore_Code_U8, CalculateCorrectU82F32) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
-  load_cast_store_uint8TilingData tiling_data;
+  AutofuseTilingData tiling_data;
   uint8_t *x = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
   float *y = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   float *expect = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);

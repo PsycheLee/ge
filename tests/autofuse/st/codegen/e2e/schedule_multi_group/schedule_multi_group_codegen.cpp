@@ -204,6 +204,7 @@ void MultiGroupDoScheduler(std::vector<ascir::ScheduleResult> &schedule_results,
   sch_groups2.impl_graphs.push_back(impl_graphs_group[1]);
 
   ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString("schedule_multi_group");
   schedule_result.schedule_groups.push_back(sch_groups1);
   schedule_result.schedule_groups.push_back(sch_groups2);
 
@@ -337,7 +338,7 @@ TEST_F(ScheduleMultiGoupTest, ScheduleMultiGoupCodegen) {
   std::vector<ascir::ScheduleResult> schedule_results;
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  schedule_multi_groupTilingData t = *(schedule_multi_groupTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> impl_graphs;
 
@@ -346,7 +347,7 @@ TEST_F(ScheduleMultiGoupTest, ScheduleMultiGoupCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // schedule_multi_group_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // schedule_multi_group_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // schedule_multi_group_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{

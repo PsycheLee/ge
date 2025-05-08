@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_strided_slice_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_strided_slice_store(GM_ADDR x1, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_strided_slice_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadStridedSliceStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -28,7 +28,7 @@ TEST_P(E2E_LoadStridedSliceStore_Code, CalculateCorrect) {
   uint32_t block_dim = 1;
   auto x1_shape = test_shape[0] * (test_shape[1] + test_shape[2]);
   auto y_shape = test_shape[0] * test_shape[2];
-  load_strided_slice_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *x1 = (float *)AscendC::GmAlloc(x1_shape * sizeof(float));
   float *expect = (float *)AscendC::GmAlloc(y_shape * sizeof(float));
   float *y = (float *)AscendC::GmAlloc(y_shape * sizeof(float));

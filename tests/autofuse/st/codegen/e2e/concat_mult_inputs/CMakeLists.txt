@@ -4,5 +4,5 @@ add_codegen_e2e_st_test(concat_mult_inputs        # 用于拼接生成第一二�
     KERNEL_SRC                                           # 第一类用例执行生成的文件，同时也作为第二类用例的源文件
         concat_mult_inputs_kernel.cpp
         concat_mult_inputs_tiling.cpp
-        concat_mult_inputs_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_concat_mult_inputs_kernel.cpp)   # 第二类用例的源文件

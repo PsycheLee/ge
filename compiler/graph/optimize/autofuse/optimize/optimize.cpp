@@ -498,13 +498,15 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
   for (const auto &exp : original_var_set) {
     hint_graph.CreateSizeVar(exp);
   }
+
+  GE_ASSERT_SUCCESS(Optimize(hint_graph, schedule_results), "optimize failed, graph:[%s].", hint_graph.GetName());
   // modify origin var and fused_graph
   for (auto &result : schedule_results) {
     result.fused_graph_name = fused_graph->GetName().c_str();
     result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
   }
 
-  return Optimize(hint_graph, schedule_results);
+  return ge::SUCCESS;
 }
 
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
@@ -848,6 +850,7 @@ Status Optimizer::Optimize(ge::AscGraph &hint_graph, std::vector<::ascir::Schedu
   for (auto &schedule_result : schedule_results) {
     GE_CHK_STATUS_RET(BufQueAllocator().AllocBufQue(schedule_result));
     if (options_.graph_type == GraphType::kAscGraph) {
+      schedule_result.fused_graph_name = hint_graph.GetName().c_str();
       schedule_result.origin_vars.assign(original_var_set.begin(), original_var_set.end());
     }
     GELOGI("AllocBufQue end");

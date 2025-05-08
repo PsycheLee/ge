@@ -4611,7 +4611,7 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_li
   if (use_list_tensor) {
     ss << "#include \"kernel_operator_list_tensor_intf.h\"" << std::endl;
   }
-  ss << "#include \"" << CamelToLowerSneak(graph_name) << "_tiling_data.h\"" << std::endl;
+  ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
   ss << std::endl;
   ss << "using namespace AscendC;" << std::endl;
   ss << std::endl;
@@ -4629,7 +4629,7 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_li
 
 std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
                                       const ascir::ScheduleResult &schedule_result,
-                                      bool use_list_tensor) {
+                                      bool use_list_tensor, bool is_inductor) {
   const char* flags[] = {"extern \"C\"", "__global__", "__aicore__"};
   const char* return_type = "void";
 
@@ -4652,7 +4652,11 @@ std::string Kernel::KernelFuncDeclare(const std::string &graph_name,
     }
   }
   ss << GM_ADDR("workspace").AsArg() << ", ";
-  ss << GM_ADDR("gm_tiling_data").AsArg();
+  if (is_inductor) {
+    ss << "AutofuseTilingData t";
+  } else {
+    ss << GM_ADDR("gm_tiling_data").AsArg();
+  }
   ss << ")";
   return ss.str();
 }
@@ -4676,20 +4680,23 @@ std::string Kernel::GenTilingFuncCall(const std::string& impl_graph_name, const 
   return ss.str();
 }
 
-Status Kernel::GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
-                                        const std::vector<ascir::ScheduleResult> &schedule_results,
+Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult> &schedule_results,
                                         std::stringstream &ss, std::string &result,
-                                        bool use_list_tensor) {
+                                        bool use_list_tensor, bool is_inductor) {
   std::stringstream ss1;
-  std::string graph_name = GenValidName(graph.GetName());
-  ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor) << " {" << std::endl;
-  ss1 << "  REGISTER_TILING_DEFAULT(" << graph_name << "TilingData);" << std::endl;
-  ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+  std::string graph_name = GenValidName(schedule_results[0].fused_graph_name.GetString());
+  if (is_inductor) {
+    ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor, is_inductor) << " {" << std::endl;
+  } else {
+    ss1 << Kernel::KernelFuncDeclare(graph_name, schedule_results[0], use_list_tensor, is_inductor) << " {" << std::endl;
+    ss1 << "  REGISTER_TILING_DEFAULT(" << "AutofuseTilingData);" << std::endl;
+    ss1 << "  GET_TILING_DATA(t, gm_tiling_data);" << std::endl;
+  }
   if (use_list_tensor) {
     ss1 << "  ListTensorDesc " << kInputTensorDescName << "((__gm__ void *)inputs);" << std::endl;
     ss1 << "  ListTensorDesc " << kOutputTensorDescName << "((__gm__ void *)outputs);" << std::endl;
   }
-  std::string tiling_data_type = graph_name + "TilingData";
+  std::string tiling_data_type = "AutofuseTilingData";
   if ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1)) {
     auto schedule_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
     for (uint32_t i = 0; i < schedule_graphs.size(); i++) {

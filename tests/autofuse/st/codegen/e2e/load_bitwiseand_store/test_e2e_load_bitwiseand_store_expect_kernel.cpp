@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_bitwiseand_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_bitwiseand_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_bitwiseand_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadBitwiseAndStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -26,7 +26,7 @@ class E2E_LoadBitwiseAndStore_Code : public testing::Test, public testing::WithP
 TEST_P(E2E_LoadBitwiseAndStore_Code, CalculateCorrect) {
   auto test_shape = GetParam();
   uint32_t block_dim = 48;
-  load_bitwiseand_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
 
   uint8_t *x1 = (uint8_t *)AscendC::GmAlloc(test_shape[0] * sizeof(uint8_t) + 32);
   uint8_t *x2 = (uint8_t *)AscendC::GmAlloc(test_shape[0] * sizeof(uint8_t) + 32);

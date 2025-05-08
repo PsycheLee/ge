@@ -34,7 +34,7 @@ TEST_F(LoadRpodStoreSt, reduceProdTest) {
   ge::AscGraph test_graph("load_rprod_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_rprod_storeTilingData t = *(load_rprod_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadRprodStore_BeforeAutofuse(test_graph, ge::DT_FLOAT);
   LoadRprodStore_AfterAutofuse(test_graph, ge::DT_FLOAT);
@@ -47,7 +47,7 @@ TEST_F(LoadRpodStoreSt, reduceProdTest) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_abs_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_abs_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_abs_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -58,6 +58,7 @@ TEST_F(LoadRpodStoreSt, reduceProdTest) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_rprod_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

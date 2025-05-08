@@ -26,7 +26,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
   ge::AscGraph test_graph("load_cast_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_cast_storeTilingData t = *(load_cast_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadCastStore_BeforeAutofuse(test_graph, ge::DT_FLOAT, ge::DT_INT16);
   LoadCastStore_AfterInferOutput(test_graph, ge::DT_FLOAT, ge::DT_INT16);
@@ -40,7 +40,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_cast_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_cast_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_cast_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -51,6 +51,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_cast_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
@@ -68,7 +69,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
   ge::AscGraph test_graph_uint8("load_cast_store_uint8");
   std::string tilig_stub_uint8 = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_cast_store_uint8TilingData t = *(load_cast_store_uint8TilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadCastStore_BeforeAutofuse(test_graph_uint8, ge::DT_UINT8, ge::DT_FLOAT);
   LoadCastStore_AfterInferOutput(test_graph_uint8, ge::DT_UINT8, ge::DT_FLOAT);
@@ -81,7 +82,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
 
   std::string kernel_src_file_name_uint8 = "load_cast_store_uint8_kernel.cpp";      // load_cast_store_kernel.cpp
   std::string tiling_src_file_name_uint8 = "load_cast_store_uint8_tiling.cpp";      // load_cast_store_tiling.cpp
-  std::string tiling_data_src_file_name_uint8 = "load_cast_store_uint8_tiling_data.h"; // load_cast_store_tiling_data.h
+  std::string tiling_data_src_file_name_uint8 = "autofuse_tiling_data.h"; // autofuse_tiling_data.h
 
   try {
     auto codegen_uint8 = codegen::Codegen(codegen::CodegenOptions{
@@ -92,6 +93,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
     std::fstream tiling_data_file_uint8(tiling_data_src_file_name_uint8, std::ios::out);
 
     ascir::ScheduleResult schedule_result_uint8;
+    schedule_result_uint8.fused_graph_name = ge::AscendString("load_cast_store_uint8");
     std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
     InitScheduleResultsByImplGraphs(test_impl_graphs_uint8, schedule_results_uint8);
     codegen::CodegenResult result_uint8;

@@ -26,7 +26,7 @@ TEST_F(LoadWhereStoreTest, LoadWhereStoreCodegen) {
   ge::AscGraph test_graph("load_where_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_where_storeTilingData t = *(load_where_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadWhereStore_BeforeAutofuse(test_graph);
   LoadWhereStore_AfterInferOutput(test_graph);
@@ -40,7 +40,7 @@ TEST_F(LoadWhereStoreTest, LoadWhereStoreCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_where_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_where_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_where_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -52,6 +52,8 @@ TEST_F(LoadWhereStoreTest, LoadWhereStoreCodegen) {
 
     ascir::ScheduleResult schedule_result1;
     ascir::ScheduleResult schedule_result2;
+    schedule_result1.fused_graph_name = ge::AscendString("load_where_store");
+    schedule_result2.fused_graph_name = ge::AscendString("load_where_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result1, schedule_result2};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

@@ -1,12 +1,10 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 
-#include "load_broadcast_store_tiling_data.h"
-#include "load_broadcast_store_int64_tiling_data.h"
-#include "load_broadcast_store_uint8_tiling_data.h"
+#include "autofuse_tiling_data.h"
 
 extern "C" __global__ __aicore__ void load_broadcast_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_broadcast_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_Load_Broadcast_Store : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -16,7 +14,7 @@ TEST_P(E2E_Load_Broadcast_Store, BroadCastLast111) {
   uint32_t s0 = GetParam()[0];
   uint32_t s1 = GetParam()[1];
 
-  load_broadcast_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x = (float*)AscendC::GmAlloc(s0 * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(s0*s1 * sizeof(float));
   float* expect = (float*)AscendC::GmAlloc(s0*s1 * sizeof(float));
@@ -71,7 +69,7 @@ INSTANTIATE_TEST_SUITE_P(M32_K_BlockAlign, E2E_Load_Broadcast_Store,
    ));
 
 extern "C" __global__ __aicore__ void load_broadcast_store_int64(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling_int64(load_broadcast_store_int64TilingData& tiling_data);
+extern "C" void GetTiling_int64(AutofuseTilingData& tiling_data);
 
 class E2E_Load_Broadcast_Store_Int64 : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -81,7 +79,7 @@ TEST_P(E2E_Load_Broadcast_Store_Int64, BroadCastLast111_int64) {
   uint32_t s0 = GetParam()[0];
   uint32_t s1 = GetParam()[1];
 
-  load_broadcast_store_int64TilingData tiling_data;
+  AutofuseTilingData tiling_data;
   int64_t* x = (int64_t*)AscendC::GmAlloc(s0 * sizeof(int64_t));
   int64_t* y = (int64_t*)AscendC::GmAlloc(s0*s1 * sizeof(int64_t));
   int64_t* expect = (int64_t*)AscendC::GmAlloc(s0*s1 * sizeof(int64_t));
@@ -132,7 +130,7 @@ INSTANTIATE_TEST_SUITE_P(M32_K_BlockAlign, E2E_Load_Broadcast_Store_Int64,
    ));
 
 extern "C" __global__ __aicore__ void load_broadcast_store_uint8(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling_uint8(load_broadcast_store_uint8TilingData& tiling_data);
+extern "C" void GetTiling_uint8(AutofuseTilingData& tiling_data);
 
 class E2E_Load_Broadcast_Store_uint8 : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -142,7 +140,7 @@ TEST_P(E2E_Load_Broadcast_Store_uint8, BroadCastLast111_uint8) {
   uint32_t s0 = GetParam()[0];
   uint32_t s1 = GetParam()[1];
 
-  load_broadcast_store_uint8TilingData tiling_data;
+  AutofuseTilingData tiling_data;
   uint8_t* x = (uint8_t*)AscendC::GmAlloc(s0 * sizeof(uint8_t));
   uint8_t* y = (uint8_t*)AscendC::GmAlloc(s0*s1 * sizeof(uint8_t));
   uint8_t* expect = (uint8_t*)AscendC::GmAlloc(s0*s1 * sizeof(uint8_t));

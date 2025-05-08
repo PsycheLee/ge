@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "constant_load_gt_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void constant_load_gt_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(constant_load_gt_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_ConstantLoadGTStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -29,7 +29,7 @@ TEST_P(E2E_ConstantLoadGTStore_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0];
 
-  constant_load_gt_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   half *x = (half *)AscendC::GmAlloc(test_size * sizeof(half) + 32);
   uint8_t *expect = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);
   uint8_t *y = (uint8_t *)AscendC::GmAlloc(test_size * sizeof(uint8_t) + 32);

@@ -477,13 +477,12 @@ class Kernel {
                                 uint32_t index) const;
   static std::string KernelFuncDeclare(const std::string& graph_name,
                                        const ascir::ScheduleResult &schedule_result,
-                                       bool use_list_tensor = false);
+                                       bool use_list_tensor = false, bool is_inductor = false);
   Status GlobalTensorInit(std::string &result) const;
   Status LocalTensorQueBufAlloc(std::string &result, const ascir::ImplGraph &graph) const;
-  static Status GenKernelFuncByTilingKey(const ascir::HintGraph &graph,
-                                         const std::vector<ascir::ScheduleResult> &schedule_results,
+  static Status GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult> &schedule_results,
                                          std::stringstream &ss, std::string &result,
-                                         bool use_list_tensor = false);
+                                         bool use_list_tensor = false, bool is_inductor = false);
   void SetUseListTensor(bool use_list_tensor);
   Status ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id);
   Status OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_scalar) const;

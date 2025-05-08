@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_compare_int64_tensor_gt_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_compare_int64_tensor_gt_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_compare_int64_tensor_gt_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadCompareInt64TensorGtStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -29,7 +29,7 @@ TEST_P(E2E_LoadCompareInt64TensorGtStore_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0];
 
-  load_compare_int64_tensor_gt_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   int64_t *x1 = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
   int64_t *x2 = (int64_t *)AscendC::GmAlloc(test_size * sizeof(int64_t) + 32);
   int8_t *expect = (int8_t *)AscendC::GmAlloc(test_size * sizeof(int8_t) + 32);

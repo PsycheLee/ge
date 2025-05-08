@@ -35,7 +35,7 @@ graph.set_outputs([y])
 
 options = AutofuserOptions(tiling_lib_path="", tiling_lib_codegen_symbol="")
 fuser = Autofuser(options)
-impl_graphs = fuser.autofuse(graph)
+impl_graphs = fuser.schedule(graph)
 op_proto, tiling_def, host_tiling, op_kernel = fuser.codegen(graph, impl_graphs)
 
 #print(host_tiling)

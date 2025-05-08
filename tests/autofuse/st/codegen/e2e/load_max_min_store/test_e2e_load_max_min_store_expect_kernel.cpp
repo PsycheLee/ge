@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_max_min_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_max_min_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_max_min_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadMaxMinStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -26,7 +26,7 @@ class E2E_LoadMaxMinStore_Code : public testing::Test, public testing::WithParam
 TEST_P(E2E_LoadMaxMinStore_Code, CalculateCorrect) {
   auto test_shape = GetParam();
   uint32_t block_dim = 48;
-  load_max_min_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
 
   float *x1 = (float *)AscendC::GmAlloc(test_shape[0] * test_shape[1] * sizeof(float) + 32);
   float *x2 = (float *)AscendC::GmAlloc(test_shape[0] * test_shape[1] * sizeof(float) + 32);

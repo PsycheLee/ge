@@ -33,7 +33,7 @@ TEST_F(LoadCompareUbScalarEqStoreUT, CompareOneUbScalarTensorCodegen) {
   ge::AscGraph test_graph("load_compare_ub_scalar_tensor_eq_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_compare_ub_scalar_tensor_eq_storeTilingData t = *(load_compare_ub_scalar_tensor_eq_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> test_impl_graphs;
   LoadCompareUbScalarEqStore_AfterAutofuse(test_graph, test_impl_graphs, ge::DT_FLOAT16);
@@ -54,6 +54,7 @@ TEST_F(LoadCompareUbScalarEqStoreUT, CompareOneUbScalarTensorCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_compare_ub_scalar_tensor_eq_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

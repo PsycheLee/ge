@@ -11,10 +11,11 @@ int main(int argc, char *argv[]) {
   ge::AscGraph graph_multi_axis("load_broadcast_multi_axis_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_multi_axis_storeTilingData t = *(load_broadcast_multi_axis_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> impl_graphs_multi_axis;
-  ConstructMultiAxisGraph(graph_multi_axis, impl_graphs_multi_axis, {false,false,false,true,true});
+  ConstructMultiAxisGraph(graph_multi_axis, impl_graphs_multi_axis, {false,false,false,true,true},
+                          "load_broadcast_mutli_axis_store_general_1_0_nil_0_nil");
   std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis[0]) << std::endl;
 
   codegen::Codegen c(codegen::CodegenOptions{
@@ -24,9 +25,10 @@ int main(int argc, char *argv[]) {
 
   std::fstream kernel_file("load_broadcast_multi_axis_store_kernel.cpp", std::ios::out);
   std::fstream tiling_file("load_broadcast_multi_axis_store_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file("load_broadcast_multi_axis_store_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file("autofuse_tiling_data.h", std::ios::out);
 
   ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store");
   std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
   InitScheduleResultsByImplGraphs(impl_graphs_multi_axis, schedule_results);
   codegen::CodegenResult result;
@@ -38,10 +40,11 @@ int main(int argc, char *argv[]) {
   ge::AscGraph graph_multi_axis_2("load_broadcast_multi_axis_store_2");
   std::string tilig_stub_2 = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_multi_axis_store_2TilingData t = *(load_broadcast_multi_axis_store_2TilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> impl_graphs_multi_axis_2;
-  ConstructMultiAxisGraph(graph_multi_axis_2, impl_graphs_multi_axis_2, {false,true,true,false,false});
+  ConstructMultiAxisGraph(graph_multi_axis_2, impl_graphs_multi_axis_2, {false,true,true,false,false},
+                          "load_broadcast_mutli_axis_store_general_2_0_nil_0_nil");
   std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis_2[0]) << std::endl;
 
   codegen::Codegen c_2(codegen::CodegenOptions{
@@ -51,9 +54,10 @@ int main(int argc, char *argv[]) {
 
   std::fstream kernel_file_2("load_broadcast_multi_axis_store_2_kernel.cpp", std::ios::out);
   std::fstream tiling_file_2("load_broadcast_multi_axis_store_2_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file_2("load_broadcast_multi_axis_store_2_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file_2("autofuse_tiling_data.h", std::ios::out);
 
   ascir::ScheduleResult schedule_result_2;
+  schedule_result_2.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store_2");
   std::vector<ascir::ScheduleResult> schedule_results_2{schedule_result_2};
   InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_2, schedule_results_2);
   c_2.Generate(graph_multi_axis_2, schedule_results_2, result);
@@ -64,10 +68,11 @@ int main(int argc, char *argv[]) {
   ge::AscGraph graph_multi_axis_3("load_broadcast_multi_axis_store_3");
   std::string tilig_stub_3 = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_multi_axis_store_3TilingData t = *(load_broadcast_multi_axis_store_3TilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> impl_graphs_multi_axis_3;
-  ConstructMultiAxisGraph(graph_multi_axis_3, impl_graphs_multi_axis_3, {false,false,false,true,false});
+  ConstructMultiAxisGraph(graph_multi_axis_3, impl_graphs_multi_axis_3, {false,false,false,true,false},
+                          "load_broadcast_mutli_axis_store_general_3_0_nil_0_nil");
   std::cout << utils::DebugImplGraphStr(impl_graphs_multi_axis_3[0]) << std::endl;
 
   codegen::Codegen c_3(codegen::CodegenOptions{
@@ -77,9 +82,10 @@ int main(int argc, char *argv[]) {
 
   std::fstream kernel_file_3("load_broadcast_multi_axis_store_3_kernel.cpp", std::ios::out);
   std::fstream tiling_file_3("load_broadcast_multi_axis_store_3_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file_3("load_broadcast_multi_axis_store_3_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file_3("autofuse_tiling_data.h", std::ios::out);
 
   ascir::ScheduleResult schedule_result_3;
+  schedule_result_3.fused_graph_name = ge::AscendString("load_broadcast_multi_axis_store_3");
   std::vector<ascir::ScheduleResult> schedule_results_3{schedule_result_3};
   InitScheduleResultsByImplGraphs(impl_graphs_multi_axis_3, schedule_results_3);
   c_3.Generate(graph_multi_axis_3, schedule_results_3, result);

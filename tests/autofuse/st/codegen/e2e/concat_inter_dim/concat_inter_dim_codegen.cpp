@@ -33,7 +33,7 @@ TEST_F(ConcatInterDimUT, ConcatInterDimCodegen) {
   ge::AscGraph test_graph("concat_inter_dim");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  concat_inter_dimTilingData t = *(concat_inter_dimTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadConcatStore_BeforeAutofuseConcatInterAxis(test_graph);
   LoadConcatStore_AfterInferOutput(test_graph);
@@ -59,6 +59,7 @@ TEST_F(ConcatInterDimUT, ConcatInterDimCodegen) {
   std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
   ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString("concat_inter_dim");
   std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
   InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
   codegen::CodegenResult result;

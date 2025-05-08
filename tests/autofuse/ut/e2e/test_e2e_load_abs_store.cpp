@@ -112,10 +112,10 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
   LoadAbsStore_AfterQueBufAlloc(test_impl_graphs[0]);
 
   std::vector<ScheduleResult> schedule_results;
-  auto tiling_data_code = codegen.GenerateTilingData(test_graph, schedule_results);
+  auto tiling_data_code = codegen.GenerateTilingData(schedule_results);
   EXPECT_EQ(tiling_data_code, string{
-    "#ifndef __test_graph_Tiling_Data_H__\n"
-    "#define __test_graph_Tiling_Data_H__\n"
+    "#ifndef __Autofuse_Tiling_Data_H__\n"
+    "#define __Autofuse_Tiling_Data_H__\n"
     "#include <stdint.h>\n"
     "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
     "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
@@ -125,7 +125,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_TilingData)
     "#define END_TILING_DATA_DEF };\n"
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n\n"
-    "BEGIN_TILING_DATA_DEF(test_graphTilingData)\n"
+    "BEGIN_TILING_DATA_DEF(AutofuseTilingData)\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
@@ -173,10 +173,13 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   std::map<std::string, std::string> shape_info = {{"s0", s0_source},
                                                    {"s1", s1_source},
                                                    {"s2", s2_source}};
+  ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.fused_graph_name = ge::AscendString(test_graph.GetName().c_str());
   std::vector<ScheduleResult> schedule_results;
-  auto tiling_code = codegen.GenerateTiling(test_graph, schedule_results, shape_info);
+  schedule_results.push_back(schedule_result0);
+  auto tiling_code = codegen.GenerateTiling(schedule_results, shape_info);
   std::string expect_code = R"(#include <stdexcept>
-#include "test_graph_tiling_data.h"
+#include "autofuse_tiling_data.h"
 #ifndef __CCE_KT_TEST__
 #include "register/op_def_registry.h"
 #include "exe_graph/runtime/infer_shape_context.h"
@@ -187,7 +190,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
 #endif
 
 namespace optiling {
-extern "C" bool GetTiling(test_graphTilingData& tiling_data, int32_t tilingCaseId=-1) {
+extern "C" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=-1) {
   return true;
 }
 }
@@ -195,14 +198,11 @@ extern "C" bool GetTiling(test_graphTilingData& tiling_data, int32_t tilingCaseI
 #ifndef __CCE_KT_TEST__
 extern "C" size_t GetTilingDataSize()
 {
-  return sizeof(test_graphTilingData);
+  return sizeof(AutofuseTilingData);
 }
 
-extern "C" ge::graphStatus test_graphTilingFunc(uint32_t s0, uint32_t s1, uint32_t s2, test_graphTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size)
+extern "C" int64_t AutofuseTiling(AutofuseTilingData* tiling, uint32_t* workspaceSize, uint64_t *blockDim, uint32_t aiv_num, uint32_t ub_size)
 {
-  tiling->set_s0(s0);
-  tiling->set_s1(s1);
-  tiling->set_s2(s2);
   tiling->set_block_dim(aiv_num);
   tiling->set_ub_size(ub_size);
   if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}
@@ -239,31 +239,10 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
     aiv_num = ascendc_platform.GetCoreNumAiv();
     ascendc_platform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, ub_size);
   }
-  auto s0 = [&]() -> int64_t {
-    auto *tensor = context->GetGraphInputTensor(0);
-    if (tensor == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return tensor->GetOriginShape().GetDim(1);
-  }();
-  auto s1 = [&]() -> int64_t {
-    auto *tensor = context->GetGraphInputTensor(1);
-    if (tensor == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return tensor->GetOriginShape().GetDim(1);
-  }();
-  auto s2 = [&]() -> int64_t {
-    auto *tensor = context->GetGraphInputTensor(2);
-    if (tensor == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return tensor->GetOriginShape().GetDim(1);
-  }();
-  auto tiling_data =  context->GetTilingData<test_graphTilingData>();
+  auto tiling_data =  context->GetTilingData<AutofuseTilingData>();
   uint32_t workspace_size;
   uint64_t block_dim;
-  auto ret = test_graphTilingFunc(s0, s1, s2, tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);
+  auto ret = AutofuseTiling(tiling_data, &workspace_size, &block_dim, aiv_num, (uint32_t)ub_size);
   context->SetBlockDim(block_dim);
   *context->GetWorkspaceSizes(1) = workspace_size;
   return ret;
@@ -277,38 +256,7 @@ extern "C" ge::graphStatus GetSymbolTilingCacheKey(gert::TilingSymbolEvalContext
     return ge::GRAPH_FAILED;
   }
 
-  if (symbol_src_vec->GetCapacity() < 3) {
-    return ge::GRAPH_FAILED;
-  }
-
-  auto s0 = [&]() -> int64_t {
-    auto *tensor = context->GetGraphInputTensor(0);
-    if (tensor == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return tensor->GetOriginShape().GetDim(1);
-  }();
-  symbol_src_vec->MutableData()[0] = s0;
-
-  auto s1 = [&]() -> int64_t {
-    auto *tensor = context->GetGraphInputTensor(1);
-    if (tensor == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return tensor->GetOriginShape().GetDim(1);
-  }();
-  symbol_src_vec->MutableData()[1] = s1;
-
-  auto s2 = [&]() -> int64_t {
-    auto *tensor = context->GetGraphInputTensor(2);
-    if (tensor == nullptr) {
-      return gert::Shape::kInvalidDimValue;
-    }
-    return tensor->GetOriginShape().GetDim(1);
-  }();
-  symbol_src_vec->MutableData()[2] = s2;
-
-  symbol_src_vec->SetSize(3);
+  symbol_src_vec->SetSize(0);
   return ge::GRAPH_SUCCESS;
 }
 

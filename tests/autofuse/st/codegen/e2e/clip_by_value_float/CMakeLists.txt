@@ -4,5 +4,5 @@ add_codegen_e2e_st_test(clip_by_value_float
     KERNEL_SRC
         clip_by_value_float_kernel.cpp
         clip_by_value_float_tiling.cpp
-        clip_by_value_float_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_clip_by_value_float_expect_kernel.cpp)

@@ -1,6 +1,6 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
-#include "load_broadcast_multi_axis_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 class E2E_Load_Broadcast_Multi_Axis_Store : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -14,7 +14,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A11toABC) {
   uint32_t dst_size = s0*s1*s2*s3*s4;
   uint32_t src_size = s0*s1*s2;
 
-  load_broadcast_multi_axis_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x = (float*)AscendC::GmAlloc(src_size * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(dst_size * sizeof(float));
   float* expect = (float*)AscendC::GmAlloc(dst_size * sizeof(float));
@@ -54,7 +54,6 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A11toABC) {
 }
 
 
-#include "load_broadcast_multi_axis_store_2_tiling_data.h"
 extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store_2(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
 TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_11CtoABC) {
@@ -67,7 +66,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_11CtoABC) {
   //uint32_t src_size = s0*s1*s2*s4;
   uint32_t src_size = s0*s3*s4;
 
-  load_broadcast_multi_axis_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x = (float*)AscendC::GmAlloc(src_size * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(dst_size * sizeof(float));
   float* expect = (float*)AscendC::GmAlloc(dst_size * sizeof(float));
@@ -113,7 +112,6 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_11CtoABC) {
 }
 
 
-#include "load_broadcast_multi_axis_store_3_tiling_data.h"
 extern "C" __global__ __aicore__ void load_broadcast_multi_axis_store_3(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
 
 TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A1CtoABC) {
@@ -125,7 +123,7 @@ TEST_P(E2E_Load_Broadcast_Multi_Axis_Store, BroadCast_A1CtoABC) {
   uint32_t dst_size = s0*s1*s2*s3*s4;
   uint32_t src_size = s0*s1*s2*s4;
 
-  load_broadcast_multi_axis_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x = (float*)AscendC::GmAlloc(src_size * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(dst_size * sizeof(float));
   float* expect = (float*)AscendC::GmAlloc(dst_size * sizeof(float));

@@ -6,5 +6,5 @@ add_codegen_e2e_st_test(constant_load_gt_store_expect_code
     KERNEL_SRC
         constant_load_gt_store_kernel.cpp
         constant_load_gt_store_tiling.cpp
-        constant_load_gt_store_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_constant_load_gt_store_expect_kernel.cpp)

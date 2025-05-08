@@ -76,8 +76,8 @@ class TestComputeGraphInput():
 
         tiling_data, op_kernel = codegen.device_code_generator(asc_graph, schedule_results)
         assert tiling_data == "".join([
-            "#ifndef __fused_graph_Tiling_Data_H__\n"
-            "#define __fused_graph_Tiling_Data_H__\n"
+            "#ifndef __Autofuse_Tiling_Data_H__\n"
+            "#define __Autofuse_Tiling_Data_H__\n"
             "#include <stdint.h>\n"
             "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
             "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
@@ -88,7 +88,7 @@ class TestComputeGraphInput():
             "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
             "  struct_type filed_name;\n"
             "\n"
-            "BEGIN_TILING_DATA_DEF(fused_graphTilingData)\n"
+            "BEGIN_TILING_DATA_DEF(AutofuseTilingData)\n"
             "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
             "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
             "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
@@ -129,7 +129,6 @@ class TestComputeGraphInput():
                                                                           kernel_path, json_path)
         except ValueError as e:
             pass
-
 
 class TestUtilsDeserialize():
     @staticmethod

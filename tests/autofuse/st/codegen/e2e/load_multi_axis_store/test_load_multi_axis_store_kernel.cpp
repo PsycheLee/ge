@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_multi_axis_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_multi_axis_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_multi_axis_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadMultiAxisStore_Code : public testing::Test,
     public testing::WithParamInterface<std::vector<int>> {};
@@ -14,7 +14,7 @@ TEST_P(E2E_LoadMultiAxisStore_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
-  load_multi_axis_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *x = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   float *y = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   float *expect = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);

@@ -303,7 +303,8 @@ void ConstructGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs)
   broadcast->outputs[0].attr.mem.reuse_id = 1;
 }
 
-void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs, std::vector<bool> is_broadcast_axis) {
+void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &impl_graphs, std::vector<bool> is_broadcast_axis,
+                            std::string kernel_name) {
   auto s0 = graph.CreateSizeVar("s0");
   auto s1 = graph.CreateSizeVar("s1");
   auto s2 = graph.CreateSizeVar("s2");
@@ -375,7 +376,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   AssignDefaultIoIndex(graph);
   optimize::Optimizer optimizer(optimize::OptimizerOptions{.graph_type = optimize::GraphType::kAscGraph});
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
-  impl_graphs.push_back(ge::AscGraph("load_broadcast_mutli_axis_store_general_0_nil_0_nil"));
+  impl_graphs.push_back(ge::AscGraph(kernel_name.c_str()));
   impl_graphs[0].CopyFrom(graph);
   optimize::AscGraphInfoComplete::CompleteApiInfo(impl_graphs[0]);
 

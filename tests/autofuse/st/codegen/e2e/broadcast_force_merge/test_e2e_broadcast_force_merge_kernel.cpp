@@ -1,10 +1,10 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 
-#include "broadcast_force_merge_tiling_data.h"
+#include "autofuse_tiling_data.h"
 
 extern "C" __global__ __aicore__ void broadcast_force_merge(GM_ADDR x0, GM_ADDR x1, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling_data);
-extern "C" void GetTiling(broadcast_force_mergeTilingData &tiling_data);
+extern "C" void GetTiling(AutofuseTilingData &tiling_data);
 
 class E2E_Broadcast_Force_Merge : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {};
 
@@ -15,7 +15,7 @@ TEST_P(E2E_Broadcast_Force_Merge, broadcast_force_merge_0) {
   uint32_t s0 = test_shape[0];
   uint32_t s1 = test_shape[1];
 
-  broadcast_force_mergeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *x0 = (float *)AscendC::GmAlloc(s0 * sizeof(float));
   float *x1 = (float *)AscendC::GmAlloc(s0 * s1 * sizeof(float));
   float *y = (float *)AscendC::GmAlloc(s0 * s1 * sizeof(float));

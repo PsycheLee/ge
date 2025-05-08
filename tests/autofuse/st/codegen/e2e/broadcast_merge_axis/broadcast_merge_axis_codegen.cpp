@@ -26,7 +26,7 @@ TEST_F(BroadcastMergeAxisTest, BroadcastMergeAxisCodegen) {
   ge::AscGraph graph("broadcast_merge_axis");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  broadcast_merge_axisTilingData t = *(broadcast_merge_axisTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> impl_graphs;
 
@@ -35,7 +35,7 @@ TEST_F(BroadcastMergeAxisTest, BroadcastMergeAxisCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // broadcast_merge_axis_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // broadcast_merge_axis_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // broadcast_merge_axis_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -46,6 +46,7 @@ TEST_F(BroadcastMergeAxisTest, BroadcastMergeAxisCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("broadcast_merge_axis");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(impl_graphs, schedule_results);
     codegen::CodegenResult result;

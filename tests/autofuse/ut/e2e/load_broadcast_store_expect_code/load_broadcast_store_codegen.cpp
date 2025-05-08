@@ -10,7 +10,7 @@ int main(int argc, char *argv[]) {
   ge::AscGraph graph("load_broadcast_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_storeTilingData t = *(load_broadcast_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadBroadcastStore_BeforeAutofuse(graph, 0, ge::DT_FLOAT);
 
@@ -25,6 +25,7 @@ int main(int argc, char *argv[]) {
       .tiling_lib_codegen_symbol = "CodegenTiling",
   });
   ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString("load_broadcast_store");
   std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
   InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
   codegen::CodegenResult result;
@@ -32,7 +33,7 @@ int main(int argc, char *argv[]) {
 
   std::fstream kernel_file("load_broadcast_store_kernel.cpp", std::ios::out);
   std::fstream tiling_file("load_broadcast_store_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file("load_broadcast_store_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file("autofuse_tiling_data.h", std::ios::out);
 
   kernel_file << tilig_stub << result.kernel;
   tiling_file << result.tiling;
@@ -41,7 +42,7 @@ int main(int argc, char *argv[]) {
   ge::AscGraph graph_int64("load_broadcast_store_int64");
   std::string tilig_stub_int64 = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_store_int64TilingData t = *(load_broadcast_store_int64TilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadBroadcastStore_BeforeAutofuse(graph_int64, 0, ge::DT_INT64);
 
@@ -56,6 +57,7 @@ int main(int argc, char *argv[]) {
       .tiling_lib_codegen_symbol = "CodegenTiling_int64",
   });
   ascir::ScheduleResult schedule_result_int64;
+  schedule_result_int64.fused_graph_name = ge::AscendString("load_broadcast_store_int64");
   std::vector<ascir::ScheduleResult> schedule_results_int64{schedule_result_int64};
   InitScheduleResultsByImplGraphs({impl_graph_int64}, schedule_results_int64);
   if (c_int64.Generate(graph_int64, schedule_results_int64, result) != ge::SUCCESS) {
@@ -64,7 +66,7 @@ int main(int argc, char *argv[]) {
 
   std::fstream kernel_file_int64("load_broadcast_store_int64_kernel.cpp", std::ios::out);
   std::fstream tiling_file_int64("load_broadcast_store_int64_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file_int64("load_broadcast_store_int64_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file_int64("autofuse_tiling_data.h", std::ios::out);
 
   kernel_file_int64 << tilig_stub_int64 << result.kernel;
   tiling_file_int64 << result.tiling;
@@ -73,7 +75,7 @@ int main(int argc, char *argv[]) {
   ge::AscGraph graph_uint8("load_broadcast_store_uint8");
   std::string tilig_stub_uint8 = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_broadcast_store_uint8TilingData t = *(load_broadcast_store_uint8TilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadBroadcastStore_BeforeAutofuse(graph_uint8, 0, ge::DT_UINT8);
 
@@ -88,6 +90,7 @@ int main(int argc, char *argv[]) {
       .tiling_lib_codegen_symbol = "CodegenTiling_uint8",
   });
   ascir::ScheduleResult schedule_result_uint8;
+  schedule_result_uint8.fused_graph_name = ge::AscendString("load_broadcast_store_uint8");
   std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
   InitScheduleResultsByImplGraphs({impl_graph_uint8}, schedule_results_uint8);
   if (c_uint8.Generate(graph_uint8, schedule_results_uint8, result) != ge::SUCCESS) {
@@ -96,7 +99,7 @@ int main(int argc, char *argv[]) {
   
   std::fstream kernel_file_uint8("load_broadcast_store_uint8_kernel.cpp", std::ios::out);
   std::fstream tiling_file_uint8("load_broadcast_store_uint8_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file_uint8("load_broadcast_store_uint8_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file_uint8("autofuse_tiling_data.h", std::ios::out);
 
   kernel_file_uint8 << tilig_stub_uint8 << result.kernel;
   tiling_file_uint8 << result.tiling;

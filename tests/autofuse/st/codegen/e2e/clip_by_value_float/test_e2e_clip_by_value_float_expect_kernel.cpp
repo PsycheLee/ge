@@ -16,9 +16,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "clip_by_value_float_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void clip_by_value_float(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(clip_by_value_floatTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_ClipByValueFloat_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -29,7 +29,7 @@ TEST_P(E2E_ClipByValueFloat_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0];
 
-  clip_by_value_floatTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *input = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   float *srcMin = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);
   float *srcMax = (float *)AscendC::GmAlloc(test_size * sizeof(float) + 32);

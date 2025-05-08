@@ -21,30 +21,28 @@ Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
 
 Status Codegen::Generate(const ascir::HintGraph &graph,
-                                const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
+                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   // fot UT/ST shape info stub
   std::map<std::string, std::string> shape_info;
   return this->Generate(graph, shape_info, schedule_results, result);
 }
 
-Status Codegen::Generate(const ascir::HintGraph &graph,
-                                const std::map<std::string, std::string> &shape_info,
-                                const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
-  auto hint_graph = ascir::utils::DebugHintGraphStr(graph);
-  GELOGI("hint graph:\n%s", hint_graph.c_str());
-  for (const auto& schedule_result : schedule_results) {
-    for (const auto& schedule_group : schedule_result.schedule_groups) {
-      for (const auto& impl : schedule_group.impl_graphs) {
-        const auto& impl_graph = ascir::utils::DebugImplGraphStr(impl);
-        GELOGI("impl graph:\n%s", impl_graph.c_str());
-      }
-    }
-  }
-  result.proto = GenerateProto(graph);
-  GE_CHK_STATUS_RET(GenerateKernel(graph, schedule_results, result.kernel),
+Status Codegen::GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                    CodegenResult &result) const {
+  GE_CHK_STATUS_RET(GenerateKernel(schedule_results, result.kernel, true),
     "Codegen generate kernel failed");
-  result.tiling_data = GenerateTilingData(graph, schedule_results);
-  result.tiling = GenerateTiling(graph, schedule_results, shape_info);
+  result.tiling_data = GenerateTilingData(schedule_results);
+  result.tiling = GenerateTilingForInductor(schedule_results);
+  return ge::SUCCESS;
+}
+
+Status Codegen::Generate(const ascir::HintGraph &graph,
+                         const std::map<std::string, std::string> &shape_info,
+                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
+  GE_CHK_STATUS_RET(GenerateKernel(schedule_results, result.kernel, false),
+    "Codegen generate kernel failed");
+  result.tiling_data = GenerateTilingData(schedule_results);
+  result.tiling = GenerateTiling(schedule_results, shape_info);
   return ge::SUCCESS;
 }
 
@@ -54,18 +52,19 @@ std::string Codegen::GenerateProto(const ascir::HintGraph &graph) const {
   return j.dump();
 }
 
-std::string Codegen::GenerateTilingData(const ascir::HintGraph& graph,
-                                        const std::vector<ascir::ScheduleResult>& schedule_results) const {
+std::string Codegen::GenerateTilingData(const std::vector<ascir::ScheduleResult>& schedule_results) const {
   std::stringstream ss;
-  std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
-  ss << TilingData(graph_name).Generate(schedule_results);
+  ss << TilingData("Autofuse").Generate(schedule_results);
   return ss.str();
 }
 
-std::string Codegen::GenerateTiling(const ascir::HintGraph &graph,
-                                    const std::vector<ascir::ScheduleResult>& schedule_results,
+std::string Codegen::GenerateTilingForInductor(const std::vector<ascir::ScheduleResult>& schedule_results) const {
+  return this->tiling_lib_.GenerateForInductor(schedule_results);
+}
+
+std::string Codegen::GenerateTiling(const std::vector<ascir::ScheduleResult>& schedule_results,
                                     const std::map<std::string, std::string> &shape_info) const {
-  return this->tiling_lib_.Generate(graph, schedule_results, shape_info);
+  return this->tiling_lib_.Generate(schedule_results, shape_info);
 }
 
 std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::string>> &symbol_shape_str,
@@ -74,19 +73,19 @@ std::string Codegen::GenerateInferShape(const std::vector<std::vector<std::strin
   return gen.GenInferShapeFunc(symbol_shape_str, shape_info);
 }
 
-Status Codegen::GenerateKernel(const ascir::HintGraph &graph,
-                               const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result) const {
+Status Codegen::GenerateKernel(const std::vector<ascir::ScheduleResult>& schedule_results, std::string &result,
+                               bool is_inductor) const {
   GE_ASSERT_TRUE(!schedule_results.empty(), "schedule result is empty");
   const auto io_num = schedule_results.front().input_nodes.size() + schedule_results.front().output_nodes.size();
   const auto use_list_tensor = io_num >= kMaxUnfoldedIoNum;
-  GELOGI("num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d",
-         schedule_results.front().input_nodes.size(),
+  std::string graph_name = ascgen_utils::GenValidName(schedule_results[0].fused_graph_name.GetString());
+  GELOGI("kernel_name = %s, num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d",
+         graph_name.c_str(), schedule_results.front().input_nodes.size(),
          schedule_results.front().output_nodes.size(),
          static_cast<int32_t>(use_list_tensor));
   std::stringstream ss;
-  std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
   ss << Kernel::IncludeAndDefines(graph_name, use_list_tensor);
-  return Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, result, use_list_tensor);
+  return Kernel::GenKernelFuncByTilingKey(schedule_results, ss, result, use_list_tensor, is_inductor);
 }
 
 std::string Codegen::GenGetKernelAndJson(const std::string& kernel_path, const std::string& json_path) const {

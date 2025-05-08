@@ -66,6 +66,12 @@ void CompleteConcatApiInfo(ge::AscNodePtr &node) {
   node->attr.api.unit = ge::ComputeUnit::kUnitVector;
 }
 
+void CompleteGatherApiInfo(ge::AscNodePtr &node) {
+  node->attr.api.compute_type = ge::ComputeType::kComputeGather;
+  node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+}
+
 }  // namespace
 
 using CompleteApiInfoFunc = std::function<void(ge::AscNodePtr &)>;
@@ -106,7 +112,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Ne::Type, {&CompleteElewiseApiInfo}},          {Gt::Type, {&CompleteElewiseApiInfo}},
     {Le::Type, {&CompleteElewiseApiInfo}},          {Lt::Type, {&CompleteElewiseApiInfo}},
     {Broadcast::Type, {&CompleteElewiseApiInfo}},   {Sigmoid::Type, {&CompleteElewiseApiInfo}},
-    {Concat::Type, {&CompleteConcatApiInfo}},
+    {Concat::Type, {&CompleteConcatApiInfo}},       {Gather::Type, {CompleteGatherApiInfo}},
 
     {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
     {ClipByValue::Type, {&CompleteElewiseApiInfo}}, {Pow::Type, {&CompleteElewiseApiInfo}},

@@ -25,7 +25,7 @@ TEST_F(LoadZerosLikeStoreTest, LoadZerosLikeStoreCodegen) {
   ge::AscGraph test_graph("load_zeros_like_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_zeros_like_storeTilingData t = *(load_zeros_like_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadZerosLikeStore_BeforeAutofuse(test_graph);
   LoadZerosLikeStore_AfterInferOutput(test_graph);
@@ -39,7 +39,7 @@ TEST_F(LoadZerosLikeStoreTest, LoadZerosLikeStoreCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_zeros_like_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_zeros_like_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_zeros_like_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -50,6 +50,7 @@ TEST_F(LoadZerosLikeStoreTest, LoadZerosLikeStoreCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_zeros_like_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

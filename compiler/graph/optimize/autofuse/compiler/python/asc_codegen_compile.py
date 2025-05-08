@@ -208,7 +208,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
     os.makedirs(kernel_build_dir, exist_ok=True)
     use_list_tensor_desc = op_kernel_src.find('kernel_operator_list_tensor_intf.h') > 0
     enable_parallel_compile = op_kernel_src.rfind('void fake_tiling_ids()') > 0
-    generate_file(kernel_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
+    generate_file(kernel_build_dir, "autofuse_tiling_data.h", tiling_data_src)
     generate_file(kernel_build_dir, graph_name + "_op_kernel.cpp", op_kernel_src)
     timestamp_set(is_start_stamp=False)
     timestamp_set(is_start_stamp=True)
@@ -232,7 +232,7 @@ def asc_graph_compile(*args, asc_graph, temp_dir, params):
         shape_info, output_symbol, kernel_file, json_file)
     host_build_dir = os.path.join(temp_dir, "host")
     os.makedirs(host_build_dir, exist_ok=True)
-    generate_file(host_build_dir, graph_name + "_tiling_data.h", tiling_data_src)
+    generate_file(host_build_dir, "autofuse_tiling_data.h", tiling_data_src)
     generate_file(host_build_dir, graph_name + "_tiling_func.cpp", tiling_func_src)
     generate_file(host_build_dir, graph_name + "_infershape.cpp", infershape_src)
     generate_file(host_build_dir, graph_name + "_get_kernel.cpp", get_kernel_src)

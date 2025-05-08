@@ -1,14 +1,14 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "dynamic_inputs_and_outputs_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__
 void dynamic_inputs_and_outputs(GM_ADDR x0, GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR x4,
                                 GM_ADDR x5, GM_ADDR x6, GM_ADDR x7, GM_ADDR x8, GM_ADDR x9,
                                 GM_ADDR y0, GM_ADDR y1, GM_ADDR y2, GM_ADDR y3, GM_ADDR y4,
                                 GM_ADDR y5, GM_ADDR y6, GM_ADDR y7, GM_ADDR y8, GM_ADDR y9,
                                 GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(dynamic_inputs_and_outputsTilingData &tiling_data);
+extern "C" void GetTiling(AutofuseTilingData &tiling_data);
 
 class E2E_MultiLoadAbsStore_Code
     : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
@@ -27,7 +27,7 @@ TEST_P(E2E_MultiLoadAbsStore_Code, packing_func_with_10_io) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
-  dynamic_inputs_and_outputsTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   std::vector<half *> inputs;
   std::vector<half *> outputs;
   std::vector<half *> expects;

@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "discrete_load_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void discrete_load(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(discrete_loadTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_DiscreteLoad_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -15,7 +15,7 @@ TEST_P(E2E_DiscreteLoad_Code, CalculateCorrect) {
   int test_size_x = test_shape[0] * test_shape[1] * test_shape[2] * 4;
   int test_size_y = test_shape[0] * test_shape[1] * test_shape[2];
 
-  discrete_loadTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float *x = (float *)AscendC::GmAlloc(test_size_x * sizeof(float));
   float *y = (float *)AscendC::GmAlloc(test_size_y * sizeof(float));
   float *expect = (float *)AscendC::GmAlloc(test_size_y * sizeof(float));

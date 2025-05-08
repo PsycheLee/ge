@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "concat_mult_inputs_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void concat_mult_inputs(GM_ADDR x1, GM_ADDR x2, GM_ADDR x3, GM_ADDR x4, GM_ADDR x5, GM_ADDR x6, GM_ADDR x7, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data);
-extern "C" void GetTiling(concat_mult_inputsTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_ConcatMultInputs_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -22,7 +22,7 @@ TEST_P(E2E_ConcatMultInputs_Code, ConcatMultInputs) {
     + test_shape[3]+ test_shape[4]+ test_shape[5]+ test_shape[6]
     + test_shape[7]);
 
-  concat_mult_inputsTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   int64_t* x1 = (int64_t*)AscendC::GmAlloc(test_size_x1 * sizeof(int64_t));
   int64_t* x2 = (int64_t*)AscendC::GmAlloc(test_size_x2 * sizeof(int64_t));
   int64_t* x3 = (int64_t*)AscendC::GmAlloc(test_size_x3 * sizeof(int64_t));

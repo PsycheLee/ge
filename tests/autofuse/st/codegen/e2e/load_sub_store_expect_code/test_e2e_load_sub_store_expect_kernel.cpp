@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "load_sub_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void load_sub_store(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(load_sub_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_LoadSubStore_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
 
@@ -14,7 +14,7 @@ TEST_P(E2E_LoadSubStore_Code, CalculateCorrect_Sub)
     uint32_t block_dim = 48;
     int test_size = test_shape[0] * test_shape[1] * test_shape[2];
 
-    load_sub_storeTilingData tiling_data;
+    AutofuseTilingData tiling_data;
     half* x1 = (half*)AscendC::GmAlloc(test_size * sizeof(half));
     half* x2 = (half*)AscendC::GmAlloc(test_size * sizeof(half));
     half* y = (half*)AscendC::GmAlloc(test_size * sizeof(half));

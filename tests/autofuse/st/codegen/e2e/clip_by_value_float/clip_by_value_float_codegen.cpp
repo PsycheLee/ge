@@ -33,7 +33,7 @@ TEST_F(ClipByValueFloatUT, CompareTwoHalfTensorCodegen) {
   ge::AscGraph test_graph("clip_by_value_float");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  clip_by_value_floatTilingData t = *(clip_by_value_floatTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> test_impl_graphs;
   ClipByValueFloat_AfterAutofuse(test_graph, test_impl_graphs, ge::DT_FLOAT);
@@ -43,7 +43,7 @@ TEST_F(ClipByValueFloatUT, CompareTwoHalfTensorCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // clip_by_value_float_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // clip_by_value_float_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // clip_by_value_float_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -54,6 +54,7 @@ TEST_F(ClipByValueFloatUT, CompareTwoHalfTensorCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("clip_by_value_float");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;

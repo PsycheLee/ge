@@ -1,9 +1,9 @@
 #include <gtest/gtest.h>
 #include "tikicpulib.h"
 
-#include "concat_inter_dim_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void concat_inter_dim(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(concat_inter_dimTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_ConcatInterDim_Code : public testing::Test, public testing::WithParamInterface<std::pair<std::vector<int>, std::vector<int>>> {
 };
@@ -17,7 +17,7 @@ TEST_P(E2E_ConcatInterDim_Code, ConcatInterDim) {
   int test_size_x2 = test_shape_x2[0] * test_shape_x2[1] * test_shape_x2[2];
   int test_size_y = test_shape_x1[0] * (test_shape_x1[1] + test_shape_x2[1]) * test_shape_x1[2];
 
-  concat_inter_dimTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x1 = (float*)AscendC::GmAlloc(test_size_x1 * sizeof(float));
   float* x2 = (float*)AscendC::GmAlloc(test_size_x2 * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(test_size_y * sizeof(float));

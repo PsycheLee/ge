@@ -1,10 +1,10 @@
 #include "gtest/gtest.h"
 #include "tikicpulib.h"
 
-#include "load_broadcast_axis_s1_store_tiling_data.h"
+#include "autofuse_tiling_data.h"
 
 extern "C" __global__ __aicore__ void load_broadcast_axis_s1_store(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR t);
-extern "C" void GetTiling(load_broadcast_axis_s1_storeTilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_Load_Broadcast_Axis_S1_Store : public testing::Test,
                                public testing::WithParamInterface<std::vector<int>> {};
@@ -14,7 +14,7 @@ TEST_P(E2E_Load_Broadcast_Axis_S1_Store, BroadCast_Axis_s1_fp32) {
   uint32_t s0 = GetParam()[0];
   uint32_t s1 = GetParam()[1];
 
-  load_broadcast_axis_s1_storeTilingData tiling_data;
+  AutofuseTilingData tiling_data;
   float* x = (float*)AscendC::GmAlloc(s1 * sizeof(float));
   float* y = (float*)AscendC::GmAlloc(s0*s1 * sizeof(float));
   float* expect = (float*)AscendC::GmAlloc(s0*s1 * sizeof(float));

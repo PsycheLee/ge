@@ -33,7 +33,7 @@ TEST_F(LoadBitwiseAndStoreST, BitwiseAndCodegen) {
   ge::AscGraph test_graph("load_bitwiseand_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_bitwiseand_storeTilingData t = *(load_bitwiseand_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadBitwiseAndStore_BeforeAutofuse(test_graph, ge::DT_UINT8);
   ge::AscGraph impl_graph("load_bitwiseand_store_general_0_nil_0_nil");
@@ -45,7 +45,7 @@ TEST_F(LoadBitwiseAndStoreST, BitwiseAndCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_bitwiseand_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_bitwiseand_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_bitwiseand_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     auto codegen = codegen::Codegen(codegen::CodegenOptions{
@@ -56,6 +56,7 @@ TEST_F(LoadBitwiseAndStoreST, BitwiseAndCodegen) {
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_bitwiseand_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
     codegen::CodegenResult result;

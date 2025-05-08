@@ -37,13 +37,33 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   this->codegen_func_ = reinterpret_cast<TilingLibCodegenFunc>(func);
 }
 
-std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results,
+std::string TilingLib::GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results) const {
+  std::stringstream ss;
+  ss << GetTilingHeaders(schedule_results);
+  ss << TilingFuncDefForInductor(schedule_results);
+  ss << std::endl;
+  ss << "#endif" << std::endl;
+
+  return ss.str();
+}
+
+std::string TilingLib::Generate(const std::vector<ascir::ScheduleResult>& schedule_results,
                                 const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
-  std::string graph_name = GenValidName(graph.GetName());
+  ss << GetTilingHeaders(schedule_results);
+  ss << TilingFuncDef(schedule_results, shape_info);
+  ss << std::endl;
+  ss << "#endif" << std::endl;
+
+  return ss.str();                           
+}
+
+std::string TilingLib::GetTilingHeaders(const std::vector<ascir::ScheduleResult>& schedule_results) const {
+  std::stringstream ss;
+  std::string graph_name = GenValidName(schedule_results[0].fused_graph_name.GetString());
 
   ss << "#include <stdexcept>" << std::endl;
-  ss << "#include \"" << CamelToLowerSneak(graph_name) << "_tiling_data.h\"" << std::endl;
+  ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << "#include \"register/op_def_registry.h\"" << std::endl;
   ss << "#include \"exe_graph/runtime/infer_shape_context.h\"" << std::endl;
@@ -58,10 +78,10 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   if (this->codegen_func_ != nullptr) {
     std::map<std::string, std::string> options;
     std::string tiling_func;
-    std::string tiling_name = graph_name + "TilingData";
+    std::string tiling_name = "AutofuseTilingData";
     options.emplace("tiling_data_type_name", tiling_name);
     options.emplace("solver_type", "AxesReorder");
-    if (!this->codegen_func_(graph.GetName(), schedule_results, options, tiling_func)) {
+    if (!this->codegen_func_(schedule_results[0].fused_graph_name.GetString(), schedule_results, options, tiling_func)) {
       GELOGE(ge::FAILED, "Codegen Gen tiling func failed, graph:%s", graph_name.c_str());
       throw std::runtime_error("Gen tiling func failed, graph:" + graph_name);
     }
@@ -70,7 +90,7 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   } else {
     GELOGI("TilingLib generate stub GetTiling func start");
     ss << "namespace optiling {" << std::endl;
-    ss << "extern \"C\" bool GetTiling(" << graph_name.c_str() << "TilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
+    ss << "extern \"C\" bool GetTiling(AutofuseTilingData& tiling_data, int32_t tilingCaseId=-1) {" << std::endl;
     ss << "  return true;" << std::endl;
     ss << "}" << std::endl;
     ss << "}" << std::endl;
@@ -78,25 +98,33 @@ std::string TilingLib::Generate(const HintGraph &graph, const std::vector<ascir:
   ss << std::endl;
 
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
+  return ss.str();
+}
 
-  ss << TilingFuncDef(graph, schedule_results, shape_info);
-  ss << std::endl;
-  ss << "#endif" << std::endl;
+std::string TilingLib::TilingFuncDefForInductor(const std::vector<ascir::ScheduleResult>& schedule_results) const {
+  std::stringstream ss;
+  std::string graph_name = ascgen_utils::GenValidName(schedule_results[0].fused_graph_name.GetString());
+  std::string tiling_func_name = "AutofuseTiling";
+  std::string tiling_data_name = "AutofuseTilingData";
+
+  ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
+  ss << this->GenTilingFuncForInductor(schedule_results, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->ExternFunctionDeclare(schedule_results, tiling_data_name) << std::endl;
 
   return ss.str();
 }
 
-std::string TilingLib::TilingFuncDef(const HintGraph &graph, const std::vector<ascir::ScheduleResult>& schedule_results, 
+std::string TilingLib::TilingFuncDef(const std::vector<ascir::ScheduleResult>& schedule_results, 
                                      const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
-  std::string graph_name = ascgen_utils::GenValidName(graph.GetName());
-  std::string tiling_func_name = graph_name + "TilingFunc";
-  std::string tiling_data_name = graph_name + "TilingData";
+  std::string graph_name = ascgen_utils::GenValidName(schedule_results[0].fused_graph_name.GetString());
+  std::string tiling_func_name = "AutofuseTiling";
+  std::string tiling_data_name = "AutofuseTilingData";
 
-  ss << this->GenGetTilingSizeFunc(graph, tiling_data_name) << std::endl;
-  ss << this->GenTilingFunc(graph, shape_info, schedule_results, tiling_func_name, tiling_data_name) << std::endl;
-  ss << this->GenExternTilingFunc(graph, shape_info, tiling_func_name, tiling_data_name) << std::endl;
-  ss << this->GenTilingCacheFunc(graph, shape_info);
+  ss << this->GenGetTilingSizeFunc(graph_name, tiling_data_name) << std::endl;
+  ss << this->GenTilingFunc(shape_info, schedule_results, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->GenExternTilingFunc(schedule_results, shape_info, tiling_func_name, tiling_data_name) << std::endl;
+  ss << this->GenTilingCacheFunc(schedule_results, shape_info);
 
   return ss.str();
 }
@@ -171,16 +199,62 @@ void TilingLib::TilingSetShapeDim(std::stringstream& tiling_set_shape_dim,const 
   }
 }
 
-std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std::string, std::string> &shape_info,
+std::string TilingLib::GenTilingFuncForInductor(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                                const std::string func, const std::string tiling) const {
+  std::stringstream ss;
+  std::stringstream shape_dim_def;
+  std::stringstream tiling_set_shape_dim;
+
+  for (auto vars : schedule_results[0].origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
+      shape_dim_def << "uint32_t " << var_define << ", ";
+      TilingSetShapeDim(tiling_set_shape_dim, var_define, schedule_results);
+    }
+  }
+
+  ss << "struct ResLimit {" << std::endl;
+  ss << "  uint32_t valid_num = 0;" << std::endl;
+  ss << "  uint32_t aiv_num = 0;" << std::endl;
+  ss << "  uint32_t aic_num = 0;" << std::endl;
+  ss << "  uint32_t resv[11];" << std::endl;
+  ss << "};" << std::endl;
+
+  ss << "constexpr ResLimit g_no_limit_res = {1, 48, 0, {}};" << std::endl;
+
+  ss << "extern \"C\" int64_t " << func << "(";
+  ss << shape_dim_def.str();
+  ss << tiling <<"* tiling, uint32_t* workspaceSize, uint64_t *blockDim,";
+  ss << " ResLimit *res_limit = nullptr)" << std::endl;
+  ss << "{" << std::endl;
+
+  ss << " const ResLimit *limit = (res_limit == nullptr || res_limit->aiv_num == 0) ? &g_no_limit_res : res_limit;" << std::endl;
+
+  // Use first input shape pass all size variable value
+  ss << tiling_set_shape_dim.str();
+  ss << "  tiling->set_block_dim(limit->aiv_num);" << std::endl;
+  ss << "  tiling->set_ub_size(1024*192);" << std::endl;
+  ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
+  ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
+  ss << "  *workspaceSize = 32 * 1024;" << std::endl;
+  ss << std::endl;
+
+  ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+std::string TilingLib::GenTilingFunc(const std::map<std::string, std::string> &shape_info,
                                      const std::vector<ascir::ScheduleResult>& schedule_results, const std::string func,
                                      const std::string tiling) const {
   std::stringstream ss;
   std::stringstream shape_dim_def;
   std::stringstream tiling_set_shape_dim;
 
-  for (auto sizeptr : graph.GetAllSizeVar()) {
-    if (!(sizeptr->expr.IsConstExpr())) {
-      std::string var_define = std::string(sizeptr->expr.Str().get());
+  for (auto vars : schedule_results[0].origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim参数和tiling set shape dim匹配
@@ -189,7 +263,8 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std:
       }
     }
   }
-  ss << "extern \"C\" ge::graphStatus " << func << "(";
+  // AutofuseTiling
+  ss << "extern \"C\" int64_t " << func << "(";
   ss << shape_dim_def.str();
   ss << tiling <<"* tiling, uint32_t* workspaceSize, uint64_t *blockDim,";
   ss << " uint32_t aiv_num, uint32_t ub_size)" << std::endl;
@@ -206,11 +281,10 @@ std::string TilingLib::GenTilingFunc(const HintGraph &graph, const std::map<std:
 
   ss << "  return ge::GRAPH_SUCCESS;" << std::endl;
   ss << "}" << std::endl;
-
   return ss.str();
 }
 
-std::string TilingLib::GenExternTilingFunc(const HintGraph &graph,
+std::string TilingLib::GenExternTilingFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
                                            const std::map<std::string, std::string> &shape_info,
                                            const std::string func, const std::string tiling) const {
   std::stringstream ss;
@@ -230,10 +304,9 @@ namespace gert {
       }
   };
 })";
-
-  for (auto sizeptr : graph.GetAllSizeVar()) {
-    if (!(sizeptr->expr.IsConstExpr())) {
-      std::string var_define = std::string(sizeptr->expr.Str().get());
+  for (auto vars : schedule_results[0].origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim 定义赋值和传参匹配
@@ -269,13 +342,12 @@ namespace gert {
   ss << "  *context->GetWorkspaceSizes(1) = workspace_size;" << std::endl;
   ss << "  return ret;" << std::endl;
   ss << "}" << std::endl;
-
   return ss.str();
 }
 
-std::string TilingLib::GenGetTilingSizeFunc(const ascir::HintGraph &graph,const std::string tiling) const {
+std::string TilingLib::GenGetTilingSizeFunc(const std::string graph_name, const std::string tiling) const {
   std::stringstream ss;
-  GELOGI("start %s Gen GetTilingDataSize function", graph.GetName().c_str());
+  GELOGI("start %s Gen GetTilingDataSize function", graph_name.c_str());
   ss << "extern \"C\" size_t GetTilingDataSize()" << std::endl;
   ss << "{" <<std::endl;
   ss << "  return sizeof(" << tiling << ");" << std::endl;
@@ -284,9 +356,9 @@ std::string TilingLib::GenGetTilingSizeFunc(const ascir::HintGraph &graph,const 
   return ss.str();
 }
 
-std::string TilingLib::ExternFunctionDeclare(const ascir::HintGraph &graph) const {
-  std::string graph_name = CamelToLowerSneak(graph.GetName());
-  std::string tiling_data_name = graph.GetName() + "TilingData";
+std::string TilingLib::ExternFunctionDeclare(const std::vector<ascir::ScheduleResult>& schedule_results,
+                                             const std::string tiling) const {
+  std::string graph_name = CamelToLowerSneak(schedule_results[0].fused_graph_name.GetString());
   std::string extern_c = "extern \"C\"";
   std::stringstream ss;
 
@@ -294,22 +366,32 @@ std::string TilingLib::ExternFunctionDeclare(const ascir::HintGraph &graph) cons
   ss << "void init_" << graph_name << "(void)" << std::endl;
   ss << "{  aclrtlaunch_" << graph_name << "(0);  }" << std::endl;
   // 此处Ascend框架适配后放开
-  ss << extern_c << " uint32_t ascgen_launch_" << graph_name
-     << "(uint32_t blockDim, void* stream, void** input_data, int32_t input_num, void** output_data, int32_t output_num, void* workspace, void* tiling_data)" << std::endl;
-  ss << "{" << std::endl;
-  ss << "  return aclrtlaunch_" << graph_name << "(blockDim, stream, ";
+  ss << extern_c << " int64_t AutofuseLaunch(uint32_t blockDim, void* stream, ";
   int index = 0;
-  for (auto input : graph.GetInputNodes()) {
-    ss << "input_data[" << index++ << "], ";
+  for (auto input : schedule_results[0].input_nodes) {
+    ss << "void* input" << index++ << ", ";
   }
   index = 0;
-  for (auto node : graph.GetAllNodes()) {
+  for (auto node : schedule_results[0].output_nodes) {
     if (IsOps<Output>(node)) {
-      ss << "output_data[" << index++ << "], ";
+      ss << "void* output" << index++ << ", ";
+    }
+  }
+  ss << "void* workspace, AutofuseTilingData* tiling_data)" << std::endl;
+  ss << "{" << std::endl;
+  ss << "  return aclrtlaunch_" << graph_name << "(blockDim, stream, ";
+  index = 0;
+  for (auto input : schedule_results[0].input_nodes) {
+    ss << "input" << index++ << ", ";
+  }
+  index = 0;
+  for (auto node : schedule_results[0].output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << "output" << index++ << ", ";
     }
   }
   ss << "workspace, ";
-  ss << "(" << tiling_data_name << "*)tiling_data);" << std::endl;
+  ss << "(" << tiling << "*)tiling_data);" << std::endl;
   ss << "}" << std::endl;
   return ss.str();
 }
@@ -330,7 +412,7 @@ std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
 }
 
 // 生成tiling缓存需要的接口
-std::string TilingLib::GenTilingCacheFunc(const HintGraph &graph,
+std::string TilingLib::GenTilingCacheFunc(const std::vector<ascir::ScheduleResult>& schedule_results,
   const std::map<std::string, std::string> &shape_info) const {
   std::stringstream ss;
   std::string extern_c = "extern \"C\"";
@@ -345,9 +427,10 @@ std::string TilingLib::GenTilingCacheFunc(const HintGraph &graph,
 
   uint32_t index = 0U;
   std::stringstream ss_tmp;
-  for (auto sizeptr : graph.GetAllSizeVar()) {
-    if (!(sizeptr->expr.IsConstExpr())) {
-      std::string var_define = std::string(sizeptr->expr.Str().get());
+
+  for (auto vars : schedule_results[0].origin_vars) {
+    if (!(vars.IsConstExpr())) {
+      std::string var_define = std::string(vars.Str().get());
       auto it = shape_info.find(var_define);
       if (it != shape_info.end()) {
         // shape dim 定义赋值和传参匹配

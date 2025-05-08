@@ -4,5 +4,5 @@ add_codegen_e2e_st_test(broadcast_force_merge
     KERNEL_SRC
         broadcast_force_merge_kernel.cpp
         broadcast_force_merge_tiling.cpp
-        broadcast_force_merge_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_broadcast_force_merge_kernel.cpp)

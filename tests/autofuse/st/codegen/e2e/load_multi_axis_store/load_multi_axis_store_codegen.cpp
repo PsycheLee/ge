@@ -29,7 +29,7 @@ TEST_F(LoadMultiAxisStoreTest, LoadMultiAxisStoreCodegen) {
   ge::AscGraph graph("load_multi_axis_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_multi_axis_storeTilingData t = *(load_multi_axis_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadMultiVectorizeAxisStore_BeforeAutofuse(graph, false);
 
@@ -43,7 +43,7 @@ TEST_F(LoadMultiAxisStoreTest, LoadMultiAxisStoreCodegen) {
   std::vector<std::string> parts = splitString(KERNEL_SRC_LIST, ':');
   std::string kernel_src_file_name = parts[0];      // load_multi_axis_store_kernel.cpp
   std::string tiling_src_file_name = parts[1];      // load_multi_axis_store_tiling.cpp
-  std::string tiling_data_src_file_name = parts[2]; // load_multi_axis_store_tiling_data.h
+  std::string tiling_data_src_file_name = parts[2]; // autofuse_tiling_data.h
 
   try {
     codegen::Codegen c(codegen::CodegenOptions{
@@ -51,6 +51,7 @@ TEST_F(LoadMultiAxisStoreTest, LoadMultiAxisStoreCodegen) {
         .tiling_lib_codegen_symbol = "CodegenTiling",
     });
     ascir::ScheduleResult schedule_result;
+    schedule_result.fused_graph_name = ge::AscendString("load_multi_axis_store");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
     codegen::CodegenResult result;

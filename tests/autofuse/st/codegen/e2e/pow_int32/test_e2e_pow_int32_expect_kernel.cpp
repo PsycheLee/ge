@@ -18,9 +18,9 @@
 #include <cmath>
 #include <random>
 
-#include "pow_int32_tiling_data.h"
+#include "autofuse_tiling_data.h"
 extern "C" __global__ __aicore__ void pow_int32(GM_ADDR x1, GM_ADDR x2, GM_ADDR y, GM_ADDR workspace, GM_ADDR tiling);
-extern "C" void GetTiling(pow_int32TilingData& tiling_data);
+extern "C" void GetTiling(AutofuseTilingData& tiling_data);
 
 class E2E_PowInt32_Code : public testing::Test, public testing::WithParamInterface<std::vector<int>> {
 };
@@ -31,7 +31,7 @@ TEST_P(E2E_PowInt32_Code, CalculateCorrect) {
   uint32_t block_dim = 48;
   int test_size = test_shape[0];
 
-  pow_int32TilingData tiling_data;
+  AutofuseTilingData tiling_data;
   int32_t *input0 = (int32_t *)AscendC::GmAlloc(test_size * sizeof(int32_t) + 32);
   int32_t *input1 = (int32_t *)AscendC::GmAlloc(test_size * sizeof(int32_t) + 32);
   int32_t *expect = (int32_t *)AscendC::GmAlloc(test_size * sizeof(int32_t) + 32);

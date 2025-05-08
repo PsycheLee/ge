@@ -4,5 +4,5 @@ add_codegen_e2e_st_test(load_compare_half_tensor_eq_store
     KERNEL_SRC
         load_compare_half_tensor_eq_store_kernel.cpp
         load_compare_half_tensor_eq_store_tiling.cpp
-        load_compare_half_tensor_eq_store_tiling_data.h
+        autofuse_tiling_data.h
     TEST_SRC test_e2e_load_compare_half_tensor_eq_store_expect_kernel.cpp)

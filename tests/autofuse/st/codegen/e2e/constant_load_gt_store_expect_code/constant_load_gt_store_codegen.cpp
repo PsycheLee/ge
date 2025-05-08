@@ -23,7 +23,7 @@ int main() {
   ge::AscGraph test_graph("constant_load_gt_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  constant_load_gt_storeTilingData t = *(constant_load_gt_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   std::vector<ge::AscGraph> test_impl_graphs;
   ConstantLoadGtStore_AfterAutofuse(test_graph, test_impl_graphs);
@@ -33,9 +33,10 @@ int main() {
 
   std::fstream kernel_file("constant_load_gt_store_kernel.cpp", std::ios::out);
   std::fstream tiling_file("constant_load_gt_store_tiling.cpp", std::ios::out);
-  std::fstream tiling_data_file("constant_load_gt_store_tiling_data.h", std::ios::out);
+  std::fstream tiling_data_file("autofuse_tiling_data.h", std::ios::out);
 
   ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString("constant_load_gt_store");
   std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
   InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
   codegen::CodegenResult result;

@@ -4165,6 +4165,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     ge::AscGraph("test_kernel_general_6_nil_6_nil")}};
 
   ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
   schedule_result0.schedule_groups.push_back(schedule_result0_group1);
 
@@ -4186,7 +4187,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
 
   std::stringstream ss;
   std::string string;
-  codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+  codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
 
   EXPECT_EQ(string, std::string{
     "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, ScheduleResult0G0TilingData t) {\n"
@@ -4316,7 +4317,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Multi_ScheduleGroup) {
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
-    "  REGISTER_TILING_DEFAULT(test_kernelTilingData);\n"
+    "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
     "  if(t.tiling_key == 0) {\n"
     "    if (t.schedule_result0_g0_tiling_data.tiling_key == 0) {\n"
@@ -4386,6 +4387,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     ge::AscGraph("test_kernel_general_1_nil_1_nil"), ge::AscGraph("test_kernel_general_2_nil_2_nil")}};
 
   ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
@@ -4402,10 +4404,10 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
 
   std::stringstream ss;
   std::string string;
-  codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+  codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
 
   EXPECT_EQ(string, std::string{
-    "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, test_kernelTilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_0_nil_0_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AutofuseTilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
     "GlobalTensor<half> global_0;\n"
     "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
@@ -4423,7 +4425,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, test_kernelTilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_1_nil_1_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AutofuseTilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
     "GlobalTensor<half> global_0;\n"
     "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
@@ -4441,7 +4443,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "tpipe.InitBuffer(b0, KernelUtils::BlkAlign<uint8_t>(b0_size));\n"
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
-    "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, test_kernelTilingData t) {\n"
+    "inline __aicore__ void test_kernel_general_2_nil_2_nil(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, AutofuseTilingData t) {\n"
     "int block_dim = GetBlockIdx();\n\n"
     "GlobalTensor<half> global_0;\n"
     "global_0.SetGlobalBuffer((__gm__ half*)x);\n"
@@ -4460,7 +4462,7 @@ TEST(CodegenKernel, Kernel_GenerateKernel_Single_ScheduleGroup) {
     "LocalTensor<uint8_t> b0_buf = b0.Get<uint8_t>();\n\n\n"
     "}\n"
     "extern \"C\" __global__ __aicore__ void test_kernel(GM_ADDR x, GM_ADDR y, GM_ADDR workspace, GM_ADDR gm_tiling_data) {\n"
-    "  REGISTER_TILING_DEFAULT(test_kernelTilingData);\n"
+    "  REGISTER_TILING_DEFAULT(AutofuseTilingData);\n"
     "  GET_TILING_DATA(t, gm_tiling_data);\n"
     "    if (t.tiling_key == 0) {\n"
     "      test_kernel_general_0_nil_0_nil(x, y, workspace, t);\n"
@@ -4591,6 +4593,7 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   store->outputs[0].attr.mem.tensor_id = 2;
 
   ::ascir::ScheduleResult schedule_result;
+  schedule_result.fused_graph_name = ge::AscendString(graph.GetName().c_str());
   schedule_result.input_nodes.push_back(x);
   schedule_result.output_nodes.push_back(y);
   schedule_result.schedule_groups.resize(6);
@@ -4599,7 +4602,7 @@ TEST(CodegenKernel, PackingFunctionCalls) {
   }
   std::stringstream ss;
   std::string result;
-  auto ret = codegen::Kernel::GenKernelFuncByTilingKey(graph, {schedule_result, schedule_result}, ss, result, true);
+  auto ret = codegen::Kernel::GenKernelFuncByTilingKey({schedule_result, schedule_result}, ss, result, true);
 
   EXPECT_TRUE(result.find("packed_functions_20000000") != std::string::npos);
   EXPECT_TRUE(result.find("packed_functions_20000001") != std::string::npos);
@@ -4793,6 +4796,7 @@ TEST(CodegenKernel, DichotomyReduceApicall) {
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
 
   ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
@@ -4824,7 +4828,7 @@ TEST(CodegenKernel, DichotomyReduceApicall) {
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -4991,6 +4995,7 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
 
   ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
@@ -5022,7 +5027,7 @@ TEST(CodegenKernel, DichotomyReduceApiTest_RAPatternReduceMean) {
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
@@ -5194,6 +5199,7 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
   ::ascir::ScheduleGroup schedule_result0_group0 = {{ge::AscGraph("test_kernel_general_0_nil_0_nil")}};
 
   ::ascir::ScheduleResult schedule_result0;
+  schedule_result0.fused_graph_name = ge::AscendString(graph.GetName().c_str());
   schedule_result0.schedule_groups.push_back(schedule_result0_group0);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
@@ -5225,7 +5231,7 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
 
   std::stringstream ss;
   std::string string;
-  Status status = codegen::Kernel::GenKernelFuncByTilingKey(graph, schedule_results, ss, string);
+  Status status = codegen::Kernel::GenKernelFuncByTilingKey(schedule_results, ss, string);
 
   EXPECT_EQ(status, ge::SUCCESS);
 }
