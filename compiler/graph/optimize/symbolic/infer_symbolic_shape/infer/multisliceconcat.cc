@@ -39,7 +39,9 @@ graphStatus InferShape4MultisliceConcat(gert::InferSymbolShapeContext *context) 
   auto input_row = input_shape->GetDim(0);
   auto input_col = input_shape->GetDim(1);
 
-  auto concate_num = *context->GetAttrs()->GetInt(CONCAT_NUM_IDX);
+  auto concate_num_ptr = context->GetAttrs()->GetInt(CONCAT_NUM_IDX);
+  GE_ASSERT_NOTNULL(concate_num_ptr);
+  auto concate_num = *(concate_num_ptr);
   GE_ASSERT_TRUE(concate_num > 0U);
   auto concate_size = context->GetAttrs()->GetListInt(CONCAT_SIZE_LIST_IDX);
   GE_ASSERT_NOTNULL(concate_size);

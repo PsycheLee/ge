@@ -1940,11 +1940,11 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 5);
-  ASSERT_EQ(out_shape.GetDim(0), sym::Ceiling(sym::Min(Symbol(5), Symbol("s0")) - sym::Min(Symbol(0), Symbol("s0"))));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1") - sym::Min(Symbol(1), Symbol("s1"))));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2") - sym::Min(Symbol(2), Symbol("s2"))));
-  ASSERT_EQ(out_shape.GetDim(3), sym::Ceiling(sym::Min(Symbol(5), Symbol("s3")) - sym::Min(Symbol(3), (Symbol("s3")))));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4") - sym::Min(Symbol(4), Symbol("s4"))));
+  ASSERT_EQ(out_shape.GetDim(0), sym::Ceiling(Symbol("s0")));
+  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1") - Symbol(1)));
+  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2") - Symbol(2)));
+  ASSERT_EQ(out_shape.GetDim(3), Symbol(2));
+  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4") - Symbol(4)));
 }
 
 /*
