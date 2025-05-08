@@ -653,7 +653,12 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
   codes += GenInput(all_cons);
   codes += "    " + class_name + " solver(input);\n";
-  codes += "    if (!solver.Run()) {\n";
+
+  if ((!enable_multicore_ub_tradeoff_ || !NeedUBMultiCoreBalance())) {
+    codes += "    if (!solver.Run(false)) {\n";
+  } else {
+    codes += "    if (!solver.Run(true)) {\n";
+  }
   codes += "      return false;\n";
   codes += "    }\n";
   codes += GenSetTiling();

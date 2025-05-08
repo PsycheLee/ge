@@ -453,3 +453,31 @@ TEST_F(TestAxesReorderSolverGen, GenUBThresholdFunc_WithUBAndVariablesNeedUBFals
   std::string actual = solver.GenUBThresholdFunc();
   EXPECT_TRUE(actual.find("return ub_size > static_cast<int32_t>(input_.ub_threshold * input_.ub_size);") == std::string::npos);
 }
+
+TEST_F(TestAxesReorderSolverGen, GenSolverFuncImpl_WithUBAndVariables) {
+  // Case 3: Normal case with UB and variables
+  AxesReorderSolverGen solver("case_test", "TilingData");
+  std::vector<Expr> mc_args_;
+  std::vector<Expr> local_buffer_tiling_vars_;
+  std::map<HardwareDef, Expr> hardware_use_map_;
+  Expr var1 = CreateExpr("var1");
+  Expr var2 = CreateExpr("var2");
+  Expr var3 = CreateExpr("var3");
+  Expr var4 = CreateExpr("var4");
+
+  mc_args_.push_back(var1);
+  mc_args_.push_back(var2);
+
+  local_buffer_tiling_vars_.push_back(var3);
+  local_buffer_tiling_vars_.push_back(var4);
+
+  hardware_use_map_[HardwareDef::CORENUM] = CreateExpr(100) / var1 * var3;
+  hardware_use_map_[HardwareDef::UB] = var3 * var4;
+
+  solver.mc_args_ = mc_args_;
+  solver.local_buffer_tiling_vars_ = local_buffer_tiling_vars_;
+  solver.hardware_use_map_ = hardware_use_map_;
+  solver.enable_multicore_ub_tradeoff_ = true;
+  std::string actual = solver.GenSolverFuncImpl();
+  EXPECT_TRUE(actual.find("solver.Run(true)") != std::string::npos);
+}

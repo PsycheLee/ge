@@ -124,7 +124,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "public:\n";
   codes += "  explicit AxesReorderSolver(const AxesReorderSolverInput &input) : input_(input) {}\n";
   codes += GenDestructor();
-  codes += "  bool Run();\n";
+  codes += "  bool Run(const bool is_tuning);\n";
   codes += "protected:\n";
   codes += "  virtual bool CalUsedCoreNum(double &used_core_num) = 0;\n";
   codes += "  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;\n";
@@ -140,7 +140,9 @@ inline std::string GenAxesReorderSolver() {
   codes += "  bool InitMulticoreVars();\n";
   codes += "  bool GetMinMulticoreVars();\n";
   codes += "  bool MulticoreTiling();\n";
-  codes += "  bool LocalBufTiling();\n";
+  codes += "  bool NaiveLocalBufTiling();\n";
+  codes += "  bool BinaryLocalBufTiling();\n";
+  codes += "  bool LocalBufTiling(const bool is_tuning);\n";
   codes += "};\n";
   codes += "\n";
   return codes;
@@ -169,6 +171,7 @@ inline std::string GenInitAllVars() {
   codes += "    auto &var = vars[i];\n";
   codes += "    auto upper_bound_val = var->upper_bound(var->upper_bound_vars);\n";
   codes += "    if (upper_bound_val == -1) {\n";
+  codes += "      OP_LOGW(OP_NAME, \"Failed to init multicore value.\");\n";
   codes += "      return false;\n";
   codes += "    }\n";
   codes += "    upper_bound_val = CeilDiv(upper_bound_val, var->align) * var->align;\n";
@@ -261,26 +264,6 @@ inline std::string GenTuneNoTailVar() {
   return codes;
 }
 
-// 通过双阈值平衡多核占用和ub利用，双阈值分别是ub和多核的占比，默认ub为0.2，多核为0.8，满足如下两条规则，需要停止增大ub
-// 1.ub至少达到总UB*ub_threshold
-// 2.最大使用核数不大于总CORENUM*corenum_threshold
-inline std::string GenBalanceMultiCore() {
-  std::string codes = "";
-  codes += "      if (SatisfyThresholdUBSize()) {\n";
-  codes += "        if (!GetMinMulticoreVars()) {\n";
-  codes += "          OP_LOGW(OP_NAME, \"GetMinMulticoreVars failed\");\n";
-  codes += "          return false;\n";
-  codes += "        }\n";
-  codes += "        int32_t max_corenum = 0;\n";
-  codes += "        double threshold = input_.corenum_threshold;\n";
-  codes += "        CalRealUsedCoreNum(max_corenum);\n";
-  codes += "        if (max_corenum < static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {\n";
-  codes += "          break;\n";
-  codes += "        }\n";
-  codes += "      }\n";
-  return codes;
-}
-
 inline std::string GenMulticoreTiling() {
   std::string codes = "";
   codes += "bool AxesReorderSolver::MulticoreTiling() {\n";
@@ -348,9 +331,65 @@ inline std::string GenInitLocalMCVars() {
   codes += "  }\n";
   return codes;
 }
-inline std::string GenLocalBufTiling() {
+
+// 通过双阈值平衡多核占用和ub利用，双阈值分别是ub和多核的占比，默认ub为0.2，多核为0.8，满足如下两条规则，需要停止增大ub
+// 1.ub至少达到总UB*ub_threshold
+// 2.最大使用核数不大于总CORENUM*corenum_threshold
+inline std::string GenNaiveLocalBufTiling() {
   std::string codes = "";
-  codes += "bool AxesReorderSolver::LocalBufTiling() {\n";
+  codes += "bool AxesReorderSolver::NaiveLocalBufTiling() {\n";
+  codes += GenInitLocalMCVars();
+  codes += "  uint32_t num_vars = input_.local_buffer_vars_size;\n";
+  codes += "  auto *vars = input_.local_buffer_vars;\n";
+  codes += "  for (uint32_t i = 0u; i < num_vars; ++i) {\n";
+  codes += "    auto &var = vars[i];\n";
+  codes += "    auto upper_bound = var->upper_bound(var->upper_bound_vars);\n";
+  codes += "    int32_t boundary = CeilDiv(upper_bound, var->align) * var->align;\n";
+  codes += "    for (int32_t val=boundary; val >= var->align; val -= var->align) {\n";
+  codes += "      var->SetValue(val);\n";
+  codes += "      if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {\n";
+  codes += "        if (SatisfyThresholdUBSize()) {\n";
+  codes += "          if (!MulticoreTiling()) {\n";
+  codes += "            OP_LOGW(OP_NAME, \"Tune multicore tiling failed\");\n";
+  codes += "            return false;\n";
+  codes += "          }\n";
+  codes += "          int32_t max_corenum = 0;\n";
+  codes += "          double threshold = input_.corenum_threshold;\n";
+  codes += "          CalRealUsedCoreNum(max_corenum);\n";
+  codes += "          if (max_corenum >= static_cast<int32_t>(threshold * static_cast<double>(input_.core_num))) {\n";
+  codes += "            break;\n";
+  codes += "          }\n";
+  codes += "        } else {\n";
+  codes += "          break;\n";
+  codes += "        }\n";
+  codes += "      }\n    }\n";
+  codes += "    if (!TuneNotailVar(var)) {\n";
+  codes += "      OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
+  codes += "      return false;\n";
+  codes += "    }\n";
+  codes += "    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value!= var->align) {\n";
+  codes += "      var->value -= var->align;\n";
+  codes += "      if (!TuneNotailVar(var)) {\n";
+  codes += "        OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
+  codes += "        return false;\n";
+  codes += "      }\n";
+  codes += "    }\n";
+  codes += "    while ((var->value >= var->prompt_align) && (var->value % var->prompt_align!= 0)) {\n";
+  codes += "      var->value -= var->align;\n";
+  codes += "    }\n";
+  codes += "  }\n";
+  codes += "  if (!SatisfyCons(ConstraintType::LB_MIXED)) {\n";
+  codes += "    OP_LOGW(OP_NAME, \"Local Tiling Calculation failed in the final check.\");\n";
+  codes += "    return false;\n";
+  codes += "  }\n";
+  codes += "  return true;\n";
+  codes += "}\n";
+  return codes;
+}
+
+inline std::string GenBinaryLocalBufTiling() {
+  std::string codes = "";
+  codes += "bool AxesReorderSolver::BinaryLocalBufTiling() {\n";
   codes += GenInitLocalMCVars();
   codes += "  uint32_t num_vars = input_.local_buffer_vars_size;\n";
   codes += "  auto *vars = input_.local_buffer_vars;\n";
@@ -372,19 +411,20 @@ inline std::string GenLocalBufTiling() {
   codes += "          boundary = var->value;\n";
   codes += "          var->value = last_val; \n";
   codes += "        }\n";
-  codes += GenBalanceMultiCore();
   codes += "      }\n";
   codes += "    }\n";
   codes += "    if (!TuneNotailVar(var)) {\n";
+  codes += "      OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
   codes += "      return false;\n";
   codes += "    }\n";
   codes += "    while (!SatisfyCons(var, ConstraintType::LB_MIXED) && var->value != var->align) {\n";
   codes += "      var->value -= var->align;\n";
   codes += "      if (!TuneNotailVar(var)) {\n";
+  codes += "        OP_LOGW(OP_NAME, \"Tune notail var failed\");\n";
   codes += "        return false;\n";
   codes += "      }\n";
   codes += "    }\n";
-  codes += "    while (var->value >= var->prompt_align && var->value % var->prompt_align != 0) {\n";
+  codes += "    while ((var->value >= var->prompt_align) && (var->value % var->prompt_align != 0)) {\n";
   codes += "      var->value -= var->align;\n";
   codes += "    }\n";
   codes += "  }\n";
@@ -395,10 +435,23 @@ inline std::string GenLocalBufTiling() {
   return codes;
 }
 
+
+inline std::string GenLocalBufTiling() {
+  std::string codes = "";
+  codes += "bool AxesReorderSolver::LocalBufTiling(const bool is_tuning) {\n";
+  codes += "  if (is_tuning) {\n";
+  codes += "    return NaiveLocalBufTiling();\n";
+  codes += "  } else {\n";
+  codes += "    return BinaryLocalBufTiling();\n";
+  codes += "  }\n";
+  codes += "}\n";
+  return codes;
+}
+
 inline std::string GenAxesReorderRun() {
   std::string codes = "";
-  codes += "bool AxesReorderSolver::Run() {\n";
-  codes += "  if (!LocalBufTiling()) {\n";
+  codes += "bool AxesReorderSolver::Run(const bool is_tuning) {\n";
+  codes += "  if (!LocalBufTiling(is_tuning)) {\n";
   codes += "    OP_LOGW(OP_NAME, \"local buffer tiling failed\");\n";
   codes += "    return false;\n";
   codes += "  }\n";
@@ -426,6 +479,8 @@ inline std::string GetAxesSolverSolver() {
   general_solver += GenSatisfyCons();
   general_solver += GenTuneNoTailVar();
   general_solver += GenMulticoreTiling();
+  general_solver += GenNaiveLocalBufTiling();
+  general_solver += GenBinaryLocalBufTiling();
   general_solver += GenLocalBufTiling();
   general_solver += GenAxesReorderRun();
   return general_solver;
