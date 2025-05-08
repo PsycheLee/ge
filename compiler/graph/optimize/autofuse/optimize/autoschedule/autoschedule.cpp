@@ -349,9 +349,7 @@ Status Scheduler::DoScheduler() {
   return ge::SUCCESS;
 }
 
-// 最后一个有效轴原始stride如果不为1，vectorized strides 需要对齐到一个block
-// 当前只对reduce场景生效，后续可以评估其他场景，放开限制
-static bool IsLastAxisNeedAlign(const ge::AscTensorAttr &attr) {
+bool IsLastAxisNeedAlign(const ge::AscTensorAttr &attr) {
   bool found_last = false;
   for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
     auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
@@ -374,7 +372,6 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
   for (auto &output : node->outputs()) {
     GE_ASSERT_NOTNULL(output);
     const auto &output_attr = output->attr;
-    // 位宽变化场景，依赖codegen抛for性能较差，因此按照低位宽进行对齐。当前只对reduce场景生效，后续可以评估其他场景，放开限制
     auto size = has_reduce ? min_datatype_size : ge::GetSizeByDataType(output_attr.dtype);
     ascir::SizeExpr size_product = ge::sym::kSymbolOne;
     std::vector<ascir::SizeExpr> vectorized_strides;
