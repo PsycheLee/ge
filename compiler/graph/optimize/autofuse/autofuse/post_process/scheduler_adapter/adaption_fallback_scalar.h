@@ -64,8 +64,8 @@ inline Status GetTensorInfoFromAscgraph(asc_adapt::TensorInfo &tensor_info, cons
     tensor_info.repeats.push_back(axis_info->size);
   }
   tensor_info.strides.insert(tensor_info.strides.begin(), kSymbolOne);
-  for (size_t i = tensor_info.axis.size(); i > 1; --i) {
-    tensor_info.strides.insert(tensor_info.strides.begin(), tensor_info.repeats[i - 1] * tensor_info.strides[0]);
+  for (size_t i = tensor_info.axis.size(); i > 1U; --i) {
+    tensor_info.strides.insert(tensor_info.strides.begin(), tensor_info.repeats[i - 1U] * tensor_info.strides[0]);
   }
   return SUCCESS;
 }

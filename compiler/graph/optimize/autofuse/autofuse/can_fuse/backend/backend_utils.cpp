@@ -515,7 +515,9 @@ Status BackendUtils::FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std:
 
   for (size_t i = 0U; i < node->GetInDataNodesSize(); i++) {
     const auto in_anchor = node->GetInDataAnchor(i);
+    GE_ASSERT_NOTNULL(in_anchor);
     const auto peer_out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out_anchor);
     GE_ASSERT_SUCCESS(FindPrefaceLoadNodes(peer_out_anchor, nodes));
   }
   return SUCCESS;

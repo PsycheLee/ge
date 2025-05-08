@@ -308,6 +308,7 @@ inline Status RemoveNodeInvalidAxis(const NodePtr &node, const std::vector<int64
 
     for (size_t i = 0U; i < node->GetAllOutDataAnchorsSize(); ++i) {
       const auto output_tensor_desc = op_desc->MutableOutputDesc(i);
+      GE_ASSERT_NOTNULL(output_tensor_desc);
       auto tensor_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
       GE_ASSERT_NOTNULL(tensor_attr);
       auto axis_it = std::find(tensor_attr->axis.begin(), tensor_attr->axis.end(), axis_id);

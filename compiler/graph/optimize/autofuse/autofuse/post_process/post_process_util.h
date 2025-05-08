@@ -94,11 +94,16 @@ inline Status UpdateTopoId(const AscGraph &asc_graph, const NodePtr &node, int64
 
 inline Status DelNode(const AscGraph &asc_graph, const NodePtr &node) {
   // 把node前后的节点连接起来
-  const auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
-  for (const auto &dst_anchor : node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
+  const auto in_data_anchor = node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(in_data_anchor);
+  const auto out_data_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_data_anchor);
+  const auto src_anchor = in_data_anchor->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src_anchor);
+  GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, in_data_anchor));
+  for (const auto &dst_anchor : out_data_anchor->GetPeerInDataAnchors()) {
     GE_ASSERT_NOTNULL(dst_anchor);
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(node->GetOutDataAnchor(0), dst_anchor));
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(out_data_anchor, dst_anchor));
     GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_anchor, dst_anchor));
   }
 
