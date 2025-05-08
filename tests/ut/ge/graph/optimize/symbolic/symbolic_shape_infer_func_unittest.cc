@@ -502,6 +502,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyRelu) {
   TestForElementWise("leakyRelu", "LeakyRelu");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyElu) {
+  TestForElementWise("Elu", "Elu");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRsqrtGrad) {
   TestForElementWise("rsqrtgrad", "RsqrtGrad");
 }
