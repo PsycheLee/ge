@@ -5350,7 +5350,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
   ge::AttrUtils::SetBool(hcom_1, ATTR_NAME_IS_FIXED_ADDR_PRIOR, true);
 
   std::vector<int64_t> memtype_list_p2p = {RT_MEMORY_P2P_DDR};
-  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(2).OutCnt(1).Build("add");
+  auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(2).OutCnt(1).Build("add1");
   auto hcom_1_p2p = OP_CFG(HCOMALLREDUCE)
       .TensorDesc(FORMAT_NCHW, DT_FLOAT, shape)
       .InCnt(1)
@@ -5406,7 +5406,7 @@ Graph BuildUnknownHcomGraphWithP2pAndHbmFixedMemory() {
       .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list_p2p)
       .Build("hcom_2_p2p");
 
-  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(2).OutCnt(1).Build("add");
+  auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(2).OutCnt(1).Build("add2");
   hcom_2_p2p->SetOpKernelLibName("ops_kernel_info_hccl");
   hcom_2_p2p->SetWorkspace({0});
   hcom_2_p2p->SetWorkspaceBytes({2048});

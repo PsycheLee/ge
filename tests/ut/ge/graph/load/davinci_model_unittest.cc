@@ -58,6 +58,7 @@ class MockRtExecute : public ge::RuntimeStub {
  public:
   MOCK_METHOD4(rtModelExecuteSync, rtError_t(rtModel_t model, rtStream_t stream, uint32_t flag, int32_t timeout));
 };
+
 void TestNnExecute() {
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
@@ -595,6 +596,8 @@ class UtestDavinciModel : public testing::Test {
     VarManager::Instance(0)->SetMemoryMallocSize(options, 10UL * 1024UL * 1024UL);
     MemManager::Instance().Initialize({ RT_MEMORY_HBM, RT_MEMORY_P2P_DDR });
     g_runtime_stub_mock.clear();
+    RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
+    RTS_STUB_SETUP();
   }
 
   void TearDown() {
@@ -602,6 +605,8 @@ class UtestDavinciModel : public testing::Test {
     VarManager::Instance(0)->FreeVarMemory();
     MemManager::Instance().Finalize();
     ProfilingTestUtil::Instance().Clear();
+    RuntimeStub::GetInstance()->input_mem_copy_batch_count_ = 0;
+    RTS_STUB_TEARDOWN();
   }
 };
 
@@ -6881,9 +6886,10 @@ TEST_F(UtestDavinciModel, CheckRefDataDisableZeroCopy_ReportError) {
 }
 
 TEST_F(UtestDavinciModel, ChangeMemCpyTaskToAddr_failed_memcpy_inputoffset_empty) {
+  RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, RT_ERROR_NONE);
+  dlog_setlevel(0,0,1);
   DavinciModel model(0, nullptr);
   ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
-
   ProfilingProperties::Instance().is_load_profiling_ = true;
   GeModelPtr ge_model = MakeShared<GeModel>();
   ge_model->SetGraph(graph);
@@ -8342,5 +8348,867 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
   runtime_stub.Clear();
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DWithMergeH2DEnabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+  const uint64_t input_fusion_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+  std::map<std::string, std::string> options_map;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);  // set input fusion size
+
+  const uint64_t input0_size = input_fusion_size - 1U;  // smaller than input_fusion_size
+  const uint64_t input1_size = input_fusion_size;       // equal to input_fusion_size
+  const uint64_t input2_size = input_fusion_size + 1U;  // bigger than input_fusion_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  // const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+  const auto total_size = mem_allocation0.data_size + mem_allocation1.data_size + mem_allocation2.data_size;
+
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+  // EXPECT_EQ(davinci_model.HandleInputData(input_data), FAILED);
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  // test success path
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));      // merge copy, h2h2d ok
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false, 1U));  // non-merge-copy, not h2d, d2d
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));      // non-merge-copy, h2d, batch h2d
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetGraphOption({});  // restore option
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DWithMergeH2DEnabled2) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+  const uint64_t input_fusion_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+  std::map<std::string, std::string> options_map;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);  // set input fusion size
+
+  const uint64_t input0_size = input_fusion_size - 1U;  // smaller than input_fusion_size
+  const uint64_t input1_size = input_fusion_size + 2U;       // bigger than input_fusion_size
+  const uint64_t input2_size = input_fusion_size + 1U;  // bigger than input_fusion_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  // const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+  const auto total_size = mem_allocation0.data_size + mem_allocation1.data_size + mem_allocation2.data_size;
+
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+  // EXPECT_EQ(davinci_model.HandleInputData(input_data), FAILED);
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  // test success path
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));      // merge copy, h2h2d ok
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false));  // non-merge-copy, batch h2d
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));      // non-merge-copy, h2d, batch h2d
+  // no need merge h2d copy, fusion input num: 1
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 3);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetGraphOption({});  // restore option
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DWithMergeH2DDisabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+  const uint64_t input_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);
+
+  const uint64_t input0_size = input_size - 1U;  // smaller than input_size
+  const uint64_t input1_size = input_size;       // equal to input_size
+  const uint64_t input2_size = input_size + 1U;  // bigger than input_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+  // EXPECT_EQ(davinci_model.HandleInputData(input_data), FAILED);
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false, 1U));  // d2d
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));
+  // all CopyInputData -> rtsMemcpyBatch
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 2);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DButNotSupportedWithMergeH2DEnabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+  const uint64_t input_fusion_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+  std::map<std::string, std::string> options_map;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);  // set input fusion size
+
+  const uint64_t input0_size = input_fusion_size - 1U;  // smaller than input_fusion_size
+  const uint64_t input1_size = input_fusion_size;       // equal to input_fusion_size
+  const uint64_t input2_size = input_fusion_size + 1U;  // bigger than input_fusion_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+  // EXPECT_EQ(davinci_model.HandleInputData(input_data), FAILED);
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  // test success path
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));      // merge copy, h2h2d ok
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false, 1U));  // non-merge-copy, not h2d, d2d
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));      // non-merge-copy, h2d, batch h2d
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetGraphOption({});  // restore option
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DButNotSupportedWithMergeH2DDisabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+  const uint64_t input_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);
+
+  const uint64_t input0_size = input_size - 1U;  // smaller than input_size
+  const uint64_t input1_size = input_size;       // equal to input_size
+  const uint64_t input2_size = input_size + 1U;  // bigger than input_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false, 1U)); // d2d
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));
+  // all CopyInputData -> rtsMemcpyBatch
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DFailedWithMergeH2DEnabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_PARAM_INVALID);
+  const uint64_t input_fusion_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+  std::map<std::string, std::string> options_map;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);  // set input fusion size
+
+  const uint64_t input0_size = input_fusion_size - 1U;  // smaller than input_fusion_size
+  const uint64_t input1_size = input_fusion_size + 1U;       // equal to input_fusion_size
+  const uint64_t input2_size = input_fusion_size + 1U;  // bigger than input_fusion_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  // test success path
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));      // merge copy, h2h2d ok
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false));  // non-merge-copy, not h2d, d2d
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));      // non-merge-copy, h2d, batch h2d
+  // switch of input_batch_cpy is open and only one item exists, call rtMemcpy
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), RT_FAILED);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetGraphOption({});  // restore option
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DFailedWithMergeH2DDisabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_PARAM_INVALID);
+  const uint64_t input_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);
+
+  const uint64_t input0_size = input_size - 1U;  // smaller than input_size
+  const uint64_t input1_size = input_size;       // equal to input_size
+  const uint64_t input2_size = input_size + 1U;  // bigger than input_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+  // EXPECT_EQ(davinci_model.HandleInputData(input_data), FAILED);
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false, 1U));
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));
+  // all CopyInputData -> rtsMemcpyBatch
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), RT_FAILED);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DEnbledButOneInputWithMergeH2DEnabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_PARAM_INVALID);
+  const uint64_t input_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 25600U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);
+
+  const uint64_t input0_size = input_size - 1U;
+  const uint64_t max_input_size = input0_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  // zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false, 1));  // d2d
+  // all CopyInputData -> rtsMemcpyBatch
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyH2DEnbledButOneInputWithMergeH2DDisabled) {
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_PARAM_INVALID);
+  const uint64_t input_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);
+
+  const uint64_t input0_size = input_size - 1U;
+  const uint64_t max_input_size = input0_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  // zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));
+  // all CopyInputData -> rtsMemcpyBatch
+  EXPECT_EQ(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
+TEST_F(UtestDavinciModel, InputBatchCopyFallbackFailedWithMergeH2DDisabled) {
+  RTS_STUB_RETURN_VALUE(rtMemcpy, rtError_t, -1);
+  RTS_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, ACL_ERROR_RT_FEATURE_NOT_SUPPORT);
+  const uint64_t input_size = 25600U;
+  const uint64_t start_logic_addr = 30902000U;  // random value for test
+
+  std::map<std::string, std::string> options_map;
+  const uint64_t input_fusion_size = 0U;
+  options_map[OPTION_EXEC_INPUT_FUSION_SIZE] = std::to_string(input_fusion_size);
+  ge::GetThreadLocalContext().SetGraphOption(options_map);
+
+  const string input_batch_cpy_str = "1";
+  std::map<std::string, std::string> options_map_session;
+  options_map_session[configure_option::INPUT_BATCH_CPY] = input_batch_cpy_str;
+  ge::GetThreadLocalContext().SetSessionOption(options_map_session);
+
+  const uint64_t input0_size = input_size - 1U;  // smaller than input_size
+  const uint64_t input1_size = input_size;       // equal to input_size
+  const uint64_t input2_size = input_size + 1U;  // bigger than input_size
+  const uint64_t max_input_size = input2_size;
+
+  // test init merge copy
+  DavinciModel davinci_model(0, nullptr);
+  davinci_model.zero_copy_input_indexes_.emplace_back(0);
+  davinci_model.zero_copy_input_indexes_.emplace_back(1);
+  davinci_model.zero_copy_input_indexes_.emplace_back(2);
+
+  davinci_model.input_index_to_allocation_ids_.emplace_back(0);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(1);
+  davinci_model.input_index_to_allocation_ids_.emplace_back(2);
+
+  MemAllocation mem_allocation0 = {};
+  mem_allocation0.data_size = input0_size + 32U;
+  mem_allocation0.tensor_size = input0_size;
+  mem_allocation0.logical_addr = start_logic_addr;
+
+  MemAllocation mem_allocation1;
+  mem_allocation1.data_size = input1_size + 32U;
+  mem_allocation1.tensor_size = input1_size;
+  mem_allocation1.logical_addr = start_logic_addr - mem_allocation1.data_size;
+
+  MemAllocation mem_allocation2;
+  mem_allocation2.data_size = input2_size + 32U;
+  mem_allocation2.tensor_size = input2_size;
+  mem_allocation2.logical_addr = start_logic_addr + mem_allocation0.data_size;
+
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation0);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation1);
+  davinci_model.logical_mem_allocations_.emplace_back(mem_allocation2);
+
+  const auto total_size = mem_allocation0.logical_addr + mem_allocation0.data_size - mem_allocation1.logical_addr;
+
+  ZeroCopyOffset zero_copy_offset0 = {};
+  ZeroCopyOffset zero_copy_offset1 = {};
+  ZeroCopyOffset zero_copy_offset2 = {};
+
+  zero_copy_offset0.data_size_ = input0_size + 32U;
+  zero_copy_offset1.data_size_ = input1_size + 32U;
+  zero_copy_offset2.data_size_ = input2_size + 32U;
+
+  void *device_buffer = malloc(total_size);  // malloc
+  zero_copy_offset1.basic_addr_ = device_buffer;
+
+  davinci_model.input_data_info_[0] = zero_copy_offset0;
+  davinci_model.input_data_info_[1] = zero_copy_offset1;
+  davinci_model.input_data_info_[2] = zero_copy_offset2;
+
+  // merge copy init success
+  davinci_model.InitModelInputsMergeCopyHostMem();
+  davinci_model.InitBatchMemcpyH2d();
+
+  // test copy input data
+  davinci_model.global_step_addr_ = 0U;  // to skip HandleInputData() -> UpdateStepInfo()
+  davinci_model.is_first_execute_ = false;
+  davinci_model.is_online_infer_dynamic_ = false;
+  InputData input_data = {};
+
+  void *input_buffer = malloc(max_input_size);  // malloc, shared by all inputs
+  EXPECT_NE(input_buffer, nullptr);
+
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input0_size, false));
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input1_size, false));
+  input_data.blobs.emplace_back(DataBuffer(input_buffer, input2_size, false));
+  // all CopyInputData -> rtsMemcpyBatch
+  EXPECT_NE(davinci_model.HandleInputData(input_data), SUCCESS);
+  EXPECT_EQ(RuntimeStub::GetInstance()->input_mem_copy_batch_count_, 0);
+
+  free(input_buffer);
+  free(device_buffer);
+  ge::GetThreadLocalContext().SetSessionOption({});
+}
+
 
 }  // namespace ge

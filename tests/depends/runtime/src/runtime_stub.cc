@@ -215,6 +215,16 @@ rtError_t RuntimeStub::rtMemcpyAsyncPtr(void *memcpyAddrInfo, uint64_t destMax, 
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStub::rtsMemcpyBatch(void **dsts, void **srcs, size_t *sizes, size_t count,
+    rtMemcpyBatchAttr *attrs, size_t *attrs_idxs, size_t num_attrs, size_t *fail_idx) {
+  auto stub_return_value = GET_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t, RT_ERROR_NONE);
+  // 调用成功才计入统计次数
+  if (stub_return_value == RT_ERROR_NONE) {
+    input_mem_copy_batch_count_ = num_attrs;
+  }
+  return stub_return_value;
+}
+
 rtError_t RuntimeStub::rtStreamSwitchEx(void *ptr, rtCondition_t condition, void *value_ptr, rtStream_t true_stream,
                                         rtStream_t stream, rtSwitchDataType_t data_type) {
   return RT_ERROR_NONE;
@@ -532,6 +542,7 @@ void rtStubTearDown() {
 
   DEL_STUB_RETURN_VALUE(rtMalloc, rtError_t);
   DEL_STUB_RETURN_VALUE(rtMemcpy, rtError_t);
+  DEL_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t);
   DEL_STUB_RETURN_VALUE(rtDatadumpInfoLoad, rtError_t);
 
   DEL_STUB_RETURN_VALUE(rtSetDie, rtError_t);
@@ -864,6 +875,15 @@ rtError_t rtMemcpyAsyncPtr(void *memcpyAddrInfo, uint64_t destMax, uint64_t coun
     return -1;
   }
   return ge::RuntimeStub::GetInstance()->rtMemcpyAsyncPtr(memcpyAddrInfo, destMax, count, kind, stream, qosCfg);
+}
+
+ADD_STUB_RETURN_VALUE(rtsMemcpyBatch, rtError_t);
+rtError_t rtsMemcpyBatch(void **dsts, void **srcs, size_t *sizes, size_t count,
+    rtMemcpyBatchAttr *attrs, size_t *attrsIdxs, size_t numAttrs, size_t *failIdx) {
+  if (std::string(__FUNCTION__) == g_runtime_stub_mock) {
+    return -1;
+  }
+  return ge::RuntimeStub::GetInstance()->rtsMemcpyBatch(dsts, srcs, sizes, count, attrs, attrsIdxs, numAttrs, failIdx);
 }
 
 rtError_t rtMemcpyHostTask(void *dst, uint64_t dest_max, const void *src, uint64_t count, rtMemcpyKind_t kind,

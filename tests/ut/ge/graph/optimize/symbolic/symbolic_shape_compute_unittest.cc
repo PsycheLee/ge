@@ -696,7 +696,7 @@ TEST_F(SymbolicShapeComputeUT, test_shape_reshape) {
   EXPECT_EQ(std::string(reshape_symbol_shape.GetDim(2).Serialize().get()), "s4");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolAssertInfos();
   ASSERT_EQ(guard_infos.size(), 1);
-  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "((2 * s3 * s4) == (3 * s0 * s1 * s2))");
+  EXPECT_EQ(std::string(guard_infos[0].expr.Serialize().get()), "ExpectEq((2 * s3 * s4), (3 * s0 * s1 * s2))");
 }
 
 //

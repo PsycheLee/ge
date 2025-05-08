@@ -337,10 +337,7 @@ ge::Status LinkManager::UnlinkClusters(const std::vector<ClusterInfo> &clusters,
   cost_in_us = std::chrono::duration_cast<std::chrono::microseconds>(unlink_end - feed_end);
   GEEVENT("[LlmPerf] fetch unlink result end, elapsed_us = %ld", cost_in_us.count());
   if (std::find_if(rets.begin(), rets.end(), [](ge::Status &status) {
-        if (status == ge::LLM_NOT_YET_LINK) {
-          status = ge::SUCCESS;
-        }
-        return (status != ge::SUCCESS);
+        return ((status != ge::SUCCESS) && (status != ge::LLM_NOT_YET_LINK));
       }) != rets.end()) {
     return ge::LLM_UNLINK_FAILED;
   }

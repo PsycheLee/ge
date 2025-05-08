@@ -109,6 +109,15 @@ struct ApiInfoWrapper {
   std::string op_name;
 };
 
+struct DataCopyInfo {
+  void *dst;
+  void *src;
+  uint64_t dst_length;  // 模型需要的数据大小
+  uint32_t src_placement;
+  uint64_t src_length;  // 实际传入的数据大小
+};
+
+
 enum DavinciModelExecuteStage : size_t {
     kStageBeforeH2D = 0,
     kStageBeforeRtExecute = 1,
@@ -153,6 +162,23 @@ struct CopyHostInputInfo {
   uint64_t device_addr;
   uint64_t tensor_size;
   CopyHostInputInfo() :input_index(0), host_addr(nullptr), device_addr(0u), tensor_size(0U) {}
+};
+
+// 输入信息
+struct BatchMemcpyInput {
+  int32_t device_id;
+  const DataBuffer &data_buf;
+  uint64_t data_size;
+  void *mem_addr;
+};
+
+struct BatchMemcpyArgs {
+  std::vector<void *> dsts;
+  std::vector<void *> srcs;
+  std::vector<size_t> sizes;
+  std::vector<size_t> attr_idxs;
+  std::vector<rtMemcpyBatchAttr> attrs;
+  std::vector<DataCopyInfo> fallback_copy_infos;
 };
 
 // comments
@@ -878,6 +904,7 @@ class DavinciModel {
   MsprofApi output_data_pre_{};
   MsprofEvent model_load_event_{};
   int32_t dataInputTid{0};
+  bool enable_input_batch_cpy_;
 
   Status InitRuntimeResource();
   Status InitSupplyResource();
@@ -938,6 +965,12 @@ class DavinciModel {
   Status CopyInputDataWithMergeH2D(const InputData &input_data);
 
   Status CopyInputData(const InputData &input_data);
+
+  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
+
+  Status TryBatchMemcpy(BatchMemcpyArgs &args);
+
+  void ResetBatchMemcpyArgs();
 
   Status CopyOutputDataLegacy(const OutputData &output_data);
 
@@ -1272,6 +1305,8 @@ class DavinciModel {
 
   void InitModelInputsMergeCopyHostMem();
 
+  void InitBatchMemcpyH2d();
+
   Status GetMemAllocationByLogicAddr(const uint64_t addr, MemAllocationAndOffset &allocation_info) const;
 
   void CalculateMemAllocationsHitInfo();
@@ -1568,6 +1603,7 @@ class DavinciModel {
   uint64_t input_merge_copy_mem_size_{0UL};
   std::map<uint32_t, uint64_t> input_index_to_merge_copy_offset_;
   uint32_t fisrt_input_index_of_merge_copy_{0U};  // index of input locate at the begin of merge copy buffer
+  BatchMemcpyArgs batch_memcpy_args_;
 
   void InitModelProf();
   void InitModelExecuteProf();

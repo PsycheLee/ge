@@ -192,6 +192,11 @@ rtError_t RuntimeStubImpl::rtMemcpyAsync(void *dst, uint64_t dest_max, const voi
   return RuntimeStub::rtMemcpyAsync(dst, dest_max, src, count, kind, stream);
 }
 
+rtError_t RuntimeStubImpl::rtsMemcpyBatch(void **dsts, void **srcs, size_t *sizes, size_t count,
+    rtMemcpyBatchAttr *attrs, size_t *attrs_idxs, size_t num_attrs, size_t *fail_idx) {
+  return RT_ERROR_NONE;
+}
+
 rtError_t RuntimeStubImpl::rtMemcpyAsyncPtr(void *memcpy_addr_info, uint64_t dst_max, uint64_t count,
                                             rtMemcpyKind_t kind, rtStream_t stream, uint32_t qos_cfg) {
   const std::lock_guard<std::mutex> lk(mtx_);

@@ -4170,23 +4170,23 @@ ComputeGraphPtr ShareGraph::IfGraphRankChangedOneBranch() {
                   .OutCnt(1)
                   .InNames({"x"})
                   .OutNames({"y"})
-                  .Build("relu");
+                  .Build("relu_then");
     auto relu1 = OP_CFG(RELU)
                   .TensorDesc(FORMAT_ND, DT_FLOAT, {2,3,1,3})
                   .InCnt(1)
                   .OutCnt(1)
                   .InNames({"x"})
                   .OutNames({"y"})
-                  .Build("relu1");
+                  .Build("relu1_then");
     auto squeeze = OP_CFG(SQUEEZE)
                   .TensorDesc(FORMAT_ND, DT_FLOAT, {2,3,1,3})
                   .InCnt(1)
                   .OutCnt(1)
                   .InNames({"x"})
                   .OutNames({"y"})
-                  .Build("squeeze");
+                  .Build("squeeze_then");
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE(relu)->NODE(relu1)->NODE(squeeze)->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("data_then_graph", "Data")->NODE(relu)->NODE(relu1)->NODE(squeeze)->NODE("NetOutput_then_graph", "NetOutput"));
     };
     return ToComputeGraph(g);
   }();
@@ -4202,14 +4202,14 @@ ComputeGraphPtr ShareGraph::IfGraphRankChangedOneBranch() {
                   .OutCnt(1)
                   .InNames({"x"})
                   .OutNames({"y"})
-                  .Build("relu");
+                  .Build("relu_else");
     DEF_GRAPH(g) {
-      CHAIN(NODE("data", "Data")->NODE(relu)->NODE("NetOutput", "NetOutput"));
+      CHAIN(NODE("data_else_graph", "Data")->NODE(relu)->NODE("NetOutput_else_graph", "NetOutput"));
     };
     return ToComputeGraph(g);
   }();
   else_graph->SetName("else");
-  auto relu_else = else_graph->FindNode("relu");
+  auto relu_else = else_graph->FindNode("relu_else");
   AddCompileResult(relu_else, false);
   ge::AttrUtils::SetInt(else_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), "index", 0);
   ge::AttrUtils::SetInt(else_graph->FindFirstNodeMatchType("Data")->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
@@ -11235,7 +11235,7 @@ ge::ComputeGraphPtr ShareGraph::BuildGraphRefdataWhile() {
 
   auto cond_graph = []() {
     DEF_GRAPH(g) {
-                   CHAIN(NODE("data", "Data")->NODE("cast1", "Cast")->NODE("NetOutput", "NetOutput"));
+                   CHAIN(NODE("data", "Data")->NODE("cast1", "Cast")->NODE("NetOutput2", "NetOutput"));
                    CHAIN(NODE("data1", "Data")->CTRL_EDGE()->NODE("cast1", "Cast"));
                  };
     return ToComputeGraph(g);
@@ -11247,7 +11247,7 @@ ge::ComputeGraphPtr ShareGraph::BuildGraphRefdataWhile() {
   data1_node = cond_graph->FindNode("data1");
   ge::AttrUtils::SetInt(data1_node->GetOpDesc(), "index", 0);
   ge::AttrUtils::SetInt(data1_node->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 1);
-  auto cond_netoutput_node = cond_graph->FindFirstNodeMatchType("NetOutput");
+  auto cond_netoutput_node = cond_graph->FindFirstNodeMatchType("NetOutput2");
   ge::AttrUtils::SetInt(netoutput_node->GetOpDesc()->MutableInputDesc(0), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
 
   body_graph->SetParentGraph(main_graph);

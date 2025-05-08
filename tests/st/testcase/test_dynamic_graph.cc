@@ -2057,7 +2057,7 @@ TEST_F(DynamicGraphTest, TestCaseOpAndPartitionedCallExecutor) {
         .InCnt(1)
         .OutCnt(1)
         .TensorDesc(FORMAT_ND, DT_FLOAT, {-1});
-    CHAIN(NODE("branch_0_arg_0", data)->NODE(partitioned_call_op)->NODE("branch_0_Node_Output", net_output));
+    CHAIN(NODE("branch_1_arg_0", data)->NODE(partitioned_call_op)->NODE("branch_1_Node_Output", net_output));
   };
 
   auto sub_graph_b0 = ToComputeGraph(branch_0);
