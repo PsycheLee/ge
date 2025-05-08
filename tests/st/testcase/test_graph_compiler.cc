@@ -4959,7 +4959,7 @@ TEST_F(GraphCompilerTest, VariableUse1GHugePage_Success) {
   dlog_setlevel(GE_MODULE_NAME, 1, 0);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
-  options.emplace(AscendString(ge::OPTION_VARIABLE_USE_1G_HUGE_PAGE.c_str()), "2");
+  options.emplace(AscendString(ge::OPTION_VARIABLE_USE_1G_HUGE_PAGE), "2");
   Session session(options);
 
   auto compute_graph = gert::ShareGraph::BuildVarConnectToSplit();
