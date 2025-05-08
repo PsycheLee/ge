@@ -14,6 +14,7 @@ namespace {
 std::string GetFileHeaderDefine() {
   std::string file_header_str = R"(
 #include <cmath>
+#include <type_traits>
 #include <unordered_map>
 #include "exe_graph/runtime/infer_shape_context.h"
 
@@ -29,6 +30,19 @@ namespace {
 #define Floor(a) (std::floor(a))
 #define Abs(a) (std::abs(a))
 #define Rational(a, b) (static_cast<double>(a) / static_cast<double>(b))
+
+template <typename Ta, typename Tb>
+auto Mod(Ta left, Tb right) -> decltype(left % right) {
+  return left % right;
+}
+
+// 针对浮点数的特化版本（使用 std::fmod）
+template <typename Ta, typename Tb>
+auto Mod(Ta left, Tb right) ->
+    typename std::enable_if<std::is_floating_point<Ta>::value || std::is_floating_point<Tb>::value,
+                            decltype(std::fmod(left, right))>::type {
+  return std::fmod(left, right);
+}
 
 class InferShapeSymbolEvalContext : public gert::InferShapeContext {
  public:
