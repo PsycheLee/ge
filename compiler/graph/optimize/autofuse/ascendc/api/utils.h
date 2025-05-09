@@ -58,6 +58,15 @@ constexpr inline __aicore__ float Rational(float a, float b) {
   return (a / b);
 }
 
+template <typename T>
+constexpr inline __aicore__ T Mod(T a, T b) {
+  if constexpr (std::is_same<T, float>::value) {
+    int64_t trunc_num = static_cast<int>(a / b);
+    return a - trunc_num * b;
+  } else {
+    return a % b;
+  }
+}
 }
 namespace KernelUtils {
 static constexpr uint64_t CONST1 = 1;

@@ -51,3 +51,16 @@ TEST(TestUtilsApi, TestCalLog2) {
     uint64_t n = KernelUtils::CalLog2(8);
     ASSERT_EQ(n, 3);
 }
+
+TEST(TestUtilsApi, Mod_ShouldReturnInt_WhenNumIsInt) {
+  ASSERT_EQ(Mod(5, 2), 1);
+  ASSERT_EQ(Mod(5, -2), 1);
+  ASSERT_EQ(Mod(-5, -2), -1);
+  ASSERT_EQ(Mod(-5, 2), -1);
+  ASSERT_EQ(Mod(5u, 2u), 1);
+  ASSERT_EQ(Mod(0u, 2u), 0);
+  ASSERT_NEAR(Mod(9.2f, 2.1f), 0.8, 1e-6);
+  ASSERT_NEAR(Mod(-4.2f, 2.5f), -1.7, 1e-6);
+  ASSERT_NEAR(Mod(10.0f, -3.5f), 3.0, 1e-6);
+  ASSERT_NEAR(Mod(-10.0f, -3.5f), -3.0, 1e-6);
+}
