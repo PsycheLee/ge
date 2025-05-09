@@ -12,7 +12,8 @@ inline __aicore__ void DataCopyPadExtend(const AscendC::LocalTensor<T> &dst,
   param.srcStride = src_stride * sizeof(T);
   param.dstStride = dst_stride / align_num;
 
-  AscendC::DataCopyPad(dst, src, param, AscendC::DataCopyPadExtParams<T>());
+  AscendC::DataCopyPadExtParams<T> pad_params = {true, 0, 0, 0};
+  AscendC::DataCopyPad(dst, src, param, pad_params);
 }
 
 template <typename T>
