@@ -29,6 +29,7 @@ graphStatus InferShape4ElementWise(gert::InferSymbolShapeContext *context) {
 IMPL_OP_INFER_SYMBOL_SHAPE(Abs).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxV2).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Relu).InferSymbolShape(InferShape4ElementWise);
+IMPL_OP_INFER_SYMBOL_SHAPE(Elu).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(HcomAllReduce).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(SigmoidGrad).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(IsNan).InferSymbolShape(InferShape4ElementWise);

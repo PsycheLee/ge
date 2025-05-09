@@ -502,6 +502,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyRelu) {
   TestForElementWise("leakyRelu", "LeakyRelu");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLeakyElu) {
+  TestForElementWise("Elu", "Elu");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForRsqrtGrad) {
   TestForElementWise("rsqrtgrad", "RsqrtGrad");
 }
@@ -2521,19 +2525,25 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
 
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, (s1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2) - sym::Min(c2, (s2))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, (s4))));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+    ASSERT_EQ(out_shape->GetDim(3), c0);
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 0);
+    ASSERT_EQ(guard_infos.size(), 10);
+    const std::set<std::string> expect_guard = {"ExpectLe(s0, 5)", "ExpectLe(s1, 5)", "ExpectLe(s2, 5)",
+                                                "ExpectLe(s3, 5)", "ExpectLe(s3, 3)", "ExpectLt(0, s0)",
+                                                "ExpectLt(1, s1)", "ExpectLt(2, s2)", "ExpectLt(4, s4)",
+                                                "ExpectLt(5, s4)"};
+    for (auto &iter : guard_infos) {
+      EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
+    }
     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 5);
-    const std::set<std::string> assert_guard = {
-        "ExpectLe(0, Ceiling((Min(5, s4) - Min(4, s4))))", "ExpectLe(0, Ceiling((Min(5, s3) - Min(3, s3))))",
-        "ExpectLe(0, Ceiling((Min(5, s2) - Min(2, s2))))", "ExpectLe(0, Ceiling((Min(5, s1) - Min(1, s1))))",
-        "ExpectLe(0, Ceiling((Min(5, s0) - Min(0, s0))))"};
+    ASSERT_EQ(assert_guard_infos.size(), 3);
+    const std::set<std::string> assert_guard = {"ExpectLe(0, (-2 + Ceiling(s2)))",
+                                                "ExpectLe(0, (-1 + Ceiling(s1)))",
+                                                "ExpectLe(0, Ceiling(s0))"};
     for (auto &iter : assert_guard_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -2637,11 +2647,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, (s1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2) - sym::Min(c2, (s2))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - sym::Min(c0, (s4))));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
     // 稀疏模式下ellipsis_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2}, {c5, c5, c5}, {c1, c1, c1}, 0, 0,
@@ -2650,11 +2660,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c2, s4)));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c3));
     // begin_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2663,11 +2673,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1)));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2)));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c5));
     // end_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2676,11 +2686,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - sym::Min(c1, (s1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - sym::Min(c2, (s2))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - sym::Min(c4, (s4))));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - c4));
     // ellipsis_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2689,11 +2699,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, s1)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
     // new_axis_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2702,14 +2712,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 8);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), c1);
     ASSERT_EQ(out_shape->GetDim(2), c1);
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c3, s1)));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c0));
     ASSERT_EQ(out_shape->GetDim(4), c1);
-    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2 - sym::Min(c0, s2)));
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3 - sym::Min(c0, s3)));
-    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4 - sym::Min(c0, s4)));
+    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4));
     // shrink_axis_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2718,8 +2728,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 2);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c0));
     // ellipsis_mask和new_axis_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3, c4}, {c5, c5, c5, c5, c5},
@@ -2729,13 +2739,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), c1);
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
     ASSERT_EQ(out_shape->GetDim(5), c1);
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(c1));
     // ellipsis_mask和new_axis_mask
     builder.Destroy();
     BuildStridedSliceInferContext(builder, {s0, s1, s2, s3, s4}, {c0, c1, c2, c3}, {c5, c5, c5, c5}, {c1, c1, c1, c1},
@@ -2744,7 +2754,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), c1);
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
@@ -2768,34 +2778,27 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSlice_1) {
     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
     ASSERT_EQ(out_shape->GetDim(5), c1);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 4);
-    const std::set<std::string> expect_guard = {"ExpectLe(0, s4)","ExpectLe(0, s3)",
-                                                "ExpectLe(0, s2)","ExpectLe(0, s1)"};
+    ASSERT_EQ(guard_infos.size(), 20);
+    const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)", "ExpectLe(0, s2)",
+                                                "ExpectLe(0, s1)", "ExpectLe(s0, 5)", "ExpectLe(s1, 3)",
+                                                "ExpectLe(s1, 5)", "ExpectLe(s2, 5)", "ExpectLe(s3, 3)",
+                                                "ExpectLe(s3, 5)", "ExpectLt(0, s0)", "ExpectLt(0, s2)",
+                                                "ExpectLt(0, s3)", "ExpectLt(0, s4)", "ExpectLt(1, s0)",
+                                                "ExpectLt(1, s1)", "ExpectLt(2, s2)", "ExpectLt(2, s4)",
+                                                "ExpectLt(4, s4)", "ExpectLt(5, s4)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 20);
-    const std::set<std::string> assert_guard = {"ExpectLe(0, Ceiling((s4 - Min(0, s4))))",
-                                                "ExpectLe(0, Ceiling((s3 - Min(0, s3))))",
-                                                "ExpectLe(0, Ceiling((s1 - Min(1, s1))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s0) - Min(0, s0))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s1) - Min(1, s1))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s1) - Min(3, s1))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s2) - Min(2, s2))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s3) - Min(3, s3))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s4) - Min(2, s4))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s4) - Min(4, s4))))",
+    ASSERT_EQ(assert_guard_infos.size(), 8);
+    const std::set<std::string> assert_guard = {"ExpectLe(0, (-4 + Ceiling(s4)))",
+                                                "ExpectLe(0, (-2 + Ceiling(s2)))",
+                                                "ExpectLe(0, (-1 + Ceiling(s1)))",
+                                                "ExpectLe(0, Ceiling(s0))",
                                                 "ExpectLe(0, Ceiling(s1))",
                                                 "ExpectLe(0, Ceiling(s2))",
                                                 "ExpectLe(0, Ceiling(s3))",
-                                                "ExpectLe(0, Ceiling(s4))",
-                                                "ExpectLe(0, Ceiling(Min(5, s4)))",
-                                                "ExpectLe(0, Ceiling(Min(5, s2)))",
-                                                "ExpectLe(0, Ceiling(Min(5, s1)))",
-                                                "ExpectLe(0, Ceiling((s2 - Min(0, s2))))",
-                                                "ExpectLe(0, Ceiling((s2 - Min(2, s2))))",
-                                                "ExpectLe(0, Ceiling((s4 - Min(4, s4))))"};
+                                                "ExpectLe(0, Ceiling(s4))"};
     for (auto &iter : assert_guard_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -3410,11 +3413,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, (s1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(sym::Min(c5, s2) - sym::Min(c2, (s2))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, (s4))));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c4));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(c3));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
     // new_axis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {c3, c4, c5, c6}, {2, 1, 2, 3}, {2, 4, 5, 5}, {1, 1, 1, 1}, 0, 0, 0, 0);
@@ -3485,11 +3488,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, (s0))));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - sym::Min(c1, (s1))));
-    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - sym::Min(c2, (s2))));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, (s3))));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - sym::Min(c4, (s4))));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1 - c1));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2 - c2));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4 - c4));
     // ellipsis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
@@ -3498,11 +3501,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c1, s1)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c4));
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c1));
     // new_axis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
@@ -3511,14 +3514,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 8);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), c1);
     ASSERT_EQ(out_shape->GetDim(2), c1);
-    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(sym::Min(c5, s1) - sym::Min(c3, s1)));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(c2));
     ASSERT_EQ(out_shape->GetDim(4), c1);
-    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2 - sym::Min(c0, s2)));
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3 - sym::Min(c0, s3)));
-    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4 - sym::Min(c0, s4)));
+    ASSERT_EQ(out_shape->GetDim(5), sym::Ceiling(s2));
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(s3));
+    ASSERT_EQ(out_shape->GetDim(7), sym::Ceiling(s4));
     // shrink_axis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
@@ -3527,8 +3530,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 2);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
-    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(sym::Min(c5, s3) - sym::Min(c3, s3)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(c2));
     // 稀疏模式下ellipsis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2}, {5, 5, 5}, {1, 1, 1}, 0, 0,
@@ -3537,11 +3540,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 5);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), sym::Ceiling(s1));
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s2));
     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s3));
-    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c2, s4)));
+    ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(c3));
     // ellipsis_mask和new_axis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3, 4}, {5, 5, 5, 5, 5}, {1, 1, 1, 1, 1}, 0,
@@ -3550,13 +3553,13 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), c1);
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s3));
     ASSERT_EQ(out_shape->GetDim(5), c1);
-    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(sym::Min(c5, s4) - sym::Min(c4, s4)));
+    ASSERT_EQ(out_shape->GetDim(6), sym::Ceiling(c1));
     // ellipsis_mask和new_axis_mask
     builder.Destroy();
     BuildStridedSliceDInferContext(builder, {s0, s1, s2, s3, s4}, {0, 1, 2, 3}, {5, 5, 5, 5}, {1, 1, 1, 1}, 0, 0,
@@ -3565,7 +3568,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(func.first(infer_context), SUCCESS);
     out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), 7);
-    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(sym::Min(c5, s0) - sym::Min(c0, s0)));
+    ASSERT_EQ(out_shape->GetDim(0), sym::Ceiling(s0));
     ASSERT_EQ(out_shape->GetDim(1), c1);
     ASSERT_EQ(out_shape->GetDim(2), sym::Ceiling(s1));
     ASSERT_EQ(out_shape->GetDim(3), sym::Ceiling(s2));
@@ -3589,31 +3592,27 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForStridedSliceD) {
     ASSERT_EQ(out_shape->GetDim(4), sym::Ceiling(s4));
     ASSERT_EQ(out_shape->GetDim(5), c1);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
-    ASSERT_EQ(guard_infos.size(), 4);
-    const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)",
-                                                "ExpectLe(0, s2)", "ExpectLe(0, s1)"};
+    ASSERT_EQ(guard_infos.size(), 20);
+    const std::set<std::string> expect_guard = {"ExpectLe(0, s4)", "ExpectLe(0, s3)", "ExpectLe(0, s2)",
+                                                "ExpectLe(0, s1)", "ExpectLe(s0, 5)", "ExpectLt(0, s0)",
+                                                "ExpectLt(0, s2)", "ExpectLt(0, s3)", "ExpectLt(0, s4)",
+                                                "ExpectLt(1, s0)", "ExpectLt(1, s1)", "ExpectLt(2, s2)",
+                                                "ExpectLt(2, s4)", "ExpectLt(3, s1)", "ExpectLt(3, s3)",
+                                                "ExpectLt(4, s4)", "ExpectLt(5, s1)", "ExpectLt(5, s2)",
+                                                "ExpectLt(5, s3)", "ExpectLt(5, s4)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
     const std::vector<SymbolCheckInfo> assert_guard_infos = shape_env.GetAllSymbolAssertInfos();
-    ASSERT_EQ(assert_guard_infos.size(), 17);
-    const std::set<std::string> assert_guard = {"ExpectLe(0, Ceiling((s4 - Min(0, s4))))",
-                                                "ExpectLe(0, Ceiling((s3 - Min(0, s3))))",
-                                                "ExpectLe(0, Ceiling((s1 - Min(1, s1))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s0) - Min(0, s0))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s1) - Min(1, s1))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s1) - Min(3, s1))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s2) - Min(2, s2))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s3) - Min(3, s3))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s4) - Min(2, s4))))",
-                                                "ExpectLe(0, Ceiling((Min(5, s4) - Min(4, s4))))",
+    ASSERT_EQ(assert_guard_infos.size(), 8);
+    const std::set<std::string> assert_guard = {"ExpectLe(0, (-4 + Ceiling(s4)))",
+                                                "ExpectLe(0, (-2 + Ceiling(s2)))",
+                                                "ExpectLe(0, (-1 + Ceiling(s1)))",
+                                                "ExpectLe(0, Ceiling(s0))",
                                                 "ExpectLe(0, Ceiling(s1))",
                                                 "ExpectLe(0, Ceiling(s2))",
                                                 "ExpectLe(0, Ceiling(s3))",
-                                                "ExpectLe(0, Ceiling(s4))",
-                                                "ExpectLe(0, Ceiling((s2 - Min(0, s2))))",
-                                                "ExpectLe(0, Ceiling((s2 - Min(2, s2))))",
-                                                "ExpectLe(0, Ceiling((s4 - Min(4, s4))))"};
+                                                "ExpectLe(0, Ceiling(s4))"};
     for (auto &iter : assert_guard_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }

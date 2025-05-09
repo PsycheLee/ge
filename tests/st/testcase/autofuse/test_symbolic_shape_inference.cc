@@ -1940,11 +1940,11 @@ TEST_F(SymbolicShapeInferenceST, test_stridedsliceD_infershape2) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   auto out_shape = attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(out_shape.GetDimNum(), 5);
-  ASSERT_EQ(out_shape.GetDim(0), sym::Ceiling(sym::Min(Symbol(5), Symbol("s0")) - sym::Min(Symbol(0), Symbol("s0"))));
-  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1") - sym::Min(Symbol(1), Symbol("s1"))));
-  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2") - sym::Min(Symbol(2), Symbol("s2"))));
-  ASSERT_EQ(out_shape.GetDim(3), sym::Ceiling(sym::Min(Symbol(5), Symbol("s3")) - sym::Min(Symbol(3), (Symbol("s3")))));
-  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4") - sym::Min(Symbol(4), Symbol("s4"))));
+  ASSERT_EQ(out_shape.GetDim(0), sym::Ceiling(Symbol("s0")));
+  ASSERT_EQ(out_shape.GetDim(1), sym::Ceiling(Symbol("s1") - Symbol(1)));
+  ASSERT_EQ(out_shape.GetDim(2), sym::Ceiling(Symbol("s2") - Symbol(2)));
+  ASSERT_EQ(out_shape.GetDim(3), Symbol(2));
+  ASSERT_EQ(out_shape.GetDim(4), sym::Ceiling(Symbol("s4") - Symbol(4)));
 }
 
 /*
@@ -2422,6 +2422,41 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
   for (auto &iter : assert_guard_infos) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForElu) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "1", "s0"}).data(), 3), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto one = ge::Symbol(1);
+
+  auto add = EsAdd(data0, data1);
+  auto mul = EsMul(data0, add);
+  auto elu = EsElu(mul, 0, 0, 0);
+  ASSERT_EQ(EsSetGraphOutput(elu, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Elu");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s0}));
 }
 
 TEST_F(SymbolicShapeInferenceST, InferShapeForFourSquareErfReciprocalLeakyRelu) {

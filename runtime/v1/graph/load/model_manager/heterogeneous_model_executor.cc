@@ -1781,9 +1781,21 @@ bool HeterogeneousModelExecutor::FindGroupEntryIndexFromCache(DeployPlan::DstGro
   return false;
 }
 
-void HeterogeneousModelExecutor::FindGroupEntryIndexBySchedule(DeployPlan::DstGroupInfo &group_info,
-  int32_t device_id, int32_t device_type,
-  std::pair<int32_t, std::string> &group_entry_index_and_name) {
+void HeterogeneousModelExecutor::UpdateQueueDefaultStatus(const DeployPlan::DstGroupInfo &group_info, int32_t device_id,
+                                                          int32_t device_type, uint32_t i) {
+  QueueStatus status{};
+  status.queue_depth = 0;
+  status.device_id = device_id;
+  status.device_type = device_type;
+  GELOGI("DynamicSched doesn't find status info, set default depth=0, dst endpoint index=%d.",
+         group_info.routes[i].endpoint_index);
+  queue_status_info_[group_info.routes[i].endpoint_index].first = status;
+  queue_status_info_[group_info.routes[i].endpoint_index].second = 0;
+}
+
+void HeterogeneousModelExecutor::FindGroupEntryIndexBySchedule(
+    DeployPlan::DstGroupInfo &group_info, int32_t device_id, int32_t device_type,
+    std::pair<int32_t, std::string> &group_entry_index_and_name) {
   auto depth = INT32_MAX;
   auto cur_depth = 0;
   uint64_t duration = 0;
@@ -1800,19 +1812,18 @@ void HeterogeneousModelExecutor::FindGroupEntryIndexBySchedule(DeployPlan::DstGr
     auto iter = queue_status_info_.find(group_info.routes[i].endpoint_index);
     if (iter == queue_status_info_.end()) {
       // 异常流程，设置默认状态
-      QueueStatus status{};
-      status.queue_depth = 0;
-      status.device_id = device_id;
-      status.device_type = device_type;
-      GELOGI("DynamicSched doesn't find status info, set default depth=0, dst endpoint index=%d.",
-          group_info.routes[i].endpoint_index);
-      queue_status_info_[group_info.routes[i].endpoint_index].first = status;
-      queue_status_info_[group_info.routes[i].endpoint_index].second = 0;
+      UpdateQueueDefaultStatus(group_info, device_id, device_type, i);
+      iter = queue_status_info_.find(group_info.routes[i].endpoint_index);
+      GE_CHK_BOOL_EXEC(iter != queue_status_info_.end(), return,
+                       "DynamicSched doesn't find status info, dst endpoint index=%d",
+                       group_info.routes[i].endpoint_index);
     } else {
-      GELOGI("DynamicSched search group entry info: entry logic id=%d, entry index=%d dst endpoint index=%d,"
-          " queue_depth=%d, device_id=%d, uuid=%u, device_type=%d, pre time=%llu.", group_info.routes[i].entry_index,
-          i, group_info.routes[i].endpoint_index, iter->second.first.queue_depth, iter->second.first.device_id,
-          iter->second.first.model_uuid, iter->second.first.device_type, iter->second.second);
+      GELOGI(
+          "DynamicSched search group entry info: entry logic id=%d, entry index=%d dst endpoint index=%d,"
+          " queue_depth=%d, device_id=%d, uuid=%u, device_type=%d, pre time=%llu.",
+          group_info.routes[i].entry_index, i, group_info.routes[i].endpoint_index, iter->second.first.queue_depth,
+          iter->second.first.device_id, iter->second.first.model_uuid, iter->second.first.device_type,
+          iter->second.second);
       cur_depth = iter->second.first.queue_depth;
     }
     if (cur_depth < depth) {
@@ -1820,7 +1831,7 @@ void HeterogeneousModelExecutor::FindGroupEntryIndexBySchedule(DeployPlan::DstGr
       group_entry_index_and_name.first = i;
       group_entry_index_and_name.second = group_info.routes[i].extended_info.submodel_instance_name;
       duration = Now() - iter->second.second;
-    } else if (cur_depth == depth) { // 如果队列深度一样，挑选上一次发送时间距今最久的路径
+    } else if (cur_depth == depth) {  // 如果队列深度一样，挑选上一次发送时间距今最久的路径
       uint64_t cur_duration = Now() - iter->second.second;
       if (cur_duration > duration) {
         duration = cur_duration;
