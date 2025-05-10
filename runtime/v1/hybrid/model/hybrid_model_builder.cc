@@ -1323,13 +1323,13 @@ Status HybridModelBuilder::InitFileConstantOps() {
       GE_CHK_STATUS_RET_NOLOG(VarNodeToTensor(var_node, var_tensor));
       GELOGD("Init const op tensor. name = %s, size = %ld", var_name.c_str(), var_tensor->GetSize());
       var_tensor->SetName("FileConstOp_" + var_name);
-      if (!VarManager::Instance(runtime_param_.session_id)->IsVarReady(var_node->GetName(), *tensor_desc,
-                                                                       hybrid_model_.device_id_)) {
+      const auto var_instance = VarManager::Instance(runtime_param_.session_id);
+      GE_ASSERT_NOTNULL(var_instance);
+      if (!var_instance->IsVarReady(var_node->GetName(), *tensor_desc, hybrid_model_.device_id_)) {
         GELOGI("process the file constant op:%s", var_node->GetName().c_str());
         GE_CHK_STATUS_RET(InitFileConstantInDevice(weight_size, op_desc, *var_tensor),
                           "Failed to init file constant in device.");
-        VarManager::Instance(runtime_param_.session_id)->SetVarIsReady(var_node->GetName(), *tensor_desc,
-                                                                       hybrid_model_.device_id_);
+        var_instance->SetVarIsReady(var_node->GetName(), *tensor_desc, hybrid_model_.device_id_);
       }
     }
     (void)hybrid_model_.variable_tensors_.emplace(var_name, std::move(var_tensor));
@@ -1468,7 +1468,9 @@ Status HybridModelBuilder::InitWeights() const {
       GE_CHECK_NOTNULL(ge_tensor);
       const GeTensorDesc &tensor_desc = ge_tensor->GetTensorDesc();
       int64_t tensor_size = 0;
-      GE_CHK_GRAPH_STATUS_RET(TensorUtils::GetSize(*op_desc->MutableOutputDesc(0U), tensor_size),
+      const auto output_desc = op_desc->MutableOutputDesc(0U);
+      GE_CHECK_NOTNULL(output_desc);
+      GE_CHK_GRAPH_STATUS_RET(TensorUtils::GetSize(*output_desc, tensor_size),
                               "[Invoke][GetSize][%s(%s)] Failed to get output tensor size",
                               node->GetName().c_str(), node->GetType().c_str());
       int64_t data_offset = 0;
@@ -2191,6 +2193,7 @@ Status HybridModelBuilder::CreateProfilingNodeBefore(GraphItem &graph_item, cons
       if (op_desc->HasAttr(ATTR_STAGE_LEVEL)) {
         int64_t stage_level = std::numeric_limits<int64_t>::max();
         (void)AttrUtils::GetInt(op_desc, ATTR_STAGE_LEVEL, stage_level);
+        GE_CHECK_NOTNULL(node_ptr);
         (void)AttrUtils::SetInt(node_ptr->GetOpDesc(), ATTR_STAGE_LEVEL, stage_level);
       }
       NodeItem *node_item = nullptr;

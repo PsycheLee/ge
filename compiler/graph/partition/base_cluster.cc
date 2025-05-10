@@ -517,6 +517,7 @@ Status BaseCluster::CombinePartitionFrame() {
   size_t index = 0U;
   for (const auto &anchor : inputs_) {
     auto peer_out_anchor = anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out_anchor);
     auto src_cluster = partitioner_->node_2_cluster_[peer_out_anchor->GetOwnerNode()];
     auto src_anchor = src_cluster->GetFrameOutDataAnchor(peer_out_anchor);
     auto dst_anchor = GetFrameInDataAnchor(anchor);
@@ -526,6 +527,8 @@ Status BaseCluster::CombinePartitionFrame() {
                               peer_out_anchor->GetOwnerNode()->GetName().c_str(), peer_out_anchor->GetIdx(),
                               node_anchor->GetOwnerNode()->GetName().c_str(), node_anchor->GetIdx());
     }
+    GE_ASSERT_NOTNULL(src_anchor);
+    GE_ASSERT_NOTNULL(dst_anchor);
     GE_CHK_GRAPH_STATUS_RET(GraphUtils::AddEdge(src_anchor, dst_anchor), "[Add][Edge] from %s:%d to %s:%d failed.",
                             src_anchor->GetOwnerNode()->GetName().c_str(), src_anchor->GetIdx(),
                             dst_anchor->GetOwnerNode()->GetName().c_str(), dst_anchor->GetIdx());

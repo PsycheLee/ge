@@ -801,6 +801,7 @@ FMK_FUNC_HOST_VISIBILITY domi::Status ParseGraph(ge::Graph &graph, const std::ma
   // parse weight
   graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
   auto weights_parser = domi::WeightsParserFactory::Instance()->CreateWeightsParser(type);
+  GE_ASSERT_NOTNULL(weights_parser);
   ret = weights_parser->Parse(weights_file, graph);
 
   // IN ONLY_PRE_CHECK mode, generate pre inspection report only.

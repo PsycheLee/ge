@@ -861,7 +861,9 @@ bool InnerSession::IsGraphNeedRebuild(uint32_t graph_id) {
 }
 
 Status InnerSession::GetAllVariables(std::map<std::string, GeTensorDesc> &all_variables) {
-  return VarManager::Instance(session_id_)->GetAllVariables(all_variables);
+  const auto &instance = VarManager::Instance(session_id_);
+  GE_ASSERT_NOTNULL(instance);
+  return instance->GetAllVariables(all_variables);
 }
 
 Status InnerSession::GenCheckPointGraph(const std::map<std::string, GeTensorDesc> &all_variables, Graph &graph) {
