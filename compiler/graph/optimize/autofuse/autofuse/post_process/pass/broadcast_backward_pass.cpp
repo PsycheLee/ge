@@ -132,7 +132,7 @@ Status ReorderBroadcasts(std::vector<NodePtr> &compute_nodes, std::vector<NodePt
  * @return 如果处理成功返回SUCCESS；否则返回相应的错误码
  */
 Status UpdateTopoId(std::vector<NodePtr> &compute_nodes, std::vector<NodePtr> &bro_nodes,
-                    std::vector<int64_t> &topo_list) {
+                    const std::vector<int64_t> &topo_list) {
   size_t index = 0;
   for (const auto &comp_node : compute_nodes) {
     const auto &op_desc = comp_node->GetOpDesc();
@@ -204,7 +204,31 @@ Status UpdateBroadcastNodesDataType(vector<NodePtr> &bro_nodes, const NodePtr &l
   }
   return SUCCESS;
 }
-// namespace
+
+/**
+ * 实现后移Broadcast逻辑
+ *
+ * @param compute_nodes 可以移到Broadcast节点前的计算节点列表
+ * @param bro_nodes 可以后移的Broadcast节点列表
+ * @param topo_list 收集移动前的顺序 Broadcast节点列+计算节点列的topo id列表
+ * @param pre_bro_node Broadcast节点列的前驱节点，用于移动后计算节点的属性更新
+ * @return 如果处理成功返回SUCCESS；否则返回相应的错误码
+ */
+Status BroadcastBackwardReally(std::vector<NodePtr> &compute_nodes, std::vector<NodePtr> &bro_nodes,
+                               const std::vector<int64_t> &topo_list, const NodePtr &pre_bro_node) {
+  // Broadcast节点调序
+  GE_ASSERT_SUCCESS(ReorderBroadcasts(compute_nodes, bro_nodes));
+
+  // 更新后移后的topo id
+  GE_ASSERT_SUCCESS(UpdateTopoId(compute_nodes, bro_nodes, topo_list));
+
+  // 更新可移动计算节点的输出shape描述tensor
+  GE_ASSERT_SUCCESS(UpdateComputeNodesAscTensorAttr(bro_nodes, compute_nodes, pre_bro_node));
+
+  // 更新Broadcast节点的data_type(计算节点中存在Cast移动后需要更新Broadcast保持精度)
+  GE_ASSERT_SUCCESS(UpdateBroadcastNodesDataType(bro_nodes, compute_nodes.back()));
+  return SUCCESS;
+}
 
 /**
  * Broadcast节点位置后移，目的是性能优化，减少算子计算成本：
@@ -214,6 +238,7 @@ Status UpdateBroadcastNodesDataType(vector<NodePtr> &bro_nodes, const NodePtr &l
  * 4.递补更新后移后的topo id及更新计算节点的Tensor信息
  */
 Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_node) {
+  bool is_changed = false;  // 记录是否产生变化，用于决定最后是否调用整图排序
   for (const auto &input_node : graph.GetInputNodes()) {
     if (input_node->GetType() != kDataType) {
       // 非Data节点的Broadcast不进行后移（Scalar、Const）
@@ -226,8 +251,9 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
                      load_node->GetType().c_str());
       NodePtr cur_node = load_node;
       NodePtr next_node = load_node;
+
+      // Load节点多引用暂不处理, 反推后若有Broadcast节点会代替Load多引用，证明不存在Broadcast节点
       if (GetSingleNextNode(cur_node, next_node) != SUCCESS) {
-        // Load节点多引用暂不处理, 反推后若有Broadcast节点会代替Load多引用，证明不存在Broadcast节点
         continue;
       }
 
@@ -237,7 +263,7 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
         GE_ASSERT_SUCCESS(GetSingleNextNode(cur_node, next_node));
       }
 
-      // Cast节点多引用不做处理
+      // 当前节点多引用、没有Broadcast节点不做处理
       if (!IsSingleInAndOutNode(cur_node) || (next_node->GetType() != kBroadcastType)) {
         GELOGD("cur_node:%s(%s)`s out anchor size is %u ,next_node:%s(%s) no need backward.",
                cur_node->GetName().c_str(), cur_node->GetType().c_str(), cur_node->GetAllOutDataAnchorsSize(),
@@ -262,25 +288,17 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
       GELOGI("Processing node %s(%s) with %zu Broadcast nodes and %zu compute nodes.", load_node->GetName().c_str(),
              load_node->GetType().c_str(), bro_nodes.size(), compute_nodes.size());
 
+      // 当存在broadcast节点且后续存在可后移节点时 进行调序
       if (bro_nodes.empty() || compute_nodes.empty()) {
-        // 当存在broadcast节点且后续存在可后移节点时 进行调序
         continue;
       }
-
-      // Broadcast节点调序
-      GE_ASSERT_SUCCESS(ReorderBroadcasts(compute_nodes, bro_nodes));
-
-      // 更新后移后的topo id
-      GE_ASSERT_SUCCESS(UpdateTopoId(compute_nodes, bro_nodes, topo_list));
-
-      // 更新可移动计算节点的输出shape描述tensor
-      GE_ASSERT_SUCCESS(UpdateComputeNodesAscTensorAttr(bro_nodes, compute_nodes, pre_bro_node));
-
-      // 更新Broadcast节点的data_type(计算节点中存在Cast移动后需要更新Broadcast保持精度)
-      GE_ASSERT_SUCCESS(UpdateBroadcastNodesDataType(bro_nodes, compute_nodes.back()));
+      is_changed = true;
+      GE_ASSERT_SUCCESS(BroadcastBackwardReally(compute_nodes, bro_nodes, topo_list, pre_bro_node));
     }
   }
-  asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(graph));
+  if (is_changed) {
+    asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(graph));
+  }
   return SUCCESS;
 }
 }  // namespace
