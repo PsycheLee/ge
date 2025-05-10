@@ -2368,57 +2368,58 @@ void SetDmaParams(const TPipe &tpipe, const std::vector<ascir::SizeExpr>& merge_
   }
 }
 
-void UpdateCalculatedDmaStatus(const Tensor &tensor, int64_t idx, int64_t vec_cur_idx,
+void UpdateCalculatedDmaStatus(const Tensor &gm_tensor, const Tensor &ub_tensor, int64_t idx, int64_t vec_cur_idx,
     AxisInfo &axis_info, MergeInfo &merge_info) {
-  merge_info.merge_repeats.emplace_back(tensor.axis_size[idx]);
-  merge_info.merge_gm_strides.emplace_back(tensor.axis_strides[idx]);
-  merge_info.merge_ub_strides.emplace_back(tensor.vectorized_strides[vec_cur_idx]);
-  axis_info.prev_axis_stride = tensor.axis_strides[idx];
-  axis_info.prev_vectorized_axis_stride = tensor.vectorized_strides[vec_cur_idx];
-  axis_info.prev_repeat = tensor.axis_size[idx];
+  merge_info.merge_repeats.emplace_back(gm_tensor.axis_size[idx]);
+  merge_info.merge_gm_strides.emplace_back(gm_tensor.axis_strides[idx]);
+  merge_info.merge_ub_strides.emplace_back(ub_tensor.vectorized_strides[vec_cur_idx]);
+  axis_info.prev_axis_stride = gm_tensor.axis_strides[idx];
+  axis_info.prev_vectorized_axis_stride = ub_tensor.vectorized_strides[vec_cur_idx];
+  axis_info.prev_repeat = gm_tensor.axis_size[idx];
 }
 
-bool CalculateDmaParams(const TPipe &tpipe, const Tensor &tensor, bool copy_in, DataCopyParams &param) {
-  if (tensor.axis.size() < tensor.vectorized_axis.size()) {
+bool CalculateDmaParams(const TPipe &tpipe, const Tensor &gm_tensor, const Tensor &ub_tensor, bool copy_in, 
+                        DataCopyParams &param) {
+  if (gm_tensor.axis.size() < ub_tensor.vectorized_axis.size()) {
     return false;
   }
   AxisInfo axis_info;
   MergeInfo merge_info;
 
-  int64_t vec_cur_idx = tensor.vectorized_axis.size() - 1;
+  int64_t vec_cur_idx = ub_tensor.vectorized_axis.size() - 1;
   bool has_non_zero_axis = false;
   while(vec_cur_idx >= 0) {
-    for (int64_t i = static_cast<int64_t>(tensor.axis.size() - 1); i > -1; i--) {
+    for (int64_t i = static_cast<int64_t>(gm_tensor.axis.size() - 1); i > -1; i--) {
       if (vec_cur_idx < 0) {
         break;
       }
-      if (tensor.axis[i] != tensor.vectorized_axis[vec_cur_idx]) {
+      if (gm_tensor.axis[i] != ub_tensor.vectorized_axis[vec_cur_idx]) {
         continue;
       }
       // 如果当前轴gm和ub上对应的stride均为0，如果前序轴的stride不为1并且为copy_in流程，则保留当前轴
       bool ignore_zero_axis = has_non_zero_axis || vec_cur_idx == 0 ||
-                              tensor.vectorized_strides[vec_cur_idx - 1] == One ||
-                              tensor.vectorized_strides[vec_cur_idx - 1] == Zero;
-      if (tensor.axis_strides[i] == Zero && tensor.vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
+                              ub_tensor.vectorized_strides[vec_cur_idx - 1] == One ||
+                              ub_tensor.vectorized_strides[vec_cur_idx - 1] == Zero;
+      if (gm_tensor.axis_strides[i] == Zero && ub_tensor.vectorized_strides[vec_cur_idx] == Zero && ignore_zero_axis) {
         vec_cur_idx--;
         continue;
       }
       has_non_zero_axis = true;
       ascir::SizeExpr cur_axis_stride = axis_info.prev_axis_stride * axis_info.prev_repeat;
       ascir::SizeExpr cur_vectorized_axis_stride = axis_info.prev_vectorized_axis_stride * axis_info.prev_repeat;
-      if (cur_axis_stride != tensor.axis_strides[i] ||
-        cur_vectorized_axis_stride != tensor.vectorized_strides[vec_cur_idx]) {
-        UpdateCalculatedDmaStatus(tensor, i, vec_cur_idx, axis_info, merge_info);
+      if (cur_axis_stride != gm_tensor.axis_strides[i] ||
+        cur_vectorized_axis_stride != ub_tensor.vectorized_strides[vec_cur_idx]) {
+        UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
       }
 
       if (merge_info.merge_repeats.empty()) {
-        UpdateCalculatedDmaStatus(tensor, i, vec_cur_idx, axis_info, merge_info);
+        UpdateCalculatedDmaStatus(gm_tensor, ub_tensor, i, vec_cur_idx, axis_info, merge_info);
         vec_cur_idx--;
         continue;
       }
-      ascir::SizeExpr product = tensor.axis_size[i] * merge_info.merge_repeats.back();
+      ascir::SizeExpr product = gm_tensor.axis_size[i] * merge_info.merge_repeats.back();
       axis_info.prev_repeat = product;
       merge_info.merge_repeats.pop_back();
       merge_info.merge_repeats.push_back(product);
@@ -2441,7 +2442,7 @@ Status LoadApiCall(const std::string &api_name, const TPipe &tpipe, const std::v
   const auto& gm = inputs[0].get();
   const auto& ub = outputs[0].get();
   DataCopyParams param;
-  (void)CalculateDmaParams(tpipe, ub, true, param);
+  (void)CalculateDmaParams(tpipe, ub, ub, true, param);
   std::string gm_offset = ub.is_ub_scalar ? "0" : tpipe.tiler.Offset(current_axis, ub.axis, ub.axis_strides);
   if (param.outer_repeats.size() == 0) {
     ss << "DataCopyPadExtend(" << ub << ", " << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], "
@@ -2473,12 +2474,11 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
   const auto& ub = inputs[0].get();
   DataCopyParams param;
 
-  bool status = CalculateDmaParams(tpipe, gm, false, param);
+  bool status = CalculateDmaParams(tpipe, gm, gm, false, param);
   GE_ASSERT_TRUE(status, "CalculateDmaParams failed");
   std::string gm_offset = tpipe.tiler.Offset(current_axis, gm.axis, gm.axis_strides);
-  std::string ub_offset = tpipe.tiler.TensorVectorizedOffset(current_axis, ub);
   if (param.outer_repeats.size() == 0) {
-    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], " << ub << "[" << ub_offset << "], "
+    ss << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << "], " << ub << ", "
        << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", "
        << param.src_stride << ", " << param.dst_stride << ");"
        << std::endl;
@@ -2487,7 +2487,7 @@ Status StoreApiCall(const std::string &api_name, const TPipe &tpipe,
     std::string ub_inner_offset = CalcInnerOffset(tpipe, param.ub_strides);
     std::stringstream ss1;
     ss1 << "DataCopyPadExtend(" << gm << "[" << gm_offset << " + " << tpipe.tiler.Size(api_attr.offset) << " + " << gm_inner_offset << "], "
-       << ub << "[" << ub_offset << " + " << ub_inner_offset << "], "
+       << ub << "[" << ub_inner_offset << "], "
        << tpipe.tiler.ActualSize(param.block_count) << ", " << tpipe.tiler.ActualSize(param.block_len) << ", " << param.src_stride << ", " << param.dst_stride << ");"
        << std::endl;
     CreateOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
