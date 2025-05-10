@@ -56,6 +56,7 @@ struct StrdedSliceIndexInputs {
   std::vector<int64_t> start_indexes;
   std::vector<int64_t> end_indexes;
   std::vector<int64_t> strides_indexes;
+  std::vector<bool> is_new_axis;
 };
 
 graphStatus GetValueFromInputConstData(gert::InferSymbolComputeContext *context, const size_t index,
@@ -113,20 +114,36 @@ bool IsInEllipsisMaskRange(const std::pair<int64_t, int64_t> &ellipsis_mask_rang
 }
 
 Status AppendNewAxis(const std::pair<int64_t, int64_t> &ellipsis_mask_range, const int64_t new_axis_mask,
-                     const std::vector<int64_t> &input_dims, std::vector<int64_t> &input_append_axis_shape) {
+                     const std::vector<int64_t> &input_dims, std::vector<int64_t> &input_append_axis_shape,
+                     StrdedSliceIndexInputs &index_input) {
+  const size_t begin_len = index_input.start_indexes.size();
+  int64_t new_axis_num = 0;
+  for (size_t i = 0L; i < begin_len; ++i) {
+    if ((new_axis_mask & (1 << i))) {
+      new_axis_num++;
+    }
+  }
   int64_t mask_pos = 0L;
   for (size_t i = 0L; i < input_dims.size();) {
     if ((new_axis_mask & (1 << mask_pos))) {
       if ((IsInEllipsisMaskRange(ellipsis_mask_range, static_cast<int64_t>(input_append_axis_shape.size())))) {
         input_append_axis_shape.emplace_back(input_dims[i++]);
+        index_input.is_new_axis.emplace_back(false);
       } else {
+        new_axis_num--;
         input_append_axis_shape.emplace_back(1L);
+        index_input.is_new_axis.emplace_back(true);
         mask_pos++;
       }
     } else {
       input_append_axis_shape.emplace_back(input_dims[i++]);
+      index_input.is_new_axis.emplace_back(false);
       mask_pos++;
     }
+  }
+  while (new_axis_num--) {
+    input_append_axis_shape.emplace_back(1L);
+    index_input.is_new_axis.emplace_back(true);
   }
   GELOGI("Input shape after insert new axis: %s", SymbolicInfoUtils::VectorToStr(input_append_axis_shape).c_str());
   return SUCCESS;
@@ -201,11 +218,25 @@ Status HandleShrinkAxisShape(const std::set<int64_t> &shrink_axis_indexes, Strde
   return SUCCESS;
 }
 
-void FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, const std::vector<int64_t> &input_dims,
+Status FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, const std::vector<int64_t> &input_dims,
                       StrdedSliceIndexInputs &index_input) {
   std::vector<int64_t> origin_start_indexes = index_input.start_indexes;
   std::vector<int64_t> origin_end_indexes = index_input.end_indexes;
   std::vector<int64_t> origin_strides_indexes = index_input.strides_indexes;
+  GELOGD("origin_start_indexes before insert fill missing: %s",
+       SymbolicInfoUtils::VectorToStr(origin_start_indexes).c_str());
+  GELOGD("origin_end_indexes before insert fill missing: %s",
+         SymbolicInfoUtils::VectorToStr(origin_end_indexes).c_str());
+  GELOGD("origin_strides_indexes before insert fill missing: %s",
+         SymbolicInfoUtils::VectorToStr(origin_strides_indexes).c_str());
+  auto ori_start_size = origin_start_indexes.size();
+  for (size_t i = ori_start_size; i < input_dims.size(); i++) {
+    origin_start_indexes.emplace_back(0L);
+    origin_end_indexes.emplace_back(input_dims[i]);
+    origin_strides_indexes.emplace_back(1L);
+  }
+  GE_ASSERT_SUCCESS(NormalizeInput(origin_start_indexes, input_dims));
+  GE_ASSERT_SUCCESS(NormalizeInput(origin_end_indexes, input_dims));
   index_input.start_indexes.clear();
   index_input.end_indexes.clear();
   index_input.strides_indexes.clear();
@@ -231,6 +262,7 @@ void FillMissionIndex(const std::pair<int64_t, int64_t> &ellipsis_mask_range, co
          SymbolicInfoUtils::VectorToStr(index_input.end_indexes).c_str());
   GELOGD("strides index after insert handle fill missing: %s",
          SymbolicInfoUtils::VectorToStr(index_input.strides_indexes).c_str());
+  return SUCCESS;
 }
 
 void HandleBeginEndMask(const StridedSliceAttr &strided_slice_attr, const std::vector<int64_t> &input_dims,
@@ -272,10 +304,11 @@ Status CalcOutputShape(const int64_t shrink_axis_mask, const std::pair<int64_t, 
     }
     GE_ASSERT_TRUE(index_input.strides_indexes[i] != 0L, "index_input.strides_indexes[%zu]=%lld", i,
                    index_input.strides_indexes[i]);
-    int64_t output_dim = std::max(
+    int64_t result_dim = std::max(
         0L,
         static_cast<int64_t>(std::ceil(static_cast<float>(index_input.end_indexes[i] - index_input.start_indexes[i]) /
                                        static_cast<float>(index_input.strides_indexes[i]))));
+    auto output_dim = (index_input.is_new_axis[i] == true) ? 1L : result_dim;
     output_symbols_shape.emplace_back(Symbol(output_dim));
   }
   return SUCCESS;
@@ -405,7 +438,7 @@ Status HandleMaskAttr(const std::pair<int64_t, int64_t> &ellipsis_mask_range,
   // 处理ellipsis_mask
   GE_ASSERT_SUCCESS(HandleEllipsisMask(ellipsis_mask_range.first, input_append_axis_shape, index_input));
   // 补充缺省的index维度
-  FillMissionIndex(ellipsis_mask_range, input_append_axis_shape, index_input);
+  GE_ASSERT_SUCCESS(FillMissionIndex(ellipsis_mask_range, input_append_axis_shape, index_input));
   // 处理begin_mask和end_mask
   HandleBeginEndMask(strided_slice_attr, input_append_axis_shape, ellipsis_mask_range, index_input);
   return SUCCESS;
@@ -439,15 +472,14 @@ static graphStatus StridedSliceSymbolicKernelCompute(gert::InferSymbolComputeCon
   }
   StridedSliceAttr strided_slice_attr;
   GetStridedSliceMaskAttr(context, strided_slice_attr);
-  GE_ASSERT_SUCCESS(NormalizeInput(index_input.start_indexes, input_x_dims));
-  GE_ASSERT_SUCCESS(NormalizeInput(index_input.end_indexes, input_x_dims));
   HandleMaskConflict(strided_slice_attr);
   std::pair<int64_t, int64_t> ellipsis_mask_range =
       GetEllipsisMaskRange(strided_slice_attr, static_cast<int64_t>(index_input.start_indexes.size()),
                            static_cast<int64_t>(input_x_dims.size()));
   std::vector<int64_t> input_append_axis_shape;
   GE_ASSERT_SUCCESS(
-      AppendNewAxis(ellipsis_mask_range, strided_slice_attr.new_axis_mask, input_x_dims, input_append_axis_shape));
+      AppendNewAxis(ellipsis_mask_range, strided_slice_attr.new_axis_mask, input_x_dims, input_append_axis_shape,
+        index_input));
   GE_ASSERT_SUCCESS(HandleMaskAttr(ellipsis_mask_range, input_append_axis_shape, strided_slice_attr, index_input));
 
   auto out_symbols_tensor = context->GetOutputSymbolTensor(kOutputIndex);
