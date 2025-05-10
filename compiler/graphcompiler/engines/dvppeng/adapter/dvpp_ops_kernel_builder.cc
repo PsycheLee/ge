@@ -38,7 +38,7 @@ ge::Status DvppOpsKernelBuilder::Initialize(
       dvpp_builder_ = std::make_shared<DvppBuilder910B>();
     } else {
       // 因为GE对于builder采用宏注册 绕过了engine的拦截 需要这里拦截
-      DVPP_ENGINE_LOG_EVENT("dvpp ops kernel builder do not support");
+      DVPP_ENGINE_LOG_EVENT("dvpp ops kernel builder is not supported");
       return ge::SUCCESS;
     }
   } catch (...) {
