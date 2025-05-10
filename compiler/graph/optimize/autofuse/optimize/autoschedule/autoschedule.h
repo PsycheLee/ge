@@ -56,6 +56,7 @@ class Scheduler {
   static Status RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph);
 
  private:
+  void RemoveDuplicatedAxisFromGroup();
   void UpdateUpGroupId(ge::AscNode &node, int32_t group_id, ascir::ComputeType stop_type);
   void UpdateDownGroupId(const ascir::NodeView &node, int32_t group_id, ascir::ComputeType stop_type);
   void AssignGroupId();
@@ -65,6 +66,7 @@ class Scheduler {
   void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
+  void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const;
   Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const;
   inline void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) {
     if (tile_id != kDefaultAxisId) {
@@ -87,7 +89,7 @@ class Scheduler {
     return tiling_case_.ub_tiling_id_r != kDefaultAxisId;
   }
   ascir::ImplGraph &graph_;
-  const AxisGroup &axes_group_;
+  AxisGroup axes_group_;
   TilingCase tiling_case_;
   bool is_reuse_input_ = false;
   int32_t zero_stride_num_ = 0;

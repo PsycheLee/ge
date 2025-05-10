@@ -1309,6 +1309,63 @@ TEST_F(OptimizerSt, TestFusedAscBackend_MultiIO_OptimizeSuccess) {
   EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, store1->outputs[0].attr.mem.tensor_id);
 }
 
+// st无法覆盖到,待transpose相关代码全部合入后删除
+TEST_F(OptimizerSt, RemoveDuplicatedAxisFromGroup) {
+  ge::AscGraph graph("reorder_vectorized_axes");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+
+  AxisGroup axes_group;
+  axes_group.x_group = {z0.id, z2.id, z4.id};
+  axes_group.y_group = {z1.id, z3.id, z4.id};
+  axes_group.axes_order = {0, 2, 4, 1, 3, 4};
+
+  // remove x
+  optimize::autoschedule::TilingCase case1;
+  case1.ub_tiling_id_x = z0.id;
+  case1.ub_tiling_id_y = z1.id;
+  optimize::autoschedule::Scheduler sch1(graph, axes_group, case1);
+  sch1.RemoveDuplicatedAxisFromGroup();
+  std::vector<int64_t> golden_x1 = {z0.id, z2.id};
+  std::vector<int64_t> golden_y1 = {z1.id, z3.id, z4.id};
+  std::vector<size_t> golden_order1 = {0, 2, 1, 3, 4};
+  EXPECT_EQ(sch1.axes_group_.x_group, golden_x1);
+  EXPECT_EQ(sch1.axes_group_.y_group, golden_y1);
+  EXPECT_EQ(sch1.axes_group_.axes_order, golden_order1);
+
+  optimize::autoschedule::TilingCase case2;
+  case2.ub_tiling_id_x = z0.id;
+  case2.ub_tiling_id_y = z4.id;
+  optimize::autoschedule::Scheduler sch2(graph, axes_group, case2);
+  sch2.RemoveDuplicatedAxisFromGroup();
+  std::vector<int64_t> golden_x2 = {z0.id, z2.id};
+  std::vector<int64_t> golden_y2 = {z1.id, z3.id, z4.id};
+  std::vector<size_t> golden_order2 = {0, 2, 1, 3, 4};
+  EXPECT_EQ(sch2.axes_group_.x_group, golden_x2);
+  EXPECT_EQ(sch2.axes_group_.y_group, golden_y2);
+  EXPECT_EQ(sch2.axes_group_.axes_order, golden_order2);
+
+  optimize::autoschedule::TilingCase case3;
+  case3.ub_tiling_id_x = z4.id;
+  case3.ub_tiling_id_y = z3.id;
+  optimize::autoschedule::Scheduler sch3(graph, axes_group, case3);
+  sch3.RemoveDuplicatedAxisFromGroup();
+  std::vector<int64_t> golden_x3 = {z0.id, z2.id, z4.id};
+  std::vector<int64_t> golden_y3 = {z1.id, z3.id};
+  std::vector<size_t> golden_order3 = {0, 2, 4, 1, 3};
+  EXPECT_EQ(sch3.axes_group_.x_group, golden_x3);
+  EXPECT_EQ(sch3.axes_group_.y_group, golden_y3);
+  EXPECT_EQ(sch3.axes_group_.axes_order, golden_order3);
+}
+
 TEST_F(OptimizerSt, ElewiseAndBrcCanMerge) {
   ge::AscGraph graph1("graph1");
   ScheduleUtils::SetAscGraphType(graph1, ge::AscGraphType::kImplGraph);

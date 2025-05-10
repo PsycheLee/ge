@@ -25,6 +25,11 @@
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
+bool CompareByOrderInTensorAxis(const int64_t &lhs, const int64_t &rhs, const std::vector<int64_t> &tensor_axes) {
+  auto iter_lhs = std::find(tensor_axes.begin(), tensor_axes.end(), lhs);
+  auto iter_rhs = std::find(tensor_axes.begin(), tensor_axes.end(), rhs);
+  return iter_lhs < iter_rhs;
+}
 
 bool IsRedundantBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &brc_node,
                           const ge::AscNodePtr &pre_node, const uint32_t pre_node_out_index) {
@@ -220,7 +225,10 @@ void Scheduler::ReorderAndAppendVectorizedAxes(const ascir::NodeView &node,
   }
   node_new_sched_axes.insert(node_new_sched_axes.end(), sorted_node_vectorized_axes.begin(),
                              sorted_node_vectorized_axes.end());
-  node->outputs[0UL].attr.vectorized_axis = sorted_node_vectorized_axes;
+  for (auto &output : node->outputs()) {
+    output->attr.vectorized_axis = sorted_node_vectorized_axes;
+  }
+
   if (!sorted_node_vectorized_axes.empty()) {
     node->attr.sched.loop_axis = sorted_node_vectorized_axes[0UL];
   }
@@ -339,6 +347,7 @@ Status Scheduler::RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_grap
 }
 
 Status Scheduler::DoScheduler() {
+  RemoveDuplicatedAxisFromGroup();
   std::vector<ascir::AxisId> new_sched_axes;
   std::vector<ascir::AxisId> vectorized_axes;
   std::vector<size_t> vectorized_axes_order;
@@ -413,6 +422,23 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
   return ge::SUCCESS;
 }
 
+// 非reduce场景应该将向量化轴调整为tensor中的相对顺序, 带reduce场景由于tiling策略已经做了特别的reorder,需要跳过
+// tiling策略暂时无法支持具有reduce和transpose融合的场景
+void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const {
+  if (has_reduce) {
+    return;
+  }
+  for (auto &output : node->outputs()) {
+    auto origin_vectorized_axes = output->attr.vectorized_axis;
+    auto tensor_axis = output->attr.axis;
+    std::sort(origin_vectorized_axes.begin(), origin_vectorized_axes.end(),
+              [&tensor_axis](const int64_t &lhs, const int64_t &rhs) {
+                return CompareByOrderInTensorAxis(lhs, rhs, tensor_axis);
+              });
+    output->attr.vectorized_axis = origin_vectorized_axes;
+  }
+}
+
 Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
                               const std::vector<ascir::AxisId> &vectorized_axes,
                               const std::vector<size_t> &vectorized_axes_order) {
@@ -426,6 +452,7 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
     ReorderAndAppendVectorizedAxes(node, vectorized_axes, vectorized_axes_order, node_new_sched_axes);
     ApplyTilingOneNode(node);
     graph_.ApplySchedAxisReorder(node, node_new_sched_axes);
+    ReorderVectorizeAxes(node, has_reduce);
 
     if ((!is_reduce_after) && ScheduleUtils::IsReduce(node)) {
       is_reduce_after = true;
@@ -434,6 +461,43 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
                       "Failed to apply vectorize stride for node :[%s].", node->GetNamePtr());
   }
   return ge::SUCCESS;
+}
+
+void Scheduler::RemoveDuplicatedAxisFromGroup() {
+  if (tiling_case_.ub_tiling_id_x != kDefaultAxisId) {
+    auto it = std::find(axes_group_.y_group.begin(), axes_group_.y_group.end(), tiling_case_.ub_tiling_id_x);
+    if (it != axes_group_.y_group.end()) {
+      auto dis = std::distance(axes_group_.y_group.begin(), it);
+      axes_group_.y_group.erase(axes_group_.y_group.begin() + dis);
+      axes_group_.axes_order.erase(axes_group_.axes_order.begin() + static_cast<int64_t>(axes_group_.x_group.size()) +
+                                   dis);
+    }
+  }
+
+  if (tiling_case_.ub_tiling_id_y != kDefaultAxisId) {
+    auto it = std::find(axes_group_.x_group.begin(), axes_group_.x_group.end(), tiling_case_.ub_tiling_id_y);
+    if (it != axes_group_.x_group.end()) {
+      auto dis = std::distance(axes_group_.x_group.begin(), it);
+      axes_group_.x_group.erase(axes_group_.x_group.begin() + dis);
+      axes_group_.axes_order.erase(axes_group_.axes_order.begin() + dis);
+    }
+  }
+
+  // 从x中删除y中存在的id
+  std::vector<int64_t> indices_to_remove;
+  for (size_t i = 0UL; i < axes_group_.x_group.size(); ++i) {
+    auto it = std::find(axes_group_.y_group.begin(), axes_group_.y_group.end(), axes_group_.x_group[i]);
+    if (it != axes_group_.y_group.end()) {
+      indices_to_remove.push_back(static_cast<int64_t>(i));
+    }
+  }
+
+  for (int64_t i = static_cast<int64_t>(indices_to_remove.size() - 1); i >= 0; --i) {
+    int64_t index = indices_to_remove[i];
+    axes_group_.x_group.erase(axes_group_.x_group.begin() + index);
+    // 从order中删除对应位置的值
+    axes_group_.axes_order.erase(axes_group_.axes_order.begin() + index);
+  }
 }
 
 static bool IsAxisContinuous(const ge::AscGraph &graph, const ascir::AxisId pre, const ascir::AxisId post) {

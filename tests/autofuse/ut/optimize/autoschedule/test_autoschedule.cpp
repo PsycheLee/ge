@@ -2272,6 +2272,152 @@ TEST(AutoSchedulerUT, reorder_vectorized_axes_ok) {
   EXPECT_EQ(max_node->outputs[0].attr.vectorized_axis, golden_vectorized_axis);
 }
 
+TEST(AutoSchedulerUT, RemoveDuplicatedAxisFromGroup) {
+  ge::AscGraph graph("reorder_vectorized_axes");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+  auto s4 = graph.CreateSizeVar("s4");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s4);
+
+  AxisGroup axes_group;
+  axes_group.x_group = {z0.id, z2.id, z4.id};
+  axes_group.y_group = {z1.id, z3.id, z4.id};
+  axes_group.axes_order = {0, 2, 4, 1, 3, 4};
+
+  // remove x
+  TilingCase case1;
+  case1.ub_tiling_id_x = z0.id;
+  case1.ub_tiling_id_y = z1.id;
+  Scheduler sch1(graph, axes_group, case1);
+  sch1.RemoveDuplicatedAxisFromGroup();
+  std::vector<int64_t> golden_x1 = {z0.id, z2.id};
+  std::vector<int64_t> golden_y1 = {z1.id, z3.id, z4.id};
+  std::vector<size_t> golden_order1 = {0, 2, 1, 3, 4};
+  EXPECT_EQ(sch1.axes_group_.x_group, golden_x1);
+  EXPECT_EQ(sch1.axes_group_.y_group, golden_y1);
+  EXPECT_EQ(sch1.axes_group_.axes_order, golden_order1);
+
+  TilingCase case2;
+  case2.ub_tiling_id_x = z0.id;
+  case2.ub_tiling_id_y = z4.id;
+  Scheduler sch2(graph, axes_group, case2);
+  sch2.RemoveDuplicatedAxisFromGroup();
+  std::vector<int64_t> golden_x2 = {z0.id, z2.id};
+  std::vector<int64_t> golden_y2 = {z1.id, z3.id, z4.id};
+  std::vector<size_t> golden_order2 = {0, 2, 1, 3, 4};
+  EXPECT_EQ(sch2.axes_group_.x_group, golden_x2);
+  EXPECT_EQ(sch2.axes_group_.y_group, golden_y2);
+  EXPECT_EQ(sch2.axes_group_.axes_order, golden_order2);
+
+  TilingCase case3;
+  case3.ub_tiling_id_x = z4.id;
+  case3.ub_tiling_id_y = z3.id;
+  Scheduler sch3(graph, axes_group, case3);
+  sch3.RemoveDuplicatedAxisFromGroup();
+  std::vector<int64_t> golden_x3 = {z0.id, z2.id, z4.id};
+  std::vector<int64_t> golden_y3 = {z1.id, z3.id};
+  std::vector<size_t> golden_order3 = {0, 2, 4, 1, 3};
+  EXPECT_EQ(sch3.axes_group_.x_group, golden_x3);
+  EXPECT_EQ(sch3.axes_group_.y_group, golden_y3);
+  EXPECT_EQ(sch3.axes_group_.axes_order, golden_order3);
+}
+
+TEST(AutoSchedulerUT, AutoSchedulerUT_reorder_vectorized_axes_ok) {
+  ge::AscGraph graph("reorder_vectorized_axes");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT16;
+  data.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  ge::ascir_op::Load load("load");
+  load.x = data.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, s1};
+  *load.y.strides = {s1, ge::sym::kSymbolOne};
+  load.attr.api.compute_type = ComputeType::kComputeLoad;
+
+  ge::ascir_op::Max transpose("transpose");
+  transpose.x = load.y;
+  transpose.attr.sched.axis = {z0.id, z1.id};
+  *transpose.y.axis = {z1.id, z0.id};
+  *transpose.y.repeats = {s1, s0};
+  *transpose.y.strides = {s0, ge::sym::kSymbolOne};
+  transpose.attr.api.compute_type = ComputeType::kComputeTranspose;
+
+  ge::ascir_op::Store store("store");
+  store.x = transpose.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z1.id, z0.id};
+  *store.y.repeats = {s1, s0};
+  *store.y.strides = {s0, ge::sym::kSymbolOne};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+
+  std::vector<ge::AscGraph> impl_graphs;
+  AutoSchedule auto_schedule(graph, impl_graphs);
+
+  auto_schedule.axes_group_.x_group = {z0.id};
+  auto_schedule.axes_group_.y_group = {z1.id};
+  auto_schedule.axes_group_.r_group = {-1};
+  auto_schedule.axes_group_.axes_order = {0, 1};
+
+  std::vector<TilingCase> tiling_cases;
+  auto_schedule.GenTilingCase(tiling_cases);
+
+  ASSERT_EQ(tiling_cases.size(), 1UL);
+  Scheduler scheduler(graph, auto_schedule.axes_group_, tiling_cases[0UL]);
+  EXPECT_EQ(scheduler.DoScheduler(), ge::SUCCESS);
+
+  auto all_axis = graph.GetAllAxis();
+  int64_t z0t_id = std::numeric_limits<int64_t>::max();
+  int64_t z1t_id = std::numeric_limits<int64_t>::max();
+  for (auto &axis : all_axis) {
+    if (axis->name == "z0t") {
+      z0t_id = axis->id;
+    }
+    if (axis->name == "z1t") {
+      z1t_id = axis->id;
+    }
+  }
+
+  auto load_node = graph.FindNode("load");
+  ASSERT_NE(load_node, nullptr);
+  EXPECT_EQ(load_node->attr.sched.axis[2], z0t_id);
+  EXPECT_EQ(load_node->attr.sched.axis[3], z1t_id);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_axis[0], z0t_id);
+  EXPECT_EQ(load_node->outputs[0].attr.vectorized_axis[1], z1t_id);
+
+  auto transpose_node = graph.FindNode("transpose");
+  ASSERT_NE(transpose_node, nullptr);
+  EXPECT_EQ(transpose_node->attr.sched.axis[2], z0t_id);
+  EXPECT_EQ(transpose_node->attr.sched.axis[3], z1t_id);
+  EXPECT_EQ(transpose_node->outputs[0].attr.vectorized_axis[0], z1t_id);
+  EXPECT_EQ(transpose_node->outputs[0].attr.vectorized_axis[1], z0t_id);
+
+  auto store_node = graph.FindNode("store");
+  ASSERT_NE(store_node, nullptr);
+  EXPECT_EQ(store_node->attr.sched.axis[2], z0t_id);
+  EXPECT_EQ(store_node->attr.sched.axis[3], z1t_id);
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_axis[0], z1t_id);
+  EXPECT_EQ(store_node->outputs[0].attr.vectorized_axis[1], z0t_id);
+}
+
 TEST(AutoSchedulerUT, DoTilingOk) {
   ge::AscGraph graph("apply_tiling_pk");
   auto s0 = graph.CreateSizeVar("s0");
@@ -2377,7 +2523,6 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_softmax_fusion) {
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 1);
   auto dump_graph = utils::DebugStr(impl_graphs[0]);
-  std::cout << dump_graph << std::endl;
 
   EXPECT_TRUE(ScheduleUtils::IsReduceArFullLoad(impl_graphs[0]));
   EXPECT_FALSE(ScheduleUtils::IsNormStruct(impl_graphs[0]));
@@ -2392,7 +2537,6 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_normal_struct) {
   autoschedule.DoAutoSchedule();
   EXPECT_EQ(impl_graphs.size(), 1);
   auto dump_graph = utils::DebugStr(impl_graphs[0]);
-  std::cout << dump_graph << std::endl;
   EXPECT_TRUE(ScheduleUtils::IsNormStruct(impl_graphs[0]));
 }
 
