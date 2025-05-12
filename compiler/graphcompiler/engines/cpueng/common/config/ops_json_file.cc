@@ -144,11 +144,11 @@ bool OpsJsonFile::ConvertJsonFormat(json &json_read) const {
     new_json[kKernelConfigOpInfo][kKernelConfigResource] = resource;
 
     // ops support blockdim flag
-    bool flag_supportBlockDim = false;
+    bool flag_support_block_dim = false;
     buff = new_json[kKernelConfigOpInfo][kKernelConfigSupportBlockDim];
-    AICPU_IF_BOOL_EXEC((!CheckAndGetBoolValue(buff, op_name, "flagSupportBlockDim", flag_supportBlockDim, true)),
+    AICPU_IF_BOOL_EXEC((!CheckAndGetBoolValue(buff, op_name, "flagSupportBlockDim", flag_support_block_dim, true)),
                        return true);
-    new_json[kKernelConfigOpInfo][kKernelConfigSupportBlockDim] = flag_supportBlockDim;
+    new_json[kKernelConfigOpInfo][kKernelConfigSupportBlockDim] = flag_support_block_dim;
 
     // ops blockDim By Index
     int blockDimByIndex = -1;

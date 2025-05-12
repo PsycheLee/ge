@@ -199,7 +199,7 @@ DvppErrorCode DvppOpsLib::CreateDvppOpDesc(
   } else if (op_type == kDvppOpRgbToGrayscale) {
     CreateRgbToGrayscaleDesc(op_desc_ptr);
   } else {
-    DVPP_REPORT_INNER_ERROR("does not support create op[%s].", op_type.c_str());
+    DVPP_REPORT_INNER_ERROR("do not support create op[%s].", op_type.c_str());
     return DvppErrorCode::kFailed;
   }
 

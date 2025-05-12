@@ -89,7 +89,7 @@ class KernelInfo {
  private:
   ge::Status FillOpInfos(OpInfoDescs &info_desc);
   ge::Status GetCustOpInfo();
-  ge::Status FillCustOpInfos(string userName, OpInfoDescs &info_desc);
+  ge::Status FillCustOpInfos(string user_name, OpInfoDescs &info_desc);
 };
 
 #define FACTORY_KERNELINFO Factory<KernelInfo>

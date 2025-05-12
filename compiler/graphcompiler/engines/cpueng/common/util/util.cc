@@ -39,7 +39,7 @@ const string kOpNoTiling = "_op_no_tiling";
 const uint64_t kAlignmentValue = 64;
 
 // data type map
-const map<string, DataType> data_type_map = {
+const map<string, DataType> DataTypeMap = {
     {"DT_BOOL", DataType::DT_BOOL},
     {"DT_INT8", DataType::DT_INT8},
     {"DT_UINT8", DataType::DT_UINT8},
@@ -212,10 +212,10 @@ void GetDataType(const map<string, string> &data_types,
     SplitSequence(data_type_str, kConfigItemSeparator, data_type_set);
 
     for (auto &elem : data_type_set) {
-      auto it = data_type_map.find(elem);
-      // only data_type in configure file exists in data_type_map, save it and
+      auto it = DataTypeMap.find(elem);
+      // only data_type in configure file exists in DataTypeMap, save it and
       // return
-      if (it != data_type_map.end()) {
+      if (it != DataTypeMap.end()) {
         (void)data_type.insert(it->second);
       }
     }
@@ -233,10 +233,10 @@ void GetDataType(const map<string, string> &data_types,
     SplitSequence(data_type_str, kConfigItemSeparator, data_type_set);
 
     for (auto &elem : data_type_set) {
-      auto it = data_type_map.find(elem);
-      // only data_type in configure file exists in data_type_map, save it and
+      auto it = DataTypeMap.find(elem);
+      // only data_type in configure file exists in DataTypeMap, save it and
       // return
-      if (it != data_type_map.end()) {
+      if (it != DataTypeMap.end()) {
         data_type.push_back(it->second);
       }
     }
@@ -244,7 +244,7 @@ void GetDataType(const map<string, string> &data_types,
 }
 
 bool ConvertDataType2String(string &elem, DataType data_type) {
-  static const map<DataType, string> data_types_map_convert = {
+  static const map<DataType, string> DataTypeMapConvert = {
       {DataType::DT_FLOAT, "DT_FLOAT"},
       {DataType::DT_FLOAT16, "DT_FLOAT16"},
       {DataType::DT_BF16, "DT_BF16"},
@@ -276,9 +276,9 @@ bool ConvertDataType2String(string &elem, DataType data_type) {
       {DataType::DT_UINT1, "DT_UINT1"},
       {DataType::DT_HIFLOAT8, "DT_HIFLOAT8"}};
 
-  auto it = data_types_map_convert.find(data_type);
-  // only data_type in configure file exists in data_type_map_convert, save it and return
-  if (it != data_types_map_convert.end()) {
+  auto it = DataTypeMapConvert.find(data_type);
+  // only data_type in configure file exists in DataTypeMap_convert, save it and return
+  if (it != DataTypeMapConvert.end()) {
     elem = it->second;
     return true;
   }
@@ -301,7 +301,7 @@ int32_t GetDataTypeSize(DataType data_type) {
   constexpr int32_t kSizeOfComplex128 = 16;
   constexpr int32_t kSizeOfVariant = 8;
 
-  static const map<DataType, int32_t> data_type_size_map = {
+  static const map<DataType, int32_t> DataTypeSizeMap = {
       {DataType::DT_FLOAT16, kSizeOfFloat16},
       {DataType::DT_BF16, kSizeOfFloat16},
       {DataType::DT_FLOAT, sizeof(float)},
@@ -330,8 +330,8 @@ int32_t GetDataTypeSize(DataType data_type) {
       {DataType::DT_UINT1, sizeof(uint8_t)},
       {DataType::DT_HIFLOAT8, sizeof(int8_t)}};
 
-  map<DataType, int32_t>::const_iterator iter = data_type_size_map.find(data_type);
-  if (iter != data_type_size_map.end()) {
+  map<DataType, int32_t>::const_iterator iter = DataTypeSizeMap.find(data_type);
+  if (iter != DataTypeSizeMap.end()) {
     return iter->second;
   } else {
     return 0;

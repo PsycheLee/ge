@@ -1253,14 +1253,14 @@ ge::Status Ir2tfBaseParser::HandleDefaultAttrType(domi::tensorflow::NodeDef *nod
   const std::string field_name = attr_default_value.field_name;
 
   DefaultType index = DefaultType::DEFAULT_UNDEFIN;
-  static const map<std::string, DefaultType> data_type_map = {{"string", DefaultType::DEFAULT_STRING},
+  static const map<std::string, DefaultType> DataTypeMap = {{"string", DefaultType::DEFAULT_STRING},
                                                               {"int", DefaultType::DEFAULT_INT},
                                                               {"float", DefaultType::DEFAULT_FLOAT},
                                                               {"bool", DefaultType::DEFAULT_BOOL},
                                                               {"type", DefaultType::DEFAULT_TYPE},
                                                               {"list", DefaultType::DEFAULT_LIST}};
-  auto default_data_type = data_type_map.find(attr_default_value.data_type);
-  if (default_data_type != data_type_map.end()) {
+  auto default_data_type = DataTypeMap.find(attr_default_value.data_type);
+  if (default_data_type != DataTypeMap.end()) {
     index = default_data_type->second;
   }
 

@@ -1235,7 +1235,7 @@ void GenerateOpSupportInfo(const OpKernelInfoPtr &op_kernel_info_ptr, const bool
 
 bool IsSingleOpGraph(const ge::ComputeGraph& graph) {
   size_t node_count = 0;
-  for (const ge::NodePtr node : graph.GetDirectNode()) {
+  for (const ge::NodePtr &node : graph.GetDirectNode()) {
     if (node == nullptr) {
       continue;
     }

@@ -12,6 +12,7 @@
 
 #include <unordered_set>
 #include <map>
+#include <string>
 #include "graph/types.h"
 namespace ffts {
 
@@ -76,6 +77,8 @@ enum class OpImplType {
   EN_IMPL_NON_PERSISTENT_CUSTOM_TBE, // custom tbe op
   EN_RESERVED                        // reserved value
 };
+
+const std::string kFftsSwitch = "_ffts_switch";
 
 extern const uint32_t kManualMode;
 
@@ -376,7 +379,6 @@ extern const std::string kFftsFirstOpName;
 extern const std::string kFftsUpdateName;
 extern const int64_t kMaxCacheSize;
 extern const std::string PARTITIONEDCALL;
-const std::string kFftsSwitch = "_ffts_switch";
 
 extern const char *kOnlyAddContext;
 extern const std::string kAtomicCtxIdList;

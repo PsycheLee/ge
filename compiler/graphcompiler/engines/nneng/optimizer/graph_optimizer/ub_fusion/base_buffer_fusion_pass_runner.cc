@@ -403,7 +403,7 @@ Status BaseBufferFusionPassRunner::FusionCheck(std::map<int64_t, std::vector<ge:
 void BaseBufferFusionPassRunner::RollbackCycleDetector(const ge::ComputeGraph &graph,
     const std::map<int64_t, std::vector<ge::NodePtr>> &fusion_nodes_map) {
   RestoreCycleDetector();
-  for (const std::pair<int64_t, std::vector<ge::NodePtr>> &fusion_nodes : fusion_nodes_map) {
+  for (const std::pair<const int64_t, std::vector<ge::NodePtr>> &fusion_nodes : fusion_nodes_map) {
     (void)UpdateCycleDetector(graph, fusion_nodes.second);
   }
 }

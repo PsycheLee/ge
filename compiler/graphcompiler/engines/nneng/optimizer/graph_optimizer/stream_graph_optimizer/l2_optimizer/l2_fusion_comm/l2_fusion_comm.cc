@@ -111,7 +111,7 @@ Status L2FusionComm::GetGraphDataSize(const ge::NodePtr &node, const size_t &ten
 
 void L2FusionComm::DisplayOpL2DataInfo(const std::vector<OpL2DataInfo> &l2_data_vec) {
   FE_LOGD("Size of l2 data is %zu.", l2_data_vec.size());
-  for (const OpL2DataInfo l2_data_info : l2_data_vec) {
+  for (const OpL2DataInfo &l2_data_info : l2_data_vec) {
     FE_LOGD("Node id[%u], node name[%s], node task size[%u], input size[%zu], output size[%zu].", l2_data_info.node_id,
             l2_data_info.node_name.c_str(), l2_data_info.node_task_num, l2_data_info.input.size(),
             l2_data_info.output.size());

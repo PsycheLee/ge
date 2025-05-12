@@ -1472,6 +1472,21 @@ void TbeInfoAssembler::SetExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &
   op_info.SetExtraParams(extra_params);
 }
 
+void TbeInfoAssembler::SetHashedExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const {
+  std::string extra_params = op_info.GetExtraParams();
+  std::string hashed_extra_params;
+  auto hasehed_param_builder = op_desc.GetExtAttr<std::function<std::string(std::string)>>("_hashed_extra_param_builder");
+  if (hasehed_param_builder != nullptr) {
+    hashed_extra_params = (*hasehed_param_builder)(extra_params);
+  }
+  if (!hashed_extra_params.empty()) {
+    FE_LOGD("Node[%s] has hased_extra_params[%s].", op_desc.GetName().c_str(), hashed_extra_params.c_str());
+  } else {
+    FE_LOGW("Node[%s] hased_extra_params is null.", op_desc.GetName().c_str());
+  }
+  op_info.SetHashedExtraParams(hashed_extra_params);
+}
+
 void TbeInfoAssembler::SetOpImplMode(const std::string &engine_name, const ge::OpDescPtr &op_desc_ptr,
                                      te::TbeOpInfo &op_info) const {
   int64_t op_impl_mode_enum = 0;
@@ -2019,6 +2034,7 @@ Status TbeInfoAssembler::AssembleAutoFuseTbeInfo(ge::Node *node, te::TbeOpInfo &
   }
 
   SetExtraParams(*op, tbe_op_info);
+  SetHashedExtraParams(*op, tbe_op_info);
   SetSingleOpScene(node, tbe_op_info);
   SetOpImplSwitch(op, tbe_op_info);
   return SUCCESS;

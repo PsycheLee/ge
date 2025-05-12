@@ -301,7 +301,7 @@ ComputeGraphPtr BuildCondGraph(const NodePtr &while_node) {
   return cond_graph;
 }
 
-uint32_t AddCondAndBodyGraph(ComputeGraphPtr &graph, NodePtr &while_node, const NodePtr &concatFromSequence_node) {
+uint32_t AddCondAndBodyGraph(ComputeGraphPtr &graph, NodePtr &while_node, const NodePtr &concat_from_sequence_node) {
   ComputeGraphPtr root_graph = GraphUtils::FindRootGraph(graph);
   GE_CHECK_NOTNULL(root_graph);
 
@@ -314,30 +314,30 @@ uint32_t AddCondAndBodyGraph(ComputeGraphPtr &graph, NodePtr &while_node, const 
     return FAILED;
   }
   int32_t axis = 0;
-  AttrUtils::GetInt(concatFromSequence_node->GetOpDesc(), "axis", axis);
+  AttrUtils::GetInt(concat_from_sequence_node->GetOpDesc(), "axis", axis);
   int32_t new_axis = 0;
-  AttrUtils::GetInt(concatFromSequence_node->GetOpDesc(), "new_axis", new_axis);
-  auto concatFromSequence_desc = concatFromSequence_node->GetOpDesc();
-  auto concatFromSequence_output_data_type = concatFromSequence_desc->GetOutputDesc(0).GetDataType();
+  AttrUtils::GetInt(concat_from_sequence_node->GetOpDesc(), "new_axis", new_axis);
+  auto concat_from_sequence_desc = concat_from_sequence_node->GetOpDesc();
+  auto concat_from_sequence_output_data_type = concat_from_sequence_desc->GetOutputDesc(0).GetDataType();
   // 将input2 shape设置为-2，不然后面承接的cast算子不会走infershape
   auto while_op_desc = while_node->GetOpDesc();
   auto while_input2_desc = while_op_desc->MutableInputDesc(2);  // 2 is the sencond input
-  SetUnknowRankAndDataType(while_input2_desc, concatFromSequence_output_data_type);
+  SetUnknowRankAndDataType(while_input2_desc, concat_from_sequence_output_data_type);
   // 将output2 shape设置为-2，不然后面承接的cast算子不会走infershape
   auto while_output2_desc = while_op_desc->MutableOutputDesc(2);  // 2 is the sencond output
-  SetUnknowRankAndDataType(while_output2_desc, concatFromSequence_output_data_type);
-  ComputeGraphPtr body_graph = BuildBodyGraph(while_node, axis, new_axis, concatFromSequence_output_data_type);
+  SetUnknowRankAndDataType(while_output2_desc, concat_from_sequence_output_data_type);
+  ComputeGraphPtr body_graph = BuildBodyGraph(while_node, axis, new_axis, concat_from_sequence_output_data_type);
   if ((body_graph == nullptr) || (root_graph->AddSubgraph(body_graph)) != GRAPH_SUCCESS) {
     AICPUE_LOGE("Root graph add body graph failed");
     return FAILED;
   }
 
-  NodeUtils::UnlinkAll(*concatFromSequence_node);
-  graph->RemoveNode(concatFromSequence_node);
+  NodeUtils::UnlinkAll(*concat_from_sequence_node);
+  graph->RemoveNode(concat_from_sequence_node);
   return SUCCESS;
 }
 
-uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSequence_node) {
+uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concat_from_sequence_node) {
   GE_DUMP(graph, "before_ConcatFromSequencePass");
   auto identity_next_num = identity_num.fetch_add(1);
   std::string identity_name = "Identity_concatFromSeuqencePass_" + std::to_string(identity_next_num);
@@ -352,12 +352,12 @@ uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSeq
   GE_CHECK_NOTNULL(const_op_desc);
   NodePtr const_node = graph->AddNode(const_op_desc);
 
-  auto concatFromSequence_desc = concatFromSequence_node->GetOpDesc();
-  auto concatFromSequence_output_data_type = concatFromSequence_desc->GetOutputDesc(0).GetDataType();
+  auto concat_from_sequence_desc = concat_from_sequence_node->GetOpDesc();
+  auto concat_from_sequence_output_data_type = concat_from_sequence_desc->GetOutputDesc(0).GetDataType();
 
   auto sequence_at_next_num = sequence_at_num.fetch_add(1);
   std::string sequence_at_name = "Sequence_At_ConcatFromSequencePass_" + std::to_string(sequence_at_next_num);
-  auto sequence_at_op_desc = CreateSequenceAtDesc(sequence_at_name, concatFromSequence_output_data_type);
+  auto sequence_at_op_desc = CreateSequenceAtDesc(sequence_at_name, concat_from_sequence_output_data_type);
   GE_CHECK_NOTNULL(sequence_at_op_desc);
   NodePtr sequence_at_node = graph->AddNode(sequence_at_op_desc);
   GE_CHECK_NOTNULL(const_node);
@@ -379,10 +379,10 @@ uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSeq
     return FAILED;
   }
 
-  InDataAnchorPtr curNode_in_data_anchor = concatFromSequence_node->GetInDataAnchor(0);
-  OutDataAnchorPtr curNode_peer_out_anchor = curNode_in_data_anchor->GetPeerOutAnchor();
-  if (GraphUtils::AddEdge(curNode_peer_out_anchor, sequence_at_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
-    AICPUE_LOGE("[Build][While]Add edge between curNode_peer_out_anchor and sequence_at_node[0] failed");
+  InDataAnchorPtr cur_node_in_data_anchor = concat_from_sequence_node->GetInDataAnchor(0);
+  OutDataAnchorPtr cur_node_peer_out_anchor = cur_node_in_data_anchor->GetPeerOutAnchor();
+  if (GraphUtils::AddEdge(cur_node_peer_out_anchor, sequence_at_node->GetInDataAnchor(0)) != GRAPH_SUCCESS) {
+    AICPUE_LOGE("[Build][While]Add edge between cur_node_peer_out_anchor and sequence_at_node[0] failed");
     return FAILED;
   }
   auto while_op_desc = CreateWhileDesc();
@@ -391,9 +391,9 @@ uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSeq
   GE_CHECK_NOTNULL(while_node);
 
   int32_t axis = 0;
-  AttrUtils::GetInt(concatFromSequence_node->GetOpDesc(), "axis", axis);
+  AttrUtils::GetInt(concat_from_sequence_node->GetOpDesc(), "axis", axis);
   int32_t new_axis = 0;
-  AttrUtils::GetInt(concatFromSequence_node->GetOpDesc(), "new_axis", new_axis);
+  AttrUtils::GetInt(concat_from_sequence_node->GetOpDesc(), "new_axis", new_axis);
   if (new_axis == 0) {
     // 当while的body体进不去时，while节点的input会作为output
     // 2 is the sencond input of while node
@@ -404,7 +404,7 @@ uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSeq
   } else {
     auto unsqueeze_next_num = unsqueeze_num.fetch_add(1);
     std::string unsqueeze_name = "Unsqueeze_ConcatFromSequencePass_" + std::to_string(unsqueeze_next_num);
-    auto unsqueeze_op_desc = CreateUnsqueezeDesc(unsqueeze_name, concatFromSequence_output_data_type, axis);
+    auto unsqueeze_op_desc = CreateUnsqueezeDesc(unsqueeze_name, concat_from_sequence_output_data_type, axis);
     GE_CHECK_NOTNULL(unsqueeze_op_desc);
     NodePtr unsqueeze_node = graph->AddNode(unsqueeze_op_desc);
     GE_CHECK_NOTNULL(unsqueeze_node);
@@ -429,29 +429,29 @@ uint32_t BuildWhileSubGraph(ComputeGraphPtr &graph, const NodePtr &concatFromSeq
 
   InDataAnchorPtr in_data_anchor = while_node->GetInDataAnchor(1);
   // concatFromSequence 原本input 即handle 作为while节点的第二个input
-  if (GraphUtils::AddEdge(curNode_peer_out_anchor, in_data_anchor) != GRAPH_SUCCESS) {
-    AICPUE_LOGE("[Build][While]Add edge between curNode_peer_out_anchor and in_data_anchor failed");
+  if (GraphUtils::AddEdge(cur_node_peer_out_anchor, in_data_anchor) != GRAPH_SUCCESS) {
+    AICPUE_LOGE("[Build][While]Add edge between cur_node_peer_out_anchor and in_data_anchor failed");
     return FAILED;
   };
 
   OutDataAnchorPtr while_out_data_anchor = while_node->GetOutDataAnchor(2);  // 2 is the sencond output
-  OutDataAnchorPtr curNode_out_data_anchor = concatFromSequence_node->GetOutDataAnchor(0);
+  OutDataAnchorPtr cur_node_out_data_anchor = concat_from_sequence_node->GetOutDataAnchor(0);
   // 将原本连接concatFromSequence output的节点与while node的第二个output进行连接
-  for (const auto &peer_in_data_anchor : curNode_out_data_anchor->GetPeerInDataAnchors()) {
+  for (const auto &peer_in_data_anchor : cur_node_out_data_anchor->GetPeerInDataAnchors()) {
     if (peer_in_data_anchor == nullptr) {
-      AICPUE_LOGE("curNode_out_data_anchor's peer_in_data_anchor is nullptr");
+      AICPUE_LOGE("cur_node_out_data_anchor's peer_in_data_anchor is nullptr");
       return FAILED;
     }
-    if (GraphUtils::RemoveEdge(curNode_out_data_anchor, peer_in_data_anchor) != GRAPH_SUCCESS) {
-      AICPUE_LOGE("Remove edge between curNode_out_data_anchor and peer_in_data_anchor failed");
+    if (GraphUtils::RemoveEdge(cur_node_out_data_anchor, peer_in_data_anchor) != GRAPH_SUCCESS) {
+      AICPUE_LOGE("Remove edge between cur_node_out_data_anchor and peer_in_data_anchor failed");
       return FAILED;
     }
     if (GraphUtils::AddEdge(while_out_data_anchor, peer_in_data_anchor) != GRAPH_SUCCESS) {
-      AICPUE_LOGE("Add edge between curNode_out_data_anchor and peer_in_data_anchor failed");
+      AICPUE_LOGE("Add edge between cur_node_out_data_anchor and peer_in_data_anchor failed");
       return FAILED;
     }
   }
-  if (AddCondAndBodyGraph(graph, while_node, concatFromSequence_node) != SUCCESS) {
+  if (AddCondAndBodyGraph(graph, while_node, concat_from_sequence_node) != SUCCESS) {
     AICPUE_LOGE("AddCondAndBodyGraph failed");
     return FAILED;
   }

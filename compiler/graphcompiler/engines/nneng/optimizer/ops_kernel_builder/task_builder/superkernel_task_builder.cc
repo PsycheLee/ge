@@ -423,7 +423,7 @@ Status SuperkernelTaskBuilder::DoTaskFusion(const ScopeNodeIdMap &fusion_nodes_m
     return FAILED;
   }
   // parse json file, and set attr on first node
-  for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
+  for (const std::pair<const int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
     ge::Node *first_node = nodes_pair.second[0];
     auto iter = compile_ret_map.find(nodes_pair.first);
     if (iter == compile_ret_map.end() || iter->second.empty()) {
@@ -545,7 +545,7 @@ Status SuperkernelTaskBuilder::DoSuperKernelCompile(const ge::Node &parent_node,
     return FAILED;
   }
   // parse json file, and set attr on first node
-  for (const std::pair<int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
+  for (const std::pair<const int64_t, std::vector<ge::Node *>> &nodes_pair : fusion_nodes_map) {
     auto iter = compile_ret_map.find(nodes_pair.first);
     if (iter == compile_ret_map.end() || iter->second.empty()) {
       FE_LOGE("Failed to find json file after task fusion for node[%s, %s].",

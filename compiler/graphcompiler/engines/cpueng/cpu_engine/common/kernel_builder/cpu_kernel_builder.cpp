@@ -435,13 +435,13 @@ ge::Status BuildArgs(const ge::Node &node, std::string &task_args,
   // refresh param_lenth, no need to check overflow
   param_lenth += io_addrs_size;
   ge::Buffer bytes;
-  std::string kName = kCustomizedOpDef;
+  std::string k_name = kCustomizedOpDef;
 
   if ((index != 0) && (index + 1 == ffts_info.slice_instance_num)) {
-    kName = kCustomizedTailOpDef;
+    k_name = kCustomizedTailOpDef;
   }
   bool has_customized_attr =
-      ge::AttrUtils::GetZeroCopyBytes(op_desc_ptr, kName, bytes);
+      ge::AttrUtils::GetZeroCopyBytes(op_desc_ptr, k_name, bytes);
   // When it's aicpu customized ops, get customized attr
   if (has_customized_attr) {
     CHECK_UINT32_ADD_OVERFLOW(
