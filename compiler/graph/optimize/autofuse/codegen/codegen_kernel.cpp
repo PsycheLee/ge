@@ -1894,60 +1894,75 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
   auto x3 = inputs[x3_idx].get();
   auto y = outputs[0].get();
 
+  GELOGD("x2, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+    static_cast<int32_t>(x2.is_constant),
+    static_cast<int32_t>(x2.is_ub_scalar),
+    static_cast<int32_t>(x2.need_gen_get_value_of_ub_scalar));
+  GELOGD("x3, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+    static_cast<int32_t>(x3.is_constant),
+    static_cast<int32_t>(x3.is_ub_scalar),
+    static_cast<int32_t>(x3.need_gen_get_value_of_ub_scalar));
+
   // todo 暂不支持非标量且需要广播的场景
   ApiLoopParams param;
   std::vector<Tensor> ub_inputs;
   std::vector<Tensor> ub_outputs;
   ub_inputs.push_back(x1);
-  if (!x2.is_constant) {
+  if (!x2.is_constant && !x2.need_gen_get_value_of_ub_scalar) {
     ub_inputs.push_back(x2);
   }
-  if (!x3.is_constant) {
+  if (!x3.is_constant && !x3.need_gen_get_value_of_ub_scalar) {
     ub_inputs.push_back(x3);
   }
   ub_outputs.push_back(y);
   bool status = GenerateApiLoopParams(ub_inputs, ub_outputs, param, tpipe);
   GE_ASSERT_TRUE(status, "GenerateApiLoopParams failed");
   stringstream ss;
-  std::string dtype_name;
+
+  const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
+  const bool x3_is_scalar_scene = (x3.is_constant) || (x3.is_ub_scalar && x3.need_gen_get_value_of_ub_scalar);
+  // api层面x2 x2 dtype类型一样
+  std::string x2_dtype_name;
+  std::string x3_dtype_name;
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, x2_dtype_name),
+    "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
+  GE_CHK_STATUS_RET(Tensor::DtypeName(x3.dtype, x3_dtype_name),
+  "Codegen get data type:%d failed", static_cast<int32_t>(x3.dtype));
+  GE_ASSERT_TRUE(x2_dtype_name == x3_dtype_name, "x2_dtype_name:%s, x3_dtype_name:%s",
+    x2_dtype_name.c_str(), x3_dtype_name.c_str());
+  std::string x2_scalar = x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
+  std::string x3_scalar = x3.need_gen_get_value_of_ub_scalar ? ("(" + x3_dtype_name + ")" + x3.ub_scalar_name) : x3.Str();
+  
   if (param.outer_repeats.size() == 0) {
     ss << binaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "  // 输出
      << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";                    // 输入1
-    if (x2.is_constant) {
-      GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), "Codegen get data type:%d failed",
-        static_cast<int32_t>(x2.dtype));
-      ss << "(" << dtype_name << ")" << x2 << ", ";  // 输入2
+    if (x2_is_scalar_scene) {
+      ss << x2_scalar << ", ";  // 输入2
     } else {
       ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
     }
-    if (x3.is_constant) {
-      GE_CHK_STATUS_RET(Tensor::DtypeName(x3.dtype, dtype_name), "Codegen get data type:%d failed",
-        static_cast<int32_t>(x3.dtype));
-      ss << "(" << dtype_name << ")" << x3 << ", ";  // 输入3
+    if (x3_is_scalar_scene) {
+      ss << x3_scalar << ", ";  // 输入3
     } else {
       ss << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], ";  // 输入3
     }
     ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
   } else {
     std::stringstream ss1;
-    uint32_t index = 0;
+    uint32_t index = 0U;
     std::string output_inner_offset = CalcInnerOffset(tpipe, param.outputs_strides[0]);
     std::string x1_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[0]);
     ss1 << binaryname << "(" << y << "[" << output_inner_offset << "], "  // 输出
      << x1 << "[" << x1_inner_offset << "], ";                    // 输入1
-    if (x2.is_constant) {
-      GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), "Codegen get data type:%d failed",
-        static_cast<int32_t>(x2.dtype));
-      ss1 << "(" << dtype_name << ")" << x2 << ", ";  // 输入2
+    if (x2_is_scalar_scene) {
+      ss1 << x2_scalar << ", ";  // 输入2
     } else {
       index++;
       std::string x2_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[index]);
       ss1 << x2 << "[" << x2_inner_offset << "], ";  // 输入2
     }
-    if (x3.is_constant) {
-      GE_CHK_STATUS_RET(Tensor::DtypeName(x3.dtype, dtype_name), "Codegen get data type:%d failed",
-        static_cast<int32_t>(x3.dtype));
-      ss1 << "(" << dtype_name << ")" << x3 << ", ";  // 输入3
+    if (x3_is_scalar_scene) {
+      ss1 << x3_scalar << ", ";  // 输入3
     } else {
       index++;
       std::string x3_inner_offset = CalcInnerOffset(tpipe, param.inputs_strides[index]);
@@ -1956,7 +1971,7 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
     ss1 << tpipe.tiler.ActualSize(param.cal_count) << ", " << tpipe.tmp_buf << ");" << std::endl;
     CreateComputeNodeOuterFor(tpipe, param.outer_repeats, ss1, ss, 0);
   }
-  
+
   result = ss.str();
   return ge::SUCCESS;
 }
