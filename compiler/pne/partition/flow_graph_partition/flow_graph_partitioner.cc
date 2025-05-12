@@ -354,7 +354,9 @@ graphStatus FlowGraphPartitioner::AddFlowAttrToParentNode(const ComputeGraphPtr 
   }
   for (const auto &node : graph->GetDirectNode()) {
     if (node->GetType() == DATA) {
-      auto peer_in_anchors = node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
+      const auto &out_data_anchor = node->GetOutDataAnchor(0);
+      GE_ASSERT_NOTNULL(out_data_anchor, "Get out data anchor failed, node:%s.", node->GetName().c_str());
+      auto peer_in_anchors = out_data_anchor->GetPeerInDataAnchors();
       for (const auto &anchor : peer_in_anchors) {
         const auto &peer_in_node = anchor->GetOwnerNode();
         const auto &input_tensor = peer_in_node->GetOpDesc()->GetInputDesc(AnchorUtils::GetIdx(anchor));

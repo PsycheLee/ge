@@ -75,6 +75,7 @@ graphStatus DefaultSubgraphBuilder::AddDataOutput(const NodePtr &node) {
     const auto &peer_in_anchors = anchor->GetPeerInDataAnchors();
     for (const auto &peer_in_anchor : peer_in_anchors) {
       NodesClusterPtr dst_cluster = GetNodeCluster(peer_in_anchor->GetOwnerNode());
+      GE_ASSERT_NOTNULL(dst_cluster, "[Check][DstCluster] failed, node:%s", node->GetName().c_str());
       if (dst_cluster->Id() != GetCluster()->Id()) {
         AddFrameOutput(anchor);
         GE_ASSERT_GRAPH_SUCCESS(partitioned_call_op_->AddOutputDesc(node->GetOpDesc()->GetOutputDesc(anchor->GetIdx())),
@@ -180,21 +181,19 @@ graphStatus DefaultSubgraphBuilder::MakeSubgraph(const std::string &sub_graph_na
 }
 
 graphStatus DefaultSubgraphBuilder::BuildSubgraphFrame() {
-  std::string sub_graph_name =
-      GetRootGraph()->GetName() + "Sub" + GetPartitionerName() + std::to_string(unique_id_);
+  std::string sub_graph_name = GetRootGraph()->GetName() + "Sub" + GetPartitionerName() + std::to_string(unique_id_);
   GE_ASSERT_GRAPH_SUCCESS(MakePartitionedCallOp(sub_graph_name),
                           "[Call][MakePartitionedCallOp] failed, subgraph name:%s.", sub_graph_name.c_str());
-  GE_ASSERT_GRAPH_SUCCESS(MakeSubgraph(sub_graph_name), "[Call][MakeSubgraph] for node:%s failed.",
-                          partitioned_call_op_->GetName().c_str());
-  GE_ASSERT_GRAPH_SUCCESS(BuildPartitionedCallNodeIO(), "[Call][SetSubgraphInstanceName] for node:%s failed, name:%s.",
-                          partitioned_call_node_->GetName().c_str(), subgraph_->GetName().c_str());
-  GE_ASSERT_GRAPH_SUCCESS(MakePartitionedCallNode(), "[Call][MakePartitionedCallNode] for node:%s failed, name:%s.",
-                          partitioned_call_node_->GetName().c_str(), subgraph_->GetName().c_str());
+  GE_ASSERT_GRAPH_SUCCESS(MakeSubgraph(sub_graph_name), "[Call][MakeSubgraph] failed.");
+  GE_ASSERT_GRAPH_SUCCESS(BuildPartitionedCallNodeIO(), "[Call][SetSubgraphInstanceName] failed, subgraph name:%s.",
+                          sub_graph_name.c_str());
+  GE_ASSERT_GRAPH_SUCCESS(MakePartitionedCallNode(), "[Call][MakePartitionedCallNode] failed, name:%s.",
+                          sub_graph_name.c_str());
   // all partition add subgraph to root_graph
   subgraph_->SetParentNode(partitioned_call_node_);
   const auto root_graph = GraphUtils::FindRootGraph(GetRootGraph());
   GE_ASSERT_GRAPH_SUCCESS(root_graph->AddSubgraph(subgraph_), "[Add][Subgraph] %s to root graph:%s failed.",
-                          subgraph_->GetName().c_str(), GetRootGraph()->GetName().c_str());
+                          sub_graph_name.c_str(), GetRootGraph()->GetName().c_str());
   return GRAPH_SUCCESS;
 }
 
@@ -202,6 +201,7 @@ graphStatus DefaultSubgraphBuilder::CombineToPartitionedCallDataInputs() {
   for (size_t id = 0U; id < inputs_.size(); id++) {
     const auto &anchor = inputs_[id];
     const auto &src_anchor = anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(src_anchor);
     const auto src_node = src_anchor->GetOwnerNodeBarePtr();
     const auto &src_graph = src_node->GetOwnerComputeGraph();
     if (src_graph != subgraph_) {
@@ -217,9 +217,8 @@ graphStatus DefaultSubgraphBuilder::CombineToPartitionedCallDataInputs() {
       }
       const auto &partitioned_node_in_anchor = partitioned_call_node_->GetInDataAnchor(id);
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(src_anchor, partitioned_node_in_anchor),
-                              "[Add][Edge] from %s:%d to %s:%d failed.", src_anchor->GetOwnerNode()->GetName().c_str(),
-                              src_anchor->GetIdx(), partitioned_node_in_anchor->GetOwnerNode()->GetName().c_str(),
-                              partitioned_node_in_anchor->GetIdx());
+                              "[Add][Edge] from %s:%d failed.", src_anchor->GetOwnerNode()->GetName().c_str(),
+                              src_anchor->GetIdx());
     }
   }
   return GRAPH_SUCCESS;
@@ -242,10 +241,9 @@ graphStatus DefaultSubgraphBuilder::CombineToPartitionedCallDataOutputs() const 
                                 "[Remove][Edge] from %s:%d to %s:%d fail.",
                                 out_anchor->GetOwnerNode()->GetName().c_str(), out_anchor->GetIdx(),
                                 dst_node->GetName().c_str(), dst_anchor->GetIdx());
-        GE_ASSERT_GRAPH_SUCCESS(
-            GraphUtils::AddEdge(partitioned_node_out_anchor, dst_anchor), "[Add][Edge] from %s:%d to %s:%d failed.",
-            dst_anchor->GetOwnerNode()->GetName().c_str(), dst_anchor->GetIdx(),
-            partitioned_node_out_anchor->GetOwnerNode()->GetName().c_str(), partitioned_node_out_anchor->GetIdx());
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(partitioned_node_out_anchor, dst_anchor),
+                                "[Add][Edge] from %s:%d failed.", dst_anchor->GetOwnerNode()->GetName().c_str(),
+                                dst_anchor->GetIdx());
       }
     }
   }

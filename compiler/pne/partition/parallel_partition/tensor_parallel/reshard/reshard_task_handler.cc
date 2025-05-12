@@ -232,6 +232,7 @@ NodePtr ReshardTaskHandler::GetOrCreateConstDataForDeviceId() const {
     node = std::move(const_data_node);
   }
 
+  GE_ASSERT_NOTNULL(src_node);
   if (src_node->GetOwnerComputeGraph() != node->GetOwnerComputeGraph()) {
     GELOGE(UNSUPPORTED, "Link root data from subgraph is not supported yet, root_graph = %s, subgraph = %s",
            node->GetOwnerComputeGraph()->GetName().c_str(),

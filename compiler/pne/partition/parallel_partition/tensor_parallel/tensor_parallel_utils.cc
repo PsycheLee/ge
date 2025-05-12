@@ -1130,10 +1130,13 @@ Status TensorParallelUtils::UpdateRootGraphExtAttrs(const ComputeGraphPtr &root_
   (void)AttrUtils::SetStr(root_graph, ATTR_NAME_SHARD_GRAPH_EXT_ATTRS, shard_graph_ext_attr);
 
   const auto *device_mapping = subgraph->GetExtAttr<DeviceMapping>(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID);
+  GE_ASSERT_NOTNULL(device_mapping);
   GE_ASSERT_TRUE(root_graph->SetExtAttr(ATTR_NAME_DEVICE_INDEX_TO_LOGIC_DEVICE_ID, *device_mapping));
   const auto *group_name_to_dev_ids = subgraph->GetExtAttr<HcomGroups>(ATTR_NAME_HCOM_GROUPS);
+  GE_ASSERT_NOTNULL(group_name_to_dev_ids);
   GE_ASSERT_TRUE(root_graph->SetExtAttr(ATTR_NAME_HCOM_GROUPS, *group_name_to_dev_ids));
   const auto *graph_names_to_endpoints = subgraph->GetExtAttr<ModelsEvents>(ATTR_NAME_MODEL_EVENTS);
+  GE_ASSERT_NOTNULL(graph_names_to_endpoints, "Failed to get attr %s", ATTR_NAME_MODEL_EVENTS.c_str());
   GE_ASSERT_TRUE(root_graph->SetExtAttr(ATTR_NAME_MODEL_EVENTS, *graph_names_to_endpoints));
   return SUCCESS;
 }

@@ -60,7 +60,7 @@ class NodeDeployer {
                                                  const std::vector<NodePtr> &reshard_root_nodes);
   static void RemoveAndLog(const NodePtr &node, const NodePtr &src_ctrl_node, std::vector<NodePtr> &reshard_root_nodes);
   static bool IsRefOutput(const OpDescPtr &src_op_desc, const int32_t output_index);
-  static void UpdateFileConstantOutput(bool convert_to_const, OpDescPtr &tp_op, const std::vector<int64_t> &new_shape);
+  static Status UpdateFileConstantOutput(bool convert_to_const, OpDescPtr &tp_op, const std::vector<int64_t> &new_shape);
 
   PartitionState *partition_state_;
   NodePtr orig_node_;

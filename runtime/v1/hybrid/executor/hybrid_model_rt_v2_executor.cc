@@ -1022,8 +1022,6 @@ static Status InputTensorValidate(const std::vector<gert::Tensor> &inputs, size_
     } else {
       GE_ASSERT(gert::TensorPlacementUtils::IsOnHostNotFollowing(inputs[i].GetPlacement()),
                 "Input %zu has unexpected placement %d", i, inputs[i].GetPlacement());
-      GE_ASSERT(inputs[i].GetStorageShape().GetDimNum() <= 1U, "Input %zu %s on host must be scalar or list-scalar", i,
-                DebugString(inputs[i]).c_str());
     }
     if (logLevel <= DLOG_INFO) {
       GELOGI("  Input %zu %s", i, DebugString(inputs[i]).c_str());

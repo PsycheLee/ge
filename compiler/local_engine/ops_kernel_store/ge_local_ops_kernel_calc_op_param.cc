@@ -75,10 +75,14 @@ Status GeLocalOpsKernelBuilderCalcOpParam::CheckDimAttrMatchTensor(std::vector<i
 Status GeLocalOpsKernelBuilderCalcOpParam::CheckPhonyConcatInputShapeSame(const Node &node) {
   const auto in_anchors_size = node.GetAllInDataAnchorsSize();
   const auto op_desc = node.GetOpDesc();
-  const auto first_shape = op_desc->MutableInputDesc(0)->GetShape().GetDims();
+  const auto &input_desc = op_desc->MutableInputDesc(0);
+  GE_ASSERT_NOTNULL(input_desc);
+  const auto first_shape = input_desc->GetShape().GetDims();
 
   for (uint32_t i = 1U; i < in_anchors_size; ++i) {
-    const auto tensor_shape = op_desc->MutableInputDesc(i)->GetShape().GetDims();
+    const auto input_desc = op_desc->MutableInputDesc(i);
+    GE_ASSERT_NOTNULL(input_desc);
+    const auto tensor_shape = input_desc->GetShape().GetDims();
 
     GE_ASSERT_TRUE(first_shape.size() == tensor_shape.size(),
                    "Input shape size of PhonyConcat node [%s] are not the same, "
@@ -97,10 +101,14 @@ Status GeLocalOpsKernelBuilderCalcOpParam::CheckPhonyConcatInputShapeSame(const 
 Status GeLocalOpsKernelBuilderCalcOpParam::CheckPhonySplitOutputShapeSame(const Node &node) {
   const auto out_anchors_size = node.GetAllOutDataAnchorsSize();
   const auto op_desc = node.GetOpDesc();
-  const auto first_shape = op_desc->MutableOutputDesc(0)->GetShape().GetDims();
+  const auto &output_desc = op_desc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(output_desc);
+  const auto first_shape = output_desc->GetShape().GetDims();
 
   for (uint32_t i = 1U; i < out_anchors_size; ++i) {
-    const auto tensor_shape = op_desc->MutableOutputDesc(i)->GetShape().GetDims();
+    const auto &tensor_desc = op_desc->MutableOutputDesc(i);
+    GE_ASSERT_NOTNULL(tensor_desc);
+    const auto tensor_shape = tensor_desc->GetShape().GetDims();
 
     GE_ASSERT_TRUE(first_shape.size() == tensor_shape.size(),
                    "Output shape size of PhonySplit node [%s] are not the same, "

@@ -347,6 +347,7 @@ class ModelArgsManager {
   std::unique_ptr<rtHostInputInfo_t> args_input_info_ptr_;
   bool need_dev_va_2_pa_{false};
   rtArgsEx_t addr_update_op_args_{};
+  bool active_mem_base_table_h2d_copy_flag_{false};
   std::unique_ptr<uint8_t[]> launched_args_unique_ptr_;
   KernelLaunchOpArgs* kernel_launch_args_ptr_{nullptr};
   uint64_t host_input_size_{0U};

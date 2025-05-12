@@ -979,8 +979,17 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
             ValueToPtr(host_input_host_addr), host_input_size_, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
         return SUCCESS;
       }
-      GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get()), args_active_mem_base_size,
+      // 加载阶段会做一次model args table表的全量刷新，本次刷新未使用地址刷新算子，所以未刷新device侧active mem base表
+      // 需要在首次使用地址刷新算子时，完成对device侧active mem base表全量刷新，新增active_mem_base_table_h2d_copy_flag_区分是否部分拷贝active mem base表
+      if (up > static_cast<uint32_t>(kUpdateModelIo) || !active_mem_base_table_h2d_copy_flag_) {
+        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get()), args_active_mem_base_size,
           static_cast<void*>(active_mem_base_addr), args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
+        active_mem_base_table_h2d_copy_flag_ = true;
+        } else {
+        args_active_mem_base_size = args_active_mem_base_size - davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t);
+        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get() + davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t)), args_active_mem_base_size,
+          static_cast<void*>(active_mem_base_addr + davinci_model_->GetNoFrozenInputAllocationBaseId()), args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
+      }
     }
 
     GetStageTimeInfo(kStageKernelLaunchBegin);

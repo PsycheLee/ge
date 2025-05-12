@@ -42,7 +42,9 @@ Status SendRecvReshardTaskHandler::HandleSendAndReceive(const CommPair &comm_pai
 
   OpDescPtr pld_op;
   GE_CHK_STATUS_RET_NOLOG(CreateOpDesc("placeholder" + GetNameSuffix(), PLACEHOLDER, pld_op));
-  const auto &src_op = context_->GetSrcNode()->GetOpDesc();
+  const auto &src_node = context_->GetSrcNode();
+  GE_ASSERT_NOTNULL(src_node);
+  const auto &src_op = src_node->GetOpDesc();
   for (auto &attr : src_op->GetAllAttrs()) {
     pld_op->SetAttr(attr.first, attr.second);
   }
@@ -230,6 +232,9 @@ std::shared_ptr<Endpoint> SendRecvReshardTaskHandler::CreateHcomSendEndpoint(con
 
   // construct endpoint for this device and graph, store in partition state
   // endpoint name should be same as queue name
+  GE_ASSERT_NOTNULL(context_->GetSrcNode());
+  GE_ASSERT_NOTNULL(context_->GetSrcAnchor());
+  GE_ASSERT_NOTNULL(context_->GetRootGraph());
   const auto endpoint_name = context_->GetRootGraph()->GetName() + "_" + unique_suffix_name + "_" +
                              context_->GetSrcNode()->GetName() + "_" +
                              std::to_string(context_->GetSrcAnchor()->GetIdx());
@@ -290,6 +295,9 @@ std::shared_ptr<Endpoint> SendRecvReshardTaskHandler::CreateHcomReceiveEndpoint(
     logic_rank_id = logic_rank_id_gen_++;
   }
   // construct endpoint for this device and graph, store in partition state
+  GE_ASSERT_NOTNULL(context_->GetSrcNode());
+  GE_ASSERT_NOTNULL(context_->GetSrcAnchor());
+  GE_ASSERT_NOTNULL(context_->GetRootGraph());
   const auto endpoint_name = context_->GetRootGraph()->GetName() + "_" + context_->GetSrcNode()->GetName() + "_" +
                              std::to_string(context_->GetSrcAnchor()->GetIdx());
   auto endpoint = MakeShared<Endpoint>(endpoint_name, EndpointType::kEvent);
