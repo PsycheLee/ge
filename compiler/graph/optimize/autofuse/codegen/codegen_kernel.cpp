@@ -2216,7 +2216,10 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
     {"Min", {ReduceOpType::kMin, "Min"}},
     {"Max", {ReduceOpType::kMax, "Max"}},
     {"Any", {ReduceOpType::kAny, "Max"}},
-    {"All", {ReduceOpType::kAll, "Min"}}
+    {"All", {ReduceOpType::kAll, "Min"}},
+    {"Sum", {ReduceOpType::kSum, "Add"}},
+    {"Prod", {ReduceOpType::kProd, "Mul"}},
+    {"Mean", {ReduceOpType::kMean, "Add"}}
   };
   auto iter = reduce_not_sum_mapping.find(api_name);
   if (iter == reduce_not_sum_mapping.end()) {
@@ -2239,13 +2242,21 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
   GE_CHK_STATUS_RET(Tensor::DtypeName(y.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(y.dtype));
   GELOGI("Tensor::DtypeName(y.dtype) ==  == %s", dtype_name.c_str());
+  std::string reduce_dim_a = "reduce_dim_a";
   if (x.isAr) {
+    if (api_name == "Mean") {
+      ss << reduce_dim_a << " = first_actual;" << std::endl;
+    }
     std::string is_last_axis_str = is_last_axis ? "true" : "false";
     ss << "ReduceInit<" << dtype_name << ", " << type_value << ", "
         << is_last_axis_str << ">(" << x << ", " << "first_actual"
         << ", last" << ", last_actual, " << tpipe.tiler.GetAxis(x.vectorized_axis.back()).actual_size
         << ");" << std::endl;
     ss << "pipe_barrier(PIPE_V);" << std::endl;
+  } else {
+    if (api_name == "Mean") {
+      ss << reduce_dim_a << " = last_actual;" << std::endl;
+    }
   }
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
   if (tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeTileOuter &&
@@ -2258,6 +2269,7 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
     ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
     ss << "tmp_reduce = " << tpipe.tmp_buf << "_0" << ".template ReinterpretCast<"
        << dtype_name << ">();" << std::endl;
+    api_name = api_name == "Mean" ? "Sum" : api_name;
     ss << "Reduce" << api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
         << "(tmp_reduce[0], " << x << "["
         << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
@@ -3122,10 +3134,10 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Pow::Type, {"Pow", PowApiCall}},
 
       {Max::Type, {"Max", NonDichotomyReduceApicall}},
-      {Sum::Type, {"Sum", DichotomyReduceApicall}},
+      {Sum::Type, {"Sum", NonDichotomyReduceApicall}},
       {Min::Type, {"Min", NonDichotomyReduceApicall}},
-      {Mean::Type, {"Mean", DichotomyReduceApicall}},
-      {Prod::Type, {"Prod", DichotomyReduceApicall}},
+      {Mean::Type, {"Mean", NonDichotomyReduceApicall}},
+      {Prod::Type, {"Prod", NonDichotomyReduceApicall}},
       {Any::Type, {"Any", NonDichotomyReduceApicall}},
       {All::Type, {"All", NonDichotomyReduceApicall}},
 
@@ -3873,8 +3885,7 @@ std::string Loop::GetReduceOpFunc(const TPipe &tpipe) const {
 
 bool Loop::IsReduceAxisNeedDivideSum(const TPipe &tpipe) const {
   auto reduce_type = GetReduceType();
-  return ((reduce_type == Sum::Type) || (reduce_type == Mean::Type) || (reduce_type == Prod::Type)) &&
-    (tpipe.tiler.GetAxis(this->axis_id).type != ascir::Axis::Type::kAxisTypeBlockInner);
+  return false;
 }
 
 /* 获取reduce api的输入/输出tensor */
@@ -4141,6 +4152,10 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
           << KernelUtils::SizeAlign() << "(" << reduce_dim_a << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
       }
     } else {
+      std::string reduce_dim_a = "reduce_dim_a";
+      if (GetReduceType() == "Mean") {
+        ss << "uint32_t " << reduce_dim_a << ";" << std::endl;
+      }
       ss << "for (" << axis.AsArg() << " = 0; " << axis << " < " << axis.loop_size.Str() << "; " << axis << "++) "
          << "{" << std::endl;
       ss << tiler.CalcFromAxis(axis.id);
@@ -4159,6 +4174,43 @@ Status Loop::GenerateLoop(const Tiler &tiler, const TPipe &tpipe, std::vector<as
       GE_CHK_STATUS_RET(this->GenerateBody(tiler, tpipe, current_axis, ss),
         "Codegen generate body failed for normal loop");
       ss << "}" << std::endl;
+      if (GetReduceType() == "Mean") {
+        auto reduce_dst_tensor = GetReduceApiTensor(tpipe, false);
+        std::string dtype_name;
+        Tensor::DtypeName(reduce_dst_tensor.dtype, dtype_name);
+        std::set<ascir::AxisId> r_from_axis;
+        for (size_t i = 0; i < reduce_dst_tensor.axis_strides.size(); i++) {
+          if (reduce_dst_tensor.axis_strides[i] == 0) {  // 如果目标张量的轴步长为0
+            auto axis_id = reduce_dst_tensor.axis[i];  // 获取当前轴ID 
+            // 定义递归函数用于收集原始轴
+            std::function<void(int)> collect_original_axes = [&](int current_axis_id) {
+              auto axis = tiler.GetAxis(current_axis_id);  // 获取当前轴对象
+              if (axis.type == ascir::Axis::Type::kAxisTypeOriginal) {
+                r_from_axis.insert(current_axis_id);  // 如果是原始轴则加入集合
+              } else {
+                // 否则递归处理所有来源轴
+                for (auto from_axis_id : axis.from) {
+                  collect_original_axes(from_axis_id);
+                }
+              }
+            };
+            collect_original_axes(axis_id);  // 从当前轴开始递归收集
+          }
+        }
+        ss << "const float dimr_recip = 1.0f / (";
+        uint32_t count = 0;
+        for (auto axis_id : r_from_axis) {
+          if (count == 0) {
+            ss << tiler.AxisSize(axis_id);
+            count++;
+          } else {
+             ss << " * " <<tiler.AxisSize(axis_id);
+          }
+        }
+        ss << ");" << std::endl;
+        ss << "Muls(" << reduce_dst_tensor << ", " << reduce_dst_tensor << ", " << "dimr_recip, "
+          << KernelUtils::SizeAlign() << "(" << reduce_dim_a << ", 32 / sizeof(" << dtype_name << ")));" << std::endl;
+      }
     }
   }
 

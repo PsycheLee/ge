@@ -5125,18 +5125,18 @@ TEST(CodegenKernel, DichotomyReduceApiTest_MultiMerge_RAPatternReduceMean) {
     graph.ApplySplit(node, z3TB->id, z3Tb->id);
     graph.ApplyMerge(node, z0z1->id);
     graph.ApplyMerge(node, z0z1z2T->id);
-    graph.ApplyReorder(node, {z0z1z2T->id, z3TB->id, z3Tb->id, z2t->id, z3t->id});
+    graph.ApplyReorder(node, {z3TB->id, z3Tb->id, z0z1z2T->id, z2t->id, z3t->id});
   }
 
   // Vectorized/Loop axis
   vector<ge::Expression> vectorized_strides{One, One};
-  load->attr.sched.loop_axis = z3Tb->id;
+  load->attr.sched.loop_axis = z0z1z2T->id;
   load->outputs[0].attr.vectorized_axis = {z2t->id, z3t->id};
   auto size = ge::GetSizeByDataType(ge::DT_FLOAT);
   vectorized_strides[0] = ge::sym::Align(graph.FindAxis(z2t->id)->size, 32 / size);
   load->outputs[0].attr.vectorized_strides = vectorized_strides;
 
-  rmean->attr.sched.loop_axis = z3Tb->id;
+  rmean->attr.sched.loop_axis = z0z1z2T->id;
   rmean->outputs[0].attr.vectorized_axis = {z2t->id, z3t->id};
   rmean->outputs[0].attr.vectorized_strides = {Zero, One};
 

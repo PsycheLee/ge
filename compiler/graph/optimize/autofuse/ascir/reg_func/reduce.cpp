@@ -90,19 +90,12 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcReduceTmpSize(const ge::AscNode
     ge::TmpBufDesc desc2 = {api_size, -1};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc2));
 
-    // cache使用，生命周期为0
-    ge::Expression cache_size = sym::Log(rFusedExpression, ge::Symbol(kTwo));
-    cache_size = sym::Add(cache_size, ge::Symbol(1));
+    // UB 间
     if (isAr) {
       a_in_ub_exp = GetAlignSize(a_in_ub_exp);
     }
-    cache_size = GetByteSize(sym::Mul(cache_size, a_in_ub_exp));
-
-    // 整尾块暂存使用，生命周期为0
-    ge::Expression tmp_size = GetByteSize(sym::Mul(a_in_ub_exp, r_in_ub_exp));
-    cache_size = sym::Add(cache_size, tmp_size);
-
-    ge::TmpBufDesc desc3 = {cache_size, 0};
+    ge::Expression a_size = GetByteSize(a_in_ub_exp);
+    ge::TmpBufDesc desc3 = {a_size, 0};
     tmp_buf_desc.emplace_back(std::make_unique<ge::TmpBufDesc>(desc3));
   } else {
     // 高阶api部分 先按照最大的申请
