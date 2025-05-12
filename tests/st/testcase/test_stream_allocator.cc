@@ -937,6 +937,8 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_user_stream_label) 
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto hcom1 = compute_graph->FindNode("hcom1");
   auto relu1 = compute_graph->FindNode("relu1");
+  auto data1 = compute_graph->FindNode("data1");
+  AttrUtils::SetStr(data1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
   AttrUtils::SetStr(hcom1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
   AttrUtils::SetStr(relu1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
 
@@ -960,6 +962,11 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_user_stream_label) 
     auto hcom1_stream_id = hcom1->GetOpDesc()->GetStreamId();
     auto relu1_stream_id = relu1->GetOpDesc()->GetStreamId();
     EXPECT_EQ(hcom1_stream_id, relu1_stream_id);
+
+    auto data1 = compute_graph->FindNode("data1");
+    std::string user_stream_label;
+    AttrUtils::GetStr(data1->GetOpDesc(), public_attr::USER_STREAM_LABEL, user_stream_label);
+    EXPECT_TRUE(user_stream_label.empty());
   };
 }
 

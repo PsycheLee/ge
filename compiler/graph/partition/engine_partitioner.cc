@@ -691,6 +691,12 @@ Status ge::EnginePartitioner::Initialize(const ge::ComputeGraphPtr &compute_grap
     ClusterPtr new_cluster;
     // data like node without input should be handle specific
     if (HasNoInput(node) && IsDataLike(node)) {
+      // data类节点不应该打上用户流标签，后续逻辑流分配会报错
+      if (!temp_user_stream.empty()) {
+        (void)AttrUtils::SetStr(node->GetOpDesc(), public_attr::USER_STREAM_LABEL, "");
+        temp_user_stream.clear();
+      }
+
       ClusterPtr cluster = MakeShared<Cluster>(temp_index, kEngineDefaultData, temp_stream, temp_user_stream);
       new_cluster = cluster;
     } else {
