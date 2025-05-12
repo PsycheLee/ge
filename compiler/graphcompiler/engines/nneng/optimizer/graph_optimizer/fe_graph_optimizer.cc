@@ -48,6 +48,9 @@
 namespace fe {
 namespace {
 constexpr int64_t kInvalidStreamId = -1;
+thread_local static OpFormatDtypeJudgePtr op_format_dtype_judge_ptr;
+thread_local static ReflectionBuilderPtr reflection_builder_ptr;
+
 bool NeedDisableVector(const ge::NodePtr node_ptr) {
   if (Configuration::Instance(AI_CORE_NAME).IsEnableVirtualType()) {
     return true;
@@ -531,8 +534,6 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   FE_TIMECOST_START(OriginalGraphJudgeInsert);
   FeGraphUtils::DumpGraphAndOnnx(graph, "BeforeOptimizeOriginalGraphJudgeInsert");
   FeGraphUtils::DumpSubGraphAndOnnx(graph, "BeforeOptimizeOriginalGraphJudgeInsert_Subgraph");
-  OpFormatDtypeJudgePtr op_format_dtype_judge_ptr = nullptr;
-  ReflectionBuilderPtr reflection_builder_ptr = nullptr;
   ClearUnknowShapeAttr(graph);
   FE_MAKE_SHARED(reflection_builder_ptr = std::make_shared<ge::RefRelations>(),
                  return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
@@ -554,15 +555,6 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   (void)ge::AttrUtils::SetInt(graph, "graph_precision_mode", static_cast<int>(precision_mode));
   op_format_dtype_judge_ptr->SetPrecisionMode(precision_mode);
   (void)IsSingleOpGraphWithCache(graph);
-  HeavyFormatPropagationPtr heavy_format_propagation_ptr = nullptr;
-  FE_MAKE_SHARED(heavy_format_propagation_ptr = std::make_shared<HeavyFormatPropagation>(
-                     graph_optimizer_attr_.engineName, reflection_builder_ptr),
-                 return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
-  if (heavy_format_propagation_ptr->Initialize() != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Init] Failed to initialize heavy_format_propagation_ptr_ for graph[%s].",
-                    graph.GetName().c_str());
-    return FAILED;
-  }
 
   FGO_RUN_AND_DUMP_WITH_EVENT(false, "FeOptimizeOriginalGraphOpJudgeAndFormatDtypeSetter",
       OptimizeOriginalGraphOpJudgeAndFormatDtypeSetter, graph);
@@ -576,17 +568,39 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
     return FAILED;
   }
 
-  FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeOpJudge", op_format_dtype_judge_ptr->Judge, graph);
+  FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeOpDtypeJudge", op_format_dtype_judge_ptr->Judge, graph);
+
+  FE_TIMECOST_END(OriginalGraphJudgeInsert, "FEGraphOptimizer::OriginalGraphJudgeInsert");
+  return SUCCESS;
+}
+
+Status FEGraphOptimizer::OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph& graph) {
+  ge::TraceOwnerGuard guard(FE_MODULE_NAME, kStageJudgeInsert, graph.GetName());
+  FE_LOGD("Begin to judge format of graph[%s], in engine[%s].", graph.GetName().c_str(),
+         graph_optimizer_attr_.engineName.c_str());
+  FE_TIMECOST_START(OriginalGraphJudgeFormatInsert);
+  FGO_RUN_AND_DUMP_WITH_EVENT(true, "FeOpFormatJudge", op_format_dtype_judge_ptr->SetFormat, graph);
   Status ret = GraphFusionAfterJudge(graph);
   if (ret != SUCCESS) {
     return ret;
+  }
+  HeavyFormatPropagationPtr heavy_format_propagation_ptr = nullptr;
+  FE_MAKE_SHARED(heavy_format_propagation_ptr = std::make_shared<HeavyFormatPropagation>(
+                     graph_optimizer_attr_.engineName, reflection_builder_ptr),
+                 return GRAPH_OPTIMIZER_MAKE_SHARED_FAILED);
+  if (heavy_format_propagation_ptr->Initialize() != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Init] Failed to initialize heavy_format_propagation_ptr_ for graph[%s].",
+                    graph.GetName().c_str());
+    return FAILED;
   }
   FE_CHECK(HeavyFormatPropagate(graph, heavy_format_propagation_ptr) != SUCCESS, , return FAILED);
 
   FGO_RUN_AND_DUMP_WITH_EVENT(false, "FeUpdateAxis", op_axis_update_desc_ptr_->UpdateAxis, graph);
   FE_TIMECOST_START(SetFallbackAttr);
+  fe::PrecisionMode precision_mode = fe::PrecisionMode::ENUM_UNDEFINED;
+  (void)FEContextUtils::GetPrecisionMode(precision_mode);
   op_setter_ptr_->SetFallbackAttr(graph, precision_mode);
-  FE_TIMECOST_END(SetFallbackAttr, "OriginalGraphJudgeInsert.SetFallbackAttr");
+  FE_TIMECOST_END(SetFallbackAttr, "OriginalGraphJudgeFormatInsert.SetFallbackAttr");
   ret = GraphFusionBeforeTransnodesInsertion(graph);
   if (ret != SUCCESS) {
     return ret;
@@ -604,7 +618,8 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
 
   ret = graph_fusion_ptr_->RunGraphFusionPassByType(kStageJudgeInsert, graph, SECOND_ROUND_BUILT_IN_GRAPH_PASS);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Run] Failed to run second round fusion for graph[%s].", graph.GetName().c_str());
+    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Run] Failed to run second round fusion for graph[%s].",
+                   graph.GetName().c_str());
     return ret;
   }
   StridedOptimize(graph);
@@ -613,7 +628,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
     // for new op insert between SECOND_ROUND_BUILT_IN_GRAPH_PASS
     ret = op_impl_type_judge_ptr_->MultiThreadJudge(graph);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][JudgeAfterSecondRoundPass] Judge Op Implenmantation failed, graph[%s].",
+      REPORT_FE_ERROR("[GraphOptJdgFmtInst][JudgeAfterSecondRoundPass] Judge Op Implenmantation failed, graph[%s].",
                       graph.GetName().c_str());
       return ret;
     }
@@ -621,7 +636,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
     // set the op information
     FE_TIMECOST_START(OriginalGraphJudgeInsertSetOpInfo);
     ret = op_setter_ptr_->MultiThreadSetOpInfo(graph);
-    FE_TIMECOST_END(OriginalGraphJudgeInsertSetOpInfo, "OriginalGraphJudgeInsert.SetOpInfo");
+    FE_TIMECOST_END(OriginalGraphJudgeInsertSetOpInfo, "OriginalGraphJudgeFormatInsert.SetOpInfo");
     if (ret != SUCCESS) {
       return ret;
     }
@@ -630,7 +645,7 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
   // calculate the input and output size of op.
   ret = space_size_calculator_ptr_->CalculateAICoreRunningParams(graph);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][Calculate] Calculate running parameters failed, graph [%s]",
+    REPORT_FE_ERROR("[GraphOptJdgFmtInst][Calculate] Calculate running parameters failed, graph [%s]",
                     graph.GetName().c_str());
     return ret;
   }
@@ -643,14 +658,17 @@ Status FEGraphOptimizer::OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& grap
     (void)InsertClipByValue(*sub_graph);
   }
   FE_CHECK(ConvertPartitionCalledOp(graph) != SUCCESS,
-           REPORT_FE_ERROR("[GraphOptJdgInst][TrsFuncOp] trans fixpipe to func op failed, graph [%s]",
+           REPORT_FE_ERROR("[GraphOptJdgFmtInst][TrsFuncOp] trans fixpipe to func op failed, graph [%s]",
                            graph.GetName().c_str()), return FAILED);
 
   ClearUnknowShapeAttr(graph);
   FE_LOGI("%s Graph[%s]: judging format and data type of op and inserting trans op successfully. The node size is %zu.",
           kStageJudgeInsert.c_str(), graph.GetName().c_str(), graph.GetAllNodesSize());
-  FE_TIMECOST_END(OriginalGraphJudgeInsert, "FEGraphOptimizer::OriginalGraphJudgeInsert");
+  FE_TIMECOST_END(OriginalGraphJudgeFormatInsert, "FEGraphOptimizer::OriginalGraphJudgeFormatInsert");
   ops_kernel_info_store_ptr_->SetCheckSupportedStaticFlag(true);
+  
+  op_format_dtype_judge_ptr.reset();
+  reflection_builder_ptr.reset();
   return SUCCESS;
 }
 

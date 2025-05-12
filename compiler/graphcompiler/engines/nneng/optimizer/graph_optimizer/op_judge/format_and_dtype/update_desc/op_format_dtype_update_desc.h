@@ -34,10 +34,18 @@ class OpFormatDtypeUpdateDesc {
    * to the op kernel
    * @return SUCCESS or FAIL
    */
-  Status UpdateTensorDescInfo(const OpKernelInfoPtr& op_kernel_info_ptr, const uint32_t& matched_index,
+  Status UpdateTensorDtypeInfo(const OpKernelInfoPtr& op_kernel_info_ptr, const uint32_t& matched_index,
                               const IndexNameMap& tensor_index_name_map, const bool& is_input, ge::NodePtr& node_ptr);
-
+  Status UpdateTensorFormatInfo(const OpKernelInfoPtr& op_kernel_info_ptr, const uint32_t& matched_index,
+                              const IndexNameMap& tensor_index_name_map, const bool& is_input, ge::NodePtr& node_ptr);
+  
  private:
+  Status UpdateTensorDescInfo(const OpKernelInfoPtr& op_kernel_info_ptr, const uint32_t& matched_index,
+                         const IndexNameMap& tensor_index_name_map, const bool& is_input, ge::NodePtr& node_ptr,
+                         const bool is_dtype = 1);
+
+  static const std::string DtypeFormatToString(bool is_dtype);
+
   OpFormatDtypeUpdateTensorDescBasePtr op_format_dtype_update_tensor_desc_ptr_;
 
   FormatDtypeQuerierPtr format_dtype_querier_ptr_;

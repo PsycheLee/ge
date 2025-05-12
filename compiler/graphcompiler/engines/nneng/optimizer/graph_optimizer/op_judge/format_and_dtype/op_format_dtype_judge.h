@@ -42,10 +42,12 @@ class OpFormatDtypeJudge : public OpJudgeBase {
   virtual ~OpFormatDtypeJudge() override;
 
   Status Judge(ge::ComputeGraph &graph) override;
+  Status SetFormat(ge::ComputeGraph &graph) override;
 
   Status Initialize();
 
   void SetPrecisionMode(const PrecisionMode &precision_mode);
+
  private:
   /**
    * judge the format and data type for the node
@@ -60,7 +62,8 @@ class OpFormatDtypeJudge : public OpJudgeBase {
    * @param imply_type_str imply type
    * @return SUCCESS or FAIL
    */
-  Status SetDtypeAndFormatByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str);
+  Status SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str);
+  Status SetFormatByJudgeResult(ge::NodePtr node_ptr, const std::string &imply_type_str);
 
   /**
    * Get all possible input data type index by specific precision mode

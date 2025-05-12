@@ -731,6 +731,8 @@ TEST_F(UTEST_fusion_engine_op_judge_function_op, if_success) {
   ASSERT_EQ(ret, fe::SUCCESS);
   ret = op_format_dtype_judge_ptr_->Judge(*(main_graph.get()));
   ASSERT_EQ(ret, fe::SUCCESS);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*(main_graph.get()));
+  ASSERT_EQ(ret, fe::SUCCESS);
 
   ASSERT_EQ(CheckIfResult(main_graph), fe::SUCCESS);
 }
@@ -749,6 +751,8 @@ TEST_F(UTEST_fusion_engine_op_judge_function_op, while_success) {
   ASSERT_EQ(ret, fe::SUCCESS);
   ret = op_format_dtype_judge_ptr_->Judge(*(main_graph.get()));
   ASSERT_EQ(ret, fe::SUCCESS);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*(main_graph.get()));
+  ASSERT_EQ(ret, fe::SUCCESS);
   ASSERT_EQ(CheckWhileResult(main_graph), fe::SUCCESS);
 }
 
@@ -765,6 +769,8 @@ TEST_F(UTEST_fusion_engine_op_judge_function_op, if_contain_if_success) {
   Status ret = op_impl_type_judge_ptr_->MultiThreadJudge(*(main_graph.get()));
   ASSERT_EQ(ret, fe::SUCCESS);
   ret = op_format_dtype_judge_ptr_->Judge(*(main_graph.get()));
+  ASSERT_EQ(ret, fe::SUCCESS);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*(main_graph.get()));
   ASSERT_EQ(ret, fe::SUCCESS);
   ASSERT_EQ(CheckIfContainIfResult(main_graph), fe::SUCCESS);
 }

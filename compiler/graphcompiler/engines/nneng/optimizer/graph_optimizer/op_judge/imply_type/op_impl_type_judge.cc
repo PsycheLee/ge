@@ -42,6 +42,11 @@ Status OpImplTypeJudge::Judge(ge::ComputeGraph& graph) {
   return SUCCESS;
 }
 
+Status OpImplTypeJudge::SetFormat(ge::ComputeGraph &graph) {
+  (void)graph;
+  return SUCCESS;
+}
+
 Status OpImplTypeJudge::MultiThreadJudgeByNode(ge::NodePtr node_ptr, OpImplTypeJudge *op_format_dtype_judge_ptr,
                                                const ge::GEThreadLocalContext &ge_context) {
   // 1. check the op_type

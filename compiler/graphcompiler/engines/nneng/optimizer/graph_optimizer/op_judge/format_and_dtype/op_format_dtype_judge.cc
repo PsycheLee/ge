@@ -16,6 +16,7 @@
 #include "common/util/op_info_util.h"
 #include "common/configuration.h"
 #include "common/math_util.h"
+#include "param_calculate/tensorsize_calculator.h"
 #include "ffts_type.h"
 #include "ops_store/ops_kernel_manager.h"
 #include "ops_kernel_store/sub_ops_store.h"
@@ -97,7 +98,44 @@ Status OpFormatDtypeJudge::Judge(ge::ComputeGraph &graph) {
       return status;
     }
   }
-  FE_TIMECOST_END(OpFormatDtypeJudge, "OpFormatDtypeJudge during FEGraphOptimizer::OptimizeOriginalGraph");
+  FE_TIMECOST_END(OpFormatDtypeJudge, "OpDtypeJudge during FEGraphOptimizer::OptimizeOriginalGraph");
+  return SUCCESS;
+}
+
+Status OpFormatDtypeJudge::SetFormat(ge::ComputeGraph &graph) {
+  FE_TIMECOST_START(OpFormatFormatJudge);
+  for (auto &node_ptr : graph.GetAllNodes()) {
+    FE_CHECK_NOTNULL(node_ptr);
+    ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
+    FE_CHECK_NOTNULL(op_desc_ptr);
+
+    if (ge::OpTypeUtils::IsAutofuseNode(op_desc_ptr)) {
+      FE_LOGD("Check auto fuse node %s success.", op_desc_ptr->GetNamePtr());
+      return SUCCESS;
+    }
+    int64_t imply_type = -1;
+    if (IsNoNeedJudge(op_desc_ptr, imply_type)) {
+      continue;
+    }
+
+    FE_LOGD("Node[%s, %s]: update format info.", op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+    OpImplType op_imply_type = static_cast<OpImplType>(imply_type);
+    FEOpsStoreInfo op_store_info;
+    if (Configuration::Instance(engine_name_).GetOpStoreInfoByImplType(op_imply_type, op_store_info) != SUCCESS) {
+      FE_LOGW("Engine[%s] Op[name=%s,type=%s]: get the op store info by imply_type %ld failed.", engine_name_.c_str(),
+      op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), op_imply_type);
+      return SUCCESS;
+    }
+    string imply_type_str = op_store_info.fe_ops_store_name;
+
+    Status ret = SetFormatByJudgeResult(node_ptr, imply_type_str);
+    if (ret != SUCCESS) {
+      REPORT_FE_ERROR("[SetFormat][UpdFmt] Node[%s, %s]: fail to set format.",
+                      op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr());
+      return ret;
+    }
+  }
+  FE_TIMECOST_END(OpFormatFormatJudge, "OpFormatJudge during FEGraphOptimizer::OptimizeOriginalGraph");
   return SUCCESS;
 }
 
@@ -145,9 +183,9 @@ Status OpFormatDtypeJudge::JudgeByNode(ge::NodePtr node_ptr) {
   string imply_type_str = op_store_info.fe_ops_store_name;
 
   // 6. set input and output data type and format
-  Status ret = SetDtypeAndFormatByPrecisionMode(node_ptr, imply_type_str);
+  Status ret = SetDtypeByPrecisionMode(node_ptr, imply_type_str);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][JdgByNd] Graph[%s], Node[%s, %s]: fail to set dtype and format.",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdDtype][JdgByNd] Graph[%s], Node[%s, %s]: fail to set dtype.",
                     graph_name.c_str(), op_name.c_str(), op_type.c_str());
     return ret;
   }
@@ -434,7 +472,7 @@ Status OpFormatDtypeJudge::JudgeByPrecisionMode(const OpJudgeParam &op_judge_par
   return SUCCESS;
 }
 
-Status OpFormatDtypeJudge::SetDtypeAndFormatByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str) {
+Status OpFormatDtypeJudge::SetDtypeByPrecisionMode(ge::NodePtr node_ptr, const std::string &imply_type_str) {
   FE_CHECK_NOTNULL(node_ptr);
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
@@ -442,10 +480,7 @@ Status OpFormatDtypeJudge::SetDtypeAndFormatByPrecisionMode(ge::NodePtr node_ptr
   // 1. get the op_kernel_info_ptr
   const string &op_name = op_desc_ptr->GetName();
   const string &op_type = op_desc_ptr->GetType();
-  if (ge::OpTypeUtils::IsAutofuseNode(op_desc_ptr)) {
-    FE_LOGD("Check auto fuse node %s success.", op_name.c_str());
-    return SUCCESS;
-  }
+
   OpKernelInfoPtr op_kernel_info_ptr =
           OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
   FE_CHECK_NOTNULL(op_kernel_info_ptr);
@@ -495,18 +530,68 @@ Status OpFormatDtypeJudge::SetDtypeAndFormatByPrecisionMode(ge::NodePtr node_ptr
   uint32_t matched_index = GetMatchedIndex(matched_index_vec, cust_filter_matched_index_vec, op_name, op_type);
 
   // 9. update the input and output desc of the node
-  ret = op_format_dtype_update_desc_ptr_->UpdateTensorDescInfo(op_kernel_info_ptr, matched_index,
-                                                               op_judge_param.input_index_map, true, node_ptr);
+  ret = op_format_dtype_update_desc_ptr_->UpdateTensorDtypeInfo(op_kernel_info_ptr, matched_index,
+                                          op_judge_param.input_index_map, true, node_ptr);
   if (ret != SUCCESS) {
-    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][SetDtypeFmtByPrecisMode] Failed to update input of %s",
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdDtype][SetDtypeByPrecisMode] Failed to update input of %s",
                     node_ptr->GetName().c_str());
     return ret;
   }
-  ret = op_format_dtype_update_desc_ptr_->UpdateTensorDescInfo(op_kernel_info_ptr, matched_index,
-                                                               op_judge_param.output_index_map, false, node_ptr);
+  ret = op_format_dtype_update_desc_ptr_->UpdateTensorDtypeInfo(op_kernel_info_ptr, matched_index,
+                                          op_judge_param.output_index_map, false, node_ptr);
   (void)ge::AttrUtils::SetInt(node_ptr->GetOpDesc(), "judge_match_idx", matched_index);
-  FE_LOGD("Set node [%s, %s] judge_match_idx[%u] after op judge.",
-          op_name.c_str(), op_type.c_str(), matched_index);
+  FE_LOGD("Set node [%s, %s] judge_match_idx[%u] after dtype judge %s.",
+          op_name.c_str(), op_type.c_str(), matched_index, imply_type_str.c_str());
+  return ret;
+}
+
+Status OpFormatDtypeJudge::SetFormatByJudgeResult(ge::NodePtr node_ptr, const std::string &imply_type_str) {
+  FE_CHECK_NOTNULL(node_ptr);
+  ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
+  FE_CHECK_NOTNULL(op_desc_ptr);
+  const string &op_name = op_desc_ptr->GetName();
+  const string &op_type = op_desc_ptr->GetType();
+
+  uint32_t matched_index = 0;
+  if (!ge::AttrUtils::GetInt(op_desc_ptr, "judge_match_idx", matched_index)) {
+    FE_LOGW("Get node [%s, %s] judge_match_idx failed, imply %s.",
+            op_name.c_str(), op_type.c_str(), imply_type_str.c_str());
+    return SUCCESS;
+  }
+
+  FE_LOGD("Get node [%s, %s] judge_match_idx[%u] imply %s.",
+          op_name.c_str(), op_type.c_str(), matched_index, imply_type_str.c_str());
+  OpKernelInfoPtr op_kernel_info_ptr =
+      OpsKernelManager::Instance(engine_name_).GetOpKernelInfoByOpType(imply_type_str, op_desc_ptr->GetType());
+  FE_CHECK_NOTNULL(op_kernel_info_ptr);
+
+  IndexNameMap input_index_map;
+  IndexNameMap output_index_map;
+  // 2. get input index name map
+  Status ret = GetInputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, input_index_map);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("GetInputIndexNameMap Node[%s, %s]: fail to get input index name map.",
+                    op_name.c_str(), op_type.c_str());
+    return ret;
+  }
+
+  // 3. get output index name map
+  ret = GetOutputIndexNameMap(*(op_desc_ptr.get()), *op_kernel_info_ptr, output_index_map);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("GetOutputIndexNameMap Node[%s, %s]: fail to get output index name map.",
+                    op_name.c_str(), op_type.c_str());
+    return ret;
+  }
+
+  ret = op_format_dtype_update_desc_ptr_->UpdateTensorFormatInfo(op_kernel_info_ptr, matched_index,
+                                                                input_index_map, true, node_ptr);
+  if (ret != SUCCESS) {
+    REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmt][UpdateTensorFormatInfo] Failed to update input of %s",
+                    node_ptr->GetName().c_str());
+    return ret;
+  }
+  ret = op_format_dtype_update_desc_ptr_->UpdateTensorFormatInfo(op_kernel_info_ptr, matched_index,
+                                                                output_index_map, false, node_ptr);
   return ret;
 }
 

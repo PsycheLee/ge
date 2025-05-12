@@ -25,6 +25,7 @@ class OpImplTypeJudge : public OpJudgeBase {
   Status GetLXCoreType(ge::NodePtr &node_ptr);
 
   Status Judge(ge::ComputeGraph& graph) override;
+  Status SetFormat(ge::ComputeGraph &graph) override;
   /**
    * judge imply type for the node
    * @param node_ptr current node
