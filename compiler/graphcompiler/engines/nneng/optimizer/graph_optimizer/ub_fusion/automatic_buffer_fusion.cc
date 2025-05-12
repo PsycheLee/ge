@@ -565,7 +565,7 @@ Status AutomaticBufferFusion::SetAndRecordScopeId(const ge::NodePtr &node, int64
     }
 
     if (iter->second.nodes.size() > MAX_NODE_NUMBER_IN_ONE_SCOPE) {
-      FE_LOGW("Total element wise fusion op number is larger than 30!");
+      FE_LOGW("Total element wise fusion op number is greater than %zu!", MAX_NODE_NUMBER_IN_ONE_SCOPE+1);
       return FAILED;
     }
 

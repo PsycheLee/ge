@@ -144,6 +144,7 @@ bool RtKernelLaunchArgsEx::CalcTotalSize(const RtKernelLaunchArgsEx::ComputeNode
   FE_ASSERT_TRUE(args_desc.SetSize(ArgsType::kOverflowAddr, node_desc.need_overflow ? sizeof(TensorAddress) : 0U));
   size_t tiling_data_size;
   FE_ASSERT_TRUE(TilingData::CalcTotalSize(node_desc.max_tiling_data, tiling_data_size) == ge::GRAPH_SUCCESS);
+  tiling_data_size = ge::RoundUp(tiling_data_size, sizeof(uintptr_t));
   FE_ASSERT_TRUE(args_desc.SetSize(ArgsType::kTilingData, tiling_data_size));
 
   size_t back_fill_secondary_addr_num = 0U;
@@ -260,6 +261,7 @@ ge::graphStatus RtKernelLaunchArgsEx::UpdateMergedCopyInfo() {
 
   auto &tiling_data = GetTilingData();
   auto tiling_data_size = tiling_data.GetDataSize();  // real tiling size
+  tiling_data_size = ge::RoundUp(tiling_data_size, sizeof(uintptr_t));
   GELOGD("tiling data offset %zu, tiling data size %zu", args_desc_.GetOffset(ArgsType::kTilingData), tiling_data_size);
   if (tiling_data_size >
       (args_desc_.GetOffset(ArgsType::kHostInputInfo) - args_desc_.GetOffset(ArgsType::kTilingData))) {
