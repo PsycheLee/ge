@@ -156,9 +156,19 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
   // todo: transpose reorder
 
   // fuse outer non reduce axes and reduce axes
+  int64_t attr_axis = -1L;
+  int64_t params_size = -1L;
+  bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
   if (non_reduce_outer_axes.size() > 1UL) {
-    auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
-    tiling_case_.block_tiling_id = new_axis->id;
+    if (has_gather) {
+      // scalar == input[0].repeat.size() - 1 --> gather尾轴场景
+      if (attr_axis == params_size - 1 && attr_axis != 0) {
+        tiling_case_.block_tiling_id = non_reduce_outer_axes[0]; 
+      }
+    } else {
+      auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
+      tiling_case_.block_tiling_id = new_axis->id;    
+    }
   } else {
     GE_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
     tiling_case_.block_tiling_id = non_reduce_outer_axes[0UL];
@@ -188,6 +198,12 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
     tiling_case_.block_tling = graph_.BlockSplit(tiling_case_.block_tiling_id);
     tile_out_axes.push_back(tiling_case_.block_tling.first->id);
     tile_out_axes.push_back(tiling_case_.block_tling.second->id);
+    // todo only for gather
+    if (has_gather) {
+      if (non_reduce_outer_axes.size() > 1) {
+        tile_out_axes.insert(tile_out_axes.end(), non_reduce_outer_axes.begin() + 1, non_reduce_outer_axes.end());
+      }
+    }
     if (!tiling_case_.reduce_is_block && HasRGroup()) {
       tile_out_axes.insert(tile_out_axes.end(), reduce_outer_axes.begin(), reduce_outer_axes.end());
     }
@@ -620,6 +636,24 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
   };
 
+  int64_t attr_axis = -1L;
+  int64_t params_size = -1L;
+  bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
+  if (has_gather && (attr_axis == params_size - 1 && attr_axis != 0)) {
+    int64_t cnt = 0;
+    for (const auto &y_id : axes_group_.y_group) {
+      if (++cnt == 1) {
+        continue;
+      }
+      TilingCase tiling_case;
+      tiling_case.schedule_pattern = SchedulePattern::SCHEDULE_GENERAL;
+      set_tiling_id(tiling_case.ub_tiling_id_y, y_id);
+      tiling_case.block_tiling_id = 0;
+      tiling_cases.push_back(tiling_case);
+    }
+    return;
+  }
+
   // 生成通用pattern
   // 遍历所有的group，分别从每个group中取出1个值，组成所有的tiling case
   for (const auto &x_id : axes_group_.x_group) {
@@ -725,7 +759,13 @@ Status AutoSchedule::DoAutoSchedule() {
   ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
   bool is_last_axis_reduce = LastAxisIsReduce(axes_group_);
-  GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
+  // 判断如果有gather，就不能走这里的merge
+  int64_t attr_axis = -1L;
+  int64_t params_size = -1L;
+  bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
+  if (has_gather == false) {
+    GE_CHK_STATUS_RET(MergeContinuousAxis(), "Merge continuous axis failed.");
+  }
   ascir::utils::DumpGraph(this->graph_, "BeforeGenTilingCase");
   TilingGroup::NormGroup(axes_group_);
   std::vector<TilingCase> tiling_cases;

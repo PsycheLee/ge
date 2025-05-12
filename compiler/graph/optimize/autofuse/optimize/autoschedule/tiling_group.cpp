@@ -413,6 +413,7 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
   static std::map<ascir::ComputeType, AxisGroupGenFunc> compute_type_to_group_gen_func = {
       {ge::ComputeType::kComputeElewise, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeBroadcast, TilingGroup::GenElewiseTilingGroup},
+      {ge::ComputeType::kComputeGather, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeLoad, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeStore, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeReduce, TilingGroup::GenReduceTilingGroup},

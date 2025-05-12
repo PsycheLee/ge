@@ -94,6 +94,69 @@ static void Construct_LoadAbsStore(ge::AscGraph &graph) {
   *y.y.strides = {s1 * s2, s2, One};
 }
 
+static void Construct_LoadGatherStore(ge::AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto z4 = graph.CreateAxis("z4", s2 + s3);
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x1.y.dtype = ge::DT_FLOAT;
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, One};
+
+  ge::ascir_op::Data x2("x2", graph);
+  x2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x2.y.dtype = ge::DT_INT32;
+  x2.attr.sched.axis = {z4.id};
+  *x2.y.axis = {z4.id};
+  *x2.y.repeats = {s2 + s3};
+  *x2.y.strides = {One};
+
+  ge::ascir_op::Gather gather("gather");
+  graph.AddNode(gather);
+  gather.x1 = x1.y;
+  gather.x2 = x2.y;
+  gather.attr.api.compute_type = ComputeType::kComputeGather;
+  gather.y.dtype = ge::DT_FLOAT;
+  gather.attr.sched.axis = {z0.id, z4.id};
+  *gather.y.axis = {z0.id, z4.id};
+  *gather.y.repeats = {s0, s2 + s3};
+  *gather.y.strides = {s2 + s3, One};
+  gather.ir_attr.SetAxis(1);
+
+  ge::ascir_op::Store store("store");
+  graph.AddNode(store);
+  store.x = gather.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT;
+  store.attr.sched.axis = {z0.id, z4.id};
+  *store.y.axis = {z0.id, z4.id};
+  *store.y.repeats = {s0, s2 + s3};
+  *store.y.strides = {s2 + s3, One};
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT;
+  y.attr.sched.axis = {z0.id, z4.id};
+  *y.y.axis = {z0.id, z4.id};
+  *y.y.repeats = {s0, s2 + s3};
+  *y.y.strides = {s2 + s3, One};
+}
+
 static void Construct_ElementwiseAbs(ge::AscGraph &graph) {
   auto s0 = graph.CreateSizeVar("s0");
 
@@ -2798,5 +2861,21 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_redundant_broadcast) {
 
   EXPECT_EQ(impl_graphs[1].FindNode("brc0"), nullptr);
   EXPECT_EQ(impl_graphs[1].FindNode("brc1"), nullptr);
+}
+
+TEST(AutoSchedulerUT, Autoschedule_scheduler_gather_3axis) {
+  ge::AscGraph graph("LoadGatherStore");
+  Construct_LoadGatherStore(graph);
+
+  ge::AscGraph except_graph("LoadGatherStore");
+  except_graph.CopyFrom(graph);
+
+  auto gather = graph.FindNode("gather");
+  std::vector<ge::AxisId> y_group = gather->attr.sched.axis;
+
+  std::vector<ImplGraph> results;
+  AutoSchedule schedule(graph, results);
+  schedule.DoAutoSchedule();
+  ASSERT_EQ(results.size(), 1UL);
 }
 }  // namespace optimize

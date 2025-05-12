@@ -191,7 +191,7 @@ void ApiInfo::Dealloc(PyObject *self) {
 int ApiInfo::set(PyObject *self, PyObject *value, void *closure) {
   const char *val = PyUnicode_AsUTF8(value);
   static const map<string, ge::ComputeType> name_to_type = {
-      {"load", ge::ComputeType::kComputeLoad},
+      {"load", ge::ComputeType::kComputeLoad},           {"gather", ge::ComputeType::kComputeGather},
       {"store", ge::ComputeType::kComputeStore},         {"elemwise", ge::ComputeType::kComputeElewise},
       {"broadcast", ge::ComputeType::kComputeBroadcast}, {"reduce", ge::ComputeType::kComputeReduce},
       {"transpose", ge::ComputeType::kComputeTranspose},  {"concat", ge::ComputeType::kComputeConcat},

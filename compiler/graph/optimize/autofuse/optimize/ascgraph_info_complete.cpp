@@ -112,7 +112,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Ne::Type, {&CompleteElewiseApiInfo}},          {Gt::Type, {&CompleteElewiseApiInfo}},
     {Le::Type, {&CompleteElewiseApiInfo}},          {Lt::Type, {&CompleteElewiseApiInfo}},
     {Broadcast::Type, {&CompleteElewiseApiInfo}},   {Sigmoid::Type, {&CompleteElewiseApiInfo}},
-    {Concat::Type, {&CompleteConcatApiInfo}},       {Gather::Type, {CompleteGatherApiInfo}},
+    {Concat::Type, {&CompleteConcatApiInfo}},       {Gather::Type, {&CompleteGatherApiInfo}},
 
     {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
     {ClipByValue::Type, {&CompleteElewiseApiInfo}}, {Pow::Type, {&CompleteElewiseApiInfo}},

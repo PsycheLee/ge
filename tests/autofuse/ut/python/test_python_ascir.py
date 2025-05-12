@@ -625,8 +625,8 @@ class TestAutofuseGatherAbsStore():
         options = AutofuserOptions()
         fuser = Autofuser(options)
         hint_graph = self.construct_graph()
-        schedule_results = fuser.schedule(hint_graph)
-        assert len(schedule_results) == 0
+        schedule_results = fuser.autofuse(hint_graph)
+        assert len(schedule_results[0].schedule_groups[0]) != 0
 
     @pytest.mark.skip
     def test_codegen(self):

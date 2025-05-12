@@ -55,6 +55,10 @@ class ScheduleUtils {
     return node->attr.api.compute_type == ge::ComputeType::kComputeConcat;
   }
 
+  static bool IsGather(const ge::AscNodePtr &node) {
+    return node->attr.api.compute_type == ge::ComputeType::kComputeGather;
+  }
+
   static bool IsBuffer(const ge::AscNodePtr &node) {
     return node->attr.api.type == ge::ApiType::kAPITypeBuffer;
   }
@@ -65,6 +69,19 @@ class ScheduleUtils {
 
   static const char *GetAscGraphTypeStr(const ge::AscGraphType type) {
     return type == ge::AscGraphType::kHintGraph ? "Hint" : "Impl";
+  }
+
+  static bool GetGatherParams(const ge::AscGraph &graph, int64_t &attr_axis, int64_t &params_size) {
+    bool has_gather = false;
+    for (const auto &node : graph.GetAllNodes()) {
+      if (IsGather(node)) {
+        has_gather = true;
+        GetNodeIrAttrValue(node, "axis", attr_axis);
+        params_size = node->inputs[0].attr.repeats.size();
+        break;
+      }
+    }
+    return has_gather;
   }
 
   static Status SetAscGraphType(const ge::AscGraph &graph, ge::AscGraphType type) {
