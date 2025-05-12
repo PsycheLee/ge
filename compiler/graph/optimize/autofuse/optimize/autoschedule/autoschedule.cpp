@@ -374,7 +374,22 @@ Status Scheduler::DoScheduler() {
   return ge::SUCCESS;
 }
 
-Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const {
+// 最后一个有效轴原始stride如果不为1，vectorized strides 需要对齐到一个block
+// 当前只对reduce场景生效，后续可以评估其他场景，放开限制
+static bool IsLastAxisNeedAlign(const ge::AscTensorAttr &attr) {
+  for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
+    auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
+    GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
+    size_t index = std::distance(attr.axis.begin(), iter);
+    if (attr.strides[index] == 0) {
+      continue;
+    }
+    return attr.strides[index] != 1;
+  }
+  return false;
+}
+
+Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce) const {
   // 由于codegen需要，将store的vetorized_stride刷成与输入保持一致, 表示输入在ub的stride
   if (ScheduleUtils::IsStore(node)) {
     node->outputs[0].attr.vectorized_strides = node->inputs[0].attr.vectorized_strides;
@@ -383,11 +398,11 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
   for (auto &output : node->outputs()) {
     GE_ASSERT_NOTNULL(output);
     const auto &output_attr = output->attr;
+    auto size = ge::GetSizeByDataType(output_attr.dtype);
     ascir::SizeExpr size_product = ge::sym::kSymbolOne;
     std::vector<ascir::SizeExpr> vectorized_strides;
     bool last_vec_axis_size = true;
-    bool has_non_zero_stride = false;
-    bool last_brc_before_reduce = false;
+    bool is_last_axis_need_align = has_reduce && IsLastAxisNeedAlign(output_attr);
     for (auto axis_id = output_attr.vectorized_axis.rbegin(); axis_id != output_attr.vectorized_axis.rend();
          ++axis_id) {
       auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis_id);
@@ -396,35 +411,22 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
                      *axis_id, node->GetNamePtr());
       size_t index = std::distance(output_attr.axis.begin(), iter);
       if (output_attr.strides[index] == 0) {
-        if (has_reduce) {
-          if (is_reduce_after) {
-            // last axis no need align after reduce.
-            last_vec_axis_size = false;
-          } else if (!has_non_zero_stride) {
-            // if exist last broadcast, need align to one block. 
-            last_brc_before_reduce = true;
-          }
-        } else {
-          last_vec_axis_size = false;
-        }
+        last_vec_axis_size = false;
         vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {
         auto axis = graph_.FindAxis(*axis_id);
         GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", axis_id);
-        has_non_zero_stride = true;
-        if (last_brc_before_reduce) {
-          auto size = ge::GetSizeByDataType(output_attr.dtype);
+        if (is_last_axis_need_align) {
           size_product = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / size);
           vectorized_strides.emplace_back(size_product);
           size_product = size_product * axis->size;
           last_vec_axis_size = false;
-          last_brc_before_reduce = false;
+          is_last_axis_need_align = false;
           continue;
         }
         vectorized_strides.emplace_back(size_product);
         if (last_vec_axis_size) {
           last_vec_axis_size = false;
-          auto size = ge::GetSizeByDataType(output_attr.dtype);
           size_product = size_product * ge::sym::Align(axis->size, kAlignWidth / size);
         } else {
           size_product = size_product * axis->size;
@@ -458,7 +460,6 @@ void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) cons
 Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
                               const std::vector<ascir::AxisId> &vectorized_axes,
                               const std::vector<size_t> &vectorized_axes_order) {
-  bool is_reduce_after = false;
   bool has_reduce = ScheduleUtils::HasReduceNode(graph_);
   for (auto node : graph_.GetAllNodes()) {
     if (ScheduleUtils::IsBuffer(node)) {
@@ -470,10 +471,7 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
     graph_.ApplySchedAxisReorder(node, node_new_sched_axes);
     ReorderVectorizeAxes(node, has_reduce);
 
-    if ((!is_reduce_after) && ScheduleUtils::IsReduce(node)) {
-      is_reduce_after = true;
-    }
-    GE_CHK_STATUS_RET(AlignVectorizedStrides(node, has_reduce, is_reduce_after),
+    GE_CHK_STATUS_RET(AlignVectorizedStrides(node, has_reduce),
                       "Failed to apply vectorize stride for node :[%s].", node->GetNamePtr());
   }
   return ge::SUCCESS;

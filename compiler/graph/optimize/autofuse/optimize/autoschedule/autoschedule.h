@@ -67,7 +67,7 @@ class Scheduler {
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
   void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const;
-  Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const;
+  Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce) const;
   inline void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) {
     if (tile_id != kDefaultAxisId) {
       tiled_axes = graph_.TileSplit(tile_id);
