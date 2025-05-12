@@ -253,6 +253,7 @@ class ScheduleUtils {
                                  const std::vector<int64_t> &vector_axis, std::vector<ge::Expression> &vec_repeats);
   static Status GetNodeInputVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
   static Status GetNodeOutVectorRepeats(const ascir::NodeView &node, std::vector<ge::Expression> &vec_repeats);
+  static Status GetConcatDim(const ge::AscNodePtr &node, size_t &concat_dim);
 
   static std::string AxesToString(const std::vector<ge::AxisPtr> &axes);
   static bool IsNormStruct(const ascir::ImplGraph &implGraph);

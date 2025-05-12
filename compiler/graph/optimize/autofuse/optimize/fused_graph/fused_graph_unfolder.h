@@ -27,9 +27,8 @@ class FusedGraphUnfolder {
  private:
   static Status SelectCommonLoopAxis(const std::map<ge::Node *, ge::AscGraph> &asc_backend_to_asc_graph,
                                      std::vector<ge::AxisPtr> &new_loop_axes);
-  static Status CheckSizeAndMergeLoop(std::vector<ge::AxisPtr> &target_loop, const std::vector<ge::AxisPtr> &src_loop,
-                                      bool skip_check_size);
-  static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes);
+  static Status ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes,
+                                    size_t expanded_index);
   static Status UnfoldAscbcNode(ge::Node *const &ascbc_node, const ge::AscGraph &asc_graph,
                                 const ge::ComputeGraphPtr &target_computer_graph);
   static Status ReAssembleDataIrAttr(const ge::ComputeGraphPtr &fused_graph,

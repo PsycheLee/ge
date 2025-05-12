@@ -239,6 +239,24 @@ Status ScheduleUtils::GetNodeOutVectorRepeats(const ascir::NodeView &node, std::
   return GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vec_repeats);
 }
 
+Status ScheduleUtils::GetConcatDim(const ge::AscNodePtr &node, size_t &concat_dim) {
+  const std::vector<ascir::SizeExpr> &input_repeats = node->inputs[0].attr.repeats;
+  const std::vector<ascir::SizeExpr> &output_repeats = node->outputs[0].attr.repeats;
+  GE_ASSERT_TRUE((input_repeats.size() == output_repeats.size()),
+                 "The output dim cnt [%zu] of concat mismatch with input dim cnt [%zu].", output_repeats.size(),
+                 input_repeats.size());
+  for (size_t i = 0UL; i < input_repeats.size(); ++i) {
+    if (input_repeats[i] != output_repeats[i]) {
+      concat_dim = i;
+      break;
+    }
+  }
+  for (size_t i = concat_dim + 1UL; i < input_repeats.size(); ++i) {
+    GE_ASSERT_TRUE(input_repeats[i] == output_repeats[i], "The [%zu]th sizes of the non-concat_dim do not match.", i);
+  }
+  return ge::SUCCESS;
+}
+
 void ScheduleUtils::NormalizeAxisIds(const ge::AscGraph &graph) {
   auto all_axis = graph.GetAllAxis();
   std::unordered_map<int64_t, int64_t> origin_id_to_new_id;

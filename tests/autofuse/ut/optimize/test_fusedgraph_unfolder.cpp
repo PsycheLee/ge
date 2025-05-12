@@ -7,7 +7,6 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 #include <cstdint>
@@ -22,9 +21,7 @@
 #include "graph_dump_utils.h"
 #include "fused_graph/fused_graph_unfolder.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
-#include "graph_utils.h"
-#include "ascir_utils.h"
-#include "graph/debug/ge_attr_define.h"
+#include "ascgraph_info_complete.h"
 #include "ge_op_types.h"
 #include "ascgen_log.h"
 #include "schedule_utils.h"
@@ -261,7 +258,6 @@ ComputeGraphPtr BuildFusedGraphWithMultiOutput(const std::string node_type = "")
   builder.AddDataEdge(ascbc2, 1, netoutput1, 2);
   return builder.GetGraph();
 }
-
 
 /**
  *      NetOutput
@@ -537,20 +533,20 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x2Local.y.repeats = {s0, s2};
   *x2Local.y.strides = {s2, ONE};
 
-  ge::ascir_op::Add add("sub2_add0");
-  add.x1 = x1Local.y;
-  add.x2 = x2Local.y;
-  add.attr.sched.axis = {z0.id, z1.id};
-  *add.y.axis = {z0.id, z1.id};
-  *add.y.repeats = {s0, s2};
-  *add.y.strides = {s2, ONE};
+  ge::ascir_op::Concat concat("concat");
+  concat.x = {x1Local.y, x2Local.y};
+  concat.attr.sched.axis = {z0.id, z1.id};
+  *concat.y.axis = {z0.id, z1.id};
+  *concat.y.repeats = {s0, s2 + s2};
+  *concat.y.strides = {s2 + s2, ONE};
+  concat.attr.api.compute_type = ComputeType::kComputeConcat;
 
   ge::ascir_op::Store x_out("sub2_store0");
-  x_out.x = add.y;
+  x_out.x = concat.y;
   x_out.attr.sched.axis = {z0.id, z1.id};
   *x_out.y.axis = {z0.id, z1.id};
-  *x_out.y.repeats = {s0, s2};
-  *x_out.y.strides = {s2, ONE};
+  *x_out.y.repeats = {s0, s2 + s2};
+  *x_out.y.strides = {s2 + s2, ONE};
 
   ge::ascir_op::Output y("sub2_out0");
   y.x = x_out.y;
@@ -558,11 +554,11 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   y.ir_attr.SetIndex(0);
 
   ge::ascir_op::Store store2("sub2_store1");
-  store2.x = add.y;
+  store2.x = concat.y;
   store2.attr.sched.axis = {z0.id, z1.id};
   *store2.y.axis = {z0.id, z1.id};
-  *store2.y.repeats = {s0, s2};
-  *store2.y.strides = {s2, ONE};
+  *store2.y.repeats = {s0, s2 + s2};
+  *store2.y.strides = {s2 + s2, ONE};
 
   ge::ascir_op::Output y2("sub2_out1");
   y2.x = store2.y;
@@ -952,6 +948,8 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_DifferentAxis) {
 
   CreateAddAscGraphOneDim(add_sub_graph1);
   CreateAddAscGraph3(add_sub_graph2);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(add_sub_graph1);
+  optimize::AscGraphInfoComplete::CompleteApiInfo(add_sub_graph2);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);
   asc_backend_to_asc_graph.emplace(ascbc2.get(), add_sub_graph2);

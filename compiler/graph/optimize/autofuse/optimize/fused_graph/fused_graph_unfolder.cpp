@@ -439,8 +439,6 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHECK_NOTNULL(graph_attr);
   graph_attr->axis = new_loop_axes;
   unfolded_asc_graph = ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph);
-  GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(unfolded_asc_graph, new_loop_axes),
-                    "ApplyMergedLoopAxis failed for graph:[%s].", unfolded_asc_graph.GetName().c_str());
 
   return ge::SUCCESS;
 }
@@ -451,55 +449,42 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::A
                  "The map is empty after deserialization, which means the fused graph is valid.");
   // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并，concat_dim这根轴要跳过size校验
   new_loop_axes = asc_backend_to_asc_graph.begin()->second.GetAllAxis();
-  bool skip_check_size = false;
+  size_t concat_dim = std::numeric_limits<size_t>::max();
   for (const auto &iter : asc_backend_to_asc_graph) {
-    for (const auto node : iter.second.GetAllNodes()) {
+    for (const auto &node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
         continue;
       }
-      skip_check_size = true;
       new_loop_axes = iter.second.GetAllAxis();
+      GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
       break;
     }
   }
+  GE_ASSERT_TRUE(concat_dim < new_loop_axes.size(), "Concat dim [%zu] is greater than loop size:[%zu].", concat_dim,
+                 new_loop_axes.size());
 
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
-    GE_ASSERT_SUCCESS(CheckSizeAndMergeLoop(new_loop_axes, iter.second.GetAllAxis(), skip_check_size));
+    GE_ASSERT_SUCCESS(ApplyMergedLoopAxis(iter.second, new_loop_axes, concat_dim));
   }
 
   return ge::SUCCESS;
 }
 
-Status FusedGraphUnfolder::CheckSizeAndMergeLoop(std::vector<ge::AxisPtr> &target_loop,
-                                                 const std::vector<ge::AxisPtr> &src_loop, bool skip_check_size) {
-  auto iter1 = target_loop.begin();
-  auto iter2 = src_loop.begin();
-  while ((iter1 != target_loop.end()) && (iter2 != src_loop.end())) {
-    if ((*iter1)->id < (*iter2)->id) {
-      ++iter1;
-    } else if ((*iter1)->id > (*iter2)->id) {
-      iter1 = target_loop.insert(iter1, *iter2);
-      ++iter1;
-      ++iter2;
-    } else {
-      if (!skip_check_size) {
-        GE_ASSERT_TRUE((*iter1)->size == (*iter2)->size,
-                       "The axes with the same id [%ld] have unequal sizes [%s, %s] and cannot be merged.",
-                       (*iter1)->id, (*iter1)->size.Str().get(), (*iter2)->size.Str().get());
-      }
-      ++iter1;
-      ++iter2;
-    }
-  }
-  while (iter2 != src_loop.end()) {
-    target_loop.insert(target_loop.end(), *iter2);
-    ++iter2;
-  }
-  return ge::SUCCESS;
-}
+Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes,
+                                               size_t expanded_index) {
+  auto compute_graph = ge::AscGraphUtils::GetComputeGraph(graph);
+  GE_ASSERT_NOTNULL(compute_graph);
+  const auto graph_attr = compute_graph->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);    
 
-Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, std::vector<ge::AxisPtr> &new_loop_axes) {
+  auto old_axis = graph_attr->axis;
+  if (old_axis.size() == new_loop_axes.size()) {
+    return ge::SUCCESS;
+  }
+  GE_ASSERT_TRUE(old_axis.size() + 1UL == new_loop_axes.size());
+  graph_attr->axis = new_loop_axes;
+
   const size_t axis_size = new_loop_axes.size();
   std::vector<int64_t> loop_axes_ids;
   loop_axes_ids.reserve(axis_size);
@@ -511,16 +496,22 @@ Status FusedGraphUnfolder::ApplyMergedLoopAxis(const ge::AscGraph &graph, std::v
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
-    GE_ASSERT_TRUE(node->attr.sched.axis.size() <= new_loop_axes.size());
+
     node->attr.sched.axis = loop_axes_ids;
     for (auto &output : node->outputs()) {
       GE_ASSERT_NOTNULL(output);
-      for (size_t i = 0U; i < axis_size; i++) {
-        if ((i == output->attr.axis.size()) || (output->attr.axis[i] != loop_axes_ids[i])) {
-          output->attr.axis.insert(output->attr.axis.begin() + static_cast<int64_t>(i), loop_axes_ids[i]);
-          output->attr.repeats.insert(output->attr.repeats.begin() + static_cast<int64_t>(i), ge::sym::kSymbolOne);
-          output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(i), ge::sym::kSymbolZero);
-        }
+      output->attr.axis = loop_axes_ids;
+      if (expanded_index == output->attr.repeats.size()) {
+        output->attr.repeats.push_back(ge::sym::kSymbolOne);
+        output->attr.strides.push_back(ge::sym::kSymbolOne);
+      } else {
+        GE_ASSERT_TRUE(expanded_index < output->attr.repeats.size(), "ex:[%zu] name:[%s]", expanded_index,
+                       node->GetNamePtr());
+        GE_ASSERT_TRUE(expanded_index < output->attr.strides.size());
+        auto stride = output->attr.repeats[expanded_index] * output->attr.strides[expanded_index];
+        output->attr.repeats.insert(output->attr.repeats.begin() + static_cast<int64_t>(expanded_index),
+                                    ge::sym::kSymbolOne);
+        output->attr.strides.insert(output->attr.strides.begin() + static_cast<int64_t>(expanded_index), stride);
       }
     }
   }

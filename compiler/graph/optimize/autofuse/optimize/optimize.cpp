@@ -461,6 +461,7 @@ Optimizer::Optimizer(const OptimizerOptions &options) : options_(options) {}
 Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                            std::vector<::ascir::ScheduleResult> &schedule_results) {
   GELOGI("Fused graph optimize in, graph_name:[%s].", fused_graph->GetName().c_str());
+  ascir::utils::DumpComputeGraph(fused_graph, "BaseFusedGraph");
   // deserialize ascgraph on ascgraph node
   std::map<ge::Node *, ge::AscGraph> asc_backend_to_ascgraph;
   SizeVarSet original_var_set;
@@ -473,6 +474,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph 
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
+      GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
       AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
@@ -528,6 +530,7 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
       GE_CHK_STATUS_RET(ge::AscGraphUtils::DeserializeFromReadable(serialized_ascgraph, ascgraph),
                         "DeserializeFromBinary failed, graph:[%s].", fused_graph->GetName().c_str());
       ScheduleUtils::SetAscGraphType(ascgraph, ge::AscGraphType::kImplGraph);
+      GE_CHK_STATUS_RET(AscGraphInfoComplete::CompleteApiInfo(ascgraph), "CompleteApiInfo failed");
       AscGraphInfoComplete::AppendOriginalSizeVar(ascgraph, original_var_set);
       ascir::utils::DumpGraph(ascgraph, "AfterDeserialize");
       asc_backend_to_ascgraph.emplace(node, ascgraph);
@@ -555,7 +558,8 @@ Status Optimizer::Optimize(const ge::ComputeGraphPtr &fused_graph,
   for (const auto &exp : original_var_set) {
     hint_graph.CreateSizeVar(exp);
   }
-  GE_ASSERT_SUCCESS(Optimize(hint_graph, fused_schedule_results), "optimize failed, graph:[%s].", hint_graph.GetName());
+  GE_ASSERT_SUCCESS(Optimize(hint_graph, fused_schedule_results), "optimize failed, graph:[%s].",
+                    hint_graph.GetName().c_str());
   // modify origin var and fused_graph
   for (auto &result : fused_schedule_results) {
     result.fused_graph_name = fused_graph->GetName().c_str();
