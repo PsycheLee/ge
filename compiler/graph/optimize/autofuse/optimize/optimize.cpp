@@ -38,22 +38,24 @@ namespace {
 const char *const kAttrAscGraph = "ascgraph";
 
 struct ScalarInputSupportInfo {
-  std::vector<int32_t> ir_indies;   // ir定义中支持scalar输入的索引
-  std::vector<int32_t> api_indies;  // api定义中实际支持scalar输入的索引
-  // 如果ir定义中支持的scalar输入不在实际支持的范围中，是否支持与第2个输入交换顺序，针对add/mul/max/min，其他场景暂不支持调换
+  std::vector<int32_t> ir_indices;   // ir定义中支持scalar输入的索引
+  std::vector<int32_t> api_indices;  // api定义中实际支持scalar输入的索引
+  // 如果ir定义中支持的scalar输入不在实际支持的范围中，是否支持与第2个输入交换顺序，针对add/mul/max/min/eq/ne，其他场景暂不支持调换
   bool swap_with_2nd_input = false;
 };
 const std::map<std::string, ScalarInputSupportInfo> kApiScalarInputSupportMap = {
-    {Add::Type, {{0, 1}, {1}, true}},      // API只支持索引1是scalar，调换两个输入不影响结果
-    {Mul::Type, {{0, 1}, {1}, true}},      // API只支持索引1是scalar，调换两个输入不影响结果
-    {Maximum::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
-    {Minimum::Type, {{0, 1}, {1}, true}},  // API只支持索引1是scalar，调换两个输入不影响结果
-    {Ge::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Eq::Type, {{0, 1}, {1}, true}},       // API只支持索引1是scalar，调换两个输入不影响结果
-    {Ne::Type, {{0, 1}, {1}, true}},       // API只支持索引1是scalar，调换两个输入不影响结果
-    {Gt::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Le::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
-    {Lt::Type, {{1}, {1}, false}},         // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Add::Type, {{0, 1}, {1}, true}},         // API只支持索引1是scalar，调换两个输入不影响结果
+    {Mul::Type, {{0, 1}, {1}, true}},         // API只支持索引1是scalar，调换两个输入不影响结果
+    {Maximum::Type, {{0, 1}, {1}, true}},     // API只支持索引1是scalar，调换两个输入不影响结果
+    {Minimum::Type, {{0, 1}, {1}, true}},     // API只支持索引1是scalar，调换两个输入不影响结果
+    {Ge::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Eq::Type, {{0, 1}, {1}, true}},          // API只支持索引1是scalar，调换两个输入不影响结果
+    {Ne::Type, {{0, 1}, {1}, true}},          // API只支持索引1是scalar，调换两个输入不影响结果
+    {Gt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Le::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Lt::Type, {{1}, {1}, false}},            // API只支持索引1是scalar，调换两个输入结果不对，所以不支持调换输入顺序
+    {Where::Type, {{1, 2}, {1, 2}, false}},   // API同时支持索引1和2是scalar
+    {Select::Type, {{1, 2}, {1, 2}, false}},  // API同时支持索引1和2是scalar
 };
 
 bool IsAxisContinuous(const ge::AscGraph &graph, const int64_t pre_id, const int64_t post_id) {
@@ -359,13 +361,14 @@ Status IsNextNodeSupportScalarInput(const ascir::NodeView &brc_node, bool &is_su
       // step2: 判断在IR定义中，该node当前输入是否支持scalar
       const auto &suppt_info = it->second;
       const auto idx = next_in_anchor->GetIdx();
-      if (std::find(suppt_info.ir_indies.begin(), suppt_info.ir_indies.end(), idx) == suppt_info.ir_indies.end()) {
+      if (std::find(suppt_info.ir_indices.begin(), suppt_info.ir_indices.end(), idx) == suppt_info.ir_indices.end()) {
         GELOGD("The input index %d of %s[%s] is not support scalar.", idx, next_node->GetTypePtr(),
                next_node->GetNamePtr());
         return ge::SUCCESS;
       }
       // step3: 判断后端api的当前输入是否支持scalar，如果不支持，跳转step4
-      if (std::find(suppt_info.api_indies.begin(), suppt_info.api_indies.end(), idx) != suppt_info.api_indies.end()) {
+      if (std::find(suppt_info.api_indices.begin(), suppt_info.api_indices.end(), idx) !=
+          suppt_info.api_indices.end()) {
         continue;
       }
       // step4: 如果可以交换顺序，并且要交换的输入是scalar，也不可以支持
