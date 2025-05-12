@@ -45,26 +45,35 @@ __aicore__ inline void ReduceInit(const LocalTensor<T>& dst, const uint64_t dim_
   const uint64_t elem_num_one_repeat = kOneRepeatMaxSize / sizeof(T);
   T pad_value = GetPaddingValue<T, ReduceType>();
   if (inner_r_tail != 0) {
-      uint64_t mask[2] = {(((uint64_t)1 << (align_num - inner_r_tail)) - 1) << inner_r_tail, 0};
+      uint64_t one_mask = (((uint64_t)1 << (align_num - inner_r_tail)) - 1) << inner_r_tail;
+      uint64_t tail_mask[2] = {one_mask, 0};
+      uint64_t all_mask = one_mask + (one_mask << 8) + (one_mask << 16) + (one_mask << 24);
+      all_mask += (all_mask << 32);
+      uint64_t mask[2] = {all_mask, 0};
       uint64_t repeat_time = 0;
-      uint64_t repeat_stride = 0;
-      if constexpr (isTailLast) {
-          repeat_time = dim_a;
-          repeat_stride = dim_r / align_num;
-      } else {
-          repeat_time = dim_r / inner_r_align * dim_a;
-          repeat_stride = inner_r_align / align_num;
-      }
+      uint64_t reminder = 0;
       uint64_t block_stride = 1;
-      uint64_t loop_times = repeat_time / kMaxRepeatTimes;
-      uint64_t reminder = repeat_time - loop_times * kMaxRepeatTimes;
+      if constexpr (isTailLast) {
+          repeat_time = dim_a / 8;
+          reminder = dim_a % 8;
+          block_stride = dim_r / align_num;
+      } else {
+          repeat_time = dim_r / inner_r_align * dim_a / 8;
+          reminder = dim_r / inner_r_align * dim_a % 8;
+          block_stride = inner_r_align / align_num;
+      }
+      uint64_t repeat_stride = block_stride * 8;
+      uint64_t repeat_stride_tail = block_stride;
+      uint64_t loop_times = (repeat_time + kMaxRepeatTimes - 1) / kMaxRepeatTimes;
+      uint64_t loop_times_tail = repeat_time - (loop_times - 1) * kMaxRepeatTimes;
       for (uint64_t i = 0; i < loop_times; i++) {
+          uint64_t one_repeat_time = (i == loop_times - 1) ? loop_times_tail : kMaxRepeatTimes;
           Duplicate(dst[i * kMaxRepeatTimes * repeat_stride * align_num + inner_r_align - align_num],
-          pad_value, mask, kMaxRepeatTimes, block_stride, repeat_stride);
+          pad_value, mask, one_repeat_time, block_stride, repeat_stride);
       }
       if (reminder != 0) {
-          Duplicate(dst[loop_times * kMaxRepeatTimes * repeat_stride * align_num + inner_r_align - align_num],
-          pad_value, mask, reminder, block_stride, repeat_stride);
+          Duplicate(dst[repeat_time * repeat_stride * align_num + inner_r_align - align_num],
+          pad_value, tail_mask, reminder, 1, repeat_stride_tail);
       }
   }
   if (dim_r_current != dim_r) {
