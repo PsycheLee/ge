@@ -315,7 +315,7 @@ ge::graphStatus SaveAicoreL0ExceptionDump(const IoArgsInfo &io_args_info, const 
     const KernelContext *context, const int32_t addr_start, gert::GertTensorData *shape_buffer) {
   auto exe_arg = context->GetInputPointer<gert::DfxExeArg>(static_cast<size_t>(InputCommon::kDfxArgs));
   FE_ASSERT_NOTNULL(exe_arg);
-  if (!GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump) && !exe_arg->need_assert) {
+  if (!exe_arg->need_assert) {
     return ge::GRAPH_SUCCESS;
   }
   ArgsSizeInfo args_size_info{ge::SmallVector<uint64_t, 8U>(), 0U, false};

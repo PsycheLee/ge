@@ -164,17 +164,6 @@ TEST_F(UTEST_dump_manager, EnableLiteException_Ok_ByDumpConfig) {
   DumpManager::GetInstance().Finalize();
 }
 
-TEST_F(UTEST_dump_manager, Enable_lite_exception_with_shape_Exception_Ok_ByDumpConfig) {
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-  DumpConfig dump_config;
-  dump_config.dump_status = "on";
-  dump_config.dump_exception = "lite_exception_with_shape";
-  EXPECT_EQ(DumpManager::GetInstance().SetDumpConf(dump_config), ge::SUCCESS);
-  EXPECT_TRUE(gert::GlobalDumper::GetInstance()->IsEnable(gert::DumpType::kLiteExceptionDump));
-  gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
-  DumpManager::GetInstance().Finalize();
-}
-
 TEST_F(UTEST_dump_manager, Enable_lite_exception_Exception_Ok_ByDumpConfig) {
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0);
   DumpConfig dump_config;

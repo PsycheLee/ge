@@ -175,6 +175,10 @@ const TilingCacheValue &TilingCache::GetTilingCacheValue() const {
   return cache_value_;
 }
 
+TilingCacheValue &TilingCache::GetTilingCacheValue() {
+  return cache_value_;
+}
+
 void *TilingCache::GetLaunchArgPtr() const {
   return cache_value_.launch_arg_holder.get();
 }
