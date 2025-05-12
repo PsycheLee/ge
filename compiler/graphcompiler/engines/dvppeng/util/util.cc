@@ -617,15 +617,15 @@ void PrintDvppOpInfoAttr(DvppOpInfo& dvpp_op_info) {
 }
 
 void PrintDvppOpInfo(std::map<std::string, DvppOpInfo>& dvpp_ops) {
-  DVPP_ENGINE_LOG_DEBUG("print dvpp op info start");
+  DVPP_ENGINE_LOG_DEBUG("start print dvpp op info.");
   for (auto iter = dvpp_ops.begin(); iter != dvpp_ops.end(); ++iter) {
-    DVPP_ENGINE_LOG_DEBUG("op[%s]", iter->first.c_str());
+    DVPP_ENGINE_LOG_DEBUG("op[%s].", iter->first.c_str());
 
-    DVPP_ENGINE_LOG_DEBUG("engine[%s]", iter->second.engine.c_str());
+    DVPP_ENGINE_LOG_DEBUG("engine[%s].", iter->second.engine.c_str());
 
-    DVPP_ENGINE_LOG_DEBUG("opKernelLib[%s]", iter->second.opKernelLib.c_str());
+    DVPP_ENGINE_LOG_DEBUG("opKernelLib[%s].", iter->second.opKernelLib.c_str());
 
-    DVPP_ENGINE_LOG_DEBUG("computeCost[%d]", iter->second.computeCost);
+    DVPP_ENGINE_LOG_DEBUG("computeCost[%d].", iter->second.computeCost);
 
     DVPP_CHECK_IF_THEN_DO(iter->second.flagPartial,
         DVPP_ENGINE_LOG_DEBUG("flagPartial[true]"));
@@ -671,8 +671,8 @@ void PrintDvppOpInfo(std::map<std::string, DvppOpInfo>& dvpp_ops) {
     // print info::attrs
     PrintDvppOpInfoAttr(iter->second);
   }
-  DVPP_ENGINE_LOG_DEBUG("ops total num is %zu.", dvpp_ops.size());
-  DVPP_ENGINE_LOG_DEBUG("print dvpp op info success.");
+  DVPP_ENGINE_LOG_DEBUG("dvpp ops total num is: %zu.", dvpp_ops.size());
+  DVPP_ENGINE_LOG_DEBUG("end print dvpp op info.");
 }
 
 void GetDimsValueByDataFormat(const std::vector<int64_t>& dims,
@@ -714,7 +714,7 @@ void GetDimsValueByDataFormat(const std::vector<int64_t>& dims,
       // data_format 类型有很多 按照Dvpp实际需求支持
       std::string data_format_str;
       (void)DataFormatToString(data_format, data_format_str);
-      DVPP_ENGINE_LOG_WARNING("dvpp do not support data format [%s]",
+      DVPP_ENGINE_LOG_WARNING("dvpp does not support data format [%s]",
                               data_format_str.c_str());
       break;
     }

@@ -198,10 +198,10 @@ class HeterogeneousModelExecutor {
                                     std::pair<int32_t, std::string> &group_entry_index_and_name,
                                     uint64_t trans_id,
                                     uint32_t route_label);
-  void FindGroupEntryIndexBySchedule(DeployPlan::DstGroupInfo &group_info,
-                                    int32_t device_id,
-                                    int32_t device_type,
-                                    std::pair<int32_t, std::string> &group_entry_index_and_name);
+  void UpdateQueueDefaultStatus(const DeployPlan::DstGroupInfo &group_info, int32_t device_id, int32_t device_type,
+                                uint32_t i);
+  void FindGroupEntryIndexBySchedule(DeployPlan::DstGroupInfo &group_info, int32_t device_id, int32_t device_type,
+                                     std::pair<int32_t, std::string> &group_entry_index_and_name);
   void DeleteInvalidCache();
   Status DynamicSchedQueueInitialize(const bool is_dynamic_sched);
   void UpdateAbnormalInstanceList(RootModelId2SubmodelName &abnormal_submodel_instances_name);

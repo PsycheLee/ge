@@ -153,6 +153,9 @@ class RuntimeStub {
   virtual rtError_t rtMemcpyAsyncPtr(void *memcpyAddrInfo, uint64_t destMax, uint64_t count,
                                      rtMemcpyKind_t kind, rtStream_t stream, uint32_t qosCfg);
 
+  virtual rtError_t rtsMemcpyBatch(void **dsts, void **srcs, size_t *sizes, size_t count, rtMemcpyBatchAttr *attrs,
+    size_t *attrs_idxs, size_t num_attrs, size_t *fail_idx);
+
   virtual rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId);
 
   virtual rtError_t rtFree(void *dev_ptr);
@@ -287,6 +290,7 @@ class RuntimeStub {
   std::mutex mtx_;
   std::vector<rtStream_t> model_bind_streams_;
   std::vector<rtStream_t> model_unbind_streams_;
+  size_t input_mem_copy_batch_count_{0UL};
 };
 
 class EnvGuard {
@@ -380,6 +384,7 @@ RTS_STUB_RETURN_EXTERN(rtNpuClearFloatStatus, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtMalloc, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtMemcpy, rtError_t);
+RTS_STUB_RETURN_EXTERN(rtsMemcpyBatch, rtError_t);
 RTS_STUB_RETURN_EXTERN(rtDatadumpInfoLoad, rtError_t);
 
 RTS_STUB_RETURN_EXTERN(rtSetDeviceV2, rtError_t);

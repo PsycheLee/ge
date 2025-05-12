@@ -108,7 +108,7 @@ void CheckGuardCodegen(ComputeGraphPtr &compute_graph) {
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: (s0 == s4) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }

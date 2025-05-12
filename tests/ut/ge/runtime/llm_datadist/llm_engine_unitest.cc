@@ -744,7 +744,7 @@ options.insert(pair<ge::AscendString, ge::AscendString>(llm::LLM_OPTION_CLUSTER_
   EXPECT_EQ(rets[0], LLM_LINK_FAILED);
   llm::GeApi::instance_.reset(new GeApiStubNotLink());
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, -1), ge::SUCCESS);
-  EXPECT_EQ(rets[0], ge::SUCCESS);
+  EXPECT_EQ(rets[0], ge::LLM_NOT_YET_LINK);
   llm::GeApi::instance_.reset(new GeApiStub1());
   EXPECT_EQ(llm_engine.LinkClusters(clusters, rets, -1), ge::SUCCESS);
   EXPECT_EQ(llm_engine.UnlinkClusters(clusters, rets, -1), ge::SUCCESS);

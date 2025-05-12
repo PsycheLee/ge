@@ -182,7 +182,7 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest1) {
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: (s0 == s4) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s4) failed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
   dlog_setlevel(0, 3, 0);
@@ -245,7 +245,7 @@ TEST_F(GuardCodeGenST, GenGuardCodeAndSimpleTest) {
   ret = reinterpret_cast<GuardCheckFunc>(func)(inputs.data(), 2, reason, 1024);
   EXPECT_EQ(ret, false);
   std::string reason1(reason);
-  EXPECT_NE(reason1.find("Check Symbol Check Expression: (s0 == s3) failed"), std::string::npos);
+  EXPECT_NE(reason1.find("Check Symbol Check Expression: ExpectEq(s0, s3) failed"), std::string::npos);
   close(so_fd);
   dlclose(handle);
 }

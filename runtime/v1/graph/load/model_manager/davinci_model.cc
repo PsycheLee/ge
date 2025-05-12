@@ -238,6 +238,7 @@ struct LoadCustPlatformInfosArgs {
   uint64_t args{0UL};
   uint64_t args_size{0UL};
 };
+
 }  // namespace
 
 DavinciModel::DavinciModel(const int32_t priority, const std::shared_ptr<ModelListener> &listener)
@@ -1934,6 +1935,7 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
   }
 
   InitModelInputsMergeCopyHostMem();
+  InitBatchMemcpyH2d();
   return SUCCESS;
 }
 
@@ -3739,6 +3741,19 @@ static Status CopyInputForNoTiling(const InputData &input_data, const size_t dat
 
 Status DavinciModel::CopyInputData(const InputData &input_data) {
   const std::vector<DataBuffer> &blobs = input_data.blobs;
+
+  int32_t cur_device_id = -1;
+  if (enable_input_batch_cpy_) {
+    if (input_data_info_.size() == 1) {
+      enable_input_batch_cpy_ = false;
+      GELOGW("The switch of input_batch_cpy is open but only one input exists, not enable batch memcpy");
+    } else {
+      ResetBatchMemcpyArgs();
+      GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    }
+  }
+  size_t idx = 0;
+
   for (const auto &data_info : input_data_info_) {
     const size_t data_idx = data_info.first;
     if (data_idx >= blobs.size()) {
@@ -3777,8 +3792,20 @@ Status DavinciModel::CopyInputData(const InputData &input_data) {
     GELOGI("CopyPlainData memcpy graph_%u type[F] input[%s] rank[%u] dst[%p] src[%p] mem_size[%lu] datasize[%lu]",
            runtime_param_.graph_id, data_info.second.GetOpName().c_str(), data_idx, mem_addr, data_buf.data,
            data_size, data_buf.length);
+
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
-    GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
+    // 目前只有开启了批拷贝开关+H2D场景支持batch memcpy
+    if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
+      GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
+    } else {
+      GELOGD("Prepare data for batch memcpy, idx: %zu", idx);
+      BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = data_buf, .data_size = data_size, .mem_addr = mem_addr};
+      PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+    }
+  }
+
+  if (enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
+    return TryBatchMemcpy(batch_memcpy_args_);
   }
 
   return SUCCESS;
@@ -3816,7 +3843,9 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
 
     const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     const auto &merge_copy_offset = input_index_to_merge_copy_offset_.find(data_idx);
+
     if ((kind != RT_MEMCPY_HOST_TO_DEVICE) || (merge_copy_offset == input_index_to_merge_copy_offset_.end())) {
+      GELOGD("index[%zu] push back to non_merge_copy_indexs", data_idx);
       non_merge_copy_indexs.push_back(data_idx);
       continue;
     }
@@ -3827,7 +3856,6 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
            "] src[%p] mem_size[%lu] datasize[%lu]",
            runtime_param_.graph_id, data_info.second.GetOpName().c_str(), data_idx, host_offset, data_buf.data,
            data_size, data_buf.length);
-
     const auto mem_ret = GeMemcpy(input_merge_copy_mem_base_.get() + host_offset,
                                   input_merge_copy_mem_size_ - host_offset,
                                   reinterpret_cast<uint8_t *>(data_buf.data),
@@ -3846,22 +3874,112 @@ Status DavinciModel::CopyInputDataWithMergeH2D(const InputData &input_data) {
                    "invalid input_merge_copy_device_addr value, input_merge_copy_device_addr is nullptr");
   GE_CHK_RT_RET(rtMemcpy(input_merge_copy_device_addr, input_merge_copy_mem_size_, input_merge_copy_mem_base_.get(),
                          input_merge_copy_mem_size_, RT_MEMCPY_HOST_TO_DEVICE));
-
   // copy non merge copy input
+
+  int32_t cur_device_id = -1;
+  if (enable_input_batch_cpy_) {
+    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+    ResetBatchMemcpyArgs();
+  }
+  size_t idx = 0;
+
   for (const auto &data_idx : non_merge_copy_indexs) {
     const DataBuffer &data_buf = blobs.at(data_idx);
     const auto &data_info = input_data_info_[data_idx];
     const uint64_t data_size = static_cast<uint64_t>(data_info.GetDataSize());
     void *mem_addr = data_info.GetBasicAddr();
-    const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
     GELOGI("[InputMergeCopy]CopyPlainData graph_%u type[F] input[%s] rank[%u] dst[%p] src[%p] mem_size[%lu]"
            " datasize[%lu]",
            runtime_param_.graph_id, data_info.GetOpName().c_str(), data_idx, mem_addr, data_buf.data,
            data_size, data_buf.length);
-    GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
+    const auto kind = GetRtMemcpyKindByPlacement(data_buf.placement, true);
+    // 目前只有H2D场景支持batch memcpy
+    if (!enable_input_batch_cpy_ || kind != RT_MEMCPY_HOST_TO_DEVICE) {
+      GELOGD("Call rtMemcpy for non_merge_copy_indexs");
+      GE_CHK_RT_RET(rtMemcpy(mem_addr, data_size, data_buf.data, data_buf.length, kind));
+    } else {
+      GELOGD("Prepare data to batch memcpy for non_merge_copy_indexs, idx: %zu", idx);
+      BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = data_buf, .data_size = data_size, .mem_addr = mem_addr};
+      PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+    }
+  }
+
+  if (enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
+    return TryBatchMemcpy(batch_memcpy_args_);
   }
 
   return SUCCESS;
+}
+
+void DavinciModel::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
+  output.dsts.emplace_back(input.mem_addr);
+  output.srcs.emplace_back(input.data_buf.data);
+  output.sizes.emplace_back(input.data_buf.length);
+  output.attr_idxs.emplace_back(idx);
+
+  rtMemcpyBatchAttr attr;
+  attr.srcLoc.type = (input.data_buf.placement == kPlaceHostData) ? RT_MEMORY_LOC_HOST : RT_MEMORY_LOC_DEVICE;
+  if (attr.srcLoc.type == RT_MEMORY_LOC_DEVICE) {
+    attr.srcLoc.id = input.device_id;
+  }
+  attr.dstLoc.type = RT_MEMORY_LOC_DEVICE;
+  attr.dstLoc.id = input.device_id;
+  output.attrs.emplace_back(attr);
+
+  output.fallback_copy_infos.push_back({input.mem_addr, input.data_buf.data, input.data_buf.length, input.data_buf.placement, input.data_size});
+  idx++;
+}
+
+Status DavinciModel::TryBatchMemcpy(BatchMemcpyArgs &args) {
+  if (args.dsts.size() == 1) {
+    GELOGW("The switch of input_batch_cpy is open but only one input remains, not enable batch memcpy");
+    GE_ASSERT_TRUE(args.fallback_copy_infos.size() == 1);
+    const auto data_buf = args.fallback_copy_infos[0];
+    const auto kind = GetRtMemcpyKindByPlacement(data_buf.src_placement, true);
+    return rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, kind);
+  }
+  size_t fail_idx = -1;
+  rtError_t ret =
+      rtsMemcpyBatch(const_cast<void **>(args.dsts.data()), const_cast<void **>(args.srcs.data()),
+                     const_cast<size_t *>(args.sizes.data()), args.dsts.size(), const_cast<rtMemcpyBatchAttr *>(args.attrs.data()),
+                     const_cast<size_t *>(args.attr_idxs.data()), args.attrs.size(), &fail_idx);
+  if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+    GELOGW("Batch memcpy not supported, ret=%d, fallback to individual memcpy.", ret);
+    for (const auto &data_buf : args.fallback_copy_infos) {
+      const auto kind = GetRtMemcpyKindByPlacement(data_buf.src_placement, true);
+      rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, kind);
+      if (single_ret != RT_ERROR_NONE) {
+        GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
+        return RT_FAILED;
+      }
+    }
+    GELOGI("Fallback individual memcpy completed successfully for %zu items", args.fallback_copy_infos.size());
+    return SUCCESS;
+  }
+
+  if (ret != RT_ERROR_NONE) {
+    GELOGE(RT_FAILED, "Batch memcpy failed, ret=%d, failed index=%zu", ret, fail_idx);
+    return RT_FAILED;
+  }
+
+  GELOGI("Batch memcpy success for %zu items", args.dsts.size());
+  return SUCCESS;
+}
+
+void DavinciModel::ResetBatchMemcpyArgs() {
+  batch_memcpy_args_.dsts.clear();
+  batch_memcpy_args_.srcs.clear();
+  batch_memcpy_args_.sizes.clear();
+  batch_memcpy_args_.attr_idxs.clear();
+  batch_memcpy_args_.attrs.clear();
+  batch_memcpy_args_.fallback_copy_infos.clear();
+}
+
+void DavinciModel::InitBatchMemcpyH2d() {
+  std::string input_batch_cpy_str;
+  (void)GetThreadLocalContext().GetOption(configure_option::INPUT_BATCH_CPY, input_batch_cpy_str);
+  enable_input_batch_cpy_ = (!input_batch_cpy_str.empty() && input_batch_cpy_str == "1");
+  GELOGI("Init davinci_model input_batch_cpy_:%d.", static_cast<int32_t>(enable_input_batch_cpy_));
 }
 
 Status DavinciModel::HandleInputData(InputData &input_data) {
@@ -3889,6 +4007,7 @@ Status DavinciModel::HandleInputData(InputData &input_data) {
 
   Status status = SUCCESS;
   GE_TIMESTAMP_START(CopyInputData);
+
   if (has_no_tiling_input_ || (input_merge_copy_mem_base_ == nullptr)) {
     status = CopyInputData(input_data);
   } else {

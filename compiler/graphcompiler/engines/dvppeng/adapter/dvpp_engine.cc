@@ -30,7 +30,7 @@ ge::Status DvppEngine::Initialize(
       return ge::FAILED);
 
   DVPP_CHECK_IF_THEN_DO(!IsSocVersionSupported(iter->second),
-      DVPP_ENGINE_LOG_EVENT("dvpp engine do not support");
+      DVPP_ENGINE_LOG_EVENT("dvpp engine is not supported");
       return ge::SUCCESS);
 
   try {
@@ -58,7 +58,7 @@ void DvppEngine::GetGraphOptimizerObjs(
     std::map<std::string, GraphOptimizerPtr>& graph_optimizers) {
   DVPP_ENGINE_LOG_DEBUG("dvpp engine GetGraphOptimizerObjs start");
   DVPP_CHECK_IF_THEN_DO(dvpp_graph_optimizer_ == nullptr,
-      DVPP_ENGINE_LOG_EVENT("dvpp graph optimizer do not support");
+      DVPP_ENGINE_LOG_EVENT("dvpp graph optimizer is not supported");
       return);
 
   graph_optimizers[kDvppGraphOptimizer] = dvpp_graph_optimizer_;
@@ -70,7 +70,7 @@ void DvppEngine::GetOpsKernelBuilderObjs(
   // GE实际未使用该接口 而是dvpp使用REGISTER_OPS_KERNEL_BUILDER
   DVPP_ENGINE_LOG_DEBUG("dvpp engine GetOpsKernelBuilderObjs start");
   DVPP_CHECK_IF_THEN_DO(dvpp_ops_kernel_builder_ == nullptr,
-      DVPP_ENGINE_LOG_EVENT("dvpp ops kernel builder do not support");
+      DVPP_ENGINE_LOG_EVENT("dvpp ops kernel builder is not supported");
       return);
 
   ops_kernel_builders[kDvppOpsKernel] = dvpp_ops_kernel_builder_;
@@ -81,7 +81,7 @@ void DvppEngine::GetOpsKernelInfoStores(
     std::map<std::string, OpsKernelInfoStorePtr>& ops_kernel_info_stores) {
   DVPP_ENGINE_LOG_DEBUG("dvpp engine GetOpsKernelInfoStores start");
   DVPP_CHECK_IF_THEN_DO(dvpp_ops_kernel_info_store_ == nullptr,
-      DVPP_ENGINE_LOG_EVENT("dvpp ops kernel info store do not support");
+      DVPP_ENGINE_LOG_EVENT("dvpp ops kernel info store is not supported");
       return);
 
   ops_kernel_info_stores[kDvppOpsKernel] = dvpp_ops_kernel_info_store_;

@@ -215,7 +215,7 @@ bool DvppOpsChecker::CheckSupported(
   DvppOpInfo dvpp_op_info;
   bool ret = DvppOpsLib::Instance().GetDvppOpInfo(op_type, dvpp_op_info);
   DVPP_CHECK_IF_THEN_DO(!ret,
-      unsupported_reason = "dvpp do not support op[" + op_type + "]";
+      unsupported_reason = "dvpp does not support op[" + op_type + "]";
       DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
       return false);
 

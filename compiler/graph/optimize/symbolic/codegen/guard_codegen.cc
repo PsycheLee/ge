@@ -49,6 +49,7 @@ std::string GetFileHeader() {
   std::string file_header = R"(
 #include <cmath>
 #include <unordered_map>
+#include <type_traits>
 #include <string>
 #include <iostream>
 #include <limits>
@@ -105,6 +106,19 @@ bool CompareEqual(TA a, TB b) {
 #define ExpectLt(a, b) (a < b)
 #define True true
 #define False false
+
+template <typename Ta, typename Tb>
+auto Mod(Ta left, Tb right) -> decltype(left % right) {
+  return left % right;
+}
+
+// 针对浮点数的特化版本（使用 std::fmod）
+template <typename Ta, typename Tb>
+auto Mod(Ta left, Tb right) ->
+    typename std::enable_if<std::is_floating_point<Ta>::value || std::is_floating_point<Tb>::value,
+                            decltype(std::fmod(left, right))>::type {
+  return std::fmod(left, right);
+}
 
 struct GraphInputsContext {
   GraphInputsContext(gert::Tensor **tensors, size_t num_tensors)

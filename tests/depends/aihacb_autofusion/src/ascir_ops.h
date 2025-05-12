@@ -265,6 +265,56 @@ struct Workspace : public ge::Operator {
 }
 }
 
+// Defined at ascir_builtin_ops.cpp:162
+namespace ge {
+namespace ascir_op {
+struct Lt : public ge::Operator {
+  static constexpr const char *Type = "Lt";
+  AscNodeAttr &attr;
+  AscOpInput<0> x1;
+  AscOpInput<1> x2;
+  AscOpOutput y;
+  inline Lt(const char *name) : ge::Operator(name, Type), attr(AscNodeAttr::Create(*this)),
+    x1(this),
+    x2(this),
+    y(this, 0) {
+    this->InputRegister("x1");
+    this->InputRegister("x2");
+    this->OutputRegister("y");
+    y.TryInitTensorAttr();
+  }
+  inline static Status InferDataType(const std::vector<DataType>& input_dtypes,
+                                      std::vector<DataType>& expect_output_dtypes) {
+    // 校验入参容器的元素个数是否合法
+    GE_ASSERT_EQ(input_dtypes.size(), 2U);
+    GE_ASSERT_TRUE(expect_output_dtypes.empty() || expect_output_dtypes.size() == 1U);
+
+    // 校验同sym的输入的dtype是否在注册范围内并且一致
+    GE_WARN_ASSERT(input_dtypes[0] == input_dtypes[1]);
+    const static std::set<ge::DataType> support_dtypes_of_sym_T1 = {DT_FLOAT, DT_FLOAT16};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T1.find(input_dtypes[0]) != support_dtypes_of_sym_T1.end());
+
+    // 输出外部不指定的时候，生成推导的代码
+    if (expect_output_dtypes.empty()) {
+      expect_output_dtypes.push_back(DT_UINT8);
+      return SUCCESS;
+    }
+    // 输出外部指定，生成校验的代码
+    static std::set<ge::DataType> support_dtypes_of_sym_T2 = {DT_UINT8};
+    GE_WARN_ASSERT(support_dtypes_of_sym_T2.find(expect_output_dtypes[0]) != support_dtypes_of_sym_T2.end());
+    return SUCCESS;
+  };
+  inline Lt& operator=(const Lt&) = delete;
+  inline Lt(Lt &&) = delete;
+  inline Lt(const Lt &other) : ge::Operator(other), attr(other.attr),
+    x1(this),
+    x2(this),
+    y(this, 0) {
+    y.TryInitTensorAttr();
+  }
+};
+}
+}
 
 // Defined at ascir_builtin_ops.cpp:183
 namespace ge {
@@ -3815,6 +3865,8 @@ inline AscOpOutput ZerosLike(const char* name, const ge::AscOpOutput &x_in) {
 
   return op.y;
 }
+
+
 inline AscOpOutput Dropout(const char* name, const ge::AscOpOutput &x1_in, const ge::AscOpOutput &x2_in) {
   const auto &op_ptr = std::make_shared<ge::ascir_op::Dropout>(name);
   auto &op = *op_ptr;

@@ -418,7 +418,7 @@ bool DvppChipCapability::CheckSupported(const DvppOpInfo& dvpp_op_info,
   auto iter = kDvppChipCapability.find(op_type);
   DVPP_CHECK_IF_THEN_DO(iter == kDvppChipCapability.end(),
       unsupported_reason =
-          "dvpp chip capability do not support op[" + op_type + "]";
+          "dvpp chip capability does not support op[" + op_type + "]";
       DVPP_ENGINE_LOG_EVENT("%s", unsupported_reason.c_str());
       return false);
 

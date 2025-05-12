@@ -22,7 +22,7 @@
 #include "ge_graph_dsl/graph_dsl.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 #include "attribute_group/attr_group_shape_env.h"
-#include "graph/symbolic.h"
+#include "graph/symbolizer/symbolic.h"
 #include "graph/utils/attr_utils.h"
 #include "jit_execution/exe_points/guard_cache.h"
 #include "jit_execution/exe_points/execution_point.h"
