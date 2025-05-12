@@ -59,12 +59,12 @@ constexpr char kVfCall1[] = "VfCall1";
 ge::Status VfCall1Compute(const std::vector<TensorShapeInfo> &input_shapes,
               const std::vector<TensorShapeInfo> &output_shapes,
               const ge::AscNodePtr &node,
-              Expr &res) {
+              std::map<PipeType, Expr> &res) {
   (void)input_shapes;
   (void)output_shapes;
   (void)node;
   return ge::SUCCESS;
 }
-REGISTER_EVAL_FUNC(kVfCall1, VfCall1Compute, PipeType::AICORE_VEC);
+REGISTER_EVAL_FUNC(kVfCall1, VfCall1Compute);
 
 }

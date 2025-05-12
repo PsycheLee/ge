@@ -48,16 +48,17 @@ namespace att {
  using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,
   const std::vector<TensorShapeInfo> &output_shapes,
   const ge::AscNodePtr &node,
-  Expr &res);
+  std::map<PipeType, Expr> &res);
 
  using Func = ge::Status (*)(const std::map<std::string, float> &param_map,
   const std::vector<Expr> &dims, Expr &res);
 
  ge::Status GetPerf(const std::string &optype, const std::string &input, const std::string &output, const std::vector<Expr> &dims, Expr &res);
  ge::Status UtilSinPerf(const std::string &input_dtype, const std::string &output_dtype,
-    const std::vector<Expr> &data_size, const Perf &op, Expr &res);
+    const std::vector<Expr> &data_size, const Perf &op, std::map<PipeType, Expr> &res);
  ge::Status UtilBiPerf(const std::string &input_dtype, const std::string &output_dtype,
-    const std::vector<Expr> &data_size, const Perf &op, Expr &res);
+    const std::vector<Expr> &data_size, const Perf &op, std::map<PipeType, Expr> &res);
+ Expr GetPipeCost(const std::map<PipeType, Expr> &pipe_cost, const PipeType &pipe_type);
 }
 #endif  // ATT_UTIL_TOOL_FUNC_H_
  

@@ -90,7 +90,7 @@ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, co
 }
 
 ge::Status UtilSinPerf(const std::string &input_dtype, const std::string &output_dtype,
-                       const std::vector<Expr> &data_size, const Perf &op, Expr &res) {
+                       const std::vector<Expr> &data_size, const Perf &op, std::map<PipeType, Expr> &res) {
     ge::AscNodePtr node;
     TensorShapeInfo input;
     input.data_type = input_dtype;
@@ -104,7 +104,7 @@ ge::Status UtilSinPerf(const std::string &input_dtype, const std::string &output
 }
 
 ge::Status UtilBiPerf(const std::string &input_dtype, const std::string &output_dtype,
-                      const std::vector<Expr> &data_size, const Perf &op, Expr &res) {
+                      const std::vector<Expr> &data_size, const Perf &op, std::map<PipeType, Expr> &res) {
     ge::AscNodePtr node;
     TensorShapeInfo input;
     input.data_type = input_dtype;
@@ -115,5 +115,14 @@ ge::Status UtilBiPerf(const std::string &input_dtype, const std::string &output_
     std::vector<TensorShapeInfo> input_shapes = {input, input};
     std::vector<TensorShapeInfo> output_shapes = {output};
     return op(input_shapes, output_shapes, node, res);
+}
+
+Expr GetPipeCost(const std::map<PipeType, Expr> &pipe_cost, const PipeType &pipe_type) {
+    auto iter = pipe_cost.find(pipe_type);
+    if (iter != pipe_cost.end()) {
+        return iter->second;
+    } else {
+        return ge::sym::kSymbolZero;
+    }
 }
 }
