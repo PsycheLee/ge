@@ -285,16 +285,20 @@ Status NumaConfigManager::InitHostNumaConfig(NumaConfig &numa_config) {
 bool NumaConfigManager::ExportOptionSupported() {
   std::string resource_path;
   (void)ge::GetContext().GetOption(RESOURCE_CONFIG_PATH, resource_path);
+
   const char_t *env_helper_res_config = nullptr;
   MM_SYS_GET_ENV(MM_ENV_HELPER_RES_CONFIG, env_helper_res_config);
+  bool enable_env_helper_res_config = (env_helper_res_config != nullptr);
+
   const char_t *env_helper_res_file_path = nullptr;
   MM_SYS_GET_ENV(MM_ENV_HELPER_RES_FILE_PATH, env_helper_res_file_path);
+  bool enable_env_helper_res_file_path = (env_helper_res_file_path != nullptr);
+
   const char_t *env_resource_config_path = nullptr;
   MM_SYS_GET_ENV(MM_ENV_RESOURCE_CONFIG_PATH, env_resource_config_path);
-  return (env_helper_res_config != nullptr) ||
-         (env_helper_res_file_path != nullptr) ||
-         (env_resource_config_path != nullptr) ||
-         (!resource_path.empty());
+  bool enable_env_resource_config_path = (env_resource_config_path != nullptr);
+  return enable_env_helper_res_config || enable_env_helper_res_file_path ||
+         enable_env_resource_config_path || !resource_path.empty();
 }
 
 Status NumaConfigManager::InitNumaConfig() {
