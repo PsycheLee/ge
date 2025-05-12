@@ -45,6 +45,7 @@ target_include_directories(autofusion_ut PUBLIC
         )
 
 target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
+        -Wl,--no-as-needed
         easy_graph_b
         ge_graph_dsl_b
         eager_graph_builder_lib
@@ -52,6 +53,7 @@ target_link_libraries(autofusion_ut ${ASCGEN_COMMON_LINK_OPTION}
         aihac_autofusion
         ascend_protobuf
         aihac_ir
+        aihac_ir_register
         graph_base
         graph
         metadef_headers

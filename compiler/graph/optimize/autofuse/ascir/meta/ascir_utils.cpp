@@ -7,7 +7,7 @@
 #include "graph_utils.h"
 #include "mmpa/mmpa_api.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
-#include "ascendc_ir/utils/ascend_graph_code_dumper.h"
+#include "ascend_graph_code_dumper.h"
 #include "file_utils.h"
 
 namespace {

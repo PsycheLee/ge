@@ -40,6 +40,7 @@ add_library(e2e_com SHARED
     ./e2e_gather_abs_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
+    -Wl,--no-as-needed
     ascir
     optimize
     codegen

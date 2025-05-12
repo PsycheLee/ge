@@ -30,6 +30,7 @@ target_compile_options(test_common_st PRIVATE ${ASCGEN_DT_COMPILE_OPTION}
 )
 
 target_link_libraries(test_common_st ${ASCGEN_COMMON_LINK_OPTION}
+        -Wl,--no-as-needed
         ascgen_common
         json
         mmpa_headers
@@ -37,5 +38,7 @@ target_link_libraries(test_common_st ${ASCGEN_COMMON_LINK_OPTION}
         error_manager
         GTest::gtest
         GTest::gtest_main
+        aihac_ir
+        aihac_ir_register
 )
 

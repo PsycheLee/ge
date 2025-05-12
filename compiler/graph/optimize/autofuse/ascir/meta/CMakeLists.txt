@@ -1,5 +1,6 @@
 add_library(ascir SHARED
         ascir_utils.cpp
+        ascend_graph_code_dumper.cpp
 )
 
 target_include_directories(ascir PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -20,6 +21,7 @@ target_link_libraries(ascir PUBLIC
 ################################################################################
 target_sources(aihac_codegen PRIVATE
     ascir_utils.cpp
+    ascend_graph_code_dumper.cpp
 )
 
 target_include_directories(aihac_codegen PRIVATE

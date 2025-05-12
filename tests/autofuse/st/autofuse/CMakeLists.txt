@@ -58,4 +58,7 @@ target_link_libraries(autofusion_st ${ASCGEN_COMMON_LINK_OPTION}
         asc_slog_stub
         json
         GTest::gtest
+        -Wl,--no-as-needed
+        aihac_ir
+        aihac_ir_register
 )

@@ -7,8 +7,10 @@ target_compile_definitions(codegen_st PRIVATE
         ASCEND_INSTALL_PATH=\"${ASCEND_INSTALL_PATH}\"
 )
 target_link_libraries(codegen_st
+    -Wl,--no-as-needed
     codegen
     aihac_ir
+    aihac_ir_register
     graph_base
     graph
     ascir

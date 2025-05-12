@@ -21,6 +21,7 @@ add_executable(test_ascir_st
     reg_func/test_reg_func_cast.cpp
     reg_func/test_reg_func_isfinite.cpp
     reg_func/test_reg_func_gather.cpp
+    code_dumper/code_dumper_unittest.cc
 )
 
 target_include_directories(test_ascir_st PRIVATE
@@ -28,10 +29,12 @@ target_include_directories(test_ascir_st PRIVATE
     ${ASCEND_ROOT}/opp/built-in/op_proto/inc)
 
 target_link_libraries(test_ascir_st
+    -Wl,--no-as-needed
     error_manager
     aihac_symbolizer
     depends
     ascir
+    aihac_ir_register
     ascir_builtin_ops
     #ge_compiler
     GTest::gtest)
