@@ -2010,7 +2010,7 @@ TEST(CodegenKernel, Reciprocal_divs) {
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load->outputs[0]);
   tpipe.AddTensor(div->outputs[0]);
-  tpipe.AddTensor(constant_node->outputs[0], 1.0, "const_y");
+  tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
@@ -3082,7 +3082,7 @@ TEST(CodegenKernel, ConstantBroadCastStore) {
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(broadcast_node->outputs[0]);
-  tpipe.AddTensor(constant_node->outputs[0], 1.0, "const_y");
+  tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
 
   tiler.AddAxis(z0);
   tiler.AddAxis(z1);
@@ -3922,7 +3922,7 @@ TEST(CodegenKernel, Kernel_ConstantTensorInit) {
   std::string result;
   kernel.GlobalTensorInit(result);
   EXPECT_EQ(result, std::string{
-          "const half scalar_0 = 100.099998;\n"
+          "const half scalar_0 = 100.1;\n"
           });
 }
 

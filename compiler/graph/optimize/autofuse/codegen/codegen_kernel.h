@@ -104,7 +104,7 @@ class Tensor : public Variable {
   Uint32 que_share_offset;
   std::string share_pre_size{"0"}; /* 共用场景，前一个size */
 
-  float const_value; /** Constant node value */
+  std::string const_value; /** Constant node value */
   ascir::SizeExpr const_value_expr; /** Constant node value */
   uint32_t que_depth_value;
   uint32_t que_buf_num_value;
@@ -120,7 +120,7 @@ class Tensor : public Variable {
   Status DefineUbScalar(std::string &result) const;
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name = "");
   explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const ascir::SizeExpr& value, const std::string& tensor_name = "");
-  explicit Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const float value, const std::string& tensor_name = "");
+  explicit Tensor(const std::string& value, const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name = "");
   Status Init();
 
   // For GlobalTensor
@@ -255,7 +255,7 @@ class TPipe : public Variable {
   TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
   Status AddTensor(const Tensor &tensor);
   Status AddTensor(const ascir::TensorAttr &tensor_attr, const std::string& tensor_name = "");
-  Status AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& tensor_name = "");
+  Status AddTensor(const std::string& const_value, const ascir::TensorAttr &tensor_attr, const std::string& tensor_name = "");
   Status AddTensor(const ascir::TensorAttr &tensor_attr, const ascir::SizeExpr& const_value, const std::string& tensor_name = "");
 
   const TQue &GetQue(const ascir::QueId id) const;

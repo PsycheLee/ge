@@ -267,7 +267,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
     tpipe.AddTensor(load1->outputs[0]);
-    tpipe.AddTensor(load2->outputs[0], 1);
+    tpipe.AddTensor("1", load2->outputs[0]);
     tpipe.AddTensor(load3->outputs[0]);
     tpipe.AddTensor(where->outputs[0]);
   
@@ -411,7 +411,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x3) {
   codegen::TPipe tpipe("tpipe", tiler);
   tpipe.AddTensor(load1->outputs[0]);
   tpipe.AddTensor(load2->outputs[0]);
-  tpipe.AddTensor(load3->outputs[0], 1);
+  tpipe.AddTensor("1", load3->outputs[0]);
   tpipe.AddTensor(where->outputs[0]);
 
   tiler.AddAxis(z0);

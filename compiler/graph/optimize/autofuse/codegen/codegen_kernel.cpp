@@ -164,7 +164,7 @@ Tensor::Tensor(const ascir::TensorAttr &tensor, std::string &dtype_name, const s
       ub_scalar_name(this->name + "_ub_scalar"),
       que_share_offset("q" + std::to_string(tensor.attr.que.id) +
                        "_reuse" + std::to_string(tensor.attr.mem.reuse_id) + "_offset"),
-      const_value(0),
+      const_value(""),
       const_value_expr(ge::Symbol(0)),
       que_depth_value(tensor.attr.que.depth),
       que_buf_num_value(tensor.attr.que.buf_num),
@@ -179,7 +179,7 @@ Tensor::Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const a
   this->is_constant = true;
 }
 
-Tensor::Tensor(const ascir::TensorAttr& tensor, std::string &dtype_name, const float value, const std::string& tensor_name)
+Tensor::Tensor(const std::string& value, const ascir::TensorAttr& tensor, std::string &dtype_name, const std::string& tensor_name)
     : Tensor(tensor, dtype_name, tensor_name) {
   this->const_value = value;
   this->is_constant = true;
@@ -878,12 +878,12 @@ Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const std::string&
   return ge::SUCCESS;
 }
 
-Status TPipe::AddTensor(const ascir::TensorAttr &tensor_attr, const float const_value, const std::string& tensor_name) {
+Status TPipe::AddTensor(const std::string& const_value, const ascir::TensorAttr &tensor_attr, const std::string& tensor_name) {
   auto tensor_val_name = GenValidName(tensor_name);
   std::string dtype_name;
   GE_CHK_STATUS_RET(Tensor::DtypeName(tensor_attr.attr.dtype, dtype_name), "Codegen get data type:%d failed",
     static_cast<int32_t>(tensor_attr.attr.dtype));
-  Tensor tensor(tensor_attr, dtype_name, const_value, tensor_val_name);
+  Tensor tensor(const_value, tensor_attr, dtype_name, tensor_val_name);
   GE_CHK_STATUS_RET(tensor.Init(), "Codegen tensor init failed");
   GE_CHK_STATUS_RET(this->AddTensor(tensor), "Codegen add tensor failed");
 
@@ -4393,7 +4393,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
     GELOGI("const_value_expr: %s", tensor->second.const_value_expr.Str().get());
 
     string const_value = tensor->second.const_value_expr == 0
-        ? to_string(tensor->second.const_value)
+        ? tensor->second.const_value
         : tiler.Size(tensor->second.const_value_expr, true);
     ss << tensor->second.DefineConst(const_value.c_str()) << std::endl;
     GELOGI("Define ss value: %s", ss.str().c_str());
@@ -4598,24 +4598,16 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
       auto output_index = ge::ascir::AscTensorUtils::Index(*output);
       auto tensor_name = node->GetName() + "_" + desc->GetOutputNameByIndex(output_index);
       if (IsOps<Scalar>(node)) {
-        // todo: 这里有2个点后续需要优化，1：获取类型识别返回，2：目前是value转float后面需要按照tensor的dtype类型转换
         std::string const_value;
         auto ir_attr = node->attr.ir_attr.get();
         if (ir_attr->GetAttrValue("value", const_value) != ge::GRAPH_SUCCESS) {
           GELOGE(ge::FAILED, "GetAttrValue const value faild");
           return ge::FAILED;
         }
-        GELOGI("onst value %s", const_value.c_str());
+        GELOGI("const value %s", const_value.c_str());
 
-        float result;
-        try {
-          result = std::stof(const_value);
-        } catch (const std::exception& e) {
-          GELOGE(ge::FAILED, "stof failed, %s", const_value.c_str());
-          return ge::FAILED;
-        }
-
-        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, result, tensor_name),
+        // 不要将const_value放在参数第二个位置，会导致overload出现歧义
+        GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(const_value, *output, tensor_name),
         "Codegen add tensor failed");
       } else if (IsOps<IndexExpr>(node)) {
         int64_t size_id = 0;
