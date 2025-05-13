@@ -516,13 +516,13 @@ ge::graphStatus CacheableTilingProc(KernelContext *context, ge::graphStatus &til
   HashBuffer hash_buf;
   for (size_t i = 0UL; i < input_shape_num; ++i) {
     if ((data_dependency & (static_cast<size_t>(1) << i)) != 0U) {
-      auto input_tensor = context->GetInputPointer<Tensor>(i);
+      const auto input_tensor = context->GetInputPointer<Tensor>(i);
       GE_ASSERT_NOTNULL(input_tensor);
       hash_buf.AddParamToBuf(*input_tensor);
     } else {
-      auto input_shape = context->GetInputPointer<StorageShape>(i);
+      const auto input_shape = context->GetInputPointer<StorageShape>(i);
       GE_ASSERT_NOTNULL(input_shape);
-      hash_buf.AddParamToBuf(input_shape->GetStorageShape());
+      hash_buf.AddParamToBuf(input_shape->GetOriginShape());
     }
   }
   const auto cache_key = hash_buf.GetTilingCacheKey();
