@@ -3717,6 +3717,86 @@ TEST(CodegenKernel, TwoWorkspaceReuseAsInputCodegen) {
   });
 }
 
+TEST(CodegenKernel, WorkspaceReuseOutputAsInputCodegen) {
+  ge::AscGraph graph0("test_graph0");
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Workspace workspace_op("workspace");
+
+  Load load_op0("load0");
+  Load load_op("load");
+
+  Output y_op1("y1");
+  Output y_op2("y2");
+
+  graph0.AddNode(load_op0);
+  graph0.AddNode(y_op1);
+  load_op0.y.dtype = ge::DT_FLOAT16;
+  y_op1.x = load_op0.y;
+  y_op1.y.dtype = ge::DT_FLOAT16;
+  y_op1.ir_attr.SetIndex(0);
+
+  graph.AddNode(workspace_op);
+  graph.AddNode(load_op);
+  graph.AddNode(y_op2);
+
+  workspace_op.y.dtype = ge::DT_FLOAT16;
+  *workspace_op.y.axis = {z0.id, z1.id};
+
+  load_op.x = workspace_op.y;
+  load_op.y.dtype = ge::DT_FLOAT16;
+  *load_op.y.axis = {z0.id, z1.id};
+
+  y_op2.x = load_op.y;
+  y_op2.ir_attr.SetIndex(1);
+
+  auto load0 = graph0.FindNode("load0");
+  auto y1 = graph0.FindNode("y1");
+  load0->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load0->outputs[0].attr.mem.tensor_id = 1;   // reuse output
+
+  y1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  y1->outputs[0].attr.mem.tensor_id = 1;  // reuse output
+
+  auto load = graph.FindNode("load");
+  auto workspace = graph.FindNode("workspace");
+  auto y2 = graph.FindNode("y2");
+
+  workspace->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  workspace->outputs[0].attr.mem.tensor_id = 1;   // graph0 reuse output
+  workspace->outputs[0].attr.repeats = {s0, s1};
+
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  load->outputs[0].attr.mem.tensor_id = 2;
+  load->outputs[0].attr.repeats = {s0, s1};
+
+  y2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
+  y2->outputs[0].attr.mem.tensor_id = 3;
+
+  workspace->attr.api.compute_type = ge::ComputeType::kComputeInvalid;
+
+  ::ascir::ScheduleResult schedule_result;
+  schedule_result.output_nodes.push_back(y1);
+  schedule_result.output_nodes.push_back(y2);
+
+  codegen::Kernel kernel(graph.GetName());
+  codegen::Kernel::ParseGraph(graph, schedule_result, kernel);
+  std::string result;
+  kernel.GlobalTensorInit(result);
+  EXPECT_EQ(result, std::string{
+    "GlobalTensor<half> global_2;\n"
+    "global_2.SetGlobalBuffer((__gm__ half*)y2);\n"
+    "GlobalTensor<half> global_1;\n"
+    "global_1.SetGlobalBuffer((__gm__ half*)y1);\n"
+  });
+}
+
 TEST(CodegenKernel, Looper_GenerateLoop_WhenNestedLoop) {
   ge::SizeVar s0(ge::Symbol("s0"));
   ge::SizeVar s1(ge::Symbol("s1"));

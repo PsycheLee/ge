@@ -504,6 +504,10 @@ class Kernel {
                                                const ::ascir::ScheduleResult &schedule_result,
                                                bool use_list_tensor);
   static void FakeTilingIds(std::stringstream &ss, uint32_t function_id_end);
+  Status ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir::ScheduleResult &schedule_result,
+                              std::set<int64_t> &output_indices,
+                              const std::unordered_map<ascir::TensorId, size_t> &output_tensorid_to_index,
+                              const std::map<size_t, std::string> output_index_to_name);
 
   std::map<std::string, size_t> input_name_to_index_;
   std::map<std::string, size_t> output_name_to_index_;

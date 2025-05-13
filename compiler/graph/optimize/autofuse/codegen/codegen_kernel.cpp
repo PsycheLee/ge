@@ -4414,6 +4414,7 @@ Status Kernel::GlobalTensorInit(std::string &result) const {
   offset_ss << "0";
   auto it_ws_tensors = this->workspace_tensors.begin();
   for (size_t i = 0UL; i < this->workspaces.size(); i++) {
+    GELOGI("Define workspace tensor id: %ld", it_ws_tensors->first);
     auto tensor = this->tpipe.tensors.find(it_ws_tensors->first);
     if (tensor == this->tpipe.tensors.end()) {
       GELOGE(ge::FAILED, "Codegen workspace tensor id[%ld] not found", it_ws_tensors->first);
@@ -4463,10 +4464,39 @@ static bool IsWorkspaceTensor(ascir::TensorView &output) {
   return false;
 }
 
+Status Kernel::ParseWorkspaceTensor(const ascir::TensorAttr *tensor, const ascir::ScheduleResult &schedule_result,
+                                    std::set<int64_t> &output_indices,
+                                    const std::unordered_map<ascir::TensorId, size_t> &output_tensorid_to_index,
+                                    const std::map<size_t, std::string> output_index_to_name) {
+  if (this->tpipe.tensors.find(tensor->attr.mem.tensor_id) == this->tpipe.tensors.cend()) {
+    GE_CHK_STATUS_RET(this->tpipe.AddTensor(*tensor, "workspace"), "Codegen add tensor failed");
+  }
+  // workspace 复用 output节点场景需要将该节点添加到该kernel中 用于声明kernel函数入参及变量
+  if (output_tensorid_to_index.find(tensor->attr.mem.tensor_id) != output_tensorid_to_index.cend()) {
+    int64_t index;
+    const auto &out_node = schedule_result.output_nodes[output_tensorid_to_index.at(tensor->attr.mem.tensor_id)];
+    GE_CHK_GRAPH_STATUS_RET(out_node->attr.ir_attr->GetAttrValue("index", index),
+                            "Failed to get Workspace reuse Output index, node = %s", out_node->GetNamePtr());
+    GE_ASSERT_TRUE(index >= 0, "invalid Workspace reuse Output index, node = %s, index = %ld",
+                   out_node->GetNamePtr(), index);
+    GE_ASSERT_TRUE(output_index_to_name.find(index) != output_index_to_name.cend(),
+                   "Get workspace reuse output name failed.");
+    const auto &output_name = output_index_to_name.at(index);
+    GE_ASSERT_TRUE(!output_name.empty(), "Failed to get workspace reuse arg name, output_node = %s, index = %ld",
+                    out_node->GetNamePtr(), index);
+    if (output_indices.emplace(index).second) {
+      this->outputs.emplace_back(GM_ADDR(GenValidName(output_name)));
+      this->output_tensors.emplace_back(out_node->inputs[0].attr.mem.tensor_id);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleResult &schedule_result, Kernel &kernel) {
   // Parse kernel input output
   std::map<size_t, std::string> input_index_to_name;
   std::map<size_t, std::string> output_index_to_name;
+  std::unordered_map<ascir::TensorId, size_t> output_tensorid_to_index;
   for (size_t i = 0U; i < schedule_result.input_nodes.size(); ++i) {
     const auto &input = schedule_result.input_nodes[i];
     GE_ASSERT_TRUE(IsOps<Data>(input),
@@ -4481,6 +4511,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     const auto &normalized_name = GenValidName(output->GetName());
     kernel.output_name_to_index_[normalized_name] = i;
     output_index_to_name[i] = output->GetName();
+    output_tensorid_to_index[output->inputs[0].attr.mem.tensor_id] = i;
     GELOGD("output_index = %zu, output_name = %s", i, normalized_name.c_str());
   }
   std::set<int64_t> output_indices;
@@ -4518,6 +4549,7 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
     GE_ASSERT_NOTNULL(workspace, "schedule_result workspace node is null");
     auto ws_size = CalculateOneWorkspaceSize(workspace);
     ascir::TensorId t_id = workspace->outputs[0].attr.mem.tensor_id;
+    GELOGI("Process workspace tensor id: %ld", t_id);
     if (kernel.workspace_tensors.find(t_id) != kernel.workspace_tensors.end()) {
       kernel.workspace_tensors[t_id] = ge::sym::Max(kernel.workspace_tensors[t_id], ws_size);
     } else {
@@ -4598,7 +4630,9 @@ Status Kernel::ParseGraph(const ascir::ImplGraph &graph, const ascir::ScheduleRe
         GE_CHK_STATUS_RET(kernel.tpipe.AddTensor(*output, all_sizevar.at(size_id)->expr, tensor_name),
           "Codegen add tensor failed");
       } else if (IsOps<Workspace>(node)) {
-        continue;  // has same id with workspace, add tensor by store node(workspace`s in node)
+        GE_CHK_STATUS_RET(kernel.ParseWorkspaceTensor(output, schedule_result, output_indices,
+                                                      output_tensorid_to_index, output_index_to_name),
+                          "Codegen parse workspace tensor failed");
       } else if (IsOps<Store>(node)) {
         // 1. 多个Store节点写同一个Output的不同offset场景
         // 2. 多个schedule group之间通过workspace承接输出
