@@ -69,5 +69,8 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Where)            \
   OP(Gather)           \
   OP(BitwiseAnd)       \
-  OP(Ln)
+  OP(Ln)               \
+  OP(Lt)               \
+  OP(Pow)              \
+  OP(ClipByValue)
 #endif
