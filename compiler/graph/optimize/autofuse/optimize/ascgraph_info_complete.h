@@ -35,6 +35,10 @@ class AscGraphInfoComplete {
   static Status CompleteSizeVar(ge::AscGraph &graph);
 
   static void AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet &size_vars);
+  /**
+   * 如果一个tensor的stride=0, 但是又不在brc或者reduce链路上, 需要改为连续,可能会导致性能下降, 但是能保证构图的正确性
+   */
+  static Status ChangeZeroStrideAxisContinuous(const ge::AscGraph &impl_graph);
 };
 }  // namespace optimize
 

@@ -372,11 +372,73 @@ static void CreateOneNodeAscGraph(ge::AscGraph &graph, const std::string &prefix
   load.x = x1.y;
   load.attr.sched.axis = {z0.id, z1.id};
   *load.y.axis = {z0.id, z1.id};
-  *load.y.repeats = {s0, s1};
-  *load.y.strides = {s1, ge::sym::kSymbolOne};
+  *load.y.repeats = {s0, ge::sym::kSymbolOne};
+  *load.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Broadcast brc(std::string(prefix + "brc0").c_str());
+  brc.x = load.y;
+  brc.attr.sched.axis = {z0.id, z1.id};
+  *brc.y.axis = {z0.id, z1.id};
+  *brc.y.repeats = {s0, s1};
+  *brc.y.strides = {s1, ge::sym::kSymbolOne};
 
   ge::ascir_op::Abs abs(std::string(prefix + "abs0").c_str());
-  abs.x = load.y;
+  abs.x = brc.y;
+  abs.attr.sched.axis = {z0.id, z1.id};
+  *abs.y.axis = {z0.id, z1.id};
+  *abs.y.repeats = {s0, s1};
+  *abs.y.strides = {s1, ge::sym::kSymbolOne};
+
+  ge::ascir_op::Store store(std::string(prefix + "store0").c_str());
+  store.x = abs.y;
+  store.attr.sched.axis = {z0.id, z1.id};
+  *store.y.axis = {z0.id, z1.id};
+  *store.y.repeats = {s0, s1};
+  *store.y.strides = {s1, ge::sym::kSymbolOne};
+
+  ge::ascir_op::Output y(std::string(prefix + "out0").c_str());
+  y.x = store.y;
+  y.y.dtype = ge::DT_FLOAT16;
+  y.ir_attr.SetIndex(0);
+}
+
+static void CreateOneNodeWithReduceAscGraph(ge::AscGraph &graph, const std::string &prefix = "g0") {
+  const Expression s0 = graph.CreateSizeVar("s0");
+  const Expression s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  ge::ascir_op::Data x1(std::string(prefix + "sub_data0").c_str(), graph);
+  x1.ir_attr.SetIndex(0);
+  x1.attr.sched.axis = {z0.id, z1.id};
+  *x1.y.axis = {z0.id, z1.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, ge::sym::kSymbolOne};
+
+  ge::ascir_op::Load load(std::string(prefix + "load0").c_str());
+  load.x = x1.y;
+  load.attr.sched.axis = {z0.id, z1.id};
+  *load.y.axis = {z0.id, z1.id};
+  *load.y.repeats = {s0, ge::sym::kSymbolOne};
+  *load.y.strides = {ge::sym::kSymbolOne, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Max max(std::string(prefix + "max").c_str());
+  max.x = load.y;
+  max.attr.sched.axis = {z0.id, z1.id};
+  *max.y.axis = {z0.id, z1.id};
+  *max.y.repeats = {ge::sym::kSymbolOne, ge::sym::kSymbolOne};
+  *max.y.strides = {ge::sym::kSymbolZero, ge::sym::kSymbolZero};
+
+  ge::ascir_op::Broadcast brc(std::string(prefix + "brc0").c_str());
+  brc.x = max.y;
+  brc.attr.sched.axis = {z0.id, z1.id};
+  *brc.y.axis = {z0.id, z1.id};
+  *brc.y.repeats = {s0, s1};
+  *brc.y.strides = {s1, ge::sym::kSymbolOne};
+
+  ge::ascir_op::Abs abs(std::string(prefix + "abs0").c_str());
+  abs.x = brc.y;
   abs.attr.sched.axis = {z0.id, z1.id};
   *abs.y.axis = {z0.id, z1.id};
   *abs.y.repeats = {s0, s1};
@@ -1338,6 +1400,37 @@ TEST_F(OptimizerSt, TestPackGraph_OptimizeSuccess) {
   EXPECT_EQ(ascbc_3, nullptr);
 }
 
+TEST_F(OptimizerSt, TestPackGraph_OptimizeFailedWithReduce) {
+  ComputeGraphPtr compute_graph = BuildFusedPackGraph();
+  ASSERT_NE(compute_graph, nullptr);
+  auto ascbc1 = compute_graph->FindNode("ascbc1");
+  ASSERT_NE(ascbc1, nullptr);
+  auto ascbc2 = compute_graph->FindNode("ascbc2");
+  ASSERT_NE(ascbc2, nullptr);
+  auto ascbc3 = compute_graph->FindNode("ascbc3");
+  ASSERT_NE(ascbc3, nullptr);
+  ge::AscGraph subgraph1("sub1");
+  ge::AscGraph subgraph2("sub2");
+  ge::AscGraph subgraph3("sub3");
+
+  CreateOneNodeWithReduceAscGraph(subgraph1, "g1");
+  CreateOneNodeWithReduceAscGraph(subgraph2, "g2");
+  CreateMidPackAscGraph(subgraph3);
+
+  std::string add_graph_str1;
+  ge::AscGraphUtils::SerializeToReadable(subgraph1, add_graph_str1);
+  ge::AttrUtils::SetStr(ascbc1->GetOpDescBarePtr(), "ascgraph", add_graph_str1);
+  std::string add_graph_str2;
+  ge::AscGraphUtils::SerializeToReadable(subgraph2, add_graph_str2);
+  ge::AttrUtils::SetStr(ascbc2->GetOpDescBarePtr(), "ascgraph", add_graph_str2);
+  std::string add_graph_str3;
+  ge::AscGraphUtils::SerializeToReadable(subgraph3, add_graph_str3);
+  ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  ASSERT_NE(optimizer.Optimize(compute_graph, schedule_results), 0);
+}
+
 TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   ComputeGraphPtr compute_graph = BuildFusedGraph();
   ASSERT_NE(compute_graph, nullptr);
@@ -2276,7 +2369,7 @@ TEST_F(OptimizerSt, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 }
 
 TEST_F(OptimizerSt, ScalarBroadcastOptimization_Add_Le_Common_Scalar_Failed) {
-   ge::AscGraph graph("ScalarBroadcastOptimization_Add_Le_Common_Scalar_Failed");
+  ge::AscGraph graph("ScalarBroadcastOptimization_Add_Le_Common_Scalar_Failed");
 
   auto s0 = graph.CreateSizeVar(4);
   auto s1 = graph.CreateSizeVar(5);
