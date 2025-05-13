@@ -22,6 +22,7 @@ constexpr size_t kDoubleAxisSize = 2U;
 constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
 constexpr size_t kAxisIndex2 = 2U;
+constexpr size_t kAxisIndex3 = 3U;
 constexpr uint64_t kStrideOne = 1U;
 constexpr int UB_ALIGN_SIZE = 32;
 static constexpr uint64_t kDmaMaxLen = 2U;
@@ -2738,6 +2739,22 @@ void BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &curr
   result = ss.str();
 }
 
+void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
+                      const Tensor &output, const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
+                      std::string &result) {
+  std::vector<std::string> src_size = {"0", "0", "0", "0"};
+  std::vector<std::string> dst_size = {"0", "0", "0", "0"};
+  GetBroadcastSizeParameters(tpipe, output, merge_groups, true, src_size);
+  GetBroadcastSizeParameters(tpipe, output, merge_groups, false, dst_size);
+  std::stringstream ss;
+  ss << "Broadcast(" << output << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, output) << "], " <<
+    input << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, input) << "], " << src_size[kAxisIndex0] << ", " <<
+    src_size[kAxisIndex1] << ", " << src_size[kAxisIndex2] << ", " << src_size[kAxisIndex3] << ", " <<
+    dst_size[kAxisIndex0] << ", " << dst_size[kAxisIndex1] << ", " << dst_size[kAxisIndex2] << ", " <<
+    dst_size[kAxisIndex3] << ", " <<tpipe.tmp_buf << ");" << std::endl;
+  result = ss.str();
+}
+
 Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
@@ -2772,6 +2789,12 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
     BroadcastOneAxis(tpipe, current_axis, x, y, merge_groups, result); 
     return ge::SUCCESS;
   } 
+
+  constexpr size_t axis_size_four = 4U;
+  if (broadcast_num == kDoubleAxisSize && x.vectorized_axis.size() == axis_size_four) {
+    BroadcastTwoAxis(tpipe, current_axis, x, y, merge_groups, result);
+    return ge::SUCCESS;
+  }
 
   GELOGE(ge::FAILED, "BroadcastApiCall don't support multi discontinuous broadcast axis.");
   return ge::FAILED;

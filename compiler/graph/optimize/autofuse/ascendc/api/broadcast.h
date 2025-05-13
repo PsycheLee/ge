@@ -60,143 +60,124 @@ inline __aicore__ void BroadcastFirstDim(const LocalTensor<T> &dst, const LocalT
 }
 
 template <typename T>
-__aicore__ inline void BrcbSrcToOneBlock(const LocalTensor<T> &srcLocal, const uint32_t first_dim,
-    uint32_t oneBlockElementNum, LocalTensor<T> &brcbOneBlockTempBuffer)
+__aicore__ inline void BrcbSrcToOneBlock(const LocalTensor<T> &src_local, const uint32_t first_dim,
+    uint32_t one_blk_num, LocalTensor<T> &brcb_buf)
 {
-    const uint32_t brcbRepeatTime = (first_dim + BRCB_ONE_SIZE - 1) / BRCB_ONE_SIZE;
-    uint32_t brcbMaxRepeateTimes = BRCB_HALF_MAX_REPEATE_TIMES;
+    const uint32_t brcb_rpt_times = (first_dim + BRCB_ONE_SIZE - 1) / BRCB_ONE_SIZE;
+    uint32_t brcb_max_rpt_times = BRCB_HALF_MAX_REPEATE_TIMES;
     if constexpr (sizeof(T) == sizeof(float)) {
-        brcbMaxRepeateTimes = BRCB_FLOAT_MAX_REPEATE_TIMES;
+        brcb_max_rpt_times = BRCB_FLOAT_MAX_REPEATE_TIMES;
     }
-    const uint32_t brcbCount = brcbRepeatTime / brcbMaxRepeateTimes;
-    const uint32_t tailBrcbRepeateTime = brcbRepeatTime % brcbMaxRepeateTimes;
-    uint32_t brcbSrcOffset = 0;
-    uint32_t brcbOneBlockTempBufferOffset = 0;
-    for (uint32_t i = 0; i < brcbCount; i++) {
-        Brcb(brcbOneBlockTempBuffer[brcbOneBlockTempBufferOffset],
-            srcLocal[brcbSrcOffset],
-            brcbMaxRepeateTimes,
-            {1, DEFAULT_REPEAT_STRIDE});
-        brcbOneBlockTempBufferOffset += brcbMaxRepeateTimes * oneBlockElementNum * BRCB_ONE_SIZE;
-        brcbSrcOffset += brcbMaxRepeateTimes * BRCB_ONE_SIZE;
+    const uint32_t loop_cnt = brcb_rpt_times / brcb_max_rpt_times;
+    const uint32_t tail_rpt = brcb_rpt_times % brcb_max_rpt_times;
+    uint32_t brcb_src_offset = 0;
+    uint32_t brcb_dst_offset = 0;
+    for (uint32_t i = 0; i < loop_cnt; i++) {
+        Brcb(brcb_buf[brcb_dst_offset], src_local[brcb_src_offset], brcb_max_rpt_times, {1, DEFAULT_REPEAT_STRIDE});
+        brcb_dst_offset += brcb_max_rpt_times * one_blk_num * BRCB_ONE_SIZE;
+        brcb_src_offset += brcb_max_rpt_times * BRCB_ONE_SIZE;
     }
-    if (tailBrcbRepeateTime != 0) {
-        Brcb(brcbOneBlockTempBuffer[brcbOneBlockTempBufferOffset],
-            srcLocal[brcbSrcOffset],
-            tailBrcbRepeateTime,
-            {1, DEFAULT_REPEAT_STRIDE});
+    if (tail_rpt != 0) {
+        Brcb(brcb_buf[brcb_dst_offset], src_local[brcb_src_offset], tail_rpt, {1, DEFAULT_REPEAT_STRIDE});
     }
     PipeBarrier<PIPE_V>();
 }
 
 template <typename T>
-__aicore__ inline void TwoDimBroadCastLastDimAlign(const LocalTensor<T> &dstLocal, const LocalTensor<T> &srcLocal,
-    LocalTensor<T> &tmpBuffer, const uint32_t first_dim, const uint32_t blockDim)
+__aicore__ inline void TwoDimBroadCastLastDimAlign(const LocalTensor<T> &dst_local, const LocalTensor<T> &src_local,
+    LocalTensor<T> &tmp_buf, const uint32_t first_dim, const uint32_t block_count)
 {
-    constexpr uint32_t oneBlockElementNum = ONE_BLK_SIZE / sizeof(T);
-    BrcbSrcToOneBlock(srcLocal, first_dim, oneBlockElementNum, tmpBuffer);
-    SetVectorMask<T, MaskMode::COUNTER>(blockDim);
-    const CopyRepeatParams copyRepeatParams = {1, 0, (uint16_t)(blockDim / oneBlockElementNum), 1};  // overflow check
-    uint32_t CopyCounts = first_dim / MAX_REPEAT_TIMES;
-    uint32_t dstOffset = 0;
-    uint32_t brcbOneBlockTempBufferOffset = 0;
-    for (uint32_t i = 0; i < CopyCounts; i++) {
-        Copy<T, false>(dstLocal[dstOffset],
-            tmpBuffer[brcbOneBlockTempBufferOffset],
-            MASK_PLACEHOLDER,
-            MAX_REPEAT_TIMES,
-            copyRepeatParams);
-        dstOffset += MAX_REPEAT_TIMES * blockDim;
-        brcbOneBlockTempBufferOffset += MAX_REPEAT_TIMES * oneBlockElementNum;
+    constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
+    BrcbSrcToOneBlock(src_local, first_dim, one_blk_num, tmp_buf);
+    SetVectorMask<T, MaskMode::COUNTER>(block_count);
+    const CopyRepeatParams copy_params = {1, 0, (uint16_t)(block_count / one_blk_num), 1};  // overflow check
+    uint32_t loop_cnt = first_dim / MAX_REPEAT_TIMES;
+    uint32_t dst_offset = 0;
+    uint32_t src_offset = 0;
+    for (uint32_t i = 0; i < loop_cnt; i++) {
+        Copy<T, false>(dst_local[dst_offset], tmp_buf[src_offset],
+          MASK_PLACEHOLDER, MAX_REPEAT_TIMES, copy_params);
+        dst_offset += MAX_REPEAT_TIMES * block_count;
+        src_offset += MAX_REPEAT_TIMES * one_blk_num;
     }
-    uint32_t tailsCopyRepeateTimes = first_dim % MAX_REPEAT_TIMES;
-    if (tailsCopyRepeateTimes != 0) {
-        Copy<T, false>(dstLocal[dstOffset],
-            tmpBuffer[brcbOneBlockTempBufferOffset],
-            MASK_PLACEHOLDER,
-            tailsCopyRepeateTimes,
-            copyRepeatParams);
+    uint32_t tail_rpt = first_dim % MAX_REPEAT_TIMES;
+    if (tail_rpt != 0) {
+        Copy<T, false>(dst_local[dst_offset], tmp_buf[src_offset], MASK_PLACEHOLDER, tail_rpt, copy_params);
     }
     PipeBarrier<PIPE_V>();
 }
 
 template <typename T>
-__aicore__ inline void TwoDimBroadCastLastDimNotAlign(const LocalTensor<T> &dstLocal, const LocalTensor<T> &srcLocal,
-    LocalTensor<T> &tmpBuffer, const uint32_t first_dim, const uint32_t blockDim)
+__aicore__ inline void TwoDimBroadCastLastDimNotAlign(const LocalTensor<T> &dst_local, const LocalTensor<T> &src_local,
+    LocalTensor<T> &tmp_buf, const uint32_t first_dim, const uint32_t block_count)
 {
-    constexpr uint32_t oneBlockElementNum = ONE_BLK_SIZE / sizeof(T);
-    BrcbSrcToOneBlock(srcLocal, first_dim, oneBlockElementNum, tmpBuffer);
-    const uint32_t blockDimAlignBlockNum = (blockDim + oneBlockElementNum - 1) / oneBlockElementNum;
-    const uint32_t blockDimAlign = blockDimAlignBlockNum * oneBlockElementNum;
-    SetVectorMask<T, MaskMode::COUNTER>(blockDimAlign);
-    const CopyRepeatParams copyRepeatParams = {1, 0, (uint16_t)blockDimAlignBlockNum, 1};
+    constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
+    BrcbSrcToOneBlock(src_local, first_dim, one_blk_num, tmp_buf);
+    const uint32_t align_blk_num = (block_count + one_blk_num - 1) / one_blk_num;
+    const uint32_t block_count_align = align_blk_num * one_blk_num;
+    SetVectorMask<T, MaskMode::COUNTER>(block_count_align);
+    const CopyRepeatParams copy_params = {1, 0, (uint16_t)align_blk_num, 1};
     uint32_t copy_counts = first_dim / MAX_REPEAT_TIMES;
-    uint32_t dstOffset = 0;
-    uint32_t brcbOneBlockTempBufferOffset = 0;
-    auto copyTempBuffer = tmpBuffer[first_dim * oneBlockElementNum];
+    uint32_t dst_offset = 0;
+    uint32_t src_offset = 0;
+    auto copy_tmp_buffer = tmp_buf[first_dim * one_blk_num];
     for (uint32_t i = 0; i < copy_counts; i++) {
-        Copy<T, false>(copyTempBuffer[dstOffset],
-            tmpBuffer[brcbOneBlockTempBufferOffset],
-            MASK_PLACEHOLDER,
-            MAX_REPEAT_TIMES,
-            copyRepeatParams);
-        dstOffset += MAX_REPEAT_TIMES * blockDimAlign;
-        brcbOneBlockTempBufferOffset += MAX_REPEAT_TIMES * oneBlockElementNum;
+        Copy<T, false>(copy_tmp_buffer[dst_offset], tmp_buf[src_offset],
+            MASK_PLACEHOLDER, MAX_REPEAT_TIMES, copy_params);
+        dst_offset += MAX_REPEAT_TIMES * block_count_align;
+        src_offset += MAX_REPEAT_TIMES * one_blk_num;
     }
-    uint32_t tailsCopyRepeateTimes = first_dim % MAX_REPEAT_TIMES;
-    if (tailsCopyRepeateTimes != 0) {
-        Copy<T, false>(copyTempBuffer[dstOffset],
-            tmpBuffer[brcbOneBlockTempBufferOffset],
-            MASK_PLACEHOLDER,
-            tailsCopyRepeateTimes,
-            copyRepeatParams);
+    uint32_t tail_rpt = first_dim % MAX_REPEAT_TIMES;
+    if (tail_rpt != 0) {
+        Copy<T, false>(copy_tmp_buffer[dst_offset], tmp_buf[src_offset],
+            MASK_PLACEHOLDER, tail_rpt, copy_params);
     }
     PipeBarrier<PIPE_V>();
-    const GatherMaskParams gatherMaskParams = {
-        1, (uint16_t)first_dim, (uint16_t)blockDimAlignBlockNum, 0};  // uint32 cast to uint16
-    uint64_t rsvdCnt = 0;
-    GatherMask(dstLocal, copyTempBuffer, GATHER_MASK_PATTERN, true, blockDim, gatherMaskParams, rsvdCnt);
+    const GatherMaskParams gather_params = {
+        1, (uint16_t)first_dim, (uint16_t)align_blk_num, 0};  // uint32 cast to uint16
+    uint64_t rsvd_cnt = 0;
+    GatherMask(dst_local, copy_tmp_buffer, GATHER_MASK_PATTERN, true, block_count, gather_params, rsvd_cnt);
     SetMaskCount();
     PipeBarrier<PIPE_V>();
 }
 
 template <typename T>
-__aicore__ inline void GetBrcAlignLoopNumbers(const uint32_t first_dim, const uint32_t blockDim,
-    const uint32_t tmpBufferSize, uint32_t &one_repeat_size, uint32_t &rangeM, uint32_t &tailM)
+__aicore__ inline void GetBrcAlignLoopNumbers(const uint32_t first_dim, const uint32_t block_count,
+    const uint32_t tmp_buf_size, uint32_t &one_repeat_size, uint32_t &range_m, uint32_t &tail_m)
 {
-    constexpr uint32_t oneBlockElementNum = ONE_BLK_SIZE / sizeof(T);
-    constexpr uint32_t minBrcbTempBufferSize = oneBlockElementNum * oneBlockElementNum + oneBlockElementNum;
-    constexpr uint32_t minTmpBufferSize = minBrcbTempBufferSize;
-    ASCENDC_ASSERT((tmpBufferSize >= minTmpBufferSize), {
+    constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
+    constexpr uint32_t min_brcb_temp_buffer_size = one_blk_num * one_blk_num + one_blk_num;
+    constexpr uint32_t min_tmp_buf_size = min_brcb_temp_buffer_size;
+    ASCENDC_ASSERT((tmp_buf_size >= min_tmp_buf_size), {
         KERNEL_LOG(KERNEL_ERROR,
-            "tmpBufferSize can't smaller than minTmpBufferSize, tmpBufferSize is %u, minTmpBufferSize is %u!",
-            tmpBufferSize,
-            minTmpBufferSize);
+            "tmp_buf_size can't smaller than min_tmp_buf_size, tmp_buf_size is %u, min_tmp_buf_size is %u!",
+            tmp_buf_size,
+            min_tmp_buf_size);
     });
-    one_repeat_size = tmpBufferSize / minTmpBufferSize * oneBlockElementNum;
-    rangeM = first_dim / one_repeat_size;
-    tailM = first_dim - one_repeat_size * rangeM;
+    one_repeat_size = tmp_buf_size / min_tmp_buf_size * one_blk_num;
+    range_m = first_dim / one_repeat_size;
+    tail_m = first_dim - one_repeat_size * range_m;
 }
 
 template <typename T>
-__aicore__ inline void GetBrcNotAlignLoopNumbers(const uint32_t first_dim, const uint32_t blockDim,
-    const uint32_t tmpBufferSize, uint32_t &one_repeat_size, uint32_t &rangeM, uint32_t &tailM)
+__aicore__ inline void GetBrcNotAlignLoopNumbers(const uint32_t first_dim, const uint32_t block_count,
+    const uint32_t tmp_buf_size, uint32_t &one_repeat_size, uint32_t &range_m, uint32_t &tail_m)
 {
-    constexpr uint32_t oneBlockElementNum = ONE_BLK_SIZE / sizeof(T);
-    constexpr uint32_t minBrcbTempBufferSize = oneBlockElementNum * oneBlockElementNum + oneBlockElementNum;
-    const uint32_t blockDimAlignBlockNum = (blockDim + oneBlockElementNum - 1) / oneBlockElementNum;
-    const uint32_t blockDimAlign = blockDimAlignBlockNum * oneBlockElementNum;
-    const uint32_t minCopyTempBufferSize = oneBlockElementNum * blockDimAlign;
-    const uint32_t minTmpBufferSize = minBrcbTempBufferSize + minCopyTempBufferSize;
-    ASCENDC_ASSERT((tmpBufferSize >= minTmpBufferSize), {
+    constexpr uint32_t one_blk_num = ONE_BLK_SIZE / sizeof(T);
+    constexpr uint32_t min_brcb_temp_buffer_size = one_blk_num * one_blk_num + one_blk_num;
+    const uint32_t align_blk_num = (block_count + one_blk_num - 1) / one_blk_num;
+    const uint32_t block_count_align = align_blk_num * one_blk_num;
+    const uint32_t min_copy_temp_buffer_size = one_blk_num * block_count_align;
+    const uint32_t min_tmp_buf_size = min_brcb_temp_buffer_size + min_copy_temp_buffer_size;
+    ASCENDC_ASSERT((tmp_buf_size >= min_tmp_buf_size), {
         KERNEL_LOG(KERNEL_ERROR,
-            "tmpBufferSize can't smaller than minTmpBufferSize, tmpBufferSize is %u, minTmpBufferSize is %u!",
-            tmpBufferSize,
-            minTmpBufferSize);
+            "tmp_buf_size can't smaller than min_tmp_buf_size, tmp_buf_size is %u, min_tmp_buf_size is %u!",
+            tmp_buf_size,
+            min_tmp_buf_size);
     });
-    one_repeat_size = tmpBufferSize / minTmpBufferSize * oneBlockElementNum;
-    rangeM = first_dim / one_repeat_size;
-    tailM = first_dim - one_repeat_size * rangeM;
+    one_repeat_size = tmp_buf_size / min_tmp_buf_size * one_blk_num;
+    range_m = first_dim / one_repeat_size;
+    tail_m = first_dim - one_repeat_size * range_m;
 }
 
 template <typename T>
@@ -293,17 +274,6 @@ inline __aicore__ void BroadcastCommon(const LocalTensor<T> &dst, const LocalTen
     const uint32_t dst_shape[2] { dst_m, dst_k };
     const uint32_t src_shape[2] { src_m, src_k };
     AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
-  } else if (src_k == 1 && src_m == 1 && src_z == dst_z) { // (1, 1, C) -> (A, B, C)
-    const uint32_t dst_shape[2] { uint32_t(dst_m * dst_k), dst_z };
-    const uint32_t src_shape[2] { uint32_t(src_m * src_k), src_z };
-    AscendC::Broadcast<T, 2, 0>(dst, src, dst_shape, src_shape, tmp_buf);
-  } else if (src_m == dst_m && src_k == 1 && src_z == 1) { // (A, 1, 1) -> (A, B, C)
-    uint32_t dst_offset = dst_k * dst_z;
-    for (int i = 0; i < src_m; i++) {
-      const T scalarVlue = src.GetValue(i);
-      AscendC::PipeBarrier<PIPE_V>();
-      AscendC::Duplicate(dst[i * dst_offset], scalarVlue, dst_offset);
-    }
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
@@ -348,8 +318,8 @@ inline __aicore__ void BroadcastWithCast(const LocalTensor<T> &dst, const LocalT
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B) 
-    const uint32_t dst_shape[2] { dst_m, dst_k };
     const uint32_t src_shape[2] { src_m, src_k };
+    const uint32_t dst_shape[2] { dst_m, dst_k };
     AscendC::Broadcast<T, 2, 1>(dst, src, dst_shape, src_shape, tmp_buf);
   } else {
     ASSERT(false && "Broadcast size not support.");
@@ -442,4 +412,31 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
     ASSERT(false && "Broadcast type not support.");
   }
 }
+
+template <typename T>
+inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T> &src,
+  const uint32_t src_m, const uint32_t src_n, const uint32_t src_k, const uint32_t src_z,
+  const uint32_t dst_m, const uint32_t dst_n, const uint32_t dst_k, const uint32_t dst_z,
+  LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1)
+{
+  if (src_m == 1 && src_k == 1) { // (1,B,1,B) -> (A, B, A, B)
+    Broadcast(dst, src, src_n, src_k, src_z, dst_n, dst_k, dst_z, tmp_buf); // (B, 1, B) -> (B, A, B)
+    AscendC::PipeBarrier<PIPE_V>();
+    const uint32_t offset = dst_n * dst_k * dst_z;
+    Broadcast(dst[offset], dst, src_m, offset, 0, dst_m - 1, offset, 0, tmp_buf); // (1, BAB) -> (A, BAB)
+  } else if (src_n == 1 && src_z == 1) { // (A, 1, A, 1) -> (A, B, A, B)
+    const uint32_t offset = dst_m * src_n * dst_k;
+    ASSERT((tmp_buf.GetSize() > (offset * dst_z + dst_m * dst_n) * sizeof(T)) && "tmp_buf size is not enough.");
+    LocalTensor<T> inter_buf = tmp_buf.template ReinterpretCast<T>();
+    inter_buf.SetSize(offset * dst_z);
+    LocalTensor<uint8_t> left_buf = tmp_buf[offset * dst_z * sizeof(T)];
+    Broadcast(inter_buf, src, offset, 1, 0, offset, dst_z, 0, left_buf); // (A1A, 1) -> (A1A, B)
+    AscendC::PipeBarrier<PIPE_V>();
+    // (A, 1, AB) -> (A, B, AB)
+    Broadcast(dst, inter_buf, src_m, 1, dst_k * dst_z, dst_m, dst_n, dst_k * dst_z, left_buf);
+  } else {
+    ASSERT(false && "Broadcast type not support.");
+  }
+}
+
 #endif // __ASCEND_API_BROADCAST_H__

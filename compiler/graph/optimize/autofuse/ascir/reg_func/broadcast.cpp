@@ -17,9 +17,35 @@
 
 namespace ge {
 namespace ascir {
+bool NeedExtraTmpBuf(const ge::AscNode &node)
+{
+  constexpr size_t dim_four = 4U;
+  AscNodeOutputs node_outputs = node.outputs;
+  AscNodeInputs node_inputs = node.inputs;
+  if (node_outputs[0].attr.vectorized_axis.size() != dim_four) {
+    return false;
+  }
+  bool prev_status = false;
+  uint32_t brc_num = 0;
+  for (uint32_t i = 0; i < node_outputs[0].attr.repeats.size(); ++i) {
+    bool cur_status = node_outputs[0].attr.repeats[i] != node_inputs[0].attr.repeats[i];
+    if (cur_status != prev_status) {
+        brc_num = prev_status ? brc_num + 1 : brc_num;
+        prev_status = cur_status;
+    }
+  }
+  brc_num = prev_status ? brc_num + 1 : brc_num;
+  constexpr uint32_t double_axes = 2U;
+  return brc_num == double_axes;
+}
+
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBroadCastTmpSize(const ge::AscNode &node)
 {
+  if (NeedExtraTmpBuf(node)) {
+    return GetInputDataSizeTmpBuffer(node);
+  } else {
     return CalcDefaultTmpSize(node);
+  }
 }
 }
 }

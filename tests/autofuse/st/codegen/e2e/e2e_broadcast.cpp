@@ -323,13 +323,14 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
 
   Data x_op("x");
   graph.AddNode(x_op);
-  x_op.y.dtype = ge::DT_FLOAT;
+  x_op.y.dtype = ge::DT_FLOAT16;
 
   Load load_op("load");
   graph.AddNode(load_op);
   load_op.x = x_op.y;
   load_op.attr.sched.axis = {z0, z1, z2, z3, z4};
   *load_op.y.axis = {z0, z1, z2, z3, z4};
+  load_op.y.dtype = ge::DT_FLOAT16;
   /*
   *根据is_broadcast_axis生成广播前load的轴信息
   * 如 [z0 z1 z2 z4] broadcast to [z0 z1 z2 z3 z4] (s0*s1*s2*s4 -> s0*s1*s2*s3*s4)
@@ -358,6 +359,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   graph.AddNode(broadcast_op);
   broadcast_op.x = load_op.y;
   broadcast_op.attr.sched.axis = {z0, z1, z2, z3, z4};
+  broadcast_op.y.dtype = ge::DT_FLOAT16;
   *broadcast_op.y.axis = {z0, z1, z2, z3, z4};
   *broadcast_op.y.repeats = {s0, s1, s2, s3, s4};
   *broadcast_op.y.strides = {s1*s2*s3*s4, s2*s3*s4, s3*s4, s4, One};
@@ -365,6 +367,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   Store store_op("store");
   graph.AddNode(store_op);
   store_op.x = broadcast_op.y;
+  store_op.y.dtype = ge::DT_FLOAT16;
   store_op.attr.sched.axis = {z0, z1, z2, z3, z4};
   *store_op.y.axis = {z0, z1, z2, z3, z4};
   *store_op.y.repeats = {s0, s1, s2, s3, s4};
@@ -373,7 +376,7 @@ void ConstructMultiAxisGraph(ge::AscGraph& graph, std::vector<ge::AscGraph> &imp
   Output y_op("y");
   graph.AddNode(y_op);
   y_op.x = store_op.y;
-  y_op.y.dtype = ge::DT_FLOAT;
+  y_op.y.dtype = ge::DT_FLOAT16;
   AssignDefaultIoIndex(graph);
   optimize::Optimizer optimizer(optimize::OptimizerOptions{});
   optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
