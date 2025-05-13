@@ -1,6 +1,7 @@
 #include "codegen_kernel.h"
 
 #include <sstream>
+#include <functional>
 #include "attr_utils.h"
 #include "ascir_ops.h"
 #include "common_utils.h"
@@ -4711,11 +4712,11 @@ std::string Kernel::IncludeAndDefines(const std::string &graph_name, bool use_li
   ss << "KERNEL_TASK_TYPE_DEFAULT(KERNEL_TYPE_AIV_ONLY);" << std::endl;
   ss << std::endl;
 
-  const static string kAscendcApiExtend = {
-    #include "ascendc_api_extend_text.h"
+  const static string kAscendcUtilsExtend = {
+    #include "utils_str.h"
   };
 
-  ss << kAscendcApiExtend << std::endl;
+  ss << kAscendcUtilsExtend << std::endl;
 
   return ss.str();
 }
@@ -4790,6 +4791,7 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
     ss1 << "  ListTensorDesc " << kOutputTensorDescName << "((__gm__ void *)outputs);" << std::endl;
   }
   std::string tiling_data_type = "AutofuseTilingData";
+  std::unordered_set<const std::string*> kernel_file_ptr;
   if ((schedule_results.size() == 1) && (schedule_results[0].schedule_groups.size() == 1)) {
     auto schedule_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
     for (uint32_t i = 0; i < schedule_graphs.size(); i++) {
@@ -4799,6 +4801,7 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
       kernel.SetUseListTensor(use_list_tensor);
       GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
         "Codegen parse graph failed");
+      GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
       std::string tmp;
       GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[i].GetName(), tiling_data_type, tmp, kernel_graph),
         "Codegen generate kernel for %s failed", schedule_graphs[i].GetName().c_str());
@@ -4822,6 +4825,7 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
           kernel.SetUseListTensor(use_list_tensor);
           GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
             "Codegen parse graph failed");
+          GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
           std::string tmp;
           GE_CHK_STATUS_RET(kernel.Generate(schedule_graphs[k].GetName(), tiling_data, tmp, kernel_graph),
             "Codegen generate kernel for %s failed",
@@ -4965,4 +4969,135 @@ void Kernel::FakeTilingIds(stringstream &ss, uint32_t function_id_end) {
     }
     ss << "}" << std::endl;
   }
+}
+
+Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const std::string*>& kernel_file_ptr)
+{
+  const string kAscendcBitwise_andStr = {
+    #include "bitwise_and_str.h"
+  };
+  const string kAscendcDuplicateStr = {
+    #include "duplicate_str.h"
+  };
+  const string kAscendcBroadcastStr = {
+    #include "broadcast_str.h"
+  };
+  const string kAscendcCastStr = {
+    #include "cast_str.h"
+  };
+  const string kAscendcClipbyvalueStr = {
+    #include "clipbyvalue_str.h"
+  };
+  const string kAscendcCompareStr = {
+    #include "compare_str.h"
+  };
+  string kAscendcConcatStr = {
+    #include "concat_str.h"
+  };
+  const string kAscendcDatacopyStr = {
+    #include "datacopy_str.h"
+  };
+  const string kAscendcIsfiniteStr = {
+    #include "isfinite_str.h"
+  };
+  const string kAscendcIsnanStr = {
+    #include "isnan_str.h"
+  };
+  const string kAscendcLogical_notStr = {
+    #include "logical_not_str.h"
+  };
+  const string kAscendcLogicalStr = {
+    #include "logical_str.h"
+  };
+  const string kAscendcPowStr = {
+    #include "pow_str.h"
+  };
+  const string kAscendcReciprocalStr = {
+    #include "reciprocal_str.h"
+  };
+  const string kAscendcReduce_initStr = {
+    #include "reduce_init_str.h"
+  };
+  const string kAscendcReduce_prodStr = {
+    #include "reduce_prod_str.h"
+  };
+  const string kAscendcReduceStr = {
+    #include "reduce_str.h"
+  };
+  const string kAscendcRsqrtStr = {
+    #include "rsqrt_str.h"
+  };
+  const string kAscendcScalar_divStr = {
+    #include "scalar_div_str.h"
+  };
+  const string kAscendcSigmoidStr = {
+    #include "sigmoid_str.h"
+  };
+  const string kAscendcSignStr = {
+    #include "sign_str.h"
+  };
+  const string kAscendcWhereStr = {
+    #include "where_str.h"
+  };
+  const string kAscendcGatherStr = {
+    #include "gather_str.h"
+  };
+  std::unordered_map<std::string, std::vector<std::reference_wrapper<const std::string>>> call2file{
+    {BitwiseAnd::Type, {kAscendcBitwise_andStr}},
+    {Broadcast::Type, {kAscendcDuplicateStr, kAscendcBroadcastStr}},
+    {Cast::Type, {kAscendcCastStr}},
+    {ClipByValue::Type, {kAscendcClipbyvalueStr}},
+    {Ge::Type, {kAscendcCompareStr}},
+    {Eq::Type, {kAscendcCompareStr}},
+    {Ne::Type, {kAscendcCompareStr}},
+    {Gt::Type, {kAscendcCompareStr}},
+    {Le::Type, {kAscendcCompareStr}},
+    {Lt::Type, {kAscendcCompareStr}},
+    {Concat::Type, {kAscendcConcatStr}},
+    {Load::Type, {kAscendcDatacopyStr}},
+    {Store::Type, {kAscendcDatacopyStr}},
+    {IsFinite::Type, {kAscendcIsfiniteStr}},
+    {Isnan::Type, {kAscendcIsnanStr}},
+    {LogicalNot::Type, {kAscendcLogical_notStr}},
+    {LogicalOr::Type, {kAscendcLogicalStr}},
+    {LogicalAnd::Type, {kAscendcLogicalStr}},
+    {Pow::Type, {kAscendcPowStr}},
+    {Reciprocal::Type, {kAscendcReciprocalStr}},
+    {Max::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {Sum::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {Min::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {Mean::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {Prod::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {Any::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {All::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
+    {Rsqrt::Type, {kAscendcRsqrtStr}},
+    {Div::Type, {kAscendcScalar_divStr}},
+    {Sigmoid::Type, {kAscendcSigmoidStr}},
+    {Sign::Type, {kAscendcSignStr}},
+    {Gather::Type, {kAscendcGatherStr}},
+    {Where::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
+    {Select::Type, {kAscendcDuplicateStr, kAscendcWhereStr}}
+  };
+  if (this->root_loop.bodys.size() == 0) {
+    GELOGE(ge::FAILED, "loop ptr is null, Kernel Generate need after parse graph");
+    return ge::FAILED;
+  }
+  Loop* root_ptr = &(this->root_loop);
+  while (root_ptr) {
+    Loop* ptr = nullptr;
+    for (const auto& loop: root_ptr->bodys) {
+      if (loop.type == LoopType::CALL && call2file.find(loop.call->type) != call2file.end()) {
+        for (const auto& file:call2file.at(loop.call->type)) {
+          if (kernel_file_ptr.find(&(file.get())) == kernel_file_ptr.end()) {
+            kernel_file_ptr.insert(&(file.get()));
+            ss << file.get();
+          }
+        }
+      } else if (loop.type == LoopType::LOOP) {
+        ptr = loop.loop;
+      }
+    }
+    root_ptr = ptr;
+  }
+  return ge::SUCCESS;
 }
