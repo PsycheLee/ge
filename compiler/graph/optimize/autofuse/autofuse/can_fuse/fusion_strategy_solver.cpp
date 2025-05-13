@@ -22,6 +22,7 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_utils.h"
 #include "graph/utils/file_utils.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace {
 const ge::Expression kSymbolZero = ge::Symbol(0);
@@ -303,7 +304,7 @@ bool ScoreFusion::Compare(const NodePair &pair1, const NodePair &pair2) {
   if (memory_score1.GetConstValue<int64_t>(const_value1) && memory_score2.GetConstValue<int64_t>(const_value2)) {
     return const_value1 > const_value2;
   }
-  return memory_score1.StaticCheckGt(memory_score2);
+  return SymbolicUtils::StaticCheckGt(memory_score1, memory_score2);
 }
 
 NodePair::NodePair(const FusingNodePtr &f, const FusingNodePtr &s)

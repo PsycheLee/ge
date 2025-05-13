@@ -5,6 +5,7 @@
 #include "gen_tiling_impl.h"
 #include "ascir_ops_utils.h"
 #include "common/ge_common/debug/log.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 using namespace ge::ascir_op;
 using namespace ascir;
@@ -135,7 +136,7 @@ void TilingLib::TilingProcessSymbolToTiling(const ascir::ImplGraph &graph, size_
     if (size->expr.IsConstExpr()) {
       continue;
     }
-    std::string ori_sym = size->expr.ToString();
+    std::string ori_sym = ge::SymbolicUtils::ToString(size->expr);
     std::string tiling_var = "tiling->schedule_result" + std::to_string(res_num) +
                              "_g" + std::to_string(group_num) + "_tiling_data";
                              ori_sym_tiling_map[ori_sym] = tiling_var;
@@ -163,7 +164,7 @@ std::string TilingLib::TilingGenWorkspaceSize(const std::vector<ascir::ScheduleR
   if (!schedule_results.empty()) {
     ws_size = ascgen_utils::CalculateWorkspaceSize(schedule_results[0].workspace_nodes);
   }
-  GELOGI("TilingGenWorkspaceSize generate workspace size is %s", ws_size.ToString().c_str());
+  GELOGI("TilingGenWorkspaceSize generate workspace size is %s", ge::SymbolicUtils::ToString(ws_size).c_str());
   std::unordered_map<std::string, std::string> ori_sym_tiling_map;
   TilingMappingSymbolToTiling(schedule_results, ori_sym_tiling_map);
   std::vector<std::pair<ge::Expression, ge::Expression>> sizes;
@@ -172,16 +173,18 @@ std::string TilingLib::TilingGenWorkspaceSize(const std::vector<ascir::ScheduleR
     if (!(ori.IsConstExpr())) {
       std::string tiling_var;
       if (ori_sym_tiling_map.empty()) {
-        tiling_var = "tiling->" + ori.ToString();
+        tiling_var = "tiling->" + ge::SymbolicUtils::ToString(ori);
       } else {
-        tiling_var = ori_sym_tiling_map.at(ori.ToString()) + "." + ori.ToString();
+        tiling_var = ori_sym_tiling_map.at(ge::SymbolicUtils::ToString(ori)) + "." +
+        ge::SymbolicUtils::ToString(ori);
       }
       ge::Expression tiling_sizevar = ge::Symbol(tiling_var.c_str());
-      GELOGD("TilingGenWorkspaceSize make tiling var set [%s:%s]", ori.ToString().c_str(), tiling_var.c_str());
+      GELOGD("TilingGenWorkspaceSize make tiling var set [%s:%s]",
+          ge::SymbolicUtils::ToString(ori).c_str(), tiling_var.c_str());
       sizes.emplace_back(std::make_pair(ori, tiling_sizevar));
     }
   }
-  std::string ws_size_str = ws_size.Replace(sizes).ToString();
+  std::string ws_size_str = ge::SymbolicUtils::ToString(ws_size.Replace(sizes));
   return ws_size_str;
 }
 

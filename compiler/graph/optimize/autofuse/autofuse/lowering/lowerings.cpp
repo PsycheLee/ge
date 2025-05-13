@@ -21,7 +21,7 @@
 #include "asc_overrides.h"
 #include "loop_common.h"
 #include "stridedslice.h"
-
+#include "graph/symbolizer/symbolic_utils.h"
 #include "lowerings.h"
 
 namespace ge {
@@ -1867,7 +1867,7 @@ bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expressio
     bool is_find = false;
     string longdim_str;
     for (size_t i = dims_idx; i < long_dims.size(); i++) {
-      longdim_str += " " + long_dims[i].ToString();
+      longdim_str += " " + SymbolicUtils::ToString(long_dims[i]);
       if (long_dims[i] == short_dim && !is_exist[i]) {
         is_find = true;
         is_exist[i] = true;
@@ -1875,8 +1875,9 @@ bool CheckAndGetDims(const vector<Expression> &long_dims, const vector<Expressio
         break;
       }
     }
-    GE_WARN_ASSERT(is_find, "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s",
-                   short_dim.ToString().c_str(), longdim_str.c_str());
+    GE_WARN_ASSERT(is_find,
+        "There are some axes in the short axis that do not exist in the long axis, short axes: %s, long dims: %s",
+        SymbolicUtils::ToString(short_dim).c_str(), longdim_str.c_str());
   }
 
   for (size_t i = 0U; i < is_exist.size(); i++) {

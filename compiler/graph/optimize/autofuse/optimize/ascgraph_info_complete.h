@@ -12,11 +12,12 @@
 
 #include "ascendc_ir.h"
 #include "ascgen_log.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace optimize {
 struct ExpressionComparator {
   bool operator()(const ge::Expression &lhs, const ge::Expression &rhs) const {
-    return lhs.ToString() < rhs.ToString();
+    return ge::SymbolicUtils::ToString(lhs) < ge::SymbolicUtils::ToString(rhs);
   }
 };
 using SizeVarSet = std::set<ge::Expression, ExpressionComparator>;

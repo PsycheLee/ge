@@ -37,6 +37,7 @@
 #include <regex>
 #include <climits>
 #include "common/ge_common/debug/log.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace ascgen_utils {
 constexpr int WORKSPACE_ALIGN_SIZE = 512;
@@ -139,12 +140,13 @@ ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspa
       max_sizes[tensor_id] = ge::sym::Max(max_sizes[tensor_id], ws_size);
     }
     GELOGD("[AscgenCommon][CalculateWorkspaceSize] node[%s] tensor id[%ld] tensor size[%s]",
-           node->GetName().c_str(), tensor_id, max_sizes[tensor_id].ToString());
+           node->GetName().c_str(), tensor_id, ge::SymbolicUtils::ToString(max_sizes[tensor_id]));
   }
   for (const auto &pair : max_sizes) {
     total_workspace_size = ge::sym::Add(total_workspace_size, pair.second);
   }
-  GELOGD("[AscgenCommon][CalculateWorkspaceSize] workspace total size[%s]", total_workspace_size.ToString());
+  GELOGD("[AscgenCommon][CalculateWorkspaceSize] workspace total size[%s]",
+      ge::SymbolicUtils::ToString(total_workspace_size));
   return ge::sym::Align(total_workspace_size, WORKSPACE_ALIGN_SIZE);
 }
 }
