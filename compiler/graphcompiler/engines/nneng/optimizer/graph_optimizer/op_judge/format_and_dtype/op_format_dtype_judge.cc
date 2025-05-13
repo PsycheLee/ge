@@ -111,7 +111,7 @@ Status OpFormatDtypeJudge::SetFormat(ge::ComputeGraph &graph) {
 
     if (ge::OpTypeUtils::IsAutofuseNode(op_desc_ptr)) {
       FE_LOGD("Check auto fuse node %s success.", op_desc_ptr->GetNamePtr());
-      return SUCCESS;
+      continue;
     }
     int64_t imply_type = -1;
     if (IsNoNeedJudge(op_desc_ptr, imply_type)) {
