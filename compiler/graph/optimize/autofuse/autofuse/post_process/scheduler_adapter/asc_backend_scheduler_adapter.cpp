@@ -40,9 +40,7 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
   GE_ASSERT_SUCCESS(PrecisionImprover::ImprovePrecisionToFp32(graph));
 
   // 为scalar增加broadcast
-  if (asc_adapt::IsGeType()) {
-    GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcast(graph));
-  }
+  GE_ASSERT_SUCCESS(asc_adapt::FallbackScalarToBroadcastWithoutCheckType(graph));
   return SUCCESS;
 }
 

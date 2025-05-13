@@ -5286,7 +5286,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsWithScalar_OK) {
     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
     ASSERT_NE(attr, nullptr);
     if (node->GetType() == "Broadcast") {
-      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT16);
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT); // dtype类型变换是因为现在scalar也插了broadcast后不做broadcast后移，
       broadcast_cnt++;
       continue;
     }
@@ -5311,7 +5311,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsWithScalar_OK) {
     if (node->GetType() != "Data" && node->GetType() != "Load" && node->GetType() != "Store"){
       ASSERT_EQ(attr->dtype, DT_FLOAT);
     }}
-  ASSERT_EQ(broadcast_cnt, 3);
+  ASSERT_EQ(broadcast_cnt, 8);
   ASSERT_EQ(cast_cnt, 2);
 }
 
@@ -5365,7 +5365,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0_OK) {
     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
     ASSERT_NE(attr, nullptr);
     if (node->GetType() == "Broadcast") {
-      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT16);
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT);
       broadcast_cnt++;
       continue;
     }
@@ -5375,8 +5375,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0_OK) {
     if (node->GetType() == "Add") {
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
       // 循环外提把broadcast移到了最下面
-      std::vector<ge::Expression> expect_repeats = {ONE, ONE, ONE, D, E};
-      std::vector<ge::Expression> expect_strides = {ZERO, ZERO, ZERO, E, ONE};
+      std::vector<ge::Expression> expect_repeats = { A, B, C, D, E };
+      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -5398,7 +5398,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0_OK) {
       AutofuseUtils::VectorToStr(attr->repeats).c_str(),
       TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
-  ASSERT_EQ(broadcast_cnt, 3);
+  ASSERT_EQ(broadcast_cnt, 8);
   ASSERT_EQ(cast_cnt, 2);
 }
 
@@ -5565,7 +5565,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd1_OK) {
     auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
     ASSERT_NE(attr, nullptr);
     if (node->GetType() == "Broadcast") {
-      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT16);
+      ASSERT_EQ(output_tensor_desc->GetDataType(), DT_FLOAT);
       broadcast_cnt++;
       continue;
     }
@@ -5595,7 +5595,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd1_OK) {
       AutofuseUtils::VectorToStr(attr->repeats).c_str(),
       TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
-  ASSERT_EQ(broadcast_cnt, 0);
+  ASSERT_EQ(broadcast_cnt, 10);
   ASSERT_EQ(cast_cnt, 1);
 }
 
@@ -5679,7 +5679,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAbs_OK) {
       AutofuseUtils::VectorToStr(attr->repeats).c_str(),
       TypeUtils::DataTypeToSerialString(output_tensor_desc->GetDataType()).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
-  ASSERT_EQ(broadcast_cnt, 0);
+  ASSERT_EQ(broadcast_cnt, 5);
   ASSERT_EQ(cast_cnt, 1);
 }
 
@@ -7051,7 +7051,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassWithScalar_OK
     if (node->GetType() == "Store") {
       NodePtr peer_node;
       ASSERT_EQ(asc_adapt::GetPeerOutNode(node, peer_node, 0), SUCCESS);
-      ASSERT_EQ(peer_node->GetType(), "Broadcast");
+      ASSERT_EQ(peer_node->GetType(), "Cast"); // scalar后面插了broadcast，就没走broadcast后移了
       continue;
     }
     if (node->GetType() == "Scalar") {
@@ -7061,7 +7061,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassWithScalar_OK
       continue;
     }
   }
-  ASSERT_EQ(broadcast_cnt, 3);
+  ASSERT_EQ(broadcast_cnt, 8);
 }
 
 TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReference2_OK) {
