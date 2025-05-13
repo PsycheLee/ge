@@ -61,9 +61,15 @@ constexpr inline __aicore__ float Rational(float a, float b) {
 template <typename T>
 constexpr inline __aicore__ T Mod(T a, T b) {
   if constexpr (std::is_same<T, float>::value) {
+    ASCENDC_ASSERT(((b > 1e-6) || (b < -1e-6)), {
+      KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %f!", b);
+    });
     int64_t trunc_num = static_cast<int>(a / b);
     return a - trunc_num * b;
   } else {
+    ASCENDC_ASSERT(b != 0, {
+      KERNEL_LOG(KERNEL_ERROR, "b can't be equal to 0, b is %d!", b);
+    });
     return a % b;
   }
 }
