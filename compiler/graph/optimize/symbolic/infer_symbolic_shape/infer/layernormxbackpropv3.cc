@@ -23,7 +23,7 @@ static const int64_t kFour = 4;
 namespace ge {
 namespace {
 graphStatus InferShape4LayerNormXBackpropV3(gert::InferSymbolShapeContext *context) {
-  auto in_shape = context->GetInputSymbolShape(1);
+  auto in_shape = context->GetInputSymbolShape(0);
   GE_ASSERT_NOTNULL(in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);

@@ -2971,4 +2971,280 @@ TEST_F(SymbolicShapeInferenceUT, test_gather_symbol_infer_data_axis_unsupport) {
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_EQ(attr, nullptr);
 }
+
+TEST_F(SymbolicShapeInferenceUT, test_BNTrainingReduce_NHWC) {
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  ASSERT_NE(x, nullptr);
+  auto s3 = ge::Symbol("s3");
+  auto bntrainingreduce = EsBNTrainingReduce(x);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("x");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_NHWC, DT_FLOAT};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  auto bnt_node = cg->FindFirstNodeMatchType("BNTrainingReduce");
+  ASSERT_NE(bnt_node, nullptr);
+  auto op_desc = bnt_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NHWC);
+  op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NHWC);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto bnt_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr, nullptr);
+  auto bnt_attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr1, nullptr);
+  EXPECT_EQ(bnt_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3}).GetDims());
+  EXPECT_EQ(bnt_attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s3}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_BNTrainingReduce_NCHW) {
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  ASSERT_NE(x, nullptr);
+  auto s1 = ge::Symbol("s1");
+  auto bntrainingreduce = EsBNTrainingReduce(x);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("x");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_NCHW, DT_FLOAT};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  auto bnt_node = cg->FindFirstNodeMatchType("BNTrainingReduce");
+  ASSERT_NE(bnt_node, nullptr);
+  auto op_desc = bnt_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NCHW);
+  op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto bnt_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr, nullptr);
+  auto bnt_attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr1, nullptr);
+  EXPECT_EQ(bnt_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s1}).GetDims());
+  EXPECT_EQ(bnt_attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s1}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_BNTrainingReduce_NDHWC) {
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  ASSERT_NE(x, nullptr);
+  auto s4 = ge::Symbol("s4");
+  auto bntrainingreduce = EsBNTrainingReduce(x);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("x");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NDHWC);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28, 28};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_NDHWC, DT_FLOAT};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  auto bnt_node = cg->FindFirstNodeMatchType("BNTrainingReduce");
+  ASSERT_NE(bnt_node, nullptr);
+  auto op_desc = bnt_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NDHWC);
+  op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NDHWC);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto bnt_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr, nullptr);
+  auto bnt_attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr1, nullptr);
+  EXPECT_EQ(bnt_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s4}).GetDims());
+  EXPECT_EQ(bnt_attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s4}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_BNTrainingReduce_NDC1HWC0) {
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  ASSERT_NE(x, nullptr);
+  auto k1 = ge::Symbol(1);
+  auto s2 = ge::Symbol("s2");
+  auto s5 = ge::Symbol("s5");
+  auto bntrainingreduce = EsBNTrainingReduce(x);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("x");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NDC1HWC0);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28, 28, 28};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_NDC1HWC0, DT_FLOAT};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  auto bnt_node = cg->FindFirstNodeMatchType("BNTrainingReduce");
+  ASSERT_NE(bnt_node, nullptr);
+  auto op_desc = bnt_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NDC1HWC0);
+  op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NDC1HWC0);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto bnt_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr, nullptr);
+  auto bnt_attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr1, nullptr);
+  EXPECT_EQ(bnt_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({k1, k1, s2, k1, k1, s5}).GetDims());
+  EXPECT_EQ(bnt_attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({k1, k1, s2, k1, k1, s5}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_BNTrainingReduce_NCDHW) {
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  ASSERT_NE(x, nullptr);
+  auto s1 = ge::Symbol("s1");
+  auto bntrainingreduce = EsBNTrainingReduce(x);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("x");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginFormat(FORMAT_NCDHW);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28, 28};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_NCDHW, DT_FLOAT};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  auto bnt_node = cg->FindFirstNodeMatchType("BNTrainingReduce");
+  ASSERT_NE(bnt_node, nullptr);
+  auto op_desc = bnt_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetFormat(FORMAT_NCDHW);
+  op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCDHW);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto bnt_attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr, nullptr);
+  auto bnt_attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(bnt_attr1, nullptr);
+  EXPECT_EQ(bnt_attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s1}).GetDims());
+  EXPECT_EQ(bnt_attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s1}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceUT, test_BNTrainingReduce_ND) {
+  auto x = EsCreateGraphInputWithDetails(graph_, 0, "x", nullptr);
+  ASSERT_NE(x, nullptr);
+  auto bntrainingreduce = EsBNTrainingReduce(x);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.sum, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(bntrainingreduce.square_sum, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("x");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1, -1, -1}));
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {2, 3, 28, 28, 28};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_FLOAT};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  SymbolicShapeInference ssi;
+  auto bnt_node = cg->FindFirstNodeMatchType("BNTrainingReduce");
+  ASSERT_NE(bnt_node, nullptr);
+  auto op_desc = bnt_node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  op_desc->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+  op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
+}
 } // namespace ge

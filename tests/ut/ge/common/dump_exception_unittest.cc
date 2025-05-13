@@ -47,9 +47,9 @@ bool CheckLogExpected(std::vector<gert::OneLog> &logs, const std::string &expect
 }
 }  // namespace
 TEST_F(UTEST_dump_exception, SaveProfilingTaskDescInfo) {
-  hybrid::GraphItem *graph_item = nullptr;
-  hybrid::GraphExecutionContext *exec_ctx = nullptr;
-  hybrid::SubgraphContext subgraph_context(graph_item, exec_ctx);
+  hybrid::GraphItem graph_item;
+  hybrid::GraphExecutionContext exec_ctx;
+  hybrid::SubgraphContext subgraph_context(&graph_item, &exec_ctx);
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
   OpDescPtr op_desc = std::make_shared<OpDesc>("name", "type");
@@ -65,9 +65,9 @@ TEST_F(UTEST_dump_exception, SaveProfilingTaskDescInfo) {
 }
 
 TEST_F(UTEST_dump_exception, SaveProfilingTaskDescInfo_fail) {
-  hybrid::GraphItem *graph_item = nullptr;
-  hybrid::GraphExecutionContext *exec_ctx = nullptr;
-  hybrid::SubgraphContext subgraph_context(graph_item, exec_ctx);
+  hybrid::GraphItem graph_item;
+  hybrid::GraphExecutionContext exec_ctx;
+  hybrid::SubgraphContext subgraph_context(&graph_item, &exec_ctx);
 
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
   OpDescPtr op_desc = std::make_shared<OpDesc>("name", "type");

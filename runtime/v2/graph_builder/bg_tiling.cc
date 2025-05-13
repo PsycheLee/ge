@@ -46,7 +46,7 @@ namespace {
 struct TilingAppendDfxInfoInputs {
   const std::vector<ValueHolderPtr> &input_shapes;
   const std::vector<ValueHolderPtr> &output_shapes;
-  ValueHolderPtr tiling_data;
+  ValueHolderPtr launch_arg;
   ValueHolderPtr workspace_sizes;
   LoweringGlobalData &global_data;
 };
@@ -467,81 +467,6 @@ ge::Status BuildCacheableTilingFwkDataInputs(const ge::NodePtr &node, const Tili
   return ge::SUCCESS;
 }
 
-ge::Status BuildTilingAppendMemCheckArgsSize(const ge::NodePtr &node, const std::string &args_format_str,
-                                             std::vector<int64_t> &in_args_sizes,
-                                             std::vector<int64_t> &out_args_sizes) {
-  std::vector<ge::ArgDesc> args_descs;
-  std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
-  std::map<size_t, std::pair<size_t, size_t>> ir_output_2_range;
-  const auto &op_desc = node->GetOpDesc();
-  GE_ASSERT_SUCCESS(ge::ArgsFormatDesc::Parse(op_desc, args_format_str, args_descs));
-  (void)ge::OpDescUtils::GetIrInputInstanceDescRange(op_desc, ir_input_2_range);
-  (void)ge::OpDescUtils::GetIrOutputDescRange(op_desc, ir_output_2_range);
-  for (const auto &arg_desc : args_descs) {
-    size_t arg_size = 0UL;
-    switch (arg_desc.addr_type) {
-      case ge::AddrType::INPUT_DESC: {
-        const auto &ir_range = ir_input_2_range[static_cast<size_t>(arg_desc.ir_idx)];
-        GE_ASSERT_GRAPH_SUCCESS(ge::ArgsFormatDesc::GetArgSize(op_desc, arg_desc, arg_size));
-        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:%zu input num:%zu",
-              node->GetNamePtr(), arg_desc.ir_idx, arg_size, ir_range.second);
-        if (ir_range.second == 0UL) {
-          in_args_sizes.push_back(-1LL);
-        } else {
-          in_args_sizes.insert(in_args_sizes.end(), ir_range.second, static_cast<int64_t>(arg_size));
-        }
-        break;
-      }
-      case ge::AddrType::OUTPUT_DESC: {
-        const auto &ir_range = ir_output_2_range[static_cast<size_t>(arg_desc.ir_idx)];
-        GE_ASSERT_GRAPH_SUCCESS(ge::ArgsFormatDesc::GetArgSize(op_desc, arg_desc, arg_size));
-        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:%zu output num:%zu",
-              node->GetNamePtr(), arg_desc.ir_idx, arg_size, ir_range.second);
-        out_args_sizes.insert(out_args_sizes.end(), ir_range.second, static_cast<int64_t>(arg_size));
-        break;
-      }
-      case ge::AddrType::INPUT: {
-        const auto &ir_range = ir_input_2_range[static_cast<size_t>(arg_desc.ir_idx)];
-        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:0 input num:%zu",
-              node->GetNamePtr(), arg_desc.ir_idx, ir_range.second);
-        if (ir_range.second == 0UL) {
-          in_args_sizes.push_back(-1LL);
-        } else {
-          in_args_sizes.insert(in_args_sizes.end(), ir_range.second, 0L);
-        }
-        break;
-      }
-      case ge::AddrType::OUTPUT: {
-        const auto &ir_range = ir_output_2_range[static_cast<size_t>(arg_desc.ir_idx)];
-        GELOGD("[Tiling] BuildTilingAppendMemCheckArgsSize node[%s], ir_idx:%d, arg_size:0 output num:%zu",
-              node->GetNamePtr(), arg_desc.ir_idx, ir_range.second);
-        out_args_sizes.insert(out_args_sizes.end(), ir_range.second, 0L);
-        break;
-      }
-      case ge::AddrType::INPUT_INSTANCE: {
-        in_args_sizes.push_back(0L);
-        break;
-      }
-      case ge::AddrType::OUTPUT_INSTANCE: {
-        out_args_sizes.push_back(0L);
-        break;
-      }
-      case ge::AddrType::PLACEHOLDER: {
-        if (out_args_sizes.size() != 0UL) {
-          out_args_sizes.push_back(-1LL);
-        } else {
-          in_args_sizes.push_back(-1LL);
-        }
-        break;
-      }
-      default:  // workspace tiling等无需处理
-        break;
-    }
-  }
-
-  return ge::SUCCESS;
-}
-
 ge::Status GetArgsFormatForTilingData(const ge::NodePtr &node, std::string &args_format_str,
                                       const LoweringGlobalData::NodeCompileResult *compile_result) {
   const auto op_desc = node->GetOpDescBarePtr();
@@ -588,6 +513,7 @@ void CheckThirdClassOp(const ge::NodePtr &node, std::vector<int64_t> &out_args_s
   }
 }
 
+// ffts、mixl2算子 (未切至aicore) 场景不支持 TilingAppendDfxInfo
 ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
                                     std::vector<ValueHolderPtr> &input_vec,
                                     const TilingAppendDfxInfoInputs &dfx_inputs) {
@@ -596,10 +522,7 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
 
   bool is_mem_check_enable = false;
   (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
-
-  uint64_t dump_switch = 0U;
-  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION, dump_switch);
-  is_args_exception_enable = (is_args_exception_enable && ((dump_switch & 0x4U) > 0));  // 0x4:save shape for aicore
+  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION);
   if (!is_mem_check_enable && !is_args_exception_enable) {
     return ge::SUCCESS;
   }
@@ -617,8 +540,8 @@ ge::Status BuildTilingAppendDfxInfo(const ge::NodePtr &node,
   auto output_shapes_sizes = CalcInputOutputTensorSize(false, false, node, dfx_inputs.output_shapes);
   input_vec.insert(input_vec.cend(), output_shapes_sizes.cbegin(), output_shapes_sizes.cend());
 
-  // 4.tiling_data
-  input_vec.emplace_back(dfx_inputs.tiling_data);
+  // 4.launch_arg
+  input_vec.emplace_back(dfx_inputs.launch_arg);
 
   // 5.workspace
   input_vec.emplace_back(dfx_inputs.workspace_sizes);
@@ -735,9 +658,10 @@ std::vector<ValueHolderPtr> Tiling(const ge::NodePtr &node, const std::vector<Va
   }
 
   std::vector<ValueHolderPtr> input_vec;
-  const auto ret = BuildTilingAppendDfxInfo(node, input_vec,
-                                            {input_shapes, output_shapes, tiling_ret[TilingContext::kOutputTilingData],
-                                             tiling_ret[TilingContext::kOutputWorkspace], lower_inputs.global_data});
+  const auto ret = BuildTilingAppendDfxInfo(
+      node, input_vec,
+      {input_shapes, output_shapes, tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)],
+       tiling_ret[TilingContext::kOutputWorkspace], lower_inputs.global_data});
   if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
     tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
   }
@@ -776,8 +700,9 @@ std::vector<ValueHolderPtr> FallibleTiling(const ge::NodePtr &node, const std::v
   }
 
   std::vector<ValueHolderPtr> input_vec;
-  const auto ret = BuildTilingAppendDfxInfo(node, input_vec,
-                                            {input_shapes, output_shapes, tiling_ret[TilingContext::kOutputTilingData],
+  const auto ret = BuildTilingAppendDfxInfo(
+      node, input_vec,
+      {input_shapes, output_shapes, tiling_ret[static_cast<size_t>(kernel::TilingExOutputIndex::kRtArg)],
        tiling_ret[TilingContext::kOutputWorkspace], lower_inputs.global_data});
   if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
     tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
@@ -846,13 +771,6 @@ std::vector<ValueHolderPtr> TilingLegacy(const ge::NodePtr &node, const std::vec
     GELOGD("Node: %s has known workspace info.", op_desc->GetNamePtr());
     tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput(
         "TilingAppendWorkspace", {tiling_ret[TilingContext::kOutputWorkspace], CreateContVecHolder(known_workspace)});
-  }
-  std::vector<ValueHolderPtr> input_vec;
-  const auto ret = BuildTilingAppendDfxInfo(node, input_vec,
-                                            {input_shapes, output_shapes, tiling_ret[TilingContext::kOutputTilingData],
-                                             tiling_ret[TilingContext::kOutputWorkspace], global_data});
-  if ((ret == ge::SUCCESS) && (input_vec.size() > 0U)) {
-    tiling_ret[TilingContext::kOutputWorkspace] = ValueHolder::CreateSingleDataOutput("TilingAppendDfxInfo", input_vec);
   }
   return tiling_ret;
 }

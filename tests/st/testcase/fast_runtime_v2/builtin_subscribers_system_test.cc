@@ -2418,13 +2418,19 @@ TEST_F(BuiltinSubscribersST, ExceptionDump_L0_Ok) {
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(), outputs.GetTensorList(),
                                     outputs.size()),
             ge::GRAPH_SUCCESS);
-  auto units = ge::DumpStub::GetInstance().GetUnits();
-  EXPECT_EQ(units.size(), 21);
-  EXPECT_EQ(units[20][0], 21);
-  EXPECT_EQ(units[20][1], 19);
-  EXPECT_EQ(units[20][2], 8224);
-  EXPECT_EQ(runtime_stub.GetRtsRuntimeStub().GetLiteEceptionArgs()[0],
-            reinterpret_cast<uintptr_t>(ge::DumpStub::GetInstance().GetByIndex(20)));
+  auto units = ge::DumpStub::GetInstance().GetDynamicUnits();
+  ASSERT_EQ(units.size(), 1);
+  ASSERT_EQ(units[0].size(), 24);
+  EXPECT_EQ(units[0][0], 8224); // input 1 size
+  EXPECT_EQ(units[0][1], 8224); // input 2 size
+  EXPECT_EQ(units[0][2], 8224); // output 1 size
+  EXPECT_EQ(units[0][3], 4096); // workspace size
+  // 中间knownworkspace, 不校验
+  EXPECT_EQ(units[0][19], 1); // input 1 dim num
+  EXPECT_EQ(units[0][20], 2048); // input 1 dim
+  EXPECT_EQ(units[0][21], 1); // input 2 dim nume
+  EXPECT_EQ(units[0][22], 2048); // input 2 dim
+  EXPECT_EQ(units[0][23], 0); // output 1 dim num
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
 }

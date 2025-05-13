@@ -805,6 +805,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxV2) {
   TestForElementWise("SoftmaxV2", "SoftmaxV2");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForApplyGradientDescent) {
+  TestForElementWise("ApplyGradientDescent", "ApplyGradientDescent");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAssignAdd) {
+  TestForElementWise("AssignAdd", "AssignAdd");
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSplit) {
   auto func = GetInferFunc("Split");
   ASSERT_TRUE(func.first != nullptr);
@@ -4738,5 +4746,150 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto infer_context = builder.Build();
     ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
   }
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAddLayerNorm) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  InferSymbolShapeContextTestBuilder builder("AddLayerNorm", "addlayernorm");
+  auto x1_shape = gert::SymbolShape({s0, s1, s2});
+  auto x2_shape = gert::SymbolShape({s0, s1, s2});
+  auto gamma_shape = gert::SymbolShape({s0, s1, s2});
+  auto beta_shape = gert::SymbolShape({s0, s1, s2});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(x1_shape)
+                              .AppendInputSymbolTensor(x2_shape)
+                              .AppendInputSymbolTensor(gamma_shape)
+                              .AppendInputSymbolTensor(beta_shape)
+                              .OutputNum(4)
+                              .Build();
+
+  const auto func = GetInferFunc("AddLayerNorm");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape1 = gert::SymbolShape({s0, s1, s2});
+  auto expect_shape2 = gert::SymbolShape({s0, s1, Symbol(1)});
+  auto expect_shape3 = gert::SymbolShape({s0, s1, Symbol(1)});
+  auto expect_shape4 = gert::SymbolShape({s0, s1, s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape1.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expect_shape3.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(3)->GetDims(), expect_shape4.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForApplyAdagradD) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  InferSymbolShapeContextTestBuilder builder("ApplyAdagradD", "ApplyAdagradD");
+  auto var_shape = gert::SymbolShape({s0, s1, s2});
+  auto accum_shape = gert::SymbolShape({s0, s1, s2});
+  auto lr_shape = gert::SymbolShape({s0, s1, s2});
+  auto grad_shape = gert::SymbolShape({s0, s1, s2});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(var_shape)
+                              .AppendInputSymbolTensor(accum_shape)
+                              .AppendInputSymbolTensor(lr_shape)
+                              .AppendInputSymbolTensor(grad_shape)
+                              .OutputNum(2)
+                              .Build();
+
+  const auto func = GetInferFunc("ApplyAdagradD");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape1 = gert::SymbolShape({s0, s1, s2});
+  auto expect_shape2 = gert::SymbolShape({s0, s1, s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape1.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForApplyAdamD) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  InferSymbolShapeContextTestBuilder builder("ApplyAdamD", "ApplyAdamD");
+  auto var_shape = gert::SymbolShape({s0, s1, s2});
+  auto m_shape = gert::SymbolShape({s0, s1, s2});
+  auto v_shape = gert::SymbolShape({s0, s1, s2});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(var_shape)
+                              .AppendInputSymbolTensor(m_shape)
+                              .AppendInputSymbolTensor(v_shape)
+                              .OutputNum(3)
+                              .Build();
+
+  const auto func = GetInferFunc("ApplyAdamD");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1, s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expect_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForAssign) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  InferSymbolShapeContextTestBuilder builder("Assign", "Assign");
+  auto ref_shape = gert::SymbolShape({s0, s1, s2});
+  auto value_shape = gert::SymbolShape({s0, s1, s2});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(ref_shape)
+                              .AppendInputSymbolTensor(value_shape)
+                              .OutputNum(1)
+                              .Build();
+
+  const auto func = GetInferFunc("Assign");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape1 = gert::SymbolShape({s0, s1, s2});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape1.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBNTrainingUpdate) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  InferSymbolShapeContextTestBuilder builder("BNTrainingUpdate", "BNTrainingUpdate");
+  auto x_shape = gert::SymbolShape({s0, s1, s2});
+  auto scale_shape = gert::SymbolShape({s0, s1});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                              .AppendInputSymbolTensor(x_shape)
+                              .AppendInputSymbolTensor(x_shape)
+                              .AppendInputSymbolTensor(scale_shape)
+                              .AppendInputSymbolTensor(scale_shape)
+                              .AppendInputSymbolTensor(scale_shape)
+                              .AppendInputSymbolTensor(scale_shape)
+                              .OutputNum(5)
+                              .Build();
+
+  const auto func = GetInferFunc("BNTrainingUpdate");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape1 = gert::SymbolShape({s0, s1, s2});
+  auto expect_shape2 = gert::SymbolShape({s0, s1});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape1.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(3)->GetDims(), expect_shape2.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(4)->GetDims(), expect_shape2.GetDims());
 }
 } // namespace ge

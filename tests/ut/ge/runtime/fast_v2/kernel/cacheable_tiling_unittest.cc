@@ -16,6 +16,8 @@
 #include "graph/utils/math_util.h"
 #include "kernel/memory/caching_mem_allocator.h"
 #include "common/tiling_fwk_data_helper.h"
+#include "common/op_tiling/tiling_dfx.h"
+#include "depends/profiler/src/dump_stub.h"
 
 namespace gert {
 namespace kernel {
@@ -56,8 +58,10 @@ const TilingCacheValue &GetExpectTilingValue() {
                                                 .block_dim = 16UL,
                                                 .tiling_key = 1234UL,
                                                 .ori_tiling_data_size = 256UL,
+                                                .dfx_dump_data_num = 0,
                                                 .workspace_sizes_holder = CreateWorkspaceSizesWithDummyData(4UL),
-                                                .launch_arg_holder = CreateLaunchArg()};
+                                                .launch_arg_holder = CreateLaunchArg(),
+                                                .dfx_dump_data_holder = nullptr};
   const auto dummy_td_holder = CreateTilingDataWithDummyData(256UL);
   const auto dummy_td = reinterpret_cast<TilingData *>(dummy_td_holder.get());
   auto &expect_td = reinterpret_cast<RtKernelLaunchArgsEx *>(expect_value.launch_arg_holder.get())->GetTilingData();
@@ -356,6 +360,113 @@ TEST_F(CacheableTilingUt, CacheableFallibleTiling_ok_TilingFuncSucc) {
   ASSERT_EQ(
       *context->GetOutputPointer<uint32_t>(static_cast<size_t>(kernel::FallibleTilingExOutputIndex::kTilingStatus)),
       0U);
+}
+
+TEST_F(CacheableTilingUt, TilingAppendDfxInfo_Ok_ArgsExceptionWithTilingCacheEnabled) {
+  ge::DumpStub::GetInstance().Clear();
+  gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
+  gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
+  int64_t shape_sizes[1] = {8224};
+  // 首次执行, args标记为missed
+  auto launch_arg_holder = CreateLaunchArg(1, 1);
+  auto launch_arg = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg_holder.get());
+  TilingCacheKey key = {nullptr, 0};
+  TilingCache tiling_cache(key, {});
+  launch_arg->SetTilingCache(&tiling_cache);
+  launch_arg->SetTilingCacheStatus(RtKernelLaunchArgsEx::TilingCacheStatus::kMissed);
+  auto tiling_ws = ContinuousVector::Create<int64_t>(2);
+  auto tiling_ws_vec = reinterpret_cast<TypedContinuousVector<int64_t> *>(tiling_ws.get());
+  tiling_ws_vec->SetSize(2);
+  *tiling_ws_vec->MutableData() = 1;
+  *(tiling_ws_vec->MutableData() + 1) = 2;
+  // 看护tik场景, memcheck从ori_param_size偏移处开始
+  uint64_t ori_param_size = 20;
+  // 使能memcheck和args exception
+  bool is_memcheck_enable = true;
+  bool is_args_exception_enable = true;
+
+  auto args_sizes = ContinuousVector::Create<int64_t>(2);
+  auto args_sizes_vc = reinterpret_cast<TypedContinuousVector<int64_t> *>(args_sizes.get());
+  args_sizes_vc->SetSize(2);
+  *args_sizes_vc->MutableData() = 0;
+  *(args_sizes_vc->MutableData() + 1) = 0;
+
+  auto args_idx_to_io_idx = ContinuousVector::Create<optiling::ArgsIndexToIoIndex>(2);
+  auto args_idx_to_io_idx_vc =
+      reinterpret_cast<TypedContinuousVector<optiling::ArgsIndexToIoIndex> *>(args_idx_to_io_idx.get());
+  args_idx_to_io_idx_vc->SetSize(2);
+  *args_idx_to_io_idx_vc->MutableData() = {optiling::ArgsRole::kInput, 0, 0};
+  *(args_idx_to_io_idx_vc->MutableData() + 1) = {optiling::ArgsRole::kOutput, 1, 0};
+
+  auto dfx_info_kernel_run = [&]() {
+    auto tmp_context_holder =
+        KernelRunContextFaker()
+            .NodeIoNum(1, 1)
+            .IrInputNum(1)
+            .Inputs({&in_shape, &out_shape, reinterpret_cast<void *>(shape_sizes[0]), launch_arg_holder.get(),
+                     tiling_ws.get(), reinterpret_cast<void *>(ori_param_size),
+                     reinterpret_cast<void *>(is_memcheck_enable), reinterpret_cast<void *>(is_args_exception_enable),
+                     args_sizes.get(), args_idx_to_io_idx.get()})
+            .Outputs({&out_shape})
+            .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
+            .NodeOutputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ)
+            .Build();
+
+    auto context = tmp_context_holder.GetContext<KernelContext>();
+    const KernelRegistry::KernelFuncs *tiling_append_data =
+        KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
+    ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
+    auto &tiling_data = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg_holder.get())->GetTilingData();
+
+    // ori_param_size + input(1) + output(1) + workspace(2) + atomic(index)
+    const uint64_t expected_tiling_data_size =
+        ori_param_size + sizeof(uint64_t) + sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
+    ASSERT_EQ(tiling_data.GetDataSize(), expected_tiling_data_size);
+    const auto dfx_data_ptr = static_cast<int8_t *>(tiling_data.GetData()) + ori_param_size;
+    // 校验memcheck内存
+    EXPECT_EQ(*reinterpret_cast<int64_t *>(dfx_data_ptr), 8224);
+    EXPECT_EQ(*reinterpret_cast<int64_t *>(dfx_data_ptr + sizeof(int64_t)), 8224);
+    EXPECT_EQ(*reinterpret_cast<int64_t *>(dfx_data_ptr + 2 * sizeof(int64_t)), 1);
+    EXPECT_EQ(*reinterpret_cast<int64_t *>(dfx_data_ptr + 3 * sizeof(int64_t)), 2);
+    EXPECT_EQ(*reinterpret_cast<int64_t *>(dfx_data_ptr + 4 * sizeof(int64_t)), 1);  // atomic index
+  };
+
+  dfx_info_kernel_run();
+  ASSERT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits().size(), 1);
+  auto dump_data = ge::DumpStub::GetInstance().GetDynamicUnits()[0];
+  ASSERT_EQ(dump_data.size(), 9);  // 第一次无缓存, 包含size和shape信息
+  EXPECT_EQ(dump_data[0], 8224);   // input_1 size
+  EXPECT_EQ(dump_data[1], 8224);   // output_2 size
+  EXPECT_EQ(dump_data[2], 1);      // workspace_size_1
+  EXPECT_EQ(dump_data[3], 2);      // workspace_size_2
+  EXPECT_EQ(dump_data[4], 3);      // input_1 dim_num
+  EXPECT_EQ(dump_data[5], 1);      // input_1 dim[0]
+  EXPECT_EQ(dump_data[6], 16);     // input_1 dim[1]
+  EXPECT_EQ(dump_data[7], 256);    // input_1 dim[2]
+  EXPECT_EQ(dump_data[8], 0);      // output_1 shape, use 0 as default placeholder
+  // 校验DfxInfo的缓存
+  ASSERT_EQ(tiling_cache.GetTilingCacheValue().dfx_dump_data_num, 4);
+  auto cached_dump_data = tiling_cache.GetTilingCacheValue().dfx_dump_data_holder.get();
+  std::vector<uint64_t> dump_data_vec(cached_dump_data,
+                                      cached_dump_data + tiling_cache.GetTilingCacheValue().dfx_dump_data_num);
+  std::vector<uint64_t> expected_dump_data_vec{8224, 8224, 1, 2};
+  ASSERT_NE(cached_dump_data, nullptr);
+  EXPECT_EQ(dump_data_vec, expected_dump_data_vec);
+  ge::DumpStub::GetInstance().Clear();
+
+  // 第二次执行, 命中缓存, 只有size
+  launch_arg->GetTilingData().SetDataSize(0);
+  launch_arg->SetTilingCacheStatus(RtKernelLaunchArgsEx::TilingCacheStatus::kHit);
+  dfx_info_kernel_run();
+  ASSERT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits().size(), 1);
+  dump_data = ge::DumpStub::GetInstance().GetDynamicUnits()[0];
+  ASSERT_EQ(dump_data.size(), 4);  // 第二次命中缓存, 只包含size
+  EXPECT_EQ(dump_data[0], 8224);   // input_1 size
+  EXPECT_EQ(dump_data[1], 8224);   // output_1 size
+  EXPECT_EQ(dump_data[2], 1);      // workspace_size_1
+  EXPECT_EQ(dump_data[3], 2);      // workspace_size_2
+  ge::DumpStub::GetInstance().Clear();
 }
 }  // namespace kernel
 }  // namespace gert

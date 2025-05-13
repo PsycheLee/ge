@@ -32,14 +32,12 @@ constexpr const char_t *const kUnloadDumpFuncName = "Unload";
 
 // exception dump options
 const std::string kDumpExceptionLite = "lite_exception";  // former name of l0 exception dump
-const std::string kDumpExceptionLiteWithShape = "lite_exception_with_shape";
 const std::string kDumpExceptionBrief = "aic_err_brief_dump";    // l0 exception dump
 const std::string kDumpExceptionNorm = "aic_err_norm_dump";      // l1 exception dump
 const std::string kDumpExceptionDetail = "aic_err_detail_dump";  // npu coredump
 
-const std::set<std::string> kExceptionDumps = {
-  kDumpExceptionLite,   kDumpExceptionLiteWithShape, kDumpExceptionBrief, kDumpExceptionNorm,
-  kDumpExceptionDetail, kLiteExceptionDumpEnable,    kDumpEnable};
+const std::set<std::string> kExceptionDumps = {kDumpExceptionLite,   kDumpExceptionBrief,      kDumpExceptionNorm,
+                                               kDumpExceptionDetail, kLiteExceptionDumpEnable, kDumpEnable};
 
 static bool IsExceptionDumpOpen(const ge::DumpConfig &dump_config) {
   return kExceptionDumps.find(dump_config.dump_exception) != kExceptionDumps.end();
@@ -229,7 +227,6 @@ bool DumpManager::SetExceptionDump(const DumpConfig &dump_config) {
   }
 
   if ((dump_config.dump_exception == kDumpExceptionBrief) || (dump_config.dump_exception == kDumpExceptionLite) ||
-      (dump_config.dump_exception == kDumpExceptionLiteWithShape) ||
       (dump_config.dump_exception == kLiteExceptionDumpEnable)) {
     l0_exception_dump_flag_ = true;
     GELOGI("Enable brief exception dump.");

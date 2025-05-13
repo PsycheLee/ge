@@ -167,10 +167,7 @@ ge::Status ConstructDfxInfo(const ge::OpDescPtr &op_desc,
                             std::string &dfx_info) {
   bool is_mem_check_enable = false;
   (void)ge::AttrUtils::GetBool(op_desc, optiling::kMemoryCheck, is_mem_check_enable);
-
-  uint64_t dump_switch = 0U;
-  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION, dump_switch);
-  is_args_exception_enable = (is_args_exception_enable && ((dump_switch & 0x4U) > 0));
+  bool is_args_exception_enable = Adx::AdumpIsDumpEnable(Adx::DumpType::ARGS_EXCEPTION);
   if (!is_mem_check_enable && !is_args_exception_enable) {
     return ge::SUCCESS;
   }

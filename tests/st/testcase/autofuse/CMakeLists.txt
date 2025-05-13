@@ -40,6 +40,7 @@ target_include_directories(autofuse_test PRIVATE
         ${AIR_CODE_DIR}/base/ascgen-dev/inc
         ${ASCGEN_DIR}
         ${ASCGEN_DIR}/autofuse
+        ${CMAKE_BINARY_DIR}/tests/depends/aihacb_autofusion/
 )
 
 target_link_libraries(autofuse_test PRIVATE

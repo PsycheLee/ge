@@ -186,6 +186,7 @@ struct AiKernelLaunchContext {
     schem = 0;
     dev_fun = 100;
     cfg = {1U,1U, 0U};
+    dfx_arg = {true, true, 12345};
     ComputeNodeDesc node_desc = {.input_num = input_num,
                                  .output_num = output_num,
                                  .workspace_cap = 8,
@@ -715,8 +716,6 @@ TEST_F(AiKernelLaunchST, test_ffts_task_launch) {
 }
 
 TEST_F(AiKernelLaunchST, AiCoreLaunchKernelWithHandle_Success_EnableLiteExeption) {
-  GlobalDumper::GetInstance()->SetEnableFlags(
-      BuiltInSubscriberUtil::BuildEnableFlags<DumpType>({DumpType::kLiteExceptionDump}));
   ge::DumpStub::GetInstance().Clear();
   AiKernelLaunchContext context(2, 1, 0x11, Shape({2, 2, 3}));
   context.WorkSpace(2);

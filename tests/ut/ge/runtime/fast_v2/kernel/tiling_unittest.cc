@@ -19,55 +19,18 @@
 #include "kernel/memory/caching_mem_allocator.h"
 #include "kernel/common_kernel_impl/op_tiling_kernel.h"
 #include "aicore/launch_kernel/rt_kernel_launch_args_ex.h"
+#include "common/tiling_fwk_data_helper.h"
 // v1 need
 #include "register/op_tiling/op_tiling_constants.h"
 #include "register/op_tiling/op_compile_info_manager.h"
 #include "register/op_tiling_registry.h"
 #include "graph/utils/op_desc_utils.h"
-#include "graph/compute_graph.h"
 #include "stub/gert_runtime_stub.h"
 #include "common/op_tiling/tiling_dfx.h"
 #include "depends/profiler/src/dump_stub.h"
 
 namespace gert {
 namespace {
-typedef optiling::CompileInfoPtr (*TilingParseFuncV4)(const ge::Operator &, const ge::AscendString &);
-typedef bool (*TilingFuncV4)(const ge::Operator &, const optiling::CompileInfoPtr, optiling::OpRunInfoV2 &);
-typedef void *(*TilingParseFuncV3)(const ge::Operator &, const ge::AscendString &);
-typedef bool (*TilingFuncV3)(const ge::Operator &, const void *, optiling::OpRunInfoV2 &);
-
-using ComputeNodeDesc = RtKernelLaunchArgsEx::ComputeNodeDesc;
-using TilingCacheStatus = RtKernelLaunchArgsEx::TilingCacheStatus;
-void CreateDefaultArgsInfo(ArgsInfosDesc::ArgsInfo *args_info, size_t input_num, size_t output_num) {
-  auto node_io_num = input_num + output_num;
-  for (size_t idx = 0U; idx < node_io_num; ++idx) {
-    int32_t start_index = (idx < input_num) ? idx : (idx - input_num);
-    auto arg_type = (idx < input_num) ? ArgsInfosDesc::ArgsInfo::ArgsInfoType::INPUT
-                                      : ArgsInfosDesc::ArgsInfo::ArgsInfoType::OUTPUT;
-    if (idx == 1) {
-      args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, -1, 0U);
-    } else {
-      args_info[idx].Init(arg_type, ArgsInfosDesc::ArgsInfo::ArgsInfoFormat::DIRECT_ADDR, start_index, 1U);
-    }
-  }
-}
-std::unique_ptr<uint8_t[]> CreateDefaultArgsInfoDesc(size_t input_num, size_t output_num) {
-  const size_t args_info_num = input_num + output_num;
-  ArgsInfosDesc::ArgsInfo args_info[args_info_num];
-  CreateDefaultArgsInfo(args_info, input_num, output_num);
-  size_t total_size = 0U;
-  const size_t args_info_size = args_info_num * sizeof(ArgsInfosDesc::ArgsInfo);
-  auto args_info_desc_holder = ArgsInfosDesc::Create(args_info_size, total_size);
-  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
-  if (args_info_size > 0) {
-    GELOGD("Copy args info to compute node extended desc mem, size:%lld", args_info_size);
-    GE_ASSERT_EOK(memcpy_s(args_info_desc->MutableArgsInfoBase(), args_info_desc->GetArgsInfoSize(), args_info,
-                           args_info_size) != EOK);
-  }
-  args_info_desc->Init(input_num, output_num, input_num, output_num);
-  return args_info_desc_holder;
-}
-
 ge::graphStatus SuccessTilingFunc(TilingContext *context) {
   return ge::GRAPH_SUCCESS;
 }
@@ -158,28 +121,18 @@ TEST_F(TilingUT, Tiling_PrintTilingData_Success) {
 
 TEST_F(TilingUT, Tiling_PrintTilingCacheStatus_Success) {
   auto run_context = BuildKernelRunContext(2, 9);
-  auto tiling_data = TilingData::CreateCap(10);
-  ComputeNodeDesc node_desc = {.input_num = 2,
-                               .output_num = 10,
-                               .workspace_cap = 8,
-                               .max_tiling_data = 128,
-                               .need_shape_buffer = false,
-                               .need_overflow = false,
-                               .compiled_args_size = 0};
-  auto args_info_desc_holder = CreateDefaultArgsInfoDesc(node_desc.input_num, node_desc.output_num);
-  auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
-  auto holder = RtKernelLaunchArgsEx::Create(node_desc, *args_info_desc);
+  auto holder = CreateLaunchArg(2, 8);
   ASSERT_NE(holder, nullptr);
   auto args = reinterpret_cast<RtKernelLaunchArgsEx *>(holder.get());
-  run_context.value_holder[5].Set(tiling_data.get(), nullptr);
+  run_context.value_holder[5].Set(&(args->GetTilingData()), nullptr);
   run_context.value_holder[10].Set(args, nullptr);
   auto msgs = tiling->trace_printer(run_context);
   ASSERT_EQ(msgs.size(), 1U);
-  ASSERT_TRUE(msgs[0].find("Tiling cache is disabled.") != string::npos);
-  args->SetTilingCacheStatus(TilingCacheStatus::kHit);
+  ASSERT_TRUE(msgs[0].find("Tiling cache status: disabled, ") != string::npos);
+  args->SetTilingCacheStatus(RtKernelLaunchArgsEx::TilingCacheStatus::kHit);
   msgs = tiling->trace_printer(run_context);
   ASSERT_EQ(msgs.size(), 1U);
-  ASSERT_TRUE(msgs[0].find("Tiling cache status: hit.") != string::npos);
+  ASSERT_TRUE(msgs[0].find("Tiling cache status: hit, ") != string::npos);
 }
 
 TEST_F(TilingUT, Tiling_Data_Null_PrintTilingData_Failed) {
@@ -516,8 +469,7 @@ TEST_F(TilingUT, TilingAppendWorkspace_succ) {
 
 TEST_F(TilingUT, TilingMemCheck_succ) {
   ge::DumpStub::GetInstance().Clear();
-  // tiling data
-  auto param = gert::TilingData::CreateCap(2048);
+  auto launch_arg = CreateLaunchArg(1, 1);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
   int64_t shape_sizes[2] = {8224, 4128};
@@ -526,7 +478,7 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
   tiling_ws_vc->SetSize(2);
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
-  int64_t ori_param_size = 20;
+  uint64_t ori_param_size = 20;
   bool is_memcheck_enable = true;
   bool is_args_exception_enable = true;
 
@@ -546,7 +498,7 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
       KernelRunContextFaker()
           .NodeIoNum(1, 1)
           .IrInputNum(1)
-          .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(),
+          .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], launch_arg.get(), (void *)tiling_ws.get(),
                    (void *)ori_param_size, (void *)is_memcheck_enable, (void *)is_args_exception_enable,
                    (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
           .Outputs({&out_shape})
@@ -559,12 +511,12 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
       KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
-  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  auto &tiling_data = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg.get())->GetTilingData();
 
   // ori_param_size + input(1) + output(1) + workspace(2) + atomic(index)
   int64_t total_size = ori_param_size + sizeof(uint64_t) + sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
-  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
-  auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
+  EXPECT_EQ(tiling_data.GetDataSize(), total_size);
+  auto inner_data = (uint8_t *)tiling_data.GetData() + ori_param_size;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);
@@ -586,8 +538,8 @@ TEST_F(TilingUT, TilingMemCheck_succ) {
 
 TEST_F(TilingUT, TilingMemCheck2_succ) {
   ge::DumpStub::GetInstance().Clear();
-  // tiling data
-  auto param = gert::TilingData::CreateCap(2048);
+  auto launch_arg = CreateLaunchArg(1, 1);
+  ASSERT_NE(launch_arg, nullptr);
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
   int64_t shape_sizes[2] = {8224, 4128};
@@ -596,7 +548,7 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
   tiling_ws_vc->SetSize(2);
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
-  int64_t ori_param_size = 20;
+  uint64_t ori_param_size = 20;
   bool is_memcheck_enable = true;
   bool is_args_exception_enable = true;
 
@@ -620,7 +572,7 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
           .NodeIoNum(2, 2)
           .IrInputNum(2)
           .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1],
-                   param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)is_memcheck_enable,
+                   launch_arg.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)is_memcheck_enable,
                    (void *)is_args_exception_enable, (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
           .Outputs({&out_shape, &out_shape})
           .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
@@ -634,12 +586,12 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
       KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
-  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  auto &tiling_data = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg.get())->GetTilingData();
   // ori_param_size + input(1) + inputdesc(1) + output(1) + outputdesc(1) + workspace(2) + atomic(index)
-  int64_t total_size =
+  uint64_t total_size =
       ori_param_size + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
-  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
-  auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
+  EXPECT_EQ(tiling_data.GetDataSize(), total_size);
+  auto inner_data = (uint8_t *)tiling_data.GetData() + ori_param_size;
   // 1*16*256*2(DT_FLOAT16) + 32
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   // args_sizes_vc[1] = 4
@@ -670,8 +622,8 @@ TEST_F(TilingUT, TilingMemCheck2_succ) {
 
 TEST_F(TilingUT, TilingMemCheck3_succ) {
   ge::DumpStub::GetInstance().Clear();
-  // tiling data
-  auto param = gert::TilingData::CreateCap(2048);
+  auto launch_arg = CreateLaunchArg(1, 1);
+  ASSERT_NE(launch_arg, nullptr);
   gert::StorageShape in_shape = {{}, {}};
   gert::StorageShape out_shape = {{}, {}};
   int64_t shape_sizes[2] = {32, 32};
@@ -680,7 +632,7 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
   tiling_ws_vc->SetSize(2);
   *tiling_ws_vc->MutableData() = 1;
   *(tiling_ws_vc->MutableData() + 1) = 2;
-  int64_t ori_param_size = 20;
+  uint64_t ori_param_size = 20;
   bool is_memcheck_enable = true;
   bool is_args_exception_enable = true;
 
@@ -704,7 +656,7 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
           .NodeIoNum(2, 2)
           .IrInputNum(2)
           .Inputs({&in_shape, &in_shape, &out_shape, &out_shape, (void *)shape_sizes[0], (void *)shape_sizes[1],
-                   param.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)is_memcheck_enable,
+                   launch_arg.get(), (void *)tiling_ws.get(), (void *)ori_param_size, (void *)is_memcheck_enable,
                    (void *)is_args_exception_enable, (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
           .Outputs({&out_shape, &out_shape})
           .NodeInputTd(0, ge::DT_FLOAT16, ge::FORMAT_ND, ge::FORMAT_ND)
@@ -718,12 +670,12 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
       KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
-  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  auto &tiling_data = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg.get())->GetTilingData();
   // ori_param_size + input(1) + input(1) + output(1) + output(2) + workspace(2) + atomic(index)
-  int64_t total_size =
+  uint64_t total_size =
       ori_param_size + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
-  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
-  auto inner_data = (uint8_t *)tiling_data->GetData() + ori_param_size;
+  EXPECT_EQ(tiling_data.GetDataSize(), total_size);
+  auto inner_data = (uint8_t *)tiling_data.GetData() + ori_param_size;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 0);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 64);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 32);
@@ -746,11 +698,11 @@ TEST_F(TilingUT, TilingMemCheck3_succ) {
 
 TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
   ge::DumpStub::GetInstance().Clear();
-  // tiling data
-  auto param = gert::TilingData::CreateCap(2048);
-  auto temp_tiling_data = reinterpret_cast<TilingData *>(param.get());
+  auto launch_arg = CreateLaunchArg(1, 1);
+  ASSERT_NE(launch_arg, nullptr);
+  auto &temp_tiling_data = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg.get())->GetTilingData();
   int32_t tiling_data_num = 3;
-  temp_tiling_data->Append(tiling_data_num);
+  temp_tiling_data.Append(tiling_data_num);
 
   gert::StorageShape in_shape = {{1, 16, 256}, {1, 16, 256}};
   gert::StorageShape out_shape = {{1, 16, 256}, {1, 16, 1, 16, 16}};
@@ -781,7 +733,7 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
       KernelRunContextFaker()
           .NodeIoNum(1, 1)
           .IrInputNum(1)
-          .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], param.get(), (void *)tiling_ws.get(),
+          .Inputs({&in_shape, &out_shape, (void *)shape_sizes[0], launch_arg.get(), (void *)tiling_ws.get(),
                    (void *)ori_param_size, (void *)is_memcheck_enable, (void *)is_args_exception_enable,
                    (void *)args_sizes.get(), (void *)args_idx_to_io_idx.get()})
           .Outputs({&out_shape})
@@ -794,13 +746,13 @@ TEST_F(TilingUT, TilingMemCheck_succ_aligned) {
       KernelRegistry::GetInstance().FindKernelFuncs("TilingAppendDfxInfo");
   ASSERT_EQ(tiling_append_data->outputs_creator(nullptr, context), ge::GRAPH_SUCCESS);
   EXPECT_EQ(tiling_append_data->run_func(context), ge::GRAPH_SUCCESS);
-  auto tiling_data = reinterpret_cast<TilingData *>(param.get());
+  auto &tiling_data = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_arg.get())->GetTilingData();
 
   // tiling data align + input(1) + output(1) + workspace(2) + atomic(index)
   int64_t total_size = 8 + sizeof(uint64_t) + sizeof(uint64_t) + 2 * sizeof(uint64_t) + sizeof(uint64_t);
 
-  EXPECT_EQ(tiling_data->GetDataSize(), total_size);
-  auto inner_data = reinterpret_cast<int8_t *>(tiling_data->GetData()) + 8;
+  EXPECT_EQ(tiling_data.GetDataSize(), total_size);
+  auto inner_data = reinterpret_cast<int8_t *>(tiling_data.GetData()) + 8;
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + sizeof(int64_t)), 8224);
   EXPECT_EQ(*reinterpret_cast<int64_t *>(reinterpret_cast<int8_t *>(inner_data) + 2 * sizeof(int64_t)), 1);

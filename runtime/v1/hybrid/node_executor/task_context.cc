@@ -73,6 +73,7 @@ std::unique_ptr<TaskContext> TaskContext::Create(NodeState *const node_state, Su
            node_item.input_start, node_item.output_start);
     return nullptr;
   }
+  GE_ASSERT_NOTNULL(subgraph_context->execution_context_);
   auto task_ctx = MakeUnique<TaskContext>(subgraph_context->execution_context_, node_state, subgraph_context);
   if (task_ctx == nullptr) {
     REPORT_CALL_ERROR("E19999", "Create TaskContext failed for [%s(%s)].",
