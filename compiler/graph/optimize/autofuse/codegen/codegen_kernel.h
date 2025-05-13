@@ -314,7 +314,8 @@ struct ApiAttr {
   int64_t gather_axis = 0;
 };
 
-struct ApiCall {
+class ApiCall {
+public:
   ascir::AxisId axis;
   int64_t depth;
   ascir::ComputeUnit unit;
@@ -325,7 +326,7 @@ struct ApiCall {
   bool enable_cache { false };
 
   explicit ApiCall(const ascir::NodeView &node);
-  Status Init(const ascir::NodeView &node);
+  virtual Status Init(const ascir::NodeView &node);
   Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
   Status PostProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -333,7 +334,7 @@ struct ApiCall {
 
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
 
-  Status ParseAttr(const ascir::NodeView &node);
+  virtual Status ParseAttr(const ascir::NodeView &node);
   std::string WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
   std::string WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
   void WaitInputs(const TPipe& tpipe, std::stringstream& ss) const;
