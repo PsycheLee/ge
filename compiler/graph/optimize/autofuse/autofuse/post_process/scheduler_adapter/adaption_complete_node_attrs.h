@@ -204,8 +204,8 @@ inline Status UpdateInvalidIndices(const NodePtr &node, std::vector<int64_t> &gr
       if (tensor_attr->repeats[idx] == kSymbolOne && tensor_attr->strides[idx] == kSymbolZero) {
         ++it;
       } else {
-        GELOGI("node %s %s output(%u), axis idx %s is valid, del idx from graph invalid axis indices.",
-               node->GetName().c_str(), node->GetType().c_str(), i);
+        GELOGI("node %s %s output(%u), axis idx %" PRId64 " is valid, del idx from graph invalid axis indices.",
+               node->GetName().c_str(), node->GetType().c_str(), i, idx);
         // 有node的输出tensor的repeat和stride不为1和0，说明该轴是有效的，从graph_invalid_axis_id中删除
         it = graph_invalid_axis_id.erase(it);
       }
