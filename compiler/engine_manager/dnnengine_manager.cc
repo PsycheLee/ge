@@ -623,7 +623,7 @@ std::string DNNEngineManager::GetHostCpuEngineName(const std::vector<OpInfo> &op
 const std::map<std::string, SchedulerConf> &DNNEngineManager::GetSchedulers() const { return schedulers_; }
 
 Status DNNEngineManager::ParserJsonFile() {
-  GELOGI("Begin to parser json file");
+  GELOGI("Begin to parse json file");
   std::string json_file_path = "plugin/nnengine/ge_config/engine_conf.json";
   std::string path = GetModelPath();
   path.append(json_file_path);
