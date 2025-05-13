@@ -22,8 +22,7 @@ def generate_cmake_lists(args: argparse.Namespace):
     source += "project(Ascend_C)\n"
     source += "set(CMAKE_CXX_STANDARD 17)\n"
     source += "set(CMAKE_CXX_STANDARD_REQUIRED ON)\n\n"
-    soc_version = get_soc_spec("FULL_SOC_VERSION").lower()
-    source += f"set(SOC_VERSION {soc_version} CACHE STRING \"system on chip type\")\n"
+    source += f"set(SOC_VERSION ascend910b1 CACHE STRING \"system on chip type\")\n"
 
     # 获取特定环境变量的值
     home_dir = os.environ.get('ASCEND_OPP_PATH')

@@ -224,7 +224,7 @@ std::string TilingLib::GenTilingFuncForInductor(const std::vector<ascir::Schedul
 
   ss << "extern \"C\" int64_t " << func << "(";
   ss << shape_dim_def.str();
-  ss << tiling <<"* tiling, uint32_t* workspaceSize, uint64_t *blockDim,";
+  ss << tiling <<"* tiling, uint32_t* workspaceSize, uint32_t *blockDim,";
   ss << " ResLimit *res_limit = nullptr)" << std::endl;
   ss << "{" << std::endl;
 
