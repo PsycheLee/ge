@@ -34,11 +34,12 @@ template <typename T, int dim_size>
 inline __aicore__ void ConcatExtendColumnAligned(const ConcatParams<T, dim_size> &dst,
                                                  const ConcatParams<T, dim_size> &src,
                                                  const uint32_t &curr_column_cnt) {
-  uint32_t row_cnt = src.shape[0];
-  uint32_t colum_cnt = src.stride[0];  // padding对齐之后的行数
-  for (size_t i = 0U; i < row_cnt; i++) {
-    DataCopy(dst.tensor[i * dst.stride[0] + curr_column_cnt], src.tensor[i * colum_cnt], colum_cnt);
-  }
+  uint16_t row_cnt = src.shape[0];
+  uint16_t colum_cnt = src.stride[0];  // padding对齐之后的行数
+  uint16_t align_size = (uint16_t)(kDataBlockSize / sizeof(T));
+  DataCopyParams repeat_param = {row_cnt, (uint16_t)(colum_cnt / align_size), 0,
+                                (uint16_t)((dst.stride[0] - colum_cnt) / align_size)};
+  DataCopy(dst.tensor[curr_column_cnt], src.tensor[0], repeat_param);
   return;
 }
 
@@ -283,11 +284,13 @@ inline __aicore__ void DataCopyToDst(const ConcatParams<T, dim_size> &dst,
   constexpr uint32_t copied_align = GetColumnCopiedAlign<T>();
   // 需要拷贝的列数
   uint32_t column_copied = ((row_cnt + copied_align - 1) / copied_align) * copied_align;
-  for (int k = 0; k < row.rows_cur_loop; k++) {
-    DataCopy(
-        dst.tensor[kPerLoopRowSize * row.row_loop * dst.stride[0] + k * dst.stride[0] + column_align_cnt],
-        tmp_buf2[k * final_column_cnt], column_copied);
-  }
+  // dst开始拷贝的位置
+  uint32_t dst_start_pos = kPerLoopRowSize * row.row_loop * dst.stride[0] + column_align_cnt;
+  uint16_t align_size = (uint16_t)(kDataBlockSize / sizeof(T));
+  DataCopyParams repeat_param = {(uint16_t)row.rows_cur_loop, (uint16_t)(column_copied / align_size),
+                                (uint16_t)((final_column_cnt - column_copied) / align_size),
+                                (uint16_t)((dst.stride[0] - column_copied) / align_size)};
+  DataCopy(dst.tensor[dst_start_pos], tmp_buf2[0], repeat_param);
 }
 
 template <typename T, int dim_size>
