@@ -572,6 +572,7 @@ TEST_F(st_op_judge_by_custom_dtypes, mat_mul_v2_check_support_without_custom)
   EXPECT_EQ(op_desc->GetOutputDesc(0).GetDataType(), DT_FLOAT);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_FLOAT);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_FLOAT);
@@ -611,6 +612,7 @@ TEST_F(st_op_judge_by_custom_dtypes, mat_mul_v2_check_support_not_pass)
   EXPECT_EQ(op_desc->GetOutputDesc(0).GetDataType(), DT_FLOAT);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_FLOAT16);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_FLOAT);
@@ -650,6 +652,7 @@ TEST_F(st_op_judge_by_custom_dtypes, mat_mul_v2_check_support_pass)
   EXPECT_EQ(op_desc->GetOutputDesc(0).GetDataType(), DT_FLOAT);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_FLOAT16);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_FLOAT16);
@@ -689,6 +692,7 @@ TEST_F(st_op_judge_by_custom_dtypes, mat_mul_v3_check_support_pass)
   EXPECT_EQ(op_desc->GetOutputDesc(0).GetDataType(), DT_FLOAT);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_FLOAT16);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_FLOAT16);
@@ -724,6 +728,7 @@ TEST_F(st_op_judge_by_custom_dtypes, mat_mul_v3_check_support_without_custom)
   EXPECT_EQ(op_desc->GetOutputDesc(0).GetDataType(), DT_FLOAT);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_FLOAT);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_FLOAT);
@@ -756,6 +761,7 @@ TEST_F(st_op_judge_by_custom_dtypes, custom_op_check_support_pass1)
   EXPECT_EQ(op_desc->HasAttr(fe::FE_IMPLY_TYPE), true);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_INT32);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_INT32);
@@ -790,6 +796,7 @@ TEST_F(st_op_judge_by_custom_dtypes, custom_op_check_support_pass2)
   EXPECT_EQ(op_desc->HasAttr(fe::FE_IMPLY_TYPE), true);
 
   ret = op_format_dtype_judge_ptr_->Judge(*graph);
+  ret = op_format_dtype_judge_ptr_->SetFormat(*graph);
   EXPECT_EQ(fe::SUCCESS, ret);
   EXPECT_EQ(op_desc->GetInputDesc(0).GetDataType(), DT_FLOAT16);
   EXPECT_EQ(op_desc->GetInputDesc(1).GetDataType(), DT_FLOAT16);

@@ -204,6 +204,8 @@ class FEGraphOptimizer : public ge::GraphOptimizer {
 
   Status OptimizeOriginalGraphJudgeInsert(ge::ComputeGraph& graph) override;
 
+  Status OptimizeOriginalGraphJudgeFormatInsert(ge::ComputeGraph& graph) override;
+
   Status OptimizeAfterGraphNormalization(const ge::ComputeGraphPtr &graph) override;
 
   Status GraphFusionAfterJudge(ge::ComputeGraph& graph) const;

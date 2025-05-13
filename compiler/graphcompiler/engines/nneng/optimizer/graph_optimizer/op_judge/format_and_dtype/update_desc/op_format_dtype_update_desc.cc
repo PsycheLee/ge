@@ -30,10 +30,11 @@ Status OpFormatDtypeUpdateDesc::Initialize() {
   FE_CHECK_NOTNULL(op_format_dtype_update_tensor_desc_ptr_);
   return SUCCESS;
 }
-Status OpFormatDtypeUpdateDesc::UpdateTensorDescInfo(const OpKernelInfoPtr &op_kernel_info_ptr,
-                                                     const uint32_t &matched_index,
-                                                     const IndexNameMap &tensor_index_name_map, const bool &is_input,
-                                                     ge::NodePtr &node_ptr) {
+
+Status OpFormatDtypeUpdateDesc::UpdateTensorDescInfo(const OpKernelInfoPtr& op_kernel_info_ptr,
+                                                    const uint32_t& matched_index,
+                                                    const IndexNameMap& tensor_index_name_map, const bool& is_input,
+                                                    ge::NodePtr& node_ptr, const bool is_dtype) {
   FE_CHECK_NOTNULL(node_ptr);
   ge::OpDescPtr op_desc_ptr = node_ptr->GetOpDesc();
   FE_CHECK_NOTNULL(op_desc_ptr);
@@ -56,7 +57,8 @@ Status OpFormatDtypeUpdateDesc::UpdateTensorDescInfo(const OpKernelInfoPtr &op_k
                       op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(is_input), i);
       return OP_JUDGE_MAP_KEY_FIND_FAILED;
     }
-
+    FE_LOGD("[UpdTensorDesc] Update %s Node[%s, %s]: %s map is [%u, %s].", DtypeFormatToString(is_dtype).c_str(),
+            op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(is_input), i, tensor_iter->second.c_str());
     InputOrOutputInfoPtr tensor_info_ptr = nullptr;
     Status ret = op_kernel_info_ptr->GetTensorInfoByName(is_input, tensor_iter->second, tensor_info_ptr);
     if (ret != SUCCESS) {
@@ -68,20 +70,41 @@ Status OpFormatDtypeUpdateDesc::UpdateTensorDescInfo(const OpKernelInfoPtr &op_k
     FE_CHECK_NOTNULL(tensor_info_ptr);
     ge::GeTensorDescPtr tensor_desc = is_input ? op_desc_ptr->MutableInputDesc(i) : op_desc_ptr->MutableOutputDesc(i);
     UpdateInfo update_info = {op_kernel_info_ptr, tensor_info_ptr, matched_index, node_ptr, i, *tensor_desc, is_input};
-    ret = op_format_dtype_update_tensor_desc_ptr_->UpdateDtype(update_info);
-    if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Fail to update date type of node[%s, %s].",
-                      node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
-      return ret;
+    if (is_dtype) {
+      ret = op_format_dtype_update_tensor_desc_ptr_->UpdateDtype(update_info);
+    } else {
+      ret = op_format_dtype_update_tensor_desc_ptr_->UpdateFormat(update_info);
     }
-    ret = op_format_dtype_update_tensor_desc_ptr_->UpdateFormat(update_info);
     if (ret != SUCCESS) {
-      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Fail to update format of node[%s, %s].",
-                      node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
+      REPORT_FE_ERROR("[GraphOptJdgInst][UpdFmtAndDtype][UpdTensorDesc] Fail to update %s of node[%s, %s].",
+                     DtypeFormatToString(is_dtype).c_str(), node_ptr->GetName().c_str(), node_ptr->GetType().c_str());
       return ret;
     }
   }
   return SUCCESS;
 }
 
+Status OpFormatDtypeUpdateDesc::UpdateTensorDtypeInfo(const OpKernelInfoPtr &op_kernel_info_ptr,
+                                                     const uint32_t &matched_index,
+                                                     const IndexNameMap &tensor_index_name_map, const bool &is_input,
+                                                     ge::NodePtr &node_ptr) {
+  return UpdateTensorDescInfo(op_kernel_info_ptr, matched_index, tensor_index_name_map,
+                              is_input, node_ptr);
+}
+
+Status OpFormatDtypeUpdateDesc::UpdateTensorFormatInfo(const OpKernelInfoPtr &op_kernel_info_ptr,
+                                                      const uint32_t &matched_index,
+                                                      const IndexNameMap &tensor_index_name_map, const bool &is_input,
+                                                      ge::NodePtr &node_ptr) {
+  return UpdateTensorDescInfo(op_kernel_info_ptr, matched_index, tensor_index_name_map,
+                              is_input, node_ptr, false);
+}
+
+const std::string OpFormatDtypeUpdateDesc::DtypeFormatToString(bool is_dtype) {
+  if (is_dtype) {
+    return "dtype";
+  } else {
+    return "format";
+  }
+}
 }  // namespace fe

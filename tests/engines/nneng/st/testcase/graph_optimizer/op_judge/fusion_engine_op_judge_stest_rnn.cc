@@ -107,7 +107,8 @@ TEST_F(STEST_fusion_engine_op_judge_unittest_Fz_RNN, test_01){
   ge::NodePtr node1 = graph->AddNode(op1);
 
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_resultfz_rnn({4, 64, 16, 16});
@@ -158,6 +159,7 @@ TEST_F(STEST_fusion_engine_op_judge_unittest_Fz_RNN, test_02){
 
 
   Status ret1 = op_format_dtype_judge_ptr_->JudgeByNode(node1);
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_resultfz_rnn({4, 64, 16, 16});

@@ -327,6 +327,8 @@ TEST_F(OptimizeOriginalGraphProcess310BTest, optimize_origin_graph_quant_case1) 
   EXPECT_EQ(graph->GetDirectNodesSize(), 9);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 19);
   size_t trans_count = 0;
   size_t cast_count = 0;
@@ -358,6 +360,8 @@ TEST_F(OptimizeOriginalGraphProcess310BTest, optimize_origin_graph_quant_case2) 
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 9);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 18);
   size_t trans_count = 0;
@@ -397,6 +401,8 @@ TEST_F(OptimizeOriginalGraphProcess310BTest, optimize_origin_graph_quant_dump_ab
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(graph->GetDirectNodesSize(), 21);
   ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*graph);
+  EXPECT_EQ(ret, SUCCESS);
+  ret = graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*graph);
   EXPECT_EQ(ret, SUCCESS);
   // EXPECT_EQ(graph->GetDirectNodesSize(), 37);
   size_t quant_count = 0;

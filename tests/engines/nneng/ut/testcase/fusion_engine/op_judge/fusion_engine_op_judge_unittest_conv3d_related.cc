@@ -111,8 +111,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_01){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -171,8 +173,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_02){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -232,8 +236,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_03){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -293,8 +299,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_04){
     ge::NodePtr node2 = graph->AddNode(op2);
     GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-    Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-    Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+    Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+    Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
     ASSERT_EQ(ret1, fe::SUCCESS);
     ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -354,8 +362,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_05){
     ge::NodePtr node2 = graph->AddNode(op2);
     GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-    Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-    Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+    Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+    Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
     ASSERT_EQ(ret1, fe::SUCCESS);
     ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -436,13 +446,17 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_expand_dim_NDHWC){
   ge::AttrUtils::SetInt(op4, FE_IMPLY_TYPE, 6);
   ge::NodePtr node_4 = graph->AddNode(op4);
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_2, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
-  Status ret3 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_3, "tbe-custom");
+  Status ret3 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_3, "tbe-custom");
+  ret3 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_3, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
-  Status ret4 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_4, "tbe-custom");
+  Status ret4 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_4, "tbe-custom");
+  ret4 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_4, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_result6_d_1({1, 1, 3, 1, 1, 16});
@@ -537,13 +551,17 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_expand_dim_NCDHW){
   ge::AttrUtils::SetInt(op4, FE_IMPLY_TYPE, 6);
   ge::NodePtr node_4 = graph->AddNode(op4);
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_2, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
-  Status ret3 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_3, "tbe-custom");
+  Status ret3 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_3, "tbe-custom");
+  ret3 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_3, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
-  Status ret4 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_4, "tbe-custom");
+  Status ret4 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_4, "tbe-custom");
+  ret4 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_4, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_result6_d_1({1, 1, 3, 1, 1, 16});
@@ -650,7 +668,8 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_N
   op1->AddOutputDesc("z", tensor_x_desc);
   ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
   ge::NodePtr node_1 = graph->AddNode(op1);
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_result_x({44});
@@ -752,7 +771,8 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_N
   op1->AddOutputDesc("z", tensor_x_desc);
   ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
   ge::NodePtr node_1 = graph->AddNode(op1);
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_result_x({1, 44, 1, 1, 1});
@@ -854,7 +874,8 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_D
   op1->AddOutputDesc("z", tensor_x_desc);
   ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
   ge::NodePtr node_1 = graph->AddNode(op1);
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_result_x({1, 44, 1, 1, 1});
@@ -956,7 +977,8 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_opjudge_update_shape_D
   op1->AddOutputDesc("z", tensor_x_desc);
   ge::AttrUtils::SetInt(op1, FE_IMPLY_TYPE, 6);
   ge::NodePtr node_1 = graph->AddNode(op1);
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node_1, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node_1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node_1, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
 
   vector<int64_t> dim_result_x({1, 44, 1, 1, 1});
@@ -1028,8 +1050,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_unknown_shape_01){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -1099,8 +1123,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_unknown_shape_02){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -1170,8 +1196,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_unknown_shape_03){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -1241,8 +1269,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_unknown_shape_04){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
   
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
@@ -1312,8 +1342,10 @@ TEST_F(UTEST_fusion_engine_op_judge_unittest_conv3d, test_unknown_shape_05){
   ge::NodePtr node2 = graph->AddNode(op2);
   GraphUtils::AddEdge(node1->GetOutDataAnchor(0), node2->GetInDataAnchor(0));
 
-  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node1, "tbe-custom");
-  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeAndFormatByPrecisionMode(node2, "tbe-custom");
+  Status ret1 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node1, "tbe-custom");
+  ret1 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node1, "tbe-custom");
+  Status ret2 = op_format_dtype_judge_ptr_->SetDtypeByPrecisionMode(node2, "tbe-custom");
+  ret2 = op_format_dtype_judge_ptr_->SetFormatByJudgeResult(node2, "tbe-custom");
   ASSERT_EQ(ret1, fe::SUCCESS);
   ASSERT_EQ(ret2, fe::SUCCESS);
 
