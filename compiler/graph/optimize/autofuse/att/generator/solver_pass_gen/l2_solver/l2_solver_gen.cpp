@@ -185,7 +185,7 @@ namespace att
     return strs;
   }
 
-  std::string L2TileSolverGen::GenSolverInvokeDoc() {
+  std::string L2TileSolverGen::GenSolverInvokeDoc() const {
     std::string strs = "";
     strs += "定义L2求解器调用函数\n";
     strs += "@param tiling_data 输入参数为tiling_data\n";

@@ -226,7 +226,7 @@ using ContainerPtr = std::shared_ptr<Container>;
 
 struct Queue : public Container {
   explicit Queue(const std::string &name) : Container(name) {}
-  int64_t GetBufferNum() const
+  int64_t GetBufferNum() const override
   {
     return buffer_num;
   }
@@ -235,7 +235,7 @@ struct Queue : public Container {
 
 struct Buf : public Container {
   explicit Buf(const std::string &name) : Container(name) {}
-  int64_t GetBufferNum() const
+  int64_t GetBufferNum() const override
   {
     return buffer_num;
   }
@@ -244,7 +244,7 @@ struct Buf : public Container {
 
 struct GlobalCache : public Container {
   explicit GlobalCache(const std::string &name) : Container(name) {}
-  int64_t GetBufferNum() const
+  int64_t GetBufferNum() const override
   {
     return buffer_num;
   }

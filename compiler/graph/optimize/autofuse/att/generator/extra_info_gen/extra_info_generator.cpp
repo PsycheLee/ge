@@ -102,25 +102,25 @@ bool CheckFullLeftCover(int32_t value, std::vector<std::vector<int64_t>> interva
   }
   std::vector<bool> blank = std::vector<bool>(value);
   for (int32_t i = 0; i < value; ++i) {
-    blank[i] = false;
+    blank[static_cast<size_t>(i)] = false;
   }
   for (const auto interval : intervals) {
     if (interval.size() == 2u && interval[0] >= 0 && interval[1] >= 0) {
       for (int32_t i = interval[0]; i <= interval[1]; ++i) {
         if (i < value) {
-          blank[i] = true;
+          blank[static_cast<size_t>(i)] = true;
         }
       }
     } else if (interval.size() == 1u && interval[0] >= 0) {
       if (interval[0] >= 0) {
         if (interval[0] < value) {
-          blank[interval[0]] = true;
+          blank[static_cast<size_t>(interval[0])] = true;
         }
       }
     }
   }
   for (int32_t i = 0; i < value; ++i) {
-    if (!blank[i]) {
+    if (!blank[static_cast<size_t>(i)]) {
       return false;
     }
   }
@@ -218,7 +218,7 @@ bool IsValidVariableName(const std::string& name) {
   return std::regex_match(name, pattern);
 }
 
-ge::Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   uint32_t var_num = args_manager.GetInputAtts().size();
   std::string input_num = "   input_num_ = " + std::to_string(var_num) + ";\n";
   def_func.emplace_back(input_num);
@@ -236,7 +236,7 @@ ge::Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_mana
   return ge::SUCCESS;
 }
 
-ge::Status ExtraInfoGenerator::WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   const auto &input_atts = args_manager.GetInputAtts();
   std::string input_format;
   for (const auto &input_att : input_atts) {
@@ -300,7 +300,7 @@ ge::Status GenDimMap(const std::map<std::string, std::map<uint32_t, std::vector<
   return ge::SUCCESS;
 }
 
-ge::Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   std::string var_str;
   std::string input_dim;
   std::map<uint32_t, uint32_t> max_dim;
@@ -316,7 +316,7 @@ ge::Status ExtraInfoGenerator::WriteInputShapeDimParam(const ArgsManager &args_m
   return ge::SUCCESS;
 }
 
-ge::Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   uint32_t idx = 0u;
   std::string str_idx;
   std::string attr_info;
@@ -337,7 +337,7 @@ ge::Status ExtraInfoGenerator::WriteInputAttrParam(const std::map<uint32_t, std:
   return ge::SUCCESS;
 }
 
-ge::Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   auto axis_map = args_manager.GetAxisMap();
   ge::CodePrinter printer;
   std::string var_name;
@@ -378,7 +378,7 @@ ge::Status ExtraInfoGenerator::WriteCheckShapeFunc(const ArgsManager &args_manag
   return ge::SUCCESS;
 }
 
-ge::Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   auto axis_map = args_manager.GetAxisContinousMap();
   ge::CodePrinter printer;
   std::string impl_func;
@@ -591,7 +591,6 @@ ge::Status ExtraInfoGenerator::GenGetShapeAttr(const ArgsManager &args_manager, 
       }
       used_code += "    tiling_data.set_" + pair.first + "(" + pair.first + "_size);\n";
       used_code += "    OP_LOGD(OP_NAME, \"[PROF]Initiate " + pair.first + " to %d.\", tiling_data.get_" + pair.first + "());\n";
-      break;
     }
   }
   if (!used_code.empty()) {

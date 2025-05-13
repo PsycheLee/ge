@@ -38,7 +38,7 @@ class ArgsReplacer {
   Expr ReplaceCommonExpr(const Expr &e, uint32_t align, ExprExprMap &new_expr_ori_expr_map,
                          ExprExprMap &new_expr_replacements);
 
-  bool IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors);
+  bool IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors) const;
   bool InitWithEqCons(const std::map<std::string, std::vector<std::pair<Expr, Expr>>> &eq_exprs);
   bool GetLeafExprs();
   void GetAlignReplacedVars(const Expr &expr);

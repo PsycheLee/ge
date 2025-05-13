@@ -49,7 +49,7 @@ namespace att {
   public:
     explicit AxesReorderSolverGen(const std::string &tiling_case_id, const std::string &type_name)
         : SolverGen(tiling_case_id, type_name) {}
-    ~AxesReorderSolverGen() = default;
+    ~AxesReorderSolverGen() override = default;
     std::string GenSolverClassImpl() override;
     std::string GenSolverFuncImpl() override;
     std::string GenSolverFuncInvoke() override;
@@ -108,7 +108,7 @@ namespace att {
     std::string InitiateArgs();
     std::string InitiateBufferConsArgs(uint32_t cons_idx, HardwareDef hardware, const Expr &cons);
     std::string InitiateCutConsArgs(uint32_t cons_idx, const Expr &cons, bool &is_mc_mixed);
-    std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);
+    std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const;
     std::string SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons);
     std::string GenUpperBoundFunc(const Expr &var);
     std::string GenUpperBoundInfo(const Expr &var);
@@ -118,7 +118,7 @@ namespace att {
     std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons);
     std::string GenInput(std::vector<Expr> &all_cons);
     std::string GenSetTiling();
-    std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons);
+    std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::vector<Expr> mc_args_;
     std::vector<Expr> input_args_;
     std::vector<Expr> const_args_;

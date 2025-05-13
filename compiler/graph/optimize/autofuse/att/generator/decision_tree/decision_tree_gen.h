@@ -26,8 +26,9 @@
 #include "base/att_const_values.h"
 
 using json = nlohmann::json;
+using GetTilingT = bool (*)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
+
 namespace att {
-typedef bool (*GetTilingT)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);
 class DecisionTreeGenerator {
  public:
   DecisionTreeGenerator(const std::vector<ModelInfo> &model_info_list, const std::string &op_name,
@@ -65,7 +66,7 @@ class DecisionTreeGenerator {
   ge::Status StartTrainingProcess();
   // dump input shapes(only for debug)
   void DumpShapes();
-  ge::Status AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range);
+  ge::Status AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range) const;
   ge::Status UpdateRange(ArgsManager &args_manager, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range);
   std::vector<ModelInfo> model_info_list_;
   std::string op_name_;

@@ -194,7 +194,7 @@ bool AxesReorderSolverGen::VarCmp(Expr &a, Expr &b) {
   return a.Str().get() < b.Str().get();
 }
 
-std::vector<uint32_t> AxesReorderSolverGen::GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) {
+std::vector<uint32_t> AxesReorderSolverGen::GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const {
   std::vector<uint32_t> relate_cons;
   for (uint32_t i = 0u; i < all_cons.size(); ++i) {
     if (CheckExist(all_cons[i].FreeSymbols(), arg)) {
@@ -382,7 +382,7 @@ std::string AxesReorderSolverGen::InitiateArgs() {
   return strs;
 }
 
-std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) {
+std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const {
   std::string strs = "";
   strs += "    auto cons" + std::to_string(cons_idx) + "Eval = [](TilingVariable **rel_tiling_vars, "
         "Variable **rel_in_shapes, int32_t rel_hw_spec) {\n";

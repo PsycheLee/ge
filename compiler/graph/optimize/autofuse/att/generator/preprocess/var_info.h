@@ -54,8 +54,8 @@ struct VarInfo {
   uint32_t const_value{0u};
   std::vector<Expr> orig_axis_size;
 };
-typedef std::map<Expr, VarInfo, ExprCmp> ExprInfoMap;
-typedef std::map<Expr, Expr, ExprCmp> ExprExprMap;
+using ExprInfoMap = std::map<Expr, VarInfo, ExprCmp>;
+using ExprExprMap = std::map<Expr, Expr, ExprCmp>;
 std::string MakeJson(const ExprInfoMap& expr_info_map);
 void to_json(nlohmann::json &j, const std::vector<HardwareDef> &scopes);
 void to_json(nlohmann::json &j, const Replacement &exprs);

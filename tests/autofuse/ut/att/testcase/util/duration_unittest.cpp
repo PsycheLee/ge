@@ -68,4 +68,11 @@ TEST_F(DurationUnitTest, with_tiling_ctx) {
   bool res = GenTilingImpl(op_name, graphs, options);
   EXPECT_EQ(res, true);
 }
+
+TEST_F(DurationUnitTest, DurationGuard) {
+  extern uint32_t kg_duration_level;
+  kg_duration_level = 1U;
+  EXPECT_EQ(DurationGuardGenCode(TilingFuncDurationType::TILING_FUNC_DURATION_DOTILING), "");
+  EXPECT_NE(DurationGuardGenCode(TilingFuncDurationType::TILING_FUNC_DURATION_TOTAL), "");
+}
 } //namespace

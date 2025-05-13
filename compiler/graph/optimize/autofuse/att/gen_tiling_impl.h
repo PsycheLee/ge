@@ -18,8 +18,8 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "../common/schedule_result.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 
 namespace att {
 extern "C" {

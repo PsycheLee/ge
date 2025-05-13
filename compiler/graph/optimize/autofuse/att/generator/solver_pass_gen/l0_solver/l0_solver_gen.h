@@ -16,7 +16,6 @@
 #ifndef ATT_L0_SOLVER_GEN_H_
 #define ATT_L0_SOLVER_GEN_H_
 #include <iostream>
-#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -33,7 +32,7 @@ namespace att
   public:
     explicit L0TileSolverGen(const std::string &tiling_case_id, const std::string &type_name)
       : SolverGen(tiling_case_id, type_name) {}
-    ~L0TileSolverGen() = default;
+    ~L0TileSolverGen() override = default;
     std::string GenSolverClassImpl() override;
     std::string GenSolverFuncImpl() override;
     std::string GenSolverFuncInvoke() override;
@@ -66,7 +65,7 @@ namespace att
     bool IsMulticoreArg(const Expr &arg);
     bool CheckIsInnerMost(const Expr &arg);
     std::string GenClassDef();
-    std::string GenSolverInvokeDoc();
+    std::string GenSolverInvokeDoc() const;
     std::string GenInitTilingData(); 
     std::vector<Expr> l0_args_;
     std::map<HardwareDef, Expr> buffer_use_map_;

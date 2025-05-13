@@ -160,7 +160,7 @@ namespace att
     return strs;
   }
 
-  std::string L0TileSolverGen::GenSolverInvokeDoc() {
+  std::string L0TileSolverGen::GenSolverInvokeDoc() const {
     std::string strs = "";
     strs += "定义L0求解器调用函数\n";
     strs += "@param tiling_data 输入参数为tiling_data\n";

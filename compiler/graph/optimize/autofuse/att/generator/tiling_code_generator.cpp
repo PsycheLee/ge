@@ -106,7 +106,7 @@ ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
       group_num++;
       all_model_infos.insert(all_model_infos.end(), sub_graphs.second.begin(), sub_graphs.second.end());
     }
-    schedule_result_score_func[kModelInfoLevel::kScheduleResultLevel][impl_graph_groups.second.impl_graph_id] =
+    schedule_result_score_func[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][impl_graph_groups.second.impl_graph_id] =
         impl_graph_groups.second.score_func;
   }
   GE_ASSERT_TRUE(group_num != 0UL, "group num is zero of op type = %s.", op_type.c_str());

@@ -326,4 +326,25 @@ TEST_F(TestAscendGraphParser, case_global_container)
   ascir_tensor_info.mem.reuse_id = 0;
   EXPECT_EQ(ascend_graph_parser.ConstructGlobalContainer(ascir_tensor_info), ge::SUCCESS);
 }
+
+TEST_F(TestAscendGraphParser, TestPrint)
+{
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser parser(tuning_space);
+
+  Tensor tensor;
+  EXPECT_NE(parser.TuningSpacePrint(tensor), "");
+
+  SubAxis sub_axis;
+  EXPECT_NE(parser.TuningSpacePrint(sub_axis), "");
+
+  NodeInfo node;
+  EXPECT_NE(parser.TuningSpacePrint(node), "");
+
+  Queue container = Queue("queue");
+  EXPECT_NE(parser.TuningSpacePrint(container), "");
+
+  EXPECT_NE(parser.TuningSpacePrint(), "");
+}
 }

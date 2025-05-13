@@ -75,8 +75,8 @@ namespace att
     std::string L2SolverPassClassGen();
     std::string GeneralSolverPassClassGen();
 
-    template<typename Func>
-    std::pair<std::string, std::string> GenerateSolverPassFunc(Func gen_solver_gen_func);
+    template<typename SpecificSolverGen>
+    std::pair<std::string, std::string> GenerateSolverPassFunc(SpecificSolverGen solver_gen);
     std::pair<std::string, std::string> SolverPassFuncGen(SolverType type, bool force_search);
     std::pair<std::string, std::string> L0SolverPassFuncGen();
     std::pair<std::string, std::string> L2SolverPassFuncGen();

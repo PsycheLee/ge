@@ -40,7 +40,7 @@ private:
   ge::Status GetCoTensorSizeExpr(const std::vector<std::vector<TensorPtr>> &co_tensors, Expr &expr) const;
 
   // 获取container的占用size信息
-  ge::Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr);
+  ge::Status GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) const;
 
   // GetTotalBufferOccup具体实现
   ge::Status GetBufferOccupInContainer(std::unordered_map<HardwareDef, Expr> &buffer_occup,

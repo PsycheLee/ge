@@ -18,16 +18,9 @@
 #define ATT_BASIC_BASIC_TYPE_H_
 #include <limits>
 #include <string>
-#include <cctype>
-#include <cfloat>
-#include <climits>
 #include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <stdexcept>
 #include <tuple>
-#include <utility>
 #include <vector>
 #include <fstream>
 #include <iostream>
@@ -35,6 +28,7 @@
 #include <cmath>
 #include <map>
 #include <algorithm>
+#include "graph/def_types.h"
 #include "graph/symbolizer/symbolic.h"
 #include "graph/expression/const_values.h"
 
@@ -78,7 +72,7 @@ enum class AxisPosition {
   POSERR = std::numeric_limits<int32_t>::max()
 };
 
-enum SocVersion {
+enum class SocVersion {
   ASCEND910B2 = 0,
   ASCEND910B4,
   ASCEND910D,
@@ -146,7 +140,7 @@ inline std::string GetSymbolName(const Expr &e) {
   if (!e.IsValid()) {
     return "";
   }
-  const ge::Symbol *sym = reinterpret_cast<const ge::Symbol *>(&e);
+  const ge::Symbol *sym = ge::PtrToPtr<Expr, const ge::Symbol>(&e);
   if (sym->GetName() == nullptr) {
     return "";
   }
@@ -173,8 +167,8 @@ struct ExprCmp {
   }
 };
 
-typedef std::map<Expr, Expr, ExprCmp> ExprExprMap;
-typedef std::map<Expr, uint32_t, ExprCmp> ExprUintMap;
+using ExprExprMap = std::map<Expr, Expr, ExprCmp>;
+using ExprUintMap = std::map<Expr, uint32_t, ExprCmp>;
 
 template<typename T>
 inline Expr CreateExpr(T value) {

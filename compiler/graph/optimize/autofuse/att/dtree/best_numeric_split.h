@@ -17,7 +17,7 @@
 #ifndef DTREE_BEST_NUMERIC_SPLIT_H_
 #define DTREE_BEST_NUMERIC_SPLIT_H_
 
-
+#include <cfloat>
 #include "base/base_types.h"
 #include "mat_data.h"
 
@@ -72,7 +72,7 @@ class BestNumericSplit {
     bool improved = false;
 
     // 空叶子节点没有意义
-    const size_t minimum = std::max(mini_leaf_num, (size_t)1U);
+    const size_t minimum = std::max(mini_leaf_num, static_cast<size_t>(1U));
     best_found_gain *= data.size();
     if (high_perf) {
       gain_function.BinaryScanInitialize(sorted_resp, minimum);

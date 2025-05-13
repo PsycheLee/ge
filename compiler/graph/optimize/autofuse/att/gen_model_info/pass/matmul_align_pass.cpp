@@ -65,6 +65,6 @@ bool GetMatmulAlignConfig(const TuningSpacePtr &tuning_space, std::map<std::stri
   return true;
 }
 
-static std::string matmul_align_pass = "matmul_align_pass";
-REGISTER_GTC_PASS(matmul_align_pass, GetMatmulAlignConfig)
+static std::string kmatmul_align_pass = "matmul_align_pass";
+REGISTER_GTC_PASS(kmatmul_align_pass, GetMatmulAlignConfig);
 }  // namespace att

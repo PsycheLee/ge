@@ -38,7 +38,7 @@ class ExtraInfoGenerator {
    * @param type_name_to_definition_map tilingdata字段的类型名--tilingdata定义 例如 LoopNumData -- "struct LoopNumData
    * {... }"
    */
-  ge::Status GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition_map);
+  ge::Status GetExtraTilingDataDef(std::map<std::string, std::string> &type_name_to_definition);
   /**
    * @brief 获取tilingdata字段
    * @param const uint32_t tiling_key 一个modelinfo
@@ -47,10 +47,10 @@ class ExtraInfoGenerator {
   ge::Status GetExtraTilingVars(const uint32_t tiling_key, std::set<std::string> &tiling_vars);
 
   // 用于校验ctx是否满足要求
-  ge::Status GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  ge::Status GenCtxCheck(const ArgsManager &args_manager, std::vector<std::string> &impl_codes);
 
   // 用于获取input shape和attr
-  ge::Status GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_code);
+  ge::Status GenGetShapeAttr(const ArgsManager &args_manager, std::vector<std::string> &impl_codes);
   
   // 用于校验tiling data的数据
   ge::Status GenCheckFunc(const ArgsManager &args_manager, std::string &impl_code);
@@ -61,14 +61,14 @@ class ExtraInfoGenerator {
   // 用于获取workspace数据
   ge::Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
  
-  ge::Status WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
   ge::Status WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  ge::Status WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  ge::Status WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  ge::Status WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
+  ge::Status WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
+  ge::Status WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
  private:
-  ge::Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
-  ge::Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteCheckShapeFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
+  ge::Status WriteCheckCoverFunc(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
   ge::Status WriteAssignAttAndOutputSize(const ModelInfo &model_info, std::string &impl_code);
   std::string WriteCoreParamData(const ModelInfo &model_info, const TilingDataGenType tiling_data_gen_type,
                                  std::set<std::string> &tiling_data_vars);

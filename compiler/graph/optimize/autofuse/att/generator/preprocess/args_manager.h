@@ -199,16 +199,16 @@ private:
    * @param replaced_vars 参数输出 返回替换后的符号变量与替换前的符号变量的映射
    * @param replacements 参数输出 保存替换前符号变量与替换后符号表达式的映射
    */
-  bool UpdateVarInfos(const ExprExprMap &replaced_vars,
-    const ExprExprMap &replacement, const ExprExprMap &new_expr_replacement);
+  bool UpdateVarInfos(const ExprExprMap &replaced_vars, const ExprExprMap &replacement,
+                      const ExprExprMap &new_expr_replacements);
   /**
    * @brief 设置原始model info中的信息，例如变量的最大值初始值等
    */
   void SetOrigExprs();
-  bool SetNewVarInfoAttrs(const Expr &old_expr, const ExprExprMap &replacement,
-     const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info);
+  bool SetNewVarInfoAttrs(const Expr &old_var, const ExprExprMap &replacement,
+    const ExprExprMap ori_to_new_vars_map, const ExprExprMap local_new_expr_replacements, VarInfo &new_var_info);
   Expr GetNewExprMaxValueReplaced(const Expr &ori_expr, const Expr &max_value);
-  Expr GetNewExprInitValueReplaced(const Expr& new_init_value);
+  Expr GetNewExprInitValueReplaced(const Expr &new_var);
   static VarInfo &SetSizeInfo(VarInfo &info, const SymVarInfoPtr &var_info, const AttAxis *arg_axis);
   static VarInfo &SetInitSize(VarInfo &info, const bool is_last);
   static VarInfo GetNaiveVarInfo(const AttAxis *arg_axis);

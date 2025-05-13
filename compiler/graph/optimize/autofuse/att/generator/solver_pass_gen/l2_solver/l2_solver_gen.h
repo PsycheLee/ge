@@ -16,7 +16,6 @@
 #ifndef ATT_L2_SOLVER_GEN_H_
 #define ATT_L2_SOLVER_GEN_H_
 #include <iostream>
-#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -33,7 +32,7 @@ namespace att
   public:
     explicit L2TileSolverGen(const std::string &tiling_case_id, const std::string &type_name)
       : SolverGen(tiling_case_id, type_name) {}
-    ~L2TileSolverGen() = default;
+    ~L2TileSolverGen() override = default;
     std::string GenSolverClassImpl() override;
     std::string GenSolverFuncImpl() override;
     std::string GenSolverFuncInvoke() override;
@@ -53,7 +52,7 @@ namespace att
 
   private:
     std::string GenClassDef();
-    std::string GenSolverInvokeDoc();
+    std::string GenSolverInvokeDoc() const;
     std::string GetL2RelInputArg();
     Expr GetRelateL0Arg(const Expr &l2_arg);
     bool IsRepeatArgs(const Expr &arg) const;

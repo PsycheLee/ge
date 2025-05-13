@@ -41,7 +41,7 @@ private:
   void GenAxisRelations(std::string &axis_relation);
   void GenInputOutputInfo(std::string &input_output_info);
   ge::Status GenNodeForLoop(ge::AscNodePtr &node, std::vector<int64_t> &dumped_axes, std::string &for_loop);
-  ge::Status GenNodeInfo(ge::AscNodePtr &node, std::string &node_info);
+  ge::Status GenNodeInfo(ge::AscNodePtr &node, std::string &node_info_str);
   ge::Status GenInputInfo(ge::AscNodePtr &node, std::string &input_info);
   ge::AscGraph graph_;
   std::map<int64_t, ge::AxisPtr> axes_info_;

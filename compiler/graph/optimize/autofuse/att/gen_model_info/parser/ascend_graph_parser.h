@@ -43,11 +43,12 @@ private:
   ge::Status ParserSchedInfo(const ge::AscGraph &graph);
 
   // 创建求解器需要的轴信息
+  ge::Status ParseInputTensor(const ge::AscNodePtr &ge_node, const NodeInfo &node_info, size_t in_id, TensorPtr &tensor);
   ge::Status AddSubAxisInfo(ge::AxisPtr &axis_info);
   ge::Status CreateSubAxisInfo(const ge::AscGraph &graph);
 
   // 把ascir 轴转换为 att轴信息
-  void ParserSubAxis(const ge::AxisPtr &axis, SubAxisPtr &sub_axis_ptr);
+  void ParserSubAxis(const ge::AxisPtr &axis, SubAxisPtr &sub_axis_ptr) const;
 
   // 构建轴之间的关系，轴的父轴和原始轴
   void MakeSubAxisRelation(void);
@@ -59,7 +60,7 @@ private:
   ge::Status ParseTensorMemInfo(const ge::AscTensorAttr &ascir_tensor_info, std::string &node_type,
                            const TensorPtr &tensor);
 
-  void ParseTensorOrigIdx(TensorPtr &tensor);
+  void ParseTensorOrigIdx(TensorPtr &tensor) const;
 
   // 计算tensor大小
   ge::Status ParseTensorDims(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
@@ -78,7 +79,7 @@ private:
   ge::Status ParserNodeOutputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
                                NodeInfo &node_info);
 
-  void UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor);
+  void UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor) const;
 
   // 解析node input tensors
   ge::Status ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
@@ -90,7 +91,7 @@ private:
   void UpdateContainer(ContainerPtr &container, const int32_t new_id);
 
   // 转换node信息到tuning space
-  ge::Status ConvertNodeInfos(const ge::AscNodePtr &node, const ScheduleAttr &attrs, const ge::AscGraph &graph);
+  ge::Status ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs, const ge::AscGraph &graph);
 
   // 把graph信息解析为tuning space
   ge::Status ConvertToTuningSpace(const ge::AscGraph &graph);
@@ -99,7 +100,7 @@ private:
   void AssembleTensorInfos();
 
   // 解析ascir graph可选属性信息
-  void ParserOptionalInfos(const ge::AscGraph &graph);
+  void ParserOptionalInfos(const ge::AscGraph &graph) const;
 
   // 校验轴id是否有效
   ge::Status CheckAxisIdValid(const int64_t axis_id);
@@ -109,27 +110,27 @@ private:
   // 获取node上设置的属性信息
   ge::Status ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
                            std::vector<std::vector<int64_t>> &axis_continuous_map,
-                           int32_t &format);
+                           int32_t &format) const;
 
   // 解析图输入节点dtype、format、axis map信息
   ge::Status ParserGraphInputInfos(const ge::AscGraph &graph);
   void SaveTmpBufferInfos(const std::string &node_name, std::map<int64_t, Expr> &max_tmp_buffers_map,
                           std::vector<ge::TmpBuffer> &tmp_buffers) const;
-  void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr);
+  void SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) const;
 
   // 校验axis map信息是否配置正确
   ge::Status CheckGraphInputInfos();
 
   // 打印tuning space信息
-  std::string TuningSpacePrint(const SubAxis &sub_axis);
+  std::string TuningSpacePrint(const SubAxis &sub_axis) const;
 
-  std::string TuningSpacePrint(const Tensor &tensor);
+  std::string TuningSpacePrint(const Tensor &tensor) const;
 
-  std::string TuningSpacePrint(const Container &container);
+  std::string TuningSpacePrint(const Container &container) const;
 
-  std::string TuningSpacePrint(const NodeInfo &node_info);
+  std::string TuningSpacePrint(const NodeInfo &node_info) const;
 
-  std::string TuningSpacePrint();
+  std::string TuningSpacePrint() const;
 
 private:
   std::map<std::string, TensorPtr> tensor_info_; // 记录所有tensor信息，目前未用到

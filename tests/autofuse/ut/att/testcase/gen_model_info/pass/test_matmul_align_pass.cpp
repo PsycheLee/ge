@@ -40,7 +40,7 @@ bool TestPass(const TuningSpacePtr &tuning_space, std::map<std::string, std::str
   return true;
 }
 static std::string test_pass = "test_pass";
-REGISTER_GTC_PASS(test_pass, TestPass)
+REGISTER_GTC_PASS(test_pass, TestPass);
 
 TEST_F(TestMatmulAlignPass, register_pass) {
   TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
@@ -60,7 +60,7 @@ TEST_F(TestMatmulAlignPass, output_empty) {
   node_info.node_type = "loadTcsm";
   tuning_space->node_infos.emplace_back(node_info);
   std::map<std::string, std::string> matmul_config;
-  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  auto ret = ATTPassMgr::Instance().GetPass(kmatmul_align_pass)(tuning_space, matmul_config);
   EXPECT_EQ(ret, false);
 }
 
@@ -72,7 +72,7 @@ TEST_F(TestMatmulAlignPass, no_loadTcsm_node) {
   node_info.trans_config = "test";
   tuning_space->node_infos.emplace_back(node_info);
   std::map<std::string, std::string> matmul_config;
-  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  auto ret = ATTPassMgr::Instance().GetPass(kmatmul_align_pass)(tuning_space, matmul_config);
   EXPECT_EQ(ret, false);
 }
 
@@ -87,7 +87,7 @@ TEST_F(TestMatmulAlignPass, dim_empty) {
   node_info.outputs.emplace_back(output_tensor);
   tuning_space->node_infos.emplace_back(node_info);
   std::map<std::string, std::string> matmul_config;
-  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  auto ret = ATTPassMgr::Instance().GetPass(kmatmul_align_pass)(tuning_space, matmul_config);
   EXPECT_EQ(ret, true);
 }
 
@@ -110,7 +110,7 @@ TEST_F(TestMatmulAlignPass, success) {
   node_info.outputs.emplace_back(output_tensor);
   tuning_space->node_infos.emplace_back(node_info);
   std::map<std::string, std::string> matmul_config;
-  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  auto ret = ATTPassMgr::Instance().GetPass(kmatmul_align_pass)(tuning_space, matmul_config);
   EXPECT_EQ(ret, true);
 }
 }

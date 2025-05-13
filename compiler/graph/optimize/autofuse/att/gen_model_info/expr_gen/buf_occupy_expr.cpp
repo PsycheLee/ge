@@ -58,7 +58,7 @@ ge::Status BufOccupyExpr::GetCoTensorSizeExpr(const std::vector<std::vector<Tens
   return ge::SUCCESS;
 }
 
-ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) {
+ge::Status BufOccupyExpr::GetOccupInContainer(ContainerPtr &container, Expr &container_occup_expr) const {
   std::set<TensorPtr> co_tensors;  // 收集所用有同存节点的tensor
   for (const auto &tensors : container->GetCoTensors()) {
     for (const auto &tensor : tensors) {

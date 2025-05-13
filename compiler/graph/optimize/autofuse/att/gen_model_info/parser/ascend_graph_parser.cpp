@@ -208,10 +208,12 @@ ge::Status AscendGraphParser::AddSubAxisInfo(ge::AxisPtr &axis_info) {
   SubAxisPtr sub_axis_ptr = std::make_unique<SubAxis>();
   GE_ASSERT_NOTNULL(sub_axis_ptr, "Create sub axes failed.");
   ParserSubAxis(axis_info, sub_axis_ptr);
-  if (orig_axes_info_.find(axis_info->id) != orig_axes_info_.end()) {
-    for (auto &axis_id : orig_axes_info_[axis_info->id]) {
-      if (axes_info_.find(axis_id) != axes_info_.end()) {
-        orig_name.emplace_back(axes_info_[axis_id]->name);
+  auto iter = orig_axes_info_.find(axis_info->id);
+  if (iter != orig_axes_info_.end()) {
+    for (const auto &axis_id : iter->second) {
+      auto iter2 = axes_info_.find(axis_id);
+      if (iter2 != axes_info_.end()) {
+        orig_name.emplace_back(iter2->second->name);
       }
     }
   }
@@ -246,7 +248,7 @@ ge::Status AscendGraphParser::CreateSubAxisInfo(const ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, SubAxisPtr &sub_axis_ptr) {
+void AscendGraphParser::ParserSubAxis(const ge::AxisPtr &axis, SubAxisPtr &sub_axis_ptr) const {
   auto name = axis->name;
   // 轴没有设置名字用轴id表示，轴id唯一
   if (name.empty()) {
@@ -384,7 +386,7 @@ ge::Status AscendGraphParser::ParseTensorMemInfo(const ge::AscTensorAttr &ascir_
   return ge::SUCCESS;
 }
 
-void AscendGraphParser::ParseTensorOrigIdx(TensorPtr &tensor) {
+void AscendGraphParser::ParseTensorOrigIdx(TensorPtr &tensor) const {
   for (int32_t i = static_cast<int32_t>(tensor->orig_idx.size()) - 1; i >= 0; i--) {
     if ((i > 0) && (tensor->orig_idx[i] <= tensor->orig_idx[i - 1])) {
       int64_t idx = tensor->orig_idx[i];
@@ -400,7 +402,7 @@ void AscendGraphParser::ParseTensorOrigIdx(TensorPtr &tensor) {
   }
 }
 
-void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) {
+void AscendGraphParser::SetContinuesStrides(TensorPtr &tensor, ge::AscTensorAttr &tensor_attr) const {
   GELOGD("tensor [%s] repeat size : %zu", tensor->name.c_str(), tensor->repeat.size());
   if (!tensor_attr.vectorized_strides.empty()) {
     tensor->stride.clear();
@@ -611,15 +613,33 @@ ge::Status AscendGraphParser::ParserNodeOutputInfos(const ge::AscNodePtr &ge_nod
   return ge::SUCCESS;
 }
 
-void AscendGraphParser::UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor) {
-  auto peer_out = ge_node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
-  auto &input_tensor = ge_node->inputs[in_id].attr;
-
-  if (input_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
-    tensor->loc = HardwareDef::GM;
-  } else if (input_tensor.mem.hardware == ge::MemHardware::kMemHardwareUB) {
-    tensor->loc = HardwareDef::UB;
+void AscendGraphParser::UpdateTensorLocType(const ge::AscNodePtr &ge_node, size_t &in_id, TensorPtr &tensor) const {
+  auto in_anchor = ge_node->GetInDataAnchor(in_id);
+  if (in_anchor != nullptr) {
+    auto peer_out = in_anchor->GetPeerOutAnchor();
+    auto &input_tensor = ge_node->inputs[in_id].attr;
+    if (input_tensor.mem.hardware == ge::MemHardware::kMemHardwareGM) {
+      tensor->loc = HardwareDef::GM;
+    } else if (input_tensor.mem.hardware == ge::MemHardware::kMemHardwareUB) {
+      tensor->loc = HardwareDef::UB;
+    }
   }
+}
+
+ge::Status AscendGraphParser::ParseInputTensor(const ge::AscNodePtr &ge_node, const NodeInfo &node_info, size_t in_id, TensorPtr &tensor) {
+  // 只有data类型的输入 tensor才有mem信息
+  auto in_anchor = ge_node->GetInDataAnchor(in_id);
+  if (in_anchor != nullptr) {
+    auto peer_out = in_anchor->GetPeerOutAnchor();
+    if (peer_out != nullptr) {
+      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
+        GE_ASSERT_SUCCESS(GetTensorAttrs(ge_node, tensor, in_id, true), "Get input [%zu] attrs failed.",
+                          node_info.name.c_str(), in_id);
+      }
+      tensor->node_type = peer_out->GetOwnerNode()->GetType();
+    }
+  }
+  return ge::SUCCESS;
 }
 
 ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node, const ge::AscGraph &graph,
@@ -639,16 +659,7 @@ ge::Status AscendGraphParser::ParserNodeInputInfos(const ge::AscNodePtr &ge_node
     // 取vectorized axis作为tensor dim, 认为vectorized axis的size才会占用local buffer
     GE_ASSERT_SUCCESS(GetTensorAxes(tensor, ge_node->inputs[in_id].attr, graph), "Get tensor size[%s] failed.",
                        tensor->name.c_str());
-
-    // 只有data类型的输入 tensor才有mem信息
-    auto peer_out = ge_node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
-    if (peer_out != nullptr) {
-      if (peer_out->GetOwnerNode()->GetType() == kNodeData) {
-        GE_ASSERT_SUCCESS(GetTensorAttrs(ge_node, tensor, in_id, true), "Get node[%s] input [%zu] attrs failed.",
-                           node_info.name.c_str(), in_id);
-      }
-      tensor->node_type = peer_out->GetOwnerNode()->GetType();
-    }
+    GE_ASSERT_SUCCESS(ParseInputTensor(ge_node, node_info, in_id, tensor));
     tensor->owner_node = ge_node->GetName();
     tensor->data_type = DtypeToStr(data_type);
 
@@ -783,7 +794,7 @@ ge::Status AscendGraphParser::ParserBlockDimInfo() {
   return ge::SUCCESS;
 }
 
-void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) {
+void AscendGraphParser::ParserOptionalInfos(const ge::AscGraph &graph) const {
   (void)graph;
 }
 
@@ -806,7 +817,7 @@ ge::Status AscendGraphParser::CheckGraphInputInfos() {
 }
 
 ge::Status AscendGraphParser::ParserInputNodeAttr(const std::shared_ptr<ge::AscNode> &node, int32_t &index,
-                                              std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) {
+                                              std::vector<std::vector<int64_t>> &axis_continuous_map, int32_t &format) const {
   // TTODO:目前如axis_continuous_map在内的attr参数的接口缺失
   ge::GeAttrValue attr_value;
   int64_t index_value = -1;
@@ -905,9 +916,19 @@ ge::Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   if (GetThreadLocalContext().GetOption(kDumpDebugInfo, dump_debug_info) != ge::SUCCESS) {
     return ge::SUCCESS;
   }
-  std::ofstream tuning_space_file(dump_debug_info.back() == '/' ? dump_debug_info + "tuning_space.json"
-                                                                : dump_debug_info + "/" + "tuning_space.json",
-                                  std::ios::trunc);
+  ge::char_t realpath_file[PATH_MAX] = {0x00};
+  std::string json_path;
+  if (dump_debug_info.back() == '/') {
+    json_path = dump_debug_info + "tuning_space.json";
+  } else {
+    json_path = dump_debug_info + "/" + "tuning_space.json";
+  }
+  auto ret = realpath(json_path.c_str(), realpath_file);
+  if (ret == nullptr) {
+    GELOGD("Json path [%s] unfound.", json_path.c_str());
+    return ge::SUCCESS;
+  }
+  std::ofstream tuning_space_file(realpath_file, std::ios::trunc);
   if (tuning_space_file.is_open()) {
     tuning_space_file << TuningSpacePrint();
     tuning_space_file.close();
@@ -915,7 +936,7 @@ ge::Status AscendGraphParser::GraphParser(const ge::AscGraph &graph) {
   return ge::SUCCESS;
 }
 
-std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
+std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) const {
   std::ostringstream oss;
   Expr size = CreateExpr(1U);
   for (auto &loop_axis : node_info.loop_axes) {
@@ -945,7 +966,7 @@ std::string AscendGraphParser::TuningSpacePrint(const NodeInfo &node_info) {
   return oss.str();
 }
 
-std::string AscendGraphParser::TuningSpacePrint(const Tensor &tensor) {
+std::string AscendGraphParser::TuningSpacePrint(const Tensor &tensor) const {
   std::ostringstream oss;
   oss << "Tensor{\n";
   oss << "name: \"" << tensor.name << "\", ";
@@ -972,7 +993,7 @@ std::string AscendGraphParser::TuningSpacePrint(const Tensor &tensor) {
   return oss.str();
 }
 
-std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) {
+std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) const {
   std::ostringstream oss;
   oss << "SubAxis{\n";
   oss << "name: \"" << sub_axis.name << "\", ";
@@ -997,7 +1018,7 @@ std::string AscendGraphParser::TuningSpacePrint(const SubAxis &sub_axis) {
   return oss.str();
 }
 
-std::string AscendGraphParser::TuningSpacePrint(const Container &container) {
+std::string AscendGraphParser::TuningSpacePrint(const Container &container) const {
   std::ostringstream oss;
   oss << "Container{\n";
   oss << "name: \"" << container.name << "\", ";
@@ -1032,7 +1053,7 @@ std::string AscendGraphParser::TuningSpacePrint(const Container &container) {
   return oss.str();
 }
 
-std::string AscendGraphParser::TuningSpacePrint() {
+std::string AscendGraphParser::TuningSpacePrint() const {
   std::ostringstream oss;
   oss << "TuningSpace{ \n";
   oss << "sub_axes: {\n";

@@ -45,7 +45,7 @@ TEST_F(TestAttConfig, output_empty) {
   node_info.trans_config = "test";
   tuning_space->node_infos.emplace_back(node_info);
   std::map<std::string, std::string> matmul_config;
-  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  auto ret = ATTPassMgr::Instance().GetPass(kmatmul_align_pass)(tuning_space, matmul_config);
   EXPECT_EQ(ret, false);
 }
 
@@ -60,7 +60,7 @@ TEST_F(TestAttConfig, dim_empty) {
   node_info.outputs.emplace_back(output_tensor);
   tuning_space->node_infos.emplace_back(node_info);
   std::map<std::string, std::string> matmul_config;
-  auto ret = ATTPassMgr::Instance().GetPass(matmul_align_pass)(tuning_space, matmul_config);
+  auto ret = ATTPassMgr::Instance().GetPass(kmatmul_align_pass)(tuning_space, matmul_config);
   EXPECT_EQ(ret, true);
 }
 }

@@ -15,6 +15,7 @@
  */
 
  #include "tiling_code_gen_impl.h"
+ #include <fstream>
  #include <set>
  #include "args_manager.h"
  #include "common/checker.h"
@@ -63,7 +64,7 @@
  
  inline const std::string &AddSlogExtend() {
    const static std::string kGeLogUtils = {
- #include "ge_log_utils_src.h"
+#include "ge_log_utils_src.h"
    };
    if (GotLogLevel() == DLOG_NULL) {
      const static std::string kNullStr;
@@ -72,7 +73,7 @@
    return kGeLogUtils;
  }
  template <typename T>
- ge::Status IsUpperBoundValid(Expr &min_expr, Expr &max_expr) {
+ ge::Status IsUpperBoundValid(const Expr &min_expr, const Expr &max_expr) {
    T min_value{};
    T max_value{};
    (void)min_expr.GetConstValue(min_value);
@@ -91,8 +92,8 @@
    if ((is_enable1 || is_enable2) && (iter != kGeLogLevelMap.cend())) {
      return iter->second;
    }
-   const static std::string null_str;
-   return null_str;
+   const static std::string NullStr;
+   return NullStr;
  }
  
  void GenLogDefine(ge::CodePrinter &print) {
@@ -2002,14 +2003,14 @@
  
  void TilingCodeGenImpl::GenGetScoreFuncs(
      const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map) {
-   auto &schedule_results_score_func = score_funcs_[kModelInfoLevel::kScheduleResultLevel];
+   auto &schedule_results_score_func = score_funcs_[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL];
    for (size_t i = 0UL; i < namespace_map.size(); i++) {
      tiling_func_.AddLine("namespace " + GetScheduleResultPrefix(i) + " {");
      auto &score_func = schedule_results_score_func[i];
      if (score_func.empty()) {
        score_func = "int32_t CalcScore(" + config_.tiling_data_type_name + " &tiling_data) { return 0;}";
      }
-     tiling_func_.AddLine(score_funcs_[kModelInfoLevel::kScheduleResultLevel][i]);
+     tiling_func_.AddLine(score_funcs_[kModelInfoLevel::K_SCHEDULE_RESULT_LEVEL][i]);
      tiling_func_.AddLine("}");
    }
  }

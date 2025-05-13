@@ -171,8 +171,8 @@ std::string EnsurePrecedence(const std::string &expr) {
 }
 
 std::string GetAxisAlignedSizeName(const std::string &axis_name) {
-  constexpr char kAlignedSizeSuffix[] = "_aligned_size";
-  return axis_name + std::string(kAlignedSizeSuffix);
+  constexpr char KAlignedSizeSuffix[] = "_aligned_size";
+  return axis_name + std::string(KAlignedSizeSuffix);
 }
 
 std::string GetAxisLoopNumName(const std::string &axis_name) {
@@ -448,7 +448,7 @@ ge::Status BlockDimTilingDataGen::Init() {
 
 ge::Status BlockDimTilingDataGen::AddUsedCoreNum() {
   std::string used_core_num_str;
-  constexpr char kNonBlockSplitCoreNum[] = "1";
+  constexpr char KNonBlockSplitCoreNum[] = "1";
   for (const auto &axis : model_info_.arg_list) {
     if (axis->bind_multicore && (axis->axis_pos == AxisPosition::INNER)) {
       GE_ASSERT_NOTNULL(axes_tiling_data_gen_);
@@ -457,12 +457,12 @@ ge::Status BlockDimTilingDataGen::AddUsedCoreNum() {
       if (!used_core_num_str.empty()) {
         used_core_num_str.append(" * ");
       }
-      used_core_num_str.append(axis_loop_num.second.empty() ? kNonBlockSplitCoreNum
+      used_core_num_str.append(axis_loop_num.second.empty() ? KNonBlockSplitCoreNum
                                                             : EnsurePrecedence(axis_loop_num.second));
     }
   }
   if (used_core_num_str.empty()) {
-    used_core_num_str = kNonBlockSplitCoreNum;
+    used_core_num_str = KNonBlockSplitCoreNum;
   }
   SetTilingData(TilingDataType::USED_BLOCK_DIM, kBlockDim, used_core_num_str, tiling_data_map_);
   return ge::SUCCESS;

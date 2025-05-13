@@ -75,7 +75,7 @@ public:
 };
 
 #define REGISTER_GTC_PASS(pass_name, func_name) \
-  static PassRegister g_Reg##pass_name(pass_name, func_name);
+  static PassRegister g_Reg##pass_name(pass_name, func_name)
 } // namespace att
 
 #endif  // PASS_PASS_MGR_H_

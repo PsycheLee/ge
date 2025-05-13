@@ -234,7 +234,7 @@ std::string GeneralSolverGen::GetUIntVars(const std::string &indent) {
   return codes;
 }
 
-std::string GeneralSolverGen::GenArgDef(std::vector<Expr> args) {
+std::string GeneralSolverGen::GenArgDef(std::vector<Expr> args) const {
   std::string codes = "";
   std::string key_arg = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
   for (const auto &arg : args) {
@@ -293,7 +293,7 @@ bool GeneralSolverGen::GenFuncDef() {
   return true;
 }
 
-std::string GeneralSolverGen::InitiateArgs(std::vector<Expr> args) {
+std::string GeneralSolverGen::InitiateArgs(std::vector<Expr> args) const {
   std::string codes = "";
   std::string key_arg = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
   for (const auto &arg : args) {
@@ -464,7 +464,7 @@ bool GeneralSolverGen::GenBuffExpr() {
   return true;
 }
 
-std::string GeneralSolverGen::GenAnnotation(FuncType func_type) {
+std::string GeneralSolverGen::GenAnnotation(FuncType func_type) const {
   std::string strs = "";
   if (func_type == FuncType::OBJ) {
     strs += "函数名:GetObj(重要函数)\n";
@@ -566,7 +566,7 @@ bool GeneralSolverGen::GenGetSmoothObj() {
   return true;
 }
 
-std::string GeneralSolverGen::GenDiffAnnotation(FuncType func_type) {
+std::string GeneralSolverGen::GenDiffAnnotation(FuncType func_type) const {
   std::string strs = "";
   if (func_type == FuncType::BUFFER) {
     strs += "函数名:GetBuffDiff(重要函数)\n";
@@ -903,7 +903,7 @@ std::string GeneralSolverGen::InitiateDefInputs() {
   return codes;
 }
 
-std::string GeneralSolverGen::InitiateMemoryPool() {
+std::string GeneralSolverGen::InitiateMemoryPool() const {
   std::string codes;
   codes += "    size_t uint_size = 6 * static_cast<size_t>(num_var) * sizeof(uint64_t);\n";
   codes += "    size_t double_size = 2 * static_cast<size_t>(num_leq + num_var) * sizeof(double);\n";

@@ -148,7 +148,7 @@ ge::Status CalUpperBound(std::vector<std::pair<Expr, std::tuple<int64_t, int64_t
   if (unknown_range_num > 0u) {
     double base = static_cast<double>(kMaxSampleSpaceSize) / shape_range_size;
     double exponent = 1.0 / unknown_range_num;
-    upper_bound = std::pow(base, exponent);
+    upper_bound = static_cast<uint64_t>(std::pow(base, exponent));
   }
   return ge::SUCCESS;
 }
@@ -206,7 +206,9 @@ void DecisionTreeGenerator::DumpShapes() {
   printer.SaveToFile(tiling_func_path_ + kInputShapesFile);
 }
 ge::Status ReadConfigJson(json &config_json, const std::string &config_path) {
-  std::ifstream config_file(config_path);
+  ge::char_t realpath_file[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath(config_path.c_str(), realpath_file));
+  std::ifstream config_file(realpath_file);
   GE_ASSERT_TRUE(config_file.is_open(), "config file failed to open.");
   try {
     config_file >> config_json;
@@ -217,7 +219,7 @@ ge::Status ReadConfigJson(json &config_json, const std::string &config_path) {
   return ge::SUCCESS;
 }
 
-ge::Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range) {
+ge::Status DecisionTreeGenerator::AddRange(Expr &input_var, json &train_range, std::vector<std::pair<Expr, std::tuple<int64_t, int64_t, int64_t>>> &train_vars_range,  std::pair<int64_t, int64_t> &range) const {
   GE_ASSERT_TRUE(train_range.contains("range"), "train range is missing.");
   GE_ASSERT_TRUE(train_range.contains("align"), "align is missing.");
   auto &range_pair = train_range.at("range");
@@ -350,22 +352,34 @@ ge::Status DecisionTreeGenerator::DumpDependencyFiles() {
   std::string build_tiling_dir = "mkdir " + tiling_func_path_ + "tiling";
   int ret2 = std::system(build_tiling_dir.c_str());
   GE_ASSERT_TRUE((ret1 == 0 && ret2 == 0), "mkdir failed");
-  std::ofstream tilingdata_base(tiling_func_path_ + "register/" + kTilingDataBaseHeader);
+  ge::char_t realpath_base[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath((tiling_func_path_ + "register/" + kTilingDataBaseHeader).c_str(), realpath_base),
+                  "Tilingdata_base file unfound.");
+  std::ofstream tilingdata_base(realpath_base);
   if (tilingdata_base.is_open()) {
     tilingdata_base << TILING_DATA_BASE;
     tilingdata_base.close();
   }
-  std::ofstream tiling_context(tiling_func_path_ + "tiling/" + kTilingContextHeader);
+  ge::char_t realpath_context[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath((tiling_func_path_ + "tiling/" + kTilingContextHeader).c_str(), realpath_context),
+                  "Tiling_context file unfound.");
+  std::ofstream tiling_context(realpath_context);
   if (tiling_context.is_open()) {
     tiling_context << TILING_CONTEXT;
     tiling_context.close();
   }
-  std::ofstream platform_ascendc(tiling_func_path_ + "tiling/" + kPlatformAscendCHeader);
+  ge::char_t realpath_platform[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath((tiling_func_path_ + "tiling/" + kPlatformAscendCHeader).c_str(), realpath_platform),
+                  "Platform file unfound.");
+  std::ofstream platform_ascendc(realpath_platform);
   if (platform_ascendc.is_open()) {
     platform_ascendc << PLATFORM;
     platform_ascendc.close();
   }
-  std::ofstream tiling_api(tiling_func_path_ + "tiling/" + kTilingApiHeader);
+  ge::char_t realpath_api[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath((tiling_func_path_ + "tiling/" + kTilingApiHeader).c_str(), realpath_api),
+                  "Tiling_api file unfound.");
+  std::ofstream tiling_api(realpath_api);
   if (tiling_api.is_open()) {
     tiling_api << TILING_API;
     tiling_api.close();
@@ -377,7 +391,9 @@ ge::Status DecisionTreeGenerator::StartTrainingProcess() {
   GE_ASSERT_SUCCESS(DumpDependencyFiles());
   std::string compile_so =
       "g++ -shared -fPIC -o  " + kTilingFuncSo + " " + op_name_ + "_" + kDefaultTilingFuncFileName + " -I ./";
-  auto ret = std::system(compile_so.c_str());
+  ge::char_t realpath_so[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath(compile_so.c_str(), realpath_so));
+  auto ret = std::system(realpath_so);
   GE_ASSERT_TRUE(ret != -1);
   void *handle = nullptr;
   std::string tiling_func_so_path = tiling_func_path_ + kTilingFuncSo;

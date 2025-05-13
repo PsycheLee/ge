@@ -17,7 +17,7 @@
 #include "mse_gain.h"
 
 namespace att {
-std::tuple<double, double> MSEGain::BinaryGains() {
+std::tuple<double, double> MSEGain::BinaryGains() const {
   double mse_left = left_sum_squares_ / left_size_ - left_mean_ * left_mean_;
   double mse_right = (total_sum_squares_ - left_sum_squares_) / right_size_ - right_mean_ * right_mean_;
   return std::make_tuple(-mse_left, -mse_right);

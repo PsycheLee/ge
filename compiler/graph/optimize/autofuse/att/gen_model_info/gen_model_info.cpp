@@ -221,7 +221,13 @@ void DumpModelInfo(const std::vector<ModelInfo> &model_info_list, std::string du
     output_path = kModelInfoFilePath;
   }
   model_file = GetRealPath(output_path) + model_file;
-  file_stream.open(model_file, std::ios::out | std::ios::trunc);
+  ge::char_t realpath_file[PATH_MAX] = {0x00};
+  auto ret = realpath(model_file.c_str(), realpath_file);
+  if (ret == nullptr) {
+    GELOGD("Model file path [%s] unfound.", model_file.c_str());
+    return;
+  }
+  file_stream.open(realpath_file, std::ios::out | std::ios::trunc);
   if (file_stream.is_open()) {
     file_stream << j.dump();
     file_stream.close();

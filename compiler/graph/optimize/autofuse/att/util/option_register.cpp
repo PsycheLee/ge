@@ -95,8 +95,8 @@ bool ValidatePathOption(const std::string &value) {
   if (value.empty()) {
     return false;
   }
-  constexpr char kValidChars[] = "[A-Za-z\\d/_.-]+";
-  std::regex e(kValidChars);
+  constexpr char KValidChars[] = "[A-Za-z\\d/_.-]+";
+  std::regex e(KValidChars);
   std::smatch sm;
   if (!std::regex_match(value, sm, e)) {
     return false;

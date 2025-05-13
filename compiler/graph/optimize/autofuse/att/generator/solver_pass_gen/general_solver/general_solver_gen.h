@@ -36,7 +36,7 @@ namespace att
   public:
     explicit GeneralSolverGen(const std::string &tiling_case_id, const std::string &type_name, bool open_dt = false, bool training = false)
       : SolverGen(tiling_case_id, type_name), open_dt_(open_dt), training_(training) {}
-    ~GeneralSolverGen() = default;
+    ~GeneralSolverGen() override = default;
     std::string GenSolverClassImpl() override;
     std::string GenSolverFuncImpl() override;
     std::string GenSolverFuncInvoke() override;
@@ -74,16 +74,16 @@ namespace att
     
     std::string GetDoubleVars(const std::string &indent, const std::vector<Expr> &related_expr);
     std::string GetUIntVars(const std::string &indent);
-    std::string GenAnnotation(FuncType func_type);
-    std::string GenDiffAnnotation(FuncType func_type);
+    std::string GenAnnotation(FuncType func_type) const;
+    std::string GenDiffAnnotation(FuncType func_type) const;
     std::string GetWeightedDiff(FuncType func_type);
-    std::string InitiateMemoryPool();
+    std::string InitiateMemoryPool() const;
     std::string GenMemoryPool();
     std::string InitiateValue();
     std::string InitiateDefInputs();
     std::string GenClassAnotataion();
-    std::string GenArgDef(std::vector<Expr> args);
-    std::string InitiateArgs(std::vector<Expr> args);
+    std::string GenArgDef(std::vector<Expr> args) const;
+    std::string InitiateArgs(std::vector<Expr> args) const;
     std::string InitiateDefArgs(std::vector<Expr> args);
     
     std::string GenAlignInput(const Expr arg, const std::string indent);

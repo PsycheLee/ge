@@ -18,7 +18,6 @@
 #define ATT_TILINGDATA_GEN_UTILS_H_
 #include <string>
 #include <set>
-#include <vector>
 #include <map>
 #include "code_printer.h"
 

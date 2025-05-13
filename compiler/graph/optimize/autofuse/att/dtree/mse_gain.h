@@ -39,7 +39,7 @@ class MSEGain {
 
     double mean = 0.0;
     (void)Sum(values, begin, end, mean);
-    mean /= (double)(end - begin);
+    mean /= static_cast<double>(end - begin);
 
     std::vector<double> sub_values(values.begin() + begin, values.begin() + end);
     // 计算每个元素与均值的差的平方
@@ -54,7 +54,7 @@ class MSEGain {
     for (double squared_error : squared_errors) {
       mse += squared_error;
     }
-    mse /= (double)(end - begin);
+    mse /= static_cast<double>(end - begin);
     return -mse;
   }
   /**
@@ -76,7 +76,7 @@ class MSEGain {
    * @return 叶子节点的值
    */
   template <typename T>
-  double OutputLeafValue(const std::vector<T> &labels) {
+  double OutputLeafValue(const std::vector<T> &labels) const {
     double sum;
     GE_ASSERT_TRUE(labels.size() != 0U);
     Sum(labels, 0, labels.size(), sum);
@@ -88,7 +88,7 @@ class MSEGain {
    *
    * @return 包含左右树MSE的元组
    */
-  std::tuple<double, double> BinaryGains();
+  std::tuple<double, double> BinaryGains() const;
 
   /**
    * 缓存前缀平方和，以便高效计算增益值

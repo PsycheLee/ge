@@ -81,7 +81,9 @@ ge::Status DecisionTreeTrainer::DoTraining() {
     }
   }
   GenMainCode();
-  std::ofstream out_file(tiling_func_path_  + op_name_ + "_" + kDtHeaderFile);
+  ge::char_t realpath_res[PATH_MAX] = {0x00};
+  GE_ASSERT_NOTNULL(realpath((tiling_func_path_  + op_name_ + "_" + kDtHeaderFile).c_str(), realpath_res));
+  std::ofstream out_file(realpath_res);
   if (out_file.is_open()) {
     out_file << ss_.str();
     out_file.close();

@@ -33,7 +33,8 @@ inline bool IsPowerOfTwo(int32_t n) {
   if (n <= 0) {
     return false;
   }
-  return (n & (n - 1)) == 0;
+  uint32_t val = static_cast<uint32_t>(n);
+  return (val & (val - 1)) == 0U;
 }
 
 void ArgsReplacer::GetReplaceResult(ExprExprMap &replaced_vars, ExprExprMap &replacements,
@@ -85,7 +86,7 @@ Expr ArgsReplacer::ReplaceCommonExpr(const Expr &e, uint32_t align,
   return replace_var;
 }
 
-bool ArgsReplacer::IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors) {
+bool ArgsReplacer::IsAllFactorReplaced(const ExprExprMap &replaced_vars, std::vector<Expr> &factors) const {
   for (const auto &factor : factors) {
     if (replaced_vars.find(factor) == replaced_vars.end()) {
       return false;

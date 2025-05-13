@@ -44,7 +44,7 @@ std::string DecisionTreeEvaluator::DoEvaluating(
       }
       ss << "var" << col << ":\n";
       ss << "total count: " << input_shapes.size() << " error count: " << error_count << " ";
-      ss << "accuracy is " << 1.0 - (double)error_count / input_shapes.size() << "\n";
+      ss << "accuracy is " << 1.0 - static_cast<double>(error_count) / input_shapes.size() << "\n";
       col++;
     }
   }

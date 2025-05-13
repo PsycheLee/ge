@@ -47,7 +47,7 @@ struct TypeToString<double> {
  */
 class DecisionTreeRegressor {
  public:
-  typedef BestNumericSplit<MSEGain> NumericSplit;
+  using NumericSplit = BestNumericSplit<MSEGain>;
 
   DecisionTreeRegressor() = default;
 
@@ -126,7 +126,7 @@ class DecisionTreeRegressor {
     for (size_t i = 0U; i < data.GetRows(); ++i) {
       std::vector<T> row;
       GE_ASSERT_SUCCESS(data.Row(i, row));
-      predictions[i] = (double)Predict(row);
+      predictions[i] = static_cast<double>(Predict(row));
     }
     return ge::SUCCESS;
   }

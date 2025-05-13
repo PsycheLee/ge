@@ -22,11 +22,11 @@
 #include "common/checker.h"
 
 namespace att {
-extern uint32_t g_duration_level;
+extern uint32_t kg_duration_level;
 
 inline bool IsProfilingEnabled() {
   const char* env = std::getenv("experimental_enable_att_profiling");
-  return env != nullptr || g_duration_level > 0U;
+  return env != nullptr || kg_duration_level > 0U;
 }
 
 // for compile
@@ -81,7 +81,7 @@ class Duration {
   }
 
  private:
-  uint64_t Now() {
+  uint64_t Now() const {
     auto now = std::chrono::high_resolution_clock::now();
     auto nanoseconds = std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch());
     return static_cast<uint64_t>(nanoseconds.count());
@@ -169,7 +169,7 @@ enum class TilingFuncDurationType {
   TILING_FUNC_DURATION_MAX,
 };
 
-extern DurationDef g_tiling_func_duration_def[static_cast<uint32_t>(
+extern DurationDef kg_tiling_func_duration_def[static_cast<uint32_t>(
   TilingFuncDurationType::TILING_FUNC_DURATION_MAX)];
 
 std::string DurationGenCommonCode();

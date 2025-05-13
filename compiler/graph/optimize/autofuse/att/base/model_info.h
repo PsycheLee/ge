@@ -26,9 +26,9 @@ const std::string kFatherToChildNoTail = "NO_TAIL";
 // NORMAL 用于modelinfo不等式约束中表达父轴大于子轴， normal对应的表达式应为sub
 const std::string kFatherToChildLarger = "NORMAL";
 enum class kModelInfoLevel : int32_t {
-  kScheduleResultLevel = 0,
-  kScheduleGroupLevel,
-  kInvalidScheduleLevel,
+  K_SCHEDULE_RESULT_LEVEL = 0,
+  K_SCHEDULE_GROUP_LEVEL,
+  K_INVALID_SCHEDULE_LEVEL,
 };
 
 struct SymInfo {
@@ -43,7 +43,7 @@ using SymInfoPtr = std::shared_ptr<SymInfo>;
 
 struct SymVarInfo : public SymInfo {
   explicit SymVarInfo(const Expr &e) : SymInfo(e) {}
-  ~SymVarInfo() = default;
+  ~SymVarInfo() override = default;
   uint32_t align{1u};
   std::vector<HardwareDef> related_scope;
   Expr max_value;
@@ -52,7 +52,7 @@ using SymVarInfoPtr = std::shared_ptr<SymVarInfo>;
 
 struct SymConstInfo : public SymInfo {
   explicit SymConstInfo(const Expr &e) : SymInfo(e) {}
-  ~SymConstInfo() = default;
+  ~SymConstInfo() override = default;
   uint32_t const_value{0u};
 };
 using SymConstInfoPtr = std::shared_ptr<SymConstInfo>;

@@ -217,7 +217,11 @@ ge::Status SketchGenerator::GenInputInfo(ge::AscNodePtr &node, std::string &inpu
   std::stringstream ss;
   ss << " = " << node->GetName() << "(";
   for (size_t in_id = 0U; in_id < node->inputs.Size(); in_id++) {
-    auto peer_out = node->GetInDataAnchor(in_id)->GetPeerOutAnchor();
+    auto in_anchor = node->GetInDataAnchor(in_id);
+    if (in_anchor == nullptr) {
+      continue;
+    }
+    auto peer_out = in_anchor->GetPeerOutAnchor();
     if (peer_out != nullptr) {
       auto peer_out_idx = peer_out->GetIdx();
       auto peer_node = peer_out->GetOwnerNode();

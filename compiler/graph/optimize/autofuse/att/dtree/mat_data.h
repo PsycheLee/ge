@@ -16,8 +16,9 @@
 
 #ifndef DTREE_MAT_DATA_H_
 #define DTREE_MAT_DATA_H_
-#include "base/base_types.h"
+#include <climits>
 #include "common/checker.h"
+#include "base/base_types.h"
 
 namespace att {
 // 矩阵数据类，提供了矩阵的基本操作，包括构造、析构、拷贝、移动、赋值
@@ -143,7 +144,7 @@ class MatData {
   // 获取连续行子矩阵
   ge::Status Rows(const size_t row1, const size_t row2, MatData &mat) {
     mat.rows_ = 0U;
-    mat.data_ = 0U;
+    mat.cols_ = 0U;
     mat.real_data_ = nullptr;
     mat.data_ = nullptr;
     if ((row1 >= rows_) || (row2 >= rows_)) {
@@ -210,8 +211,13 @@ class MatData {
       GELOGE(ge::PARAM_INVALID, "matrix data is not initialized.");
       return;
     }
-
-    std::ofstream out_file(file_path);
+    char realpath_file[PATH_MAX] = {0x00};
+    auto ret = realpath(file_path.c_str(), realpath_file);
+    if (ret == nullptr) {
+      GELOGE(ge::FAILED, "failed to get real path of file: %s", file_path.c_str());
+      return;
+    }
+    std::ofstream out_file(realpath_file);
     if (!out_file.is_open()) {
       GELOGE(ge::FAILED, "failed to open file: %s", file_path.c_str());
       return;
