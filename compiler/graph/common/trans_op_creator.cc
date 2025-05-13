@@ -107,6 +107,7 @@ NodePtr GetOrCreateShapeConst(const ComputeGraphPtr &compute_graph, const GeTens
     }
   }
   const auto &const_node = CreateShapeConst(compute_graph, tensor_desc);
+  GE_ASSERT_NOTNULL(const_node);
   reshape_target_shape_2_const_nodes.emplace(std::pair<GeShape, NodePtr>(reshape_input_shape, const_node));
   GELOGD("Create shape const[%s], shape[%s]", const_node->GetName().c_str(), reshape_input_shape.ToString().c_str());
   return const_node;

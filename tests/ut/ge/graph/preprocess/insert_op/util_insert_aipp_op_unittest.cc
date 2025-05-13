@@ -666,23 +666,28 @@ TEST_F(UtestUtilInsertAippOp, test_UpdateCaseNode1) {
     ge::ut::GraphBuilder builder("sub_graph_0");
     auto data1 = builder.AddNode("sub_graph_0/data1", "Data", 1, 1);
     auto data2 = builder.AddNode("sub_graph_0/data2", "Data", 1, 1);
-    auto aipp = builder.AddNode("sub_graph_0/aipp", "aipp", 2, 1);
+    auto aipp = builder.AddNode("sub_graph_0/aipp", "Aipp", 2, 1);
     auto netoutput = builder.AddNode("sub_graph_0/Node_Output", "NetOutput", 1, 0);
 
-    aipp->GetOpDesc()->AddInputDesc(ge::GeTensorDesc());
-    aipp->GetOpDesc()->AddInputDesc(ge::GeTensorDesc());
-    aipp->GetOpDesc()->AddOutputDesc(ge::GeTensorDesc());
-    data1->GetOpDesc()->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{3,224,224}), FORMAT_NCHW, DT_FLOAT));
-    data1->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(std::vector<int64_t>{3,224,224}), FORMAT_NCHW, DT_FLOAT));
-    data2->GetOpDesc()->AddOutputDesc(GeTensorDesc(GeShape(std::vector<int64_t>{2}), FORMAT_NCHW, DT_INT64));
-    data2->GetOpDesc()->UpdateOutputDesc(0, GeTensorDesc(GeShape(std::vector<int64_t>{2}), FORMAT_NCHW, DT_INT64));
+    auto ge_tensor_desc = GeTensorDesc(GeShape(std::vector<int64_t>{3,224,224}), FORMAT_NCHW, DT_FLOAT);
+    aipp->GetOpDesc()->AddInputDesc(ge_tensor_desc);
+    ge::TensorUtils::SetSize(*aipp->GetOpDesc()->MutableInputDesc(0), 10000);
+    aipp->GetOpDesc()->AddInputDesc(ge_tensor_desc);
+    aipp->GetOpDesc()->AddOutputDesc(ge_tensor_desc);
+    data1->GetOpDesc()->AddOutputDesc(ge_tensor_desc);
+    data1->GetOpDesc()->UpdateOutputDesc(0, ge_tensor_desc);
+    (void)ge::AttrUtils::SetInt(data1->GetOpDesc(), ge::ATTR_NAME_PARENT_NODE_INDEX, 0);
+    data2->GetOpDesc()->AddOutputDesc(ge_tensor_desc);
+    data2->GetOpDesc()->UpdateOutputDesc(0, ge_tensor_desc);
 
     builder.AddDataEdge(data1, 0, aipp, 0);
     builder.AddDataEdge(data2, 0, aipp, 1);
     builder.AddDataEdge(aipp, 0, netoutput, 0);
     const auto &sub_graph = builder.GetGraph();
     ut::GraphBuilder::AddPartitionedCall(root_graph, func_node_name, sub_graph);
-    auto ret = instance.UpdateCaseNode(root_graph, data2);
+    const auto call_node = root_graph->FindNode(func_node_name);
+    ASSERT_NE(call_node, nullptr);
+    auto ret = instance.UpdateCaseNode(root_graph, call_node);
     ASSERT_EQ(ret, SUCCESS);
 }
 

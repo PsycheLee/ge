@@ -138,6 +138,7 @@ NodePtr CreateTransNode(const std::string &name, const std::string &node_type, c
     op_desc = TransOpCreator::CreateCastOp(name, input, output, false);
   } else if (node_type == RESHAPE) {
     reshape_node = TransOpCreator::CreateReshapeNodeToGraph(graph, name, input, output);
+    GE_ASSERT_NOTNULL(reshape_node);
     op_desc = reshape_node->GetOpDesc();
   } else {
     op_desc = TransOpCreator::CreateOtherTransOp(name, node_type, input, output);
@@ -1240,6 +1241,9 @@ void UpdateInputOutputFormat(const NodePtr &node) {
   // Update input
   for (const auto &in_anchor : node->GetAllInDataAnchors()) {
     auto input_desc = node->GetOpDesc()->MutableInputDesc(in_anchor->GetIdx());
+    if (input_desc == nullptr) {
+      continue;
+    }
     auto peer_anchor = in_anchor->GetPeerOutAnchor();
     if (peer_anchor == nullptr) {
       continue;
@@ -1328,7 +1332,9 @@ Status GraphPrepare::UpdateVariableFormats(const ComputeGraphPtr &graph) const {
     if (node->GetType() != VARIABLE) {
       continue;
     }
-    auto trans_road = VarManager::Instance(graph->GetSessionID())->GetTransRoad(node->GetName());
+    const auto &var_manager = VarManager::Instance(graph->GetSessionID());
+    GE_ASSERT_NOTNULL(var_manager);
+    auto trans_road = var_manager->GetTransRoad(node->GetName());
     if (trans_road == nullptr) {
       GELOGD("The variable %s does not have any trans road", node->GetName().c_str());
       continue;
@@ -1854,6 +1860,7 @@ Status GraphPrepare::UpdateDataNetOutputByStorageFormat() const {
       Format origin_format = input->GetFormat();
       GeShape origin_shape = input->GetShape();
       GeTensorDescPtr output = op_desc->MutableOutputDesc(index);
+      GE_CHECK_NOTNULL(output);
       std::vector<GeTensorDescPtr> data_io_tensor_dsec = {input, output};
       for (size_t i = 0U; i < data_io_tensor_dsec.size(); ++i) {
         Idx2TensorDesc idx_2_tensor_desc = std::make_pair(index, data_io_tensor_dsec[i]);
