@@ -1537,6 +1537,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining) {
   setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);
   MockForGenerateTask("DNN_VM_AICPU", GenerateTaskForAicpuDependRange);
+  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpuDependRange);
   GeTensorDesc tensor_desc(GeShape{});
   GeTensor tensor(tensor_desc);
 
@@ -1591,7 +1592,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_ac_parallel_enable) {
   setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);
   MockForGenerateTask("DNN_VM_AICPU", GenerateTaskForAicpuDependRange);
-
+  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpuDependRange);
   std::map<std::string, std::string> options;
   options[AC_PARALLEL_ENABLE] = "1";
   Graph graph = BuildDynamicGraphWithAicpu();
@@ -1603,6 +1604,7 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_Ok_EnableAcParallelWithSingle
   setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "0", 0);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);
   MockForGenerateTask("DNN_VM_AICPU", GenerateTaskForAicpuDependRange);
+  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpuDependRange);
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().NoConsoleOut().SetLevelInfo();
   std::map<std::string, std::string> options;
@@ -2580,7 +2582,7 @@ TEST_F(DynamicGraphTest, TestAicpuKernels) {
         AttrUtils::SetInt(node.GetOpDesc(), ATTR_NAME_UNKNOWN_SHAPE_TYPE, 4);
         return SUCCESS;
       };
-  MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_4_kernels);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_4_kernels);
   BuildAndExecDynamicOnlineModel();
 
   auto generate_aicpu_type_3_kernel =
@@ -2596,7 +2598,7 @@ TEST_F(DynamicGraphTest, TestAicpuKernels) {
         tasks.emplace_back(AicpuTaskDefBuilder(node).BuildTfTask(3));
         return SUCCESS;
       };
-  MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_3_kernel);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_3_kernel);
   BuildAndExecDynamicOnlineModel();
 
   auto generate_aicpu_type_3_kernel_blocking =
@@ -2618,7 +2620,7 @@ TEST_F(DynamicGraphTest, TestAicpuKernels) {
         AttrUtils::SetInt(node.GetOpDesc(), ATTR_NAME_BLOCKDIM_INDEX, 1);
         return SUCCESS;
       };
-  MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_3_kernel_blocking);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_3_kernel_blocking);
   BuildAndExecDynamicOnlineModel();
 
   const char_t *const kEnvOverFlowPath = "ACL_ERROR_RT_OVER_FLOW_ST";
@@ -2629,7 +2631,7 @@ TEST_F(DynamicGraphTest, TestAicpuKernels) {
         tasks.emplace_back(AicpuTaskDefBuilder(node).BuildTfTask(3));
         return SUCCESS;
       };
-  MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_3_kernel_check_overflow);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_3_kernel_check_overflow);
   BuildAndExecDynamicOnlineModelExp(SUCCESS);
   unsetenv(kEnvOverFlowPath);
 
@@ -2673,6 +2675,7 @@ TEST_F(DynamicGraphTest, TesthostAicpuKernels) {
     return SUCCESS;
   };
   MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_4_kernels);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_4_kernels);
   BuildAndExecDynamicOnlineModel();
 
   auto generate_aicpu_type_3_kernel = [](const Node &node, RunContext &context,
@@ -2689,6 +2692,7 @@ TEST_F(DynamicGraphTest, TesthostAicpuKernels) {
     return SUCCESS;
   };
   MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_3_kernel);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_3_kernel);
   BuildAndExecDynamicOnlineModel();
 
   auto generate_aicpu_type_3_kernel_blocking = [](const Node &node, RunContext &context,
@@ -2711,6 +2715,7 @@ TEST_F(DynamicGraphTest, TesthostAicpuKernels) {
     return SUCCESS;
   };
   MockForGenerateTask("aicpu_ascend_kernel", generate_tf_type_3_kernel_blocking);
+  MockForGenerateTask("aicpu_tf_kernel", generate_tf_type_3_kernel_blocking);
   BuildAndExecDynamicOnlineModel();
 }
 

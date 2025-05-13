@@ -540,7 +540,7 @@ TEST_F(UtestModelBuilderTest, build_model_fail_for_l1fusiong_virtual) {
 
   ge::Model model;
 
-  EXPECT_EQ(builder.BuildModelDef(model), FAILED);
+  EXPECT_NE(builder.BuildModelDef(model), SUCCESS);
 
   std::map<std::string, std::string> options_map_recovery;
   GetThreadLocalContext().SetGraphOption(options_map_recovery);

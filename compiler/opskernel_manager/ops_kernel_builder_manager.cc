@@ -176,4 +176,34 @@ Status OpsKernelBuilderManager::GenerateTask(const Node &node, RunContext &conte
   GELOGD("Done invoking GenerateTask successfully");
   return SUCCESS;
 }
+
+Status OpsKernelBuilderManager::UpdateTask(const Node &node, std::vector<domi::TaskDef> &tasks) const {
+  const auto op_desc = node.GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  std::string lib_name = op_desc->GetOpKernelLibName();
+  const auto &ops_kernel_builders = OpsKernelBuilderRegistry::GetInstance().GetAll();
+  const auto it = ops_kernel_builders.find(lib_name);
+  if (it == ops_kernel_builders.end()) {
+    GELOGD("node %s doesn't find lib, maybe this is ffts plus engine", op_desc->GetNamePtr());
+    return SUCCESS;
+  }
+
+  GELOGD("To invoke UpdateTask, node = %s, lib name = %s", op_desc->GetName().c_str(), lib_name.c_str());
+  auto task_size = tasks.size();
+  GE_CHK_STATUS_RET(it->second->UpdateTask(node, tasks),
+                    "[Invoke][UpdateTask]failed, libName = %s, node = %s", lib_name.c_str(), op_desc->GetName().c_str());
+  if (tasks.size() != task_size) {
+    // 流拆分后StreamSwitch、StreamActive的激活流数量可能变化，进而导致task数量变化
+    if (op_desc->HasAttr(ATTR_NAME_ACTIVE_STREAM_LIST)) {
+      GELOGI("node has active stream attr, libName = %s, node = %s, old task size %zu, new task size %zu",
+             lib_name.c_str(), op_desc->GetName().c_str(), task_size, tasks.size());
+    } else {
+      GELOGE(FAILED, "[Invoke][UpdateTask]failed, libName = %s, node = %s, old task size %zu, new task size %zu",
+             lib_name.c_str(), op_desc->GetName().c_str(), task_size, tasks.size());
+      return FAILED;
+    }
+  }
+  GELOGD("Done invoking UpdateTask successfully");
+  return SUCCESS;
+}
 }  // namespace ge

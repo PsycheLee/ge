@@ -34,6 +34,7 @@
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
 #include "graph/passes/feature/super_kernel_pass.h"
+#include "task_generator_utils.h"
 
 using domi::BuildMode;
 
@@ -345,13 +346,28 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kTaskGenerate);
   GE_TIMESTAMP_START(GetTaskInfo);
-  ret = GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id);
+  GE_ASSERT_SUCCESS(GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id),
+                    "[Get][FirstTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_TIMESTAMP_EVENT_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
+
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kStreamAlloc);
+  GE_TIMESTAMP_START(RefreshRealStream);
+  GE_ASSERT_NOTNULL(graph_2_task_generator_[comp_graph]);
+  GE_ASSERT_SUCCESS(builder.RefreshRealStream(graph_2_task_generator_[comp_graph]->MutableNodeId2TaskDefs()),
+                    "RefreshRealStream fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_TIMESTAMP_EVENT_END(RefreshRealStream, "GraphBuilder::RefreshRealStream");
+
+  GE_TIMESTAMP_START(BuildModelDefForStream);
+  GE_ASSERT_SUCCESS(builder.BuildModelDefForStream(*model_ptr), "[Build][Model] Part two fail, Graph[%s].");
+  GE_TIMESTAMP_EVENT_END(BuildModelDefForStream, "GraphBuilder::BuildModelDefForStream");
+
+  ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kTaskGenerate);
+  GE_TIMESTAMP_START(ReGetTaskInfo);
+  GE_ASSERT_SUCCESS(ReGetTaskInfo(comp_graph, session_id, *model_ptr),
+                    "ReGetTaskInfo fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_TIMESTAMP_EVENT_END(ReGetTaskInfo, "GraphBuilder::ReGetTaskInfo");
+
   GE_DUMP(comp_graph, "AfterGetTask");
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Get][TaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
-    return ret;
-  }
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   ge_model_ptr = MakeShared<ge::GeModel>();
@@ -362,6 +378,16 @@ Status GraphBuilder::BuildForKnownShapeGraph(ComputeGraphPtr &comp_graph,
                     "[Save][Data] ToModel fail, Graph[%s].", comp_graph->GetName().c_str());
   GELOGD("Success to build graph[%s] model.", comp_graph->GetName().c_str());
   GE_TIMESTAMP_END(BuildSubgraph, "GraphBuilder::Build");
+  return SUCCESS;
+}
+
+Status GraphBuilder::ReGetTaskInfo(const ComputeGraphPtr &comp_graph, uint64_t session_id, Model &model) {
+  auto task_generator = graph_2_task_generator_[comp_graph].get();
+  GE_ASSERT_NOTNULL(task_generator);
+  GE_ASSERT_SUCCESS(task_generator->ReGetTaskInfo(comp_graph), "Graph %s second gen task failed",
+                    comp_graph->GetName().c_str());
+  GE_ASSERT_SUCCESS(task_generator->GenModelTaskDef(comp_graph, session_id, model),
+                    "Graph %s gen ModelDef failed", comp_graph->GetName().c_str());
   return SUCCESS;
 }
 
@@ -457,17 +483,21 @@ Status GraphBuilder::BuildForUnknownShapeGraph(ComputeGraphPtr &comp_graph, GeMo
                     "[Build][Model] ForGetDynShapeTask fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_TIMESTAMP_END(BuildModelForGetDynShapeTask, "GraphBuilder::BuildModelForGetDynShapeTask");
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kTaskGenerate);
+
   GE_TIMESTAMP_START(GetTaskInfo);
-  Status ret = GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id);
+  GE_ASSERT_SUCCESS(GetTaskInfo(builder, model_ptr, comp_graph, subgraph_map, session_id),
+                    "[Get][GetTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
   GE_TIMESTAMP_END(GetTaskInfo, "GraphBuilder::GetTaskInfo");
+
+  GE_TIMESTAMP_START(ReGetTaskInfo);
+  GE_ASSERT_SUCCESS(ReGetTaskInfo(comp_graph, session_id, *model_ptr),
+                    "[Get][ReGetTaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
+  GE_TIMESTAMP_EVENT_END(ReGetTaskInfo, "GraphBuilder::ReGetTaskInfo");
+
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
 
   GraphUtils::DumpGEGraph(comp_graph, "AfterGetTask");
   GraphUtils::DumpGEGraphToOnnx(*comp_graph, "AfterGetTask");
-  if (ret != SUCCESS) {
-    GELOGE(ret, "[Get][TaskInfo] fail, Graph[%s].", comp_graph->GetName().c_str());
-    return ret;
-  }
   ge_model_ptr = MakeShared<ge::GeModel>();
   GE_CHK_BOOL_RET_STATUS(ge_model_ptr != nullptr, MEMALLOC_FAILED, "[Make][GeModel] nullptr failed");
   GE_CHK_STATUS_RET(builder.SaveDataToModel(*model_ptr, *ge_model_ptr),
@@ -730,8 +760,8 @@ Status GraphBuilder::RefreshInfoOfDynamicShapeGraph(ComputeGraphPtr &comp_graph,
 }
 
 Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr &model_ptr,
-                                 ComputeGraphPtr &comp_graph, Graph2SubGraphInfoList &subgraph_map,
-                                 uint64_t session_id) const {
+                                      ComputeGraphPtr &comp_graph, Graph2SubGraphInfoList &subgraph_map,
+                                      uint64_t session_id) {
   GE_CHECK_NOTNULL(model_ptr);
   GE_CHECK_NOTNULL(comp_graph);
 
@@ -782,34 +812,38 @@ Status GraphBuilder::GetTaskInfo(const ge::ModelBuilder &builder, const ModelPtr
   mem_type_to_data_mem_size[RT_MEMORY_P2P_DDR] = p2p_memory_size;
   mem_type_to_data_mem_size[RT_MEMORY_HOST] = host_memory_size;
   mem_type_to_data_mem_size[RT_MEMORY_HOST_SVM] = host_svm_size;
-  RunContextUtil run_context;
-  Status ret = run_context.InitMemInfo(get_mem_base, memory_size, mem_type_to_data_mem_base, mem_type_to_data_mem_size,
+  RunContextUtil run_context_util;
+  Status ret = run_context_util.InitMemInfo(get_mem_base, memory_size, mem_type_to_data_mem_base, mem_type_to_data_mem_size,
                                        get_weight_mem_base, weight_size);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Init][MemInfo] fail, ret:%d.", ret);
     return ret;
   }
   auto weight_buffer = builder.GetWeightBuffer();
-  ret = run_context.CreateRunContext(*model_ptr, comp_graph, weight_buffer, session_id);
+  ret = run_context_util.CreateRunContext(*model_ptr, comp_graph, weight_buffer, session_id);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Create][RunContext] fail, ret:%d, graph:%s.", ret, comp_graph->GetName().c_str());
     return ret;
   }
+  graph_2_run_context_[comp_graph] = std::move(run_context_util.GetRunContext());
 
   StreamGraphOptimizer stream_optimizer;
-  ret = stream_optimizer.OptimizeStreamedSubGraph(comp_graph, subgraph_map, run_context.GetRunContext());
+  ret = stream_optimizer.OptimizeStreamedSubGraph(comp_graph, subgraph_map, graph_2_run_context_[comp_graph]);
   if (ret != SUCCESS) {
     GELOGE(ret, "[Optimize][StreamedSubGraph] fail, graph:%s.", comp_graph->GetName().c_str());
     return ret;
   }
   GE_DUMP(comp_graph, "AfterOptimizeStreamedSubGraph");
+
   auto *get_var_mem_base = reinterpret_cast<uint8_t *>(reinterpret_cast<uintptr_t>(var_manager->GetVarMemLogicBase()));
   uint64_t var_size = (var_manager->GetVarMemSize(RT_MEMORY_HBM) > 0) ? var_manager->GetVarMemMaxSize() : 0;
   SuperKernelPass sk_pass;
   sk_pass.Run(comp_graph);
   GE_DUMP(comp_graph, "AfterSkGraph");
-  TaskGenerator task_generator(get_var_mem_base, var_size, &(run_context.GetRunContext()));
-  return task_generator.GetTaskInfo(comp_graph, session_id, *model_ptr);
+  graph_2_task_generator_[comp_graph] =
+      ge::MakeUnique<TaskGenerator>(get_var_mem_base, var_size, &graph_2_run_context_[comp_graph]);
+  GE_ASSERT_NOTNULL(graph_2_task_generator_[comp_graph]);
+  return graph_2_task_generator_[comp_graph]->GetTaskInfo(comp_graph, session_id, *model_ptr);
 }
 
 Status GraphBuilder::SetInputSize(const ge::NodePtr &node_ptr) {

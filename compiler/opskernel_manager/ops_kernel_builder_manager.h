@@ -41,6 +41,8 @@ class GE_OBJECT_VISIBILITY OpsKernelBuilderManager {
   Status GenerateTask(const Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks,
                       const bool atomic_engine_flag = true) const;
 
+  Status UpdateTask(const Node &node, std::vector<domi::TaskDef> &tasks) const;
+
  private:
   OpsKernelBuilderManager() = default;
   Status GetLibPaths(const std::map<std::string, std::string> &options,
