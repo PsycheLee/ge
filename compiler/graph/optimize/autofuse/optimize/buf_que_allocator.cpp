@@ -440,13 +440,13 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
 static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<int64_t> &axis_ids,
                                  std::map<ge::AscTensorAttr *, MemReuseAttr> &tensor_attr_to_sch_attr,
                                  bool is_reduce_after) {
-  if (IsOps<Load>(node) &&
+  if (IsOps<Load>(node) && node->GetOutNodesSize() > 1UL &&
       ScheduleUtils::IsAxisStrideAllZero(node->outputs[0].attr.axis, node->outputs[0].attr.strides, axis_ids)) {
     tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
     return;
   }
 
-  if (ScheduleUtils::IsBroadcast(node)) {
+  if (ScheduleUtils::IsBroadcast(node)) { // TTODO 不应该判断brc,而是brc输入链路
     bool mem_unique = ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids);
     bool is_compute = ScheduleUtils::IsComputeNodes(node);
     if (mem_unique && is_compute) {
