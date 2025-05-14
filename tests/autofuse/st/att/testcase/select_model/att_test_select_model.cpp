@@ -9,6 +9,7 @@
 #include "test_expr/test_stub.h"
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 
 using namespace att;
 
@@ -39,6 +40,7 @@ class TestSelectModel : public ::testing::Test {
     config.gen_extra_infos = true;
     config.tiling_data_type_name = "MMTilingData";
     config.scenario_type = TilingScenarioType::ATT_TOOLS;
+    (void)ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos);
     generator.GenTilingCode(op_name, modelInfos, config);
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_select_main.cpp ./ -f").c_str());
     std::system(std::string("cp ").append(ST_DIR).append("/testcase/op_log.h ./ -f").c_str());

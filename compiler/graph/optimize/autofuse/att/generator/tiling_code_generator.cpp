@@ -38,7 +38,7 @@ bool IsUniqueGroups(const TilingModelInfo &all_model_infos) {
 }
 
 ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type, const TilingModelInfo &model_infos,
-                                          const TilingCodeGenConfig &config) {
+                                              const TilingCodeGenConfig &config) {
   std::map<std::string, std::string> tiling_res;
   GE_ASSERT_SUCCESS(GenTilingCode(op_type, model_infos, config, tiling_res), "Gen tiling impl code failed.");
   ge::CodePrinter tiling_dumper;
@@ -94,9 +94,9 @@ TilingCodeGenImplPtr TilingCodeGenerator::CreateTilingCodeGenImpl(const std::str
 }
 
 ge::Status TilingCodeGenerator::GenTilingCode(const std::string &op_type,
-                                          const std::map<std::size_t, ParsedScheduleResult> &model_infos,
-                                          const TilingCodeGenConfig &config,
-                                          std::map<std::string, std::string> &tiling_res) {
+                                              const std::map<std::size_t, ParsedScheduleResult> &model_infos,
+                                              const TilingCodeGenConfig &config,
+                                              std::map<std::string, std::string> &tiling_res) {
   TilingCodeGenConfig cur_config = config;
   TilingModelInfo all_model_infos;
   ScoreFuncs schedule_result_score_func;

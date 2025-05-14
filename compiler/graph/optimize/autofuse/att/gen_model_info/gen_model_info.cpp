@@ -30,9 +30,11 @@
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
 #include "gen_model_info/expr_gen/arg_list_reorder.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 #include "schedule_result.h"
 
 namespace att {
+namespace {
 constexpr uint32_t kPathMax = 4096U;
 const std::string kFileSeperator = "/";
 const std::string kModelInfoFileName = "model_info.json";
@@ -40,6 +42,7 @@ constexpr uint32_t kConstType = 1U;
 constexpr uint32_t kVarType = 2U;
 constexpr uint32_t kDefaultAlignValue = 1U;
 const std::string kModelInfoFilePath = "./";
+}
 
 ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, TuningSpacePtr &tuning_space,
                              const uint32_t tiling_case_id) {
@@ -326,7 +329,8 @@ ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_re
     auto &schedule_groups = all_model_infos[impl_graph_id];
     // 临时增加option判断，待后续验证充分后放开
     const auto iter = options.find("enable_score_func");
-    if (((iter != options.cend()) && (iter->second == "1")) || (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L)) {
+    if (((iter != options.cend()) && (iter->second == "1")) ||
+        (ge::AutoFuseConfig::GetAttStrategyConfig().enable_score_func == 1L)) {
       GELOGD("Set score func to %s of schedule result %zu.", schedule_results[impl_graph_id].score_func.GetString());
       schedule_groups.score_func = schedule_results[impl_graph_id].score_func.GetString();
     }
@@ -341,8 +345,15 @@ ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_re
         model_info.schedule_group_ident.impl_graph_id = impl_graph_id;
         model_info.schedule_group_ident.group_id = schedule_group_id;
       }
+      const size_t result_id = model_info_list[0].schedule_group_ident.impl_graph_id;
+      const size_t group_id = model_info_list[0].schedule_group_ident.group_id;
+      GELOGD("Get result_id[%zu], group_id[%zu].", result_id, group_id);
+      GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup(result_id, group_id, model_info_list),
+                        "Init reuse schedule group failed, impl_graph_id[%zu], group_id[%zu].", result_id, group_id);
     }
   }
+  // 合并所有可以复用的group
+  GE_ASSERT_SUCCESS(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos));
   return ge::SUCCESS;
 }
 }  // namespace att

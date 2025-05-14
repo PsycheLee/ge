@@ -33,7 +33,7 @@ ge::Status GenerateModelInfo(const ge::AscGraph &graph, ModelInfo &model_info, T
                          const uint32_t tiling_case_id = 0U);
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list);
 ge::Status GenerateModelInfo(const std::vector<ge::AscGraph> &graph_list, std::vector<ModelInfo> &model_info_list,
-                         const std::map<std::string, std::string> &options);
+                             const std::map<std::string, std::string> &options);
 ge::Status GetModelInfoMap(const std::vector<ascir::ScheduleResult> &schedule_results,
                            const std::map<std::string, std::string> &options,
                            std::map<size_t, ParsedScheduleResult> &all_model_infos);

@@ -22,6 +22,7 @@
 #include "decision_tree/decision_tree_gen.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "util/option_register.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 
 namespace att {
 namespace {
@@ -158,6 +159,8 @@ bool GenTilingImpl(const std::string &op_name, const std::vector<ge::AscGraph> &
     DurationInitGuard duration_init_guard(duration_level);
     std::vector<ModelInfo> model_info_list;
     GE_ASSERT_SUCCESS(GenerateModelInfo(graphs, model_info_list, inner_options), "Get model info failed.");
+    GE_ASSERT_SUCCESS(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_info_list),
+                      "Init reuse schedule group failed");
     TilingCodeGenConfig generator_config;
     InitializeConfig(generator_config, inner_options);
     InitializeConfigByEnvOrIni(generator_config);

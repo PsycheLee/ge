@@ -98,6 +98,21 @@ struct GraphInputInfo {
 struct ScheduleGroupIdent {
   size_t impl_graph_id{0L}; // ImplGraph的ID
   size_t group_id{0L}; // ScheduleGroup的ID
+  bool operator < (const ScheduleGroupIdent &other) const {
+    if (impl_graph_id < other.impl_graph_id) {
+      return true;
+    } else if (impl_graph_id > other.impl_graph_id) {
+      return false;
+    }
+    // 如果 impl_graph_id 相等，则比较 group_id
+    return group_id < other.group_id;
+  }
+  bool operator == (const ScheduleGroupIdent &other) const {
+    return (impl_graph_id == other.impl_graph_id) && (group_id == other.group_id);
+  }
+  bool operator != (const ScheduleGroupIdent &other) const {
+    return (impl_graph_id != other.impl_graph_id) || (group_id != other.group_id);
+  }
   std::string GetGroupPrefix() const {
     return "ScheduleResult" + std::to_string(impl_graph_id) + "G" + std::to_string(group_id);
   }
@@ -106,6 +121,30 @@ struct ScheduleGroupIdent {
   }
 };
 
+struct ReuseScheduleGroupInfo {
+  std::vector<std::string> reuse_input_axes;  // 复用的schedule group内所有输入轴名称
+  std::vector<std::string> reuse_search_axes;  // 复用的schedule group内所有求解轴名称
+  std::vector<uint32_t> tiling_keys; // 复用的schedule group内对应的tiling key
+};
+struct ReuseScheduleGroup {
+  ScheduleGroupIdent reuse_group_ident; // 复用的schedule group信息
+  ReuseScheduleGroupInfo info;
+  std::map<ScheduleGroupIdent, ReuseScheduleGroupInfo>
+      schedule_group_to_info;  // 所有schedule group对应的轴名称，映射的轴与reuse_axes对应
+  bool IsReuseGroup(const ScheduleGroupIdent &schedule_group_ident) const {
+    if (reuse_group_ident == schedule_group_ident) {
+      return false;
+    }
+    const auto &iter = schedule_group_to_info.find(schedule_group_ident);
+    if (iter == schedule_group_to_info.end()) {
+      return false;
+    }
+    return (info.reuse_search_axes.size() == iter->second.reuse_search_axes.size()) &&
+           (info.reuse_input_axes.size() == iter->second.reuse_input_axes.size()) &&
+           (info.tiling_keys.size() == iter->second.tiling_keys.size());
+  }
+};
+using ReuseScheduleGroupPtr = std::shared_ptr<ReuseScheduleGroup>;
 struct ModelInfo {
   uint32_t tiling_case_id;
   Expr workspace_size;  // 用于描述workspace占用
@@ -121,6 +160,7 @@ struct ModelInfo {
   std::map<std::string, Expr> tensor_exprs;
   GraphInputInfo graph_input_infos; // graph输入信息
   ScheduleGroupIdent schedule_group_ident; // 标记graph的schedule group信息
+  ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息
   uint32_t output_size;
 };
 

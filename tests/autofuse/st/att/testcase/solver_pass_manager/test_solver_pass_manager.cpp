@@ -5,6 +5,7 @@
 #include "generator/solver_pass_gen/solver_pass_manager.h"
 #include "stub/stub_model_info.h"
 #include "tiling_code_generator.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 using namespace att;
 
 class TestSolverPassManager : public ::testing::Test {
@@ -58,6 +59,7 @@ TEST_F(TestSolverPassManager, NormalStaticUint32Shape) {
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
   model_infos_new[0][0] = model_infos;
   std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("OpTest", model_infos, config, tiling_res), ge::SUCCESS);
   ASSERT_EQ(tiling_res.size(), 1);
 }
@@ -75,6 +77,7 @@ TEST_F(TestSolverPassManager, NormalStaticRationShape) {
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
   model_infos_new[0][0] = model_infos;
   std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("OpTest", model_infos, config, tiling_res), ge::SUCCESS);
   ASSERT_EQ(tiling_res.size(), 1);
 }

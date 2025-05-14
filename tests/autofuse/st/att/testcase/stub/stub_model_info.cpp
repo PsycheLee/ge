@@ -1,5 +1,6 @@
 #include <iostream>
 #include "stub/stub_model_info.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 namespace att {
 ModelInfo CreateModelInfo(const ge::ExprType expr_type)
 {

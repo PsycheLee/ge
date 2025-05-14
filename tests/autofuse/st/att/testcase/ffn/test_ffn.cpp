@@ -22,6 +22,7 @@
 #include "ffn/stub_modelinfo.h"
 #include "gen_tiling_impl.h"
 #include "tiling_code_generator.h"
+#include "reuse_group_utils/reuse_group_utils.h"
 
 using namespace att;
 class TestGenFFNModelInfoE2E : public ::testing::Test {
@@ -55,6 +56,7 @@ TEST_F(TestGenFFNModelInfoE2E, case1) {
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "FFNTilingData";
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());
@@ -78,6 +80,7 @@ TEST_F(TestGenFFNModelInfoE2E, axes_reorder) {
   config.gen_extra_infos = true;
   config.tiling_data_type_name = "FFNTilingData";
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, modelInfos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode("FFN", modelInfos, config), ge::SUCCESS);
   
   auto ret = std::system(std::string("cp ").append(ST_DIR).append("/testcase/tiling_func_ffn_main.cpp ./ -f").c_str());

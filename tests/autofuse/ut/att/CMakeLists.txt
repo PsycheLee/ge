@@ -30,6 +30,7 @@ file(GLOB SOURCES
     testcase/gen_model_info/parser/*.cpp
     testcase/gen_model_info/pass/*.cpp
     testcase/gen_model_info/*.cpp
+    testcase/gen_model_info/equivalent_graph_recongnizer/*.cpp
     testcase/ascir/*.cpp
     testcase/check_input/*.cpp
     testcase/matmul/*.cpp

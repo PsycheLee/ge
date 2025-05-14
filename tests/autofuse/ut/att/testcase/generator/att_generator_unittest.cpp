@@ -35,7 +35,7 @@
 #include <symengine/mul.h>
 #include <symengine/integer.h>
 #include "solver_pass_manager/stub_model_info.h"
-#include <nlohmann/json.hpp>
+#include "reuse_group_utils/reuse_group_utils.h"
 
 const std::string op_name = "OpTest";
 
@@ -70,6 +70,7 @@ TEST(GeneratorUT, Normal) {
   config.type = TilingImplType::HIGH_PERF;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -86,6 +87,7 @@ TEST(GeneratorUT, NormalStaticUint32Shape) {
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
   model_infos_new[0][0] = model_infos;
   std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), ge::SUCCESS);
   ASSERT_EQ(tiling_res.size(), 1);
 }
@@ -103,6 +105,7 @@ TEST(GeneratorUT, NormalStaticRationShape) {
   std::map<size_t, std::map<size_t, std::vector<ModelInfo>>> model_infos_new;
   model_infos_new[0][0] = model_infos;
   std::map<std::string, std::string> tiling_res;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config, tiling_res), ge::SUCCESS);
   ASSERT_EQ(tiling_res.size(), 1);
 }
@@ -116,6 +119,7 @@ TEST(GeneratorUT, Golden) {
   config.type = TilingImplType::GOLDEN;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -129,6 +133,7 @@ TEST(GeneratorUT, GenWithTilingCTX) {
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -142,6 +147,7 @@ TEST(GeneratorUT, GenAxesReorderTilingCTX) {
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -155,6 +161,7 @@ TEST(GeneratorUT, GenWithTilingCTXAlignM) {
   config.gen_extra_infos = true;
   config.with_tiling_ctx = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -166,6 +173,7 @@ TEST(GeneratorUT, GenTilingSolverSuccess) {
   config.path = "./";
   config.type = TilingImplType::HIGH_PERF;
   MockTilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -178,6 +186,7 @@ TEST(GeneratorUT, GenWithTilingCTXSuccess) {
   config.type = TilingImplType::HIGH_PERF;
   config.with_tiling_ctx = true;
   MockTilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -191,6 +200,7 @@ TEST(GeneratorUT, GenWithTilingCTXSuccess2) {
   config.with_tiling_ctx = true;
   config.gen_extra_infos = true;
   MockTilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -203,6 +213,7 @@ TEST(GeneratorUT, InvalidConfig) {
   config.path = "./";
   config.type = TilingImplType::MAX;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_NE(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -263,6 +274,9 @@ TEST(GeneratorUT, TestSchedGroup) {
   model_infos1[1][0].schedule_group_ident.impl_graph_id = 0;
   model_infos1[1][0].schedule_group_ident.group_id = 1;
   model_infos1[1][0].tiling_case_id = 2;
+  for (auto &model_info : model_infos1) {
+    EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_info.second), ge::SUCCESS);
+  }
   all_model_infos[0].groups_tiling_model_info = model_infos1;
   all_model_infos[0].impl_graph_id = 0;
   TilingCodeGenConfig config;
@@ -284,6 +298,7 @@ TEST(GeneratorUT, CreateAxesReorderTilingCodeGenImplSuccess) {
   config.type = TilingImplType::AXES_REORDER;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -295,6 +310,7 @@ TEST(GeneratorUT, CreateGoldenTilingCodeGenImplSuccess) {
   config.type = TilingImplType::GOLDEN;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 
@@ -309,6 +325,7 @@ TEST(GeneratorUT, GeneratorApiTilingCodeSuccess) {
   config.type = TilingImplType::GOLDEN;
   config.gen_extra_infos = true;
   TilingCodeGenerator generator;
+  EXPECT_EQ(ReuseGroupUtils::InitReuseScheduleGroup(0UL, 0UL, model_infos), ge::SUCCESS);
   EXPECT_EQ(generator.GenTilingCode(op_name, model_infos, config), ge::SUCCESS);
 }
 }

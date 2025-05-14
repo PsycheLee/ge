@@ -662,6 +662,7 @@ TEST_F(TestGenConcat, case_axes_reorder)
   Concat_Normal_AfterScheduler(graph_normal);
   Concat_Normal_AfterQueBufAlloc(graph_normal);
   graphs.emplace_back(graph_normal);
+  graphs.emplace_back(graph_normal);
 
 
   std::map<std::string, std::string> options;

@@ -42,6 +42,7 @@ class TilingCodeGenImpl {
  protected:
   // 用于判断求解器是否有效
   ge::Status CheckImplPtr(const std::string &indent);
+  ge::Status GetReuseVarNames(std::map<std::string, std::string> &var_names_to_reuse_var_name);
   // 用于构造一个用于复制的结构体
   ge::Status GenStructCopyDef();
 
@@ -70,6 +71,7 @@ class TilingCodeGenImpl {
   void GenScheduleResultGetTilingCalling(const std::string &index, const std::string &ident = "");
   void GenGetAllSchedulesResults(
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
+  ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
   // -----------------------小shape优化相关---------------------------
   bool HitSmallShapePattern(ArgsManager &args_manager);
   // 生成TilingCaseNum获取接口函数
@@ -218,6 +220,7 @@ class TilingCodeGenImpl {
   ge::Status GenGetPerf();
   // 由tilingkey获取对应的日志信息
   ge::Status GenGetSummary();
+  ge::Status GenReuseGroupTilingWrapper(std::map<std::string, std::string> &tiling_res);
 
   // -----------------------生成固定的入口函数---------------------------
   ge::Status GenGetTilingHeadImpl();
