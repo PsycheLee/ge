@@ -52,5 +52,7 @@ IMPL_OP_INFER_SYMBOL_SHAPE(LeakyReluGrad).InferSymbolShape(InferShape4BroadcastC
 IMPL_OP_INFER_SYMBOL_SHAPE(ReluGrad).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(ConfusionSoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(BitwiseAnd).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(FloorDiv).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(FloorMod).InferSymbolShape(InferShape4BroadcastCommon);
 }  // namespace
 }  // namespace ge

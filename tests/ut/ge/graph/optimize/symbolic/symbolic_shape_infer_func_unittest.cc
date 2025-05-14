@@ -537,6 +537,15 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLog1p) {
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGradExt) {
   TestForElementWise("softmaxGradExt", "SoftmaxGradExt");
 }
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForGelu) {
+  TestForElementWise("gelu", "Gelu");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFusedMulAddN) {
+  TestForElementWise("fusedMulAddN", "FusedMulAddN");
+}
+
 static void TestForBroadCast(const std::string &op_name, const std::string &op_type) {
   {
     ShapeEnvAttr shape_env;
@@ -684,6 +693,14 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForReluGrad) {
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBitwiseAnd) {
   TestForBroadCast("bitewiseand", "BitwiseAnd");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFloorDiv) {
+  TestForBroadCast("floorDiv", "FloorDiv");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForFloorMod) {
+  TestForBroadCast("floorMod", "FloorMod");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
@@ -3915,6 +3932,30 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV3) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLayerNormXBackpropV2) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
+  auto input_shape2 = gert::SymbolShape({s0, s1});
+  auto input_shape3 = gert::SymbolShape({s0, s1});
+  auto input_shape4 = gert::SymbolShape({s0, s1});
+  InferSymbolShapeContextTestBuilder builder("LayerNormXBackpropV2", "LayerNormXBackpropV2");
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape0)
+                              .AppendInputSymbolTensor(input_shape1)
+                              .AppendInputSymbolTensor(input_shape2)
+                              .AppendInputSymbolTensor(input_shape3)
+                              .AppendInputSymbolTensor(input_shape4)
+                              .OutputNum(2).Build();
+  auto func = GetInferFunc("LayerNormXBackpropV2");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape1.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), input_shape1.GetDims());
+}
+
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2DBackpropInputD) {
   auto func = GetInferFunc("Conv2DBackpropInputD");
   ASSERT_TRUE(func.first != nullptr);
@@ -4891,5 +4932,22 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBNTrainingUpdate) {
   ASSERT_EQ(infer_context->GetOutputSymbolShape(2)->GetDims(), expect_shape2.GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(3)->GetDims(), expect_shape2.GetDims());
   ASSERT_EQ(infer_context->GetOutputSymbolShape(4)->GetDims(), expect_shape2.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForL2Loss) {
+  auto func = GetInferFunc("L2Loss");
+  ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto x_shape = gert::SymbolShape({s0, s1});
+  InferSymbolShapeContextTestBuilder builder("L2Loss", "L2Loss");
+
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape).OutputNum(1).Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto out_shape = infer_context->GetOutputSymbolShape(0);
+
+  ASSERT_EQ(out_shape->GetDimNum(), 0);
 }
 } // namespace ge
