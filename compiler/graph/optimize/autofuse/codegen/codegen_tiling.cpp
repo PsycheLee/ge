@@ -396,6 +396,26 @@ std::string TilingLib::ExternFunctionDeclare(const std::vector<ascir::ScheduleRe
   ss << "workspace, ";
   ss << "(" << tiling << "*)tiling_data);" << std::endl;
   ss << "}" << std::endl;
+
+  // 二级指针方式 launch
+  ss << extern_c << " uint32_t AutofuseLaunchV2"
+     << "(uint32_t blockDim, void* stream, void** input_data, int32_t input_num, void** output_data, int32_t output_num"
+     << ", void* workspace, void* tiling_data)" << std::endl;
+  ss << "{" << std::endl;
+  ss << " return aclrtlaunch_" << graph_name << "(blockDim, stream, ";
+  index = 0;
+  for (auto input : schedule_results[0].input_nodes) {
+    ss << "input_data[" << index++ << "], ";
+  }
+  index = 0;
+  for (auto node : schedule_results[0].output_nodes) {
+    if (IsOps<Output>(node)) {
+      ss << "output_data[" << index++ << "], ";
+    }
+  }
+  ss << "workspace, ";
+  ss << "(" << tiling << "*)tiling_data);" << std::endl;
+  ss << "}" << std::endl;
   return ss.str();
 }
 

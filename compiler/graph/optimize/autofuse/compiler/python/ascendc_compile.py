@@ -104,6 +104,7 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--job', type=str, help='Jobs num.')
     parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
     parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
+    parser.add_argument('--output_path', default='', type=str, help='Output directory.')
 
     return parser.parse_args(argv)
 
