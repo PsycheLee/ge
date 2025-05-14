@@ -371,7 +371,9 @@ Status InsertAippOpUtil::UpdateCaseNode(const ComputeGraphPtr &graph, const Node
     ge::TensorUtils::SetSize(*input_desc, max_sizes[item.first]);
 
     const auto &in_anchor = case_node->GetInDataAnchor(parent_index);
+    GE_ASSERT_NOTNULL(in_anchor);
     const auto &out_anchor = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(out_anchor);
     const auto &data = out_anchor->GetOwnerNode();
     auto data_opdesc = data->GetOpDesc();
     GE_CHECK_NOTNULL(data_opdesc);
@@ -654,6 +656,7 @@ Status InsertAippOpUtil::GetInputOutputInfo(NodePtr &data_node, NodePtr &aipp_no
 
   // aipp node's original output shape equals to original model data's shape
   const ConstGeTensorDescPtr output_desc = aipp_op->GetOutputDescPtr(0);
+  GE_CHECK_NOTNULL(output_desc);
   const Format orig_format = output_desc->GetOriginFormat();
   const DataType orig_data_type = output_desc->GetOriginDataType();
   const std::string tensor_name = data_op->GetName();
