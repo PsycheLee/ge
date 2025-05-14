@@ -248,7 +248,10 @@ Status InsertCastToDecreasePrecision(AscGraph &asc_graph, const NodePtr &store_n
   GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(asc_graph, store_node, 1));
   NodePtr c_node = nullptr;
   GE_ASSERT_SUCCESS(ConstructAndInsertCastNode(asc_graph, store_node, c_node, 0));
-  GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, store_node, false));
+  // 给cast补tensor info要根据前驱节点来补，如果根据后面的store节点来补，后驱节点是slice场景会出错
+  NodePtr peer_out_node;
+  GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(c_node, peer_out_node, 0));
+  GE_ASSERT_SUCCESS(UpdateCastNodeTensorInfo(c_node, peer_out_node, false));
   GE_ASSERT_SUCCESS(UpdateNodeInfo(asc_graph, c_node, store_node));
   return SUCCESS;
 }

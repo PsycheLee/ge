@@ -1449,8 +1449,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     abs1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     abs1.y.dtype = DT_FLOAT16;
     *abs1.y.axis = {a.id, b.id, c.id, d.id, e.id};
-    *abs1.y.repeats = {A, B, C, ONE, E};
-    *abs1.y.strides = {B * C * E, C * E, E, ZERO, ONE};
+    *abs1.y.repeats = {A, B, C, D, E};
+    *abs1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
   
     ge::ascir_op::Store x_out2("x_out2_5");
     x_out2.x = abs1.y;
@@ -1458,8 +1458,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     x_out2.attr.sched.loop_axis = c.id;
     x_out2.y.dtype = DT_FLOAT16;
     *x_out2.y.axis = {a.id, b.id, c.id, d.id, e.id};
-    *x_out2.y.repeats = {A, B, C, D, E};
-    *x_out2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    *x_out2.y.repeats = {A, B, C, D, ONE}; // slice切分场景会在store改变repeats
+    *x_out2.y.strides = {B * C * D, C * D, D, ONE, ONE};
 
     auto x_out_node1 = graph.FindNode("x_out1_5");
     auto x_out_node2 = graph.FindNode("x_out2_5");
