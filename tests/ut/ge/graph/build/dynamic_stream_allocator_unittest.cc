@@ -260,6 +260,12 @@ class UtestDynamicStreamAllocator : public testing::Test {
     GetThreadLocalContext().SetGraphOption(options);
   }
 
+  void InvalidAcParallelEnable() {
+    std::map<std::string, std::string> options;
+    options[AC_PARALLEL_ENABLE] = "-1";
+    GetThreadLocalContext().SetGraphOption(options);
+  }
+
   void AcParallelDisable() {
     std::map<std::string, std::string> options;
     options[AC_PARALLEL_ENABLE] = "0";
@@ -422,6 +428,31 @@ TEST_F(UtestDynamicStreamAllocator, gelocal_getnext_aicore_ac_parallel_enable) {
   EXPECT_EQ(GetStreamId(graph, "output"), 0);
   EXPECT_EQ(GetSendEventNum(graph, "getnext"), 1);
   EXPECT_EQ(GetRecvEventNum(graph, "relu"), 1);
+  AcParallelDisable();
+}
+
+TEST_F(UtestDynamicStreamAllocator, invalid_ac_parallel_enable) {
+  InvalidAcParallelEnable();
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("const", CONSTANT)->NODE("getnext", GETNEXT)->NODE("relu", RELU)->NODE("output", NETOUTPUT));
+  };
+  auto graph = ToComputeGraph(g1);
+
+  auto gelocal = CreateSubgraph("gelocal", graph, "const", "DNN_VM_GE_LOCAL", 0, 1);
+  auto aicpu = CreateSubgraph("aicpu", graph, "getnext", "DNN_VM_AICPU", 1, 1);
+  auto aicore = CreateSubgraph("aicore", graph, "relu", "AIcoreEngine", 1, 1);
+  auto gelocal2 = CreateSubgraph("gelocal2", graph, "output", "DNN_VM_GE_LOCAL", 1, 0);
+
+  LinkSubGraph(gelocal, "end", aicpu, "placeholder");
+  LinkSubGraph(aicpu, "end", aicore, "placeholder");
+  LinkSubGraph(aicore, "end", gelocal2, "placeholder");
+
+  Graph2SubGraphInfoList subgraph_map;
+  subgraph_map[graph] = {gelocal, aicpu, aicore, gelocal2};
+
+  DynamicStreamAllocator allocator;
+  auto ret = allocator.AssignStreamsForDynamicShapeGraph(graph, subgraph_map);
+  EXPECT_NE(ret, SUCCESS);
   AcParallelDisable();
 }
 
