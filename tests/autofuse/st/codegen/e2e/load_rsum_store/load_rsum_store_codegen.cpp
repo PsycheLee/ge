@@ -71,5 +71,43 @@ TEST_F(LoadRsumStoreSt, reduceSumTest) {
     gen_success = false;
   }
 
+  // Add reducesum int32
+  ge::AscGraph test_graph_int32("load_rsum_store_int32");
+  std::string tilig_stub_int32 = R"(
+#define REGISTER_TILING_DEFAULT(tiling)
+#define GET_TILING_DATA(t, tiling)  load_rsum_store_int32TilingData t = *(load_rsum_store_int32TilingData*)tiling;
+)";
+  LoadRsumStore_BeforeAutofuse(test_graph_int32, ge::DT_INT32);
+  LoadRsumStore_AfterAutofuse(test_graph_int32, ge::DT_INT32);
+
+  std::vector<ge::AscGraph> test_impl_graphs_int32 = {ge::AscGraph("load_rsum_store_int32_general_0_nil_0_nil")};
+  test_impl_graphs_int32[0].CopyFrom(test_graph_int32);
+
+  std::string kernel_src_file_name_int32 = "load_rsum_store_int32_kernel.cpp";
+  std::string tiling_src_file_name_int32 = "load_rsum_store_int32_tiling.cpp";
+  std::string tiling_data_src_file_name_int32 = "autofuse_tiling_data.h";
+
+  try {
+    auto codegen_int32 = codegen::Codegen(codegen::CodegenOptions{
+         // lib + 用例文件夹名 + _gen_tiling.so
+        .tiling_lib_path = ATT_SO_NAME, .tiling_lib_codegen_symbol = "CodegenTiling"});
+    std::fstream kernel_file_int32(kernel_src_file_name_int32, std::ios::out);
+    std::fstream tiling_file_int32(tiling_src_file_name_int32, std::ios::out);
+    std::fstream tiling_data_file_int32(tiling_data_src_file_name_int32, std::ios::out);
+
+    ascir::ScheduleResult schedule_result_int32;
+    schedule_result_int32.fused_graph_name = ge::AscendString("load_rsum_store_int32");
+    std::vector<ascir::ScheduleResult> schedule_results_int32{schedule_result_int32};
+    InitScheduleResultsByImplGraphs(test_impl_graphs_int32, schedule_results_int32);
+    codegen::CodegenResult result_int32;
+    EXPECT_EQ(codegen_int32.Generate(test_graph_int32, schedule_results_int32, result_int32), 0);
+    kernel_file_int32 << tilig_stub_int32 << result_int32.kernel;
+    tiling_file_int32 << result_int32.tiling;
+    tiling_data_file_int32 << result_int32.tiling_data;
+  }
+  catch (...) {
+    gen_success = false;
+  }
+
     EXPECT_EQ(gen_success, true);
 }

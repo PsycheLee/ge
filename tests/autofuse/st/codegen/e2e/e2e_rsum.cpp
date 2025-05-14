@@ -339,3 +339,119 @@ void LoadRsumRAStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) 
   store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
 }
+
+void LoadRsumUbStore_AfterAutofuse(ge::AscGraph& graph, ge::DataType data_type) {
+  auto x = graph.FindNode("x");
+  x->attr.api.compute_type = ComputeType::kComputeInvalid;
+  x->attr.api.type = ApiType::kAPITypeBuffer;
+  x->attr.api.unit = ComputeUnit::kUnitNone;
+
+  auto load = graph.FindNode("load");
+  load->outputs[0].attr.dtype = data_type;
+
+  load->attr.api.compute_type = ComputeType::kComputeLoad;
+  load->attr.api.type = ApiType::kAPITypeCompute;
+  load->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto rsum = graph.FindNode("rsum");
+  rsum->attr.api.compute_type = ComputeType::kComputeReduce;
+  rsum->outputs[0].attr.dtype = data_type;
+
+  rsum->attr.api.type = ApiType::kAPITypeCompute;
+  rsum->attr.api.unit = ComputeUnit::kUnitVector;
+
+  auto store = graph.FindNode("store");
+  store->attr.api.compute_type = ComputeType::kComputeStore;
+  store->outputs[0].attr.dtype = data_type;
+
+  store->attr.api.type = ApiType::kAPITypeCompute;
+  store->attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  auto y = graph.FindNode("y");
+  y->attr.api.compute_type = ComputeType::kComputeInvalid;
+  y->attr.api.type = ApiType::kAPITypeBuffer;
+  y->attr.api.unit = ComputeUnit::kUnitNone;
+
+  // Scheduler
+  auto z0 = load->attr.sched.axis[0];
+  auto z1 = load->attr.sched.axis[1];
+  vector<ge::Expression> vectorized_strides{One, One};
+
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0);
+
+  for (auto node : graph.GetAllNodes()) {
+    if (IsOps<Data>(node) || IsOps<Output>(node)) {
+      continue;
+    }
+
+    graph.ApplySplit(node, z0TB->id, z0Tb->id);
+    graph.ApplyReorder(node, {z0TB->id, z0Tb->id, z1});
+  }
+
+  // Vectorized/Loop axis
+  load->attr.sched.loop_axis = z0TB->id;
+  load->outputs[0].attr.vectorized_axis = {z0Tb->id, z1};
+  auto size = ge::GetSizeByDataType(data_type);
+  vectorized_strides[0] = ge::sym::Align(graph.FindAxis(z1)->size, 32 / size);
+  load->outputs[0].attr.vectorized_strides = vectorized_strides;
+
+  rsum->attr.sched.loop_axis = z0TB->id;
+  rsum->outputs[0].attr.vectorized_axis = {z0Tb->id, z1};
+  rsum->outputs[0].attr.vectorized_strides = {One, Zero};
+
+  store->attr.sched.loop_axis = z0TB->id;
+  store->outputs[0].attr.vectorized_axis = {z0Tb->id, z1};
+  store->outputs[0].attr.vectorized_strides = {One, Zero};
+
+  // Que/Buf alloc
+  x->outputs[0].attr.mem.tensor_id = 0;
+  x->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  x->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  x->outputs[0].attr.mem.position = Position::kPositionGM;
+  x->outputs[0].attr.buf.id = ge::kIdNone;
+  x->outputs[0].attr.que.id = ge::kIdNone;
+  x->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  x->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  load->outputs[0].attr.mem.tensor_id = 1;
+  load->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  load->outputs[0].attr.mem.position = Position::kPositionVecIn;
+  load->outputs[0].attr.buf.id = ge::kIdNone;
+  load->outputs[0].attr.que.id = 0;
+  load->outputs[0].attr.mem.reuse_id = 0;
+  load->outputs[0].attr.que.depth = 2;
+  load->outputs[0].attr.que.buf_num = 2;
+  load->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  rsum->outputs[0].attr.mem.tensor_id = 2;
+  rsum->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeQueue;
+  rsum->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareUB;
+  rsum->outputs[0].attr.mem.position = Position::kPositionVecOut;
+  rsum->outputs[0].attr.buf.id = ge::kIdNone;
+  rsum->outputs[0].attr.que.id = 1;
+  rsum->outputs[0].attr.mem.reuse_id = 1;
+  rsum->outputs[0].attr.que.depth = 2;
+  rsum->outputs[0].attr.que.buf_num = 2;
+  rsum->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  rsum->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> buffers = ge::ascir::CalcAscNodeTmpSize(*rsum);
+  for (auto &buf_desc : buffers) {
+    if (buf_desc != nullptr) {
+      ge::TmpBuffer temp_buffer;
+      temp_buffer.buf_desc = std::move(*buf_desc);
+      rsum->attr.tmp_buffers.emplace_back(temp_buffer);
+    }
+  }
+
+  store->outputs[0].attr.mem.tensor_id = 3;
+  store->outputs[0].attr.mem.alloc_type = AllocType::kAllocTypeGlobal;
+  store->outputs[0].attr.mem.hardware = MemHardware::kMemHardwareGM;
+  store->outputs[0].attr.mem.position = Position::kPositionGM;
+  store->outputs[0].attr.buf.id = ge::kIdNone;
+  store->outputs[0].attr.que.id = ge::kIdNone;
+  store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
+  store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+}

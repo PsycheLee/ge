@@ -104,7 +104,7 @@ REG_ASC_IR(LogicalNot).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcLogi
 REG_ASC_IR(Max).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Sum).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT32});
 REG_ASC_IR(Min).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Mean).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSize")

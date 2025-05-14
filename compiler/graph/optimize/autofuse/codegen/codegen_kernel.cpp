@@ -2279,19 +2279,33 @@ Status NonDichotomyReduceApicall(std::string api_name, const TPipe &tpipe, const
   ss << "uint32_t tmp_reduce_shape[] = {first_actual, last};" << std::endl;
   if (tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeTileOuter &&
       tpipe.tiler.GetAxis(current_axis.back()).type != ascir::Axis::Type::kAxisTypeMerged) {
-    ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_pattern << ", false>"
-        << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "],"
-        << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x)
-        << "], " << tpipe.tmp_buf <<",tmp_reduce_shape, true);" << std::endl;
+    if (api_name == "Sum" && dtype_name == "int32_t") {
+      ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
+          << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "],"
+          << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x)
+          << "], " << tpipe.tmp_buf <<",tmp_reduce_shape, true);" << std::endl;
+    } else {
+      ss << "Reduce" << api_name << "<" << dtype_name << ", " << reduce_pattern << ", false>"
+          << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "],"
+          << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x)
+          << "], " << tpipe.tmp_buf <<",tmp_reduce_shape, true);" << std::endl;
+    }
   } else {
     ss << "LocalTensor<" << dtype_name << "> tmp_reduce;" << std::endl;
     ss << "tmp_reduce = " << tpipe.tmp_buf << "_0" << ".template ReinterpretCast<"
        << dtype_name << ">();" << std::endl;
     api_name = api_name == "Mean" ? "Sum" : api_name;
-    ss << "Reduce" << api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
-        << "(tmp_reduce[0], " << x << "["
-        << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
-        << tpipe.tmp_buf << ",tmp_reduce_shape, true);" << std::endl;
+    if (api_name == "Sum" && dtype_name == "int32_t") {
+      ss << "ReduceSumInt32<" << dtype_name << ", " << reduce_pattern << ", false>"
+          << "(tmp_reduce[0], " << x << "["
+          << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+          << tpipe.tmp_buf << ",tmp_reduce_shape, true);" << std::endl;
+    } else {
+      ss << "Reduce" << api_name << "<" << dtype_name << "," << reduce_pattern << ", false>"
+          << "(tmp_reduce[0], " << x << "["
+          << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
+          << tpipe.tmp_buf << ",tmp_reduce_shape, true);" << std::endl;
+    }
     ss << "pipe_barrier(PIPE_V);" << std::endl;
     ss << "uint32_t temp_size = " << KernelUtils::SizeAlign() << "(" << y.actual_size
         << ", 32/sizeof(" << dtype_name << "));" << std::endl;

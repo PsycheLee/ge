@@ -126,3 +126,178 @@ INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiReduceLast,
                       std::vector<int>{300, 32, 32},
                       std::vector<int>{32, 128, 128},
                       std::vector<int>{1, 50, 64}));
+
+TEST(TestApiReduceSumInt32, test_ab_to_a) {
+  // 构造测试输入和预期结果
+  uint32_t a = 16, b = 32;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a);
+  int32_t expect[a];
+
+  for (uint32_t i = 0; i < a * b; i++) {
+    x[i] = (int32_t)1;
+  }
+  x[5] = (int32_t)2;
+  x[6] = (int32_t)(-2);
+  x[20] = (int32_t)2;
+  x[52] = (int32_t)3;
+
+  for (uint32_t i = 0; i < a; i++) {
+    expect[i] = 0;
+    for (uint32_t j = 0; j < b; j++) {
+      uint32_t idx = i * b + j;
+      expect[i] += x[idx];
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](uint32_t a, uint32_t b, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * a * b);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * a);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * b);
+
+    uint32_t shape[] = {a, b};
+
+    ReduceSumInt32<int32_t, AscendC::Pattern::Reduce::AR, false>(l_y, l_x, l_tmp, shape, true);
+
+    UbToGm(y, l_y, a);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < a; i++) {
+    auto diff = (double)(y[i] - expect[i]);
+    if (diff < -1e-5 || diff > 1e-5) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiReduceSumInt32, test_ab_to_b) {
+  // 构造测试输入和预期结果
+  uint32_t a = 16, b = 64;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * b);
+  int32_t expect[b];
+
+  for (uint32_t i = 0; i < a * b; i++) {
+    x[i] = (int32_t)1;
+  }
+  x[5] = (int32_t)2;
+  x[6] = (int32_t)(-2);
+  x[20] = (int32_t)2;
+  x[52] = (int32_t)3;
+
+  for (uint32_t i = 0; i < b; i++) {
+    expect[i] = 0;
+    for (uint32_t j = 0; j < a; j++) {
+      uint32_t idx = j * b + i;
+      expect[i] += x[idx];
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](uint32_t a, uint32_t b, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * a * b);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * b);
+
+    uint32_t shape[] = {a, b};
+
+    ReduceSumInt32<int32_t, AscendC::Pattern::Reduce::RA, false>(l_y, l_x, l_tmp, shape, true);
+
+    UbToGm(y, l_y, b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < b; i++) {
+    auto diff = (int32_t)(y[i] - expect[i]);
+    if (diff < -1e-5 || diff > 1e-5) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiReduceSumInt32, test_ab_to_a_unalign) {
+  // 构造测试输入和预期结果
+  uint32_t a = 8, b = 8;
+  auto *x = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * a * b);
+  auto *y = (int32_t*)AscendC::GmAlloc(sizeof(int32_t) * b);
+  int32_t expect[a];
+
+  for (uint32_t i = 0; i < a * b; i++) {
+    x[i] = i % b == 7 ? 0 : 2;
+  }
+
+  for (uint32_t i = 0; i < a; i++) {
+    expect[i] = 14;
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](uint32_t a, uint32_t b, int32_t *x, int32_t *y) {
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(int32_t) * a * b);
+    tpipe.InitBuffer(ybuf, sizeof(int32_t) * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<int32_t>();
+    auto l_y = ybuf.Get<int32_t>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * b);
+
+    uint32_t shape[] = {a, 7};
+
+    ReduceSumInt32<int32_t, AscendC::Pattern::Reduce::AR, false>(l_y, l_x, l_tmp, shape, true);
+
+    UbToGm(y, l_y, b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  uint32_t diff_count = 0;
+  for (uint32_t i = 0; i < a; i++) {
+    auto diff = (double)(y[i] - expect[i]);
+    if (diff < -1e-5 || diff > 1e-5) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
