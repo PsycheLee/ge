@@ -132,137 +132,23 @@ ComputeGraphPtr BuildAddReluReluGraph(const vector<int64_t> &shape1, const vecto
   return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
 
-ComputeGraphPtr BuildGraphWithUnConsistantType(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
-
-  const auto data0 = EsCreateGraphInput(graph.get(), 0);
-  EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
-  const auto abs0 = EsAbs(data0);
-  const auto add = EsAdd(abs0, abs0);
-  const auto relu0 = EsRelu(add);
-  const auto abs1 = EsAbs(relu0);
-  const auto relu1 = EsRelu(add);
-  const auto abs2 = EsAbs(relu1);
-  EsSetGraphOutput(abs1, 0);
-  EsSetGraphOutput(abs2, 1);
-
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
-  GE_ASSERT_NOTNULL(ge_graph);
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
-  auto data0_node = compute_graph->FindNode("input_0");
-  auto data0_opdesc = data0_node->GetOpDesc();
-  data0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  auto abs0_node = compute_graph->FindNode("Abs_0");
-  auto abs0_opdesc = abs0_node->GetOpDesc();
-  abs0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  abs0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto add_node = compute_graph->FindNode("Add_1");
-  auto add_opdesc = add_node->GetOpDesc();
-  add_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  add_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT16);
-  add_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto relu0_node = compute_graph->FindNode("Relu_2");
-  auto relu0_opdesc = relu0_node->GetOpDesc();
-  relu0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  relu0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto abs1_node = compute_graph->FindNode("Abs_3");
-  auto abs1_opdesc = abs1_node->GetOpDesc();
-  abs1_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  abs1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto relu1_node = compute_graph->FindNode("Relu_4");
-  auto relu1_opdesc = relu1_node->GetOpDesc();
-  relu1_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  relu1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto abs2_node = compute_graph->FindNode("Abs_5");
-  auto abs2_opdesc = abs2_node->GetOpDesc();
-  abs2_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  abs2_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto output_node = compute_graph->FindNode("NetOutput");
-  auto output_opdesc = output_node->GetOpDesc();
-  output_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  output_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT);
-  output_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  return compute_graph;
-}
-
-ComputeGraphPtr BuildGraphWithUnConsistantTypeWithConstInput(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
-
-  const auto data0 = EsCreateGraphInput(graph.get(), 0);
-  EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
-  std::vector<float> data{0.5, 1.0, 2.0, 0.2, 5.4, 7.1};
-  std::vector<int64_t> dims{2, 1, 3};
-  const auto const0 = EsCreateConstFloat(graph.get(), data.data(), dims.data(), dims.size());
-  const auto abs0 = EsAbs(data0);
-  const auto add = EsAdd(abs0, const0);
-  const auto relu0 = EsRelu(add);
-  const auto abs1 = EsAbs(relu0);
-  const auto relu1 = EsRelu(add);
-  const auto abs2 = EsAbs(relu1);
-  EsSetGraphOutput(abs1, 0);
-  EsSetGraphOutput(abs2, 1);
-
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
-  GE_ASSERT_NOTNULL(ge_graph);
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
-  auto data0_node = compute_graph->FindNode("input_0");
-  auto data0_opdesc = data0_node->GetOpDesc();
-  data0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  data0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  auto const0_node = compute_graph->FindNode("Const0");
-  auto const0_opdesc = const0_node->GetOpDesc();
-  const0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  auto abs0_node = compute_graph->FindNode("Abs_1");
-  auto abs0_opdesc = abs0_node->GetOpDesc();
-  abs0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  abs0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto add_node = compute_graph->FindNode("Add_2");
-  auto add_opdesc = add_node->GetOpDesc();
-  add_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  add_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT16);
-  add_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto relu0_node = compute_graph->FindNode("Relu_3");
-  auto relu0_opdesc = relu0_node->GetOpDesc();
-  relu0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  relu0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto abs1_node = compute_graph->FindNode("Abs_4");
-  auto abs1_opdesc = abs1_node->GetOpDesc();
-  abs1_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  abs1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto relu1_node = compute_graph->FindNode("Relu_5");
-  auto relu1_opdesc = relu1_node->GetOpDesc();
-  relu1_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  relu1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto abs2_node = compute_graph->FindNode("Abs_6");
-  auto abs2_opdesc = abs2_node->GetOpDesc();
-  abs2_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
-  abs2_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
-  auto output_node = compute_graph->FindNode("NetOutput");
-  auto output_opdesc = output_node->GetOpDesc();
-  output_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
-  output_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT);
-  output_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
-  return compute_graph;
-}
-
 ComputeGraphPtr BuildAbsAddReluReluGraph(const vector<int64_t> &shape) {
-  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+ auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
 
-  const auto data0 = EsCreateGraphInput(graph.get(), 0);
-  EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
-  const auto abs0 = EsAbs(data0);
-  const auto add = EsAdd(abs0, abs0);
-  const auto relu0 = EsRelu(add);
-  const auto abs1 = EsAbs(relu0);
-  const auto relu1 = EsRelu(add);
-  const auto abs2 = EsAbs(relu1);
-  EsSetGraphOutput(abs1, 0);
-  EsSetGraphOutput(abs2, 1);
+ const auto data0 = EsCreateGraphInput(graph.get(), 0);
+ EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
+ const auto abs0 = EsAbs(data0);
+ const auto add = EsAdd(abs0, abs0);
+ const auto relu0 = EsRelu(add);
+ const auto abs1 = EsAbs(relu0);
+ const auto relu1 = EsRelu(add);
+ const auto abs2 = EsAbs(relu1);
+ EsSetGraphOutput(abs1, 0);
+ EsSetGraphOutput(abs2, 1);
 
-  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
-  GE_ASSERT_NOTNULL(ge_graph);
-  return GraphUtilsEx::GetComputeGraph(*ge_graph);
+ const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+ GE_ASSERT_NOTNULL(ge_graph);
+ return GraphUtilsEx::GetComputeGraph(*ge_graph);
 }
 
 ComputeGraphPtr BuildAddReluTransposeGraph(const vector<int64_t> &shape1) {
