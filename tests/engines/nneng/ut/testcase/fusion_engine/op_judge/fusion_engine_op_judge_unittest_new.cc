@@ -712,6 +712,38 @@ TEST_F(UTEST_fusion_engine_op_judge_new_unittest, set_input_format_succ_format_a
   EXPECT_EQ(g_op->GetOutputDesc(0).GetShape().GetDims(), dim_result);
 }
 
+TEST_F(UTEST_fusion_engine_op_judge_new_unittest, set_input_format_failed_format_changed_01)
+{
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test_graph_input");
+  OpDescPtr g_op = std::make_shared<OpDesc>("G1", "G");
+
+  //add descriptor
+  vector<int64_t> dim({4, 33, 12, 16});
+  GeShape shape(dim);
+  GeTensorDesc tensor_desc(shape);
+  tensor_desc.SetOriginFormat(FORMAT_NHWC);
+  tensor_desc.SetFormat(FORMAT_NHWC);
+  tensor_desc.SetDataType(DT_FLOAT);
+  g_op->AddInputDesc("x", tensor_desc);
+  g_op->AddOutputDesc("z", tensor_desc);
+  ge::NodePtr g_node = graph->AddNode(g_op);
+
+  ge::AttrUtils::SetInt(g_op, FE_IMPLY_TYPE, 7);
+  OpImplTypeJudgePtr op_impl_type_judge_ptr = std::make_shared<OpImplTypeJudge>(AI_CORE_NAME, fe_ops_kernel_info_store_ptr_);
+
+  Status ret2 = op_format_dtype_judge_ptr_->SetFormat(*(graph.get()));
+  ASSERT_EQ(ret2, fe::SUCCESS);
+
+  vector<int64_t> dim_result({4, 33, 12, 16});
+  EXPECT_EQ(ge::GetPrimaryFormat(g_op->GetInputDesc(0).GetFormat()), FORMAT_NHWC);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetDataType(), DT_FLOAT);
+  EXPECT_EQ(g_op->GetInputDesc(0).GetShape().GetDims(), dim_result);
+
+  EXPECT_EQ(ge::GetPrimaryFormat(g_op->GetOutputDesc(0).GetFormat()), FORMAT_NHWC);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetDataType(), DT_FLOAT);
+  EXPECT_EQ(g_op->GetOutputDesc(0).GetShape().GetDims(), dim_result);
+}
+
 /* Test SetDtypeAndFormatByPrecisionMode on op G and H, relation in graph is
  * G->H. G is the father of H. G's format after OpFormatDtypeJudge will become NC1HWC0.
  * H's format is NCHW, and its op kernel supports NCHW and NC1HWC0. Due to

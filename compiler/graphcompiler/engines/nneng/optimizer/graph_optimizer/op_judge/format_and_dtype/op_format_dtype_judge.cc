@@ -124,7 +124,7 @@ Status OpFormatDtypeJudge::SetFormat(ge::ComputeGraph &graph) {
     if (Configuration::Instance(engine_name_).GetOpStoreInfoByImplType(op_imply_type, op_store_info) != SUCCESS) {
       FE_LOGW("Engine[%s] Op[name=%s,type=%s]: get the op store info by imply_type %ld failed.", engine_name_.c_str(),
       op_desc_ptr->GetNamePtr(), op_desc_ptr->GetTypePtr(), op_imply_type);
-      return SUCCESS;
+      continue;
     }
     string imply_type_str = op_store_info.fe_ops_store_name;
 
