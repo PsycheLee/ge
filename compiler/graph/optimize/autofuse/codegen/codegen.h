@@ -23,10 +23,8 @@ struct CodegenOptions {
 class Codegen {
  public:
   explicit Codegen(const CodegenOptions& options);
-  Status Generate(const ascir::HintGraph &graph,
-                  const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
-  Status Generate(const ascir::HintGraph &graph,
-                  const std::map<std::string, std::string> &shape_info,
+  Status Generate(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
+  Status Generate(const std::map<std::string, std::string> &shape_info,
                   const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
   Status GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const;
 

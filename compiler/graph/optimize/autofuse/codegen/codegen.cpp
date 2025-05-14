@@ -20,11 +20,10 @@ constexpr size_t kMaxUnfoldedIoNum = 64U;
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
 
-Status Codegen::Generate(const ascir::HintGraph &graph,
-                         const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
+Status Codegen::Generate(const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   // fot UT/ST shape info stub
   std::map<std::string, std::string> shape_info;
-  return this->Generate(graph, shape_info, schedule_results, result);
+  return this->Generate(shape_info, schedule_results, result);
 }
 
 Status Codegen::GenerateForInductor(const std::vector<ascir::ScheduleResult>& schedule_results,
@@ -36,8 +35,7 @@ Status Codegen::GenerateForInductor(const std::vector<ascir::ScheduleResult>& sc
   return ge::SUCCESS;
 }
 
-Status Codegen::Generate(const ascir::HintGraph &graph,
-                         const std::map<std::string, std::string> &shape_info,
+Status Codegen::Generate(const std::map<std::string, std::string> &shape_info,
                          const std::vector<ascir::ScheduleResult>& schedule_results, CodegenResult &result) const {
   GE_CHK_STATUS_RET(GenerateKernel(schedule_results, result.kernel, false),
     "Codegen generate kernel failed");

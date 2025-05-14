@@ -24,7 +24,7 @@ class TilingData {
   std::string StructDataFiledDefine(const std::string& type_name, const std::string& filed_name) const;
   std::string ClassEnd() const;
   std::string ClassRegister();
-  void ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss);
+  void ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) const;
   void ProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups, std::stringstream &ss1,
                          std::stringstream &ss2);
 };

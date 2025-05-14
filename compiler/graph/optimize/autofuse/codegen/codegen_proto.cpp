@@ -89,9 +89,9 @@ void codegen::to_json(nlohmann::json &j, const OpParamDesc &param) {
   }
 }
 
-void codegen::to_json(nlohmann::json &j, const OpProto &proto) {
-  j = nlohmann::json{{"op", proto.op},
-           {"language", proto.language},
-           {"input_desc", proto.input_desc},
-           {"output_desc", proto.output_desc}};
+void codegen::to_json(nlohmann::json &j, const OpProto &param) {
+  j = nlohmann::json{{"op", param.op},
+           {"language", param.language},
+           {"input_desc", param.input_desc},
+           {"output_desc", param.output_desc}};
 }

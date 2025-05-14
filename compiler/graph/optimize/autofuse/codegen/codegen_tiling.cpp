@@ -22,9 +22,14 @@ TilingLib::TilingLib(const std::string &lib_path, const std::string &codegen_sym
   }
 
   this->codegen_func_ = nullptr;
-  auto handle = dlopen(lib_path.c_str(), RTLD_LAZY);
+  std::string real_lib_path;
+  if (!ascgen_utils::GetRealPath(lib_path, real_lib_path)) {
+    GELOGE(ge::FAILED, "lib_path::%s realpath failed", lib_path.c_str());
+    return;
+  }
+  auto handle = dlopen(real_lib_path.c_str(), RTLD_LAZY);
   if (!handle) {
-      GELOGE(ge::FAILED, "TilingLib lib dlopen fail lib_path:%s", lib_path.c_str());
+      GELOGE(ge::FAILED, "TilingLib lib dlopen fail lib_path:%s", real_lib_path.c_str());
       return;
   }
 

@@ -91,7 +91,7 @@ std::string codegen::TilingData::ClassRegister() {
   return ss.str();
 }
 
-void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) {
+void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) const{
   std::unordered_set<std::string> size_var_names;
   for (auto graph : schedule_group.impl_graphs) {
     for (auto size : graph.GetAllSizeVar()) {
