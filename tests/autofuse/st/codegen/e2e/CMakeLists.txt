@@ -28,6 +28,7 @@ add_library(e2e_com SHARED
     ./e2e_load_compare_tensor_gt_store.cpp
     ./e2e_clip_by_value_float.cpp
     ./e2e_pow_int32.cpp
+    ./e2e_load_removepad_store.cpp
     ./e2e_load_ub2ub_abs_store.cpp
     ./e2e_load_isfinite_store.cpp
     ./e2e_load_max_min_store.cpp
@@ -74,6 +75,7 @@ add_subdirectory(store_scalar)
 add_subdirectory(broadcast_force_merge)
 add_subdirectory(load_rmax_store)
 add_subdirectory(load_rmean_store)
+add_subdirectory(load_removepad_store)
 add_subdirectory(load_rmin_store)
 add_subdirectory(load_broadcast_axis_s1_store_expect_code)
 add_subdirectory(load_multi_axis_store)

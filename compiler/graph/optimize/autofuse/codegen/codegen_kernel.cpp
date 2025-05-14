@@ -2859,6 +2859,59 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
   return ge::FAILED;
 }
 
+std::string GetNonLastAxisMergeSize(const TPipe &tpipe, const Tensor &tensor) {
+  std::stringstream ss;
+  const size_t non_last_axis_size = tensor.vectorized_axis.size() - 1;
+  for (size_t i = 0; i < non_last_axis_size; ++i) {
+    GetOneAxisSize(tpipe, tensor, i, ss);
+    if (i != non_last_axis_size - 1) {
+      ss << " * ";
+    }
+  }
+  return ss.str();
+}
+
+std::string GetLastAxisSize(const TPipe &tpipe, const Tensor &tensor) {
+  auto axis_pos = tensor.vectorized_axis_pos[tensor.vectorized_axis_pos.size() - 1];
+  ascir::AxisId axis_id = tensor.vectorized_axis[tensor.vectorized_axis.size() - 1];
+  if (tpipe.tiler.GetAxis(axis_id).type != ascir::Axis::Type::kAxisTypeTileInner 
+    || tensor.vectorized_axis[0] == axis_id) {
+    return tpipe.tiler.ActualSize(tensor.axis_size[axis_pos]);
+  }
+  return tpipe.tiler.Size(tensor.axis_size[axis_pos]);
+}
+
+Status RemovePadApiCall(const std::string& api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+                        const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+                        const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
+                        const ApiAttr &api_attr, std::string &result) {
+  (void)api_name;
+  (void)api_attr;
+  auto x = inputs[0].get();
+  auto y = outputs[0].get();
+  stringstream ss;
+  std::string dtype_name;
+  Tensor::DtypeName(y.dtype, dtype_name);
+  std::string non_last_axis_size = GetNonLastAxisMergeSize(tpipe, x);
+  std::string x_last_axis_size = GetLastAxisSize(tpipe, x);
+  std::string y_last_axis_size = GetLastAxisSize(tpipe, y);
+  if (non_last_axis_size.empty()) {
+    ss << "RemovePadExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+    << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << y_last_axis_size << ", "
+    << KernelUtils::SizeAlign() << "("
+    << x_last_axis_size << ", 32 / sizeof(" << dtype_name << "))"
+    << ");" << std::endl;
+  } else {
+    ss << "RemovePadExtend(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+    << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " << y_last_axis_size << ", "
+    << KernelUtils::SizeAlign() << "("
+    << x_last_axis_size << ", 32 / sizeof(" << dtype_name << "))"
+    << ", " << non_last_axis_size << ");" << std::endl;
+  }
+  result = ss.str();
+  return ge::SUCCESS;
+}
+
 Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                           const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                           const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -3132,6 +3185,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
 
       {Where::Type, {"Where", WhereApicall}},
       {Select::Type, {"Where", WhereApicall}},
+      {RemovePad::Type, {"RemovePad", RemovePadApiCall}},
 
       {Ge::Type, {"GE", CompareApicall}},
       {Eq::Type, {"EQ", CompareApicall}},
@@ -4991,6 +5045,9 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   const string kAscendcReduce_initStr = {
     #include "reduce_init_str.h"
   };
+  const string kAscendcRemovePadStr = {
+    #include "removepad_str.h"
+  };
   const string kAscendcReduce_prodStr = {
     #include "reduce_prod_str.h"
   };
@@ -5026,6 +5083,7 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {Gt::Type, {kAscendcCompareStr}},
     {Le::Type, {kAscendcCompareStr}},
     {Lt::Type, {kAscendcCompareStr}},
+    {RemovePad::Type, {kAscendcRemovePadStr}},
     {Concat::Type, {kAscendcConcatStr}},
     {Load::Type, {kAscendcDatacopyStr}},
     {Store::Type, {kAscendcDatacopyStr}},
@@ -5087,6 +5145,7 @@ REGISTER_API_CALL_INFO(Nop::Type, ApiCall, nop);
 REGISTER_API_CALL_INFO(Cast::Type, ApiCall, cast);
 REGISTER_API_CALL_INFO(Abs::Type, ApiCall, abs);
 REGISTER_API_CALL_INFO(Exp::Type, ApiCall, exp);
+REGISTER_API_CALL_INFO(RemovePad::Type, ApiCall, removepad);
 REGISTER_API_CALL_INFO(Ln::Type, ApiCall, ln);
 REGISTER_API_CALL_INFO(Sqrt::Type, ApiCall, sqrt);
 REGISTER_API_CALL_INFO(Rsqrt::Type, ApiCall, rsqrt);

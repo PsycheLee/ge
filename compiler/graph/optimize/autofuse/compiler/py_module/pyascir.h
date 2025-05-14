@@ -32,6 +32,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Exp)              \
   OP(Sqrt)             \
   OP(Rsqrt)            \
+  OP(RemovePad)        \
   OP(Neg)              \
   OP(Relu)             \
   OP(Reciprocal)       \

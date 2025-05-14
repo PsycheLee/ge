@@ -169,6 +169,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Any::Type, {&CompleteReduceApiInfo}},
 
     {Broadcast::Type, {&CompleteBroadcastApiInfo}},
+    {RemovePad::Type, {&CompleteElewiseApiInfo}},
 
     {Cast::Type, {&CompleteElewiseApiInfo}},        {Abs::Type, {&CompleteElewiseApiInfo}},
     {Neg::Type, {&CompleteElewiseApiInfo}},         {Exp::Type, {&CompleteElewiseApiInfo}},

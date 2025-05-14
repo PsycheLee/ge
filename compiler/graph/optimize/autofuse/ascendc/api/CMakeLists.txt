@@ -12,6 +12,7 @@ set(ascendc_api_extend_src
     sigmoid.h
     scalar_div.h
     rsqrt.h
+    removepad.h
     logical_not.h
     logical.h
     isnan.h
