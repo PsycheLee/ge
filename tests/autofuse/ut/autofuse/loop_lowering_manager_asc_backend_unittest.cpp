@@ -558,8 +558,7 @@ TEST_F(LoopLoweringToAscBackendUT, FusePointwiseWithEndReductionKeepDim) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -600,8 +599,7 @@ TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToStoreAsKeepDimAndSrcDimIsOne)
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -640,8 +638,7 @@ TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToSqueezeAsKeepDimAndSrcDimIsOn
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -680,8 +677,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Concat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -725,8 +721,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim1Concat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -770,8 +765,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDimEndConcat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -824,9 +818,9 @@ TEST_F(LoopLoweringToAscBackendUT, RealizedBeforeConcat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto fused_abs0 = cg->FindNode(loop::BufferName(abs0->GetOutDataAnchor(0)) + "_asc");
+  auto fused_abs0 = cg->FindNode("autofuse_pointwise_0_Abs");
   ASSERT_NE(fused_abs0, nullptr);
-  auto fused_abs1 = cg->FindNode(loop::BufferName(abs1->GetOutDataAnchor(0)) + "_asc");
+  auto fused_abs1 = cg->FindNode("autofuse_pointwise_1_Abs");
   ASSERT_NE(fused_abs1, nullptr);
 
   EXPECT_EQ(ReadableAscGraph(*fused_abs0->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
@@ -852,8 +846,7 @@ tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, 3], strides = [(3 * s1), 3, 1]
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindNode("autofuse_concat_2_ConcatD");
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
@@ -898,8 +891,7 @@ TEST_F(LoopLoweringToAscBackendUT, RealizedAfterConcat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -943,7 +935,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringSoftmaxLikeExample) {
   ASSERT_TRUE(asc_kernel.IsReduction());
   ASSERT_TRUE(asc_kernel.IsRealized());
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  auto fused_softmax = cg->FindNode(loop::BufferName(softmax->GetOutDataAnchor(0)) + "_asc");
+  auto fused_softmax = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(fused_softmax, nullptr);
   auto fuse_attr = fused_softmax->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fuse_attr, nullptr);
@@ -1884,7 +1876,7 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringStrideLessZero) {
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
-  
+
   auto slice = cg->FindNode("StridedSliceD_0");
   ASSERT_NE(slice, nullptr);
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(slice->GetOutDataAnchor(0));

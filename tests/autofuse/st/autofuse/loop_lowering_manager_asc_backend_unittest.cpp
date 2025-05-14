@@ -557,8 +557,7 @@ TEST_F(LoopLoweringToAscBackendUT, FusePointwiseWithEndReductionKeepDim) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -599,8 +598,7 @@ TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToStoreAsKeepDimAndSrcDimIsOne)
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -634,13 +632,9 @@ TEST_F(LoopLoweringToAscBackendUT, OptimizeReduceToSqueezeAsKeepDimAndSrcDimIsOn
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
 
-  auto sum = cg->FindNode("ReduceSumD_1");
-  ASSERT_NE(sum, nullptr);
-
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(sum->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -679,8 +673,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Concat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -724,8 +717,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim1Concat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -769,8 +761,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDimEndConcat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -823,9 +814,9 @@ TEST_F(LoopLoweringToAscBackendUT, RealizedBeforeConcat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto fused_abs0 = cg->FindNode(loop::BufferName(abs0->GetOutDataAnchor(0)) + "_asc");
+  auto fused_abs0 = cg->FindNode("autofuse_pointwise_0_Abs");
   ASSERT_NE(fused_abs0, nullptr);
-  auto fused_abs1 = cg->FindNode(loop::BufferName(abs1->GetOutDataAnchor(0)) + "_asc");
+  auto fused_abs1 = cg->FindNode("autofuse_pointwise_1_Abs");
   ASSERT_NE(fused_abs1, nullptr);
 
   EXPECT_EQ(ReadableAscGraph(*fused_abs0->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
@@ -851,8 +842,7 @@ tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, 3], strides = [(3 * s1), 3, 1]
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindNode("autofuse_concat_2_ConcatD");
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
   ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
@@ -897,8 +887,7 @@ TEST_F(LoopLoweringToAscBackendUT, RealizedAfterConcat) {
 
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
 
-  auto sum_asc_node_name = loop::BufferName(concat->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(sum_asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
   auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fused_attrs, nullptr);
@@ -1956,26 +1945,26 @@ tmp8 = ascir.Output(Output_0, [tmp7])
 )");
 }
 
-TEST_F(LoopLoweringToAscBackendUT, SimpleAddV2) {                                                 
-  [this]() {                                                                                         
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        
-    data0.SetSymbolShape({"s0", "s1", "s2"});                                                        
-    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                                        
-    data1.SetSymbolShape({"s0", "s1", "s2"});                                                        
-    auto tmp = es::AddV2(data0, data1);                                                               
-    tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          
-    es_graph_->SetOutput(tmp, 0);                                                                    
-  }();                                                                                               
-                                                                                                     
-  auto graph = es_graph_->Build();                                                                   
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   
-  auto tmp = cg->FindNode("AddV2_0");                                                               
-                                                                                                     
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      
-  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     
-  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  
-                                                                                                     
-  ASSERT_NE(asc_graph, nullptr); 
+TEST_F(LoopLoweringToAscBackendUT, SimpleAddV2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto tmp = es::AddV2(data0, data1);
+    tmp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tmp = cg->FindNode("AddV2_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+
+  ASSERT_NE(asc_graph, nullptr);
   EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
 tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
@@ -1990,28 +1979,28 @@ tmp5 = ascir.Store(Store_0, [tmp4])
 tmp5.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp6 = ascir.Output(Output_0, [tmp5])
 )");
-}   
+}
 
-TEST_F(LoopLoweringToAscBackendUT, SimpleFill) {                                                 
-  [this]() {                                                                                         
-    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);                                        
-    data0.SetSymbolShape({"s0", "s1"});                                                        
-    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);                                        
-    data1.SetSymbolShape({"s0", "s1"});                                                        
-    auto tmp = es::Fill(data0, data1);                                                               
-    tmp.SetSymbolShape({"s0", "s1", "s2"});                                                          
-    es_graph_->SetOutput(tmp, 0);                                                                    
-  }();                                                                                               
-                                                                                                     
-  auto graph = es_graph_->Build();                                                                   
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);                                                   
-  auto tmp = cg->FindNode("Fill_0");                                                               
-                                                                                                     
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);                                      
-  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));                     
-  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");                                  
-                                                                                                     
-  ASSERT_NE(asc_graph, nullptr); 
+TEST_F(LoopLoweringToAscBackendUT, SimpleFill) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1"});
+    auto tmp = es::Fill(data0, data1);
+    tmp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tmp = cg->FindNode("Fill_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(tmp->GetOutDataAnchor(0));
+  auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+
+  ASSERT_NE(asc_graph, nullptr);
   EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
 tmp0 = ascir.Data(Data_0, [])
 tmp0.attr = {axis = [0, 1, 2], repeats = [1, s1, s2], strides = [0, s1, 1]}
@@ -2021,7 +2010,7 @@ tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )");
-}    
+}
 
 TEST_F(LoopLoweringToAscBackendUT, SimpleMuls) {
   [this]() {
@@ -2164,7 +2153,7 @@ TEST_F(LoopLoweringToAscBackendUT, SimpleSubgraph) {
 
   auto exp = cg->FindNode("Exp_2");
   ASSERT_NE(exp, nullptr);
-  auto fused_exp = cg->FindNode(loop::BufferName(exp->GetOutDataAnchor(0)) + "_asc");
+  auto fused_exp = cg->FindNode("autofuse_pointwise_1_Exp");
   ASSERT_NE(fused_exp, nullptr);
   EXPECT_EQ(ReadableAscGraph(*fused_exp->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
             R"(AscGraph(Exp_2_out0_graph, axis=[0:s0, 1:s1, 2:s2])
@@ -2180,7 +2169,7 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 
   auto sg_abs = sub_graph_cg->FindNode("Abs_1");
   ASSERT_NE(sg_abs, nullptr);
-  auto fused_sg_abs = sub_graph_cg->FindNode(loop::BufferName(sg_abs->GetOutDataAnchor(0)) + "_asc");
+  auto fused_sg_abs = sub_graph_cg->FindNode("autofuse_pointwise_2_Add_Abs");
   ASSERT_NE(fused_sg_abs, nullptr);
   EXPECT_EQ(ReadableAscGraph(*fused_sg_abs->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>()->GetAscGraph()),
             R"(AscGraph(Abs_1_out0_graph, axis=[0:s0, 1:s1, 2:s2])
@@ -2216,7 +2205,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringSoftmaxLikeExample) {
   ASSERT_TRUE(asc_kernel.IsReduction());
   ASSERT_TRUE(asc_kernel.IsRealized());
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  auto fused_softmax = cg->FindNode(loop::BufferName(softmax->GetOutDataAnchor(0)) + "_asc");
+  auto fused_softmax = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(fused_softmax, nullptr);
   auto fuse_attr = fused_softmax->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
   ASSERT_NE(fuse_attr, nullptr);

@@ -154,7 +154,7 @@ TEST_F(LoopAscIrLowerPrunerUT, SkipLoweringIfGraphAlreadyFused) {
 
     EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 ununsed nodes: []
 )");
@@ -184,7 +184,7 @@ TEST_F(LoopAscIrLowerPrunerUT, GraphFusedAndPrunedAfterAscIrLowerLifting) {
 
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 ununsed nodes: []
 )");
@@ -240,8 +240,8 @@ TEST_F(LoopAscIrLowerPrunerUT, GraphWithMultiOutNodePrunedAfterAscIrLowerLifting
 
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_DynamicQuantStub, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_DynamicQuantStub_Abs, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 ununsed nodes: []
 )");
@@ -268,16 +268,16 @@ TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingEnd) {
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Abs(Abs_0, [tmp0])
 tmp2 = ge.ReduceSumD(ReduceSumD_1, [tmp1])
-tmp3 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp3 = ge.AscBackend(autofuse_reduce_0_Abs_ReduceSumD, [tmp0])
 tmp4 = ge.Abs(Abs_2, [])
-tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp3])
+tmp5 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp3])
 tmp6 = ge.NetOutput(NetOutput, [tmp5])
 ununsed nodes: []
 )");
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_ReduceSumD, [tmp0])
 tmp2 = ge.Abs(Abs_2, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
@@ -305,24 +305,24 @@ TEST_F(LoopAscIrLowerPrunerUT, LiftingEndAfterCanFuseFuseAscBackendTwice) {
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Abs(Abs_0, [tmp0])
 tmp2 = ge.ReduceSumD(ReduceSumD_1, [tmp1])
-tmp3 = ge.AscBackend(ReduceSumD_1_out0_asc, [tmp0])
+tmp3 = ge.AscBackend(autofuse_reduce_0_Abs_ReduceSumD, [tmp0])
 tmp4 = ge.Abs(Abs_2, [])
-tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp3])
+tmp5 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp3])
 tmp6 = ge.NetOutput(NetOutput, [tmp5])
 ununsed nodes: []
 )");
-  auto asc_node1 = cg->FindNode("ReduceSumD_1_out0_asc");
+  auto asc_node1 = cg->FindNode("autofuse_reduce_0_Abs_ReduceSumD");
   auto stub_desc = AttrUtils::CloneOpDesc(asc_node1->GetOpDesc());
   auto stub_fused_asc = cg->InsertNode(asc_node1, stub_desc);
   stub_fused_asc->GetOpDesc()->SetType("FusedAscBackend");
-  stub_fused_asc->GetOpDesc()->SetName("ReduceSumD_1_out0_asc_fused");
+  stub_fused_asc->GetOpDesc()->SetName("autofuse_reduce_0_Abs_ReduceSumD_fused");
   ASSERT_EQ(GraphUtils::ReplaceNodeAnchors(stub_fused_asc, asc_node1, {0}, {0}), GRAPH_SUCCESS);
   ASSERT_EQ(GraphUtils::RemoveNodeWithoutRelink(cg, asc_node1), GRAPH_SUCCESS);
   NodeUtils::UnlinkAll(*asc_node1);
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.FusedAscBackend(ReduceSumD_1_out0_asc_fused, [tmp0])
+tmp1 = ge.FusedAscBackend(autofuse_reduce_0_Abs_ReduceSumD_fused, [tmp0])
 tmp2 = ge.Abs(Abs_2, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
@@ -347,9 +347,9 @@ TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBoth) {
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
-tmp2 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(autofuse_reduce_0_ReduceSumD, [tmp0])
 tmp3 = ge.Abs(Abs_1, [])
-tmp4 = ge.AscBackend(Abs_1_out0_asc, [tmp2])
+tmp4 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp2])
 tmp5 = ge.NetOutput(NetOutput, [tmp4])
 ununsed nodes: []
 )");
@@ -394,10 +394,10 @@ tmp1 = ge.Data(data1, [])
 tmp2 = ge.Data(data2, [])
 tmp3 = ge.Abs(Abs_0, [tmp0])
 tmp4 = ge.Relu(Relu_1, [tmp3])
-tmp5 = ge.AscBackend(Relu_1_out0_asc, [tmp0])
+tmp5 = ge.AscBackend(autofuse_pointwise_0_Abs_Relu, [tmp0])
 tmp6 = ge.Maximum(Maximum_2, [tmp1])
 tmp7 = ge.SquaredDifference(SquaredDifference_3, [tmp6])
-tmp8 = ge.AscBackend(SquaredDifference_3_out0_asc, [tmp0, tmp1], [Relu_1_out0_asc])
+tmp8 = ge.AscBackend(autofuse_pointwise_1_Abs_Relu_Maximum_SquaredDifference, [tmp0, tmp1], [autofuse_pointwise_0_Abs_Relu])
 tmp9 = ge.ConcatD(ConcatD_4, [tmp5, tmp2])
 [tmp10, tmp11] = ge.NetOutput(NetOutput, [tmp8, tmp9])
 ununsed nodes: []
@@ -407,8 +407,8 @@ ununsed nodes: []
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Data(data1, [])
 tmp2 = ge.Data(data2, [])
-tmp3 = ge.AscBackend(Relu_1_out0_asc, [tmp0])
-tmp4 = ge.AscBackend(SquaredDifference_3_out0_asc, [tmp0, tmp1], [Relu_1_out0_asc])
+tmp3 = ge.AscBackend(autofuse_pointwise_0_Abs_Relu, [tmp0])
+tmp4 = ge.AscBackend(autofuse_pointwise_1_Abs_Relu_Maximum_SquaredDifference, [tmp0, tmp1], [autofuse_pointwise_0_Abs_Relu])
 tmp5 = ge.ConcatD(ConcatD_4, [tmp3, tmp2])
 [tmp6, tmp7] = ge.NetOutput(NetOutput, [tmp4, tmp5])
 ununsed nodes: []
@@ -435,10 +435,10 @@ TEST_F(LoopAscIrLowerPrunerUT, NoExtraDataOutputAfterCanFuseLiftingBegin) {
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
-tmp2 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
+tmp2 = ge.AscBackend(autofuse_reduce_0_ReduceSumD, [tmp0])
 tmp3 = ge.Abs(Abs_1, [])
 tmp4 = ge.Abs(Abs_2, [tmp3])
-tmp5 = ge.AscBackend(Abs_2_out0_asc, [tmp2])
+tmp5 = ge.AscBackend(autofuse_pointwise_1_Abs_Abs, [tmp2])
 tmp6 = ge.NetOutput(NetOutput, [tmp5])
 ununsed nodes: []
 )");
@@ -446,7 +446,7 @@ ununsed nodes: []
   EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.ReduceSumD(ReduceSumD_0, [tmp0])
-tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs_Abs, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 ununsed nodes: []
 )");
@@ -488,7 +488,7 @@ tmp3 = ge.Add(Add_0, [tmp0, tmp1])
 tmp4 = ge.IsNan(IsNan_1, [tmp3])
 tmp5 = ge.Cast(Cast_2, [tmp4])
 tmp6 = ge.Exp(Exp_3, [tmp5])
-tmp7 = ge.AscBackend(Exp_3_out0_asc, [tmp0, tmp1])
+tmp7 = ge.AscBackend(autofuse_pointwise_0_Add_IsNan_Cast_Exp, [tmp0, tmp1])
 tmp8 = ge.LogicalAnd(LogicalAnd_4, [tmp4, tmp2])
 tmp9 = ge.Cast(Cast_5, [tmp8])
 [tmp10, tmp11] = ge.NetOutput(NetOutput, [tmp7, tmp9])
@@ -501,7 +501,7 @@ tmp1 = ge.Data(data1, [])
 tmp2 = ge.Data(data2, [])
 tmp3 = ge.Add(Add_0, [tmp0, tmp1])
 tmp4 = ge.IsNan(IsNan_1, [tmp3])
-tmp5 = ge.AscBackend(Exp_3_out0_asc, [tmp0, tmp1])
+tmp5 = ge.AscBackend(autofuse_pointwise_0_Add_IsNan_Cast_Exp, [tmp0, tmp1])
 tmp6 = ge.LogicalAnd(LogicalAnd_4, [tmp4, tmp2])
 tmp7 = ge.Cast(Cast_5, [tmp6])
 [tmp8, tmp9] = ge.NetOutput(NetOutput, [tmp5, tmp7])
@@ -547,14 +547,14 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleConcatIgnoreLifting) {
   for (; j < concatN; j++) {
     readable_lifting += "tmp" + to_string(j) + " = ge.Data(data" + to_string(j) + ", [])\n";
   }
-  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(Abs_1_out0_asc, [tmp0])\n";
-  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(ConcatD_2_out0_asc, [tmp1";
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])\n";
+  string concatStr = "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_concat_1_ConcatD, [tmp1";
   for (int k = 2; k <= concatN; k++) {
     concatStr += ", tmp" + to_string(k);
   }
   concatStr += "])\n";
   readable_lifting += concatStr;
-  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(Abs_4_out0_asc, [tmp" + to_string(j - 1) + "])\n";
+  readable_lifting += "tmp" + to_string(j++) + " = ge.AscBackend(autofuse_pointwise_2_Abs_Abs, [tmp" + to_string(j - 1) + "])\n";
   readable_lifting += "tmp" + to_string(j++) + " = ge.NetOutput(NetOutput, [tmp" + to_string(j - 1) + "])\n";
   readable_lifting += "ununsed nodes: []\n";
   EXPECT_EQ(ReadableComputeGraph(cg, false), readable_lifting);
@@ -601,10 +601,50 @@ TEST_F(LoopAscIrLowerPrunerUT, SimpleUnsqueezeSqueeze) {
   auto graph = es_graph_->Build();
   auto cg = GraphUtilsEx::GetComputeGraph(*graph);
   ge::AscIrLowerer lowerer;
-  GE_DUMP(cg, "lowering0");
   ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
-  GE_DUMP(cg, "lowering1");
   ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
-  GE_DUMP(cg, "lowering2");
+}
+
+class TestCounter : public Counter {
+public:
+  TestCounter() = default;
+  virtual ~TestCounter() = default;
+  virtual int64_t NextId() { return id_++;};
+private:
+  int64_t id_ = 0;
+};
+
+TEST_F(LoopAscIrLowerPrunerUT, SimpleLoweringName) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto sum = es::ReduceSumD(abs1, {-1}, true);
+    sum.SetSymbolShape({"s0", "s1", "1"});
+    auto abs2 = es::Abs(sum);
+    abs2.SetSymbolShape({"s0", "s1", "1"});
+    auto squeeze = es::Squeeze(abs2, {-1});
+    squeeze.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(squeeze, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  CounterPtr counter = new TestCounter;
+  ge::AscIrLowerer lowerer(counter);
+  ASSERT_EQ(lowerer.Lowering(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(lowerer.Lifting(cg), GRAPH_SUCCESS);
+  EXPECT_EQ(ReadableComputeGraph(cg, false), R"(ComputeGraph(graph)
+tmp0 = ge.Data(x, [])
+tmp1 = ge.AscBackend(autofuse_reduce_0_Abs_Abs_ReduceSumD, [tmp0])
+tmp2 = ge.Abs(Abs_3, [tmp1])
+tmp3 = ge.Squeeze(Squeeze_4, [tmp2])
+tmp4 = ge.NetOutput(NetOutput, [tmp3])
+ununsed nodes: []
+)");
+  delete counter;
 }
 }  // namespace ge

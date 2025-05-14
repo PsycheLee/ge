@@ -16,6 +16,7 @@
 
 #include "graph/node.h"
 #include "loop_api.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 struct LoweringConfig {
@@ -38,7 +39,7 @@ class LoweringManager {
   static graphStatus Lowering(const NodePtr &node);
   static graphStatus LoweringGraph(const ComputeGraphPtr &graph, const LoweringConfig &config = kLoweringConfig);
   static graphStatus FusedLoopToAscBackendOp(const ComputeGraphPtr &graph,
-                                             const AscBackendFuseConfig &config = kAscBackendFuseConfig);
+                                             const AscBackendFuseConfig &config = kAscBackendFuseConfig, CounterPtr counter = nullptr);
   static graphStatus LiftingOneNodeAscBackendOp(const ComputeGraphPtr &graph);
   static ComputeGraphPtr GetFusedOriginComputeGraph(const AutoFuseAttrs &attrs);
 

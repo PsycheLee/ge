@@ -213,6 +213,27 @@ enum class FuseType : int32_t {
   kExtern
 };
 
+inline std::string FuseTypeToString(FuseType type) {
+  switch (type) {
+    case FuseType::kDefault:
+      return "default";
+    case FuseType::kPointwise:
+      return "pointwise";
+    case FuseType::kReduction:
+      return "reduce";
+    case FuseType::kConcat:
+      return "concat";
+    case FuseType::kSliceSplit:
+      return "slice";
+    case FuseType::kGather:
+      return "gather";
+    case FuseType::kTranspose:
+      return "transpose";
+    default:
+      return "extern";
+  }
+}
+
 // some common functions
 template <typename T, typename F>
 std::string StrJoin(const std::vector<T> &vec, F f, const std::string &sep = ", ") {

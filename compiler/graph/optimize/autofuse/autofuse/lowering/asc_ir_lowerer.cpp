@@ -92,7 +92,7 @@ graphStatus AscIrLowerer::Lowering(const ComputeGraphPtr &graph) {
   config.max_loop_loads = AutoFuseConfig::LoweringConfig().max_fused_loop_loads;
   config.max_buffer_readers = AutoFuseConfig::LoweringConfig().max_buffer_readers;
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LoweringGraph(graph, config));
-  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph));
+  GE_ASSERT_GRAPH_SUCCESS(LoweringManager::FusedLoopToAscBackendOp(graph, kAscBackendFuseConfig, counter_));
   auto graphs = graph->GetAllSubgraphs();
   if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
     graphs.insert(graphs.begin(), graph);

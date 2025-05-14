@@ -1924,6 +1924,35 @@ TEST_F(LoopNodeLoweringUT, SelectLowering) {
             "tmp6 = ops.Store(\"Select_0:0\", tmp5)\n");
 }
 
+class TestCounter : public Counter {
+public:
+  TestCounter() = default;
+  virtual ~TestCounter() = default;
+  virtual int64_t NextId() { return id_++;};
+private:
+  int64_t id_ = 0;
+};
+
+TEST_F(LoopNodeLoweringUT, SimpleLoweringName) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs = es::Abs(x);
+    abs.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs1 = es::Abs(abs);
+    abs1.SetSymbolShape({"s0", "s1", "s2"});
+    auto sum = es::ReduceSumD(abs1, {-1}, true);
+    es_graph_->SetOutput(sum, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  CounterPtr counter = new TestCounter;
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, kAscBackendFuseConfig, counter), GRAPH_SUCCESS);
+  delete counter;
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \

@@ -392,8 +392,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseToAscBackendAsConfigured) {
   config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
 
-  auto asc_node_name = loop::BufferName(add->GetOutDataAnchor(0)) + "_asc";
-  auto asc_node = cg->FindNode(asc_node_name);
+  auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
 
   ASSERT_EQ(asc_node->GetInDataAnchor(0)->GetPeerOutAnchor(), cg->FindNode("data0")->GetOutDataAnchor(0));
@@ -430,12 +429,10 @@ TEST_F(LoopGraphLoweringStrategyUT, OriginComputeGraphIsCorrect) {
   AscBackendFuseConfig asc_config;
   asc_config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, asc_config), GRAPH_SUCCESS);
-  auto exp1_asc_node_name = loop::BufferName(exps[0]->GetOutDataAnchor(0)) + "_asc";
-  auto exp2_asc_node_name = loop::BufferName(exps[1]->GetOutDataAnchor(0)) + "_asc";
 
-  auto exp1_asc = cg->FindNode(exp1_asc_node_name);
+  auto exp1_asc = cg->FindNode("autofuse_pointwise_0_Abs");
   ASSERT_NE(exp1_asc, nullptr);
-  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  auto exp2_asc = cg->FindNode("autofuse_pointwise_1_Abs");
   ASSERT_NE(exp2_asc, nullptr);
 
   auto fuse1_attrs = exp1_asc->GetOpDesc()->GetOrCreateAttrsGroup<AutoFuseAttrs>();
@@ -455,7 +452,7 @@ ge.NetOutput(Abs_0_out0, [tmp1])
   ASSERT_NE(origin_compute_graph2, nullptr);
   EXPECT_EQ(ReadableComputeGraph(origin_compute_graph2),
             R"(ComputeGraph(Abs_1_out0_graph_origin)
-tmp0 = ge.Data(Abs_0_out0_asc_out0, [])
+tmp0 = ge.Data(autofuse_pointwise_0_Abs_out0, [])
 tmp1 = ge.Abs(Abs_1, [tmp0])
 ge.NetOutput(Abs_1_out0, [tmp1])
 )");
@@ -488,10 +485,8 @@ TEST_F(LoopGraphLoweringStrategyUT, SkipFuseAsDifferentStreamLabel) {
   config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
 
-  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp1_asc_node_name), nullptr);
-  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
+  ASSERT_NE(cg->FindNode("autofuse_pointwise_0_Abs"), nullptr);
+  ASSERT_NE(cg->FindNode("autofuse_pointwise_1_Abs"), nullptr);
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
@@ -523,10 +518,8 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsSameStreamLabel) {
   config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
 
-  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
-  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_EQ(cg->FindNode("autofuse_pointwise_0_Abs"), nullptr);
+  auto exp2_asc = cg->FindNode("autofuse_pointwise_0_Abs_Abs");
   ASSERT_NE(exp2_asc, nullptr);
   std::string stream_label;
   std::string stream_priority;
@@ -563,10 +556,8 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase1) {
   config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
 
-  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
-  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_EQ(cg->FindNode("autofuse_pointwise_0_Abs"), nullptr);
+  auto exp2_asc = cg->FindNode("autofuse_pointwise_0_Abs_Abs");
   ASSERT_NE(exp2_asc, nullptr);
   std::string stream_label;
   std::string stream_priority;
@@ -603,10 +594,8 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseAsOnesideStreamLabelCase2) {
   config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
 
-  auto exp1_asc_node_name = loop::BufferName(exp1->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_EQ(cg->FindNode(exp1_asc_node_name), nullptr);
-  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  auto exp2_asc = cg->FindNode(exp2_asc_node_name);
+  ASSERT_EQ(cg->FindNode("autofuse_pointwise_0_Abs"), nullptr);
+  auto exp2_asc = cg->FindNode("autofuse_pointwise_0_Abs_Abs");
   ASSERT_NE(exp2_asc, nullptr);
   std::string stream_label;
   std::string stream_priority;
@@ -647,10 +636,8 @@ TEST_F(LoopGraphLoweringStrategyUT, FuseCaseStreamLabelLabel1ThenNULLThenLabel2)
   config.min_ascend_ir_nodes = 1U;
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg, config), GRAPH_SUCCESS);
 
-  auto exp2_asc_node_name = loop::BufferName(exp2->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp2_asc_node_name), nullptr);
-  auto exp3_asc_node_name = loop::BufferName(exp3->GetOutDataAnchor(0)) + "_asc";
-  ASSERT_NE(cg->FindNode(exp3_asc_node_name), nullptr);
+  ASSERT_NE(cg->FindNode("autofuse_pointwise_0_Abs_Abs"), nullptr);
+  ASSERT_NE(cg->FindNode("autofuse_pointwise_1_Abs"), nullptr);
 }
 
 TEST_F(LoopGraphLoweringStrategyUT, NodeWithControlIfLoweringNotUseInputData) {
@@ -669,7 +656,7 @@ TEST_F(LoopGraphLoweringStrategyUT, NodeWithControlIfLoweringNotUseInputData) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(ZerosLike_0_out0_asc, [], [data0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_ZeroLikeStub, [], [data0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
@@ -692,8 +679,8 @@ TEST_F(LoopGraphLoweringStrategyUT, NodeInputCanRealizeEvenLoweringNotUseInputDa
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Abs_0_out0_asc])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub, [], [autofuse_pointwise_0_Abs])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -716,15 +703,15 @@ TEST_F(LoopGraphLoweringStrategyUT, NodeLiftSucceedIfLoweringNotUseInputData) {
   ASSERT_EQ(asc_ir_lower.Lowering(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Exp_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Exp_0_out0_asc])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Exp, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub, [], [autofuse_pointwise_0_Exp])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
   ASSERT_EQ(asc_ir_lower.Lifting(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Exp(Exp_0, [tmp0])
-tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Exp_0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub, [], [Exp_0])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -744,7 +731,7 @@ TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfusePointwise) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
@@ -770,7 +757,7 @@ TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOnlyOneCanfuseReduction) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(ReduceSumD_0_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_reduce_0_ReduceSumD, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
@@ -799,8 +786,8 @@ TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputData) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Abs_0_out0_asc])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub, [], [autofuse_pointwise_0_Abs])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
@@ -808,7 +795,7 @@ tmp3 = ge.NetOutput(NetOutput, [tmp2])
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Abs(Abs_0, [tmp0])
-tmp2 = ge.AscBackend(ZerosLike_1_out0_asc, [], [Abs_0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub, [], [Abs_0])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -833,15 +820,15 @@ TEST_F(LoopGraphLoweringStrategyUT, LiftingOneNodeAsOutputDontUseInputDataButFus
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_2_out0_asc, [], [Abs_0_out0_asc])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub_Abs, [], [autofuse_pointwise_0_Abs])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Abs(Abs_0, [tmp0])
-tmp2 = ge.AscBackend(Abs_2_out0_asc, [], [Abs_0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_ZeroLikeStub_Abs, [], [Abs_0])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -869,9 +856,9 @@ TEST_F(LoopGraphLoweringStrategyUT, LiftingCombinedOneNodeAscBackendOp) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
-tmp3 = ge.AscBackend(Abs_2_out0_asc, [tmp2])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp1])
+tmp3 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp2])
 tmp4 = ge.NetOutput(NetOutput, [tmp3])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
@@ -902,8 +889,8 @@ TEST_F(LoopGraphLoweringStrategyUT, DynamicOutputLiftingAsAllNodesNeedLifting) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(DynamicQuant_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_DynamicQuantStub, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_DynamicQuantStub, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
@@ -935,16 +922,16 @@ TEST_F(LoopGraphLoweringStrategyUT, DynamicOutputSkipLiftingAsOneNodesFused) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_DynamicQuantStub, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_DynamicQuantStub_Abs, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 )");
   ASSERT_EQ(LoweringManager::LiftingOneNodeAscBackendOp(cg), GRAPH_SUCCESS);
   cg->FindFirstNodeMatchType("DynamicQuantStub")->GetOpDesc()->SetType("DynamicQuant");
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(DynamicQuant_0_out1_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_DynamicQuantStub, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_DynamicQuantStub_Abs, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 )");
 }
@@ -968,8 +955,8 @@ TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsControlEdges) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1], [Abs_0_out0_asc])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp1], [autofuse_pointwise_0_Abs])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -994,8 +981,8 @@ TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsHeavyOps) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Exp_1_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Exp, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -1022,9 +1009,9 @@ TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeAsTooManyReaders) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
-tmp3 = ge.AscBackend(Abs_2_out0_asc, [tmp1])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs, [tmp1])
+tmp3 = ge.AscBackend(autofuse_pointwise_2_Abs, [tmp1])
 [tmp4, tmp5] = ge.NetOutput(NetOutput, [tmp2, tmp3])
 )");
 }
@@ -1051,8 +1038,8 @@ TEST_F(LoopGraphLoweringStrategyUT, NotTriggerRealizeAsUnreachNumReaders) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_2_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_Abs_Abs, [tmp0])
 [tmp3, tmp4] = ge.NetOutput(NetOutput, [tmp1, tmp2])
 )");
 }
@@ -1084,8 +1071,8 @@ tmp1 = ge.Data(data1, [])
 tmp2 = ge.Data(data2, [])
 tmp3 = ge.Data(data3, [])
 tmp4 = ge.Data(data4, [])
-tmp5 = ge.AscBackend(AddN_0_out0_asc, [tmp0, tmp1, tmp2])
-tmp6 = ge.AscBackend(AddN_1_out0_asc, [tmp5, tmp3, tmp4])
+tmp5 = ge.AscBackend(autofuse_pointwise_0_AddN, [tmp0, tmp1, tmp2])
+tmp6 = ge.AscBackend(autofuse_pointwise_1_AddN, [tmp5, tmp3, tmp4])
 tmp7 = ge.NetOutput(NetOutput, [tmp6])
 )");
 }
@@ -1121,7 +1108,7 @@ tmp4 = ge.Data(data4, [])
 tmp5 = ge.Data(data5, [])
 tmp6 = ge.Data(data6, [])
 tmp7 = ge.Data(data7, [])
-tmp8 = ge.AscBackend(AddN_0_out0_asc, [tmp0, tmp1, tmp2])
+tmp8 = ge.AscBackend(autofuse_pointwise_0_AddN, [tmp0, tmp1, tmp2])
 tmp9 = ge.AddN(AddN_1, [tmp8, tmp3, tmp4, tmp5, tmp6, tmp7])
 tmp10 = ge.NetOutput(NetOutput, [tmp9])
 )");
@@ -1148,8 +1135,8 @@ TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringA
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_AbsRepeat5, [tmp0])
+tmp2 = ge.AscBackend(autofuse_pointwise_1_AbsRepeat5, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -1175,7 +1162,7 @@ TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringA
   cg->FindNode("Abs_1")->GetOpDesc()->SetType("Abs");
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
 tmp2 = ge.Abs(Abs_1, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
@@ -1199,7 +1186,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope1) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
 tmp2 = ge.Abs(Abs_1, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
@@ -1224,7 +1211,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInSuperKernelScope2) {
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
 tmp1 = ge.Abs(Abs_0, [tmp0])
-tmp2 = ge.AscBackend(Abs_1_out0_asc, [tmp1])
+tmp2 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
 }
@@ -1247,7 +1234,7 @@ TEST_F(LoopGraphLoweringStrategyUT, FallbackLoweringAsInDiableAutofuseScope) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_0_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs, [tmp0])
 tmp2 = ge.Abs(Abs_1, [tmp1])
 tmp3 = ge.NetOutput(NetOutput, [tmp2])
 )");
@@ -1293,7 +1280,7 @@ TEST_F(LoopGraphLoweringStrategyUT, KeepLoweringResultAsSupportedDtype) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
 tmp0 = ge.Data(data0, [])
-tmp1 = ge.AscBackend(Abs_1_out0_asc, [tmp0])
+tmp1 = ge.AscBackend(autofuse_pointwise_0_Abs_Abs, [tmp0])
 tmp2 = ge.NetOutput(NetOutput, [tmp1])
 )");
 }
@@ -1343,7 +1330,7 @@ TEST_F(LoopGraphLoweringStrategyUT, InputOutputDescCopiedFromOriginBuffer) {
   LoweringConfig config;
   ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  auto asc = cg->FindNode("Abs_0_out0_asc");
+  auto asc = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc, nullptr);
   auto asc_input0_desc = asc->GetOpDesc()->MutableInputDesc(0);
   ASSERT_EQ(asc_input0_desc->GetDataType(), input0_desc->GetDataType());

@@ -22,6 +22,7 @@
 #include "loop_common.h"
 #include "stridedslice.h"
 #include "graph/symbolizer/symbolic_utils.h"
+#include "autofuser.h"
 #include "lowerings.h"
 
 namespace ge {
@@ -318,7 +319,23 @@ graphStatus AssembleConcreteEdges(loop::KernelBox &kernel_box, AutoFuseAttrs &fu
   return GRAPH_SUCCESS;
 }
 
-OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs) {
+string CreateAscbackendName(loop::KernelBox &kernel_box, CounterPtr counter) {
+  auto nodes = kernel_box.GetAscendIrNodes();
+  string ascbackend_name = "autofuse_" + FuseTypeToString(kernel_box.Type()) + "_";
+  GE_ASSERT_NOTNULL(counter);
+  ascbackend_name += std::to_string(counter->NextId());
+  for (const auto node : nodes) {
+    GE_ASSERT_NOTNULL(node);
+    ascbackend_name += "_" + node->GetType();
+  }
+  if (ascbackend_name.size() > AutoFuseConfig::FusionStrategySolverConfig().max_op_name_len) {
+    ascbackend_name = ascbackend_name.substr(0, AutoFuseConfig::FusionStrategySolverConfig().max_op_name_len);
+  }
+  return ascbackend_name;
+}
+
+OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const ge::OutDataAnchor *> &origin_inputs,
+                                  CounterPtr counter) {
   auto *anchor = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
   GE_ASSERT_NOTNULL(anchor);
   std::string graph_name = loop::BufferName(anchor) + "_graph";
@@ -330,7 +347,8 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
                  kernel_box.Name().c_str());
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
-  std::string asc_op_name = loop::BufferName(anchor) + "_asc";
+  std::string asc_op_name = CreateAscbackendName(kernel_box, counter);
+  GE_WARN_ASSERT(asc_op_name != "", "CreateAscbackendName failed， asc_op_name is empty.");
   auto asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
   asc_op.BreakConnect();
   asc_op.DynamicInputRegister("inputs", asc_graph->GetInputs().size());
@@ -736,7 +754,7 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
 
 graphStatus FusedSubgraphLoopToAscBackendOp(
     const ComputeGraphPtr &graph, const AscBackendFuseConfig &config,
-    std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> &ascend_out_to_asc_out) {
+    std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> &ascend_out_to_asc_out, CounterPtr counter) {
   for (auto &node : graph->GetDirectNode()) {
     GE_ASSERT_NOTNULL(node);
     std::vector<loop::KernelBox> kernel_boxes = GetRealizedKernelBoxes(node, config);
@@ -745,7 +763,7 @@ graphStatus FusedSubgraphLoopToAscBackendOp(
       auto *target_buffer = const_cast<ge::OutDataAnchor *>(kernel_box.TargetBuffer());
       GE_ASSERT_NOTNULL(target_buffer);
       std::vector<const OutDataAnchor *> inputs;
-      auto op_desc = BuildOpDescForKernelBox(kernel_box, inputs);
+      auto op_desc = BuildOpDescForKernelBox(kernel_box, inputs, counter);
       if (op_desc == nullptr) {  // Maybe trigger by unsupported asc dtype, we never failed lowering
         GELOGW("Drop kernel box %s for buffer %s as failed to build AscendC IR node", kernel_box.Name().c_str(),
                loop::BufferName(target_buffer).c_str());
@@ -777,7 +795,7 @@ graphStatus FusedSubgraphLoopToAscBackendOp(
   return GRAPH_SUCCESS;
 }
 
-graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config) {
+graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &graph, const AscBackendFuseConfig &config, CounterPtr counter) {
   GE_ASSERT_NOTNULL(graph);
   GELOGI("Start fuse lowered graph %s to AscendC IR", graph->GetName().c_str());
   std::map<const ge::OutDataAnchor *, ge::OutDataAnchor *> ascend_out_to_asc_out;
@@ -785,8 +803,13 @@ graphStatus LoweringManager::FusedLoopToAscBackendOp(const ComputeGraphPtr &grap
   if (std::find(graphs.begin(), graphs.end(), graph) == graphs.end()) {
     graphs.insert(graphs.begin(), graph);
   }
+  auto default_counter = std::make_unique<DefaultCounter>();
   for (const auto &subgraph : graphs) {
-    GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out));
+    if (counter != nullptr) {
+      GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out, counter));
+    } else {
+      GE_ASSERT_SUCCESS(FusedSubgraphLoopToAscBackendOp(subgraph, config, ascend_out_to_asc_out, default_counter.get()));
+    }
   }
   return GRAPH_SUCCESS;
 }
