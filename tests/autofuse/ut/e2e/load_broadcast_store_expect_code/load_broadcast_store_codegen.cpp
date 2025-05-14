@@ -29,7 +29,7 @@ int main(int argc, char *argv[]) {
   std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
   InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
   codegen::CodegenResult result;
-  c.Generate(graph, schedule_results, result);
+  c.Generate(schedule_results, result);
 
   std::fstream kernel_file("load_broadcast_store_kernel.cpp", std::ios::out);
   std::fstream tiling_file("load_broadcast_store_tiling.cpp", std::ios::out);
@@ -60,7 +60,7 @@ int main(int argc, char *argv[]) {
   schedule_result_int64.fused_graph_name = ge::AscendString("load_broadcast_store_int64");
   std::vector<ascir::ScheduleResult> schedule_results_int64{schedule_result_int64};
   InitScheduleResultsByImplGraphs({impl_graph_int64}, schedule_results_int64);
-  if (c_int64.Generate(graph_int64, schedule_results_int64, result) != ge::SUCCESS) {
+  if (c_int64.Generate(schedule_results_int64, result) != ge::SUCCESS) {
     std::cout<<"graph_uint8 generate faild"<<std::endl;
   }
 
@@ -93,7 +93,7 @@ int main(int argc, char *argv[]) {
   schedule_result_uint8.fused_graph_name = ge::AscendString("load_broadcast_store_uint8");
   std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
   InitScheduleResultsByImplGraphs({impl_graph_uint8}, schedule_results_uint8);
-  if (c_uint8.Generate(graph_uint8, schedule_results_uint8, result) != ge::SUCCESS) {
+  if (c_uint8.Generate(schedule_results_uint8, result) != ge::SUCCESS) {
     std::cout<<"graph_uint8 generate faild"<<std::endl;
   }
   

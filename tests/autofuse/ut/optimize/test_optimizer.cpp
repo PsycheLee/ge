@@ -1342,7 +1342,7 @@ TEST_F(TestOptimizer, concat_tail_dim1_scene) {
   optimize::ConcatFusionCaseGenerator generator;
   std::vector<AscGraph> generated_graphs;
   std::vector<std::string> score_functions;
-  EXPECT_EQ(generator.Generate(graph, generated_graphs, score_functions), ge::SUCCESS);
+  EXPECT_EQ(generator.Generate(generated_graphs, score_functions), ge::SUCCESS);
   EXPECT_EQ(generated_graphs.size(), 2UL);
   ::ascir::utils::DumpGraph(generated_graphs[0], "XXAfterGenerate");
   std::string load0_repeats = RepeatsToStr(generated_graphs[0], "load0");
