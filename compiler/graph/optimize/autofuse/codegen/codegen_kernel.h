@@ -411,6 +411,8 @@ struct ApiLoopParams {
   std::vector<std::vector<ascir::SizeExpr>> inputs_strides;
   std::vector<std::vector<ascir::SizeExpr>> outputs_strides;
   ascir::SizeExpr cal_count = ge::ops::One;
+  ascir::SizeExpr input_second_to_last_stride = ge::ops::One;
+  ascir::SizeExpr output_second_to_last_stride = ge::ops::One;
 };
 
 struct VectorizedAixsLoopStatus {
