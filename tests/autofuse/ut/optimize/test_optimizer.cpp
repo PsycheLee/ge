@@ -4657,7 +4657,7 @@ TEST_F(TestOptimizer, EnableCacheMax) {
     optimizer.Optimize(test_graph, schedule_results);
 
     codegen::CodegenResult result;
-    codegen.Generate(test_graph, schedule_results, result);
+    codegen.Generate(schedule_results, result);
   } catch (...) {
     gen_success = false;
   }
@@ -4677,7 +4677,7 @@ TEST_F(TestOptimizer, EnableCacheSum) {
     optimizer.Optimize(test_graph, schedule_results);
 
     codegen::CodegenResult result;
-    codegen.Generate(test_graph, schedule_results, result);
+    codegen.Generate(schedule_results, result);
   } catch (...) {
     gen_success = false;
   }
