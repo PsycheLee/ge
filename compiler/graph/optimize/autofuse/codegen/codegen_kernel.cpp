@@ -8,6 +8,7 @@
 #include "common/ge_common/debug/log.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
+#include "api_call/api_call_factory.h"
 
 using namespace std;
 using namespace ge::ops;
@@ -1445,7 +1446,7 @@ ApiTensor::ApiTensor()
       write(nullptr)
 {}
 
-ApiCall::ApiCall(const ascir::NodeView& node) : unit(node->attr.api.unit), type(node->GetType()) {
+ApiCall::ApiCall(const ascir::NodeView& node) noexcept : unit(node->attr.api.unit), type(node->GetType()) {
   if (!IsOps<Output>(node)) {
     for(auto o : node->outputs()) {
       auto& t = this->outputs.emplace_back();
@@ -3675,7 +3676,8 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     }
 
     // Add call
-    auto call = new ApiCall(node);
+    auto call = ApiCallFactory::Instance().Create(node);
+    GE_CHK_BOOL_RET_STATUS_NOLOG(call != nullptr, ge::FAILED);
     GE_CHK_STATUS_RET(call->Init(node));
     current_loop->AddCall(call);
     call->api_attr.offset = Zero;
@@ -5101,3 +5103,60 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   }
   return ge::SUCCESS;
 }
+
+REGISTER_API_CALL_INFO(Data::Type, ApiCall, data);
+REGISTER_API_CALL_INFO(Scalar::Type, ApiCall, scalar);
+REGISTER_API_CALL_INFO(IndexExpr::Type, ApiCall, index_expr);
+REGISTER_API_CALL_INFO(Output::Type, ApiCall, output);
+REGISTER_API_CALL_INFO(Workspace::Type, ApiCall, workspace);
+REGISTER_API_CALL_INFO(Load::Type, ApiCall, load);
+REGISTER_API_CALL_INFO(Store::Type, ApiCall, store);
+REGISTER_API_CALL_INFO(Broadcast::Type, ApiCall, broadcast);
+REGISTER_API_CALL_INFO(Nop::Type, ApiCall, nop);
+REGISTER_API_CALL_INFO(Cast::Type, ApiCall, cast);
+REGISTER_API_CALL_INFO(Abs::Type, ApiCall, abs);
+REGISTER_API_CALL_INFO(Exp::Type, ApiCall, exp);
+REGISTER_API_CALL_INFO(Ln::Type, ApiCall, ln);
+REGISTER_API_CALL_INFO(Sqrt::Type, ApiCall, sqrt);
+REGISTER_API_CALL_INFO(Rsqrt::Type, ApiCall, rsqrt);
+REGISTER_API_CALL_INFO(Neg::Type, ApiCall, neg);
+REGISTER_API_CALL_INFO(Relu::Type, ApiCall, relu);
+REGISTER_API_CALL_INFO(Reciprocal::Type, ApiCall, reciprocal);
+REGISTER_API_CALL_INFO(Erf::Type, ApiCall, erf);
+REGISTER_API_CALL_INFO(Sign::Type, ApiCall, sign);
+REGISTER_API_CALL_INFO(Tanh::Type, ApiCall, tanh);
+REGISTER_API_CALL_INFO(Isnan::Type, ApiCall, isnan);
+REGISTER_API_CALL_INFO(IsFinite::Type, ApiCall, is_finite);
+REGISTER_API_CALL_INFO(Div::Type, ApiCall, div);
+REGISTER_API_CALL_INFO(Sub::Type, ApiCall, sub);
+REGISTER_API_CALL_INFO(Add::Type, ApiCall, add);
+REGISTER_API_CALL_INFO(Mul::Type, ApiCall, mul);
+REGISTER_API_CALL_INFO(TrueDiv::Type, ApiCall, true_div);
+REGISTER_API_CALL_INFO(Minimum::Type, ApiCall, ascendc_min);
+REGISTER_API_CALL_INFO(Maximum::Type, ApiCall, ascendC_max);
+REGISTER_API_CALL_INFO(LogicalOr::Type, ApiCall, logical_or);
+REGISTER_API_CALL_INFO(LogicalAnd::Type, ApiCall, logical_and);
+REGISTER_API_CALL_INFO(LogicalNot::Type, ApiCall, logical_not);
+REGISTER_API_CALL_INFO(Pow::Type, ApiCall, pow);
+REGISTER_API_CALL_INFO(Max::Type, ApiCall, max);
+REGISTER_API_CALL_INFO(Sum::Type, ApiCall, sum);
+REGISTER_API_CALL_INFO(Min::Type, ApiCall, min);
+REGISTER_API_CALL_INFO(Mean::Type, ApiCall, mean);
+REGISTER_API_CALL_INFO(Prod::Type, ApiCall, prod);
+REGISTER_API_CALL_INFO(Any::Type, ApiCall, any);
+REGISTER_API_CALL_INFO(All::Type, ApiCall, all);
+REGISTER_API_CALL_INFO(Where::Type, ApiCall, where);
+REGISTER_API_CALL_INFO(Select::Type, ApiCall, select);
+REGISTER_API_CALL_INFO(Ge::Type, ApiCall, ge);
+REGISTER_API_CALL_INFO(Eq::Type, ApiCall, eq);
+REGISTER_API_CALL_INFO(Ne::Type, ApiCall, ne);
+REGISTER_API_CALL_INFO(Gt::Type, ApiCall, gt);
+REGISTER_API_CALL_INFO(Le::Type, ApiCall, le);
+REGISTER_API_CALL_INFO(Lt::Type, ApiCall, lt);
+REGISTER_API_CALL_INFO(Concat::Type, ApiCall, concat);
+REGISTER_API_CALL_INFO(Sigmoid::Type, ApiCall, sigmoid);
+REGISTER_API_CALL_INFO(Ub2ub::Type, ApiCall, dataCopy);
+REGISTER_API_CALL_INFO(LeakyRelu::Type, ApiCall, leaky_relu);
+REGISTER_API_CALL_INFO(ClipByValue::Type, ApiCall, clip_by_value);
+REGISTER_API_CALL_INFO(BitwiseAnd::Type, ApiCall, bitwise_and);
+REGISTER_API_CALL_INFO(Gather::Type, ApiCall, gather);

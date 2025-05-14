@@ -325,7 +325,8 @@ public:
   ApiAttr api_attr;
   bool enable_cache { false };
 
-  explicit ApiCall(const ascir::NodeView &node);
+  virtual ~ApiCall() = default;
+  explicit ApiCall(const ascir::NodeView &node) noexcept;
   virtual Status Init(const ascir::NodeView &node);
   Status PreProcess(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
