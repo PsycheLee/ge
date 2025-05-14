@@ -35,7 +35,6 @@ int EsSetShape(EsbTensor *tensor, const int64_t *shape, int64_t dim_num);
 int EsSetSymbolShape(EsbTensor *tensor, const char *const *shape, int64_t dim_num);
 
 EsbTensor *EsCreateConstInt64(EsbGraph *graph, const int64_t *value, const int64_t *dims, int64_t dim_num);
-EsbTensor *EsCreateConstFloat(EsbGraph *graph, const float *value, const int64_t *dims, int64_t dim_num);
 EsbTensor *EsCreateConstUInt64(EsbGraph *graph, const uint64_t *value, const int64_t *dims, int64_t dim_num);
 EsbTensor *EsCreateVectorInt64(EsbGraph *graph, const int64_t *value, int64_t dim);
 EsbTensor *EsCreateScalarInt64(EsbGraph *graph, int64_t value);

@@ -73,7 +73,6 @@ using namespace testing;
 using namespace domi;
 
 namespace {
-const char *kCast = "Cast";
 const uint32_t kNotAdded = 0;
 const uint32_t kStartAdd = 1;
 const uint32_t kDoneAdded = 2;
@@ -126,17 +125,6 @@ class MockSliceKernel : public ge::Kernel {
 }
 
 namespace ge {
-class TestCastKernel : public ge::Kernel {
-  public:
-    Status Compute(const ge::OpDescPtr op_desc_ptr, const std::vector<ge::ConstGeTensorPtr> &input,
-                  std::vector<ge::GeTensorPtr> &v_output) override {
-      auto output = std::make_shared<GeTensor>(std::move(*input[0]));
-      output->MutableTensorDesc().SetDataType(DT_FLOAT16);
-      v_output.push_back(output);
-      return SUCCESS;
-    }
-};
-
 namespace graph_manager_ut {
 class GraphBuilder {
  public:
@@ -4954,7 +4942,6 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
   GraphManager graph_manager;
   auto compute_graph = cg::BuildAddGraph({4, 5, 6}, {4, 5, 6});
   ASSERT_NE(compute_graph, nullptr);
-
   std::vector<GeTensor> inputs;
   GeTensorDesc td;
   td.SetShape((GeShape({4, 5, 6})));
@@ -5124,57 +5111,6 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu_Shape) {
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
 
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
-  unsetenv("ASCEND_OPP_PATH");
-  unsetenv("LD_LIBRARY_PATH");
-}
-
-TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandle) {
-  InitGeLib();
-  setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
-  gert::LoadDefaultSpaceRegistry();
-  auto ascend_install_path = EnvPath().GetAscendInstallPath();
-  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
-  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-  auto compute_graph = cg::BuildGraphWithUnConsistantType({4, 5, 6});
-  ASSERT_NE(compute_graph, nullptr);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  std::vector<GeTensor> inputs;
-  GeTensorDesc td;
-  td.SetShape((GeShape({4, 5, 6})));
-  td.SetOriginShape((GeShape({4, 5, 6})));
-  inputs.emplace_back(td);
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
-  gert::UnLoadDefaultSpaceRegistry();
-  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
-  unsetenv("ASCEND_OPP_PATH");
-  unsetenv("LD_LIBRARY_PATH");
-}
-
-TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandleWithConstInput) {
-  ge::KernelFactory::Instance().creator_map_[kCast] = []() {
-    return MakeShared<TestCastKernel>();
-  };
-  InitGeLib();
-  setenv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
-  gert::LoadDefaultSpaceRegistry();
-  auto ascend_install_path = EnvPath().GetAscendInstallPath();
-  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
-  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
-  auto compute_graph = cg::BuildGraphWithUnConsistantTypeWithConstInput({2, 1, 3});
-  ASSERT_NE(compute_graph, nullptr);
-
-  GraphManager graph_manager;
-  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
-  std::vector<GeTensor> inputs;
-  GeTensorDesc td;
-  td.SetShape((GeShape({2, 1, 3})));
-  td.SetOriginShape((GeShape({2, 1, 3})));
-  inputs.emplace_back(td);
   EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");

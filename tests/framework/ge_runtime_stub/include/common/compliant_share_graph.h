@@ -16,8 +16,6 @@ ComputeGraphPtr BuildSoftmaxGraph(const std::vector<int64_t> &shape);
 ComputeGraphPtr BuildAddGraph(const std::vector<int64_t> &shape1, const std::vector<int64_t> &shape2);
 ComputeGraphPtr BuildAddReluReluGraph(const std::vector<int64_t> &shape1, const std::vector<int64_t> &shape2);
 ComputeGraphPtr BuildAbsAddReluReluGraph(const std::vector<int64_t> &shape);
-ComputeGraphPtr BuildGraphWithUnConsistantType(const vector<int64_t> &shape);
-ComputeGraphPtr BuildGraphWithUnConsistantTypeWithConstInput(const vector<int64_t> &shape);
 ComputeGraphPtr BuildAddFillGraph(const std::vector<int64_t> &shape1, const std::vector<int64_t> &shape2);
 ComputeGraphPtr BuildAddNGraph(const std::vector<std::vector<int64_t>> &shapes);
 ComputeGraphPtr BuildAddReluTransposeGraph(const vector<int64_t> &shape1);
