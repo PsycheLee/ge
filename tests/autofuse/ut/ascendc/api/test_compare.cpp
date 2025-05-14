@@ -106,6 +106,13 @@ template <typename O, typename I>
             param.exp[i] = input <= param.src1;
           }
           break;
+        case CMPMODE::GT:
+          if constexpr (std::is_same_v<I, half>) {
+            param.exp[i] = static_cast<half>(input) > param.src1;
+          } else {
+            param.exp[i] = input > param.src1;
+          }
+          break;
         default:
           break;
       }
@@ -115,6 +122,7 @@ template <typename O, typename I>
   template <typename O, typename I>
   static uint32_t Valid(CompareInputParam<O, I> &param) {
     uint32_t diff_count = 0;
+
     for (uint32_t i = 0; i < param.size; i++) {
       if (static_cast<bool>(param.y[i]) != param.exp[i]) {
         diff_count++;
@@ -539,6 +547,28 @@ TEST_F(TestApiCompareUT, Compare_Le_half_uint8) {
   (ONE_BLK_SIZE - sizeof(half))) / sizeof(half), CMPMODE::LE);
 }
 
+// 场景63：GT-int32
+TEST_F(TestApiCompareUT, Compare_Gt_int32_uint8) {
+  CompareTest<uint8_t, int32_t>(ONE_BLK_SIZE / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>(ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_BLK_SIZE + sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE - sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE + sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE + sizeof(int32_t)) / sizeof(int32_t), CMPMODE::EQ);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE + sizeof(int32_t)) / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t), CMPMODE::GT);
+  CompareTest<uint8_t, int32_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+                                 (ONE_BLK_SIZE - sizeof(int32_t))) /
+                                    sizeof(int32_t),
+                                CMPMODE::GT);
+}
+
 /* Begin: 输入是两个tensor的 compare 测试--------------------------------------- */
 
 // Tensor NE-int64
@@ -564,29 +594,28 @@ TEST_F(TestApiCompareUT, Compare_Ne_input_tensor_int64_output_tensor_uint8) {
   TensorCompareTest<uint8_t, int64_t>((13 * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t),
                                 CMPMODE::NE);
 }
-
 // Tensor EQ-int64
 TEST_F(TestApiCompareUT, Compare_Eq_input_tensor_int64_output_uint8) {
-  TensorCompareTest<uint8_t, int64_t>((ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>(ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_BLK_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
-                                 (ONE_BLK_SIZE - sizeof(int64_t))) /
-                                    sizeof(int64_t),
-                                CMPMODE::EQ);
-  TensorCompareTest<uint8_t, int64_t>((13 * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t),
-                                CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>(ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>(MAX_REPEAT_NUM * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_BLK_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE + sizeof(int64_t)) / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int64_t), CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>(((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+                                   (ONE_BLK_SIZE - sizeof(int64_t))) /
+                                      sizeof(int64_t),
+                                  CMPMODE::EQ);
+    TensorCompareTest<uint8_t, int64_t>((13 * ONE_REPEAT_BYTE_SIZE + ONE_BLK_SIZE - sizeof(int64_t)) / sizeof(int64_t),
+                                 CMPMODE::EQ);
 }
 
 // Tensor GT-int64

@@ -159,9 +159,82 @@ inline __aicore__ void CompareScalarExtend(const AscendC::LocalTensor<T> &dst,  
   }
 }
 
+// 只支持int32入参
+template <typename InT, typename OutT>
+inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT>& dst, const LocalTensor<InT>& src0,
+  const InT scalar_src1, const uint32_t cal_cnt, LocalTensor<uint8_t>& tmp_buf)
+{
+  // cal_cnt取32B取整得到cal_cnt_align
+  // cal_cnt 小于tmp_buffer的1/2大小, 则构造cal完整的tensor_src1   // 用例构造是这个情况
+  // cal_cnt 大于tmp_bffer的1/2大小, 按照tmp_buff的一半构造tensor_src1
+
+  uint32_t tmp_buf_size = tmp_buf.GetSize() * sizeof(uint8_t) / sizeof(int32_t); // 单位:sizeof int32_t
+
+  LocalTensor<InT> tensor_src1 = tmp_buf[0].template ReinterpretCast<InT>();
+  uint32_t tensor_src1_size;
+  if (cal_cnt <= (tmp_buf_size / 2)) {
+    tensor_src1_size = cal_cnt;
+    tensor_src1.SetSize(tensor_src1_size);
+    Duplicate(tensor_src1, scalar_src1, tensor_src1_size);
+  } else {
+     // 向下32对齐，因为后面会有cast加offset, 必须保证cast的对齐
+    tensor_src1_size = KernelUtils::BlkFloorAlign<uint8_t>((tmp_buf_size / 2)); 
+    tensor_src1.SetSize(tensor_src1_size);
+    Duplicate(tensor_src1, scalar_src1, tensor_src1_size);
+  }
+  
+  uint32_t buf_max_cnt = tensor_src1_size;  // 每次循环的大小只能按照tensor_src1_size的大小去循环
+  uint32_t loop_cnt = cal_cnt / tensor_src1_size;
+  uint32_t inter_buf_offset = KernelUtils::BlkAlign<uint8_t>(tensor_src1_size * sizeof(InT)); 
+  LocalTensor<InT> inter_buf = tmp_buf[inter_buf_offset].template ReinterpretCast<InT>();
+  inter_buf.SetSize(tensor_src1_size);
+
+  uint32_t offset = 0;
+  //uint32_t max_rpt_cnts = buf_max_cnt * sizeof(int32_t) / ONE_REPEAT_BYTE_SIZE;
+  for (uint32_t i = 0; i < loop_cnt; i++) {
+    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    offset += buf_max_cnt;
+  }
+  uint32_t tail_cnt = cal_cnt - offset;
+  if (tail_cnt > 0) {
+    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, tail_cnt);
+    LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, tail_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, tail_cnt);
+  }
+}
+
 template <typename InT, typename OutT>
 inline __aicore__ void CompareScalarExtend(const LocalTensor<OutT>& dst, const LocalTensor<InT>& src, const InT constant_y, CMPMODE mode, const uint32_t cal_cnt, LocalTensor<uint8_t>& tmp_buf)
 {
+  // 如果输入是int32, 且model是GE, 则走特化处理方法
+  if constexpr (AscendC::IsSameType<InT, int32_t>::value) {
+    if (mode == CMPMODE::GT) {
+      return CompareScalarExtendGtInt32(dst, src, constant_y, cal_cnt, tmp_buf);
+    }
+  }
+
   const int32_t one_block_cnt = ONE_BLK_SIZE / sizeof(InT);
   const uint16_t compare_size = KernelUtils::BlkAlign<uint8_t>((64 * MAX_REPEAT_TIMES) / 8);
   const uint16_t max_compare_size = (compare_size > 3072)? 3072 : compare_size;

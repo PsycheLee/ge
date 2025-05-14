@@ -141,6 +141,14 @@ constexpr inline __aicore__ uint32_t BlkAlign(uint32_t size) {
   return (size * sizeof(DataType) + ONE_BLK_SIZE - 1) / ONE_BLK_SIZE * ONE_BLK_SIZE / sizeof(DataType);
 }
 
+template<typename DataType>
+constexpr inline __aicore__ uint32_t BlkFloorAlign(uint32_t size) {
+  if ((size * sizeof(DataType) + 1) > ONE_BLK_SIZE) {
+   return ((size * sizeof(DataType) + 1) - ONE_BLK_SIZE) / ONE_BLK_SIZE * ONE_BLK_SIZE / sizeof(DataType);
+  }
+  return 0U;
+}
+
 constexpr inline __aicore__ uint32_t SizeAlign(uint32_t size, uint32_t align_size) {
   return (size + align_size - 1) / align_size * align_size;
 }
