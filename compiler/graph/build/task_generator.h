@@ -50,7 +50,10 @@ class TaskGenerator {
    * @return
    */
   Status FindProfilingNodeIndex(const ComputeGraphPtr &graph, ProfilingPoint &profiling_point);
-
+  Status GenModelTaskDef(const ComputeGraphPtr &graph, uint64_t session_id, Model &model);
+  Status GenerateTaskForNodes(const std::vector<Node *> nodes);
+  Status ReGetTaskInfo(const ComputeGraphPtr &comp_graph);
+  std::unordered_map<int64_t, std::vector<domi::TaskDef>> &MutableNodeId2TaskDefs();
  private:
   /**
    * task 生成接口
@@ -58,13 +61,12 @@ class TaskGenerator {
    * @param task_def_list
    * @return
    */
-  Status GenerateTask(const ComputeGraphPtr &graph, std::vector<domi::TaskDef> &task_def_list, Model &model);
-  Status DoGenerateTask(const ComputeGraphPtr &graph, std::vector<domi::TaskDef> &task_def_list);
-  Status SaveFusionNodes(std::map<int64_t, std::vector<NodePtr>> &fusion_nodes, const ComputeGraphPtr &graph) const;
-  Status GenTaskForFusionNodes(const std::map<int64_t, std::vector<NodePtr>> &fusion_nodes,
-                               std::vector<domi::TaskDef> &task_def_list);
+  Status GenerateTask(const ComputeGraphPtr &graph, Model &model);
+  Status UpdateTaskDef();
+  Status SaveFusionNodes(std::map<int64_t, std::vector<NodePtr>> &fusion_nodes, const std::vector<Node *> nodes) const;
+  Status GenTaskForFusionNodes(const std::map<int64_t, std::vector<NodePtr>> &fusion_nodes);
   Status GenerateTaskForFusionNode(Node *const node, const std::map<int64_t, std::vector<NodePtr>> &fusion_nodes,
-                                   std::unordered_set<Node *> &fusion_nodes_seen, vector<domi::TaskDef> &task_def_list);
+                                   std::unordered_set<Node *> &fusion_nodes_seen);
   Status PrepareForGenerateTask(const ComputeGraphPtr &graph);
   Status GenerateTaskForFftsNode(Node *ffts_node, const std::string &tag,
                                  std::vector<domi::TaskDef> &task_def_list_per_node,
@@ -76,7 +78,6 @@ class TaskGenerator {
                               std::vector<domi::TaskDef> &task_def_list_per_node);
   Status FilterCandidatesNodes(const ComputeGraphPtr &graph);
   Status SetKernelInfo();
-  Status SetStreamCtx(const ComputeGraphPtr &graph);
   Status UpdateRunContext(const OpDescPtr &op_desc, RunContext &run_context);
   Status GenTaskForPartiallySupportedNode(const NodePtr &node, RunContext &context,
                                           std::vector<domi::TaskDef> &tasks) const;
@@ -87,10 +88,10 @@ class TaskGenerator {
   Status UpdateOpIsVarAttr(const OpDescPtr &op_desc, uint64_t session_id) const;
   Status MarkNodeAndSetIndex(const ComputeGraphPtr &graph) const;
   // Mark first and last op according to the same stream and engine
-  Status MarkFirstAndLastOps(const std::vector<OpDescPtr> &ops, bool is_single_stream) const;
-  Status SetUnknownShapeStream(RunContext &run_context, rtStream_t &stream) const;
-  Status DestroyUnknownShapeStream(RunContext &run_context, rtStream_t &stream) const;
-  Status SetKnownShapeStream(RunContext &run_context, int64_t stream_id) const;
+  Status MarkFirstAndLastOps(const std::vector<Node *> &nodes, bool is_single_stream,
+                             std::unordered_set<Node *> &target_nodes) const;
+  Status MarkFirstAndLastOpsForGraph(const ComputeGraphPtr &graph, std::unordered_set<Node *> &target_nodes) const;
+
   Status InitZeroCopyInfo(const ComputeGraphPtr &graph, const PreRuntimeParam &runtime_param);
   Status GenZeroCopyTable(const OpDescPtr &op_desc, uint32_t &search_id, const bool is_input);
   Status InitRuntimeParams(const ModelPtr &model_ptr, PreRuntimeParam &runtime_param);
@@ -106,19 +107,21 @@ class TaskGenerator {
 
   uint8_t *var_mem_base_ = nullptr;
   uint64_t var_mem_size_ = 0;
-  bool stream_flag_ = false;
   RunContext *run_context_ = nullptr;
-  rtContext_t ctx_ = nullptr;
-  rtStream_t stream_ = nullptr;
   ProfilingPoint profiling_point_;
   // record node need gen task
   std::vector<Node *> nodes_;
+  std::unordered_set<Node *> fusion_nodes_seen_;
+  std::unordered_map<int64_t , std::vector<domi::TaskDef>> node_id_2_node_tasks_;
+  // fusion node场景下用来记录model task def插入的node顺序
+  std::vector<int64_t> fusion_ordered_node_list_;
+  // fusion node场景下用来记录task对应的node name， 不一定是产生该task的node name
+  std::vector<std::string> fusion_task_node_name_list_;
   std::unique_ptr<ThreadPool> thread_pool_{nullptr};
   std::unique_ptr<ThreadPool> ffts_inner_thread_pool_{nullptr};
   std::mutex ffts_mutex_;
   uint64_t session_id_{0U};
-  // record node id 2 node name
-  std::map<int64_t, std::string> id_2_name_;
+  rtContext_t ctx_ = nullptr;
   // record node name by taskdefs one by one, name may be duplicate when more than one task is generated
   std::list<std::string> op_names_;
 };

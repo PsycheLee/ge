@@ -226,6 +226,7 @@ TEST_F(SingleOpProfilingSt, HybridSingeOpGraphProfiling) {
 
 TEST_F(SingleOpProfilingSt, TestStaticAiCoreMemory) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
+  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   ge::diagnoseSwitch::EnableProfiling({gert::ProfilingType::kMemory});
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
@@ -444,6 +445,7 @@ TEST_F(SingleOpProfilingSt, HybridSingeOpGraphProfilingExecThenStart) {
 
 void TestFunc() {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
+  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
