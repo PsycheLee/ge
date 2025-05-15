@@ -145,6 +145,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/codegen_infershape.cpp
     ${CODEGEN_DIR}/codegen.cpp
     ${CODEGEN_DIR}/tiling_key_stub.cpp
+    ${CODEGEN_DIR}/api_call/leaky_relu_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
@@ -152,6 +153,7 @@ set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
 message("metadef dir: " ${METADEF_DIR})
 target_include_directories(codegen PUBLIC
     ${CODEGEN_DIR}
+    ${CODEGEN_DIR}/api_call
     ${CODE_ROOT_DIR}/common
     ${CODE_ROOT_DIR}/att
     )

@@ -1,3 +1,4 @@
+add_subdirectory(api_call)
 target_sources(aihac_codegen PRIVATE
     codegen_proto.cpp
     codegen_kernel.cpp

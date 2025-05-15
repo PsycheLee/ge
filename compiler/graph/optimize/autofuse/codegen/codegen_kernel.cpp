@@ -1464,14 +1464,6 @@ Status ApiCall::Init(const ascir::NodeView& node) {
 }
 
 Status ApiCall::ParseAttr(const ascir::NodeView& node) {
-  if (IsOps<LeakyRelu>(node)) {
-    // 解析 negative_slope属性
-    GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("negative_slope", api_attr.negative_slope),
-        "Failed to get LeakyRelu negative_slope attr, node = %s", node->GetNamePtr());
-    // 打印解析的属性内容
-    GELOGI("name:%s, negative_slope:%f", node->GetNamePtr(), api_attr.negative_slope);
-  }
-
   if (IsOps<Gather>(node)) {
     GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", api_attr.gather_axis),
                             "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
@@ -3077,25 +3069,6 @@ Status ApiCall::PostProcess(const TPipe &tpipe,
   result = ss.str();
   return ge::SUCCESS;
 }
-Status LeakyReluApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-    auto x = inputs[0].get();
-    auto y = outputs[0].get();
-
-    std::string x_dtype;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
-
-    stringstream ss;
-    ss << binaryname << "(" 
-    << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], " 
-    << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], " 
-    << "(" << x_dtype << ")" << std::to_string(api_attr.negative_slope) << ", "
-    << x.actual_size << ");" << std::endl;
-    result = ss.str();
-
-    return ge::SUCCESS;
-}
 
 Status LoadGatherApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
@@ -3190,7 +3163,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
-      {LeakyRelu::Type, {"LeakyRelu", LeakyReluApiCall}},
       {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}},
       {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}},
       {Gather::Type, {"GatherExtend", LoadGatherApiCall}}
@@ -5176,7 +5148,6 @@ REGISTER_API_CALL_INFO(Lt::Type, ApiCall, lt);
 REGISTER_API_CALL_INFO(Concat::Type, ApiCall, concat);
 REGISTER_API_CALL_INFO(Sigmoid::Type, ApiCall, sigmoid);
 REGISTER_API_CALL_INFO(Ub2ub::Type, ApiCall, dataCopy);
-REGISTER_API_CALL_INFO(LeakyRelu::Type, ApiCall, leaky_relu);
 REGISTER_API_CALL_INFO(ClipByValue::Type, ApiCall, clip_by_value);
 REGISTER_API_CALL_INFO(BitwiseAnd::Type, ApiCall, bitwise_and);
 REGISTER_API_CALL_INFO(Gather::Type, ApiCall, gather);

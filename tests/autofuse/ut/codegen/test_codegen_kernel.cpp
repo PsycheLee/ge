@@ -9,6 +9,7 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
+#include "leaky_relu_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -2414,7 +2415,7 @@ TEST(CodegenKernel, LeakyReluApiCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(leakyrelu);
+  codegen::LeakyReluApiCall call(leakyrelu);
   EXPECT_EQ(call.Init(leakyrelu), 0);
 
   call.inputs.push_back(&x1);
