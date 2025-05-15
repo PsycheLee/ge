@@ -29,6 +29,8 @@ void DumpScheduleResult(const ScheduleResult &schedule_result, const std::string
                         bool verbose = true);
 
 std::string IdentifierToStr(ascir::Identifier id);
+
+bool UseSmallTailConcatApi(const ge::AscNode &node);
 }  // namespace ascir::utils
 
 #endif

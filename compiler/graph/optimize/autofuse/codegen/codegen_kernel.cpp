@@ -9,6 +9,7 @@
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/checker.h"
 #include "api_call/api_call_factory.h"
+#include "ascir_utils.h"
 
 using namespace std;
 using namespace ge::ops;
@@ -1470,6 +1471,10 @@ Status ApiCall::ParseAttr(const ascir::NodeView& node) {
     GELOGI("name:%s, axis:%lld", node->GetNamePtr(), api_attr.gather_axis);
   }
 
+  if (IsOps<Concat>(node)) {
+    api_attr.use_concat_small_tail_api = ascir::utils::UseSmallTailConcatApi(*node);
+  }
+
   return ge::SUCCESS;
 }
 
@@ -2926,7 +2931,8 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
   ss << "};" << std::endl;
 
   // 调用api
-  ss << "ConcatExtend<"
+  const auto &func_name = api_attr.use_concat_small_tail_api ? "ConcatExtendSmallTail<" : "ConcatExtend<";
+  ss << func_name
      << dtype_name
      << ", " << y.vectorized_axis.size() << ", "
      << std::to_string(inputs.size())

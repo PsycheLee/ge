@@ -316,8 +316,13 @@ ge::Status ConcatScoreFunctionGenerator::ParseStride() {
 }
 
 Status ConcatScoreFunctionGenerator::Generate(std::string &score_func) {
-  GE_CHK_STATUS_RET(ParseStride());
   ss_ << "int32_t CalcScore(const AutofuseTilingData &tiling_data) {" << std::endl;
+  if (::ascir::utils::UseSmallTailConcatApi(*concat_node_)) {
+    GenerateReturnValue(1);
+    score_func = ss_.str();
+    return ASCCOMMON_SUC;
+  }
+  GE_CHK_STATUS_RET(ParseStride());
   if (const_part_stride_ % kAlignment_ == 0U) {
     GenerateReturnValue(1);
     score_func = ss_.str();

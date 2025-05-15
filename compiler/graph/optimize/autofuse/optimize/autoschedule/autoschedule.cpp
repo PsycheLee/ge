@@ -388,6 +388,9 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
     bool last_vec_axis_size = true;
     bool has_non_zero_stride = false;
     bool last_brc_before_reduce = false;
+    bool is_concat_small_tail_kernel = (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) &&
+        ascir::utils::UseSmallTailConcatApi(*node);
+    GE_LOGI_IF(is_concat_small_tail_kernel, "[%s] will use small tail kernel impl", node->GetNamePtr());
     for (auto axis_id = output_attr.vectorized_axis.rbegin(); axis_id != output_attr.vectorized_axis.rend();
          ++axis_id) {
       auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis_id);
@@ -422,7 +425,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
           continue;
         }
         vectorized_strides.emplace_back(size_product);
-        if (last_vec_axis_size) {
+        if (last_vec_axis_size && (!is_concat_small_tail_kernel)) {
           last_vec_axis_size = false;
           auto size = ge::GetSizeByDataType(output_attr.dtype);
           size_product = size_product * ge::sym::Align(axis->size, kAlignWidth / size);

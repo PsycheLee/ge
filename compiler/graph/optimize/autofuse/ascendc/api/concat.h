@@ -581,3 +581,130 @@ inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize> &dst, const C
 
   return;
 }
+
+template<typename T>
+inline __aicore__ void FillTransDataAddrList(uint64_t *dst_addr_list,
+                                             uint64_t *src_addr_list,
+                                             const LocalTensor<T> &dst,
+                                             const LocalTensor<T> &src,
+                                             uint64_t dst_stride,
+                                             uint64_t src_stride) {
+  auto dst_addr = reinterpret_cast<T *>(dst.GetPhyAddr());
+  auto src_addr = reinterpret_cast<T *>(src.GetPhyAddr());
+  for (uint32_t i = 0U; i < kAddrListSize; ++i) {
+    dst_addr_list[i] = reinterpret_cast<uint64_t>(dst_addr);
+    src_addr_list[i] = reinterpret_cast<uint64_t>(src_addr);
+    dst_addr += dst_stride;
+    src_addr += src_stride;
+  }
+}
+
+template<typename T, int DIM_SIZE, int INPUT_NUM>
+inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &dst,
+                                             const ConcatParams<T, DIM_SIZE> srcs[INPUT_NUM],
+                                             const uint32_t concat_dim,
+                                             LocalTensor<uint8_t> &tmp_buf) {
+  const uint32_t kScaleToB16 = sizeof(T) / sizeof(half);
+  const auto dst_dim_size = dst.shape[DIM_SIZE - 1];
+  const uint32_t dst_row_num_unit = dst_dim_size * kScaleToB16;
+  const uint32_t kRowEltNum = kDataBlockSize / sizeof(T);
+  const auto kRowNumPerTrans = kAddrListSize;
+
+  uint32_t total_row_num = dst.shape[0];
+  for (int i = 1; i < DIM_SIZE - 1; ++i) {
+    total_row_num *= dst.shape[i];
+  }
+  uint32_t total_element_num = total_row_num * dst_dim_size;
+  auto tmp_buffer_size = tmp_buf.GetSize();
+  auto tmp_buf_low = tmp_buf.ReinterpretCast<T>();
+  auto tmp_buf_high = tmp_buf_low[tmp_buffer_size / 2 / sizeof(T)];
+  // tmp_buffer_size / 2 / (32 * 16) / dst_row_num_unit
+  auto max_repeat_times = (tmp_buffer_size >> 10) / dst_row_num_unit;
+  uint32_t max_row_num_unit = max_repeat_times * kRowNumPerTrans; // 非尾块, 每次loop时trans_data buffer的总行数
+  uint32_t max_element_num = max_row_num_unit * dst_dim_size * kRowEltNum; // 非尾块, 每次loop的结果元素个数
+  uint32_t max_orig_row_num = max_element_num / dst_dim_size; // 非尾块, 每次loop的原始行数
+  uint32_t loop_times = total_element_num / max_element_num;
+  uint32_t tail_element_num = total_element_num % max_element_num;
+  if (tail_element_num != 0) {
+    loop_times += 1;
+  }
+  // 提取, 避免重复计算
+  uint32_t src_row_num_units[INPUT_NUM];
+  uint32_t src_buffer_offsets[INPUT_NUM];
+  uint32_t src_strides[INPUT_NUM];
+  bool src_is_continuous[INPUT_NUM];
+  uint32_t buffer_offset = 0;
+  for (int index = 0; index < INPUT_NUM; ++index) {
+    const auto &src = srcs[index];
+    const auto dim_size = src.shape[DIM_SIZE - 1];
+    src_row_num_units[index] = dim_size * kScaleToB16;
+    src_buffer_offsets[index] = buffer_offset;
+    buffer_offset += (max_row_num_unit * src_row_num_units[index] * kRowEltNum);
+    src_is_continuous[index] = (src.stride[DIM_SIZE - 2] == dim_size);
+    src_strides[index] = max_orig_row_num * src.stride[DIM_SIZE - 2];
+  }
+  TransDataTo5HDParams first_trans_params{false, false, 0, kRowNumPerTrans, 1};
+  TransDataTo5HDParams last_trans_params
+      {false, false, static_cast<uint8_t>(max_repeat_times * dst_row_num_unit), kRowNumPerTrans, kRowNumPerTrans};
+  DataCopyParams first_copy_params{static_cast<uint16_t>(max_repeat_times * kRowNumPerTrans), 0, 0, 0};
+  DataCopyParams last_copy_params{last_trans_params.repeatTimes, 1, kRowNumPerTrans - 1, 0};
+  GatherMaskParams gather_mask_params{1, static_cast<uint16_t>(max_orig_row_num), 0, 0};
+
+  uint64_t last_trans_src_list[kAddrListSize];
+  uint64_t last_trans_dst_list[kAddrListSize];
+  FillTransDataAddrList(last_trans_dst_list, last_trans_src_list, tmp_buf_low, tmp_buf_high, kRowEltNum, kRowEltNum);
+
+  uint32_t dst_offset = 0;
+  for (int k = 0; k < loop_times; ++k) {
+    auto repeat_times = max_repeat_times;
+    if (tail_element_num != 0 && k == loop_times - 1) {  // tail
+      auto per_repeat_size = dst_dim_size * kRowEltNum * kRowNumPerTrans;
+      repeat_times = tail_element_num / per_repeat_size;
+      if (repeat_times * per_repeat_size != tail_element_num) {
+        repeat_times += 1;
+      }
+      first_copy_params.blockCount = repeat_times * kRowNumPerTrans;
+      last_trans_params.repeatTimes = repeat_times * dst_row_num_unit;
+      last_copy_params.blockCount = last_trans_params.repeatTimes;
+      gather_mask_params.repeatTimes = total_row_num - max_orig_row_num * k;
+    }
+    for (int index = 0; index < INPUT_NUM; ++index) {
+      const auto &src = srcs[index];
+      auto src_buffer = src.tensor[k * src_strides[index]];
+      if (!src_is_continuous[index]) {
+        uint64_t rsvd_cnt = 0;
+        constexpr uint8_t kSrcPattern = 7;
+        gather_mask_params.src0RepeatStride = src.stride[DIM_SIZE - 2] / kRowEltNum;
+        GatherMask(tmp_buf_high, src_buffer, kSrcPattern, true, src.shape[DIM_SIZE - 1], gather_mask_params, rsvd_cnt);
+        src_buffer = tmp_buf_high;
+      }
+      uint64_t first_trans_src_list[kAddrListSize];
+      uint64_t first_trans_dst_list[kAddrListSize];
+      first_trans_params.repeatTimes = repeat_times * src_row_num_units[index];
+      FillTransDataAddrList(first_trans_dst_list,
+                            first_trans_src_list,
+                            tmp_buf_low[src_buffer_offsets[index]],
+                            src_buffer,
+                            kRowEltNum,
+                            kRowEltNum * first_trans_params.repeatTimes);
+      TransDataTo5HD<uint16_t>(first_trans_dst_list, first_trans_src_list, first_trans_params);
+    }
+    int dim_start = 0;
+    for (int index = 0; index < INPUT_NUM; ++index) {
+      first_copy_params.blockLen = src_row_num_units[index];
+      first_copy_params.dstStride = dst_row_num_unit - first_copy_params.blockLen;
+      DataCopy(tmp_buf_high[dim_start * kRowEltNum], tmp_buf_low[src_buffer_offsets[index]], first_copy_params);
+      dim_start += first_copy_params.blockLen;
+    }
+    TransDataTo5HD<uint16_t>(last_trans_dst_list, last_trans_src_list, last_trans_params);
+    uint32_t src_elt_offset = 0;
+    uint32_t dst_elt_offset = 0;
+    uint32_t dst_elt_stride = kRowEltNum * last_copy_params.blockCount;
+    for (uint32_t i = 0; i < kRowNumPerTrans; ++i) {
+      DataCopy(dst.tensor[dst_offset + dst_elt_offset], tmp_buf_low[src_elt_offset], last_copy_params);
+      src_elt_offset += kRowEltNum;
+      dst_elt_offset += dst_elt_stride;
+    }
+    dst_offset += max_element_num;
+  }
+}
