@@ -22,7 +22,8 @@ bool NeedExtraTmpBuf(const ge::AscNode &node)
   constexpr size_t dim_four = 4U;
   AscNodeOutputs node_outputs = node.outputs;
   AscNodeInputs node_inputs = node.inputs;
-  if (node_outputs[0].attr.vectorized_axis.size() != dim_four) {
+  if (node_outputs[0].attr.vectorized_axis.size() != dim_four ||
+    node_inputs[0].attr.vectorized_axis.size() != dim_four) {
     return false;
   }
   bool prev_status = false;
