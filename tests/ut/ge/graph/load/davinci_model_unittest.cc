@@ -6184,9 +6184,9 @@ TEST_F(UtestDavinciModel, NnExecute_LaunchKfcEvent_Ok) {
   output_tensor.push_back(ge_tensor_o);
 
   EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group2");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group2");
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 

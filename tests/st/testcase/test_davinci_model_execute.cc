@@ -3624,9 +3624,9 @@ TEST_F(DavinciModelTest, davinci_model_load_check_and_release_event_resource_suc
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model_2, graph_id_2), SUCCESS);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   GetThreadLocalContext().SetGraphOption({});
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group2");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group2");
 }
 
 /**

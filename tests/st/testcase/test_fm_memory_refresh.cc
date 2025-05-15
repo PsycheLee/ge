@@ -3649,9 +3649,9 @@ TEST_F(FmMemoryRefreshTest, fm_reuse_ok_when_single_execution) {
   EXPECT_EQ(SUCCESS, args_checker->TaskIoAddressesAreCorrect());
   EXPECT_EQ(SUCCESS, args_checker->CheckNodesArgsUpdated({"add_1", "add_2"}));
 
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group2");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group2");
 
   runtime_stub.Clear();
   mmSetEnv(kEnvValue, "", 1);
