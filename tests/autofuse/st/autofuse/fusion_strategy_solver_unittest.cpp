@@ -314,6 +314,11 @@ class UtestFusionStrategySolver : public testing::Test {
       auto output_tensor_desc = node_desc->MutableOutputDesc(out_anchor->GetIdx());
       gert::SymbolShape symbol_shape1({Symbol(1), Symbol(2), Symbol(3), Symbol(4)});
       gert::SymbolShape symbol_shape2({Symbol(2), Symbol(2), Symbol(3), Symbol(4)});
+      gert::SymbolShape symbol_shape_end_dim_is_one({Symbol(2), Symbol(2), Symbol(3), Symbol(1)});
+      if (node->GetName().find("KSlice") != std::string::npos) {
+        symbol_shape1 = symbol_shape_end_dim_is_one;
+        symbol_shape2 = symbol_shape_end_dim_is_one;
+      }
       gert::SymbolShape symbol_shape;
       if (node_desc->GetName() == "A") {
         symbol_shape = symbol_shape2;
@@ -1336,5 +1341,36 @@ TEST_F(UtestFusionStrategySolver, Fuse_CreateDirFailed_Use_Current_Dir) {
   // 还原kCanFuseDir、kPostProcessDir
   kCanFuseDir = default_canfuse_dir;
   kPostProcessDir = default_postprocess_dir;
+}
+
+TEST_F(UtestFusionStrategySolver, Fuse_slice_split_2) {
+  class SliceSplitFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+      return AscBackendFusionDecider::Fuse(node1, node2);
+    }
+  };
+
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data");
+  auto stridedslice0 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,1}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("StridedKSlice0");
+  auto stridedslice1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,1}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("StridedKSlice1");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,1}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("D");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(stridedslice0)->EDGE(0, 0)->NODE(stridedslice1));
+    CHAIN(NODE(stridedslice1)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new SliceSplitFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  dlog_setlevel(0, 0, 0);
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  dlog_setlevel(0, 3, 0);
 }
 } // namespace ge
