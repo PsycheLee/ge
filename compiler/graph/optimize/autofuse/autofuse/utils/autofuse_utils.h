@@ -17,6 +17,8 @@
 #include "graph/operator_reg.h"
 
 namespace ge {
+const std::string kCanFuseDir = "canfuse";
+const std::string kPostProcessDir = "postprocess";
 
 class AutofuseUtils {
  public:
@@ -75,6 +77,11 @@ class AutofuseUtils {
   static Status SerilizeAscBackend(Node *node_ptr, std::string &output);
 
   static Status AddOperatorPrototypeAttrs(const OpDescPtr &op_desc);
+
+  static void DumpGraphToOnnx(const ge::ComputeGraph &compute_graph, const std::string &module_name,
+                              const std::string &suffix);
+
+  static void DumpGEGraph(const ge::ComputeGraphPtr &graph, const std::string &module_name, const std::string &suffix);
 
  private:
   static NodePtr ConvertAscBackendNodeToAscGraphNode(const ComputeGraphPtr compute_graph, const NodePtr &node);

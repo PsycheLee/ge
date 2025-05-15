@@ -79,13 +79,13 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       GE_ASSERT_NOTNULL(attr->GetAscGraph());
       const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
       GE_ASSERT_SUCCESS(BackendUtils::AddInputOutputNodesForAscGraph(fused_graph));
-      ge::GraphUtils::DumpGrphToOnnx(*fused_graph, kPostProcessDir, node->GetName() + "_" + proc_name + "_before");
+      AutofuseUtils::DumpGraphToOnnx(*fused_graph, kPostProcessDir, node->GetName() + "_" + proc_name + "_before");
       GELOGI("AscBackendPostProcessor: Begin to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
       GE_ASSERT_SUCCESS(adatper_func(*(attr->GetAscGraph()), node));
       GELOGI("AscBackendPostProcessor: End to run the proc(%s) on the graph, graph: %s, parent node: %s(%s).",
              proc_name.c_str(), fused_graph->GetName().c_str(), node->GetNamePtr(), node->GetType().c_str());
-      ge::GraphUtils::DumpGrphToOnnx(*fused_graph, kPostProcessDir, node->GetName() + "_" + proc_name + "_after");
+      AutofuseUtils::DumpGraphToOnnx(*fused_graph, kPostProcessDir, node->GetName() + "_" + proc_name + "_after");
       GELOGD("dump node:%s(%s) asc graph info(with tensor attr info):", node->GetNamePtr(), node->GetType().c_str());
       BackendUtils::DumpAscGraph(node);
     } else if (node->GetType() == kFusedAscBackendType) {

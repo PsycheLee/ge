@@ -20,6 +20,12 @@
 #include "graph/detail/model_serialize_imp.h"
 #include "attribute_group/attr_group_symbolic_desc.h"
 #include "attribute_group/attr_group_shape_env.h"
+#include "graph/utils/type_utils.h"
+#include "graph/utils/file_utils.h"
+#include "mmpa/mmpa_api.h"
+#include "graph/ascendc_ir/utils/asc_graph_utils.h"
+#include "ascend_graph_code_dumper.h"
+#include "graph/ge_context.h"
 
 namespace ge {
 namespace {
@@ -27,7 +33,84 @@ const std::string kComputeGraph = "compute_graph";
 const std::string kOutputSymbolShape = "output_symbol_shape";
 const std::string kSymbolSourceInfo = "symbol_source_info";
 const int64_t kDynamicType = 2;
+// dump graph related
+constexpr int32_t kBaseOfIntegerValue = 10;
+const char_t *const kNpuCollectPath = "NPU_COLLECT_PATH";
+const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
+const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
 } // namespace
+
+
+bool IsNoNeedDump() {
+  char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
+  const int32_t res = mmGetEnv(kDumpGEGraph, &(dump_ge_graph[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res != EN_OK) {
+    return true;
+  }
+  auto dump_level = (dump_ge_graph[0U] != '\0') ? std::strtol(&(dump_ge_graph[0U]), nullptr, kBaseOfIntegerValue)
+                                                : static_cast<int64_t>(ge::DumpLevel::NO_DUMP);
+  if ((dump_level == static_cast<int64_t>(ge::DumpLevel::NO_DUMP)) ||
+      (dump_level >= static_cast<int64_t>(ge::DumpLevel::DUMP_LEVEL_END))) {
+    return true;
+  }
+  return false;
+}
+
+std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name) {
+  std::stringstream stream_file_name;
+  char_t npu_collect_path[MMPA_MAX_PATH] = { '\0' };
+  INT32 res = mmGetEnv(kNpuCollectPath, &(npu_collect_path[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res == EN_OK) {
+    const std::string base_path_str(npu_collect_path);
+    stream_file_name << base_path_str << "/extra-info/graph/" << mmGetPid() << "_" << GetContext().DeviceId() << "/";
+  } else {
+    char_t dump_graph_path[MMPA_MAX_PATH] = { '\0' };
+    res = mmGetEnv(kDumpGraphPath, &(dump_graph_path[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+    if (res == EN_OK) {
+      const std::string dump_graph_path_str(dump_graph_path);
+      const std::string tmp_path_dir = dump_graph_path_str.empty() ? "" : dump_graph_path_str + "/";
+      stream_file_name << tmp_path_dir;
+      stream_file_name << mmGetPid() << "_" << GetContext().DeviceId() << "/";
+    } else {
+      stream_file_name << "./";
+      std::string ascend_work_path;
+      (void)GetAscendWorkPath(ascend_work_path);
+      if (!ascend_work_path.empty()) {
+        stream_file_name.str("");
+        stream_file_name << (ascend_work_path + "/");
+      }
+    }
+  }
+  stream_file_name << module_name.c_str();
+  if (mmAccess2(stream_file_name.str().c_str(), M_F_OK) != EN_OK) {
+    if (CreateDir(stream_file_name.str()) != 0) {
+      GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", stream_file_name.str().c_str());
+      stream_file_name.str("");
+      stream_file_name << "./";
+    }
+  }
+  return stream_file_name;
+}
+
+void AutofuseUtils::DumpGraphToOnnx(const ge::ComputeGraph &compute_graph, const std::string &module_name,
+                                    const std::string &suffix) {
+  if (IsNoNeedDump()) {
+    return;
+  }
+
+  const std::stringstream prefix = GetDumpGraphPrefixAndCreateDir(module_name);
+  ge::GraphUtils::DumpGrphToOnnx(compute_graph, prefix.str(), suffix);
+}
+
+void AutofuseUtils::DumpGEGraph(const ge::ComputeGraphPtr &graph, const std::string &module_name,
+                                const std::string &suffix) {
+  if (IsNoNeedDump()) {
+    return;
+  }
+
+  const std::stringstream prefix = GetDumpGraphPrefixAndCreateDir(module_name);
+  ge::GraphUtils::DumpGEGrph(graph, prefix.str(), suffix);
+}
 
 int64_t AutofuseUtils::GenUniqueNumber() {
   static int64_t number = 0;
@@ -131,7 +214,7 @@ Status AutofuseUtils::SerilizeAscBackend(ge::Node *node_ptr, std::string &output
     GELOGD("node %s(%s) no need serialize.", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
   }
-  ge::GraphUtils::DumpGEGraphToOnnx(*compute_graph, compute_graph->GetName() + "_serialize");
+  AutofuseUtils::DumpGraphToOnnx(*compute_graph, kPostProcessDir, compute_graph->GetName() + "_serialize");
   compute_graph->Dump();
   // 序列化并打包compute graph, output symbol shape and symbol source info
   GE_ASSERT_SUCCESS(SerializeAndPackComputeGraph(compute_graph, node, output));

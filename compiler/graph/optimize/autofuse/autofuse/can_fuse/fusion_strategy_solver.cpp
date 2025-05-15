@@ -21,7 +21,6 @@
 #include "can_fuse/backend/backend_utils.h"
 #include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_utils.h"
-#include "graph/utils/file_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
 namespace {
@@ -319,11 +318,6 @@ bool NodePair::operator<(const NodePair &other) const {
 }
 
 Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
-  const int32_t ret = CreateDir(kCanFuseDir);
-  if (ret != 0) {
-    GELOGW("[DumpGraph][CreateDir] Create dump graph dir failed, path:%s", kCanFuseDir.c_str());
-    kCanFuseDir = "./";
-  }
   const auto &config = AutoFuseConfig::Config().GetFusionStrategySolver();
   GE_ASSERT_NOTNULL(graph);
   const auto statistics_before_fusion = GetFusionStatisticsByGraph(graph);
@@ -370,8 +364,8 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
   const CycleDetectorSharedPtr cycle_detector = GraphUtils::CreateSharedCycleDetector(graph);
   GE_ASSERT_NOTNULL(cycle_detector);
   GE_ASSERT_SUCCESS(ComputeAncestors(nodes));
-  ge::GraphUtils::DumpGEGrph(graph, kCanFuseDir, "BeforeCanFuse" + suffix);
-  ge::GraphUtils::DumpGrphToOnnx(*graph, kCanFuseDir, "BeforeCanFuse" + suffix);
+  AutofuseUtils::DumpGEGraph(graph, kCanFuseDir, "BeforeCanFuse" + suffix);
+  AutofuseUtils::DumpGraphToOnnx(*graph, kCanFuseDir, "BeforeCanFuse" + suffix);
 
   // 第一轮融合已经判断A，B不能融合，直接保存结果，第二轮不需要重复判断
   std::set<std::pair<FusingNode*, FusingNode*>> can_not_fuse_nodes;
@@ -391,8 +385,8 @@ Status FusionStrategySolver::FuseGraph(const ComputeGraphPtr &graph, const uint3
     }
   }
 
-  ge::GraphUtils::DumpGEGrph(graph, kCanFuseDir, "AfterCanFuse" + suffix);
-  ge::GraphUtils::DumpGrphToOnnx(*graph, kCanFuseDir, "AfterCanFuse" + suffix);
+  AutofuseUtils::DumpGEGraph(graph, kCanFuseDir, "AfterCanFuse" + suffix);
+  AutofuseUtils::DumpGraphToOnnx(*graph, kCanFuseDir, "AfterCanFuse" + suffix);
 
   if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
     for (const auto &node : nodes) {

@@ -408,5 +408,135 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok3) {
   EXPECT_EQ(AutofuseUtils::SerilizeAscBackend(node1.get(), output), SUCCESS);
 }
 
+//测试dump图接口
+TEST_F(AutofuseUtilsTest, DumpGEGraph_ok1) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+
+  // DUMP_GE_GRAPH = 0或者大于等于4 -> 不需要dump
+  setenv(kDumpGEGraph, "0", 1);
+  AutofuseUtils::DumpGEGraph(graph, "", "");
+  setenv(kDumpGEGraph, "4", 1);
+  AutofuseUtils::DumpGEGraph(graph, "", "");
+  // DUMP_GE_GRAPH = 2 -> 可以dump
+  setenv(kDumpGEGraph, "2", 1);
+  const std::string prefix = "tmp1";
+  AutofuseUtils::DumpGEGraph(graph, prefix, "test_1");
+  system(("rm -rf " + prefix).c_str());
+  unsetenv(kDumpGEGraph);
+}
+
+TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok1) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  setenv(kDumpGEGraph, "2", 1);
+  const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
+  setenv(kDumpGraphPath, "./tmp0", 1);
+  const std::string prefix(256, 'a');
+  AutofuseUtils::DumpGraphToOnnx(*graph, prefix, "test_1");
+  system(("rm -rf " + std::string("tmp0")).c_str());
+  system("rm -rf ./ge_onnx*");
+  unsetenv(kDumpGEGraph);
+  unsetenv(kDumpGraphPath);
+}
+
+TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok2) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  setenv(kDumpGEGraph, "2", 1);
+  const char_t *const kNpuCollectPath = "NPU_COLLECT_PATH";
+  setenv(kNpuCollectPath, "./tmp0", 1);
+  const std::string prefix = "tmp111";
+  AutofuseUtils::DumpGraphToOnnx(*graph, prefix, "test_1");
+  system(("rm -rf " + std::string("tmp0")).c_str());
+  unsetenv(kDumpGEGraph);
+  unsetenv(kNpuCollectPath);
+}
+
+TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok3) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  setenv(kDumpGEGraph, "2", 1);
+  const char_t *kAscendWorkPathEnvName = "ASCEND_WORK_PATH";;
+  setenv(kAscendWorkPathEnvName, "./tmp111", 1);
+  const std::string prefix = "tmp222";
+  AutofuseUtils::DumpGraphToOnnx(*graph, prefix, "test_1");
+  system(("rm -rf " + std::string("tmp111")).c_str());
+  unsetenv(kDumpGEGraph);
+  unsetenv(kAscendWorkPathEnvName);
+}
+
 }  // namespace
 }  // namespace ge

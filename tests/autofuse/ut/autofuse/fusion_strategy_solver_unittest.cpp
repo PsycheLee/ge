@@ -1617,46 +1617,4 @@ TEST_F(UtestFusionStrategySolver, FuseTorch) {
   auto post_nodes_size = graph->GetAllNodesSize();
   EXPECT_EQ(pre_nodes_size - 3U, post_nodes_size);
 }
-
-TEST_F(UtestFusionStrategySolver, Fuse_CreateDirFailed_Use_Current_Dir) {
-  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("data1");
-  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
-                   .OutNames({"y"}).Build("data2");
-  auto a1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(2).OutCnt(1).InNames({"x"})
-                .OutNames({"y"}).Build("A1");
-  auto b = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT16, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-               .OutNames({"y"}).Build("B");
-  DEF_GRAPH(g1) {
-    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(a1));
-    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(a1));
-    CHAIN(NODE(a1)->EDGE(0, 0)->NODE(b)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-  };
-  auto graph = ToComputeGraph(g1);
-  for (const auto &node : graph->GetAllNodes()) {
-    SetAttrsGroup(node);
-  }
-  auto pre_nodes_size = graph->GetAllNodesSize();
-
-  // 修改kCanFuseDir、kPostProcessDir，长度超过255创建目录失败，使用当前目录
-  const std::string default_canfuse_dir = kCanFuseDir;
-  const std::string default_postprocess_dir = kPostProcessDir;
-  std::string tmp_canfuse_dir(256, 'a');
-  kCanFuseDir = tmp_canfuse_dir;
-  std::string tmp_postprocess_dir(256, 'b');
-  kPostProcessDir = tmp_postprocess_dir;
-
-  FusionStrategySolver fusion_strategy_solver;
-  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
-  auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
-
-  // 预期A1, B融合在一起
-  // 后处理
-  AscBackendPostProcessor post_processor;
-  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
-  // 还原kCanFuseDir、kPostProcessDir
-  kCanFuseDir = default_canfuse_dir;
-  kPostProcessDir = default_postprocess_dir;
-}
 } // namespace ge

@@ -33,8 +33,6 @@ const std::string kConcatType = "Concat";
 const std::string kGatherType = "Gather";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
-inline std::string kCanFuseDir = "./canfuse";
-inline std::string kPostProcessDir = "./postprocess";
 
 struct NodeFuseInfo;
 struct ComparePairs;
