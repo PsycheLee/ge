@@ -79,7 +79,7 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     schedule_result.fused_graph_name = ge::AscendString("dynamic_inputs_and_outputs");
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
+    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") == std::string::npos);
     EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
     // cpu编译不支持多进程并法编译，修改kernel为单kernel编译的方式
@@ -101,7 +101,7 @@ TEST_F(DynamicInputsAndOutputsST, DynamicInputsAndOutputsCodegen) {
     // use list tensor desc
     auto schedule_result_64_inputs = GenTestCase(64);
     schedule_results = {schedule_result_64_inputs};
-    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
+    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
     EXPECT_TRUE(result.kernel.find("kernel_operator_list_tensor_intf.h") != std::string::npos);
     EXPECT_TRUE(result.kernel.find("packed_functions_20000001") != std::string::npos);
   }

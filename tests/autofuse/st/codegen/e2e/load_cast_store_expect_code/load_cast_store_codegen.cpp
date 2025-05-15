@@ -55,7 +55,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result),0);
+    EXPECT_EQ(codegen.Generate(schedule_results, result),0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
@@ -97,7 +97,7 @@ TEST_F(LoadCastStoreTest, LoadCastStoreCodegen) {
     std::vector<ascir::ScheduleResult> schedule_results_uint8{schedule_result_uint8};
     InitScheduleResultsByImplGraphs(test_impl_graphs_uint8, schedule_results_uint8);
     codegen::CodegenResult result_uint8;
-    EXPECT_EQ(codegen_uint8.Generate(test_graph_uint8, schedule_results_uint8, result_uint8),0);
+    EXPECT_EQ(codegen_uint8.Generate(schedule_results_uint8, result_uint8),0);
     kernel_file_uint8 << tilig_stub_uint8 << result_uint8.kernel;
     tiling_file_uint8 << result_uint8.tiling;
     tiling_data_file_uint8 << result_uint8.tiling_data;

@@ -55,7 +55,7 @@ TEST_F(LoadMultiAxisStoreTest, LoadMultiAxisStoreCodegen) {
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs({impl_graph}, schedule_results);
     codegen::CodegenResult result;
-    EXPECT_EQ(c.Generate(graph, schedule_results, result), 0);
+    EXPECT_EQ(c.Generate(schedule_results, result), 0);
 
     std::fstream kernel_file(kernel_src_file_name, std::ios::out);
     std::fstream tiling_file(tiling_src_file_name, std::ios::out);

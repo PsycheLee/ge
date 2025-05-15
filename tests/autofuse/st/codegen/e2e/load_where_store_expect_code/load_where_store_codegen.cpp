@@ -57,7 +57,7 @@ TEST_F(LoadWhereStoreTest, LoadWhereStoreCodegen) {
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result1, schedule_result2};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result),0);
+    EXPECT_EQ(codegen.Generate(schedule_results, result),0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

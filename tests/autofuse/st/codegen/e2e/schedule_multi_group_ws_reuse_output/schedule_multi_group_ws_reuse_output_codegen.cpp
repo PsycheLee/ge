@@ -356,7 +356,7 @@ TEST_F(ScheduleMultiGoupWsReuseOutputTest, ScheduleMultiGoupWsReuseOutputCodegen
     std::fstream tiling_data_file(tiling_data_src_file_name, std::ios::out);
 
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(graph, schedule_results, result),0);
+    EXPECT_EQ(codegen.Generate(schedule_results, result),0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;

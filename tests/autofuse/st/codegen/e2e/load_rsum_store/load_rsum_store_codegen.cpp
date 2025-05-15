@@ -62,7 +62,7 @@ TEST_F(LoadRsumStoreSt, reduceSumTest) {
     std::vector<ascir::ScheduleResult> schedule_results{schedule_result};
     InitScheduleResultsByImplGraphs(test_impl_graphs, schedule_results);
     codegen::CodegenResult result;
-    EXPECT_EQ(codegen.Generate(test_graph, schedule_results, result), 0);
+    EXPECT_EQ(codegen.Generate(schedule_results, result), 0);
     kernel_file << tilig_stub << result.kernel;
     tiling_file << result.tiling;
     tiling_data_file << result.tiling_data;
@@ -100,7 +100,7 @@ TEST_F(LoadRsumStoreSt, reduceSumTest) {
     std::vector<ascir::ScheduleResult> schedule_results_int32{schedule_result_int32};
     InitScheduleResultsByImplGraphs(test_impl_graphs_int32, schedule_results_int32);
     codegen::CodegenResult result_int32;
-    EXPECT_EQ(codegen_int32.Generate(test_graph_int32, schedule_results_int32, result_int32), 0);
+    EXPECT_EQ(codegen_int32.Generate(schedule_results_int32, result_int32), 0);
     kernel_file_int32 << tilig_stub_int32 << result_int32.kernel;
     tiling_file_int32 << result_int32.tiling;
     tiling_data_file_int32 << result_int32.tiling_data;
