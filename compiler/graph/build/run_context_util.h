@@ -42,14 +42,15 @@ class RunContextUtil {
   RunContext run_context_;
 
  private:
-  // Create Rt model/event/label/notify for task generate
-  Status CreateRtModelResources(uint32_t notify_num, uint32_t event_num, uint32_t label_num);
+  // Create Rt model/stream/event/label/notify for task generate
+  Status CreateRtModelResources(uint32_t stream_num, uint32_t notify_num, uint32_t event_num, uint32_t label_num);
 
   // Destroy Rt model/stream/event/label
   void DestroyRtModelResources() noexcept;
 
   // Model
   rtModel_t rt_model_ = nullptr;
+  std::vector<rtStream_t> stream_list_;
   std::vector<rtEvent_t> event_list_;
   std::vector<rtNotify_t> notify_list_;
   std::vector<rtEvent_t> label_list_;

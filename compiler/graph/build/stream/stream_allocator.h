@@ -32,7 +32,7 @@ struct StreamSplitNodeInfo {
   const NodePtr &cur_node;
   bool is_stream_first_node;
   bool split_for_attached_stream;
-  size_t assigned_task_num;
+  bool is_multi_task_per_node;
 };
 
 struct StreamSplitSyncInfo {
@@ -87,11 +87,7 @@ class StreamAllocator {
 
   Status AssignLogicalStreams(const std::map<std::string, int32_t> &max_parallel_num, bool hcom_parallel);
 
-  Status InsertSyncNodesByLogicStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num);
-
-  Status SplitStreamAndRefreshTaskDef(
-      std::unordered_map<int64_t , std::vector<domi::TaskDef>> &node_id_2_node_tasks, int64_t &stream_num,
-      int64_t &event_num, int64_t &notify_num);
+  Status RefreshRealStream(int64_t &stream_num, int64_t &event_num, int64_t &notify_num);
 
   const std::vector<int64_t> &GetHugeStreams() const { return huge_streams_; }
   const std::vector<uint32_t> &GetNotifyTypes() const {
@@ -99,11 +95,11 @@ class StreamAllocator {
   }
 
  private:
-  Status PreProcessOfInsertSyncNodes();
-  Status InsertSyncNodesWithNotify();
-  Status InserSyncNodesWithoutNotify();
-  Status PostProcessOfSplitStreams();
-  Status AssignSingleStream(const std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks);
+  Status PreProcessOfRefreshRealStream();
+  Status RefreshRealStreamWithNotify();
+  Status RefreshRealStreamWithoutNotify();
+  Status PostProcessOfRefreshRealStream();
+  Status AssignSingleStream();
 
   Status SetActiveStreamsByLabel();
   Status SetActiveStreamsForSubgraphs();
@@ -129,10 +125,9 @@ class StreamAllocator {
   bool IsRecvNodeActivatedBySendNode(const NodePtr &send_node_ptr, const NodePtr &recv_node_ptr) const;
   bool IsActiveAfterNextIteration(const NodePtr &active_node_ptr) const;
 
-  Status SplitStreams(std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks,
-                      std::vector<std::set<int64_t>> &split_streams);
+  Status SplitStreams(std::vector<std::set<int64_t>> &split_streams);
   Status SplitStreamForOneNode(StreamSplitNodeInfo &stream_split_node_info, StreamSplitHelper &helper,
-                               std::vector<std::set<int64_t>> &split_streams, std::vector<domi::TaskDef> &task_defs);
+                               std::vector<std::set<int64_t>> &split_streams);
   Status SplitNodesToNewStream(const StreamSplitNodeInfo &stream_split_node_info,
                                std::vector<std::set<int64_t>> &split_streams, StreamSplitHelper &helper);
   bool NeedSpiltNewStream(int64_t stream_node_num, int64_t max_node_num_one_stream, const OpDescPtr &op_desc,
@@ -168,7 +163,7 @@ class StreamAllocator {
       const ComputeGraphPtr &graph, const std::vector<uint32_t> &sync_ids,
       const std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &peer_sync_info) const;
 
-  Status GenerateSyncEventNodes(bool change_topo = true);
+  Status InsertSyncEventNodes();
   Status InsertSyncSendEventNode(const NodePtr &node, const std::vector<uint32_t> &event_id_list,
                                  const GetStreamIdFunc &get_stream_id_func, int32_t &total_num,
                                  std::unordered_map<std::string, uint32_t> &sync_event_name);
@@ -189,7 +184,7 @@ class StreamAllocator {
                   std::map<NodePtr, std::vector<uint32_t>, NodeCompareKey> &node_to_recv_events) const;
 
   Status GetMaxStreamAndTask(bool huge_stream, uint32_t &max_stream_count, uint32_t &max_task_count) const;
-  void AddTaskNum(const NodePtr &node, int64_t &task_num, size_t task_size);
+  void AddTaskNum(const NodePtr &node, int64_t &task_num, bool is_multi_task_per_node);
 
   Status AddEventPair(const NodePtr &send_node, const NodePtr &recv_node, Nodes2SyncInfos &nodes_2_send_sync_infos,
                       Nodes2SyncInfos &nodes_2_recv_sync_infos);
@@ -201,7 +196,6 @@ class StreamAllocator {
   Status AssignAttachedNotifyResource();
   Status AssignAttachedEventResource();
   Status CoverAllStreamByNetoutput();
-  void ClearNodes2SyncEvents();
 
   ComputeGraphPtr whole_graph_;
   const Graph2SubGraphInfoList &subgraphs_;
