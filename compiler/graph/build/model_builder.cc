@@ -1332,7 +1332,9 @@ Status ModelBuilder::BuildModelForEvaluate(ModelDataInfo &model) const {
     graph_memory_size += memory_size.second;
   }
   model.SetGraphMemorySize(graph_memory_size);
-  model.SetVarMemorySize(ge::VarManager::Instance(compute_graph_->GetSessionID())->GetVarMemSize(RT_MEMORY_HBM));
+  const auto &var_manager = ge::VarManager::Instance(compute_graph_->GetSessionID());
+  GE_ASSERT_NOTNULL(var_manager);
+  model.SetVarMemorySize(var_manager->GetVarMemSize(RT_MEMORY_HBM));
   return SUCCESS;
 }
 

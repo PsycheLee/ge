@@ -5331,4 +5331,186 @@ TEST_F(SymbolicShapeInferenceST, test_BNTrainingReduce_ND) {
   ASSERT_NE(shape_env_attr, nullptr);
   ASSERT_NE(ssi.Infer(cg), ge::SUCCESS);
 }
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForGelu) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  ASSERT_NE(data0, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto gelu = EsGelu(data0);
+  ASSERT_EQ(EsSetGraphOutput(gelu, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("Gelu");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s1, s2, s0}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForFusedMulAddN) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s1", "s2", "s0"}).data(), 3), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_NE(data2, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto fusedMulAddN = EsFusedMulAddN(data0, data1, data2);
+  ASSERT_EQ(EsSetGraphOutput(fusedMulAddN, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("FusedMulAddN");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s1, s2, s0}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForFloorDiv) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto floorDiv = EsFloorDiv(data0, data1);
+
+  ASSERT_EQ(EsSetGraphOutput(floorDiv, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("FloorDiv");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s0}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForFloorMod) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s2", "s1", "s0", "s0"}).data(), 4), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+  auto floorMod = EsFloorMod(data0, data1);
+
+  ASSERT_EQ(EsSetGraphOutput(floorMod, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("FloorMod");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({s2, s1, s0, s0}));
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForLayerNormXBackpropV2) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  auto data3 = EsCreateGraphInputWithDetails(graph_, 3, "data3", nullptr);
+  auto data4 = EsCreateGraphInputWithDetails(graph_, 4, "data4", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetSymbolShape(data1, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetSymbolShape(data2, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetSymbolShape(data3, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_EQ(EsSetSymbolShape(data4, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_NE(data2, nullptr);
+  ASSERT_NE(data3, nullptr);
+  ASSERT_NE(data4, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto layernormxbackparopv2 = EsLayerNormXBackpropV2(data0, data1, data2, data3, data4);
+  ASSERT_EQ(EsSetGraphOutput(layernormxbackparopv2.pd_x, 0), 0);
+  ASSERT_EQ(EsSetGraphOutput(layernormxbackparopv2.res_for_gamma, 1), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("LayerNormXBackpropV2");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+  auto attr1 = op_desc->GetOutputDesc(1).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr1, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
+  EXPECT_EQ(attr1->symbolic_tensor.GetOriginSymbolShape().GetDims(), gert::SymbolShape({s0, s1, s2}).GetDims());
+}
+
+TEST_F(SymbolicShapeInferenceST, InferShapeForL2Loss) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  ASSERT_EQ(EsSetSymbolShape(data0, std::vector<const char *>({"s0", "s1", "s2"}).data(), 3), 0);
+  ASSERT_NE(data0, nullptr);
+  auto s0 = ge::Symbol("s0");
+  auto s1 = ge::Symbol("s1");
+  auto s2 = ge::Symbol("s2");
+
+  auto l2Loss = EsL2Loss(data0);
+  ASSERT_EQ(EsSetGraphOutput(l2Loss, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto node = cg->FindFirstNodeMatchType("L2Loss");
+  ASSERT_NE(node, nullptr);
+  auto op_desc = node->GetOpDesc();
+  ASSERT_NE(op_desc, nullptr);
+  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(attr, nullptr);
+
+  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape().GetDimNum(), 0);
+}
 }  // namespace ge

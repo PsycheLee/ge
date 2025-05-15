@@ -338,8 +338,10 @@ Status UpdateDataShape(const std::vector<NodePtr> &data_nodes) {
     GE_ASSERT_NOTNULL(op_desc);
     const auto data_shape = data_name_and_shape[i].second;
     auto input_tensor = op_desc->MutableInputDesc(0U);
+    GE_ASSERT_NOTNULL(input_tensor);
     input_tensor->SetShape(GeShape(data_shape));
     auto output_tensor = op_desc->MutableOutputDesc(0U);
+    GE_ASSERT_NOTNULL(output_tensor);
     output_tensor->SetShape(GeShape(data_shape));
   }
   return SUCCESS;

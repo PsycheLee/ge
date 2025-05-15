@@ -1588,6 +1588,32 @@ TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_WithCustomPass) {
   };
 }
 
+TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_invalid_ac_parallel_enable) {
+  setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
+  MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);
+  MockForGenerateTask("DNN_VM_AICPU", GenerateTaskForAicpuDependRange);
+
+  std::map<std::string, std::string> options;
+  options[AC_PARALLEL_ENABLE] = "-1";
+  Graph graph = BuildDynamicGraphWithAicpu();
+  DumpProperties dump_properties;
+  dump_properties.SetDumpStatus("on");
+  dump_properties.SetDumpMode("all");
+  dump_properties.AddPropertyValue(DUMP_ALL_MODEL, {});
+  DumpManager::GetInstance().AddDumpProperties(0, dump_properties);
+  std::map<std::string, std::string> session_options = {};
+  session_options[OPTION_GRAPH_RUN_MODE] = "1";  // train
+  session_options[VARIABLE_MEMORY_MAX_SIZE] = "5000000";
+  Session session(session_options);
+  GraphId graph_id = 1;
+  EXPECT_EQ(session.AddGraph(graph_id, graph, options), SUCCESS);
+  std::vector<Tensor> inputs = CreateInputTensors(graph);
+  std::vector<Tensor> outputs;
+  EXPECT_NE(session.RunGraph(graph_id, inputs, outputs), SUCCESS);
+  session.RemoveGraph(graph_id);
+  unsetenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM");
+}
+
 TEST_F(DynamicGraphTest, TestDynamicOnlineTraining_ac_parallel_enable) {
   setenv("ENABLE_DYNAMIC_SHAPE_MULTI_STREAM", "1", 0);
   MockForGenerateTask("AIcoreEngine", GenerateTaskForStaticAicore);

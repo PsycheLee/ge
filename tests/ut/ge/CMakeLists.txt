@@ -1535,6 +1535,7 @@ set(UDF_COMPILER_TEST_FILES
 
 set(MANUAL_TEST_FILES
     "graph/build/memory_assigner_manual_test.cc"
+    "${AIR_CODE_DIR}/base/ascgen-dev/tests/ut/autofuse/fusion_strategy_solver_manual_test.cpp"
 )
 
 list(APPEND COMMON_SHARED_LIBRARIES
@@ -2106,15 +2107,19 @@ target_compile_definitions(ge_manual_test PRIVATE
         google=ascend_private
         )
 
-target_include_directories(ge_manual_test PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include)
+target_include_directories(ge_manual_test PRIVATE ${AIR_CODE_DIR}/tests/framework/ge_runtime_stub/include
+        ${AIR_CODE_DIR}/base/ascgen-dev/autofuse
+        ${AIR_CODE_DIR}/base/ascgen-dev/ascir/meta)
 
 target_link_libraries(ge_manual_test
         intf_pub
         metadef_headers
         -Wl,--whole-archive
         ge_davinci_model ge_build_common ge_prepare_common ge_single_op ge_pass_common ge_ut_common_format ge_ut_common
+        jit_exe
         -Wl,--no-whole-archive
-        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main ${COMMON_SHARED_LIBRARIES} -lrt -ldl
+        ge_running_env ge_runtime_stub GTest::gtest GTest::gtest_main GTest::gmock GTest::gmock_main
+        ${COMMON_SHARED_LIBRARIES} -lrt -ldl
         )
 
 set_target_properties(ge_manual_test PROPERTIES CXX_STANDARD 17)
