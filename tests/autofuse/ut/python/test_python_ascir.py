@@ -188,9 +188,11 @@ class TestAscir():
         load = ascir.ops.Load("load")
         x.y.dtype = ascir.dtypes.float16
         x.y.axis = [z0, z1, z2]
+        assert x.y.axis == [z0.id, z1.id, z2.id]
         x.y.size = [s0, s1, 512]
+        assert x.y.size == [s0, s1, 512]
         x.y.strides = [s1 * 512, 512, ascir.SizeExpr(1)]
-
+        assert x.y.strides == [s1 * 512, 512, ascir.SizeExpr(1)]
         debug_str = ascir.utils.debug_str(graph)
         assert debug_str == "".join([
             "Graph: test\n",
@@ -661,13 +663,14 @@ class TestAutofuseLoadConcatStore():
         arg3_1.y.dtype = ascir.dtypes.float16
         load1 = ascir.ops.Load('load1')
         load1.attr.sched.axis = [z0, z1]
+        assert load1.attr.sched.axis == [z0.id, z1.id]
         load1.x = arg3_1.y
         load1.y.axis = [z0, z1]
         load1.y.strides = [s1, ascir.SizeExpr(1)]
         load1.y.size = [s0, s1]
         concat = ascir.ops.Concat('concat')
         concat.attr.sched.axis = [z0, z1]
-        concat.x = [load.y, load1.y]
+        concat.x = [load, load1.y]
         concat.y.axis = [z0, z1]
         concat.y.strides = [s1 + s1, ascir.SizeExpr(1)]
         concat.y.size = [s0, s1 * 2]

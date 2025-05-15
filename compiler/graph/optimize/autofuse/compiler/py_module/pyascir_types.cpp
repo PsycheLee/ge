@@ -450,7 +450,6 @@ PyObject *HintGraph::CreateAxis(PyObject *self_pyobject, PyObject *args, PyObjec
   char *name;
   PyObject *size;
   if (!PyArg_ParseTuple(args, "sO", &name, &size)) {
-    PyErr_SetString(PyExc_TypeError, "Input type is invalid.");
     return nullptr;
   }
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
