@@ -145,8 +145,8 @@ ge::graphStatus GetConv2DWShapeDim(gert::InferSymbolShapeContext *context, Conv2
 
 ge::graphStatus CheckGroupsAndOutChannel(const Expression out_channel, const Expression groups) {
   if (EXPECT_SYMBOL_NE(groups, kSymbolZero)) {
-    auto modresult = sym::Floor(out_channel / groups) * groups;
-    ASSERT_SYMBOL_EQ(modresult, out_channel);
+    auto modresult = sym::Mod(out_channel, groups);
+    ASSERT_SYMBOL_EQ(modresult, kSymbolZero);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -160,8 +160,8 @@ ge::graphStatus CheckConv2DGroups(gert::InferSymbolShapeContext *context, const 
   int64_t groups = *group_ptr;
   Expression exgroups = Symbol(groups);
   if (groups == 1 && EXPECT_SYMBOL_NE(w_shapes.ic, kSymbolZero)) {
-    auto modresult = sym::Floor(x_shapes.ic / w_shapes.ic) * w_shapes.ic;
-    if (EXPECT_SYMBOL_EQ(modresult, x_shapes.ic)) {
+    auto modresult = sym::Mod(x_shapes.ic, w_shapes.ic);
+    if (EXPECT_SYMBOL_EQ(modresult, kSymbolZero)) {
       exgroups = x_shapes.ic / w_shapes.ic;
     } else {
       GELOGE(PARAM_INVALID, "in_channels(>0) should be divisible by kernel_channels when groups = 1.");
@@ -242,7 +242,7 @@ ge::graphStatus CutPads(const Conv2DInputShapes &x_shapes, const Conv2DInputShap
       (x_shapes.ih + attrs.padt + attrs.padb - (w_shapes.ih - kSymbolOne) * attrs.dilh - kSymbolOne) / attrs.strh +
       kSymbolOne;
   Expression hr = (x_shapes.ih + attrs.padt + attrs.padb - (w_shapes.ih - kSymbolOne) * attrs.dilh - kSymbolOne);
-  hr = hr - (sym::Floor(hr / attrs.strh) * attrs.strh);
+  hr = sym::Mod(hr, attrs.strh);
   if (EXPECT_SYMBOL_EQ(ho, kSymbolOne) && EXPECT_SYMBOL_LE(hr, attrs.padb)) {
     attrs.padb = attrs.padb - hr;
   }
@@ -250,7 +250,7 @@ ge::graphStatus CutPads(const Conv2DInputShapes &x_shapes, const Conv2DInputShap
       (x_shapes.iw + attrs.padl + attrs.padr - (w_shapes.iw - kSymbolOne) * attrs.dilw - kSymbolOne) / attrs.strw +
       kSymbolOne;
   Expression wr = (x_shapes.iw + attrs.padl + attrs.padr - (w_shapes.iw - kSymbolOne) * attrs.dilw - kSymbolOne);
-  wr = wr - (sym::Floor(wr / attrs.strw) * attrs.strw);
+  wr = sym::Mod(wr, attrs.strw);
   if (EXPECT_SYMBOL_EQ(wo, kSymbolOne) && EXPECT_SYMBOL_LE(wr, attrs.padr)) {
     attrs.padr = attrs.padr - wr;
   }
@@ -274,9 +274,8 @@ ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DIn
   if (padding_str.compare("EXPLICIT") == 0) {
     GE_ASSERT_TRUE(pad_size == kPadLimitSizeConv2d, "pads list should be 4D. actual is: %lu.", pad_size);
   } else if (padding_str.compare("SAME") == 0) {
-    // todo:后续需要替换为mod运算，目前使用floor代替
-    auto tails_h = x_shapes.ih - conv2d_attrs.strh * sym::Floor(x_shapes.ih / conv2d_attrs.strh);
-    auto tails_w = x_shapes.iw - conv2d_attrs.strw * sym::Floor(x_shapes.iw / conv2d_attrs.strw);
+    auto tails_h = sym::Mod(x_shapes.ih, conv2d_attrs.strh);
+    auto tails_w = sym::Mod(x_shapes.iw, conv2d_attrs.strw);
     auto dk_h = conv2d_attrs.dilh * (w_shapes.ih - kSymbolOne) + kSymbolOne;
     auto dk_w = conv2d_attrs.dilw * (w_shapes.iw - kSymbolOne) + kSymbolOne;
     auto pad_h = kSymbolZero;
@@ -290,14 +289,14 @@ ge::graphStatus InferConv2DPadsWithPadding(const size_t pad_size, const Conv2DIn
     }
     if (EXPECT_SYMBOL_GT(pad_h, kSymbolZero)) {
       conv2d_attrs.padt = sym::Floor(pad_h / kSymbolTwo);
-      conv2d_attrs.padb = sym::Floor(pad_h / kSymbolTwo) + (pad_h - kSymbolTwo * sym::Floor(pad_h / kSymbolTwo));
+      conv2d_attrs.padb = sym::Floor(pad_h / kSymbolTwo) + sym::Mod(pad_h, kSymbolTwo);
     } else {
       conv2d_attrs.padt = kSymbolZero;
       conv2d_attrs.padb = kSymbolZero;
     }
     if (EXPECT_SYMBOL_GT(pad_w, kSymbolZero)) {
       conv2d_attrs.padl = sym::Floor(pad_w / kSymbolTwo);
-      conv2d_attrs.padr = sym::Floor(pad_w / kSymbolTwo) + (pad_w - kSymbolTwo * sym::Floor(pad_w / kSymbolTwo));
+      conv2d_attrs.padr = sym::Floor(pad_w / kSymbolTwo) + sym::Mod(pad_w, kSymbolTwo);
     } else {
       conv2d_attrs.padl = kSymbolZero;
       conv2d_attrs.padr = kSymbolZero;
