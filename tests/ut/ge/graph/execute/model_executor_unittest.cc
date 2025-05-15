@@ -469,8 +469,8 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
   }
 
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group0");
-  HcomTopoInfo::Instance().UnsetGroupOrderedStream("group1");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
+  HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
