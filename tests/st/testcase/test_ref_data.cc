@@ -185,6 +185,7 @@ template <typename T>
 void Fake5DNodeEngine(GeRunningEnvFaker &ge_env) {
   auto ffo = MakeShared<T>();
   auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+  auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
   // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
   // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
   // 5 indicates that cube size is 16
@@ -211,7 +212,10 @@ void Fake5DNodeEngine(GeRunningEnvFaker &ge_env) {
           }
       });
   ge_env.InstallDefault();
-  ge_env.Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder));
+    ge_env.Install(FakeEngine("AiCoreLib")
+                       .GraphOptimizer("FormatOp", ffo)
+                       .KernelBuilder(ops_kernel_builder)
+                       .KernelBuilder(aicore_engine_builder));
 }
 
 /*
@@ -1056,12 +1060,14 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
   auto ge_env = GeRunningEnvFaker();
   gert::GertRuntimeStub runtime_stub;
   auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
+  auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
   ge_env.Reset()
        .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
        .Install(FakeEngine("AIcoreEngine")
        .KernelInfoStore("AiCoreLib")
        .GraphOptimizer("AIcoreEngine")
-       .KernelBuilder(ops_kernel_builder))
+       .KernelBuilder(ops_kernel_builder)
+       .KernelBuilder(aicore_engine_builder))
        .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
        .Install(FakeOp("RefData").InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
        .Install(FakeOp(RESHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))

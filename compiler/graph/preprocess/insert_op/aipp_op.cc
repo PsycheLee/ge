@@ -406,6 +406,7 @@ Status AippOp::FindDataNodeInSubgraph(const ComputeGraphPtr &graph, uint32_t in_
     if (!is_has_subgraph) {  // the size of subgraph of this data node is zero
       GELOGD("get target node: %s, recursion_depth: %u.", node->GetName().c_str(),
              recursion_depth);
+      GE_ASSERT_NOTNULL(node->GetOutAnchor(0U));
       GE_ASSERT_NOTNULL(node->GetOutAnchor(0U)->GetPeerAnchorsPtr().at(0L));
       target_in_data_anchors.push_back(node->GetOutAnchor(0U)->GetPeerAnchors().at(0L));
       return SUCCESS;
@@ -451,6 +452,7 @@ Status AippOp::FindInSubGraph(const std::shared_ptr<Node> &node,
       GE_ASSERT_SUCCESS(
           FindDataNodeInSubgraph(cur_sub_graph, in_data_anchor->GetIdx(), target_in_data_anchors, recursion_depth));
       if (!target_in_data_anchors.empty()) {
+        GE_ASSERT_NOTNULL(target_in_data_anchors.back()->GetFirstPeerAnchor());
         auto target_anchors =
             target_in_data_anchors.back()->GetFirstPeerAnchor()->GetOwnerNode();
         GELOGD("target_anchors size is %zu. return the first in_data_anchor: %s", target_in_data_anchors.size(),
@@ -546,6 +548,7 @@ Status AippOp::GetStaticTargetNode(NodePtr &data_node, NodePtr &target) {
   }
 
   const auto out_anchor = data_node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_anchor);
   for (const auto &in_anchor : out_anchor->GetPeerInDataAnchors()) {
     if (in_anchor == nullptr) {
       continue;
@@ -1178,7 +1181,9 @@ Status AippOp::CreateAippData(const NodePtr &aipp_node) {
       data_shape_n = origin_input_dims[0];
     }
   } else {
-    data_shape_n = data_op_desc->MutableInputDesc(0)->GetShape().GetDim(0);
+    const auto &input_desc = data_op_desc->MutableInputDesc(0);
+    GE_ASSERT_NOTNULL(input_desc);
+    data_shape_n = input_desc->GetShape().GetDim(0);
   }
   std::vector<int64_t> dynamic_aipp_linked_data_shape{data_shape_n, kDynamicDim, kDynamicDim, kDynamicDim};
   (void)AttrUtils::SetListInt(data_op_desc, ATTR_DYNAMIC_AIPP_INPUT_DIMS, dynamic_aipp_linked_data_shape);

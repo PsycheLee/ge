@@ -523,6 +523,7 @@ TEST_F(UtestGraphPartition, add_end_pld_information_to_sub_graph_info_test) {
 
 TEST_F(UtestGraphPartition, partition_with_empty_graph) {
   EnginePartitioner EnginePartitioner;
+
   ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
   ComputeGraphPtr graph1 = nullptr;
   EnginePartitioner::Mode mode = EnginePartitioner::Mode::kSecondPartitioning;
@@ -1147,5 +1148,27 @@ TEST_F(UtestGraphPartition, TestInheritOriginalAttr_WithShapeEnvAttr) {
   ASSERT_TRUE(iter != res->cend());
   vector<int32_t> expect_out{4, 5, 6};
   EXPECT_EQ(iter->second, expect_out);
+}
+
+TEST_F(UtestGraphPartition, DataShouldClearUserStreamLabel) {
+  EnginePartitioner EnginePartitioner;
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("default");
+  NodePtr data =
+      NodeBuilder("data", DATA).AddInputDesc({1, 1, 224, 224}).AddOutputDesc({1, 1, 224, 224}).Build(graph);
+  NodePtr relu =
+      NodeBuilder("relu", RELU).AddInputDesc({1, 1, 224, 224}).AddOutputDesc({1, 1, 224, 224}).Build(graph);
+  NodePtr netoutput =
+      NodeBuilder("netoutput", NETOUTPUT).AddInputDesc({1, 1, 224, 224}).AddOutputDesc({1, 1, 224, 224}).Build(graph);
+  GraphUtils::AddEdge(data->GetOutDataAnchor(0), relu->GetInDataAnchor(0));
+  GraphUtils::AddEdge(relu->GetOutDataAnchor(0), netoutput->GetInDataAnchor(0));
+
+  AttrUtils::SetStr(data->GetOpDesc(), public_attr::USER_STREAM_LABEL, "label1");
+  AttrUtils::SetStr(relu->GetOpDesc(), public_attr::USER_STREAM_LABEL, "label1");
+
+  EnginePartitioner.Initialize(graph);
+
+  std::string user_stream_label;
+  AttrUtils::GetStr(data->GetOpDesc(), public_attr::USER_STREAM_LABEL, user_stream_label);
+  EXPECT_TRUE(user_stream_label.empty());
 }
 } // namespace ge

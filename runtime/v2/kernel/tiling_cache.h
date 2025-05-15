@@ -40,7 +40,7 @@ class HashBuffer {
   void AddParamToBuf(const Shape &shape);
   void AddParamToBuf(const Tensor &tensor);
   void AddParamToBuf(const int64_t &dim);
-  void AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) const;
+  void AddShapeToBuf(const Shape &shape, const size_t &dim_num) const;
   TilingCacheKey GetTilingCacheKey() const;
 
  private:
@@ -60,8 +60,10 @@ struct TilingCacheValue {
   uint64_t block_dim;
   uint64_t tiling_key;
   size_t ori_tiling_data_size;
-  std::unique_ptr<uint8_t[]> workspace_sizes_holder;
+  size_t dfx_dump_data_num;
+  std::unique_ptr<uint8_t[]> workspace_sizes_holder;  // TypedContinuousVector<size_t>
   std::unique_ptr<uint8_t[]> launch_arg_holder;
+  std::unique_ptr<uint64_t[]> dfx_dump_data_holder;  // memory length = dfx_dump_data_num * sizeof(uint64_t)
 };
 
 class TilingCache {
@@ -73,6 +75,7 @@ class TilingCache {
 
   TilingCacheKey GetTilingCacheKey() const;
   const TilingCacheValue &GetTilingCacheValue() const;
+  TilingCacheValue &GetTilingCacheValue();
   void *GetLaunchArgPtr() const;
 
  private:

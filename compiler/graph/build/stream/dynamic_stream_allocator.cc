@@ -83,8 +83,14 @@ Status DynamicStreamAllocator::GetAcParallelEnableConfig() {
   (void)GetContext().GetOption(AC_PARALLEL_ENABLE, ac_parallel_enable);
 
   const std::set<std::string> options = {"", "0", "1"};
-  GE_ASSERT_TRUE(options.count(ac_parallel_enable) > 0U, "ac_parallel_enable: %s, only can be empty, 0 and 1.",
-                 ac_parallel_enable.c_str());
+  if (options.count(ac_parallel_enable) <= 0U) {
+    REPORT_INPUT_ERROR("E10001", std::vector<std::string>({"parameter", "value", "reason"}),
+                       std::vector<std::string>(
+                           {"ac_parallel_enable", ac_parallel_enable, "value only can be empty, 0 and 1."}));
+    GELOGE(PARAM_INVALID, "[Check][Param] ac_parallel_enable: %s is invalid, only can be empty, 0 and 1.",
+           ac_parallel_enable.c_str());
+    return PARAM_INVALID;
+  }
 
   GELOGI("ac_parallel_enable: %s.", ac_parallel_enable.c_str());
   ac_parallel_enable_ = (ac_parallel_enable == "1");

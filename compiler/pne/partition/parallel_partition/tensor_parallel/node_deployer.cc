@@ -46,6 +46,8 @@ Status NodeDeployer::UpdateRefDataTensorDescSize(const NodePtr &tp_node) {
   GE_ASSERT_NOTNULL(op_desc);
   const auto &input_tensor_desc = op_desc->MutableInputDesc(0U);
   const auto &output_tensor_desc = op_desc->MutableOutputDesc(0U);
+  GE_ASSERT_NOTNULL(input_tensor_desc);
+  GE_ASSERT_NOTNULL(output_tensor_desc);
   uint32_t dtype_len = 0U;
   GE_ASSERT_TRUE(TypeUtils::GetDataTypeLength(output_tensor_desc->GetDataType(), dtype_len),
                  "Get data type len failed");
@@ -143,6 +145,7 @@ Status NodeDeployer::UpdateNodeInputs(const NodePtr &tp_node, const DeviceIndex 
   const auto &op_desc = tp_node->GetOpDesc();
   for (uint32_t i = 0U; i < orig_node_->GetAllInDataAnchorsSize(); ++i) {
     const auto &in_data_anchor = orig_node_->GetInDataAnchor(static_cast<int32_t>(i));
+    GE_ASSERT_NOTNULL(in_data_anchor, "[%s] in_data_anchor is nullptr", orig_node_->GetName().c_str());
     const auto &peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
     if (peer_out_anchor == nullptr) {
       // RefData has no input node, but need to update input shape
@@ -441,16 +444,19 @@ std::string NodeDeployer::GetFileConstantShardInfo(const std::string &file_path,
   return file_path + "_" + ss.str();
 }
 
-void NodeDeployer::UpdateFileConstantOutput(bool convert_to_const, OpDescPtr &tp_op,
-                                            const std::vector<int64_t> &new_shape) {
+Status NodeDeployer::UpdateFileConstantOutput(bool convert_to_const, OpDescPtr &tp_op,
+                                              const std::vector<int64_t> &new_shape) {
   if (convert_to_const) {
     OpDescUtilsEx::SetTypeAndResetFuncHandle(tp_op, CONSTANT);
     (void)tp_op->DelAttr(ATTR_NAME_OFFSET);
     (void)tp_op->DelAttr(ATTR_NAME_LENGTH);
     (void)tp_op->DelAttr(ATTR_NAME_LOCATION);
   }
-  tp_op->MutableOutputDesc(0U)->SetShape(GeShape(new_shape));
-  tp_op->MutableOutputDesc(0U)->SetOriginShape(GeShape(new_shape));
+  const auto &output_desc = tp_op->MutableOutputDesc(0U);
+  GE_ASSERT_NOTNULL(output_desc);
+  output_desc->SetShape(GeShape(new_shape));
+  output_desc->SetOriginShape(GeShape(new_shape));
+  return SUCCESS;
 }
 
 Status NodeDeployer::CommitSlicingTaskForFileConstant(const DeviceIndex &device_index,
@@ -510,8 +516,11 @@ Status NodeDeployer::CommitSlicingTaskForConstant(const DeviceIndex &device_inde
                                                   const std::vector<int64_t> &new_shape, const NodePtr &tp_node) {
   // const的infer shape会导致GeTensorDesc的属性丢失，所以这里直接设置shape
   auto tp_op_desc = tp_node->GetOpDesc();
-  tp_op_desc->MutableOutputDesc(0U)->SetShape(GeShape(new_shape));
-  tp_op_desc->MutableOutputDesc(0U)->SetOriginShape(GeShape(new_shape));
+  GE_ASSERT_NOTNULL(tp_op_desc);
+  const auto &output_desc = tp_op_desc->MutableOutputDesc(0U);
+  GE_ASSERT_NOTNULL(output_desc);
+  output_desc->SetShape(GeShape(new_shape));
+  output_desc->SetOriginShape(GeShape(new_shape));
   GELOGI("UpdateOutputForConstant [%s][%s] after sliced shape[%s]", tp_node->GetNamePtr(), tp_node->GetTypePtr(),
          GeShape(new_shape).ToString().c_str());
   auto thread_pool = partition_state_->GetThreadPool();
@@ -632,6 +641,7 @@ std::vector<NodePtr> NodeDeployer::GetReshardRootNodes(const Node &tp_node) {
       const auto data_input_index = node->GetType() == SPLIT ? kSplitDataInputIndex : kDefaultDataInputIndex;
       // reshard node is inserted by partitioner, must have src node, no need for checking
       const auto &src_out_anchor = node->GetInDataAnchor(data_input_index)->GetPeerOutAnchor();
+      GE_ASSERT_NOTNULL(src_out_anchor);
       const auto &in_node = src_out_anchor->GetOwnerNode();
       const auto &src_op_desc = in_node->GetOpDesc();
       if (!AttrUtils::HasAttr(in_node->GetOpDesc(), ATTR_NAME_NODE_DEPLOYMENT)) { // insert by reshard

@@ -1650,6 +1650,13 @@ TEST(UtestIrBuild, aclgrphSetOpAttr_test) {
   EXPECT_NE(ret, ge::GRAPH_SUCCESS);
 }
 
+TEST(UtestIrBuild, aclgrphSetOpAttr_test_AttrTypeOutOfRange) {
+  Graph graph_1 = BuildIrGraph1();
+  const char *cfg_path = "./test_aclgrphSetOpAttr_test";
+  auto ret = ge::aclgrphSetOpAttr(graph_1, (aclgrphAttrType)4, cfg_path);
+  EXPECT_NE(ret, ge::GRAPH_SUCCESS);
+}
+
 TEST(UtestIrBuild, check_dynamic_imagesize_input_shapevalid_test) {
   OpDescPtr op = CreateOpDesc("data1", "DATA");
   std::map<std::string, std::vector<int64_t>> shape_map;

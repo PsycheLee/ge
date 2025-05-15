@@ -14,7 +14,6 @@
 #include <unordered_map>
 #include "mmpa/mmpa_api.h"
 #include "common/dump/dump_manager.h"
-#include "graph/build/stream/stream_allocator.h"
 #include "graph/build/stream/dynamic_stream_allocator.h"
 #include "graph/build/stream_graph_optimizer.h"
 #include "common/omg_util.h"
@@ -123,6 +122,7 @@ ModelBuilder::ModelBuilder(uint64_t session_id, ComputeGraphPtr compute_graph,
       weight_offset_(kWeightsStartOffset),
       compute_graph_(std::move(compute_graph)),
       subgraphs_(subgraphs),
+      stream_allocator_(compute_graph_, subgraphs_),
       stream_num_(0),
       notify_num_(0),
       event_num_(0),
@@ -497,6 +497,12 @@ Status ModelBuilder::InitL1FusionOption() {
 }
 
 Status ModelBuilder::BuildModelDef(ge::Model &model) {
+  GE_ASSERT_SUCCESS(BuildModelDefForMem(model), "[Build][ModelDef] Part one failed!");
+  GE_ASSERT_SUCCESS(BuildModelDefForStream(model), "[Build][ModelDef] Part two failed!");
+  return SUCCESS;
+}
+
+Status ModelBuilder::BuildModelDefForMem(ge::Model &model) {
   ClearOriginalFormat();
 
   max_mem_offset_ = mem_type_to_mem_offset_[RT_MEMORY_HBM];
@@ -554,23 +560,15 @@ Status ModelBuilder::BuildModelDef(ge::Model &model) {
                    REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_MODEL_WEIGHT_SIZE.c_str());
                    GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_WEIGHT_SIZE.c_str());
                    return FAILED);
-  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetInt(&model, ATTR_MODEL_STREAM_NUM, stream_num_),
-                   REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_MODEL_STREAM_NUM.c_str());
-                   GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_STREAM_NUM.c_str());
-                   return FAILED);
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetInt(&model, ATTR_MODEL_NOTIFY_NUM, notify_num_),
                    REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_MODEL_NOTIFY_NUM.c_str());
-                   GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_NOTIFY_NUM.c_str());
-                   return FAILED);
+                       GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_NOTIFY_NUM.c_str());
+                       return FAILED);
   GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(&model, ATTR_MODEL_NOTIFY_TYPES, notify_types_));
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetInt(&model, ATTR_MODEL_EVENT_NUM, event_num_),
                    REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_MODEL_EVENT_NUM.c_str());
-                   GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_EVENT_NUM.c_str());
-                   return FAILED);
-  GE_CHK_BOOL_EXEC(ge::AttrUtils::SetListInt(&model, ATTR_MODEL_HUGE_STREAM_LIST, huge_streams_),
-                   REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_MODEL_HUGE_STREAM_LIST.c_str());
-                   GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_HUGE_STREAM_LIST.c_str());
-                   return FAILED);
+                       GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_EVENT_NUM.c_str());
+                       return FAILED);
   GE_CHK_BOOL_EXEC(ge::AttrUtils::SetInt(&model, ATTR_MODEL_LABEL_NUM, label_num_),
                    REPORT_INNER_ERROR("E19999", "Set Attr:%s in model failed", ATTR_MODEL_LABEL_NUM.c_str());
                    GELOGE(FAILED, "[Set][Attr] %s in model failed", ATTR_MODEL_LABEL_NUM.c_str());
@@ -1078,6 +1076,15 @@ Status ModelBuilder::PreBuildModel() {
   return SUCCESS;
 }
 
+Status ModelBuilder::RefreshRealStream(
+    std::unordered_map<int64_t, std::vector<domi::TaskDef>> &node_id_2_node_tasks) {
+  GE_ASSERT_SUCCESS(
+      stream_allocator_.SplitStreamAndRefreshTaskDef(node_id_2_node_tasks, stream_num_, event_num_, notify_num_),
+      "SplitStreamAndRefreshTaskDef failed, graph:%s", compute_graph_->GetName().c_str());
+  huge_streams_ = stream_allocator_.GetHugeStreams();
+  return SUCCESS;
+}
+
 Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
   GE_CHK_STATUS_RET(AdjustInputTensorFlag(), "[Adjust][InputTensorFlag] failed! graph:%s",
                     compute_graph_->GetName().c_str());
@@ -1087,9 +1094,8 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
     GE_CHK_STATUS_RET(MdatGraphOptimizePlugin().MdeOptimizeGraph(compute_graph_));
   }
   // Assign logical streams.
-  StreamAllocator stream_allocator(compute_graph_, subgraphs_);
   GE_TIMESTAMP_START(AssignLogicalStreams);
-  GE_CHK_STATUS_RET(stream_allocator.AssignLogicalStreams(stream_max_parallel_num_, hcom_parallel_),
+  GE_ASSERT_SUCCESS(stream_allocator_.AssignLogicalStreams(stream_max_parallel_num_, hcom_parallel_),
                     "[Assign][LogicalStreams] failed. graph:%s", compute_graph_->GetName().c_str());
   GE_TIMESTAMP_EVENT_END(AssignLogicalStreams, "GraphBuilder::AssignLogicalStreams");
 
@@ -1120,15 +1126,13 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
   GE_TIMESTAMP_EVENT_END(CompileSingleOp, "GraphBuilder::CompileSingleOp");
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kStreamAlloc);
-  // Refresh real streams and insert event nodes.
-  GE_TIMESTAMP_START(RefreshRealStream);
-  GE_CHK_STATUS_RET(stream_allocator.RefreshRealStream(stream_num_, event_num_, notify_num_),
+  // insert event notify nodes by logical stream id.
+  GE_TIMESTAMP_START(InsertSyncNodesByLogicStream);
+  GE_ASSERT_SUCCESS(stream_allocator_.InsertSyncNodesByLogicStream(stream_num_, event_num_, notify_num_),
                     "[Refresh][RealStream] failed. graph:%s", compute_graph_->GetName().c_str());
-  notify_types_ = stream_allocator.GetNotifyTypes();
+  notify_types_ = stream_allocator_.GetNotifyTypes();
   GE_ASSERT_EQ(static_cast<int64_t>(notify_types_.size()), notify_num_);
-  huge_streams_ = stream_allocator.GetHugeStreams();
-  GE_TIMESTAMP_EVENT_END(RefreshRealStream, "GraphBuilder::RefreshRealStream");
-
+  GE_TIMESTAMP_EVENT_END(InsertSyncNodesByLogicStream, "GraphBuilder::InsertSyncNodesByLogicStream");
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GE_TIMESTAMP_START(OptimizeStreamedWholeGraph);
   StreamGraphOptimizer stream_graph_optimizer;
@@ -1142,12 +1146,28 @@ Status ModelBuilder::BuildModelForGetTask(ge::Model &model) {
   GE_CHK_STATUS_RET(MergeWeights(), "[Merge][Weights] Failed! graph:%s", compute_graph_->GetName().c_str());
   GE_TIMESTAMP_EVENT_END(MergeWeights, "GraphBuilder::MergeWeights");
 
-  GE_TIMESTAMP_START(BuildModelDef);
-  GE_CHK_STATUS_RET(BuildModelDef(model), "[Build][ModelDef] failed! graph:%s", compute_graph_->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(BuildModelDef, "GraphBuilder::BuildModelDef");
+  GE_TIMESTAMP_START(BuildModelDefForMem);
+  GE_ASSERT_SUCCESS(BuildModelDefForMem(model), "[Build][ModelDef] Part one failed! graph:%s",
+                    compute_graph_->GetName().c_str());
+  GE_TIMESTAMP_EVENT_END(BuildModelDefForMem, "GraphBuilder::BuildModelDefForMem");
 
   SetModelVersion(model);
 
+  return SUCCESS;
+}
+
+Status ModelBuilder::BuildModelDefForStream(ge::Model &model) {
+  GE_ASSERT_TRUE(ge::AttrUtils::SetInt(&model, ATTR_MODEL_STREAM_NUM, stream_num_), "[Set][Attr] %s in model failed",
+                 ATTR_MODEL_STREAM_NUM.c_str());
+  GE_ASSERT_TRUE(ge::AttrUtils::SetInt(&model, ATTR_MODEL_NOTIFY_NUM, notify_num_), "[Set][Attr] %s in model failed",
+                 ATTR_MODEL_NOTIFY_NUM.c_str());
+  GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(&model, ATTR_MODEL_NOTIFY_TYPES, notify_types_));
+  GE_ASSERT_TRUE(ge::AttrUtils::SetInt(&model, ATTR_MODEL_EVENT_NUM, event_num_), "[Set][Attr] %s in model failed",
+                 ATTR_MODEL_EVENT_NUM.c_str());
+  GE_ASSERT_TRUE(ge::AttrUtils::SetListInt(&model, ATTR_MODEL_HUGE_STREAM_LIST, huge_streams_),
+                 "[Set][Attr] %s in model failed", ATTR_MODEL_HUGE_STREAM_LIST.c_str());
+  GELOGI("build model def about stream, stream num: %ld, event_num: %ld, notify_num: %ld", stream_num_, event_num_,
+         notify_num_);
   return SUCCESS;
 }
 
@@ -1312,7 +1332,9 @@ Status ModelBuilder::BuildModelForEvaluate(ModelDataInfo &model) const {
     graph_memory_size += memory_size.second;
   }
   model.SetGraphMemorySize(graph_memory_size);
-  model.SetVarMemorySize(ge::VarManager::Instance(compute_graph_->GetSessionID())->GetVarMemSize(RT_MEMORY_HBM));
+  const auto &var_manager = ge::VarManager::Instance(compute_graph_->GetSessionID());
+  GE_ASSERT_NOTNULL(var_manager);
+  model.SetVarMemorySize(var_manager->GetVarMemSize(RT_MEMORY_HBM));
   return SUCCESS;
 }
 

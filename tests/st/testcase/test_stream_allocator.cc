@@ -24,6 +24,8 @@
 #include "ge_running_env/ge_running_env_faker.h"
 #include "ge_running_env/fake_op.h"
 #include "framework/engine/dnnengine.h"
+#include "utils/mock_ops_kernel_builder.h"
+#include "framework/common/taskdown_common.h"
 extern std::string g_runtime_stub_mock;
 
 using namespace std;
@@ -727,14 +729,48 @@ Graph BuildContinueStreamGraph() {
   };
   return ToGeGraph(g1);
 }
+void MockGenerateTask() {
+  auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
+    if (node.GetType() == CONSTANT) {
+      return SUCCESS;
+    }
+
+    auto op_desc = node.GetOpDesc();
+    op_desc->SetOpKernelLibName("AiCoreLib");
+    size_t arg_size = 100;
+    std::vector<uint8_t> args(arg_size, 0);
+    domi::TaskDef task_def;
+    task_def.set_type(RT_MODEL_TASK_KERNEL);
+    auto kernel_info = task_def.mutable_kernel();
+    kernel_info->set_args(args.data(), args.size());
+    kernel_info->set_args_size(arg_size);
+    kernel_info->mutable_context()->set_kernel_type(static_cast<uint32_t>(ccKernelType::TE));
+    kernel_info->set_kernel_name(node.GetName());
+    kernel_info->set_block_dim(1);
+    uint16_t args_offset[2] = {0};
+    kernel_info->mutable_context()->set_args_offset(args_offset, 2 * sizeof(uint16_t));
+    kernel_info->mutable_context()->set_op_index(node.GetOpDesc()->GetId());
+
+    for (int32_t i = 0; i < 3; i++) {
+      tasks.emplace_back(task_def);
+    }
+    return SUCCESS;
+  };
+
+  MockForGenerateTask("AiCoreLib", aicore_func);
+}
 }
 
 namespace ge {
 class STEST_stream_allocator : public testing::Test {
  protected:
-  void SetUp() {}
+  void SetUp() {
+    MockGenerateTask();
+  }
 
-  void TearDown() {}
+  void TearDown() {
+    OpsKernelBuilderRegistry::GetInstance().Unregister("AiCoreLib");
+  }
 };
 
 TEST_F(STEST_stream_allocator, link_genmask_nodes) {
@@ -937,6 +973,8 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_user_stream_label) 
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto hcom1 = compute_graph->FindNode("hcom1");
   auto relu1 = compute_graph->FindNode("relu1");
+  auto data1 = compute_graph->FindNode("data1");
+  AttrUtils::SetStr(data1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
   AttrUtils::SetStr(hcom1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
   AttrUtils::SetStr(relu1->GetOpDesc(), public_attr::USER_STREAM_LABEL, "stream1");
 
@@ -960,6 +998,11 @@ TEST_F(STEST_stream_allocator, hcom_nodes_independent_stream_user_stream_label) 
     auto hcom1_stream_id = hcom1->GetOpDesc()->GetStreamId();
     auto relu1_stream_id = relu1->GetOpDesc()->GetStreamId();
     EXPECT_EQ(hcom1_stream_id, relu1_stream_id);
+
+    auto data1 = compute_graph->FindNode("data1");
+    std::string user_stream_label;
+    AttrUtils::GetStr(data1->GetOpDesc(), public_attr::USER_STREAM_LABEL, user_stream_label);
+    EXPECT_TRUE(user_stream_label.empty());
   };
 }
 

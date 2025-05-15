@@ -319,6 +319,7 @@ Status ShardedGraphBuilder::RemoveRedundantSubgraphs(const NodePtr &root_netoutp
 Status ShardedGraphBuilder::RemoveRedundantSubgraph(const ComputeGraphPtr &subgraph, const NodePtr &partitioned_call,
                                                     const NodePtr &root_netoutput, bool &is_redundant) {
   NodePtr netoutput;
+  GE_ASSERT_NOTNULL(subgraph);
   for (const auto &node : subgraph->GetDirectNode()) {
     const auto &node_type = node->GetType();
     if (node_type != DATA && node_type != NETOUTPUT) {
@@ -505,7 +506,11 @@ Status ShardedGraphBuilder::ReplaceEndsWithNetOutput(const ComputeGraphPtr &subg
   GE_CHECK_NOTNULL(netoutput);
   int32_t netoutput_index = 0;
   for (auto &end_node : ends) {
-    const auto &peer_output_anchor = end_node->GetInDataAnchor(0U)->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(end_node);
+    const auto &end_node_in1 = end_node->GetInDataAnchor(0U);
+    GE_ASSERT_NOTNULL(end_node_in1);
+    const auto &peer_output_anchor = end_node_in1->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_output_anchor);
     const auto &src_node = peer_output_anchor->GetOwnerNode();
     GE_CHECK_NOTNULL(src_node);
     const auto &netoutput_in_anchor = netoutput->GetInDataAnchor(netoutput_index);
@@ -633,6 +638,7 @@ Status ShardedGraphBuilder::HandleNetOutPutInputTensorDesc(std::vector<NodePtr> 
     GE_CHECK_NOTNULL(pre_node_of_end_node);
     const int32_t peer_output_idx = peer_output_anhcor->GetIdx();
     // 更新对端节点到netoutput的链接信息
+    GE_ASSERT_NOTNULL(netoutput);
     pre_node_of_end_node->GetOutDataAnchor(peer_output_idx)->LinkTo(netoutput->GetInDataAnchor(netoutput_index++));
     subgraph->RemoveNode(end_node);
   }
@@ -686,8 +692,8 @@ Status ShardedGraphBuilder::HandleEndsWithNetOutPut(const ComputeGraphPtr &subgr
       for (size_t i = 0; i < netoutput->GetAllOutDataAnchorsSize(); i++) {
         outputs_map.emplace_back(i);
       }
-      GELOGD("new net output input_size: %d, net output input_size: %d",
-             new_netoutput->GetAllInDataAnchorsSize(),
+      GE_ASSERT_NOTNULL(new_netoutput);
+      GELOGD("new net output input_size: %u, net output input_size: %u", new_netoutput->GetAllInDataAnchorsSize(),
              netoutput->GetAllInDataAnchorsSize());
       GE_CHK_GRAPH_STATUS_RET(GraphUtils::ReplaceNodeAnchors(new_netoutput, netoutput, inputs_map, outputs_map));
       subgraph->RemoveNode(netoutput);

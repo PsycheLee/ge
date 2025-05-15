@@ -203,7 +203,8 @@ Status SliceByAxisDynamicShapeReshardTaskHandler::GetSliceAxisId(const int64_t a
   GE_CHK_BOOL_RET_STATUS(static_cast<size_t>(slice_axis_id) < GetSliceSizes().size(), PARAM_INVALID,
                          "axis output range, slice_axes_id = %ld, slice_sizes = %s", slice_axis_id,
                          ToString(GetSliceSizes()).c_str());
-  GELOGD("Get slice axis id = %ld by reshard node = %s.", slice_axis_id, context_->GetSrcNode()->GetNamePtr());
+  GELOGD("Get slice axis id = %ld by reshard node = %s.", slice_axis_id,
+         context_->GetSrcNode() == nullptr ? "nil" : context_->GetSrcNode()->GetNamePtr());
   return SUCCESS;
 }
 

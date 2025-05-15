@@ -183,6 +183,7 @@ struct AiKernelLaunchContext {
     schem = 0;
     dev_fun = 100;
     cfg = {1U,1U, 0U};
+    dfx_arg = {true, true, 12345};
     ComputeNodeDesc node_desc = {.input_num = input_num,
                                  .output_num = output_num,
                                  .workspace_cap = 8,
@@ -713,8 +714,6 @@ TEST_F(AiKernelLaunchUT, test_ffts_task_launch) {
 }
 
 TEST_F(AiKernelLaunchUT, AiCoreLaunchKernelWithHandle_Success_EnableLiteExeption) {
-  GlobalDumper::GetInstance()->SetEnableFlags(
-      BuiltInSubscriberUtil::BuildEnableFlags<DumpType>({DumpType::kLiteExceptionDump}));
   ge::DumpStub::GetInstance().Clear();
   AiKernelLaunchContext context(2, 1, 0x11, Shape({2, 2, 3}));
   context.WorkSpace(2);
@@ -726,7 +725,7 @@ TEST_F(AiKernelLaunchUT, AiCoreLaunchKernelWithHandle_Success_EnableLiteExeption
   ASSERT_EQ(launch_args->GetStream(), context.stream);
   auto io_addrs = reinterpret_cast<uint64_t *>(launch_args->GetArgsEx()->args);
   ASSERT_EQ(io_addrs[0], 0x11);
-  EXPECT_EQ(DumpStub::GetInstance().GetUnits().size(), 8);
+  ASSERT_EQ(DumpStub::GetInstance().GetUnits().size(), 8);
   EXPECT_EQ(DumpStub::GetInstance().GetUnits()[7][0], 8); // 2 + dy_desc(1) + input size(2) + output size(1) + ws size(2)
   EXPECT_EQ(DumpStub::GetInstance().GetUnits()[7][1], 6); // input size(1) + output size(1)
 }

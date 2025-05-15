@@ -292,7 +292,8 @@ std::string PartitionState::GetOrCreateWorldGroup() {
 
 void PartitionState::SetEndpointSrcNode(const string &endpoint_tag, const NodePtr &src_node) {
   endpoint_to_src_node_[endpoint_tag] = src_node;
-  GELOGD("SetEndpointSrcNode, endpoint_tag:[%s], src_node:%s", endpoint_tag.c_str(), src_node->GetName().c_str());
+  GELOGD("SetEndpointSrcNode, endpoint_tag:[%s], src_node:%s", endpoint_tag.c_str(),
+         src_node == nullptr ? "nil" : src_node->GetNamePtr());
 }
 
 const NodePtr &PartitionState::GetEndpointSrcNode(std::string endpoint_tag) {
@@ -300,8 +301,9 @@ const NodePtr &PartitionState::GetEndpointSrcNode(std::string endpoint_tag) {
   if (iter != endpoint_to_src_node_.end()) {
     return iter->second;
   }
+  static const NodePtr nil;
   GELOGE(FAILED, "GetEndpointSrcNode failed, endpoint_tag:[%s].", endpoint_tag.c_str());
-  return iter->second;
+  return nil;
 }
 
 Status PartitionState::RenameAllEndpointsByGraphName() {

@@ -96,18 +96,19 @@ const std::map<int64_t, string> kCustomPathMap{
 };
 
 constexpr char const *ASCEND_OPP_PATH = "ASCEND_OPP_PATH";
-const std::map<ENV_STR_PARAM, string> kEnvParamMap {
-        {ENV_STR_PARAM::AscendOppPath, ASCEND_OPP_PATH},
-        {ENV_STR_PARAM::NetworkAnalysis, "ENABLE_NETWORK_ANALYSIS_DEBUG"},
-        {ENV_STR_PARAM::DynamicImplFirst, "OP_DYNAMIC_COMPILE_STATIC"},
-        {ENV_STR_PARAM::AscendCustomOppPath, "ASCEND_CUSTOM_OPP_PATH"},
-        {ENV_STR_PARAM::DumpGeGraph, "DUMP_GE_GRAPH"},
-        {ENV_STR_PARAM::DumpGraphLevel, "DUMP_GRAPH_LEVEL"},
-        {ENV_STR_PARAM::EnableAclnn, "ENABLE_ACLNN"},
-        {ENV_STR_PARAM::NpuCollectPath, "NPU_COLLECT_PATH"},
-        {ENV_STR_PARAM::AscendWorkPath, "ASCEND_WORK_PATH"},
-        {ENV_STR_PARAM::MinCompileResourceUsageCtrl, "MIN_COMPILE_RESOURCE_USAGE_CTRL"},
-        {ENV_STR_PARAM::EnableRt2, "ENABLE_RUNTIME_V2"}
+const std::map<ENV_STR_PARAM, std::tuple<mmEnvId, std::string>> kEnvParamMap {
+        {ENV_STR_PARAM::AscendOppPath, {MM_ENV_ASCEND_OPP_PATH, "ASCEND_OPP_PATH"}},
+        {ENV_STR_PARAM::NetworkAnalysis, {MM_ENV_ENABLE_NETWORK_ANALYSIS_DEBUG, "ENABLE_NETWORK_ANALYSIS_DEBUG"}},
+        {ENV_STR_PARAM::DynamicImplFirst, {MM_ENV_OP_DYNAMIC_COMPILE_STATIC, "OP_DYNAMIC_COMPILE_STATIC"}},
+        {ENV_STR_PARAM::AscendCustomOppPath, {MM_ENV_ASCEND_CUSTOM_OPP_PATH, "ASCEND_CUSTOM_OPP_PATH"}},
+        {ENV_STR_PARAM::DumpGeGraph, {MM_ENV_DUMP_GE_GRAPH, "DUMP_GE_GRAPH"}},
+        {ENV_STR_PARAM::DumpGraphLevel, {MM_ENV_DUMP_GRAPH_LEVEL, "DUMP_GRAPH_LEVEL"}},
+        {ENV_STR_PARAM::EnableAclnn, {MM_ENV_ENABLE_ACLNN, "ENABLE_ACLNN"}},
+        {ENV_STR_PARAM::NpuCollectPath, {MM_ENV_NPU_COLLECT_PATH, "NPU_COLLECT_PATH"}},
+        {ENV_STR_PARAM::AscendWorkPath, {MM_ENV_ASCEND_WORK_PATH, "ASCEND_WORK_PATH"}},
+        {ENV_STR_PARAM::MinCompileResourceUsageCtrl,
+          {MM_ENV_MIN_COMPILE_RESOURCE_USAGE_CTRL, "MIN_COMPILE_RESOURCE_USAGE_CTRL"}},
+        {ENV_STR_PARAM::EnableRt2, {MM_ENV_ENABLE_RUNTIME_V2, "ENABLE_RUNTIME_V2"}}
 };
 
 const std::map<string, int64_t> kSwitchMap {{"1", 1}, {"0", 0}};
@@ -366,16 +367,16 @@ Status Configuration::InitializeConfigParser(const std::map<string, string> &opt
 }
 
 void Configuration::InitParamFromEnv() {
-  for (const std::pair<const ENV_STR_PARAM, string> &item : kEnvParamMap) {
-    char_t env_value[MMPA_MAX_PATH];
-    INT32 ret = mmGetEnv(item.second.c_str(), env_value, MMPA_MAX_PATH);
-    if (ret == EN_OK) {
-      FE_LOGD("The value of env[%s] is [%s].", item.second.c_str(), env_value);
+  for (const std::pair<const ENV_STR_PARAM, std::tuple<mmEnvId, std::string>> &item : kEnvParamMap) {
+    const char_t *env_value = nullptr;
+    MM_SYS_GET_ENV(std::get<0>(item.second), env_value);
+    if ((env_value != nullptr) && (env_value[0U] != '\0')) {
+      FE_LOGD("The value of env[%s] is [%s].", (std::get<1>(item.second)).c_str(), env_value);
       string env_str_value = string(env_value);
       (void)StringUtils::Trim(env_str_value);
       env_str_param_vec_[static_cast<size_t>(item.first)] = env_str_value;
     } else {
-      FE_LOGD("Env[%s] is not found.", item.second.c_str());
+      FE_LOGD("Env[%s] is not found.", (std::get<1>(item.second)).c_str());
     }
   }
 

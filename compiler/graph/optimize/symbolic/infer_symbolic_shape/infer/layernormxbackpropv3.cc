@@ -22,8 +22,8 @@ static const int64_t kFour = 4;
 
 namespace ge {
 namespace {
-graphStatus InferShape4LayerNormXBackpropV3(gert::InferSymbolShapeContext *context) {
-  auto in_shape = context->GetInputSymbolShape(1);
+graphStatus InferShape4LayerNormXBackpropCommon(gert::InferSymbolShapeContext *context) {
+  auto in_shape = context->GetInputSymbolShape(0);
   GE_ASSERT_NOTNULL(in_shape);
   auto out_shape = context->GetOutputSymbolShape(0);
   GE_ASSERT_NOTNULL(out_shape);
@@ -90,6 +90,7 @@ graphStatus InferShape4SoftmaxCrossEntropyWithLogits(gert::InferSymbolShapeConte
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxCrossEntropyWithLogits).InferSymbolShape(InferShape4SoftmaxCrossEntropyWithLogits);
-IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormXBackpropV3).InferSymbolShape(InferShape4LayerNormXBackpropV3);
+IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormXBackpropV3).InferSymbolShape(InferShape4LayerNormXBackpropCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(LayerNormXBackpropV2).InferSymbolShape(InferShape4LayerNormXBackpropCommon);
 }  // namespace
 }  // namespace ge

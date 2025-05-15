@@ -15,6 +15,7 @@
 #include "framework/common/debug/ge_log.h"
 #include "host_kernels/kernel_utils.h"
 #include "inc/kernel_factory.h"
+#include "common/checker.h"
 
 namespace ge {
 namespace {
@@ -38,6 +39,7 @@ Status ReshapeKernel::Compute(const ge::OpDescPtr op_desc_ptr, const std::vector
   }
   auto input_tensor_desc = op_desc_ptr->GetInputDescPtr(kReshapeDataIndex);
   auto output_tensor_desc = op_desc_ptr->GetOutputDesc(kOutputDescFirstIndex);
+  GE_ASSERT_NOTNULL(input_tensor_desc);
   auto in_shape_size = input_tensor_desc->GetShape().GetShapeSize();
   auto out_shape_size = output_tensor_desc.GetShape().GetShapeSize();
   // check input_shape_size should equal with output_shape_size except scalar

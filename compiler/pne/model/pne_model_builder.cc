@@ -244,6 +244,7 @@ Status PneModelBuilder::RefreshInputTensorDescs(const NodePtr &parent_node, cons
   for (auto &node_and_out_anchor : parent_node->GetInDataNodesAndAnchors()) {
     const auto &src_node = node_and_out_anchor.first;
     if (src_node->GetType() == DATA) {
+      GE_CHECK_NOTNULL(node_and_out_anchor.second);
       auto subgraph_data_index = node_and_out_anchor.second->GetFirstPeerAnchor()->GetIdx();
       input_ops[subgraph_data_index] = src_node->GetOpDesc();
     }
@@ -289,6 +290,7 @@ Status PneModelBuilder::RefreshOutputTensorDescs(const NodePtr &parent_node,
   for (auto &node_and_in_anchor : parent_node->GetOutDataNodesAndAnchors()) {
     const auto &dst_node = node_and_in_anchor.first;
     if (dst_node->GetType() == NETOUTPUT) {
+      GE_ASSERT_NOTNULL(node_and_in_anchor.second);
       auto subgraph_output_index = node_and_in_anchor.second->GetPeerOutAnchor()->GetIdx();
       const auto &subgraph_output_desc = dst_node->GetOpDesc()->MutableInputDesc(subgraph_output_index);
       GE_CHECK_NOTNULL(subgraph_output_desc);

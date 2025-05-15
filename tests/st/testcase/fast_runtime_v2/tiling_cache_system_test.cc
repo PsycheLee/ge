@@ -199,6 +199,98 @@ TEST_F(TilingCacheSt, PriorityTopologicalExecute_Ok_EnableTilingCache) {
   rtStreamDestroy(stream);
 }
 
+TEST_F(TilingCacheSt, PriorityTopologicalExecute_Ok_SameStorageShapeMissCache) {
+  auto compute_graph = ShareGraph::IfGraph4();
+  ASSERT_NE(compute_graph, nullptr);
+  compute_graph->TopologicalSorting();
+  GE_DUMP(compute_graph, "computegraph_IfGraph4");
+
+  auto ge_root_model =
+      GeModelBuilder(compute_graph).AddTaskDef("Add", AiCoreTaskDefFaker("AddStubBin").WithHandle()).BuildGeRootModel();
+  auto exe_graph = ModelConverter().ConvertGeModelToExecuteGraph(ge_root_model);
+  ASSERT_NE(exe_graph, nullptr);
+  ge::DumpGraph(exe_graph.get(), "exe_graph_IfGraph4");
+
+  GertRuntimeStub runtime_stub;
+  // runtime_stub.GetSlogStub().SetLevelInfo();
+  runtime_stub.GetKernelStub().SetUp("FindTilingFunc", FakeFindTilingFunc);
+
+  auto model_executor = ModelV2Executor::Create(exe_graph, ge_root_model);
+  ASSERT_NE(model_executor, nullptr);
+  auto ess = StartExecutorStatistician(model_executor);
+  EXPECT_EQ(model_executor->Load(), ge::GRAPH_SUCCESS);
+
+  auto pred_holder = TensorFaker().Placement(kOnHost).DataType(ge::DT_INT32).Value<int32_t>({0}).Build();
+  auto input_holder1 = TensorFaker()
+                           .Placement(kOnDeviceHbm)
+                           .DataType(ge::DT_FLOAT)
+                           .Shape({8, 3, 224, 224})
+                           .StorageShape({8, 3, 1, 224, 224})
+                           .Build();
+  auto input_holder2 = TensorFaker()
+                           .Placement(kOnDeviceHbm)
+                           .DataType(ge::DT_FLOAT)
+                           .Shape({8, 3, 224, 224})
+                           .StorageShape({8, 3, 1, 224, 224})
+                           .Build();
+  auto input_holder3 = TensorFaker()
+                           .Placement(kOnDeviceHbm)
+                           .DataType(ge::DT_FLOAT)
+                           .Shape({8, 3, 224, 224})
+                           .StorageShape({8, 3, 1, 224, 224})
+                           .Build();
+  std::vector<Tensor *> inputs{pred_holder.GetTensor(), input_holder1.GetTensor(), input_holder2.GetTensor(),
+                               input_holder3.GetTensor()};
+  auto output_holder = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 3, 224, 224}).Build();
+  std::vector<Tensor *> outputs{output_holder.GetTensor()};
+
+  auto input_holder4 = TensorFaker()
+                           .Placement(kOnDeviceHbm)
+                           .DataType(ge::DT_FLOAT)
+                           .Shape({8, 1, 224, 224})
+                           .StorageShape({8, 3, 1, 224, 224})
+                           .Build();
+  auto input_holder5 = TensorFaker()
+                           .Placement(kOnDeviceHbm)
+                           .DataType(ge::DT_FLOAT)
+                           .Shape({8, 1, 224, 224})
+                           .StorageShape({8, 3, 1, 224, 224})
+                           .Build();
+  auto input_holder6 = TensorFaker()
+                           .Placement(kOnDeviceHbm)
+                           .DataType(ge::DT_FLOAT)
+                           .Shape({8, 1, 224, 224})
+                           .StorageShape({8, 3, 1, 224, 224})
+                           .Build();
+  std::vector<Tensor *> inputs2{pred_holder.GetTensor(), input_holder4.GetTensor(), input_holder5.GetTensor(),
+                                input_holder6.GetTensor()};
+  auto output_holder2 = TensorFaker().Placement(kOnDeviceHbm).DataType(ge::DT_FLOAT).Shape({8, 1, 224, 224}).Build();
+  std::vector<Tensor *> outputs2{output_holder2.GetTensor()};
+
+  rtStream_t stream;
+  ASSERT_EQ(rtStreamCreate(&stream, static_cast<int32_t>(RT_STREAM_PRIORITY_DEFAULT)), RT_ERROR_NONE);
+  auto stream_value = FakeValue<uint64_t>(reinterpret_cast<uint64_t>(stream));
+
+  // 第一次执行, 全部走TilingFunc
+  ess->Clear();
+  ASSERT_EQ(model_executor->Execute({stream_value.value}, inputs.data(), inputs.size(), outputs.data(), outputs.size()),
+            ge::GRAPH_SUCCESS);
+  EXPECT_EQ(TilingCacheSt::tiling_func_call_times, 3UL);
+  EXPECT_EQ(ess->GetExecuteCountByNodeTypeAndKernelType("Add", "CacheableTiling"), 3);
+
+  // 第二次执行, 未命中缓存, 全部走TilingFunc
+  ess->Clear();
+  TilingCacheSt::tiling_func_call_times.store(0UL);
+  ASSERT_EQ(
+      model_executor->Execute({stream_value.value}, inputs2.data(), inputs2.size(), outputs2.data(), outputs2.size()),
+      ge::GRAPH_SUCCESS);
+  EXPECT_EQ(TilingCacheSt::tiling_func_call_times, 3UL);
+
+  ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
+  runtime_stub.Clear();
+  rtStreamDestroy(stream);
+}
+
 TEST_F(TilingCacheSt, DataDependentNodes_Ok_EnableTilingCache) {
   dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
   auto graph = ShareGraph::AicoreWithRtsDebugOverflowGraph();

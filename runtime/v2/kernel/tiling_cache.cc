@@ -63,10 +63,10 @@ void HashBuffer::AddParamToBuf(const Shape &shape) {
     offset_ = kInvalidHashBufOffset;
     return;
   }
-  AddStorageShapeToBuf(shape, dim_num);
+  AddShapeToBuf(shape, dim_num);
 }
 
-void HashBuffer::AddStorageShapeToBuf(const Shape &shape, const size_t &dim_num) const {
+void HashBuffer::AddShapeToBuf(const Shape &shape, const size_t &dim_num) const {
   for (size_t i = 0; i < dim_num; ++i) {
     *static_cast<int64_t *>(static_cast<void *>(&hash_buf_[offset_])) = shape.GetDim(i);
     offset_ += sizeof(int64_t);
@@ -78,15 +78,15 @@ void HashBuffer::AddParamToBuf(const Tensor &tensor) {
   if (occupier_ != this) {
     return;
   }
-  const auto& storage_shape = tensor.GetStorageShape();
-  const auto dim_num = storage_shape.GetDimNum();
+  const auto& origin_shape = tensor.GetOriginShape();
+  const auto dim_num = origin_shape.GetDimNum();
   const auto param_size = offset_ + dim_num * sizeof(int64_t) + tensor.GetSize();
   if (param_size > kMaxHashBufSize || tensor.GetAddr() == nullptr ||
       !TensorPlacementUtils::IsOnHost(tensor.GetPlacement())) {
     offset_ = kInvalidHashBufOffset;
     return;
   }
-  AddStorageShapeToBuf(storage_shape, dim_num);
+  AddShapeToBuf(origin_shape, dim_num);
   if (offset_ == kInvalidHashBufOffset) {
     return;
   }
@@ -172,6 +172,10 @@ TilingCacheKey TilingCache::GetTilingCacheKey() const {
 }
 
 const TilingCacheValue &TilingCache::GetTilingCacheValue() const {
+  return cache_value_;
+}
+
+TilingCacheValue &TilingCache::GetTilingCacheValue() {
   return cache_value_;
 }
 

@@ -19,7 +19,6 @@
 namespace ge {
 namespace {
 graphStatus InferShape4LayerNorm(gert::InferSymbolShapeContext *context) {
-  std::vector<std::vector<Expression>> shapes;
   auto x_shape = context->GetInputSymbolShape(0);
   GE_ASSERT_NOTNULL(x_shape);
   auto y_shape = context->GetOutputSymbolShape(0);
