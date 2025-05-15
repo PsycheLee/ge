@@ -1181,6 +1181,12 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "ellipsis_mask", mask_attr.ellipsis_mask));
   GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "new_axis_mask", mask_attr.new_axis_mask));
   GE_ASSERT_TRUE(AttrUtils::GetInt(node->GetOpDesc(), "shrink_axis_mask", mask_attr.shrink_axis_mask));
+
+  GE_WARN_ASSERT(stride_list.size() > 0);
+  auto stride_list_end_index = stride_list.size() - 1;
+  GE_WARN_ASSERT(stride_list[stride_list_end_index] == 1, "The end stride of %s is %ld, it must be equal to one.",
+                 node->GetName().c_str(), stride_list[stride_list_end_index]);
+
   for (size_t i = 0; i < begin_list.size(); ++i) {
     GE_WARN_ASSERT(stride_list[i] >= 0, "The value stride of %s is %ld, it must be greater than or equal to zero.",
                    node->GetName().c_str(), stride_list[i]);
