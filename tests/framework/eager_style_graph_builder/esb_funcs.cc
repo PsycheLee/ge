@@ -104,6 +104,9 @@ EsbGraph *EsGetOwnerGraph(EsbTensor *tensor) {
 EsbTensor *EsCreateConstInt64(EsbGraph *graph, const int64_t *value, const int64_t *dims, int64_t dim_num) {
   return EsCreateConst<int64_t, ge::DT_INT64>(graph, value, dims, dim_num);
 }
+EsbTensor *EsCreateConstFloat(EsbGraph *graph, const float *value, const int64_t *dims, int64_t dim_num) {
+  return EsCreateConst<float, ge::DT_FLOAT>(graph, value, dims, dim_num);
+}
 EsbTensor *EsCreateConstUInt64(EsbGraph *graph, const uint64_t *value, const int64_t *dims, int64_t dim_num) {
   return EsCreateConst<uint64_t, ge::DT_UINT64>(graph, value, dims, dim_num);
 }

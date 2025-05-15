@@ -25,6 +25,7 @@
 #include "mmpa/mmpa_api.h"
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "common/ge_call_wrapper.h"
+#include "common/plugin/ge_util.h"
 
 namespace ge {
 namespace {
@@ -44,7 +45,18 @@ Status MarkEngineAttrForAutofuseNode(const ComputeGraphPtr &graph) {
   }
   return SUCCESS;
 }
+class AutofuseCounter : public Counter {
+ public:
+  AutofuseCounter() = default;
+  ~AutofuseCounter() override = default;
+  int64_t NextId() override {
+    return unique_id_.fetch_add(1);
+  }
+ private:
+  std::atomic<int64_t> unique_id_{0L};
+};
 }  // namespace
+
 Status AutoFusePass::Run(ComputeGraphPtr graph) {
   SymbolicShapeInference symbolic_shape_inference;
   GE_TIMESTAMP_START(Infer);
@@ -57,7 +69,9 @@ Status AutoFusePass::Run(ComputeGraphPtr graph) {
   ShapeEnvGuarder guarder(root_graph->GetAttrsGroup<ShapeEnvAttr>());
 
   GE_DUMP(graph, "AutoFuser_BeforeAutoFuse");
-  GE_ASSERT_SUCCESS(LoweringAndCanFuse(graph));
+  auto autofuse_counter = MakeUnique<AutofuseCounter>();
+  GE_ASSERT_NOTNULL(autofuse_counter);
+  GE_ASSERT_SUCCESS(LoweringAndCanFuseWithCounter(graph, autofuse_counter.get()));
 
   GE_ASSERT_SUCCESS(MarkEngineAttrForAutofuseNode(graph));
   // todo: inner attrs 生命周期在自动融合结束时结束，外部只能看到公开的属性
