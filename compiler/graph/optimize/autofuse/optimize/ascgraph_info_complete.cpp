@@ -150,6 +150,12 @@ struct Completer {
   CompleteApiInfoFunc complete_api_info;
 };
 
+void CompleteTransposeApiInfo(ge::AscNodePtr &node) {
+  node->attr.api.compute_type = ge::ComputeType::kComputeTranspose;
+  node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+}
+
 static const std::map<std::string, Completer> kOpTypeToCompleter = {
     {Workspace::Type, {&CompleteDataApiInfo}},      {Data::Type, {&CompleteDataApiInfo}},
     {Scalar::Type, {&CompleteDataApiInfo}},         {Output::Type, {&CompleteDataApiInfo}},
@@ -187,6 +193,7 @@ static const std::map<std::string, Completer> kOpTypeToCompleter = {
 
     {Where::Type, {&CompleteElewiseApiInfo}},       {Select::Type, {&CompleteElewiseApiInfo}},
     {ClipByValue::Type, {&CompleteElewiseApiInfo}}, {Pow::Type, {&CompleteElewiseApiInfo}},
+    {Transpose::Type, {&CompleteTransposeApiInfo}},
     {BitwiseAnd::Type, {&CompleteElewiseApiInfo}},  {LeakyRelu::Type, {&CompleteElewiseApiInfo}},
 };
 

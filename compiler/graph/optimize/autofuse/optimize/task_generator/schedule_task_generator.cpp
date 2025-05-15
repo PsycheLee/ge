@@ -9,6 +9,7 @@
 
 #include "task_generator/schedule_task_generator.h"
 #include "task_generator/concat_schedule_case_generator.h"
+#include "task_generator/transpose_schedule_case_generator.h"
 #include "task_generator/schedule_group_partitioner.h"
 
 namespace optimize {
@@ -36,6 +37,8 @@ Status ScheduleTaskGenerator::GenerateScheduleCases(ascir::ImplGraph &owner_grap
   // 当前只有这一种场景
   GE_CHK_STATUS_RET(ConcatFusionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
                     "Failed to generate fusion cases for concat");
+  GE_CHK_STATUS_RET(TransposeFusionCaseGenerator().Generate(owner_graph, graphs, score_funcs),
+                    "Failed to generate fusion cases for Transpose");
   if (graphs.empty()) {
     graphs.emplace_back(owner_graph);
   }
