@@ -138,7 +138,7 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
                                   const uint32_t dtype_size, LocalTensor<uint8_t> &tmp_buf) {
   if constexpr (AscendC::SupportType<InT, half, float>() && AscendC::SupportType<OutT, half, float>()) {
     uint32_t elem_in_one_repeat = ONE_REPEAT_BYTE_SIZE / dtype_size;
-    uint32_t repeat_times = last_dim;
+    uint32_t repeat_times = first_dim;
     if (last_dim <= elem_in_one_repeat) {
       // 尾轴小于一个repeat的数据量，则将倒数第二根轴作为repeat, 其余轴作为for循环外抛
       CastExtendWithMaskMode<InT, OutT>(dst, src, repeat_times, input_last_dim_stride, output_last_dim_stride,
