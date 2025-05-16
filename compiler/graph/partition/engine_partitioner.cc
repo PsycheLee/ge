@@ -1149,9 +1149,6 @@ Status ge::EnginePartitioner::PartitionSubGraph(const ge::ComputeGraphPtr &compu
   graph_info_.output_name_ = compute_graph->GetOutput();
   graph_info_.output_size_ = compute_graph->GetOutputSize();
   graph_info_.input_size_ = compute_graph->GetInputSize();
-  GE_CHK_BOOL_RET_STATUS(graph_info_.output_size_ != 0UL, FAILED,
-                         "[Check][Param] The output size:0 of graph:%s need to be greater than 0.",
-                         compute_graph->GetName().c_str());
   GELOGI("Graph Partition starts, graph nodes size is %zu", compute_graph->GetDirectNodesSize());
   GE_TIMESTAMP_START(PartitionSubGraphInitialize);
   GE_CHK_STATUS_RET(Initialize(compute_graph), "[Initialize] for graph:%s failed", compute_graph->GetName().c_str());

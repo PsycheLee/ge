@@ -40,17 +40,20 @@ class ExecutionOrderUT : public testing::Test {
  *    该图没有切分机会，进入EO以后，不发生切分，first ep就是last ep。
  */
 TEST_F(ExecutionOrderUT, no_slice_tests) {
-  /*[this]() {
+  [this]() {
     auto data = es_graph_->CreateInput(0, "data", DATA);
     data.SetShape({-1,-1,-1,-1});
     auto relu = es::Relu(data);
     auto relu1 = es::Relu(relu);
     es_graph_->SetOutput(relu1, 0);
   }();
-  auto compute_graph = es_graph_->Build();
-  auto compute_graph = GraphUtilsEx::GetComputeGraph(*compute_graph.get());
+  auto graph = es_graph_->Build();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
 
-  ExecutionOrder eo(compute_graph);
+  compute_graph->SetOutputSize(2); // make a wrong output size
+
+  UserGraph user_graph {0, compute_graph};
+  ExecutionOrder eo(user_graph);
   std::vector<gert::Tensor> input_tensors(1);
   input_tensors[0] = {{{-1, -1, -1, -1}, {-1, -1, -1, -1}},                  // shape
                      {ge::FORMAT_ND, ge::FORMAT_ND, {}},    // format
@@ -65,5 +68,5 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
 
   ExecutionPoint *next_ep = nullptr;
   EXPECT_EQ(eo.NextPoint(*first_ep, input_tensors, next_ep), SUCCESS);
-  EXPECT_EQ(next_ep, nullptr);*/
+  EXPECT_EQ(next_ep, nullptr);
 }
