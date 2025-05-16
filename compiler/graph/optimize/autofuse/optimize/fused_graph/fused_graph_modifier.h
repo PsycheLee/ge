@@ -41,8 +41,8 @@ class FusedGraphModifier {
   static Status ProcessOutputNodes(const ge::AscNodePtr &sub_out_node, ge::Node *ascbc_node, ge::AscGraph &asc_graph,
                                    ProcessNodesContext &context, int64_t &max_workspace_num);
 
-  static Status ProcessDataNodes(const ge::AscNodePtr &sub_data_node, ge::Node *ascbc_node, ge::AscGraph &asc_graph,
-                                 ProcessNodesContext &context);
+  static Status ProcessDataNodes(const ge::AscNodePtr &sub_data_node, ge::Node *const ascbc_node,
+                                 ge::AscGraph &asc_graph, ProcessNodesContext &context);
   static int64_t ReuseWorkspaceId(std::set<int64_t> &free_ws_ids, const std::set<int64_t> &data_used_ids,
                                   int64_t &max_workspace_num);
 };

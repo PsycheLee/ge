@@ -14,7 +14,6 @@
 #include "schedule_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
-#include "graph/debug/ge_op_types.h"
 
 namespace {
 const char *const kAscBackendType = "AscBackend";
@@ -86,19 +85,22 @@ Status FusedGraphModifier::ProcessOutputNodes(const ge::AscNodePtr &sub_out_node
   auto ws_node = asc_graph.AddNode(ws);
   ws_node->attr = sub_out_node->attr;
   ws_node->outputs[0].attr = sub_out_node->outputs[0].attr;
+  auto sub_in_anchor = sub_out_node->GetInDataAnchor(0);
+  GE_ASSERT_NOTNULL(sub_in_anchor);
   GE_ASSERT_SUCCESS(
-      ge::GraphUtils::AddEdge(sub_out_node->GetInDataAnchor(0)->GetPeerOutAnchor(), ws_node->GetInDataAnchor(0)));
+      ge::GraphUtils::AddEdge(sub_in_anchor->GetPeerOutAnchor(), ws_node->GetInDataAnchor(0)));
   ge::NodeUtils::UnlinkAll(*sub_out_node);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(asc_graph);
   ge::GraphUtils::RemoveNodeWithoutRelink(compute_graph, sub_out_node);
   return ge::SUCCESS;
 }
 
-Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node, ge::Node *ascbc_node,
+Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node, ge::Node *const ascbc_node,
                                             ge::AscGraph &asc_graph, ProcessNodesContext &context) {
   int64_t index = -1;
   (void)ScheduleUtils::GetNodeIrAttrIndex(sub_data_node, index);
   auto in_anchor = ascbc_node->GetInDataAnchor(static_cast<int32_t>(index));
+  GE_ASSERT_NOTNULL(in_anchor);
   GE_ASSERT_NOTNULL(in_anchor->GetPeerOutAnchor(), "Cannot get peer out anchor from [%s]'s [%ld]'th input node.",
                     ascbc_node->GetNamePtr(), index);
   auto peer_out_node = in_anchor->GetPeerOutAnchor()->GetOwnerNode();

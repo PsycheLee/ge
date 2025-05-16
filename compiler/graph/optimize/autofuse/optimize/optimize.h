@@ -44,7 +44,7 @@ class Optimizer {
   ATTRIBUTED_DEPRECATED(Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                                         std::vector<::ascir::ScheduleResult> &fused_schedule_results))
   Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
-                  std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+                  std::vector<::ascir::ScheduleResult> &schedule_results);
 
  private:
   /**

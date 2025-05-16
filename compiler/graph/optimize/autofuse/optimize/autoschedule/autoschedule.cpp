@@ -413,7 +413,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
         vectorized_strides.push_back(ge::sym::kSymbolZero);
       } else {
         auto axis = graph_.FindAxis(*axis_id);
-        GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", axis_id);
+        GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", *axis_id);
         has_non_zero_stride = true;
         if (last_brc_before_reduce) {
           auto size = ge::GetSizeByDataType(output_attr.dtype);

@@ -449,12 +449,14 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::A
                  "The map is empty after deserialization, which means the fused graph is valid.");
   // concat 子图轴有点特别，有concat要以concat轴为基准，做循环合并，concat_dim这根轴要跳过size校验
   new_loop_axes = asc_backend_to_asc_graph.begin()->second.GetAllAxis();
-  size_t concat_dim = std::numeric_limits<size_t>::max();
+  size_t concat_dim = 0UL;
+  bool has_concat = false;
   for (const auto &iter : asc_backend_to_asc_graph) {
     for (const auto &node : iter.second.GetAllNodes()) {
       if (!ge::ops::IsOps<ge::ascir_op::Concat>(node)) {
         continue;
       }
+      has_concat = true;
       new_loop_axes = iter.second.GetAllAxis();
       GE_ASSERT_SUCCESS(ScheduleUtils::GetConcatDim(node, concat_dim));
       break;
@@ -462,6 +464,7 @@ Status FusedGraphUnfolder::SelectCommonLoopAxis(const std::map<ge::Node *, ge::A
   }
   GE_ASSERT_TRUE(concat_dim < new_loop_axes.size(), "Concat dim [%zu] is greater than loop size:[%zu].", concat_dim,
                  new_loop_axes.size());
+  GE_ASSERT_TRUE(has_concat, "Only subgraphs with concat currently support fused graphs.");
 
   // merge and check
   for (const auto &iter : asc_backend_to_asc_graph) {
