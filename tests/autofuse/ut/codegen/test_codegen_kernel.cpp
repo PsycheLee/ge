@@ -963,7 +963,7 @@ TEST(CodegenKernel, TPipe_LocalTBufAlloc) {
     "const uint32_t b1_size = KernelUtils::Max(m1_size, local_1_size * sizeof(float));\n"
     "TBuf<TPosition::VECIN> b1;\n"
     "tpipe.InitBuffer(b1, KernelUtils::BlkAlign<uint8_t>(b1_size));\n"
-    "LocalTensor<uint8_t> b1_buf = b1.Get<uint8_t>();\n"
+    "LocalTensor<float> local_1 = b1.Get<float>();\n"
     "\n"
   });
 }

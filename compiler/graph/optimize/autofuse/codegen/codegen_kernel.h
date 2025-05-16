@@ -115,6 +115,7 @@ class Tensor : public Variable {
   bool need_gen_get_value_of_ub_scalar{false};
   std::string ub_scalar_name;
   bool isAr{false};
+  mutable bool no_need_realloc = false;
 
   Status InitUbScalar(std::string &result) const;
   Status DefineUbScalar(std::string &result) const;
@@ -188,6 +189,7 @@ class TBuf : public Variable {
 
   TBuf(ascir::BufId buf_id, const ascir::Position pos, std::string &position_name);
   std::string AllocBuf() const;
+  std::string AllocBuf(std::string buf_name, std::string dtype_name) const;
 };
 
 class Tiler : public Code {
@@ -251,6 +253,7 @@ class TPipe : public Variable {
   map<ascir::QueId, TQue> ques;
   map<ascir::BufId, TBuf> bufs;
   std::set<ascir::QueId> load_store_qids;
+  std::string reuse_dtype_name = "";
 
   TPipe(const std::string &tpipe_name, const Tiler &tpipe_tiler);
   Status AddTensor(const Tensor &tensor);

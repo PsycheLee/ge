@@ -344,6 +344,12 @@ std::string TBuf::AllocBuf() const {
   return ss.str();
 }
 
+std::string TBuf::AllocBuf(std::string buf_name, std::string dtype_name) const {
+  stringstream ss;
+  ss << "LocalTensor<" << dtype_name << "> " << buf_name << " = " << this->name << ".Get<" << dtype_name <<">();";
+  return ss.str();
+}
+
 Tiler::Tiler(const std::string& tiling_data_type, const std::string &tiling_data_name)
     : tiling_data(Type{tiling_data_type}, tiling_data_name), gm_tiling(kGmAddrT, "gm_tiling"),
       block_dim("block_dim")
@@ -852,7 +858,7 @@ Status TPipe::AddTensor(const Tensor& tensor) {
       GE_CHK_BOOL_RET_STATUS(is_insert5, ge::FAILED, "Codegen emplace tbuf [%ld] failed", t.buf_id);
       buf = &new_buf->second;
     } else {
-        buf = &iter->second;
+      buf = &iter->second;
     }
 
     if (buf->position != t.position) {
@@ -1315,6 +1321,9 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
       tensor_size_max << merge_scope->second.size;
     }
 
+    std::string reuse_dtype_name = "";
+    std::vector<const Tensor*> reuse_buf_tensors;
+    bool is_buf_reuse = true;
     for (auto tid : buf.not_merge_tensors) {
       auto tensor = this->tensors.find(tid);
       if (tensor == this->tensors.end()) {
@@ -1331,9 +1340,21 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
       std::string dtype_name;
       GE_CHK_STATUS_RET(Tensor::DtypeName(tensor->second.dtype, dtype_name), "Codegen get data type:%d failed",
         static_cast<int32_t>(tensor->second.dtype));
+      if (is_buf_reuse) {
+        if (reuse_dtype_name == "") {
+          reuse_dtype_name = dtype_name;
+        } else {
+          if (reuse_dtype_name != dtype_name) {
+            is_buf_reuse = false;
+          }
+        }
+      }
       tensor_size_max << tensor->second.size << " * sizeof(" << dtype_name << ")";
+      reuse_buf_tensors.push_back(&tensor->second);
     }
-
+    if (reuse_buf_tensors.size() == 0) {
+      is_buf_reuse = false;
+    }
     tensor_size_max << ")";
 
     ss << buf.size.DefineConst(tensor_size_max.str()) << std::endl;
@@ -1341,7 +1362,16 @@ Status TPipe::LocalTBufAlloc(std::string &result) const {
     std::string init;
     GE_CHK_STATUS_RET(this->InitTBufBuffer(buf, init), "Codegen init tbuf buffer failed");
     ss << init << std::endl;
-    ss << buf.AllocBuf() << std::endl;
+    if (!is_buf_reuse) {
+      ss << buf.AllocBuf() << std::endl;
+    } else {
+      ss << buf.AllocBuf(reuse_buf_tensors[0]->name, reuse_dtype_name) << std::endl;
+      reuse_buf_tensors[0]->no_need_realloc = true;
+      for (int i = 1;i < reuse_buf_tensors.size();i++) {
+        reuse_buf_tensors[i]->no_need_realloc = true;
+        ss << "LocalTensor<" << reuse_dtype_name << "> " << reuse_buf_tensors[i]->name << " = " << reuse_buf_tensors[0]->name << ";" << std::endl;
+      }
+    }
     ss << std::endl;
   }
 
@@ -3366,7 +3396,9 @@ Status ApiCall::AllocOutputs(const TPipe &tpipe, std::stringstream &ss, bool cre
     if (t.alloc_type == ge::AllocType::kAllocTypeQueue || t.alloc_type == ge::AllocType::kAllocTypeBuffer) {
       ss << tpipe.TensorActualSizeCalc(t.id);
       std::string tmp;
-      GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
+      if (!(t.alloc_type == ge::AllocType::kAllocTypeBuffer && t.no_need_realloc)) {
+        GE_CHK_STATUS_RET(tpipe.TensorAlloc(t, tmp), "Codegen alloc tensor failed");
+      }
       ss << tmp;
     }
   }
