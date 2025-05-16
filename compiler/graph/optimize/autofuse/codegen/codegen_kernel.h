@@ -335,7 +335,6 @@ public:
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;
 
   virtual Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, std::string &result) const;
-
   virtual Status ParseAttr(const ascir::NodeView &node);
   std::string WaitInputVector(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;
   std::string WaitInputMte(const TPipe& tpipe, const ApiTensor* in, const Tensor &t) const;

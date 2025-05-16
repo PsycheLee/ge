@@ -3002,61 +3002,6 @@ Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<
   return ge::SUCCESS;
 }
 
-Status ClipByValueApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  (void)binaryname;
-  (void)api_attr;
-  const auto& x1 = inputs[0].get();
-  const auto& x2 = inputs[1].get();
-  const auto& x3 = inputs[2].get();
-  const auto& y = outputs[0].get();
-  stringstream ss;
-  if (!x1.is_constant && x2.is_constant && x3.is_constant) { // 场景2
-      ss << "ClipByValue("
-          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-          << x2 << ", "
-          << x3 << ", "
-          << x1.actual_size << ", "
-          << tpipe.tmp_buf << ");" << std::endl;
-  } else if (!x1.is_constant && !x2.is_constant && x3.is_constant) { // 场景3
-    ss << "ClipByValue("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x3 << ", "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (!x1.is_constant && x2.is_constant && !x3.is_constant) { // 场景3
-    ss << "ClipByValue("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << ", "
-        << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (!x1.is_constant && !x2.is_constant && !x3.is_constant) { // 场景1
-    ss << "ClipByValue("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x3 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x3) << "], "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (x1.is_constant && x2.is_constant && x3.is_constant) { // 场景4
-    ss << "ClipByValue" << "(" << y << ", "
-        << x1 << ", "
-        << x2 << ", "
-        << x3 << ", "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  }
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status ApiCall::PreProcess(const TPipe &tpipe, 
                            const std::vector<ascir::AxisId> &current_axis,
                            const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
@@ -3107,43 +3052,6 @@ Status ApiCall::PostProcess(const TPipe &tpipe,
     ss << "}" << std::endl;
   }
 
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
-Status LoadGatherApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr,
-                         std::string &result) {
-  std::stringstream ss;
-  const auto& x1 = inputs[0].get(); // param_gm
-  const auto& x2 = inputs[1].get(); // indices_gm
-  const auto& y = outputs[0].get(); // dst_ub
-  DataCopyParams param_x1;
-  DataCopyParams param_x2;
-  DataCopyParams param;
-  std::string x1_offset = tpipe.tiler.Offset(current_axis, x1.axis, x1.axis_strides);
-  std::string dst_offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
-  size_t pos = dst_offset.rfind('+');
-  std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
-  x2_offset.erase(0, x2_offset.find_first_not_of(" "));
-  if (api_attr.gather_axis + 1 != x1.axis_size.size()) {
-    GELOGE(ge::FAILED, "Gather not support auto fuse when axis is not last axis, current axis = %d", api_attr.gather_axis);
-    return ge::FAILED;
-  } else {
-    if (x1.axis_size.size() == 1) {
-      ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << dst_offset << "], "
-         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
-         << tpipe.tmp_buf << ");" << std::endl;
-    } else {
-      auto first_merge_axis = tpipe.tiler.GetAxis(x2.axis[x2.axis_size.size()-1] + 1); // 获取首轴合轴之后的拼接字符串
-      std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
-      x1_offset = first_merge_axis.Str() + " * " + param_last_axis_size;
-      ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
-         << param_last_axis_size << ", " << y.actual_size << ", "
-         << tpipe.tmp_buf << ");" << std::endl;
-    }
-  }
   result = ss.str();
   return ge::SUCCESS;
 }
@@ -3204,9 +3112,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
-      {ClipByValue::Type, {"ClipByValue", ClipByValueApiCall}},
       {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}},
-      {Gather::Type, {"GatherExtend", LoadGatherApiCall}}
   };
 
   std::vector<reference_wrapper<const Tensor>> input_tensors;
@@ -5189,6 +5095,4 @@ REGISTER_API_CALL_INFO(Lt::Type, ApiCall, lt);
 REGISTER_API_CALL_INFO(Concat::Type, ApiCall, concat);
 REGISTER_API_CALL_INFO(Sigmoid::Type, ApiCall, sigmoid);
 REGISTER_API_CALL_INFO(Ub2ub::Type, ApiCall, dataCopy);
-REGISTER_API_CALL_INFO(ClipByValue::Type, ApiCall, clip_by_value);
 REGISTER_API_CALL_INFO(BitwiseAnd::Type, ApiCall, bitwise_and);
-REGISTER_API_CALL_INFO(Gather::Type, ApiCall, gather);
