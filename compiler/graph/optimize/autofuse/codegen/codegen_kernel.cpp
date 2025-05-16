@@ -3167,7 +3167,7 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Neg::Type, {"Neg", NegApicall}},
       {Relu::Type, {"Relu", UnaryApicall}},
       {Reciprocal::Type, {"ReciprocalExtend", UnaryApiTmpCall}},
-      {Erf::Type, {"Erf", UnaryApicall}},
+      {Erf::Type, {"Erf", UnaryApiTmpV2Call}},
       {Sign::Type, {"SignExtend", UnaryApiTmpCall}},
       {Tanh::Type, {"Tanh", UnaryApiTmpV2Call}},
       {Isnan::Type, {"IsnanExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},

@@ -38,6 +38,7 @@ add_library(e2e_com SHARED
     ./e2e_load_where_x2x3_is_ubscalar_store.cpp
     ./e2e_load_strided_slice_store.cpp
     ./e2e_gather_abs_store.cpp
+    ./e2e_load_erf_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     -Wl,--no-as-needed
@@ -102,3 +103,4 @@ add_subdirectory(schedule_multi_group)
 add_subdirectory(load_store_expect_code)
 add_subdirectory(schedule_multi_group_ws_reuse_output)
 add_subdirectory(broadcast_multi_axes)
+add_subdirectory(load_erf_store)

@@ -82,7 +82,7 @@ REG_ASC_IR(Rsqrt).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcRsqrtTmpS
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Reciprocal).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcDefaultTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Erf).Input("x", "T").Output("y", "T")
+REG_ASC_IR(Erf).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcDefaultTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Sign).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcSignTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
