@@ -1102,8 +1102,8 @@ Status FftsPlusProtoTransfer::InitAicpuCtx(const domi::FftsPlusCtxDef &task_def,
   // copy so_name
   const auto &so_name = kernel.so_name();
   const size_t so_name_len = so_name.size() + 1U;  // Need copy terminate byte '\0' to device.
-  void *so_name_addr = nullptr;
-  GE_CHK_RT_RET(rtMalloc(&so_name_addr, so_name_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  void *so_name_addr = davinci_model_->MallocDynamicMemory(so_name_len);
+  GE_ASSERT_NOTNULL(so_name_addr);
   ext_info_addrs_.emplace_back(so_name_addr);
   GE_CHK_RT_RET(rtMemcpy(so_name_addr, so_name_len, so_name.data(), so_name_len, RT_MEMCPY_HOST_TO_DEVICE));
   ctx->usrData[kSoNameAddrLIndex] = static_cast<uint32_t>(PtrToValue(so_name_addr) & k32BitsMask);
@@ -1118,8 +1118,8 @@ Status FftsPlusProtoTransfer::InitAicpuCtx(const domi::FftsPlusCtxDef &task_def,
   // copy kernel_name
   const auto &kernel_name = kernel.kernel_name();
   const size_t kernel_name_len = kernel_name.size() + 1U;  // Need copy terminate byte '\0' to device.
-  void *kernel_name_addr = nullptr;
-  GE_CHK_RT_RET(rtMalloc(&kernel_name_addr, kernel_name_len, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  void *kernel_name_addr = davinci_model_->MallocDynamicMemory(kernel_name_len);
+  GE_ASSERT_NOTNULL(kernel_name_addr);
   ext_info_addrs_.emplace_back(kernel_name_addr);
   GE_CHK_RT_RET(
       rtMemcpy(kernel_name_addr, kernel_name_len, kernel_name.data(), kernel_name_len, RT_MEMCPY_HOST_TO_DEVICE));
@@ -1199,8 +1199,8 @@ Status FftsPlusProtoTransfer::InitAicpuFwkExtInfo(const OpDescPtr &op_desc, cons
     return SUCCESS; // ext_info is empty.
   }
 
-  void *aicpu_ext_info_addr = nullptr;
-  GE_CHK_RT_RET(rtMalloc(&aicpu_ext_info_addr, ext_handle->GetExtInfoLen(), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  void *aicpu_ext_info_addr = davinci_model_->MallocDynamicMemory(ext_handle->GetExtInfoLen());
+  GE_ASSERT_NOTNULL(aicpu_ext_info_addr);
   ext_info_addrs_.emplace_back(aicpu_ext_info_addr);
   GE_CHK_RT_RET(rtMemcpy(aicpu_ext_info_addr, ext_handle->GetExtInfoLen(), ext_handle->GetExtInfo(),
                          ext_handle->GetExtInfoLen(), RT_MEMCPY_HOST_TO_DEVICE));
@@ -1216,7 +1216,8 @@ Status FftsPlusProtoTransfer::InitAicpuFwkExtInfo(const OpDescPtr &op_desc, cons
                     op_desc->GetName().c_str());
 
   // 5. Return result
-  GE_CHK_RT_RET(rtMalloc(&addr, sizeof(STR_FWK_OP_KERNEL), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  addr = davinci_model_->MallocDynamicMemory(sizeof(STR_FWK_OP_KERNEL));
+  GE_ASSERT_NOTNULL(addr);
   ext_info_addrs_.emplace_back(addr);
   GE_CHK_RT_RET(rtMemcpy(addr, sizeof(STR_FWK_OP_KERNEL), static_cast<void *>(fwk_op_kernel),
                          sizeof(STR_FWK_OP_KERNEL), RT_MEMCPY_HOST_TO_DEVICE));
@@ -1249,8 +1250,8 @@ Status FftsPlusProtoTransfer::InitAicpuExtInfo(const OpDescPtr &op_desc, const d
   }
   size_t aicpu_ext_malloc_size = 0UL;
   GE_ASSERT_TRUE(!ge::MulOverflow(ext_handle->GetExtInfoLen(), thread_num, aicpu_ext_malloc_size));
-  void *aicpu_ext_info_addr = nullptr;
-  GE_CHK_RT_RET(rtMalloc(&aicpu_ext_info_addr, aicpu_ext_malloc_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  void *aicpu_ext_info_addr = davinci_model_->MallocDynamicMemory(aicpu_ext_malloc_size);
+  GE_ASSERT_NOTNULL(aicpu_ext_info_addr);
   ext_info_addrs_.emplace_back(aicpu_ext_info_addr);
   size_t aicpu_ext_info_len = 0UL;
   GE_ASSERT_TRUE(!ge::MulOverflow((thread_num - 1U), task_param_offset, aicpu_ext_info_len));

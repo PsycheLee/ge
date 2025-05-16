@@ -20,32 +20,15 @@ Status SuperKernel::Launch(rtStream_t stream, const uint32_t dump_flag,
   const void *args[] = {this->GetNavTablePtr(),
                         ValueToPtr(this->GetNavTableSize())};
 
-  rtError_t rt_ret = rtMalloc(&device_args_addr_, sizeof(args), RT_MEMORY_HBM,
-                              GE_MODULE_NAME_U16);
-  GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                  REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%" PRIu64 ", ret:%d",
-                                    static_cast<uint64_t>(sizeof(args)), rt_ret);
-                  GELOGE(RT_FAILED, "[Call][RtMalloc] failied, size:%lu, ret:%d", sizeof(args), rt_ret);
-                  return RT_ERROR_TO_GE_STATUS(rt_ret);)
-  rt_ret = rtMemcpy(reinterpret_cast<void *>(device_args_addr_), sizeof(args), reinterpret_cast<void *>(args),
-                    sizeof(args), RT_MEMCPY_HOST_TO_DEVICE);
-  GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                  (void)rtFree(device_args_addr_);
-                  REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", ret:%d",
-                                    static_cast<uint64_t>(sizeof(args)), rt_ret);
-                  GELOGE(RT_FAILED, "[Call][RtMemcpy] failied, size:%lu, ret:%d", sizeof(args), rt_ret);
-                  return RT_ERROR_TO_GE_STATUS(rt_ret);)
+  device_args_addr_ = davinci_model_->MallocDynamicMemory(sizeof(args));
+  GE_ASSERT_NOTNULL(device_args_addr_);
+  GE_CHK_RT_RET(rtMemcpy(reinterpret_cast<void *>(device_args_addr_), sizeof(args), reinterpret_cast<void *>(args),
+                         sizeof(args), RT_MEMCPY_HOST_TO_DEVICE));
   SetTaskTag(op_name);
   rtArgsEx_t args_ex = {};
   args_ex.args = device_args_addr_;
   args_ex.argsSize = static_cast<uint32_t>(sizeof(args));
-  rt_ret = rtKernelLaunchWithFlagV2(func_stub, block_dim_, &args_ex, nullptr, stream, dump_flag, nullptr);
-  GE_IF_BOOL_EXEC(
-      rt_ret != RT_ERROR_NONE,
-      (void)rtFree(device_args_addr_);
-      REPORT_CALL_ERROR("E19999", "Call rtKernelLaunchWithFlagV2 failed, dump_flag:%u, ret:%d", dump_flag, rt_ret);
-      GELOGE(RT_FAILED, "[Call][rtKernelLaunchWithFlagV2] failied. error: %d", rt_ret);
-      return RT_ERROR_TO_GE_STATUS(rt_ret);)
+  GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(func_stub, block_dim_, &args_ex, nullptr, stream, dump_flag, nullptr));
   return SUCCESS;
 }
 

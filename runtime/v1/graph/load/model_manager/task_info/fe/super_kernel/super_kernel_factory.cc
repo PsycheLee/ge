@@ -54,7 +54,8 @@ Status SuperKernelFactory::Init() {
 
 Status SuperKernelFactory::FuseKernels(const std::vector<const void *> &stub_func_list,
                                        const std::vector<void *> &args_addr_list, const uint32_t block_dim,
-                                       std::unique_ptr<skt::SuperKernel> &h) const {
+                                       std::unique_ptr<skt::SuperKernel> &h,
+                                       DavinciModel *davinci_model) const {
   // Iterate through the ops to be fused
   // Each subkernel to be fused contains 2 fields: fn address offset, args
   // address.
@@ -100,22 +101,12 @@ Status SuperKernelFactory::FuseKernels(const std::vector<const void *> &stub_fun
     nav_table[(i * kFusedKernelSizeUnit) + 1U] = PtrToValue(args_addr_list[i]);
     GELOGD("SKT: fuseKernels args base address %lu", nav_table[(i * kFusedKernelSizeUnit) + 1U]);
   }
-  rt_ret = rtMalloc(&hbm_nav_table_addr, nav_table_size, RT_MEMORY_HBM,
-                    GE_MODULE_NAME_U16);
-  GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                  REPORT_CALL_ERROR("E19999", "Call rtMalloc failed, size:%" PRIu64 ", "
-			            "ret:%d", nav_table_size, rt_ret);
-                  GELOGE(RT_FAILED, "[Call][RtMalloc] failed, size:%lu, ret:%d", nav_table_size, rt_ret);
-                  return RT_ERROR_TO_GE_STATUS(rt_ret);)
-  rt_ret = rtMemcpy(static_cast<void *>(hbm_nav_table_addr), nav_table_size,
-                    static_cast<void *>(nav_table.data()), nav_table_size, RT_MEMCPY_HOST_TO_DEVICE);
-  GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
-                  REPORT_CALL_ERROR("E19999", "Call rtMemcpy failed, size:%" PRIu64 ", "
-			            "ret:%d", nav_table_size, rt_ret);
-                  GELOGE(RT_FAILED, "[Call][RtMemcpy] failed, size:%lu, ret:%d", nav_table_size, rt_ret);
-                  GE_CHK_RT(rtFree(hbm_nav_table_addr)); return RT_ERROR_TO_GE_STATUS(rt_ret);)
+  hbm_nav_table_addr = davinci_model->MallocDynamicMemory(static_cast<size_t>(nav_table_size));
+  GE_ASSERT_NOTNULL(hbm_nav_table_addr);
+  GE_CHK_RT_RET(rtMemcpy(static_cast<void *>(hbm_nav_table_addr), nav_table_size,
+                         static_cast<void *>(nav_table.data()), nav_table_size, RT_MEMCPY_HOST_TO_DEVICE));
   // Create the necessary metadata for the super kernel
-  h = MakeUnique<skt::SuperKernel>(this->func_stub_, hbm_nav_table_addr, nav_table_size, block_dim);
+  h = MakeUnique<skt::SuperKernel>(this->func_stub_, hbm_nav_table_addr, nav_table_size, block_dim, davinci_model);
   GE_CHECK_NOTNULL(h);
   return SUCCESS;
 }

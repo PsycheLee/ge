@@ -14,11 +14,34 @@
 #include "graph/load/model_manager/task_args_refresh_type_classifier.h"
 #include "task_args_refresh_type_classifier_common_header.h"
 namespace ge {
+class StubMemoryBlockManager : public MemoryBlockManager {
+ public:
+  explicit StubMemoryBlockManager(const uint32_t mem_type = RT_MEMORY_HBM)
+      : MemoryBlockManager(mem_type), memory_type_(mem_type) {
+  }
+  ~StubMemoryBlockManager() = default;
+  void *Malloc(const std::string &purpose, const int64_t size) override {
+    auto ptr = MemoryBlockManager::Malloc(purpose, size);
+    addrs_to_mem_info_[(void *)ptr] = gert::RuntimeStubImpl::MemoryInfo{(void *)ptr, static_cast<size_t>(size),
+                                                                        memory_type_, GE_MODULE_NAME_U16};
+    GELOGI("stub malloc success, ptr: %p, size: %lld, mem_type: %d", ptr, size, memory_type_);
+    return ptr;
+  }
+  const std::unordered_map<void *, gert::RuntimeStubImpl::MemoryInfo> &GetAllocatedRtsMemory() const {
+    return addrs_to_mem_info_;
+  }
+ private:
+  const rtMemType_t memory_type_;
+  std::unordered_map<void *, gert::RuntimeStubImpl::MemoryInfo> addrs_to_mem_info_;
+};
+
 class FixedAddrBulkChecker {
  public:
-  FixedAddrBulkChecker(const gert::GertRuntimeStub &runtime_stub, const ModelArgsManager::FixedAddrBulk &fab,
+  FixedAddrBulkChecker(const gert::GertRuntimeStub &runtime_stub, StubMemoryBlockManager *allocator,
+                       const ModelArgsManager::FixedAddrBulk &fab,
                        const std::unordered_map<std::string, std::vector<size_t>> &node_names_to_task_indexes)
-      : runtime_stub_(runtime_stub), fab_(fab), node_names_to_task_indexes_(node_names_to_task_indexes) {}
+      : runtime_stub_(runtime_stub), allocator_(allocator), fab_(fab),
+        node_names_to_task_indexes_(node_names_to_task_indexes) {}
 
   bool Check(std::string &ret) const {
     std::stringstream ss;
@@ -51,25 +74,38 @@ class FixedAddrBulkChecker {
 
  private:
   const gert::RuntimeStubImpl::MemoryInfo *CheckExists(std::stringstream &ss) const {
-    if (fab_.device_addr.Get() == 0UL) {
+    if (fab_.device_addr == nullptr) {
       ss << "Fixed addr bulk does not exists";
       return nullptr;
     }
-    auto &addrs_to_mem_info = runtime_stub_.GetRtsRuntimeStub().GetAllocatedRtsMemory();
-    auto base_addr = fab_.device_addr.Get();
-    auto iter = addrs_to_mem_info.find((void *)base_addr);
-    if (iter == addrs_to_mem_info.end()) {
-      ss << "Fixed memory addr " << std::hex << base_addr << "does not exists from rts";
+    const gert::RuntimeStubImpl::MemoryInfo *mem_info = nullptr;
+    if (allocator_ != nullptr) {
+      auto &addrs_to_mem_info = allocator_->GetAllocatedRtsMemory();
+      auto base_addr = fab_.device_addr;
+      auto iter = addrs_to_mem_info.find(base_addr);
+      if (iter == addrs_to_mem_info.end()) {
+        ss << "Fixed memory addr " << std::hex << base_addr << "does not exists from allocator";
+        return nullptr;
+      }
+      mem_info = &iter->second;
+    } else {
+      auto &addrs_to_mem_info = runtime_stub_.GetRtsRuntimeStub().GetAllocatedRtsMemory();
+      auto base_addr = fab_.device_addr;
+      auto iter = addrs_to_mem_info.find(base_addr);
+      if (iter == addrs_to_mem_info.end()) {
+        ss << "Fixed memory addr " << std::hex << base_addr << "does not exists from rts";
+        return nullptr;
+      }
+      mem_info = &iter->second;
+    }
+    if (mem_info->rts_mem_type != RT_MEMORY_TS) {
+      ss << "Invalid rts memory type " << std::hex << mem_info->rts_mem_type << ", expect RT_MEMORY_TS";
       return nullptr;
     }
-    if (iter->second.rts_mem_type != RT_MEMORY_TS) {
-      ss << "Invalid rts memory type " << std::hex << iter->second.rts_mem_type << ", expect RT_MEMORY_TS";
-      return nullptr;
-    }
-    return &iter->second;
+    return mem_info;
   }
   bool CheckAllPiecesAddrInBaseRange(const gert::RuntimeStubImpl::MemoryInfo *mem_info, std::stringstream &ss) const {
-    auto base_addr = fab_.device_addr.Get();
+    auto base_addr = PtrToValue(fab_.device_addr);
     auto len = mem_info->size;
 
     for (const auto &piece : fab_.pieces) {
@@ -124,6 +160,7 @@ class FixedAddrBulkChecker {
 
  private:
   const gert::GertRuntimeStub &runtime_stub_;
+  const StubMemoryBlockManager *allocator_;
   const ModelArgsManager::FixedAddrBulk &fab_;
   const std::unordered_map<std::string, std::vector<size_t>> &node_names_to_task_indexes_;
   // 每个vector元素代表相同fixed地址的所有piece

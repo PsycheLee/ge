@@ -15,6 +15,7 @@
 #include "framework/common/debug/log.h"
 #include "mmpa/mmpa_api.h"
 #include "external/graph/types.h"
+#include "graph/load/model_manager/davinci_model.h"
 
 namespace ge {
 namespace skt {
@@ -43,7 +44,8 @@ class SuperKernelFactory {
   static SuperKernelFactory &GetInstance();
   Status Init();
   Status FuseKernels(const std::vector<const void *> &stub_func_list, const std::vector<void *> &args_addr_list,
-                     const uint32_t block_dim, std::unique_ptr<skt::SuperKernel> &h) const;
+                     const uint32_t block_dim, std::unique_ptr<skt::SuperKernel> &h,
+                     DavinciModel *davinci_model) const;
 };
 }  // namespace skt
 }  // namespace ge

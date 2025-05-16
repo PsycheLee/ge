@@ -90,7 +90,7 @@ class FftsPlusProtoTransfer {
   void SetGetEventIdHandle(const FftsGetEventIdHandle &handle) { get_event_id_ = handle; }
   void SetIsDumpHandle(const FftsIsDumpHandle &handle) { is_dump_ = handle; }
   void SetSaveL0DumpInfoHandle(const FftsSaveL0DumpInfoHandle &handle) { save_l0_dump_info_handle_ = handle; }
-  void SetDavinciModel(const DavinciModel *const davinci_model) { davinci_model_ = davinci_model; }
+  void SetDavinciModel(DavinciModel *davinci_model) { davinci_model_ = davinci_model; }
   const std::vector<FusionOpInfo> &GetAllFusionOpInfo() const { return fusion_op_info_; }
   Status GenCtxLevel1RefreshInfo(const AddrType2CtxAddrInfo &addr_type_2_ctx_addr_infos,
                                  const std::vector<TaskArgsRefreshInfo> &args_fresh_infos,
@@ -219,7 +219,7 @@ class FftsPlusProtoTransfer {
 
   std::vector<void *> &ext_info_addrs_;
   const RuntimeParam &runtime_param_;
-  const DavinciModel *davinci_model_{nullptr};
+  DavinciModel *davinci_model_{nullptr};
   uint32_t logic_stream_id_{0xFFFFFFFFU};
   std::vector<FusionOpInfo> fusion_op_info_;
   std::map<uint32_t, std::set<uint32_t>> ctx_additional_data_;
