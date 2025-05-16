@@ -209,7 +209,7 @@ class UtestFusionStrategySolver : public testing::Test {
     *x3Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
     ge::ascir_op::Concat concat(graph.GetName().c_str());
-    concat.x = {x1.y, x2.y, x3.y};
+    concat.x = {x1Local.y, x2Local.y, x3Local.y};
     concat.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     *concat.y.axis = {a.id, b.id, c.id, d.id, e.id};
     *concat.y.repeats = {A, B, C, D, E};

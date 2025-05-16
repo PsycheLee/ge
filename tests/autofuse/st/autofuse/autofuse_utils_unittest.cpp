@@ -26,7 +26,7 @@ namespace ge {
 class AutofuseUtilsTest : public testing::Test {
  protected:
   void SetUp() override {
-    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
+    dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
@@ -209,7 +209,7 @@ static std::shared_ptr<ge::AscGraph> CreatConcatAscGraph(ge::AscGraph &graph) {
   *x3Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
   ge::ascir_op::Concat concat(graph.GetName().c_str());
-  concat.x = {x1.y, x2.y, x3.y};
+  concat.x = {x1Local.y, x2Local.y, x3Local.y};
   concat.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
   *concat.y.axis = {a.id, b.id, c.id, d.id, e.id};
   *concat.y.repeats = {A, B, C, D, E};

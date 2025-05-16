@@ -976,6 +976,13 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
               "fuse.");
           return FAILED;
         }
+      } else {
+        // 能循环合并时，如果输入node多引用输出、后续子图有view，不能融合
+        if ((!CurNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.HasMulReference() &&
+             (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
+          GELOGD("pre node not single reference and cur node not simplest load, can't fuse.");
+          return FAILED;
+        }
       }
     }
   }
