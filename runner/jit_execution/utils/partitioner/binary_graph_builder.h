@@ -43,7 +43,9 @@ class BinaryGraphBuilder {
 
   ComputeGraphPtr BuildGraph(const std::vector<NodePtr> &nodes, const std::string name);
   Status GetIOMapping(BinaryGraphIOLinkage &io_link);
-  Status ReplaceVarInputNode(BinaryGraphIOLinkage &io_link);
+  // preserve the variable and const nodes in the original graph and repalce data node in remaining graph
+  Status ReplaceInputNode(BinaryGraphIOLinkage &io_link);
+  // merge the output nodes corresponding to nodes with single output and multiple references in remaining graph
   Status MergeSameInputNode(BinaryGraphIOLinkage &io_link);
   Status SetInputNodeDesc(BinaryGraphIOLinkage &io_link);
  private:
@@ -52,11 +54,20 @@ class BinaryGraphBuilder {
   Status GetIOIdxMapping(BinaryGraphIOLinkage &io_link);
   Status FindIOIdxMappingAndSet(BinaryGraphIOLinkage &io_link, std::string out_node_name,
                                 int32_t out_node_idx, int32_t out_idx);
-  void DebugIOMapping(const BinaryGraphIOLinkage &io_link);
+  Status DebugIOMapping(const BinaryGraphIOLinkage &io_link) const;
   bool CheckPeerNodeIsValid(std::list<std::pair<std::string, uint32_t>> peer_data,
                             std::vector<NodePtr> peer_nodes);
-  bool IsVarNode(const NodePtr &node);
+  bool IsReplaceNode(const NodePtr &node) const;
   Status ReplaceNode(const NodePtr &src_node, const NodePtr &dst_node, ComputeGraphPtr graph);
+  Status UpdateNetOutNode(const BinaryGraphIOLinkage &io_link) const;
+  OpDescPtr MakeNetOutputDesc(const BinaryGraphIOLinkage &io_link,
+                              std::vector<OutDataAnchorPtr> &peer_out_data_anchors,
+                              std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const;
+  Status AddNetOutputNodeWithLink(const BinaryGraphIOLinkage &io_link,
+                                  const OpDescPtr &net_output_desc,
+                                  const std::vector<OutDataAnchorPtr> &peer_out_data_anchors,
+                                  const std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const;
+  Status RemoveOutputNode(const BinaryGraphIOLinkage &io_link, std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const;
  private:
   GraphMapping binary_graph_mapping_;
 };

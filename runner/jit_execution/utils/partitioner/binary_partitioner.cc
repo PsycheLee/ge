@@ -51,6 +51,7 @@ Status BinaryPartitioner::Partition(const ComputeGraphPtr &graph,
   io_link.uninfer_nodes = uninfer_nodes;
 
   GE_ASSERT_SUCCESS(graph_builder_.GetIOMapping(io_link));
+  GE_ASSERT_SUCCESS(graph_builder_.ReplaceInputNode(io_link));
   GE_ASSERT_SUCCESS(graph_builder_.MergeSameInputNode(io_link));
   auto ret = graph_builder_.SetInputNodeDesc(io_link);
   p_ret.out_idx_2_in_idxs = io_link.out_idx_2_in_idxs;

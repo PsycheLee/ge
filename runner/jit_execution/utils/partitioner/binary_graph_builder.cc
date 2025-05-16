@@ -14,6 +14,9 @@
 #include "graph/debug/ge_op_types.h"
 #include "graph/debug/ge_attr_define.h"
 #include "common/checker.h"
+#include "graph/utils/op_type_utils.h"
+#include "graph/utils/node_utils.h"
+#include "graph/debug/ge_util.h"
 
 using namespace ge;
 
@@ -120,13 +123,13 @@ Status BinaryGraphBuilder::FindIOIdxMappingAndSet(BinaryGraphIOLinkage &io_link,
   for (const auto &in_data_pair : peer_data->second) {
     auto node = io_link.remaining_graph->FindNode(in_data_pair.first);
     GE_ASSERT_NOTNULL(node, "FindIOIdxMappingAndSet failed! remaining garph node:%s is not exist", in_data_pair.first.c_str());
-
+    GE_ASSERT_NOTNULL(node->GetInDataAnchor(in_data_pair.second), "node:%s in data anchor null", in_data_pair.first.c_str());
     auto in_data_anchor = node->GetInDataAnchor(in_data_pair.second)->GetPeerOutAnchor();
     GE_ASSERT_NOTNULL(in_data_anchor, "FindIOIdxMappingAndSet failed! remaining garph node:%s has no in data",
                       in_data_pair.first.c_str());
 
     auto in_data_node = in_data_anchor->GetOwnerNode();
-    if (IsVarNode(in_data_node)) {
+    if (IsReplaceNode(in_data_node)) {
       continue;
     }
     auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
@@ -155,24 +158,99 @@ bool BinaryGraphBuilder::CheckPeerNodeIsValid(std::list<std::pair<std::string, u
   return true;
 }
 
-Status BinaryGraphBuilder::ReplaceVarInputNode(BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::ReplaceInputNode(BinaryGraphIOLinkage &io_link) {
   auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netout_node);
   auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
+  bool has_replace_node = false;
   for (const auto &io_pair : io_link.out_idx_2_in_idxs) {
+    GE_ASSERT_NOTNULL(netout_node->GetInDataAnchor(io_pair.first));
+    GE_ASSERT_NOTNULL(netout_node->GetInDataAnchor(io_pair.first)->GetPeerOutAnchor());
     auto out_node = netout_node->GetInDataAnchor(io_pair.first)->GetPeerOutAnchor()->GetOwnerNode();
-    if (IsVarNode(out_node)) {
-      auto var_node = io_link.remaining_graph->FindNode(out_node->GetName());
-      if (var_node == nullptr) {
-        var_node = io_link.remaining_graph->AddNode(GraphUtils::CopyOpDesc(out_node->GetOpDesc()));
-        GE_ASSERT_NOTNULL(var_node);
+    if (IsReplaceNode(out_node)) {
+      auto dst_node = io_link.remaining_graph->FindNode(out_node->GetName());
+      if (dst_node == nullptr) {
+        dst_node = io_link.remaining_graph->AddNode(GraphUtils::CopyOpDesc(out_node->GetOpDesc()));
+        GE_ASSERT_NOTNULL(dst_node);
       }
       auto replaced_node = in_data_nodes.at(io_pair.second);
-      GE_ASSERT_SUCCESS(ReplaceNode(replaced_node, var_node, io_link.remaining_graph));
+      GE_ASSERT_SUCCESS(ReplaceNode(replaced_node, dst_node, io_link.remaining_graph));
+      has_replace_node = true;
     }
   }
+  if (!has_replace_node) {
+    return GRAPH_SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(UpdateNetOutNode(io_link));
+  GE_ASSERT_SUCCESS(io_link.remaining_graph->TopologicalSorting());
   io_link.out_idx_2_in_idxs.clear();
   return GetIOIdxMapping(io_link);
+}
+
+Status BinaryGraphBuilder::UpdateNetOutNode(const BinaryGraphIOLinkage &io_link) const {
+  std::vector<OutDataAnchorPtr> peer_out_data_anchors;
+  std::vector<OutControlAnchorPtr> peer_out_ctrl_anchors;
+  auto node_desc = MakeNetOutputDesc(io_link, peer_out_data_anchors, peer_out_ctrl_anchors);
+  GE_ASSERT_NOTNULL(node_desc);
+  GE_ASSERT_SUCCESS(RemoveOutputNode(io_link, peer_out_ctrl_anchors));
+  GE_ASSERT_SUCCESS(AddNetOutputNodeWithLink(io_link, node_desc, peer_out_data_anchors, peer_out_ctrl_anchors));
+  return GRAPH_SUCCESS;
+}
+
+OpDescPtr BinaryGraphBuilder::MakeNetOutputDesc(const BinaryGraphIOLinkage &io_link,
+                                                std::vector<OutDataAnchorPtr> &peer_out_data_anchors,
+                                                std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const {
+  const std::string node_name = "Node_Output";
+  OpDescPtr net_output_desc = ComGraphMakeShared<OpDesc>(node_name, NETOUTPUT);
+  GE_ASSERT_NOTNULL(net_output_desc);
+  auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netout_node);
+  for (const auto &in_data_anchor : netout_node->GetAllInDataAnchors()) {
+    auto peer_out_anchor = in_data_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(peer_out_anchor, "GetPeerOutAnchor failed! out_node_idx:%d is not exist", in_data_anchor->GetIdx());
+    auto out_node = peer_out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(out_node, "GetOwnerNode failed! out_node_idx:%d is not exist", in_data_anchor->GetIdx());
+    GE_ASSERT_NOTNULL(out_node->GetOpDesc());
+    if (IsReplaceNode(out_node)) {
+      peer_out_ctrl_anchors.push_back(out_node->GetOutControlAnchor());
+      continue;
+    }
+    ge::GeTensorDesc tensor = out_node->GetOpDesc()->GetOutputDesc(static_cast<uint32_t>(peer_out_anchor->GetIdx()));
+    GE_ASSERT_SUCCESS(net_output_desc->AddInputDesc(tensor));
+    peer_out_data_anchors.push_back(peer_out_anchor);
+  }
+  return net_output_desc;
+}
+
+Status BinaryGraphBuilder::AddNetOutputNodeWithLink(const BinaryGraphIOLinkage &io_link,
+                                                    const OpDescPtr &net_output_desc,
+                                                    const std::vector<OutDataAnchorPtr> &peer_out_data_anchors,
+                                                    const std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const {
+  const NodePtr net_output = io_link.sliced_graph->AddNode(net_output_desc);
+  GE_ASSERT_NOTNULL(net_output);
+  io_link.sliced_graph->SetNetOutputNode(net_output);
+  for (size_t i = 0U; i < peer_out_data_anchors.size(); i++) {
+    GE_ASSERT_SUCCESS(GraphUtils::AddEdge(peer_out_data_anchors[i],
+                      net_output->GetInDataAnchor(static_cast<int32_t>(i))));
+  }
+  for (size_t i = 0U; i < peer_out_ctrl_anchors.size(); i++) {
+    GE_ASSERT_SUCCESS(GraphUtils::AddEdge(peer_out_ctrl_anchors[i], net_output->GetInControlAnchor()));
+  }
+  io_link.sliced_graph->SetOutputSize(net_output->GetInDataNodesSize());
+  return GRAPH_SUCCESS;
+}
+
+Status BinaryGraphBuilder::RemoveOutputNode(const BinaryGraphIOLinkage &io_link,
+                                            std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const {
+  auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netout_node);
+  GE_ASSERT_NOTNULL(netout_node->GetInControlAnchor());
+  for (auto it : netout_node->GetInControlAnchor()->GetPeerOutControlAnchors()) {
+    peer_out_ctrl_anchors.push_back(it);
+  }
+  ge::NodeUtils::UnlinkAll(*netout_node);
+  GE_ASSERT_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(io_link.sliced_graph, netout_node));
+  return GRAPH_SUCCESS;
 }
 
 Status BinaryGraphBuilder::MergeSameInputNode(BinaryGraphIOLinkage &io_link) {
@@ -196,6 +274,7 @@ Status BinaryGraphBuilder::MergeSameInputNode(BinaryGraphIOLinkage &io_link) {
 }
 
 Status BinaryGraphBuilder::ReplaceNode(const NodePtr &src_node, const NodePtr &dst_node, ComputeGraphPtr graph) {
+  GE_ASSERT_NOTNULL(src_node->GetOutDataAnchor(0));
   auto peer_node_anchors = src_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
   GE_ASSERT_SUCCESS(GraphUtils::ReplaceEdgeSrc(src_node->GetOutDataAnchor(0), peer_node_anchors.at(0), dst_node->GetOutDataAnchor(0)),
                     "ReplaceNode failed! ReplaceEdgeSrc failed, src:%s dst:%s", src_node->GetName().c_str(), dst_node->GetName().c_str());
@@ -207,6 +286,7 @@ Status BinaryGraphBuilder::ReplaceNode(const NodePtr &src_node, const NodePtr &d
 Status BinaryGraphBuilder::SetInputNodeDesc(BinaryGraphIOLinkage &io_link) {
   auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
   for (const auto &in_data_node : in_data_nodes) {
+    GE_ASSERT_NOTNULL(in_data_node->GetOutDataAnchor(0));
     auto peer_in_anchors = in_data_node->GetOutDataAnchor(0)->GetPeerInDataAnchors();
     auto in_node = peer_in_anchors.at(0)->GetOwnerNode();
     auto in_node_desc = in_node->GetOpDesc()->GetInputDesc(peer_in_anchors.at(0)->GetIdx());
@@ -219,20 +299,25 @@ Status BinaryGraphBuilder::SetInputNodeDesc(BinaryGraphIOLinkage &io_link) {
   return GRAPH_SUCCESS;
 }
 
-bool BinaryGraphBuilder::IsVarNode(const NodePtr &node) {
-  if (node->GetType() == VARIABLE || node->GetType() == VARIABLEV2) {
+bool BinaryGraphBuilder::IsReplaceNode(const NodePtr &node) const {
+  if (node->GetType() == VARIABLE || node->GetType() == VARIABLEV2 || node->GetType() == CONSTANT ||
+      node->GetType() == CONSTANTOP) {
     return true;
   }
   return false;
 }
 
-void BinaryGraphBuilder::DebugIOMapping(const BinaryGraphIOLinkage &io_link) {
+Status BinaryGraphBuilder::DebugIOMapping(const BinaryGraphIOLinkage &io_link) const {
   auto netout_node = io_link.sliced_graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netout_node);
   auto in_data_nodes = io_link.remaining_graph->GetInputNodes();
   GELOGI("io map size:%zu", io_link.out_idx_2_in_idxs.size());
   for (const auto &io_idx_pair : io_link.out_idx_2_in_idxs) {
+    GE_ASSERT_NOTNULL(netout_node->GetInDataAnchor(io_idx_pair.first));
+    GE_ASSERT_NOTNULL(netout_node->GetInDataAnchor(io_idx_pair.first)->GetPeerOutAnchor());
     auto out_name = netout_node->GetInDataAnchor(io_idx_pair.first)->GetPeerOutAnchor()->GetOwnerNode()->GetName();
     auto out_idx = netout_node->GetInDataAnchor(io_idx_pair.first)->GetPeerOutAnchor()->GetIdx();
+    GE_ASSERT_NOTNULL(in_data_nodes.at(io_idx_pair.second)->GetOutDataAnchor(0));
     auto in_name = in_data_nodes.at(io_idx_pair.second)->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode()->GetName();
     auto in_idx = in_data_nodes.at(io_idx_pair.second)->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetIdx();
     int64_t in_idx_attr;
@@ -248,4 +333,5 @@ void BinaryGraphBuilder::DebugIOMapping(const BinaryGraphIOLinkage &io_link) {
          << ", data_idx_attr:" << in_idx_attr;
   GELOGI("GetIOIdxMapping:%s", info.str().c_str());
   }
+  return GRAPH_SUCCESS;
 }

@@ -149,7 +149,7 @@ TEST_F(BinaryPartitionerUT, return_sliced_graph_and_remaining_graph_when_input_i
   EXPECT_TRUE(CheckNodesIsExist(partition_result.remaining_graph, uninfer_nodes));
   EXPECT_EQ(partition_result.sliced_graph->GetAllNodesSize(), 9);
   EXPECT_EQ(partition_result.remaining_graph->GetAllNodesSize(), 6);
-  EXPECT_EQ(partition_result.out_idx_2_in_idxs.size(), 3);
+  EXPECT_EQ(partition_result.out_idx_2_in_idxs.size(), 2);
 }
 
 TEST_F(BinaryPartitionerUT, return_failed_when_input_nodes_empty) {

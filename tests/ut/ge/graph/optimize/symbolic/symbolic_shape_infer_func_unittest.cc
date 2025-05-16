@@ -4188,7 +4188,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
      ASSERT_EQ(guard_infos.size(), 2);
      const std::set<std::string> expect_guard = {
-       "ExpectNe(s8, (Floor((s8 / (s6))) * s6))", "ExpectNe(0, s6)"};
+       "ExpectNe(0, Mod(s8, s6))", "ExpectNe(0, s6)"};
      for (auto &iter : guard_infos) {
        EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
@@ -4277,7 +4277,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
     ASSERT_EQ(assert_infos.size(), 3);
     const std::set<std::string> assert_guard = {
-      "ExpectLt(0, s4)", "ExpectLt(0, s5)","ExpectEq(s7, (2 * Floor((Rational(1 , 2) * s7))))"};
+      "ExpectLt(0, s4)", "ExpectLt(0, s5)","ExpectEq(0, Mod(s7, 2))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4314,7 +4314,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
         "ExpectNe(1, (s2 - (-1 + s5)))", "ExpectEq(0, s0)",
         "ExpectNe(0, s3)", "ExpectNe(1, (s1 - (-1 + s4)))",
         "ExpectNe(0, (s3 / (s6)))",
-        "ExpectEq(s3, (Floor((s3 / (s6))) * s6))", "ExpectNe(0, s6)"};
+        "ExpectEq(0, Mod(s3, s6))", "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
@@ -4322,7 +4322,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 7);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (s1 - (-1 + s4)))",
                                                 "ExpectLe(0, s7)",
                                                 "ExpectLe(0, s0)",
@@ -4409,7 +4409,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
                                                 "ExpectNe(1, (s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4418,9 +4418,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 6);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
-                                                "ExpectEq(s7, (2 * Floor((Rational(1 , 2) * s7))))",
+                                                "ExpectEq(0, Mod(s7, 2))",
                                                 "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4470,7 +4470,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(1, (4 + s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)",
                                                 "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4480,7 +4480,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (3 + s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (3 + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4519,7 +4519,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
                                                 "ExpectNe(1, (s1 - ((-1 + s4) * 2)))",
                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4529,7 +4529,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (-1 + s1 - ((-1 + s4) * 2)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (-1 + s2 - ((-1 + s5) * 2)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4562,7 +4562,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
                                                 "ExpectNe(1, (s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4570,7 +4570,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
     ASSERT_EQ(assert_infos.size(), 3);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))"};
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4609,7 +4609,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(1, (1 + s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)",
                                                 "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4618,7 +4618,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 5);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4658,24 +4658,26 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     // 48
     ASSERT_EQ(out_shape->GetDim(0), s0);
     // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), (s1 - Symbol(3) + s4 - (s4 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1).Simplify(), (Symbol(2) * sym::Floor((s4 - Symbol(2)) / Symbol(2))
+      - Symbol(1) + sym::Mod(s4 - Symbol(2), Symbol(2)) + s1 - (s4 - Symbol(1))) / Symbol(2) + Symbol(1));
     // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), (s2 - Symbol(3) + s5 - (s5 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2).Simplify(), (Symbol(2) * sym::Floor((s5 - Symbol(2)) / Symbol(2))
+      - Symbol(1) + sym::Mod(s5 - Symbol(2), Symbol(2)) + s2 - (s5 - Symbol(1))) / Symbol(2) + Symbol(1));
     // 64
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 13);
     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)",
                                                 "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (((-3 + s2 + s5 - (-1 + s5)) * Rational(1 , 2)) + 1))",
+                                                "ExpectNe(1, ((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
                                                 "ExpectNe(0, s0)",
                                                 "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (((-3 + s1 + s4 - (-1 + s4)) * Rational(1 , 2)) + 1))",
+                                                "ExpectNe(1, ((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
                                                 "ExpectNe(0, s2)",
                                                 "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectLt(0, (-2 + s5))",
-                                                "ExpectLe((s1 - (2 * Floor((Rational(1 , 2) * s1)))), 0)",
+                                                "ExpectLe(Mod(s1, 2), 0)",
                                                 "ExpectLt(0, (-2 + s4))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
@@ -4687,11 +4689,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectLe(0, Floor(((-2 + s4) * Rational(1 , 2))))",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectLe(0, Floor(((-2 + s5) * Rational(1 , 2))))",
-                                                "ExpectLe(0, (-3 + s1 + s4 - (-1 + s4)))",
-                                                "ExpectLe(0, (-2 + s5 - Floor(((-2 + s5) * Rational(1 , 2)))))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
-                                                "ExpectLe(0, (-2 + s4 - Floor(((-2 + s4) * Rational(1 , 2)))))",
-                                                "ExpectLe(0, (-3 + s2 + s5 - (-1 + s5)))"};
+                                                "ExpectLe(0, (Floor(((-2 + s4) * Rational(1 , 2))) + Mod((-2 + s4), 2)))",
+                                                "ExpectLe(0, (Floor(((-2 + s5) * Rational(1 , 2))) + Mod((-2 + s5), 2)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+                                                "ExpectLe(0, ((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)))",
+                                                "ExpectLe(0, ((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4742,7 +4744,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
         "ExpectNe(1, (((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
         "ExpectNe(0, s0)", "ExpectNe(0, s3)",
         "ExpectNe(1, (((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
-        "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+        "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(0, Mod(s3, s6))",
         "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4751,7 +4753,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 5);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
