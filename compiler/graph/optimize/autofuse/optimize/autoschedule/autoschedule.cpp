@@ -415,7 +415,8 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
         auto axis = graph_.FindAxis(*axis_id);
         GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", *axis_id);
         has_non_zero_stride = true;
-        if (last_brc_before_reduce) {
+        // if this is first vectorize axis, no need to align
+        if (last_brc_before_reduce && *axis_id != output_attr.vectorized_axis.front()) {
           auto size = ge::GetSizeByDataType(output_attr.dtype);
           size_product = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / size);
           vectorized_strides.emplace_back(size_product);
