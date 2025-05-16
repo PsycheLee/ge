@@ -33,7 +33,7 @@ FakeOpsKernelInfoStore g_fake_ops_kernel_info_store;
 static void MockGenerateTask() {
   auto aicore_func = [](const ge::Node &node, RunContext &context, std::vector<domi::TaskDef> &tasks) -> Status {
     auto op_desc = node.GetOpDesc();
-    op_desc->SetOpKernelLibName("AiCoreLib");
+    op_desc->SetOpKernelLibName("AIcoreEngine");
     size_t arg_size = 100;
     std::vector<uint8_t> args(arg_size, 0);
     domi::TaskDef task_def;
@@ -236,7 +236,6 @@ template <typename T>
 void Fake5DNodeEngine(GeRunningEnvFaker &ge_env, const std::vector<int64_t> &origin_shape) {
   auto ffo = MakeShared<T>();
   auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
-  auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
   // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
   // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
   // 5 indicates that cube size is 16
@@ -267,7 +266,7 @@ void Fake5DNodeEngine(GeRunningEnvFaker &ge_env, const std::vector<int64_t> &ori
          .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
          .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
          .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
-         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder).KernelBuilder(aicore_engine_builder))
+         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder))
          .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -293,7 +292,6 @@ template <typename T>
 void Fake5DNodeEngine2(GeRunningEnvFaker &ge_env) {
   auto ffo = MakeShared<T>();
   auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
-  auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
   // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
   // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
   // 5 indicates that cube size is 16
@@ -314,7 +312,7 @@ void Fake5DNodeEngine2(GeRunningEnvFaker &ge_env) {
          .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
          .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
          .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
-         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder).KernelBuilder(aicore_engine_builder))
+         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder))
          .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
@@ -1742,7 +1740,6 @@ void FakeFzNodeEngine(GeRunningEnvFaker &ge_env, const std::vector<int64_t> &con
   const std::vector<int64_t> &concat_output_shape, const std::vector<int64_t> &conv_input) {
   auto ffo = MakeShared<T>();
   auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
-  auto aicore_engine_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AIcoreEngine");
   // {c0_value, bit_value}: c0_value = 2 ^ (bit_value - 1)
   // {1, 1}, {2, 2}, {4, 3}, {8, 4}, {16, 5}, {32, 6}, {64, 7}, {128, 8}, {256, 9}
   // 5 indicates that cube size is 16
@@ -1774,7 +1771,7 @@ void FakeFzNodeEngine(GeRunningEnvFaker &ge_env, const std::vector<int64_t> &con
          .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine"))
          .Install(FakeEngine("DNN_HCCL").KernelInfoStore(kEngineNameHccl))
          .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore(kEngineNameRts).GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE"))
-         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder).KernelBuilder(aicore_engine_builder))
+         .Install(FakeEngine("AiCoreLib").GraphOptimizer("FormatOp", ffo).KernelBuilder(ops_kernel_builder))
          .Install(FakeOp(DATA).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(VARIABLE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))
          .Install(FakeOp(SHAPE).InfoStoreAndBuilder("DNN_VM_GE_LOCAL_OP_STORE"))

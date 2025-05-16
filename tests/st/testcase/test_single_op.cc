@@ -615,14 +615,12 @@ class SingleOpTest : public testing::Test {
 
 TEST_F(SingleOpTest, TestStaticAicpu) {
   MockForGenerateTask("AicpuLib", GenerateTaskForAicpu);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   auto op_desc = CreateOp(NEG);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
 }
 
 TEST_F(SingleOpTest, TestDynamicAicpu) {
   MockForGenerateTask("AicpuLib", GenerateTaskForAicpu);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   env_.Reset()
       .Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE"))
       .Install(FakeEngine("AIcoreEngine").KernelInfoStore("AIcoreEngine"))
@@ -638,14 +636,12 @@ TEST_F(SingleOpTest, TestDynamicAicpu) {
 
 TEST_F(SingleOpTest, TestStaticTfKernel) {
   MockForGenerateTask("AicpuLib", GenerateTaskForTfKernel);
-  MockForGenerateTask("aicpu_tf_kernel", GenerateTaskForTfKernel);
   auto op_desc = CreateOp(NEG);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
 }
 
 TEST_F(SingleOpTest, TestStaticTfKernelFailedByEngineSelect) {
   MockForGenerateTask("AicpuLib", GenerateTaskForTfKernel);
-  MockForGenerateTask("aicpu_tf_kernel", GenerateTaskForTfKernel);
   auto op_desc = CreateOp(NEG);
   AttrUtils::SetStr(op_desc, "_exclude_engines", "AiCpu");
   ModelBufferData model_buffer;
@@ -656,7 +652,6 @@ TEST_F(SingleOpTest, TestStaticTfKernelFailedByEngineSelect) {
 //  static single op, aicore host mem input
 TEST_F(SingleOpTest, TestStaticAicoreHostMem) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(RELU);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
@@ -664,7 +659,6 @@ TEST_F(SingleOpTest, TestStaticAicoreHostMem) {
 
 TEST_F(SingleOpTest, TestStaticMixAicoreHostMem) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForMixAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForMixAiCore);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(RELU);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
@@ -673,7 +667,6 @@ TEST_F(SingleOpTest, TestStaticMixAicoreHostMem) {
 //  static single op, aicpu host mem input
 TEST_F(SingleOpTest, TestStaticAicpuKernelHostMem) {
   MockForGenerateTask("AicpuLib", GenerateTaskForAicpu);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAicpu);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(NEG);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
@@ -682,7 +675,6 @@ TEST_F(SingleOpTest, TestStaticAicpuKernelHostMem) {
 //  static single op, aicpu host mem input
 TEST_F(SingleOpTest, TestStaticTfAicpuKernelHostMem) {
   MockForGenerateTask("AicpuLib", GenerateTaskForTfKernel);
-  MockForGenerateTask("aicpu_tf_kernel", GenerateTaskForTfKernel);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(NEG);
   EXPECT_EQ(RunStaticTestCast(op_desc), SUCCESS);
@@ -691,7 +683,6 @@ TEST_F(SingleOpTest, TestStaticTfAicpuKernelHostMem) {
 // dynamic single op, aicore host mem input
 TEST_F(SingleOpTest, TestDynamicAicoreWithHostMem) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForDynamicAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForDynamicAiCore);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(RELU);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
@@ -700,7 +691,6 @@ TEST_F(SingleOpTest, TestDynamicAicoreWithHostMem) {
 // dynamic single op, tf aicpu host mem input
 TEST_F(SingleOpTest, TestDynamicTfAicpuWithHostMem) {
   MockForGenerateTask("AicpuLib", GenerateTaskForTfDependCompute);
-  MockForGenerateTask("aicpu_tf_kernel", GenerateTaskForTfDependCompute);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(NEG);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
@@ -709,7 +699,6 @@ TEST_F(SingleOpTest, TestDynamicTfAicpuWithHostMem) {
 // dynamic single op, aicpu host mem input
 TEST_F(SingleOpTest, TestDynamicAicpuWithHostMem) {
   MockForGenerateTask("AicpuLib", GenerateTaskForAiCpuDependCompute);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAiCpuDependCompute);
   auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(NEG);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
@@ -750,7 +739,6 @@ void* CompileInfoCreator() {
 
 TEST_F(SingleOpTest, TestStaticAiCore) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -771,7 +759,6 @@ TEST_F(SingleOpTest, TestStaticAiCore) {
 
 TEST_F(SingleOpTest, TestStaticAiCoreErrorTracking) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc1 = CreateOp(RELU);
   AttrUtils::SetBool(op_desc1, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc1, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -797,7 +784,6 @@ TEST_F(SingleOpTest, TestStaticAiCoreErrorTracking) {
 
 TEST_F(SingleOpTest, TestStaticAiCoreQosFail) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -826,7 +812,6 @@ TEST_F(SingleOpTest, TestStaticAiCoreQosFail) {
 
 TEST_F(SingleOpTest, TestStaticAiCoreQosReservedId) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -870,7 +855,6 @@ TEST_F(SingleOpTest, TestStaticAiCoreQosReservedId) {
 TEST_F(SingleOpTest, ProfilingStaticSingleOp_RecortHostSchData) {
   ge::diagnoseSwitch::EnableCannHostProfiling();
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -915,21 +899,18 @@ TEST_F(SingleOpTest, ProfilingStaticSingleOp_RecortHostSchData) {
 
 TEST_F(SingleOpTest, TestDynamicAiCore) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForDynamicAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForDynamicAiCore);
   auto op_desc = CreateOp(RELU);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
 }
 
 TEST_F(SingleOpTest, TestDynamicAiCoreV2) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForDynamicAiCoreV2);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForDynamicAiCoreV2);
   auto op_desc = CreateOp(RELU);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
 }
 
 TEST_F(SingleOpTest, TestDynamicAiCoreWithAtomicAddrClean) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForDynamicAiCoreWithAtomicAddrClean);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForDynamicAiCoreWithAtomicAddrClean);
   auto op_desc = CreateOp(RELU);
   EXPECT_EQ(RunDynamicTestCast(op_desc), SUCCESS);
 }
@@ -961,7 +942,6 @@ TEST_F(SingleOpTest, TestMixl2StaticOp) {
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
 
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
   auto op_desc = CreateOp(PRELU);
   AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -993,7 +973,6 @@ TEST_F(SingleOpTest, TestMixl2StaticOp_WithL0ExceptionDump) {
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
 
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
   auto op_desc = CreateOp(PRELU);
   AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1045,7 +1024,6 @@ TEST_F(SingleOpTest, TestMixl2StaticOp_SaveExceptionDumpInfo_WithExceptionDumpOn
   gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry()->AddRegistry(registry_holder);
 
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
   auto op_desc = CreateOp(PRELU);
   AttrUtils::SetBool(op_desc, ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1075,7 +1053,6 @@ TEST_F(SingleOpTest, TestMixl2StaticOp_SaveExceptionDumpInfo_WithExceptionDumpOn
 
 TEST_F(SingleOpTest, TestMixl2StaticOpHostMem) {
   MockForGenerateTask("mix_l2", GenerateTaskForMixl2);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForMixl2);
   // auto runtime_stub = MockForKernelLaunchWithHostMemInput();
   auto op_desc = CreateOpWithHostMemInput(PRELU);
   AttrUtils::SetStr(op_desc, ATTR_NAME_ALIAS_ENGINE_NAME, "mix_l2");
@@ -1164,7 +1141,6 @@ TEST_F(SingleOpTest, TestDsa) {
 
 TEST_F(SingleOpTest, TestStaticAiCoreWithDump) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
 
   GeExecutor ge_executor;
   ge::DumpConfig dump_cfg;
@@ -1184,7 +1160,6 @@ TEST_F(SingleOpTest, TestStaticAiCoreWithDump) {
 
 TEST_F(SingleOpTest, TestDynamicWithDump) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForDynamicAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForDynamicAiCore);
 
   GeExecutor ge_executor;
   ge::DumpConfig dump_cfg;
@@ -1220,7 +1195,6 @@ TEST_F(SingleOpTest, TestDumpOff) {
 
 TEST_F(SingleOpTest, TestMultipleSingleOp) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
 
   {
     auto op_desc = CreateOp(RELU);
@@ -1235,7 +1209,6 @@ TEST_F(SingleOpTest, TestMultipleSingleOp) {
 
 TEST_F(SingleOpTest, TestSingleOpWithConstant) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
 
   auto op_desc = CreateOp(RELU);
   auto tensor = MakeShared<GeTensor>(*op_desc->MutableInputDesc(0));
@@ -1246,7 +1219,6 @@ TEST_F(SingleOpTest, TestSingleOpWithConstant) {
 
 TEST_F(SingleOpTest, TestTfDependCompute) {
   MockForGenerateTask("AicpuLib", GenerateTaskForTfDependCompute);
-  MockForGenerateTask("aicpu_tf_kernel", GenerateTaskForTfDependCompute);
 
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
@@ -1269,8 +1241,6 @@ TEST_F(SingleOpTest, TestTfDependRange) {
     return SUCCESS;
   };
   MockForGenerateTask("AicpuLib", fun);
-  MockForGenerateTask("aicpu_tf_kernel", fun);
-
 
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
@@ -1285,7 +1255,6 @@ TEST_F(SingleOpTest, TestTfDependRange) {
 
 TEST_F(SingleOpTest, TestAiCpuDependCompute) {
   MockForGenerateTask("AicpuLib", GenerateTaskForAiCpuDependCompute);
-  MockForGenerateTask("aicpu_ascend_kernel", GenerateTaskForAiCpuDependCompute);
 
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
@@ -1300,7 +1269,6 @@ TEST_F(SingleOpTest, TestAiCpuDependCompute) {
 
 TEST_F(SingleOpTest, TestCompileDynSingleOp) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   GeShape shape({-2});
   GeTensorDesc tensor_desc(shape);
   tensor_desc.SetOriginShape(shape);
@@ -1321,7 +1289,6 @@ TEST_F(SingleOpTest, TestCompileDynSingleOp) {
 
 TEST_F(SingleOpTest, TestSingleOpSetPrecisionMode_Failed_WhenValueIsInvalid) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
 
   GeGenerator generator;
   std::map<std::string, std::string> options = {std::make_pair(PRECISION_MODE, "111")};
@@ -1379,7 +1346,6 @@ TEST_F(SingleOpTest, TestAiCpuDependRange) {
     return SUCCESS;
   };
   MockForGenerateTask("AicpuLib", fun);
-  MockForGenerateTask("aicpu_ascend_kernel", fun);
 
   auto runtime_stub = std::make_shared<MockRuntime>();
   RuntimeStub::SetInstance(runtime_stub);
@@ -1558,7 +1524,6 @@ TEST_F(SingleOpTest, RecoverIrDefinition_singlop_online) {
  */
 TEST_F(SingleOpTest, StaticAicore_SaveExceptionDumpInfo_EnableExceptionDump) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1595,7 +1560,6 @@ TEST_F(SingleOpTest, StaticAicore_SaveExceptionDumpInfo_EnableExceptionDump) {
  */
 TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithoutExternalAllocator) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1631,7 +1595,6 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithoutExternalAllocator)
  */
 TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteMultipleTimesOk_WithoutExternalAllocator) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1667,7 +1630,6 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteMultipleTimesOk_WithoutExter
 */
 TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteFailed_WithoutExternalAllocator) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1701,7 +1663,6 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteFailed_WithoutExternalAlloca
  */
 TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithExternalAllocator) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, false);
   AttrUtils::SetStr(op_desc, ATTR_NAME_SGT_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1727,7 +1688,6 @@ TEST_F(SingleOpTest, TestStaticAiCore_LoadAndExecuteOk_WithExternalAllocator) {
 
 TEST_F(SingleOpTest, TestStaticAiCore_L0Exception_Ok) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1756,7 +1716,6 @@ TEST_F(SingleOpTest, TestStaticAiCore_L0Exception_Ok) {
 
 TEST_F(SingleOpTest, TestStaticMixAiCore_L0Exception_Ok) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForMixAiCore);
-      MockForGenerateTask("AIcoreEngine", GenerateTaskForMixAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");
@@ -1785,7 +1744,6 @@ TEST_F(SingleOpTest, TestStaticMixAiCore_L0Exception_Ok) {
 
 TEST_F(SingleOpTest, TestStaticAiCore_Exception_Ok) {
   MockForGenerateTask("AiCoreLib", GenerateTaskForAiCore);
-  MockForGenerateTask("AIcoreEngine", GenerateTaskForAiCore);
   auto op_desc = CreateOp(RELU);
   AttrUtils::SetBool(op_desc, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, true);
   AttrUtils::SetStr(op_desc, ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AiCore");

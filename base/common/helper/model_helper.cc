@@ -403,7 +403,7 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
     if ((vendors[i].find(kInner) == std::string::npos) && (op_so_store_.GetKernelNum() > last_kernel_num)) {
       std::string compiler_version;
       if (PluginManager::GetVersionFromPathWithName(vendors[i] + kVersionInfo, compiler_version, kCompilerVersion)) {
-        custom_compiler_versions_.emplace(compiler_version);
+        (void)custom_compiler_versions_.emplace(compiler_version);
       }
     }
   }
@@ -416,7 +416,7 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
       PluginManager::SplitPath(ops_proto_path, path_vec);
       for (const auto &path : path_vec) {
         std::string root_path = path + "/lib/" + os_info + "/" + cpu_info + "/";
-        LoadAndStoreOppSo(root_path, true);
+        (void)LoadAndStoreOppSo(root_path, true);
       }
     }
     path_vec.clear();
@@ -425,7 +425,7 @@ Status ModelHelper::GetSoBinData(const string &cpu_info, const string &os_info) 
       PluginManager::SplitPath(op_tiling_path, path_vec);
       for (const auto &path : path_vec) {
         std::string root_path = path + "/op_tiling/lib/" + os_info + "/" + cpu_info + "/";
-        LoadAndStoreOppSo(root_path, true);
+        (void)LoadAndStoreOppSo(root_path, true);
       }
     }
   }
@@ -833,11 +833,11 @@ Status ModelHelper::SaveBundleModelBufferToMem(const std::vector<ModelBufferData
   ModelFileHeader *header = PtrToPtr<uint8_t, ModelFileHeader>(buff_data.get());
   GE_ASSERT_NOTNULL(header);
   header->modeltype = MODEL_TYPE_BUNDLE_MODEL;
-  header->model_num = model_num;
+  header->model_num = static_cast<uint32_t>(model_num);
   header->model_length = total_size;
   ModelPartitionTable *table = PtrToPtr<uint8_t, ModelPartitionTable>(&buff_data[sizeof(ModelFileHeader)]);
   GE_ASSERT_NOTNULL(table);
-  table->num = model_num;
+  table->num = static_cast<uint32_t>(model_num);
   size_t offset{sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * model_num};
   uint8_t *copy_begin = &buff_data[sizeof(ModelFileHeader)];
   for (size_t i = 0UL; i < model_num; ++i) {
