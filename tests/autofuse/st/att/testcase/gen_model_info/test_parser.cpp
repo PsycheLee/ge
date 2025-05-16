@@ -17,6 +17,7 @@
 #include "gen_model_info.h"
 #define private public
 #include "parser/ascend_graph_parser.h"
+#include "expr_gen/generate_tiling_expr.h"
 #undef private
 
 namespace att {
@@ -50,5 +51,43 @@ TEST_F(TestAscendGraphParser, case_global_container)
   ascir_tensor_info.mem.reuse_id = 0;
   std::string node_type = "WorkspaceWithInput";
   EXPECT_EQ(ascend_graph_parser.ParseTensorMemInfo(ascir_tensor_info, node_type, tensor), ge::SUCCESS);
+}
+
+TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff_1_dim)
+{
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->loc = HardwareDef::GM;
+  Expr dim1 = CreateExpr("s0");
+  tensor->repeat = {dim1};
+  tensor->gm_stride = {ge::sym::kSymbolOne};
+  NodeInfo node;
+  node.outputs.emplace_back(tensor); 
+  tuning_space->node_infos.emplace_back(node);
+  att::GenerateTilingExpr tiling_expr(tuning_space);
+  ModelInfo model_info;
+  tiling_expr.UpdateNeedUBMCTradeoff(model_info);
+  EXPECT_EQ(model_info.enable_ub_mc_tradeoff, false);
+}
+
+TEST_F(TestAscendGraphParser, get_need_ub_mc_tradeoff)
+{
+  att::TuningSpacePtr tuning_space = std::make_shared<att::TuningSpace>();
+  EXPECT_NE(tuning_space, nullptr);
+  TensorPtr tensor = std::make_shared<att::Tensor>();
+  tensor->loc = HardwareDef::GM;
+  Expr dim1 = CreateExpr("s0");
+  Expr dim2 = CreateExpr("s1");
+  Expr dim3 = CreateExpr("s2");
+  tensor->repeat = {dim1, dim2, dim3};
+  tensor->gm_stride = {dim2 * dim3, dim3 * dim2, ge::sym::kSymbolOne};
+  NodeInfo node;
+  node.outputs.emplace_back(tensor); 
+  tuning_space->node_infos.emplace_back(node);
+  att::GenerateTilingExpr tiling_expr(tuning_space);
+  ModelInfo model_info;
+  tiling_expr.UpdateNeedUBMCTradeoff(model_info);
+  EXPECT_EQ(model_info.enable_ub_mc_tradeoff, true);
 }
 }

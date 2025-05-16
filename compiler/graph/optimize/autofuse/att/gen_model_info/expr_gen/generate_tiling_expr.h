@@ -62,6 +62,9 @@ private:
   // 获取output数量
   void GetOutputSize(uint32_t &output_size);
 
+  // 判断是否要UB多核权衡并更新
+  void UpdateNeedUBMCTradeoff(ModelInfo &model_info);
+
   TuningSpacePtr tuning_space_;
 };
 } // namespace att

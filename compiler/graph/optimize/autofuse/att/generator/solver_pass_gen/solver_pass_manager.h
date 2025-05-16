@@ -51,7 +51,7 @@ namespace att
     void SetCoreNumThreshold(double &corenum_threshold) {
       corenum_threshold_ = corenum_threshold;
     }
-    void SetEnableMulticoreUBTradeoff(bool &enable_multicore_ub_tradeoff) {
+    void SetEnableMulticoreUBTradeoff(bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
   private:

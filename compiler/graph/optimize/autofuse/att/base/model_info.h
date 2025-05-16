@@ -162,6 +162,7 @@ struct ModelInfo {
   ScheduleGroupIdent schedule_group_ident; // 标记graph的schedule group信息
   ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息
   uint32_t output_size;
+  bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
 };
 
 using TilingModelInfo = std::vector<ModelInfo>;

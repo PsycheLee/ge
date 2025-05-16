@@ -101,7 +101,7 @@ inline std::string GenAxesReorderSolverInput() {
   codes += "  uint32_t local_buffer_vars_size = 0u;\n";
   codes += "  uint32_t all_cons_size = 0u;\n";
   codes += "  double ub_threshold = 0.2f;\n";
-  codes += "  double corenum_threshold = 0.8f;\n";
+  codes += "  double corenum_threshold = 0.4f;\n";
   codes += "  Variable **input_vars = nullptr;\n";
   codes += "  TilingVariable **tiling_vars = nullptr;\n";
   codes += "  TilingVariable **pure_mc_vars = nullptr;\n";

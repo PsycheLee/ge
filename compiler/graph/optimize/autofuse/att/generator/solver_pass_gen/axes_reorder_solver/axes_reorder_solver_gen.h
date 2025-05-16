@@ -136,7 +136,7 @@ namespace att {
     ExprUintMap is_concat_outer_map_;
     std::vector<Expr> concat_inner_dims_;
     double ub_threshold_{0.2};
-    double corenum_threshold_{0.8};
+    double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);

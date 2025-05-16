@@ -201,6 +201,54 @@ ge::Status GenerateTilingExpr::GetTensorExpr(std::map<std::string, Expr> &tensor
   return ge::SUCCESS;
 }
 
+bool NeedUBMCTradeoff(TensorPtr tensor) {
+  // 不是GM的不纳入ub mc tradeoff
+  if (tensor->loc != HardwareDef::GM) {
+    return false;
+  }
+  auto &repeats = tensor->repeat;
+  auto &strides = tensor->gm_stride;
+  GELOGD("tensor [%s] : repeats[%s], strides[%s]", tensor->name.c_str(), tensor->GetRepeat().c_str(), tensor->GetStride().c_str());
+  if (repeats.size() <= 1) {
+    return false;
+  }
+  if (repeats.size() == strides.size()) {
+    Expr last_stride = ge::sym::kSymbolOne;
+    for (int32_t i=strides.size() - 2; i >= 0; i--) {
+      if (strides[i + 1] != ge::sym::kSymbolZero) {
+        last_stride = strides[i + 1];
+      }
+      if (strides[i] == ge::sym::kSymbolZero) {
+        continue;
+      }
+      auto expect_stride = repeats[i + 1] * last_stride;
+      if (strides[i] != expect_stride) {
+       return true; 
+      }
+    }
+  }
+  return false;
+}
+
+void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
+  for (auto &node_info : tuning_space_->node_infos) {
+    for (auto &output_tensor : node_info.outputs) {
+      if (NeedUBMCTradeoff(output_tensor)) {
+        GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);
+        model_info.enable_ub_mc_tradeoff = true;
+        return;
+      }
+    }
+    for (auto &input_tensor : node_info.inputs) {
+      if (NeedUBMCTradeoff(input_tensor)) {
+        GELOGD("tilingcaseid [%d] need ub mc tradeoff", model_info.tiling_case_id);
+        model_info.enable_ub_mc_tradeoff = true;
+        return;
+      }
+    }
+  }
+}
+
 ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
   GELOGD("Get tuning args success.");
@@ -226,6 +274,8 @@ ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GetOutputSize(model_info.output_size);
   GELOGD("Get constraints success.");
 
+  UpdateNeedUBMCTradeoff(model_info);
+  GELOGD("Get need ub mc tradeoff success.");
   model_info.graph_input_infos = tuning_space_->graph_input_infos;
   return ge::SUCCESS;
 }
