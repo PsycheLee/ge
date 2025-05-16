@@ -76,6 +76,7 @@ class UtestFusionStrategySolver : public testing::Test {
     *x1Local.y.repeats = {A, B, C, D, E};
     *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
+    ge::ascir_op::Add add(graph.GetName().c_str());
     if (in_num == 2) {
       ge::ascir_op::Data x2(data_name.c_str(), graph);
       x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -85,20 +86,26 @@ class UtestFusionStrategySolver : public testing::Test {
       *x2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
       ge::ascir_op::Load x2Local("load");
-      x2Local.x = x1.y;
+      x2Local.x = x2.y;
       x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
       *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
       *x2Local.y.repeats = {A, B, C, D, E};
       *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
-    }
 
-    ge::ascir_op::Add add(graph.GetName().c_str());
-    add.x1 = x1Local.y;
-    add.x2 = x1Local.y;
-    add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
-    *add.y.axis = {a.id, b.id, c.id, d.id, e.id};
-    *add.y.repeats = {A, B, C, D, E};
-    *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+      add.x1 = x1Local.y;
+      add.x2 = x2Local.y;
+      add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+      *add.y.axis = {a.id, b.id, c.id, d.id, e.id};
+      *add.y.repeats = {A, B, C, D, E};
+      *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    } else {
+      add.x1 = x1Local.y;
+      add.x2 = x1Local.y;
+      add.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+      *add.y.axis = {a.id, b.id, c.id, d.id, e.id};
+      *add.y.repeats = {A, B, C, D, E};
+      *add.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    }
 
     ge::ascir_op::Store x_store("store");
     x_store.x = add.y;

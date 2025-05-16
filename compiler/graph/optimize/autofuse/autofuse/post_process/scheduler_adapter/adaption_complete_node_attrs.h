@@ -34,8 +34,8 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
     tensor_attr->repeats = repeats;
     tensor_attr->strides.clear();
     tensor_attr->strides.insert(tensor_attr->strides.begin(), kSymbolOne);
-    for (size_t i = axis.size(); i > 1; --i) {
-      tensor_attr->strides.insert(tensor_attr->strides.begin(), repeats[i - 1] * tensor_attr->strides[0]);
+    for (size_t i = axis.size(); i > 1U; --i) {
+      tensor_attr->strides.insert(tensor_attr->strides.begin(), repeats[i - 1U] * tensor_attr->strides[0]);
     }
   } else {
     // 获取前驱节点的输出描述符
@@ -55,7 +55,7 @@ inline Status UpdateTensorAttrsIfEmpty(const NodePtr &node, AscTensorAttr *tenso
 }
 
 inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector<int64_t> &axis,
-                                          AscTensorAttr *tensor_attr) {
+                                          const std::vector<Expression> &repeats, AscTensorAttr *tensor_attr) {
   GELOGD("before update attrs: node %s %s, axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
          node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
          AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
@@ -86,10 +86,10 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
   }
 
   const auto axis_size = tensor_attr->strides.size();
-  GE_ASSERT_TRUE(axis_size > 0);
-  tensor_attr->strides[axis_size - 1] = kSymbolOne;
-  for (size_t i = axis_size - 1; i > 0; i--) {
-    tensor_attr->strides[i - 1] = tensor_attr->strides[i] * tensor_attr->repeats[i];
+  GE_ASSERT_TRUE(axis_size > 0U);
+  tensor_attr->strides[axis_size - 1U] = kSymbolOne;
+  for (size_t i = axis_size - 1U; i > 0U; i--) {
+    tensor_attr->strides[i - 1U] = tensor_attr->strides[i] * tensor_attr->repeats[i];
   }
   for (const auto i : axis_idx_to_complete) {
     tensor_attr->strides[i] = kSymbolZero;
@@ -103,11 +103,11 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
 
 inline Status CalculateStrides(AscTensorAttr *tensor_attr, const std::vector<size_t>& axis_idx_to_complete) {
   const auto axis_size = tensor_attr->strides.size();
-  GE_ASSERT_TRUE(axis_size > 0);
-  tensor_attr->strides[axis_size - 1] =
-      tensor_attr->strides[axis_size - 1] == kSymbolZero ? kSymbolOne : tensor_attr->strides[axis_size - 1];
-  for (size_t i = axis_size - 1; i > 0; i--) {
-    tensor_attr->strides[i - 1] = tensor_attr->strides[i] * tensor_attr->repeats[i];
+  GE_ASSERT_TRUE(axis_size > 0U);
+  tensor_attr->strides[axis_size - 1U] =
+      tensor_attr->strides[axis_size - 1U] == kSymbolZero ? kSymbolOne : tensor_attr->strides[axis_size - 1U];
+  for (size_t i = axis_size - 1U; i > 0U; i--) {
+    tensor_attr->strides[i - 1U] = tensor_attr->strides[i] * tensor_attr->repeats[i];
   }
   for (const auto i : axis_idx_to_complete) {
     tensor_attr->strides[i] = kSymbolZero;
@@ -132,13 +132,13 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
       tensor_attr->axis = axis;
       continue;
     }
-    if (tensor_attr->axis.size() == 0U) {
+    if ((tensor_attr->axis.size() == 0U) && (node->GetType() != kDataType)) {
       // 当前节点的轴信息为空，则需要根据前一个节点的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
       GE_ASSERT_SUCCESS(UpdateTensorAttrsIfEmpty(node, tensor_attr, axis, repeats));
       continue;
     }
     // 当前节点的轴信息不为空，则根据graph的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
-    GE_ASSERT_SUCCESS(UpdateTensorAttrsIfNotEmpty(node, axis, tensor_attr));
+    GE_ASSERT_SUCCESS(UpdateTensorAttrsIfNotEmpty(node, axis, repeats, tensor_attr));
   }
   return SUCCESS;
 }

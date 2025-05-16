@@ -280,22 +280,6 @@ class AscGraphAxisMapping {
 
  private:
   /**
-   * 该函数用于获取子图输出锚点的索引信息。
-   * 主要逻辑包括：
-   * 1. 遍历父节点的所有输出锚点。
-   * 2. 对于每个输出锚点，遍历其连接的下游输入锚点。
-   * 3. 如果找到与目标输入锚点匹配的下游锚点，则记录其对应的输出锚点索引和节点索引。
-   *
-   * @param parent_node 父节点的指针
-   * @param peer_in_anchor 目标输入锚点的指针
-   * @param anchor_index 输出锚点的索引（引用传递）
-   * @param node_index 节点索引（引用传递）
-   * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
-   */
-  Status GetSubgraphOutputIndex(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                                uint32_t &anchor_index, uint32_t &node_index) const;
-
-  /**
    * 该函数用于获取指定节点的前置节点的属性信息，包括维度、轴和大小。。
    *
    * @param node 当前节点的指针
@@ -356,23 +340,6 @@ class AscGraphAxisMapping {
    * @return 返回SUCCESS表示刷新成功，返回FAILED表示刷新失败
    */
   Status FlushAscSubGraphAxisInfo(const ComputeGraphPtr &graph, const AxisPairSet &node_map, bool need_flash) const;
-
-  /**
-   * 该函数用于获取前一个 Asc 节点的属性信息。
-   * 主要逻辑包括：
-   * 1. 调用 GetPreAscNode 获取前一个 Asc 节点的指针。
-   * 2. 从 Asc 节点的 OpDesc 中获取节点属性组。
-   * 3. 从 Asc 节点的输出描述中获取张量属性组。
-   * 4. 提取并返回 axis 和 repeats 属性。
-   *
-   * @param parent_node 父节点的指针
-   * @param peer_in_anchor 目标输入锚点的指针
-   * @param axis 存储 axis 属性的向量（引用传递）
-   * @param repeats 存储 repeats 属性的向量（引用传递）
-   * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
-   */
-  Status GetPreAscNodeAttrs(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                            std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats);
 
   /**
    * 该函数用于获取当前 Asc 节点的属性信息。
@@ -465,20 +432,6 @@ class AscGraphAxisMapping {
   bool CanLoopMerge(const NodePtr &node1, const NodePtr &node2);
 
   /**
-   * 该函数用于获取前一个 Asc 节点的指针。
-   * 主要逻辑包括：
-   * 1. 调用 GetSubgraphOutputIndex 获取目标输入锚点的输出锚点索引和节点索引。
-   * 2. 从父节点的自动融合属性中获取融合子图的输出节点列表。
-   * 3. 根据节点索引从输出节点列表中获取前一个 Asc 节点的指针。
-   *
-   * @param parent_node 父节点的指针
-   * @param peer_in_anchor 目标输入锚点的指针
-   * @param asc_node 前一个 Asc 节点的指针（引用传递）
-   * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
-   */
-  Status GetPreAscNode(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor, NodePtr &asc_node);
-
-  /**
    * 该函数用于判断指定节点的输入是否为最简单的 Load 操作。它会遍历输入节点的上游节点，
    * 检查是否存在简单的 Load 操作，并确保这些操作没有引入额外的视图操作。
    *
@@ -536,19 +489,6 @@ class AscGraphAxisMapping {
   Status GetPreAscBackendNodeAndAnchor(const NodePtr &node, const NodePtr &peer_node,
                                        const InDataAnchorPtr &fused_in_anchor, NodePtr &asc_node,
                                        InDataAnchorPtr &netoutput_in_anchor);
-
-  /**
-   * 该函数用于获取指定节点的第 index 个输入锚点的前置节点及其对应的输出锚点。
-   * 它通过节点的输入锚点找到对等的输出锚点，然后获取输出锚点所属的节点。
-   *
-   * @param node 当前节点的指针，表示需要获取前置节点的节点
-   * @param index 输入锚点的索引，表示需要获取的输入锚点在节点所有输入锚点中的位置
-   * @param peer_node 用于存储前置节点的引用，函数执行成功后将更新此参数
-   * @param in_anchor 用于存储输入锚点的引用，函数执行成功后将更新此参数
-   * @return 如果函数执行成功，返回 SUCCESS；否则返回相应的错误状态
-   */
-  Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
-                             InDataAnchorPtr &in_anchor) const;
 
   /**
    * 该函数用于检查两个子图的水平轴映射关系，确保它们的节点轴和调度轴能够正确映射。

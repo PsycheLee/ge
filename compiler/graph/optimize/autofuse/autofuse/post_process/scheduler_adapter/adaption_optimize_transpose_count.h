@@ -20,7 +20,7 @@ namespace ge {
 namespace asc_adapt {
 inline Status DelAllTrnasposeNode(AscGraph &asc_graph) {
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (CheckNodeType(node, kTransposeType)) {
+    if (CheckNodeType(node, kTransposeType) || CheckNodeType(node, kBroadcastType)) {
       GE_ASSERT_SUCCESS(asc_adapt::DelNode(asc_graph, node));
     }
   }
@@ -31,8 +31,10 @@ inline Status PreCompleteAttrs(AscGraph &asc_graph) {
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
   std::vector<int64_t> graph_axis;
+  std::vector<ge::Expression> graph_axis_size;
   for (const auto &axis_info : graph_attr->axis) {
     graph_axis.push_back(axis_info->id);
+    graph_axis_size.push_back(axis_info->size);
   }
   const string s_axis = AutofuseUtils::VectorToStr(graph_axis);
   GELOGI("graph axis: %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
@@ -51,7 +53,7 @@ inline Status PreCompleteAttrs(AscGraph &asc_graph) {
       continue;
     }
     // 非空轴信息节点需要预补轴之后再做transpose优化
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(node, graph_axis, output_attr));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(node, graph_axis, graph_axis_size, output_attr));
   }
   return SUCCESS;
 }

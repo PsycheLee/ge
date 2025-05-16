@@ -35,6 +35,7 @@ const ge::Expression kSymbolOne = ge::Symbol(1);
 inline std::string kCanFuseDir = "./canfuse";
 inline std::string kPostProcessDir = "./postprocess";
 
+struct NodeFuseInfo;
 struct ComparePairs;
 using AxisPair = std::pair<int64_t, int64_t>;
 using AxisPairSet = std::set<AxisPair, ComparePairs>;
@@ -57,19 +58,19 @@ struct CompareSecond {
   }
 };
 
-  // 定义 反推输出数据结构
-  struct ViewOpAttrInfo {
-    std::vector<int64_t> broadcast_info;                      // 用于 broadcast 的轴信息
-    std::vector<std::pair<int64_t, int64_t>> transpose_info;  // 用于 transpose 的轴对信息
-    std::vector<int64_t> slice_info;                      // 用于 slice 的轴信息
-  };
-  // 定义 反推输入数据结构
-  struct TensorAttrInfo {
-    std::vector<int64_t> sched_axis;
-    std::vector<int64_t> axis;
-    std::vector<ge::Expression> repeats;
-    std::vector<ge::Expression> strides;
-  };
+// 定义 反推输出数据结构
+struct ViewOpAttrInfo {
+  std::vector<int64_t> broadcast_info;                      // 用于 broadcast 的轴信息
+  std::vector<std::pair<int64_t, int64_t>> transpose_info;  // 用于 transpose 的轴对信息
+  std::vector<int64_t> slice_info;                          // 用于 slice 的轴信息
+};
+// 定义 反推输入数据结构
+struct TensorAttrInfo {
+  std::vector<int64_t> sched_axis;
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+};
 
 class BackendUtils {
  public:
@@ -104,11 +105,13 @@ class BackendUtils {
    * @param store_peer_node 与 Load 节点关联的 store_peer_node 节点指针。
    * @param in_anchor_peer 与 Load 节点关联的 in_anchor_peer 锚点指针。
    * @param data_node 当前处理的 data 节点指针。
+   * @param del_output_and_store_nodes 记录需要删除的node信息。
    * @param is_reduction 标识当前节点是否为 Reduction 输出。
    * @return 返回 Status 类型的操作结果，SUCCESS 表示操作成功，其他值表示操作失败。
    */
   static Status DeleteInvalidLoad(const NodePtr &store_peer_node, const OutDataAnchorPtr &in_anchor_peer,
-                                  const NodePtr &data_node, bool is_reduction);
+                                  const NodePtr &data_node, std::vector<NodePtr> &del_output_and_store_nodes,
+                                  bool is_reduction);
 
   /**
    * 该函数为子图（sub_graph）创建输入数据节点，并将这些数据节点与指定的节点（node）连接。
@@ -427,22 +430,25 @@ class BackendUtils {
    * @param attr_info.broadcast_info 用于存储需要广播的轴信息的向量。
    * @param attr_info.transpose_info 用于存储需要转置的轴对信息的向量。
    * @param attr_info.slice_info 待扩展开发。
+   * @param just_broadcast 判断是否只需要处理broadcast。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node,
-                                   ViewOpAttrInfo& attr_info);
+  static Status BackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info,
+                                   bool just_broadcast = false);
 
   /**
    * 该函数用于把一个load的反推结果应用到另一个load上。
    * 它会根据 broadcast_info 和 transpose_info 修改节点的输出属性。
    *
-   * @param data_node 数据节点指针，表示一个操作节点。
+   * @param store_node 前序ascgraph的输出node。
+   * @param load_node 当前ascgraph的输入load。
    * @param attr_info.broadcast_info 用于存储需要广播的轴信息的向量。
    * @param attr_info.transpose_info 用于存储需要转置的轴对信息的向量。
    * @param attr_info.slice_info 待扩展。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status ApplyViewOp(const NodePtr &data_node, ViewOpAttrInfo &attr_info);
+  static Status FusedApplyViewOp(const NodePtr &store_node, const NodePtr &load_node,
+                                 ViewOpAttrInfo &attr_info);
 
   /**
    * 该函数用于将一个节点的输出 Tensor 信息转移到另一个节点。
@@ -572,31 +578,53 @@ class BackendUtils {
                           std::vector<ge::Expression> &strides, std::vector<int64_t> &sched_axis,
                           const std::pair<int64_t, int64_t> &swap);
   static Status ApplySwaps(TensorAttrInfo &temp_data_attr, const std::vector<std::pair<int64_t, int64_t>> &swaps);
-  static Status TorchBackSteppingViewOp(AscGraph &asc_graph, const NodePtr &cur_node, ViewOpAttrInfo &attr_info);
+  static Status PostProBackSteppingViewOp(AscGraph &asc_graph, const NodePtr &cur_node, ViewOpAttrInfo &attr_info,
+                                          bool is_back_broadcast);
+
+  static Status TuningSubgraphBeforeMerge(const NodePtr &node1, const NodePtr &node2, const ComputeGraphPtr &graph1,
+                                          const ComputeGraphPtr &graph2, const NodeFuseInfo &fuse_info);
+  static Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
+                                    InDataAnchorPtr &in_anchor);
+  static Status GetPreAscNode(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor, NodePtr &asc_node);
+  static Status GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &finded_node);
+  static Status UpdateBroadcastInfoToLoad(AscGraph &asc_graph);
+  static Status FusedBackSteppingViewOp(const NodePtr &load_node, ViewOpAttrInfo &attr_info);
+  static Status FusedBackSteppingViewOpBroadcast(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                                 ViewOpAttrInfo &attr_info);
+  static Status GetPreAscNodeAttrs(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
+                                   std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats);
+  static Status GetSubgraphOutputIndex(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
+                                       uint32_t &anchor_index, uint32_t &node_index);
+  static Status ProcessAscgraphAfterMerge(const NodePtr &new_node);
+  static Status GetGraphAttrInfo(const AscGraph &asc_graph, TensorAttrInfo &current_node_attr);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpTranspose(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
-  static Status BackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                        ViewOpAttrInfo &attr_info);
-  static Status ApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
-                                     const ViewOpAttrInfo &attr_info);
-  static Status ApplyViewOpTranspose(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
-                                     const ViewOpAttrInfo &attr_info);
-  static Status ApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
-                                 const ViewOpAttrInfo &attr_info);
-  static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                      ViewOpAttrInfo &attr_info);
-  static Status ApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
-                               const ViewOpAttrInfo &attr_info);
-  static Status TorchBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
-                                                 ViewOpAttrInfo &attr_info);
-  static Status TorchBackSteppingViewOpSlice(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+  static Status FusedBackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                              ViewOpAttrInfo &attr_info);
-  static Status TorchBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
-                                           ViewOpAttrInfo &attr_info);
+  static Status FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                          const ViewOpAttrInfo &attr_info);
+  static Status FusedApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                      const ViewOpAttrInfo &attr_info);
+  static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                      ViewOpAttrInfo &attr_info, bool just_broadcast = false);
+  static Status FusedApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+                                    const ViewOpAttrInfo &attr_info);
+  static Status PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                                   ViewOpAttrInfo &attr_info);
+  static Status PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
+                                             ViewOpAttrInfo &attr_info, bool is_back_broadcast);
+  static bool ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &load_node1,
+                          const NodePtr &load_node2);
+  static Status GetPreStoreNode(const NodePtr &node, const int32_t index, NodePtr &store_node);
+  static Status ApplyTransposeOp(const ComputeGraphPtr &graph,
+                                 const std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+  static Status RemoveTransposeOp(const ComputeGraphPtr &graph);
+  static Status GetTransposeInfo(NodePtr &node, std::vector<std::pair<int64_t, int64_t>> &transpose_info);
+  static Status UpdateBroadcastBeforeMerge(const NodePtr &node1, const NodePtr &node2);
 };
 }  // namespace ge
 

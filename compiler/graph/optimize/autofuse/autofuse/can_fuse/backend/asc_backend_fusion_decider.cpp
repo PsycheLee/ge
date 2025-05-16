@@ -88,6 +88,7 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph2, node2));
   AscGraphAxisMapping graph_axis_map;
   GE_ASSERT_SUCCESS(UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map));
+  GE_ASSERT_SUCCESS(BackendUtils::TuningSubgraphBeforeMerge(node1, node2, graph1, graph2, node_fuse_info));
   const auto merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
   GE_ASSERT_NOTNULL(merged_graph);
   auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info);
@@ -104,6 +105,8 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(merged_graph, new_node));
   GE_ASSERT_SUCCESS(UpdateSubgraphAxisAttr(new_node, node1, node2));
   GE_ASSERT_SUCCESS(UpdateAxisGroupInfo(node1, node2, new_node, graph_axis_map));
+  // 融合后做反推和补轴，下次融合时具备完整信息
+  GE_ASSERT_SUCCESS(BackendUtils::ProcessAscgraphAfterMerge(new_node));
   return new_node;
 }
 
@@ -229,7 +232,6 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
 
   for (const auto &node : subgraph2_nodes) {
     // Input node已经单独加过了
-    GE_ASSERT_SUCCESS(node->SetOwnerComputeGraph(subgraph1));
     if (BackendUtils::IsInputNode(node)) {
       continue;
     }
@@ -262,7 +264,10 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
   // 更新新子图输出
   GE_ASSERT_SUCCESS(
       BackendUtils::UpdateSubGraphOutput(subgraph1_output_nodes, node_fuse_info.GetNode1ToNode2LinkMap()));
-
+  // 在这之前需要使用原来owner信息
+  for (const auto &node : subgraph2_nodes) {
+    GE_ASSERT_SUCCESS(node->SetOwnerComputeGraph(subgraph1));
+  }
   // 删除失效node
   for (const auto &data_node : del_data_nodes) {
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(subgraph1, data_node));
@@ -418,12 +423,9 @@ Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const N
   return SUCCESS;
 }
 
-Status AscBackendFusionDecider::LinkAscSubGraphNode(std::vector<ge::NodePtr> &outputs,
-                                                    const ComputeGraph::Vistor<NodePtr> &inputs,
-                                                    const NodeFuseInfo &node_fuse_info,
-                                                    std::vector<NodePtr> &del_data_nodes,
-                                                    std::vector<NodePtr> &del_output_and_store_nodes,
-                                                    bool is_reduction) {
+Status AscBackendFusionDecider::LinkAscSubGraphNode(
+    std::vector<ge::NodePtr> &outputs, const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
+    std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
   for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
     // 把data的输出achor和netoutput的peer out anchor replace
     GE_ASSERT_TRUE(static_cast<size_t>(subgraph_link.first) < outputs.size(), " size %zu VS size %zu.",
@@ -453,7 +455,8 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(std::vector<ge::NodePtr> &ou
       del_output_and_store_nodes.push_back(output_node);
     }
     // 删除无效的load节点
-    GE_ASSERT_SUCCESS(BackendUtils::DeleteInvalidLoad(store_peer_node, in_anchor_peer, data_node, is_reduction));
+    GE_ASSERT_SUCCESS(BackendUtils::DeleteInvalidLoad(store_peer_node, in_anchor_peer, data_node,
+                                                      del_output_and_store_nodes, is_reduction));
   }
   return SUCCESS;
 }
@@ -780,12 +783,12 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   // 真正的轴映射，刷新两个子图的轴为一套轴
   AscGraphAxisMapping graph_axis_map;
   GE_ASSERT_SUCCESS(UnifySubgraphAxis(node1, node2, node_fuse_info, graph_axis_map));
-
   // AscBackend类型应该尝试做循环合并
   if ((node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType)) {
     GELOGI("node %s(%s) and node %s(%s) is AscBackendType, try loop merge.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
     if (CanMergeAscGraph(graph1, graph2, node1, node2) == SUCCESS) {
+      GE_ASSERT_SUCCESS(BackendUtils::TuningSubgraphBeforeMerge(node1, node2, graph1, graph2, node_fuse_info));
       merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
     }
   }
@@ -816,6 +819,11 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
   GE_ASSERT_SUCCESS(UpdateAxisGroupInfo(node1, node2, new_node, graph_axis_map));
   GELOGD("dump merged node:%s(%s) asc subgraph info:", new_node->GetNamePtr(), new_node->GetType().c_str());
   BackendUtils::DumpAscGraph(new_node);
+
+  // 融合后做反推和补轴，下次融合时具备完整信息
+  if (new_node->GetType() == kAscBackendType) {
+    GE_ASSERT_SUCCESS(BackendUtils::ProcessAscgraphAfterMerge(new_node));
+  }
   return new_node;
 }
 

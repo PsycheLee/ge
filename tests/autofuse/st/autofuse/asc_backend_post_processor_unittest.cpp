@@ -26,19 +26,16 @@
 #include "attribute_group/attr_group_shape_env.h"
 #include "can_fuse/backend/fusion_decider_registry.h"
 #include "can_fuse/backend/asc_backend_fusion_decider.h"
+#include "post_process/scheduler_adapter/adaption_complete_node_attrs.h"
 
 namespace ge {
 class AscBackendPostProcessorTest : public testing::Test {
  protected:
   void SetUp() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    // setenv("DUMP_GE_GRAPH", "1", 1);
-    // setenv("DUMP_GRAPH_LEVEL", "1", 1);
   }
   void TearDown() override {
     dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_ERROR, 0);
-    // unsetenv("DUMP_GE_GRAPH");
-    // unsetenv("DUMP_GRAPH_LEVEL");
   }
   std::string work_path;
 };
@@ -984,7 +981,7 @@ namespace {
     const Expression E = graph.CreateSizeVar("E");
   
     auto a = graph.CreateAxis("A", A);
-    auto b = graph.CreateAxis("B", B);
+    auto b = graph.CreateAxis("B", ONE);
     auto c = graph.CreateAxis("C", C);
   
     ge::ascir_op::Data x1("x1_1", graph);
@@ -1524,9 +1521,9 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     add.y.dtype = DT_FLOAT16;
     AscOutputAttrDataType x2Local_output_data_type(&add, 0);
     x2Local_output_data_type = ge::DT_FLOAT16;
-    *add.y.axis = {a.id, c.id, e.id};
-    *add.y.repeats = {A, C, E};
-    *add.y.strides = {C * E, E, ONE};
+    *add.y.axis = {};
+    *add.y.repeats = {};
+    *add.y.strides = {};
 
     ge::ascir_op::Abs abs1("abs_4");
     abs1.x = add.y;
@@ -1685,8 +1682,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     x1Local.attr.sched.axis = {b.id, c.id, d.id, e.id};
     x1Local.y.dtype = DT_FLOAT16;
     *x1Local.y.axis = {b.id, c.id, d.id, e.id};
-    *x1Local.y.repeats = {B, C, ONE, E};
-    *x1Local.y.strides = {C * E, E, E, ONE};
+    *x1Local.y.repeats = {B, C, D, E};
+    *x1Local.y.strides = {C * D * E, D * E, E, ONE};
 
     ge::ascir_op::Abs abs_empty_tensor("abs_empty_tensor");
     abs_empty_tensor.x = x1Local.y;
@@ -1709,8 +1706,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x2Local.y.dtype = DT_FLOAT16;
     *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
-    *x2Local.y.repeats = {A, B, C, ONE, E};
-    *x2Local.y.strides = {B * C * E, C * E, E, E, ONE};
+    *x2Local.y.repeats = {A, B, C, D, E};
+    *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
     ge::ascir_op::Add add("add_4");
     add.x1 = abs_empty_tensor.y;
@@ -1719,9 +1716,9 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     add.y.dtype = DT_FLOAT16;
     AscOutputAttrDataType x2Local_output_data_type(&add, 0);
     x2Local_output_data_type = ge::DT_FLOAT16;
-    *add.y.axis = {a.id, c.id, e.id};
-    *add.y.repeats = {A, C, E};
-    *add.y.strides = {C * E, E, ONE};
+    *add.y.axis = {};
+    *add.y.repeats = {};
+    *add.y.strides = {};
 
     ge::ascir_op::Abs abs1("abs_4");
     abs1.x = add.y;
@@ -2037,8 +2034,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x1Local.y.dtype = DT_FLOAT16;
     *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
-    *x1Local.y.repeats = {A, B, C, ONE, E};
-    *x1Local.y.strides = {B * C * E, C * E, E, E, ONE};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
     ge::ascir_op::Data x2("x2_3", graph);
     x2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
@@ -2053,8 +2050,8 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     x2Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     x2Local.y.dtype = DT_FLOAT16;
     *x2Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
-    *x2Local.y.repeats = {A, B, C, ONE, E};
-    *x2Local.y.strides = {B * C * E, C * E, E, E, ONE};
+    *x2Local.y.repeats = {A, B, C, D, E};
+    *x2Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
 
     ge::ascir_op::Add add("add_4");
     add.x1 = x1Local.y;
@@ -2063,17 +2060,17 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     add.y.dtype = DT_FLOAT16;
     AscOutputAttrDataType x2Local_output_data_type(&add, 0);
     x2Local_output_data_type = ge::DT_FLOAT16;
-    *add.y.axis = {a.id, c.id, e.id};
-    *add.y.repeats = {A, C, E};
-    *add.y.strides = {C * E, E, ONE};
+    *add.y.axis = {};
+    *add.y.repeats = {};
+    *add.y.strides = {};
 
     ge::ascir_op::Abs abs("abs_4");
     abs.x = add.y;
     abs.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
     abs.y.dtype = DT_FLOAT16;
-    *abs.y.axis = {c.id};
-    *abs.y.repeats = {C};
-    *abs.y.strides = {ONE};
+    *abs.y.axis = {};
+    *abs.y.repeats = {};
+    *abs.y.strides = {};
 
     ge::ascir_op::Store x_out("x_out_5");
     x_out.x = abs.y;
@@ -3973,6 +3970,7 @@ TEST_F(AscBackendPostProcessorTest, AddOutput_NodeAscBcAndDirectAscBc_FAILED) {
   }
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(graph), SUCCESS);
   ASSERT_NE(post_processor.Do(graph), SUCCESS);
 }
 
@@ -4022,6 +4020,7 @@ TEST_F(AscBackendPostProcessorTest, AdapterAndPass_OK) {
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -4053,6 +4052,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeatsAfterLoad_OK) {
   attr1->SetAscGraph(CreatAddAscGraphWithEmptyRepeatsAfterLoad(add_graph1));
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4076,7 +4076,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeatsAfterLoad_OK) {
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
       // Broadcast后移后 Abs的repeats向前更新为Broadcast前Load节点
       std::vector<ge::Expression> expect_repeats = {ONE, ONE, ONE, D, E};
-      std::vector<ge::Expression> expect_strides = {D * E, ZERO, ZERO, E, ONE};
+      std::vector<ge::Expression> expect_strides = {ZERO, ZERO, ZERO, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -4087,8 +4087,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeatsAfterLoad_OK) {
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, ONE, C, ONE, E};
-      std::vector<ge::Expression> expect_strides = {C * E, ZERO, E, ZERO, ONE};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -4153,6 +4153,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeats_OK) {
   }
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4180,8 +4181,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_EmptyRepeats_OK) {
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, ONE, C, ONE, E};
-      std::vector<ge::Expression> expect_strides = {C * E, ZERO, E, ZERO, ONE};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -4246,6 +4247,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_StoreMulReference_OK) {
   }
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果 output不能被cse删除，因为outut和下一个图的输出是连在一起的，不能通过多引用表达
@@ -4287,6 +4289,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulRefe
   attr1->SetAscGraph(CreatAscGraphWithLoadAndCastMulReferenceAndInsertBroadcast(add_graph1));
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4344,6 +4347,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CreatAscGraphWithLoadAndCastMulRefe
   attr1->SetAscGraph(CreatAscGraphWithLoadAndCastMulReference(add_graph1));
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4405,6 +4409,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithNoAxisTranspos
   // 走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4460,6 +4465,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraph_OK) {
   // 走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4543,6 +4549,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraph_OK) {
 //   attr1->SetAscGraph(TransposeWithBroadcastAscGraph(add_graph1));
 
 //   AscBackendPostProcessor post_processor;
+//   EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
 //   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
 //   // 校验结果
@@ -4645,6 +4652,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithNeedDelTranspo
   // 走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4804,6 +4812,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TorchTransposeWithDiffAxisSize_OK) 
   // 走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kTorch;
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -4980,6 +4989,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_NoEmptyRepeats_OK) {
   }
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -5007,8 +5017,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_NoEmptyRepeats_OK) {
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, ONE, C, ONE, E};
-      std::vector<ge::Expression> expect_strides = {C * E, ZERO, E, ZERO, ONE};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -5018,8 +5028,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_NoEmptyRepeats_OK) {
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {ONE, ONE, C, ONE, ONE};
-      std::vector<ge::Expression> expect_strides = {ZERO, ZERO, ONE, ZERO, ZERO};
+      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
@@ -5083,6 +5093,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeats_OK) {
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -5132,6 +5143,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsMutilReference_OK) {
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -5193,6 +5205,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToStore_OK) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithScalarToStore(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -5271,6 +5284,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsWithScalar_OK) {
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -5342,6 +5356,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd0_OK) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithScalarToAdd0(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -5542,6 +5557,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAdd1_OK) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithScalarToAdd1(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -5626,6 +5642,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_ScalarToAbs_OK) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithScalarToAbs(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -5729,6 +5746,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_DiffRepeatsMutilReference2_OK) {
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
   // 序列化反序列化验证AscNode创造的正确性
   std::string output;
@@ -5835,6 +5853,7 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxisNodeValidAxi
   auto size = graph_attr->axis.size();
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   EXPECT_EQ(graph_attr->axis.size(), size);
@@ -5889,6 +5908,8 @@ TEST_F(AscBackendPostProcessorTest, CompleteAttrWithGraphInvalidAxis) {
   auto size = graph_attr->axis.size();
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   EXPECT_EQ(graph_attr->axis.size(), size - 1U);
@@ -5942,6 +5963,8 @@ TEST_F(AscBackendPostProcessorTest, FallBackWithAxisIdDiffFromIndex) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithAxisIdDiffFromIndex(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  EXPECT_EQ(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -6022,6 +6045,7 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_NoCast) {
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -6217,6 +6241,7 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_Int8ToFloat16) {
     printf("IncreasePrecision_Int8ToFloat16 node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -6501,6 +6526,7 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_MidCastDelLoadCastNotDelSt
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -6592,6 +6618,7 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAnd
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -6647,6 +6674,7 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAnd
       TypeUtils::DataTypeToSerialString(attr->dtype).c_str(), AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetName().c_str());
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0;
@@ -6695,6 +6723,7 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore) {
   ge::AscGraph add_graph1("CreatAscGraphWithLoadToCastToStore");
   attr1->SetAscGraph(CreatAscGraphWithLoadToCastToStore(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -6739,6 +6768,7 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore2) {
   ge::AscGraph add_graph1("CreatAscGraphWithLoadToCastToStore2");
   attr1->SetAscGraph(CreatAscGraphWithLoadToCastToStore2(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -6783,6 +6813,7 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore3) {
   ge::AscGraph add_graph1("CreatAscGraphWithLoadToCastToStore3");
   attr1->SetAscGraph(CreatAscGraphWithLoadToCastToStore3(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验结果
@@ -6850,6 +6881,7 @@ TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToStore) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAscGraphWithLoadToStore(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t cast_cnt = 0U;
@@ -6894,6 +6926,7 @@ TEST_F(AscBackendPostProcessorTest, Fallback_Transpose) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(CreatAddAscGraphWithTranspose(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 }
 
@@ -6925,6 +6958,7 @@ TEST_F(AscBackendPostProcessorTest, FallBackBroadcastDtype_DtypeNoFloatAscGraph)
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(DtypeNoFloatAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -6982,6 +7016,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
     ASSERT_NE(attr, nullptr);
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7040,6 +7075,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassWithScalar_OK
     ASSERT_NE(attr, nullptr);
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7104,6 +7140,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
     ASSERT_NE(attr, nullptr);
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7162,6 +7199,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_CyclicExternalLiftPassMutilReferenc
     ASSERT_NE(attr, nullptr);
   }
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7209,6 +7247,7 @@ TEST_F(AscBackendPostProcessorTest, Serialize_GetHashedExtraParamBuilder_Ok) {
   ASSERT_NE(attr3, nullptr);
 
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   // 校验属性设置成功，方法运行无报错
@@ -7324,6 +7363,7 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_MulInputAscGraph_Ok) {
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7388,6 +7428,7 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_UpdateBroadcastDataType_Ok
   // 构造存在Cast节点场景，后移Broadcast后，更新Broadcast的属性
   attr1->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7432,6 +7473,7 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_UpdateComputeNodeOutputTen
   ge::AscGraph add_graph1("add");
   attr1->SetAscGraph(BroadcastBackwardMulInputsAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7493,6 +7535,7 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_ReduceAscGraph_Ok) {
   ge::AscGraph add_graph1("reduce");
   attr1->SetAscGraph(BroadcastBackwardReduceAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;
@@ -7541,6 +7584,7 @@ TEST_F(AscBackendPostProcessorTest, BroadcastBackward_MulOutputAscGraph_Ok) {
   ge::AscGraph add_graph1("mul_output");
   attr1->SetAscGraph(BroadcastBackwardMulOutputAscGraph(add_graph1));
   AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
   EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   size_t broadcast_cnt = 0;

@@ -17,6 +17,7 @@
 #include "utils/autofuse_utils.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
+#include "backend_utils.h"
 
 namespace ge {
 Status NodeFuseInfo::GetSubgraphSameInputIndex(const NodePtr &node1, const NodePtr &node2,
@@ -265,66 +266,6 @@ Status NodeFuseInfo::GetNodePreInfo(const NodePtr &node, const uint32_t &in_nums
   return SUCCESS;
 }
 
-Status AscGraphAxisMapping::GetSubgraphOutputIndex(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                                                   uint32_t &anchor_index, uint32_t &node_index) const {
-  anchor_index = 0U;
-  node_index = 0U;
-  for (auto node_output = 0U; node_output < parent_node->GetAllOutDataAnchorsSize(); node_output++) {
-    const auto node_out_anchor = parent_node->GetOutDataAnchor(node_output);
-    GE_ASSERT_NOTNULL(node_out_anchor);
-    for (const auto &node_peer_anchor : node_out_anchor->GetPeerInDataAnchors()) {
-      if (node_peer_anchor == peer_in_anchor) {
-        return SUCCESS;
-      }
-      node_index++;
-    }
-    if (node_out_anchor->GetPeerInDataAnchors().empty()) {
-      node_index++;
-    }
-    anchor_index++;
-  }
-  return FAILED;
-}
-
-Status AscGraphAxisMapping::GetPreAscNode(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                                          NodePtr &asc_node) {
-  auto anchor_index = 0U;
-  auto node_index = 0U;
-  GE_ASSERT_SUCCESS(GetSubgraphOutputIndex(parent_node, peer_in_anchor, anchor_index, node_index));
-  auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(parent_node);
-  GE_ASSERT_NOTNULL(autofuse_attr);
-  GELOGI("node: %s, output num=%zu, node_index=%u.", parent_node->GetName().c_str(),
-         GetInterAttrs(autofuse_attr).fused_subgraph_outputs.size(), node_index);
-  const auto &subgraph_output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
-  GE_ASSERT_TRUE(subgraph_output_nodes.size() > node_index);
-  auto output_node = subgraph_output_nodes.at(node_index);
-  // output一定只有一个输入
-  auto asc_node_in_anchor = output_node->GetInDataAnchor(0);
-  GE_ASSERT_NOTNULL(asc_node_in_anchor);
-  auto in_anchor_peer = asc_node_in_anchor->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(in_anchor_peer);
-  asc_node = in_anchor_peer->GetOwnerNode();
-  GELOGD("get pre asc node %s(%s) node_index=%u.", asc_node->GetNamePtr(), asc_node->GetType().c_str(), node_index);
-  return SUCCESS;
-}
-
-Status AscGraphAxisMapping::GetPreAscNodeAttrs(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,
-                                               std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) {
-  NodePtr asc_node;
-  GE_ASSERT_SUCCESS(GetPreAscNode(parent_node, peer_in_anchor, asc_node));
-  GE_ASSERT_NOTNULL(asc_node);
-  auto asc_node_op_desc = asc_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(asc_node_op_desc);
-  auto asc_node_output_desc = asc_node_op_desc->MutableOutputDesc(0);
-  GE_ASSERT_NOTNULL(asc_node_output_desc);
-  auto asc_node_output_tensor_attr = asc_node_output_desc->GetAttrsGroup<AscTensorAttr>();
-  GE_ASSERT_NOTNULL(asc_node_output_tensor_attr);
-  repeats = asc_node_output_tensor_attr->repeats;
-  axis = asc_node_output_tensor_attr->axis;
-  GE_ASSERT_TRUE(axis.size() == repeats.size());
-  return SUCCESS;
-}
-
 Status AscGraphAxisMapping::GetCurAscNodeAttrs(const NodePtr &parent_node, const int32_t index,
                                                std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) const {
   ComputeGraphPtr graph;
@@ -351,7 +292,7 @@ bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, c
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, peer_node));
   NodePtr asc_store_node;
-  GE_ASSERT_SUCCESS(GetPreAscNode(peer_node, in_anchor, asc_store_node));
+  GE_ASSERT_SUCCESS(BackendUtils::GetPreAscNode(peer_node, in_anchor, asc_store_node));
   std::vector<NodePtr> load_nodes;
   auto store_in_anchor = asc_store_node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(store_in_anchor);
@@ -382,7 +323,7 @@ Status AscGraphAxisMapping::GetPreAscBackendNodeAndAnchor(const NodePtr &node, c
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
   auto anchor_index = 0U;
   auto node_index = 0U;
-  GE_ASSERT_SUCCESS(GetSubgraphOutputIndex(peer_node, fused_in_anchor, anchor_index, node_index));
+  GE_ASSERT_SUCCESS(BackendUtils::GetSubgraphOutputIndex(peer_node, fused_in_anchor, anchor_index, node_index));
   const auto netoutput = graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netoutput);
   netoutput_in_anchor = netoutput->GetInDataAnchor(anchor_index);
@@ -396,24 +337,10 @@ Status AscGraphAxisMapping::GetPreAscBackendNodeAndAnchor(const NodePtr &node, c
   return SUCCESS;
 }
 
-Status AscGraphAxisMapping::GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
-                                                InDataAnchorPtr &in_anchor) const {
-  GE_ASSERT_TRUE(node->GetAllInDataAnchors().size() > static_cast<size_t>(index));
-  in_anchor = node->GetAllInDataAnchors().at(index);
-  GE_ASSERT_NOTNULL(in_anchor);
-  const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(peer_out_anchor);
-  peer_node = peer_out_anchor->GetOwnerNode();
-  GE_ASSERT_NOTNULL(peer_node);
-  GELOGD("get node %s(%s) pre node %s(%s).", node->GetNamePtr(), node->GetType().c_str(), peer_node->GetNamePtr(),
-         peer_node->GetType().c_str());
-  return SUCCESS;
-}
-
 bool AscGraphAxisMapping::PreNodeInputIsSimplestLoad(const NodePtr &node, const int32_t index) {
   NodePtr peer_node;
   InDataAnchorPtr in_anchor;
-  GE_ASSERT_SUCCESS(GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
+  GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
   if (peer_node->GetType() == kAscBackendType) {
     return AscNodeInputIsSimplestLoad(peer_node, in_anchor);
   } else if (peer_node->GetType() == kFusedAscBackendType) {
@@ -432,7 +359,7 @@ Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t i
                                             std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats) {
   NodePtr peer_node;
   InDataAnchorPtr in_anchor;
-  GE_ASSERT_SUCCESS(GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
+  GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
   const auto peer_node_desc = peer_node->GetOpDesc();
   GE_ASSERT_NOTNULL(peer_node_desc);
   const auto &peer_out_anchor = in_anchor->GetPeerOutAnchor();
@@ -447,7 +374,7 @@ Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t i
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
     // 获取前面ascbackendnode信息的时候需要创建子图属性，要不然output索引无效
     GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, peer_node));
-    GE_ASSERT_SUCCESS(GetPreAscNodeAttrs(peer_node, in_anchor, axis, repeats));
+    GE_ASSERT_SUCCESS(BackendUtils::GetPreAscNodeAttrs(peer_node, in_anchor, axis, repeats));
   } else if (peer_node->GetType() == kFusedAscBackendType) {
     NodePtr asc_node;
     InDataAnchorPtr netoutput_in_anchor;
@@ -455,7 +382,7 @@ Status AscGraphAxisMapping::GetPreNodeAttrs(const NodePtr &node, const int32_t i
     ComputeGraphPtr graph;
     GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(asc_node, graph));
     GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, asc_node));
-    GE_ASSERT_SUCCESS(GetPreAscNodeAttrs(asc_node, netoutput_in_anchor, axis, repeats));
+    GE_ASSERT_SUCCESS(BackendUtils::GetPreAscNodeAttrs(asc_node, netoutput_in_anchor, axis, repeats));
   } else {
     // nothing, 共同输入是普通ge node，没有axis和repeats属性
   }
@@ -466,7 +393,7 @@ Status AscGraphAxisMapping::GetPreNodeAscGraphAttrs(const NodePtr &node, const i
                                                     std::vector<int64_t> &axis, std::vector<ge::Expression> &size) {
   NodePtr peer_node;
   InDataAnchorPtr in_anchor;
-  GE_ASSERT_SUCCESS(GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
+  GE_ASSERT_SUCCESS(BackendUtils::GetPreNodeAndAnchor(node, index, peer_node, in_anchor));
 
   if (peer_node->GetType() == kAscBackendType) {
     ComputeGraphPtr graph;
@@ -794,32 +721,32 @@ Status AscGraphAxisMapping::CheckAndFillAxisMap(AxisPairSet &node1_map, AxisPair
 
 Status AscGraphAxisMapping::GetVerticalAxisMapInfo(const NodePtr &node, const int32_t index, AxisPairSet &node1_map,
                                                    AxisPairSet &node2_map) {
-  AscNodeAxisInfo pre_axis_info;
+  AscNodeAxisInfo pre_node_axis_info;
   std::vector<ge::Expression> dims;
-  GE_ASSERT_SUCCESS(GetPreNodeAttrs(node, index, dims, pre_axis_info.node_axis, pre_axis_info.node_repeats));
+  GE_ASSERT_SUCCESS(GetPreNodeAttrs(node, index, dims, pre_node_axis_info.node_axis, pre_node_axis_info.node_repeats));
   GELOGD("get node %s(%s) pre info: index=%d, tensor dim=%s, repeats=%s, axis=%s.", node->GetNamePtr(),
          node->GetType().c_str(), index, AutofuseUtils::VectorToStr(dims).c_str(),
-         AutofuseUtils::VectorToStr(pre_axis_info.node_repeats).c_str(),
-         AutofuseUtils::VectorToStr(pre_axis_info.node_axis).c_str());
-  GE_ASSERT_TRUE(pre_axis_info.node_axis.size() != 0U);
+         AutofuseUtils::VectorToStr(pre_node_axis_info.node_repeats).c_str(),
+         AutofuseUtils::VectorToStr(pre_node_axis_info.node_axis).c_str());
+  GE_ASSERT_TRUE(pre_node_axis_info.node_axis.size() != 0U);
 
-  GE_ASSERT_SUCCESS(GetPreNodeAscGraphAttrs(node, index, pre_axis_info.graph_axis, pre_axis_info.graph_size));
+  GE_ASSERT_SUCCESS(GetPreNodeAscGraphAttrs(node, index, pre_node_axis_info.graph_axis, pre_node_axis_info.graph_size));
   GELOGD("get node %s(%s) pre graph info: index=%d, size=%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(),
-         index, AutofuseUtils::VectorToStr(pre_axis_info.graph_size).c_str(),
-         AutofuseUtils::VectorToStr(pre_axis_info.graph_axis).c_str());
+         index, AutofuseUtils::VectorToStr(pre_node_axis_info.graph_size).c_str(),
+         AutofuseUtils::VectorToStr(pre_node_axis_info.graph_axis).c_str());
 
-  AscNodeAxisInfo cur_axis_info;
-  GE_ASSERT_SUCCESS(GetCurNodeAttrs(node, index, cur_axis_info.node_axis, cur_axis_info.node_repeats));
+  AscNodeAxisInfo cur_node_axis_info;
+  GE_ASSERT_SUCCESS(GetCurNodeAttrs(node, index, cur_node_axis_info.node_axis, cur_node_axis_info.node_repeats));
   GELOGD("get node %s(%s) cur info: index=%d, repeats=%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(), index,
-         AutofuseUtils::VectorToStr(cur_axis_info.node_repeats).c_str(),
-         AutofuseUtils::VectorToStr(cur_axis_info.node_axis).c_str());
+         AutofuseUtils::VectorToStr(cur_node_axis_info.node_repeats).c_str(),
+         AutofuseUtils::VectorToStr(cur_node_axis_info.node_axis).c_str());
 
-  GE_ASSERT_SUCCESS(GetCurNodeAscGraphAttrs(node, index, cur_axis_info.graph_axis, cur_axis_info.graph_size));
+  GE_ASSERT_SUCCESS(GetCurNodeAscGraphAttrs(node, index, cur_node_axis_info.graph_axis, cur_node_axis_info.graph_size));
   GELOGD("get node %s(%s) cur graph info: index=%d, size=%s, axis=%s.", node->GetNamePtr(), node->GetType().c_str(),
-         index, AutofuseUtils::VectorToStr(cur_axis_info.graph_size).c_str(),
-         AutofuseUtils::VectorToStr(cur_axis_info.graph_axis).c_str());
+         index, AutofuseUtils::VectorToStr(cur_node_axis_info.graph_size).c_str(),
+         AutofuseUtils::VectorToStr(cur_node_axis_info.graph_axis).c_str());
 
-  if (CheckSubGraphtVerticalAxisMapping(node, pre_axis_info, cur_axis_info, node1_map, node2_map) != SUCCESS) {
+  if (CheckSubGraphtVerticalAxisMapping(node, pre_node_axis_info, cur_node_axis_info, node1_map, node2_map) != SUCCESS) {
     return FAILED;
   }
   return SUCCESS;
@@ -965,34 +892,35 @@ Status AscGraphAxisMapping::CheckSubGraphHorizontalAxisMapping(const NodePtr &no
 Status AscGraphAxisMapping::ProcessSubGraphHorizontalMapInfo(const NodePtr &node1, const NodePtr &node2,
                                                              const NodeFuseInfo &fuse_info) {
   for (const auto &same_input : fuse_info.GetSameInputMap()) {
-    AscNodeAxisInfo node1_cur_info;
-    GE_ASSERT_SUCCESS(GetCurNodeAttrs(node1, same_input.first, node1_cur_info.node_axis, node1_cur_info.node_repeats));
+    AscNodeAxisInfo cur_node1_info;
+    GE_ASSERT_SUCCESS(GetCurNodeAttrs(node1, same_input.first, cur_node1_info.node_axis, cur_node1_info.node_repeats));
     GELOGD("get node %s(%s) cur info: index=%d, repeats=%s, axis=%s.", node1->GetNamePtr(), node1->GetType().c_str(),
-           same_input.first, AutofuseUtils::VectorToStr(node1_cur_info.node_repeats).c_str(),
-           AutofuseUtils::VectorToStr(node1_cur_info.node_axis).c_str());
+           same_input.first, AutofuseUtils::VectorToStr(cur_node1_info.node_repeats).c_str(),
+           AutofuseUtils::VectorToStr(cur_node1_info.node_axis).c_str());
 
     GE_ASSERT_SUCCESS(
-        GetCurNodeAscGraphAttrs(node1, same_input.first, node1_cur_info.graph_axis, node1_cur_info.graph_size));
+        GetCurNodeAscGraphAttrs(node1, same_input.first, cur_node1_info.graph_axis, cur_node1_info.graph_size));
     GELOGD("get node %s(%s) cur graph info: index=%d, size=%s, axis=%s.", node1->GetNamePtr(), node1->GetType().c_str(),
-           same_input.first, AutofuseUtils::VectorToStr(node1_cur_info.graph_size).c_str(),
-           AutofuseUtils::VectorToStr(node1_cur_info.graph_axis).c_str());
+           same_input.first, AutofuseUtils::VectorToStr(cur_node1_info.graph_size).c_str(),
+           AutofuseUtils::VectorToStr(cur_node1_info.graph_axis).c_str());
 
-    AscNodeAxisInfo node2_cur_info;
-    GE_ASSERT_SUCCESS(GetCurNodeAttrs(node2, same_input.second, node2_cur_info.node_axis, node2_cur_info.node_repeats));
+    AscNodeAxisInfo cur_node2_info;
+    GE_ASSERT_SUCCESS(GetCurNodeAttrs(node2, same_input.second, cur_node2_info.node_axis, cur_node2_info.node_repeats));
     GELOGD("get node %s(%s) cur info: index=%d, repeats=%s, axis=%s.", node2->GetNamePtr(), node2->GetType().c_str(),
-           same_input.second, AutofuseUtils::VectorToStr(node2_cur_info.node_repeats).c_str(),
-           AutofuseUtils::VectorToStr(node2_cur_info.node_axis).c_str());
+           same_input.second, AutofuseUtils::VectorToStr(cur_node2_info.node_repeats).c_str(),
+           AutofuseUtils::VectorToStr(cur_node2_info.node_axis).c_str());
 
     GE_ASSERT_SUCCESS(
-        GetCurNodeAscGraphAttrs(node2, same_input.second, node2_cur_info.graph_axis, node2_cur_info.graph_size));
+        GetCurNodeAscGraphAttrs(node2, same_input.second, cur_node2_info.graph_axis, cur_node2_info.graph_size));
     GELOGD("get node %s(%s) cur graph info: index=%d, size=%s, axis=%s.", node2->GetNamePtr(), node2->GetType().c_str(),
-           same_input.second, AutofuseUtils::VectorToStr(node2_cur_info.graph_size).c_str(),
-           AutofuseUtils::VectorToStr(node2_cur_info.graph_axis).c_str());
+           same_input.second, AutofuseUtils::VectorToStr(cur_node2_info.graph_size).c_str(),
+           AutofuseUtils::VectorToStr(cur_node2_info.graph_axis).c_str());
 
-    if (CheckSubGraphHorizontalAxisMapping(node1, node2, node1_cur_info, node2_cur_info) != SUCCESS) {
+    if (CheckSubGraphHorizontalAxisMapping(node1, node2, cur_node1_info, cur_node2_info) != SUCCESS) {
       return FAILED;
     }
 
+    // Todo,  transpose支持后需要删除
     if (!CurNodeInputIsSimplestLoad(node1, same_input.first) && !CurNodeInputIsSimplestLoad(node2, same_input.second)) {
       GELOGD("node1 and node2 input all view op, can fuse false.");
       return FAILED;

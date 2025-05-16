@@ -22,16 +22,10 @@
 namespace ge {
 Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) const {
   // 优化反推出的transpose数量能力
-  if (asc_adapt::IsTorchType()) {
-    GE_ASSERT_SUCCESS(asc_adapt::OptimizeTransposeCount(graph));
-  }
+  GE_ASSERT_SUCCESS(asc_adapt::OptimizeTransposeCount(graph));
 
-  // 由于后端schedule的限制，需要把ascgraph的有补轴的load回退成broadcast+transpose等;先反推后补轴
-  if (asc_adapt::IsTorchType()) {
-    GE_ASSERT_SUCCESS(asc_adapt::TorchFallback(graph));
-  } else {
-    GE_ASSERT_SUCCESS(asc_adapt::Fallback(graph));
-  }
+  // 由于后端schedule的限制，需要还原transpose view, slice和broadcast不需要处理
+  GE_ASSERT_SUCCESS(asc_adapt::Fallback(graph));
 
   // 由于后端schedule的限制，需要把ascgraph的node的输入输出tensor上loop轴补齐成和graph loop轴一样
   GE_ASSERT_SUCCESS(asc_adapt::CompleteNodeAttrsOnAscGraphForSched(graph));

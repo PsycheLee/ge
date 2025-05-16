@@ -40,7 +40,7 @@ Status GetBroadcastAxis(const AscGraph &graph, std::set<int64_t> &broadcast_axis
       return FAILED;
     }
     ViewOpAttrInfo attr_info;
-    GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(peer_node, node, attr_info));
+    GE_ASSERT_SUCCESS(BackendUtils::BackSteppingViewOp(peer_node, node, attr_info, true));
     broadcast_axis.insert(attr_info.broadcast_info.begin(), attr_info.broadcast_info.end());
   }
   if (broadcast_axis.empty()) {
@@ -137,8 +137,23 @@ Status InsertBroadcastNode(AscGraph &graph, std::set<int64_t> &broadcast_axis) {
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_node, 0));
 
     asc_adapt::TensorInfo tensor_info;
-    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfo(node, tensor_info));
+    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfo(peer_node, tensor_info));
 
+    // store前插入broadcast 需要使用ascgraph上的repeats
+    tensor_info.strides.clear();
+    tensor_info.repeats.clear();
+    const auto graph_attr = AscGraphUtils::GetComputeGraph(graph)->GetAttrsGroup<AscGraphAttr>();
+    GE_ASSERT_NOTNULL(graph_attr);
+    auto tmp_stride = kSymbolOne;
+    for (const auto &axis_info : graph_attr->axis) {
+      tensor_info.repeats.push_back(axis_info->size);
+      if (axis_info->size == kSymbolOne) {
+        tensor_info.strides.push_back(kSymbolZero);
+      } else {
+        tensor_info.strides.push_back(tmp_stride);
+      }
+      tmp_stride = tmp_stride * axis_info->size;
+    }
     const auto peer_node_opdesc = peer_node->GetOpDesc();
     GE_ASSERT_NOTNULL(peer_node_opdesc);
     GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(graph, peer_node, broadcast_info.size()));
@@ -146,8 +161,7 @@ Status InsertBroadcastNode(AscGraph &graph, std::set<int64_t> &broadcast_axis) {
     tensor_info.broadcast_info = broadcast_info;
 
     auto connect_node = static_cast<NodePtr>(node);
-    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(graph, node, connect_node, tensor_info,
-                                                                  tensor_info.store_node_attr));
+    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(graph, node, connect_node, tensor_info));
   }
   return SUCCESS;
 }

@@ -45,8 +45,7 @@ inline Status FallbackScalar(AscGraph &asc_graph, [[maybe_unused]] const NodePtr
     tensor_info.current_topo_id = peer_node_opdesc->GetId() + tensor_info.broadcast_info.size();
 
     auto connect_node = next_node;
-    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(asc_graph, node, connect_node, tensor_info,
-                                                                  tensor_info.store_node_attr));
+    GE_ASSERT_SUCCESS(asc_adapt::CreateAndUpdateBroadcastNodeInfo(asc_graph, node, connect_node, tensor_info));
   }
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));

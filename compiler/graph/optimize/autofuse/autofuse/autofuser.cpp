@@ -21,6 +21,7 @@
 #include "utils/autofuse_utils.h"
 #include "utils/auto_fuse_config.h"
 #include "autofuse_frame/autofuse_frames.h"
+#include "post_process/scheduler_adapter/adaption_fallback_load.h"
 
 namespace ge {
 namespace {
@@ -98,6 +99,8 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
   GE_DUMP(graph, "AutoFuser_AfterLowering");
 
   ge::FusionStrategySolver fusion_strategy_solver;
+  // fuse前做反推，保证反推后的ascgraph跟torch一致，参照torch实现反推transpose和broadcast
+  GE_ASSERT_SUCCESS(asc_adapt::GeFallback(graph));
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));
   GE_DUMP(graph, "AutoFuser_AfterFusionStrategySolve");
 
