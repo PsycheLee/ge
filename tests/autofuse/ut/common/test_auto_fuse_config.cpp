@@ -68,8 +68,8 @@ TEST_F(AutoFuseConfigTest, SetUbRatioValid) {
 TEST_F(AutoFuseConfigTest, SetUbRatioInvalidDefault) {
   setenv(kExperimentalAutofusionAttUbRatio, "120", 1);
   ASSERT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.Init(""), SUCCESS);
-  // default is 80
-  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_ratio, 80);
+  // default is 50
+  EXPECT_EQ(ge::AutoFuseConfig::Instance().att_strategy_config_.ub_ratio, 50);
   unsetenv(kExperimentalAutofusionAttUbRatio);
 }
 

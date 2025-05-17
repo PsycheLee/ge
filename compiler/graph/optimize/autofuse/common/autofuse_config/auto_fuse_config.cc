@@ -52,7 +52,7 @@ Status AttStrategyConfig::SetEnvVal(std::unordered_map<std::string, std::string>
     std::vector<std::string>({std::string("AxesReorder"), std::string("HighPerf"), std::string("Golden")}));
   AutoFuseConfigValue<int64_t> max_iter_num_config_val(100L, std::vector<int64_t>({1, kMaxIterNum}));
   AutoFuseConfigValue<int64_t> solution_accuracy_level_config_val(0L, std::vector<int64_t>({0, 1}));
-  AutoFuseConfigValue<int64_t> ub_ratio_config_val(80L, std::vector<int64_t>({0, kMaxUbRatio}));
+  AutoFuseConfigValue<int64_t> ub_ratio_config_val(50L, std::vector<int64_t>({0, kMaxUbRatio}));
   AutoFuseConfigValue<int64_t> enable_small_shape_strategy_config_val(0L, std::vector<int64_t>({0, 1}));
   AutoFuseConfigValue<int64_t> enable_multicore_ub_tradeoff_val(0L, std::vector<int64_t>({0, 1}));
   AutoFuseConfigValue<int64_t> ub_threshold_config_val(20L, std::vector<int64_t>({0, kMaxUbThreshold}));

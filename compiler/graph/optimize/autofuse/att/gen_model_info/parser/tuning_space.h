@@ -210,7 +210,6 @@ struct NodeInfo {
   std::vector<TensorPtr> inputs; // node 输入tensor
   std::vector<TensorPtr> outputs; // node 输出tensor
   std::vector<SubAxis *> loop_axes; // node loop size
-  std::vector<SubAxis *> in_loop_axes; // 节点指令发射涉及的范围
   uint32_t depth = 1U; // node 输出tensor mem队列深度最大值
   ge::AscNodePtr node_ptr;
 };

@@ -476,6 +476,7 @@ ge::Status LoadApi(const std::vector<TensorShapeInfo> &input_shapes,
   pipe_res[PipeType::AIV_MTE2] = res;
   return ge::SUCCESS;
 }
+
 /*
 StoreApi(DataCopy from UB to GM)的性能公式：
   1. 单次MTE3 = S(数据量Byte)/T + h(指令头开销)

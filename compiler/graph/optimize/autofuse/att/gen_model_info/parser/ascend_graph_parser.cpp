@@ -731,7 +731,6 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
   for (const auto &axis_info : vectorized_axis_ids) {
     auto sub_axis_iter = sub_axes_info_.find(axis_info);
     if (sub_axis_iter != sub_axes_info_.end()) {
-      node_info.in_loop_axes.emplace_back(sub_axis_iter->second.get());
       if (node_info.node_type == "Concat") {
         if (ge_node->outputs().size() > 0) {
           const auto dtype = ge_node->outputs[0].attr.dtype;

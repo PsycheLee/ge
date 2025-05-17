@@ -43,9 +43,7 @@ private:
   ge::Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const;
 
   ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs);
-
-  void GetAxisTrees();
-    
+  
   // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式
   ge::Status GetNodePerfWithL2(const NodeInfo &node, std::map<PipeType, Expr> &node_perf,
@@ -64,29 +62,8 @@ private:
   void TensorRangePrint(TensorRange &tensor_range, const string &name) const;
 
   TuningSpacePtr tuning_space_;
-  OrigAxisTree axis_relations_tree_;
 };
-std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> GetAxisGroup(const std::vector<SubAxis *> &axis_list);
-void GetContinusAxis(const std::map<SubAxis *, Expr> &axis_stride,
-  SubAxis *&innerest_continus_axis,
-  SubAxis *&outer_continus_axis);
-void ModifyAxisTrees(const TuningSpacePtr &tuning_space,
-  std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>> &parent_to_child_groups);
-const SubAxis *GetAxisTreeRoot(const ParentChildsMap &parent_childs);
-void MergeSubAxis(const SubAxis *root,
-  const std::map<const SubAxis *, std::vector<std::set<const SubAxis *>>> &parent_to_childs,
-  const std::set<const SubAxis *> &nodes, std::vector<const SubAxis *> &visited_orders);
-ge::Status GetTensorShapeInfo(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &sched_axis,
-  const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info);
-ge::Status GetCoSubAxis(const std::vector<const SubAxis *> &sched_axis, const std::vector<const SubAxis *> &tensor_axis,
-  std::vector<const SubAxis *> &co_sub_axis);
-ge::Status GetCoSubAxis(const OrigAxisTree &axis_trees, const std::vector<SubAxis *> &in_loop_axis,
-  const TensorPtr &tensor, std::vector<std::vector<const SubAxis *>> &co_sub_axis_groups);
-const SubAxis *FindCoParent(const SubAxis *emit_axis, const std::set<const SubAxis *> &cond_parents);
-void GetAxisOrders(const std::vector<std::vector<const SubAxis *>> &valid_axis,
-  const TensorPtr &tensor, std::vector<std::vector<const SubAxis *>> &axis_orders);
-std::map<std::vector<SubAxis *>, std::vector<const SubAxis *>> MergeTensorSubAxis(const OrigAxisTree &axis_trees,
-  const TensorPtr &tensor);
+ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info);
 } // namespace att
 
 #endif // EXPR_GEN_PIPE_PERF_EXPR_H_

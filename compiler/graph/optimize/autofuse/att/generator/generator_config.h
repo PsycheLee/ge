@@ -41,7 +41,7 @@ struct TilingCodeGenConfig {
     bool training_phase{false};
     bool debug_mode{false};
     bool high_precision{false};
-    double ub_ratio{0.8};
+    double ub_ratio{0.5};
     bool enable_small_shape_strategy{false};
     bool enable_multicore_ub_tradeoff{false};
     bool enable_score_func{false};
