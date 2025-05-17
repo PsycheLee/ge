@@ -3694,7 +3694,7 @@ Status Loop::ConstructFromNodes(ascir::NodeViewVisitorConst nodes, const Tiler &
     }
 
     // Add call
-    auto call = ApiCallFactory::Instance().Create(node);
+    auto call = ApiCallFactory::Instance().Create(node->GetType());
     GE_CHK_BOOL_RET_STATUS_NOLOG(call != nullptr, ge::FAILED);
     GE_CHK_STATUS_RET(call->Init(node));
     current_loop->AddCall(call);
