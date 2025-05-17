@@ -51,7 +51,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Eq)               \
   OP(Gt)               \
   OP(Le)               \
-  OP(Muls)             \
   OP(Add)              \
   OP(Sub)              \
   OP(Div)              \
@@ -62,7 +61,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(LogicalOr)        \
   OP(LogicalNot)       \
   OP(LogicalAnd)       \
-  OP(Dropout)          \
   OP(Select)           \
   OP(Sigmoid)          \
   OP(Concat)           \
@@ -72,5 +70,9 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Ln)               \
   OP(Lt)               \
   OP(Pow)              \
-  OP(ClipByValue)
+  OP(ClipByValue)      \
+  OP(LeakyRelu)        \
+  OP(Nop)              \
+  OP(Transpose)        \
+  OP(IsFinite)
 #endif

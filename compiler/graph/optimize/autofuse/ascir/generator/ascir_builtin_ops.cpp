@@ -163,10 +163,6 @@ REG_ASC_IR(Lt).Input("x1", "T1").Input("x2", "T1").Output("y", "T2").CalcTmpBufS
     .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_UINT8});
 
-// todo:: Muls需要删除. 前端不会融合产生muls, codegen内部目前也没有实现Muls的apicall
-// 当前暂时无法删除, 因为之一pyascir.h中有使用Muls
-REG_ASC_IR_1IO(Muls).UseFirstInputDataType().UseFirstInputView();
-
 REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T").CalcTmpBufSize("CalcConcatTmpSize")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
@@ -177,6 +173,7 @@ REG_ASC_IR(Where).Input("x1", "T1").Input("x2", "T2").Input("x3", "T2").Output("
     .DataType("T1", TensorType{DT_UINT8})
     .DataType("T2", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT16, DT_INT32, DT_INT64});
 
+// Ub2ub是在sched阶段添加的，不需要在py构图中对外体现
 REG_ASC_IR(Ub2ub).Input("x", "T").Output("y", "T")
 .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
 
@@ -187,17 +184,6 @@ REG_ASC_IR(LeakyRelu).Input("x", "T").Output("y", "T")
 REG_ASC_IR(BitwiseAnd).Input("x1", "T").Input("x2", "T").Output("y", "T").CalcTmpBufSize("CalcDefaultTmpSize")
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_INT64, DT_UINT8});
 
-// gtc 用的暂时保留
-REG_ASC_IR_2I1O(Dropout).UseFirstInputDataType();
-
-REG_ASC_IR(FlashSoftmax)
-    .Inputs({"x1", "x2", "x3"})
-    .Outputs({"y1", "y2", "y3"})
-    .UseFirstInputDataType();
-REG_ASC_IR_START_NODE(TbufData);
-
-REG_ASC_IR_2I1O(MatMul).UseFirstInputDataType();
-
 REG_ASC_IR(Gather).Input("x1", "T1").Input("x2", "T2").Output("y", "T1").CalcTmpBufSize("CalcGatherTmpSize")
     .DataType("T1", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
     .DataType("T2", TensorType{DT_INT32, DT_INT64})
@@ -205,5 +191,11 @@ REG_ASC_IR(Gather).Input("x1", "T1").Input("x2", "T2").Output("y", "T1").CalcTmp
 
 REG_ASC_IR(Transpose).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
+
+// todo:目前前端dt构图用到了FlashSoftmax，暂时无法删除
+REG_ASC_IR(FlashSoftmax)
+    .Inputs({"x1", "x2", "x3"})
+    .Outputs({"y1", "y2", "y3"})
+    .UseFirstInputDataType();
 }  // namespace ascir
 }
