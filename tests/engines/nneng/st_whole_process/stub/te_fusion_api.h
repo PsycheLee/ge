@@ -67,6 +67,7 @@ class TeStubApi {
   virtual bool QueryOpPattern(const std::vector<std::pair<std::string, std::string>>& opPatternVec);
   virtual OpBuildResCode BuildSuperKernel(const std::vector<ge::Node *> &graphNodes, ge::OpDescPtr opDesc,
     const uint64_t taskId, const uint64_t graphId);
+  virtual std::string GetKernelMetaDir();
   std::map<uint64_t, vector<FinComTask>> tasks_;
 };
 

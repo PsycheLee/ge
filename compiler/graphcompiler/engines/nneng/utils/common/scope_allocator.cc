@@ -17,7 +17,7 @@ namespace {
 const std::string kSkpScopeIdAttr = "_skp_fusion_scope";
 }
 
-ScopeAllocator::ScopeAllocator() : scope_id_(0), neg_scope_id_(0), fixpipe_scope_id_(0), skp_scope_id_(0) {}
+ScopeAllocator::ScopeAllocator() : scope_id_(0), neg_scope_id_(0), fixpipe_scope_id_(0), sk_scope_id_(0) {}
 
 ScopeAllocator::~ScopeAllocator() {}
 
@@ -66,16 +66,8 @@ void ScopeAllocator::SetFixpipeCurrentScopeId(const int64_t &fixpipe_scope_id) {
 }
 
 int64_t ScopeAllocator::AllocateSkpScopeId() {
-  ++skp_scope_id_;
-  return skp_scope_id_;
-}
-
-int64_t ScopeAllocator::GetCurrentSkpScopeId() const {
-  return skp_scope_id_;
-}
-
-void ScopeAllocator::SetCurrentSkpScopeId(const int64_t &skp_scope_id) {
-  skp_scope_id_ = skp_scope_id;
+  ++sk_scope_id_;
+  return sk_scope_id_;
 }
 
 bool ScopeAllocator::HasScopeAttr(ge::ConstOpDescPtr op_desc) {
@@ -136,20 +128,27 @@ bool ScopeAllocator::HasSkpScopeAttr(ge::ConstOpDescPtr op_desc) {
   return op_desc->HasAttr(kSkpScopeIdAttr);
 }
 
-bool ScopeAllocator::GetSkpScopeAttr(ge::ConstOpDescPtr op_desc, int64_t &skp_scope_id) {
+bool ScopeAllocator::GetSkpScopeAttr(ge::ConstOpDescPtr op_desc, int64_t &sk_scope_id) {
   if (op_desc == nullptr) {
     return false;
   }
 
-  return ge::AttrUtils::GetInt(op_desc, kSkpScopeIdAttr, skp_scope_id);
+  return ge::AttrUtils::GetInt(op_desc, kSkpScopeIdAttr, sk_scope_id);
 }
 
-bool ScopeAllocator::SetSkpScopeAttr(const ge::OpDescPtr op_desc, const int64_t &skp_scope_id) {
+bool ScopeAllocator::SetSkpScopeAttr(const ge::OpDescPtr op_desc, const int64_t &sk_scope_id) {
   if (op_desc == nullptr) {
     FE_LOGI("Set skp scope id not success, op desc is nullptr.");
     return false;
   }
 
-  return ge::AttrUtils::SetInt(op_desc, kSkpScopeIdAttr, skp_scope_id);
+  return ge::AttrUtils::SetInt(op_desc, kSkpScopeIdAttr, sk_scope_id);
+}
+
+bool ScopeAllocator::GetSuperKernelScope(ge::ConstOpDescPtr op_desc, int64_t &sk_scope_id) {
+  if (op_desc == nullptr) {
+    return false;
+  }
+  return ge::AttrUtils::GetInt(op_desc, kAscendcSuperKernelScope, sk_scope_id);
 }
 }  // namespace fe

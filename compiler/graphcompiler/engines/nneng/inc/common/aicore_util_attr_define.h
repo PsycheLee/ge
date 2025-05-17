@@ -86,6 +86,8 @@ const std::string kModeInArgsFirstField = "_mode_in_args_first_field";
 
 const std::string kAscendcSuperKernelScope = "_ascendc_superkernel_scope";
 
+const std::string kAscendcSuperKernelSubId = "_ascendc_sp_sub_id";
+
 const std::string kSuperKernelPrefix = "superkernel";
 
 const std::string kSuperKernelType = "SuperKernel";

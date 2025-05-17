@@ -18,6 +18,22 @@
 #include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
+#include "register/op_ext_gentask_registry.h"
+#define private public
+#include "common/platform_utils.h"
+#undef private
+
+ge::Status StubFunc(const ge::Node &node, std::vector<std::vector<domi::TaskDef>> &subTasks,
+                    const std::vector<ge::Node *> &sub_nodes, std::vector<domi::TaskDef> &tasks) {
+  domi::TaskDef sk_task = {};
+  tasks.emplace_back(sk_task);
+  return fe::SUCCESS;
+}
+
+ge::Status StubFuncFailed(const ge::Node &node, std::vector<std::vector<domi::TaskDef>> &subTasks,
+                    const std::vector<ge::Node *> &sub_nodes, std::vector<domi::TaskDef> &tasks) {
+  return fe::FAILED;
+}
 
 using namespace ge;
 namespace fe {
@@ -27,10 +43,12 @@ protected:
     OpStoreAdapterManager::Instance(AI_CORE_NAME).Finalize();
     map<string, string> options;
     OpStoreAdapterManager::Instance(AI_CORE_NAME).Initialize(options);
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
     cout << "SuperkernelTaskBuilderUT SetUp" << endl;
   }
 
   static void TearDownTestCase() {
+    PlatformUtils::Instance().short_soc_version_ = "Ascend310P";
     cout << "SuperkernelTaskBuilderUT TearDown" << endl;
   }
 
@@ -204,14 +222,58 @@ TEST_F(SuperkernelTaskBuilderUT, superkernel_plus_case3) {
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
   FillGraphNodeParaType(sub_graph_ptr);
+  for (const ge::NodePtr &node : sub_graph_ptr->GetDirectNode()) {
+    if (node->GetType() == "PlaceHolder" || node->GetType() == "Const") {
+      continue;
+    }
+    ge::AttrUtils::SetInt(node->GetOpDesc(), "_op_dfx_buffer_size", 10086);
+    if (node->GetType() == "SoftmaxV2") {
+      std::vector<int64_t> workspace = {10086};
+      node->GetOpDesc()->SetWorkspaceBytes(workspace);
+      node->GetOpDesc()->SetWorkspace(workspace);
+    }
+  }
+
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (node->GetOpDesc()->GetType() == "Conv2D") {
       node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);
+      Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
+      EXPECT_EQ(ret, FAILED);
+      break;
+    }
+  }
+  EXPECT_EQ(tasks.size(), 0);
+
+  OpExtGenTaskRegistry::GetInstance().RegisterSKFunc("Conv2D", StubFuncFailed);
+  for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    if (node->GetOpDesc()->GetType() == "Conv2D") {
+      Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
+      EXPECT_EQ(ret, FAILED);
+    }
+  }
+  EXPECT_EQ(tasks.size(), 0);
+
+  OpExtGenTaskRegistry::GetInstance().RegisterSKFunc("Conv2D", StubFunc);
+  for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
+    if (node->GetOpDesc()->GetType() == "Conv2D") {
       Status ret = super_kernel_builder->GenerateSuperKernelTask(*node, context, tasks);
       EXPECT_EQ(ret, SUCCESS);
     }
   }
   EXPECT_EQ(tasks.size(), 1);
   ge::GetThreadLocalContext().SetGraphOption(options_bk);
+  vector<int64_t> dims = {3, 4, 5, 6};
+  ge::GeShape shape(dims);
+  ge::GeTensorDesc tensor_desc(shape, ge::FORMAT_NCHW, ge::DT_FLOAT);
+  tensor_desc.SetOriginShape(shape);
+  tensor_desc.SetOriginDataType(ge::DT_FLOAT);
+  tensor_desc.SetOriginFormat(ge::FORMAT_NCHW);
+  ge::TensorUtils::SetSize(tensor_desc, 1472);
+  OpDescPtr sk_op = std::make_shared<OpDesc>("sk", "SuperKernel");
+  ComputeGraphPtr graph_tmp = std::make_shared<ComputeGraph>("sk_graph");
+  NodePtr sk_node = graph_tmp->AddNode(sk_op);
+  tasks.clear();
+  std::shared_ptr<AICoreOpsKernelBuilder> ops_kernel_builder = make_shared<AICoreOpsKernelBuilder>();
+  ops_kernel_builder->GenerateTask(*sk_node, context, tasks);
 }
 }

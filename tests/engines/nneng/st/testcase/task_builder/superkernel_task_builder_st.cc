@@ -18,6 +18,17 @@
 #include "ops_kernel_builder/task_builder/superkernel_task_builder.h"
 #include "graph/ge_context.h"
 #include "graph/ge_local_context.h"
+#include "register/op_ext_gentask_registry.h"
+#define private public
+#include "common/platform_utils.h"
+#undef private
+
+ge::Status StubFunc(const ge::Node &node, std::vector<std::vector<domi::TaskDef>> &subTasks,
+                    const std::vector<ge::Node *> &sub_nodes, std::vector<domi::TaskDef> &tasks) {
+  domi::TaskDef sk_task = {};
+  tasks.emplace_back(sk_task);
+  return fe::SUCCESS;
+}
 
 using namespace ge;
 namespace fe {
@@ -28,9 +39,11 @@ protected:
     map<string, string> options;
     OpStoreAdapterManager::Instance(AI_CORE_NAME).Initialize(options);
     cout << "SuperkernelTaskBuilderST SetUp" << endl;
+    PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
   }
 
   static void TearDownTestCase() {
+    PlatformUtils::Instance().short_soc_version_ = "Ascend310P";
     cout << "SuperkernelTaskBuilderST TearDown" << endl;
   }
 
@@ -204,6 +217,18 @@ TEST_F(SuperkernelTaskBuilderST, superkernel_plus_case3) {
   FillGraphNodeParaType(graph_ptr);
   ge::ComputeGraphPtr sub_graph_ptr = CreateGraphWithType(2);
   FillGraphNodeParaType(sub_graph_ptr);
+  for (const ge::NodePtr &node : sub_graph_ptr->GetDirectNode()) {
+    if (node->GetType() == "PlaceHolder" || node->GetType() == "Const") {
+      continue;
+    }
+    ge::AttrUtils::SetInt(node->GetOpDesc(), "_op_dfx_buffer_size", 10086);
+    if (node->GetType() == "SoftmaxV2") {
+      std::vector<int64_t> workspace = {10086};
+      node->GetOpDesc()->SetWorkspaceBytes(workspace);
+      node->GetOpDesc()->SetWorkspace(workspace);
+    }
+  }
+  OpExtGenTaskRegistry::GetInstance().RegisterSKFunc("Conv2D", StubFunc);
   for (const ge::NodePtr &node : graph_ptr->GetDirectNode()) {
     if (node->GetOpDesc()->GetType() == "Conv2D") {
       node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_ptr);

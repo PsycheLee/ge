@@ -397,5 +397,9 @@ OpBuildResCode TeStubApi::BuildSuperKernel(const std::vector<ge::Node *> &graphN
   }
   return OP_BUILD_SUCC;
 }
+
+std::string TeStubApi::GetKernelMetaDir() {
+  return "./kernel_meta";
+}
 } // namespace te
 

@@ -224,6 +224,10 @@ class TeFusionStub {
     return OP_BUILD_SUCC;
   }
 
+  std::string GetKernelMetaDir() {
+    return "./kernel_meta";
+  }
+
  private:
   TeFusionStub() {}
   ~TeFusionStub() {}
@@ -402,6 +406,11 @@ bool IsOppKernelInstalled(bool isOm, int64_t implType) {
 extern "C" OpBuildResCode BuildSuperKernel(const std::vector<ge::Node *> &graphNodes, ge::OpDescPtr opDesc,
     const uint64_t taskId, const uint64_t graphId) {
   return TeFusionStub::Instance().BuildSuperKernel(graphNodes, opDesc, taskId, graphId);
+}
+
+extern "C" std::string GetKernelMetaDir()
+{
+  return TeFusionStub::Instance().GetKernelMetaDir();
 }
 } // namespace te
 
