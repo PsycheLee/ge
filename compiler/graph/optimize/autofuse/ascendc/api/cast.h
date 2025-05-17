@@ -153,9 +153,11 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
                                             repeat_times, input_last_dim_stride, output_last_dim_stride,
                                             elem_in_one_repeat);
         }
-        CastExtendWithMaskMode<InT, OutT>(dst[element_extent * elem_in_one_repeat],
-                                          src[element_extent * elem_in_one_repeat], repeat_times, input_last_dim_stride,
-                                          output_last_dim_stride, element_reminder);
+        if (element_reminder != 0) {
+          CastExtendWithMaskMode<InT, OutT>(dst[element_extent * elem_in_one_repeat],
+                                            src[element_extent * elem_in_one_repeat], repeat_times,
+                                            input_last_dim_stride, output_last_dim_stride, element_reminder);
+        }
       } else {
         for (uint32_t outer_for = 0; outer_for < repeat_times; outer_for++) {
           AscendC::Cast(dst[outer_for * output_last_dim_stride], src[outer_for * input_last_dim_stride],
