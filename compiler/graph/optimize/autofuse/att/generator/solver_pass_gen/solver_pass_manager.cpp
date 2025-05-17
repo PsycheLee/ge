@@ -477,9 +477,11 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetArgAlignMap(arg_align_map);
   solver_gen.SetArgPromptAlignMap(arg_prompt_align_map);
   solver_gen.SetTotalCutCons(args_manager_.GetTotalCutCons());
-  solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons());
+  solver_gen.SetBufferUseAlg(args_manager_.GetTotalHardwareCons(do_variable_replace_));
   solver_gen.SetConstArgs(const_vars_map);
   solver_gen.SetInputArgs(args_manager_.GetInputVars());
+  solver_gen.SetContainerExpr(args_manager_.GetContainerMap());
+  solver_gen.SetContainerNames(args_manager_.GetContainerNames());
   solver_gen.SetInputAlign(GetInputsAlign(false));
   solver_gen.SetFromAxesMap(from_axes_map);
   solver_gen.SetVarPriority(args_manager_.GetAxesPriority());

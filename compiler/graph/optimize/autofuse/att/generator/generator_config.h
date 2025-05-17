@@ -46,6 +46,8 @@ struct TilingCodeGenConfig {
     bool enable_multicore_ub_tradeoff{false};
     bool enable_score_func{false};
     // ub多核权衡策略里ub和多核的阈值
+    bool do_variable_replace{false};
+    // 临时配置，用于控制变量替换是否开关
     double ub_threshold{0.2};
     double corenum_threshold{0.4};
     TilingScenarioType scenario_type{TilingScenarioType::SCENARIO_INVALID};

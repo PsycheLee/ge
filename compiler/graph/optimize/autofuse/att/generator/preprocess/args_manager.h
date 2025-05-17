@@ -93,7 +93,7 @@ public:
   /**
    * @brief 获取所有硬件约束表达式
    */
-  std::map<HardwareDef, Expr> GetTotalHardwareCons() const;
+  std::map<HardwareDef, Expr> GetTotalHardwareCons(bool do_container_replace = false) const;
   /**
    * @brief 获取所有切分轴之间的不等式约束表达式
    */
@@ -168,11 +168,19 @@ public:
   /**
    * @brief 获取graph可选参数属性
    */
-  const std::map<uint32_t, Optional>& GetOptionalAtts() const;
+  const std::map<uint32_t, Optional> &GetOptionalAtts() const;
   /**
    * @brief 获取input参数属性
    */
-  const std::map<uint32_t, InputTensor>& GetInputAtts() const;
+  const std::map<uint32_t, InputTensor> &GetInputAtts() const;
+  /**
+   * @brief 获取tensor表达式
+   */
+  const ExprExprMap &GetContainerMap() const;
+  /**
+   * @brief 获取tensor名称
+   */
+  const std::map<Expr, std::string, ExprCmp> &GetContainerNames() const;
   /**
   * @brief 获取多核头开销
    */

@@ -2013,6 +2013,50 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder)
   ret = std::system("./tiling_func_main_add_layer_norm");
 }
 
+TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_replace)
+{
+  std::vector<ascir::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  // dtype 固定fp16, 1000
+  // 固定需要输出x-out  100
+  // 分三个模板 normal(0)  slice(1) welford(5)
+  // 固定带bias，并且不需要broadcast 1
+
+  // 1101
+  ascir::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  Add_Layer_Norm_Normal_BeforeAutofuseConstInput(graph_normal);
+  Add_Layer_Norm_Normal_AfterScheduler(graph_normal);
+  Add_Layer_Norm_Normal_AfterQueBufAlloc(graph_normal);
+  graphs.emplace_back(graph_normal);
+
+  // 1111
+  ascir::AscGraph graph_slice("graph_slice");
+  graph_slice.SetTilingKey(1111u);
+  Add_Layer_Norm_Slice_BeforeAutofuse(graph_slice);
+  Add_Layer_Norm_Slice_AfterScheduler(graph_slice);
+  Add_Layer_Norm_Slice_AfterQueBufAlloc(graph_slice);
+  graphs.emplace_back(graph_slice);
+
+  // 1151
+  ascir::AscGraph graph_welford("graph_welford");
+  graph_welford.SetTilingKey(1151u);
+  Add_Layer_Norm_Welford_BeforeAutofuse(graph_welford);
+  Add_Layer_Norm_Welford_AfterScheduler(graph_welford);
+  Add_Layer_Norm_Welford_AfterQueBufAlloc(graph_welford);
+  graphs.emplace_back(graph_welford);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["gen_extra_info"] = "1";
+  options["duration_level"] = "1";
+  options["do_variable_replace"] = "1";
+  options["solver_type"] = "AxesReorder";
+  EXPECT_EQ(GenTilingImpl("AddLayerNorm", graphs, options), true);
+}
+
 TEST_F(TestGenAddLayerNormalModelInfo, case_golden)
 {
   std::vector<ascir::AscGraph> graphs;

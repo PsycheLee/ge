@@ -54,6 +54,9 @@ namespace att
     void SetEnableMulticoreUBTradeoff(bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
+    void SetVariableReplace(bool &do_variable_replace) {
+      do_variable_replace_ = do_variable_replace;
+    }
   private:
     // solver pass
     static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
@@ -94,6 +97,7 @@ namespace att
     bool open_dt_{false};
     bool training_{false};
     bool enable_multicore_ub_tradeoff_{false};
+    bool do_variable_replace_{false};
     double ub_threshold_;
     double corenum_threshold_;
   };

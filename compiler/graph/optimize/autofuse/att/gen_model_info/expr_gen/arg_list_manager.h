@@ -93,8 +93,33 @@ public:
     return ge::SUCCESS;
   }
 
+  ExprExprMap GetVariableExprMap() const {
+    ExprExprMap res;
+    for (const auto &tensor : replace_container_) {
+      res[tensor.variable] = tensor.expr;
+    }
+    return res;
+  }
+
+  std::map<Expr, std::string, ExprCmp> GetVariableNameMap() const {
+    std::map<Expr, std::string, ExprCmp> res;
+    for (const auto &tensor : replace_container_) {
+      res[tensor.variable] = tensor.name;
+    }
+    return res;
+  }
+
   // 设置轴、buffer、queue、tensor size表达式
   ge::Status LoadArgList(const TuningSpacePtr &tuning_space);
+  
+  Expr SetTensorInfo(const std::string &name, const Expr &expr) {
+    size_t idx = replace_container_.size();
+    std::string tensor_name = "tensor_" + std::to_string(idx);
+    Expr tensor_expr = CreateExpr(tensor_name.c_str());
+    TensorInfo tensor_info(name, tensor_expr, expr);
+    replace_container_.emplace_back(tensor_info);
+    return tensor_expr;
+  }
 
 private:
   // 设置tensor大小的表达式
@@ -104,6 +129,7 @@ private:
   ArgListManager() = default;
   ~ArgListManager() = default;
   std::unordered_map<std::string, Expr> arg_list_map_;
+  std::vector<TensorInfo> replace_container_;
 };
 }
 

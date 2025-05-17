@@ -22,6 +22,7 @@ const int32_t kContainerSizeSearch = -1;
 ge::Status ArgListManager::LoadArgList(const TuningSpacePtr &tuning_space) {
   // 每次加载清除历史信息
   arg_list_map_.clear();
+  replace_container_.clear();
   // 添加轴size表达式
   for (const auto &sub_axis : tuning_space->sub_axes) {
     GE_ASSERT_SUCCESS(AddArgExpr(sub_axis->name, sub_axis->repeat), "Add axis[%s] expr failed.",
@@ -63,9 +64,10 @@ ge::Status ArgListManager::SetTensorSizeExpr(const std::vector<TensorPtr> &alloc
       tensor_occu_expr = ge::sym::Add(tensor_occu_expr, cur_size);
     }
     tensor_occu_expr = tensor_occu_expr.Simplify();
-    Expr type_size_expr = att::CreateExpr(tensor->data_type_size);
+    Expr type_size_expr = CreateExpr(tensor->data_type_size);
     tensor_occu_expr = ge::sym::Mul(tensor_occu_expr, type_size_expr);
-    GE_ASSERT_SUCCESS(SetArgExpr(tensor->name, tensor_occu_expr), "Add tensor[%s] expr failed.", tensor->name.c_str());
+    Expr tensor_expr = SetTensorInfo(tensor->name, tensor_occu_expr);
+    GE_ASSERT_SUCCESS(SetArgExpr(tensor->name, tensor_expr), "Add tensor[%s] expr failed.", tensor->name.c_str());
     GELOGD("Get tensor[%s] size [%s].", tensor->name.c_str(), tensor_occu_expr.Str().get());
   }
   return ge::SUCCESS;

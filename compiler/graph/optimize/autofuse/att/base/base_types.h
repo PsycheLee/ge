@@ -33,6 +33,7 @@
 #include "graph/expression/const_values.h"
 
 namespace att {
+using Expr = ge::Expression;
 enum SolverType : uint32_t { L0_TILE = 0, L2_TILE, SEARCH_TILE, ERROR };
 
 enum class HardwareDef {
@@ -111,13 +112,19 @@ struct AxisTilingData {
   std::string arg_expr;
 };
 
+struct TensorInfo {
+  std::string name;
+  Expr variable;
+  Expr expr;
+  TensorInfo(const std::string &name, const Expr &variable, const Expr &expr) : name(name), variable(variable), expr(expr) {}
+};
+
 struct NodeApiTilingCode {
   std::string function_invoke; // 高阶API的函数调用
   std::string function_impl; // 高阶API的函数实现
   std::string head_files; // 高阶API依赖的头文件
 };
 
-using Expr = ge::Expression;
 inline std::string Str(const Expr& e) {
   if (!e.IsValid()) {
     return "";

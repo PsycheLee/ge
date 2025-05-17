@@ -51,6 +51,8 @@ bool RegisterOptionsAndInitInnerOptions(std::map<std::string, std::string> &inne
   // SolverType
   option_register.RegisterOption(kGenConfigType, kGenConfigTypeDefault, ValidateNotValidType);
   option_register.RegisterOption(kTilingScenarioType, kAttToolsScenario, ValidateAttScenarioType);
+  // 之后删除的预留信息，变量替换
+  option_register.RegisterOption(kVariableReplace, kIsFalse, ValidateBoolOption);
   return option_register.ValidateAndInitInnerOptions(inner_options, options);
 }
 

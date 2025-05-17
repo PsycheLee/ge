@@ -468,7 +468,18 @@ std::vector<HardwareDef> ArgsManager::GetRelatedHardware(const Expr &var) const 
   return related_hardware;
 }
 
-std::map<HardwareDef, Expr> ArgsManager::GetTotalHardwareCons() const {
+std::map<HardwareDef, Expr> ArgsManager::GetTotalHardwareCons(bool do_container_replace) const {
+  if (!do_container_replace) {
+    std::map<HardwareDef, Expr> hardware_cons;
+    std::vector<std::pair<Expr, Expr>> replace_map;
+    for (const auto &pair : GetContainerMap()) {
+      replace_map.emplace_back(std::make_pair(pair.first, pair.second));
+    }
+    for (const auto &pair : hardware_cons_) {
+      hardware_cons[pair.first] = pair.second.Replace(replace_map);
+    }
+    return hardware_cons;
+  }
   return hardware_cons_;
 }
 
@@ -601,6 +612,14 @@ const std::map<uint32_t, Optional> &ArgsManager::GetOptionalAtts() const {
 
 const std::map<uint32_t, InputTensor> &ArgsManager::GetInputAtts() const {
   return model_info_.graph_input_infos.input_atts;
+}
+
+const ExprExprMap &ArgsManager::GetContainerMap() const {
+  return model_info_.variable_expr_map;
+}
+
+const std::map<Expr, std::string, ExprCmp> &ArgsManager::GetContainerNames() const {
+  return model_info_.variable_name_map;
 }
 
 Expr ArgsManager::GetHeadCost() const {

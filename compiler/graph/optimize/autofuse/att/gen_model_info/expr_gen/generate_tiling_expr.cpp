@@ -251,6 +251,8 @@ void GenerateTilingExpr::UpdateNeedUBMCTradeoff(ModelInfo &model_info) {
 
 ge::Status GenerateTilingExpr::Generate(ModelInfo &model_info) {
   GE_ASSERT_SUCCESS(ArgListManager::GetInstance().LoadArgList(tuning_space_), "Get tuning args failed.");
+  model_info.variable_expr_map = ArgListManager::GetInstance().GetVariableExprMap();
+  model_info.variable_name_map = ArgListManager::GetInstance().GetVariableNameMap();
   GELOGD("Get tuning args success.");
 
   GE_ASSERT_SUCCESS(GetBufConstraint(model_info.hardware_cons, model_info.container_exprs),

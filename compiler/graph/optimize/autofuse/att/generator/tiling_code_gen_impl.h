@@ -230,6 +230,8 @@ class TilingCodeGenImpl {
   ge::Status GenParseInfo();
   ge::Status GenTilingFuncCallEntrance();
   ge::Status GenGeneralTiling(const ModelInfo &model_info);
+  
+  ge::Status GenVariableNameNotes(const ArgsManager &args_manager);
 
   ge::Status GenOpLog(const std::string &indent, const std::string &log);
   ge::Status GenOpLog(const std::string &indent, const std::string &uniq_log, const std::string &sched_log);

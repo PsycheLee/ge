@@ -335,7 +335,7 @@
    for (const auto &model_info : tiling_model_info_) {
      ArgsManager args_manager(model_info);
      GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
+     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons(config_.do_variable_replace));
      for (const auto &scope : scope_names) {
        if (hardware_info.find(scope) != hardware_info.end()) {
          continue;
@@ -389,7 +389,7 @@
      GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
      auto input_vars = GetVarsNames(args_manager.GetInputVars());
      input_vars_set.insert(input_vars.begin(), input_vars.end());
-     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
+     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons(config_.do_variable_replace));
      hardware_vars_set.insert(scope_names.begin(), scope_names.end());
  
      // 预留一个变量接口workspacesize，用于记录workspace信息
@@ -512,7 +512,7 @@
      GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
      auto input_vars = GetVarsNames(args_manager.GetInputVars());
      tiling_data_vars.insert(input_vars.begin(), input_vars.end());
-     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
+     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons(config_.do_variable_replace));
      tiling_data_vars.insert(scope_names.begin(), scope_names.end());
      auto const_vars = GetConstVarNames(args_manager.GetConstVars());
      tiling_data_vars.insert(const_vars.begin(), const_vars.end());
@@ -610,7 +610,7 @@
  bool TilingCodeGenImpl::HitSmallShapePattern(ArgsManager &args_manager) {
    auto input_vars = args_manager.GetInputVars();
    auto const_vars = args_manager.GetConstVars();
-   auto hardware_cons = args_manager.GetTotalHardwareCons();
+   auto hardware_cons = args_manager.GetTotalHardwareCons(config_.do_variable_replace);
    // 仅对vv融合做优化，涉及cube类不做此优化，另外ub或者多核约束缺失的不做优化
    if ((hardware_cons.find(HardwareDef::UB) == hardware_cons.end()) ||
        (hardware_cons.find(HardwareDef::CORENUM) == hardware_cons.end()) ||
@@ -1025,13 +1025,13 @@
  ge::Status TilingCodeGenImpl::GenHardwareCons(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-   for (const auto &pair : args_manager.GetTotalHardwareCons()) {
+   for (const auto &pair : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      auto iter = kHardwareNameMap.find(pair.first);
      if (iter == kHardwareNameMap.end()) {
        continue;
      }
      tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
-     tiling_func_.AddLine(GenRelatedVars({pair.second}));
+     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap()));
      tiling_func_.AddLine("    return " + Str(pair.second) + ";");
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
@@ -1054,13 +1054,27 @@
    std::string name;
    std::string judge_code;
    std::set<std::string> related_vars;
-   for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
+   ExprExprMap param_map;
+   ExprExprMap container_map = args_manager.GetContainerMap();
+   for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      related = false;
      name = BaseTypeUtils::DumpHardware(hardware.first);
+     for (const auto &arg : hardware.second.FreeSymbols()) {
+       auto iter = container_map.find(arg);
+       if (iter != container_map.end()) {
+         param_map[arg] = iter->second;
+       } 
+     }
      for (const auto &arg : args_manager.GetSearchableVars()) {
        if (hardware.second.ContainVar(arg)) {
+         related_vars.insert(Str(arg));
          related = true;
-         break;
+       }
+       for (const auto &pair : param_map) {
+         if (pair.second.ContainVar(arg)) {
+           related_vars.insert(Str(arg));
+           related = true;
+         }
        }
      }
      if (!related) {
@@ -1089,7 +1103,7 @@
    std::string name;
    std::string param;
    std::string set_code;
-   for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
+   for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      name = BaseTypeUtils::DumpHardware(hardware.first);
      set_code += " " + name + " = %u.";
      param += ", tiling_data.get_" + name + "()";
@@ -1134,7 +1148,7 @@
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + Str(arg) + " is %u in " +
                           model_info.schedule_group_ident.GetItemPrefix() + ".\", tiling_data.get_" + Str(arg) + "());");
    }
-   for (const auto &pair : args_manager.GetTotalHardwareCons()) {
+   for (const auto &pair : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
      const auto &arg_name = BaseTypeUtils::DumpHardware(pair.first);
      tiling_func_.AddLine("    OP_LOGI(OP_NAME, \"The value of " + arg_name + " is %d in " +
                           model_info.schedule_group_ident.GetItemPrefix() + ".\", Get" + arg_name + "(tiling_data));");
@@ -1484,9 +1498,24 @@
    return ge::SUCCESS;
  }
  
+ ge::Status TilingCodeGenImpl::GenVariableNameNotes(const ArgsManager &args_manager) {
+   std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
+   auto variable_names = args_manager.GetContainerNames();
+   if (config_.do_variable_replace && !variable_names.empty()) {
+     tiling_func_.AddLine("/*");
+     tiling_func_.AddLine("  Tensor used for tiling case " + tiling_id + " is:");
+     for (const auto &pair : variable_names) {
+       tiling_func_.AddLine("  " + Str(pair.first) + ":" + pair.second);
+     }
+     tiling_func_.AddLine("*/");
+   }
+   return ge::SUCCESS;
+ }
+
  ge::Status TilingCodeGenImpl::GenTilingCaseImpl(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
+   GE_ASSERT_SUCCESS(GenVariableNameNotes(args_manager));
    tiling_func_.AddLine("class TilingCase" + tiling_id + "Impl : public TilingCaseImpl {");
    tiling_func_.AddLine(" public:");
    tiling_func_.AddLine("  TilingCase" + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
@@ -1559,7 +1588,7 @@
    ArgsManager args_manager(model_info);
    GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    tiling_func_.AddLine("  void GeneralTiling(" + config_.tiling_data_type_name + " &tiling_data) {");
-   auto all_cons = args_manager.GetTotalHardwareCons();
+   auto all_cons = args_manager.GetTotalHardwareCons(config_.do_variable_replace);
    if (all_cons.find(HardwareDef::CORENUM) != all_cons.end()) {
      auto expr = all_cons.at(HardwareDef::CORENUM);
      for (const auto &var : expr.FreeSymbols()) {
@@ -1640,7 +1669,7 @@
        continue;
      }
      tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
-     tiling_func_.AddLine(GenRelatedVars({pair.second}));
+     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap()));
      tiling_func_.AddLine("    return " + Str(pair.second) + ";");
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
@@ -1698,7 +1727,7 @@
      }
    }
    funcs.emplace_back(head_cost);
-   tiling_func_.AddLine(GenRelatedVars(funcs));
+   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap()));
    tiling_func_.AddLine(codes);
    if (!IsValid(expr)) {
      tiling_func_.AddLine("    return 0;");
@@ -1927,7 +1956,7 @@
    for (const auto &model_info : tiling_model_info_) {
      ArgsManager args_manager(model_info);
      GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons());
+     auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons(config_.do_variable_replace));
      fixed_var_name.insert(scope_names.begin(), scope_names.end());
    }
    TilingDataGenUtils::WriteTilingDataElement(dumper, keep_uniq, fixed_var_name);
@@ -1975,7 +2004,7 @@
          std::make_pair(model_info.schedule_group_ident.GetGroupPrefix(), obj_name);
      ArgsManager args_manager(model_info);
      GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
-     for (const auto &hardware : args_manager.GetTotalHardwareCons()) {
+     for (const auto &hardware : args_manager.GetTotalHardwareCons(config_.do_variable_replace)) {
        hardware_map[obj_name].insert(BaseTypeUtils::DumpHardware(hardware.first));
      }
    }

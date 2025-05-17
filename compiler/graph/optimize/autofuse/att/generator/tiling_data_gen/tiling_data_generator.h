@@ -129,7 +129,7 @@ class MemoryTilingDataGen : public TilingDataGenBase {
 
  private:
   std::string GenFuncImpl(const std::pair<std::string, Expr> &var_name_to_expr,
-                          const std::string &tiling_type) const;
+                          const std::string &tiling_type, const ExprExprMap &container_expr) const;
   std::string GenFuncInvoke(const std::string &var_name) const;
 };
 

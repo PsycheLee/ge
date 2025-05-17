@@ -161,6 +161,8 @@ struct ModelInfo {
   GraphInputInfo graph_input_infos; // graph输入信息
   ScheduleGroupIdent schedule_group_ident; // 标记graph的schedule group信息
   ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息
+  ExprExprMap variable_expr_map; //用于记录tensor的表达式
+  std::map<Expr, std::string, ExprCmp> variable_name_map; //用于记录tensor的名称
   uint32_t output_size;
   bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
 };

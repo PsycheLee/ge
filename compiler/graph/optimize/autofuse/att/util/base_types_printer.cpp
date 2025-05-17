@@ -55,19 +55,39 @@ const std::string GenNullThrow(const std::string var, const std::string indent) 
   return general_solver;
 }
 
-const std::string GenRelatedVars(const std::vector<Expr> &funcs) {
+void ScanContainer(const Expr &container, const Expr &container_expr, std::set<std::string> &arg_names, ExprExprMap &param_map) {
+  for (const auto &arg : container_expr.FreeSymbols()) {
+    arg_names.insert(Str(arg));
+  }
+  param_map[container] = container_expr;
+}
+
+void AnalysisArg(const Expr &arg, const ExprExprMap &container_expr, std::set<std::string> &arg_names, ExprExprMap &param_map) {
+  if (arg.GetExprType() == ge::ExprType::kExprVariable) {
+    auto iter1 = container_expr.find(arg);
+    if (iter1 != container_expr.end()) {
+      ScanContainer(arg, iter1->second, arg_names, param_map);
+    } else {
+      arg_names.insert(Str(arg));
+    }
+  }
+}
+
+const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr) {
   std::string ret;
   std::set<std::string> arg_names;
+  ExprExprMap params_map;
   std::string core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
   for (const auto &func : funcs) {
     for (const auto &arg : func.FreeSymbols()) {
-      if (arg.GetExprType() == ge::ExprType::kExprVariable) {
-        arg_names.insert(Str(arg));
-      }
+      AnalysisArg(arg, container_expr, arg_names, params_map);
     }
   }
   for (const auto &arg_name : arg_names) {
     ret += "    double " + arg_name + " = tiling_data.get_" + arg_name + "();\n";
+  }
+  for (const auto &pair : params_map) {
+    ret += "    double " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
   }
   return ret;
 }

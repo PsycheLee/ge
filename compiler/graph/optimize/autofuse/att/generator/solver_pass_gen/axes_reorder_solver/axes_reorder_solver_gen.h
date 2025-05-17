@@ -76,6 +76,8 @@ namespace att {
     void SetTotalCutCons(const std::vector<Expr> &total_cut_cons) { total_cut_cons_ = total_cut_cons; }
     void SetFromAxesMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &from_axes_map) { from_axes_map_ = from_axes_map; }
     void SetVarPriority(const ExprUintMap &priority) { priority_map_ = priority; }
+    void SetContainerExpr(const ExprExprMap &container_expr) { container_expr_ = container_expr; }
+    void SetContainerNames(const std::map<Expr, std::string, ExprCmp> &container_names) { container_names_ = container_names; }
     void Arrange();
     void SetObjFunc(const Expr &head_cost, const std::map<PipeType, Expr> pipe_2_obj_map) {
       head_cost_ = head_cost;
@@ -98,6 +100,7 @@ namespace att {
     void GetMCArgs();
     void GetLocalBufferTilingVars();
     void GetLargestAlign(const Expr &arg, uint32_t &max_align);
+    void GetRelatedArgs(const Expr &expr, std::vector<Expr> &related_args) const;
     bool IsBindMulticore(const Expr &arg);
     bool IsMulticoreArg(const Expr &arg);
     bool NeedUBMultiCoreBalance();
@@ -118,6 +121,7 @@ namespace att {
     std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons);
     std::string GenInput(std::vector<Expr> &all_cons);
     std::string GenSetTiling();
+    std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
     std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::vector<Expr> mc_args_;
     std::vector<Expr> input_args_;
@@ -128,6 +132,8 @@ namespace att {
     ExprUintMap const_vars_map_;
     ExprUintMap arg_align_map_;
     ExprUintMap arg_prompt_align_map_;
+    ExprExprMap container_expr_;
+    std::map<Expr, std::string, ExprCmp> container_names_;
     std::map<HardwareDef, Expr> hardware_use_map_;
     std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map_;
     static ExprUintMap priority_map_;

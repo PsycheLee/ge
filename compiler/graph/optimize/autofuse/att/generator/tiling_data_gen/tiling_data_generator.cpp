@@ -485,14 +485,23 @@ std::string BlockDimTilingDataGen::GetTilingFuncInvoke() const {
 }
 
 std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> &var_name_to_expr,
-                                             const std::string &tiling_type) const {
+                                             const std::string &tiling_type, const ExprExprMap &container_expr) const {
+  std::vector<Expr> used_vars;
+  std::set<std::string> define_vars;
   std::string func_impl;
   const auto &var_name = var_name_to_expr.first;
   const auto &var_expr = var_name_to_expr.second;
   func_impl += "  void Set" + var_name + "(" + tiling_type + " &tiling_data) {\n";
-  std::set<std::string> define_vars;
-  for (const auto &origin_var : var_expr.FreeSymbols()) {
-    if (!IsValid(var_expr)) {
+  std::vector<std::pair<Expr, Expr>> replace_map;
+  for (const auto &pair : container_expr) {
+    replace_map.emplace_back(std::make_pair(pair.first, pair.second));
+  }
+  Expr used_expr = var_expr.Replace(replace_map);
+  for (const auto &vars : used_expr.FreeSymbols()) {
+    used_vars.emplace_back(vars);
+  }
+  for (const auto &origin_var : used_vars) {
+    if (!IsValid(used_expr)) {
       GELOGW("Container[%s] expr does't exist.", var_name.c_str());
       continue;
     }
@@ -503,7 +512,7 @@ std::string MemoryTilingDataGen::GenFuncImpl(const std::pair<std::string, Expr> 
     func_impl += "    const auto " + Str(origin_var) + " = tiling_data.get_" + Str(origin_var) + "();\n";
     define_vars.insert(Str(origin_var));
   }
-  func_impl += "    tiling_data.set_" + var_name + "(" + Str(var_expr) + ");\n";
+  func_impl += "    tiling_data.set_" + var_name + "(" + Str(used_expr) + ");\n";
   func_impl += "  }\n";
   return func_impl;
 }
@@ -535,14 +544,14 @@ ge::Status MemoryTilingDataGen::Init() {
 std::vector<std::string> MemoryTilingDataGen::GetTilingFuncImpl(const std::string &tiling_type) const {
   std::vector<std::string> func_impls;
   for (const auto &container : model_info_.container_exprs) {
-    func_impls.emplace_back(GenFuncImpl(container, tiling_type));
+    func_impls.emplace_back(GenFuncImpl(container, tiling_type, model_info_.variable_expr_map));
   }
   for (const auto &container : model_info_.tensor_exprs) {
-    func_impls.emplace_back(GenFuncImpl(container, tiling_type));
+    func_impls.emplace_back(GenFuncImpl(container, tiling_type, model_info_.variable_expr_map));
   }
   const auto iter = model_info_.hardware_cons.find(HardwareDef::GM);
   if (iter != model_info_.hardware_cons.end()) {
-    func_impls.emplace_back(GenFuncImpl({kGmSize, iter->second}, tiling_type));
+    func_impls.emplace_back(GenFuncImpl({kGmSize, iter->second}, tiling_type, model_info_.variable_expr_map));
   }
   return func_impls;
 }

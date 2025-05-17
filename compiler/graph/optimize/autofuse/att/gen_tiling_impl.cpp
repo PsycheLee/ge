@@ -110,6 +110,8 @@ void InitializeConfig(TilingCodeGenConfig &generator_config, std::map<std::strin
   generator_config.high_precision = (options[kHighPrecision] == kIsTrue);
   generator_config.gen_extra_infos =
       ((options.find(kGenExtraInfo) != options.cend()) && (options[kGenExtraInfo] == kIsTrue));
+  generator_config.do_variable_replace =
+      ((options.find(kVariableReplace) != options.cend()) && (options[kVariableReplace] == kIsTrue));
   if (options[kOpenDT] == kIsTrue) {
     generator_config.open_dt = true;
     generator_config.training_phase = true;

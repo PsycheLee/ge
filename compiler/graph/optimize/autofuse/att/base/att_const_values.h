@@ -38,6 +38,7 @@ const int32_t kMinDimLength = 1;
 const std::string kOutputFilePath = "output_file_path";
 const std::string kTilingDataTypeName = "tiling_data_type_name";
 const std::string kGenExtraInfo = "gen_extra_info";
+const std::string kVariableReplace = "do_variable_replace";
 const std::string kDumpDebugInfo = "dump_debug_info";
 const std::string kGenTilingDataDef = "gen_tiling_data_def";
 const std::string kWithTilingContext = "with_tiling_context";

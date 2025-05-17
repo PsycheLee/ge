@@ -530,6 +530,19 @@ TEST_F(ArgsManagerUtest, test_total_scope)
   EXPECT_EQ(scopes.size(), 1u);
 }
 
+TEST_F(ArgsManagerUtest, test_total_scope_with_replace)
+{
+  ModelInfo info;
+  Expr m = CreateExpr("m");
+  info.variable_expr_map[m] = CreateExpr("n") + ge::sym::kSymbolOne;
+  ArgsManager args_manager(info);
+  auto scopes = args_manager.GetTotalHardwareCons(false);
+  EXPECT_TRUE(scopes.empty());
+  args_manager.hardware_cons_[HardwareDef::L0A] = (m * CreateExpr(2));
+  scopes = args_manager.GetTotalHardwareCons();
+  EXPECT_EQ(scopes.size(), 1u);
+}
+
 TEST_F(ArgsManagerUtest, test_used_scope)
 {
   ModelInfo info;
