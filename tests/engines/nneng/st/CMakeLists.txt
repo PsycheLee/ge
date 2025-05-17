@@ -141,7 +141,8 @@ set(FE_NORMAL_ST_SRC_CC_LIST
         ${CMAKE_CURRENT_LIST_DIR}/testcase/cmo/generate_cmo_type_writeback_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/cmo/generate_cmo_type_invalid_st.cc
         ${CMAKE_CURRENT_LIST_DIR}/testcase/cmo/generate_cmo_type_manager_st.cc
-        ${CMAKE_CURRENT_LIST_DIR}/testcase/trace_handle_manager/trace_handle_manager_st.cc)
+        ${CMAKE_CURRENT_LIST_DIR}/testcase/trace_handle_manager/trace_handle_manager_st.cc
+        )
 
 # compile for fe_st
 add_executable(fe_st

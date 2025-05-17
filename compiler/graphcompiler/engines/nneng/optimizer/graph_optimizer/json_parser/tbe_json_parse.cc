@@ -798,10 +798,9 @@ Status TbeJsonFileParse::ParseTvmKernelName() {
     SetRelatedNodesStr(GetAttrPrefix() + kKernelName, kernel_name);
     int64_t spk_scope = -1;
     if (ge::AttrUtils::GetInt(op_desc_, kAscendcSuperKernelScope, spk_scope) && spk_scope != -1) {
-        SetRelatedNodesStr(kSuperKernelPrefix + kKernelName, kernel_name);
+      SetRelatedNodesStr(kSuperKernelPrefix + kKernelName, kernel_name);
     }
   }
-
   return SUCCESS;
 }
 

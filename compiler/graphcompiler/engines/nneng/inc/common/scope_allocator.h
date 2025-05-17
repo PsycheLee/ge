@@ -31,8 +31,6 @@ class ScopeAllocator {
   int64_t GetCurrentFixpipeScopeId() const;
   void SetFixpipeCurrentScopeId(const int64_t &fixpipe_scope_id);
   int64_t AllocateSkpScopeId();
-  int64_t GetCurrentSkpScopeId() const;
-  void SetCurrentSkpScopeId(const int64_t &skp_scope_id);
   
   static bool HasScopeAttr(ge::ConstOpDescPtr op_desc);
   static bool GetScopeAttr(ge::ConstOpDescPtr op_desc, int64_t &scope_id);
@@ -42,8 +40,9 @@ class ScopeAllocator {
   static bool SetL1ScopeAttr(const ge::OpDescPtr op_desc, const int64_t &scope_id);
 
   static bool HasSkpScopeAttr(ge::ConstOpDescPtr op_desc);
-  static bool GetSkpScopeAttr(ge::ConstOpDescPtr op_desc, int64_t &skp_scope_id);
-  static bool SetSkpScopeAttr(const ge::OpDescPtr op_desc, const int64_t &skp_scope_id);
+  static bool GetSkpScopeAttr(ge::ConstOpDescPtr op_desc, int64_t &sk_scope_id);
+  static bool SetSkpScopeAttr(const ge::OpDescPtr op_desc, const int64_t &sk_scope_id);
+  static bool GetSuperKernelScope(ge::ConstOpDescPtr op_desc, int64_t &sk_scope_id);
 
  private:
   ScopeAllocator();
@@ -52,7 +51,7 @@ class ScopeAllocator {
   std::atomic<int64_t> scope_id_;
   std::atomic<int64_t> neg_scope_id_;
   std::atomic<int64_t> fixpipe_scope_id_;
-  std::atomic<int64_t> skp_scope_id_;
+  std::atomic<int64_t> sk_scope_id_;
 };
 }  // namespace fe
 #endif  // FUSION_ENGINE_INC_COMMON_SCOPE_ALLOCATOR_H_

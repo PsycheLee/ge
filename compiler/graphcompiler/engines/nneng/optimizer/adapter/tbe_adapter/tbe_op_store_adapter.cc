@@ -714,8 +714,6 @@ Status TbeOpStoreAdapter::TaskFusion(const ScopeNodeIdMap &fusion_nodes_map, Com
       if (SetOpCompileResult(task_iter->second, task_pair.second.teNodeOpDesc, true, compile_ret_map) != SUCCESS) {
         return FAILED;
       }
-      (void)task_pair.second.teNodeOpDesc->DelAttr(kJsonFilePath);
-      (void)task_pair.second.teNodeOpDesc->DelAttr(kBinFilePath);
     }
   }
 
@@ -1531,7 +1529,7 @@ Status TbeOpStoreAdapter::ProcessSuccCompileTask(CompileTaskPara &task_para) con
                         (*task_para.fusion_nodes_map)[scope_id][0]->GetName().c_str());
         return FAILED;
       }
-
+      SetSPKAttr((*task_para.fusion_nodes_map)[scope_id], fin_task_pair.second.teNodeOpDesc);
       SetOpCompileInfo(fin_task_pair.second.teNodeOpDesc, (*task_para.fusion_nodes_map)[scope_id]);
       SetOpTilingKey((*task_para.fusion_nodes_map)[scope_id], fin_task_pair.second.teNodeOpDesc);
     }
@@ -1771,7 +1769,41 @@ Status TbeOpStoreAdapter::InitTbeFunctions(const PluginManagerPtr &plugin_manage
   ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<te::OpBuildResCode, const std::vector<ge::Node *> &, ge::OpDescPtr,
         uint64_t, uint64_t>(BUILD_SUPER_KERNEL_FUNC_NAME, BuildSuperKernel);
   FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", BUILD_SUPER_KERNEL_FUNC_NAME.c_str()), return FAILED);
+
+  const string GET_KERNEL_META_DIR = "GetKernelMetaDir";
+  ret = plugin_manager_ptr_param->GetFunctionFromTbePlugin<std::string>(GET_KERNEL_META_DIR, GetKernelMetaDir);
+  FE_CHECK(ret != SUCCESS, FE_LOGE("Fail to get function[%s].", GET_KERNEL_META_DIR.c_str()), return FAILED);
   return SUCCESS;
+}
+
+std::string TbeOpStoreAdapter::GetCurKernelMetaDir() const {
+  FE_CHECK(GetKernelMetaDir == nullptr,
+           REPORT_FE_ERROR("The function GetKernelMetaDir of TeFusion is nullptr."),
+           return "");
+  return GetKernelMetaDir();
+}
+
+void TbeOpStoreAdapter::SetSPKAttr(std::vector<ge::Node *> &nodes, const ge::OpDescPtr &op_desc_ptr) const {
+  if (nodes.size() != 1) {
+    FE_LOGD("Only set attr for SPK sub op.");
+    return;
+  }
+  auto node = nodes[0];
+  FE_CHECK(node == nullptr, FE_LOGE("Invalid nullptr."), return);
+  int spk_scope = -1;
+  (void)ge::AttrUtils::GetInt(node->GetOpDesc(), kAscendcSuperKernelScope, spk_scope);
+  if (spk_scope == -1) {
+    FE_LOGD("Only set attr for SPK sub op.");
+    return;
+  }
+  std::string json_file_path;
+  std::string bin_file_path;
+  (void)ge::AttrUtils::GetStr(op_desc_ptr, "json_file_path", json_file_path);
+  (void)ge::AttrUtils::GetStr(op_desc_ptr, "bin_file_path", bin_file_path);
+  FE_LOGD("[SetSPKAttr] Op[%s, %s] get json file path[%s], bin file path[%s].",
+          node->GetNamePtr(), node->GetTypePtr(), json_file_path.c_str(), bin_file_path.c_str());
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "json_file_path", json_file_path);
+  (void)ge::AttrUtils::SetStr(node->GetOpDesc(), "bin_file_path", bin_file_path);
 }
 
 Status TbeOpStoreAdapter::InitializeInnerHelp() {

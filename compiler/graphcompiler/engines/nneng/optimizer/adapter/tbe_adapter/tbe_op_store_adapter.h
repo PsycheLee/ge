@@ -118,6 +118,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   void GetAllCompileStatisticsMsg(std::vector<std::string> &statistics_msg) const override;
 
   bool JudgeBuiltInOppKernelInstalled() const override;
+
+  std::string GetCurKernelMetaDir() const override;
  private:
   std::string engine_name_;
   bool init_flag{false};
@@ -150,6 +152,7 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   function<bool(std::vector<std::pair<std::string, std::string>> &)> QueryOpPattern{nullptr};
   function<void(std::vector<std::string> &)> GetAllCompileStatistics{nullptr};
   function<bool(bool, int64_t)> IsOppKernelInstalled{nullptr};
+  function<std::string()> GetKernelMetaDir{nullptr};
 
   struct CompileTaskPara {
     uint64_t task_num;
@@ -251,6 +254,8 @@ class TbeOpStoreAdapter : public OpStoreAdapter {
   static void SetOpCompileInfo(const ge::OpDescPtr &op_desc_ptr, const std::vector<ge::Node *> &nodes);
 
   void SetOpTilingKey(std::vector<ge::Node *> &nodes, const ge::OpDescPtr &op_desc_ptr) const;
+
+  void SetSPKAttr(std::vector<ge::Node *> &nodes, const ge::OpDescPtr &op_desc_ptr) const;
 
   bool StopCompileOpInTuningAndAfterUBMatchMode() const;
 
