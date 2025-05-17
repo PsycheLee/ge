@@ -94,5 +94,4 @@ TEST(CodegenKernel, LeakyReluApiCall) {
   EXPECT_EQ(result, std::string{
       "LeakyRelu(local_1[0], local_0[0], (float)0.800000, local_0_actual_size);\n"
   });
-  delete call;
 }
