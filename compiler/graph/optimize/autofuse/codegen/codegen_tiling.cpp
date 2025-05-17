@@ -244,7 +244,7 @@ std::string TilingLib::GenTilingFuncForInductor(const std::vector<ascir::Schedul
   ss << "  tiling->set_ub_size(1024*192);" << std::endl;
   ss << "  if (!optiling::GetTiling(*tiling, -1)) {return ge::GRAPH_FAILED;}" << std::endl;
   ss << "  *blockDim = tiling->get_block_dim();" << std::endl; // Only consider 48 for now
-  ss << "  *workspaceSize = 32 * 1024;" << std::endl;
+  ss << "  *workspaceSize = " << TilingGenWorkspaceSize(schedule_results) << ";" << std::endl;
   ss << std::endl;
 
   ss << "  return ge::GRAPH_SUCCESS;" << std::endl;

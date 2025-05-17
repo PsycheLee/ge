@@ -140,13 +140,13 @@ ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspa
       max_sizes[tensor_id] = ge::sym::Max(max_sizes[tensor_id], ws_size);
     }
     GELOGD("[AscgenCommon][CalculateWorkspaceSize] node[%s] tensor id[%ld] tensor size[%s]",
-           node->GetName().c_str(), tensor_id, ge::SymbolicUtils::ToString(max_sizes[tensor_id]));
+           node->GetName().c_str(), tensor_id, ge::SymbolicUtils::ToString(max_sizes[tensor_id]).c_str());
   }
   for (const auto &pair : max_sizes) {
     total_workspace_size = ge::sym::Add(total_workspace_size, pair.second);
   }
   GELOGD("[AscgenCommon][CalculateWorkspaceSize] workspace total size[%s]",
-      ge::SymbolicUtils::ToString(total_workspace_size));
+      ge::SymbolicUtils::ToString(total_workspace_size).c_str());
   return ge::sym::Align(total_workspace_size, WORKSPACE_ALIGN_SIZE);
 }
 }

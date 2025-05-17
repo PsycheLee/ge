@@ -16,6 +16,7 @@ using namespace codegen;
 namespace {
 constexpr uint32_t ELEMENTS_PER_LINE = 20;
 constexpr size_t kMaxUnfoldedIoNum = 64U;
+constexpr size_t kKernelMaxIoNum = 190U;
 }  // namespace
 Codegen::Codegen(const CodegenOptions &options)
     : tiling_lib_(options.tiling_lib_path, options.tiling_lib_codegen_symbol) {}
@@ -75,7 +76,11 @@ Status Codegen::GenerateKernel(const std::vector<ascir::ScheduleResult>& schedul
                                bool is_inductor) const {
   GE_ASSERT_TRUE(!schedule_results.empty(), "schedule result is empty");
   const auto io_num = schedule_results.front().input_nodes.size() + schedule_results.front().output_nodes.size();
-  const auto use_list_tensor = io_num >= kMaxUnfoldedIoNum;
+  bool use_list_tensor = io_num >= kMaxUnfoldedIoNum;
+  if (is_inductor) {
+    use_list_tensor = false;
+    GE_ASSERT_TRUE(io_num < kKernelMaxIoNum, "Too many io, io num is %zu", io_num);
+  }
   std::string graph_name = ascgen_utils::GenValidName(schedule_results[0].fused_graph_name.GetString());
   GELOGI("kernel_name = %s, num_inputs = %zu, num_outputs = %zu, use list tensor desc = %d",
          graph_name.c_str(), schedule_results.front().input_nodes.size(),
