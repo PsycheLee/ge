@@ -231,9 +231,9 @@ extern "C" ge::graphStatus TilingFunc(gert::TilingSymbolEvalContext *context)
   auto input_size = extend_context->GetInputNum();
   auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);
   auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);
-  static bool not_init = true;
-  static uint32_t aiv_num = 0;
-  static uint64_t ub_size = (184 * 1024);
+  static thread_local bool not_init = true;
+  static thread_local uint32_t aiv_num = 0;
+  static thread_local uint64_t ub_size = (184 * 1024);
   if (not_init) {
     not_init = false;
     aiv_num = ascendc_platform.GetCoreNumAiv();

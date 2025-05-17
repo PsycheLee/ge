@@ -331,9 +331,9 @@ namespace gert {
   ss << "  auto input_size = extend_context->GetInputNum();" << std::endl;
   ss << "  auto platform = extend_context->GetInputValue<fe::PlatFormInfos *>(input_size - 1);" << std::endl;
   ss << "  auto ascendc_platform = platform_ascendc::PlatformAscendC(platform);" << std::endl;
-  ss << "  static bool not_init = true;" << std::endl;
-  ss << "  static uint32_t aiv_num = 0;" << std::endl;
-  ss << "  static uint64_t ub_size = (184 * 1024);" << std::endl;
+  ss << "  static thread_local bool not_init = true;" << std::endl;
+  ss << "  static thread_local uint32_t aiv_num = 0;" << std::endl;
+  ss << "  static thread_local uint64_t ub_size = (184 * 1024);" << std::endl;
   ss << "  if (not_init) {" << std::endl;
   ss << "    not_init = false;" << std::endl;
   ss << "    aiv_num = ascendc_platform.GetCoreNumAiv();" << std::endl;
