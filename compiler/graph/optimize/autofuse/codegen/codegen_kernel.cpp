@@ -1478,7 +1478,9 @@ ApiTensor::ApiTensor()
       write(nullptr)
 {}
 
-ApiCall::ApiCall(const ascir::NodeView& node) noexcept : unit(node->attr.api.unit), type(node->GetType()) {
+Status ApiCall::Init(const ascir::NodeView& node) {
+  this->unit = node->attr.api.unit;
+  this->type = node->GetType();
   if (!IsOps<Output>(node)) {
     for(auto o : node->outputs()) {
       auto& t = this->outputs.emplace_back();
@@ -1487,20 +1489,11 @@ ApiCall::ApiCall(const ascir::NodeView& node) noexcept : unit(node->attr.api.uni
       t.write = this;
     }
   }
-}
-
-Status ApiCall::Init(const ascir::NodeView& node) {
   GE_CHK_STATUS_RET(ParseAttr(node));
   return ge::SUCCESS;
 }
 
 Status ApiCall::ParseAttr(const ascir::NodeView& node) {
-  if (IsOps<Gather>(node)) {
-    GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", api_attr.gather_axis),
-                            "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
-    GELOGI("name:%s, axis:%lld", node->GetNamePtr(), api_attr.gather_axis);
-  }
-
   if (IsOps<Concat>(node)) {
     api_attr.use_concat_small_tail_api = ascir::utils::UseSmallTailConcatApi(*node);
   }
@@ -5133,57 +5126,57 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Data::Type, ApiCall, data);
-REGISTER_API_CALL_INFO(Scalar::Type, ApiCall, scalar);
-REGISTER_API_CALL_INFO(IndexExpr::Type, ApiCall, index_expr);
-REGISTER_API_CALL_INFO(Output::Type, ApiCall, output);
-REGISTER_API_CALL_INFO(Workspace::Type, ApiCall, workspace);
-REGISTER_API_CALL_INFO(Load::Type, ApiCall, load);
-REGISTER_API_CALL_INFO(Store::Type, ApiCall, store);
-REGISTER_API_CALL_INFO(Broadcast::Type, ApiCall, broadcast);
-REGISTER_API_CALL_INFO(Nop::Type, ApiCall, nop);
-REGISTER_API_CALL_INFO(Cast::Type, ApiCall, cast);
-REGISTER_API_CALL_INFO(Abs::Type, ApiCall, abs);
-REGISTER_API_CALL_INFO(Exp::Type, ApiCall, exp);
-REGISTER_API_CALL_INFO(RemovePad::Type, ApiCall, removepad);
-REGISTER_API_CALL_INFO(Ln::Type, ApiCall, ln);
-REGISTER_API_CALL_INFO(Sqrt::Type, ApiCall, sqrt);
-REGISTER_API_CALL_INFO(Rsqrt::Type, ApiCall, rsqrt);
-REGISTER_API_CALL_INFO(Neg::Type, ApiCall, neg);
-REGISTER_API_CALL_INFO(Relu::Type, ApiCall, relu);
-REGISTER_API_CALL_INFO(Reciprocal::Type, ApiCall, reciprocal);
-REGISTER_API_CALL_INFO(Erf::Type, ApiCall, erf);
-REGISTER_API_CALL_INFO(Sign::Type, ApiCall, sign);
-REGISTER_API_CALL_INFO(Tanh::Type, ApiCall, tanh);
-REGISTER_API_CALL_INFO(Isnan::Type, ApiCall, isnan);
-REGISTER_API_CALL_INFO(IsFinite::Type, ApiCall, is_finite);
-REGISTER_API_CALL_INFO(Div::Type, ApiCall, div);
-REGISTER_API_CALL_INFO(Sub::Type, ApiCall, sub);
-REGISTER_API_CALL_INFO(Add::Type, ApiCall, add);
-REGISTER_API_CALL_INFO(Mul::Type, ApiCall, mul);
-REGISTER_API_CALL_INFO(TrueDiv::Type, ApiCall, true_div);
-REGISTER_API_CALL_INFO(Minimum::Type, ApiCall, ascendc_min);
-REGISTER_API_CALL_INFO(Maximum::Type, ApiCall, ascendC_max);
-REGISTER_API_CALL_INFO(LogicalOr::Type, ApiCall, logical_or);
-REGISTER_API_CALL_INFO(LogicalAnd::Type, ApiCall, logical_and);
-REGISTER_API_CALL_INFO(LogicalNot::Type, ApiCall, logical_not);
-REGISTER_API_CALL_INFO(Pow::Type, ApiCall, pow);
-REGISTER_API_CALL_INFO(Max::Type, ApiCall, max);
-REGISTER_API_CALL_INFO(Sum::Type, ApiCall, sum);
-REGISTER_API_CALL_INFO(Min::Type, ApiCall, min);
-REGISTER_API_CALL_INFO(Mean::Type, ApiCall, mean);
-REGISTER_API_CALL_INFO(Prod::Type, ApiCall, prod);
-REGISTER_API_CALL_INFO(Any::Type, ApiCall, any);
-REGISTER_API_CALL_INFO(All::Type, ApiCall, all);
-REGISTER_API_CALL_INFO(Where::Type, ApiCall, where);
-REGISTER_API_CALL_INFO(Select::Type, ApiCall, select);
-REGISTER_API_CALL_INFO(Ge::Type, ApiCall, ge);
-REGISTER_API_CALL_INFO(Eq::Type, ApiCall, eq);
-REGISTER_API_CALL_INFO(Ne::Type, ApiCall, ne);
-REGISTER_API_CALL_INFO(Gt::Type, ApiCall, gt);
-REGISTER_API_CALL_INFO(Le::Type, ApiCall, le);
-REGISTER_API_CALL_INFO(Lt::Type, ApiCall, lt);
-REGISTER_API_CALL_INFO(Concat::Type, ApiCall, concat);
-REGISTER_API_CALL_INFO(Sigmoid::Type, ApiCall, sigmoid);
-REGISTER_API_CALL_INFO(Ub2ub::Type, ApiCall, dataCopy);
-REGISTER_API_CALL_INFO(BitwiseAnd::Type, ApiCall, bitwise_and);
+REGISTER_API_CALL_INFO(Data, ApiCall, Data);
+REGISTER_API_CALL_INFO(Scalar, ApiCall, Scalar);
+REGISTER_API_CALL_INFO(IndexExpr, ApiCall, IndexExpr);
+REGISTER_API_CALL_INFO(Output, ApiCall, Output);
+REGISTER_API_CALL_INFO(Workspace, ApiCall, Workspace);
+REGISTER_API_CALL_INFO(Load, ApiCall, Load);
+REGISTER_API_CALL_INFO(Store, ApiCall, Store);
+REGISTER_API_CALL_INFO(Broadcast, ApiCall, Broadcast);
+REGISTER_API_CALL_INFO(Nop, ApiCall, Nop);
+REGISTER_API_CALL_INFO(Cast, ApiCall, Cast);
+REGISTER_API_CALL_INFO(Abs, ApiCall, Abs);
+REGISTER_API_CALL_INFO(Exp, ApiCall, Exp);
+REGISTER_API_CALL_INFO(RemovePad, ApiCall, RemovePad);
+REGISTER_API_CALL_INFO(Ln, ApiCall, Ln);
+REGISTER_API_CALL_INFO(sqrt, ApiCall, Sqrt);
+REGISTER_API_CALL_INFO(Rsqrt, ApiCall, RsqrtExtend);
+REGISTER_API_CALL_INFO(Neg, ApiCall, Neg);
+REGISTER_API_CALL_INFO(Relu, ApiCall, Relu);
+REGISTER_API_CALL_INFO(Reciprocal, ApiCall, ReciprocalExtend);
+REGISTER_API_CALL_INFO(Erf, ApiCall, Erf);
+REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
+REGISTER_API_CALL_INFO(tanh, ApiCall, Tanh);
+REGISTER_API_CALL_INFO(Isnan, ApiCall, IsnanExtend);
+REGISTER_API_CALL_INFO(IsFinite, ApiCall, IsFiniteExtend);
+REGISTER_API_CALL_INFO(Div, ApiCall, Div);
+REGISTER_API_CALL_INFO(Sub, ApiCall, Sub);
+REGISTER_API_CALL_INFO(Add, ApiCall, Add);
+REGISTER_API_CALL_INFO(Mul, ApiCall, Mul);
+REGISTER_API_CALL_INFO(TrueDiv, ApiCall, Div);
+REGISTER_API_CALL_INFO(Minimum, ApiCall, AscendC::Min);
+REGISTER_API_CALL_INFO(Maximum, ApiCall, AscendC::Max);
+REGISTER_API_CALL_INFO(logical_or, ApiCall, LogicalOr);
+REGISTER_API_CALL_INFO(LogicalAnd, ApiCall, LogicalAnd);
+REGISTER_API_CALL_INFO(LogicalNot, ApiCall, LogicalNot);
+REGISTER_API_CALL_INFO(Pow, ApiCall, Pow);
+REGISTER_API_CALL_INFO(Max, ApiCall, Max);
+REGISTER_API_CALL_INFO(Sum, ApiCall, Sum);
+REGISTER_API_CALL_INFO(Min, ApiCall, Min);
+REGISTER_API_CALL_INFO(Mean, ApiCall, Mean);
+REGISTER_API_CALL_INFO(Prod, ApiCall, Prod);
+REGISTER_API_CALL_INFO(any, ApiCall, Any);
+REGISTER_API_CALL_INFO(All, ApiCall, All);
+REGISTER_API_CALL_INFO(Where, ApiCall, Where);
+REGISTER_API_CALL_INFO(Select, ApiCall, Where);
+REGISTER_API_CALL_INFO(Ge, ApiCall, GE);
+REGISTER_API_CALL_INFO(Eq, ApiCall, EQ);
+REGISTER_API_CALL_INFO(Ne, ApiCall, NE);
+REGISTER_API_CALL_INFO(Gt, ApiCall, GT);
+REGISTER_API_CALL_INFO(Le, ApiCall, LE);
+REGISTER_API_CALL_INFO(Lt, ApiCall, LT);
+REGISTER_API_CALL_INFO(Concat, ApiCall, Concat);
+REGISTER_API_CALL_INFO(Sigmoid, ApiCall, SigmoidExtend);
+REGISTER_API_CALL_INFO(Ub2ub, ApiCall, DataCopy);
+REGISTER_API_CALL_INFO(BitwiseAnd, ApiCall, BitwiseAndExtend);

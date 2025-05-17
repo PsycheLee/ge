@@ -23,40 +23,40 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-Status GatherApiCall::Generate(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                         const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                         const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
-  std::stringstream ss;
-  const auto& x1 = inputs[0].get(); // param_gm
-  const auto& x2 = inputs[1].get(); // indices_gm
-  const auto& y = outputs[0].get(); // dst_ub
-  DataCopyParams param_x1;
-  DataCopyParams param_x2;
-  DataCopyParams param;
-  std::string x1_offset = tpipe.tiler.Offset(current_axis, x1.axis, x1.axis_strides);
-  std::string dst_offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
-  size_t pos = dst_offset.rfind('+');
-  std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
-  x2_offset.erase(0, x2_offset.find_first_not_of(" "));
-  if (this->axis + 1 != x1.axis_size.size()) {
-    GELOGE(ge::FAILED, "Gather not support auto fuse when axis is not last axis, current axis = %d, x1.axis_size = %d", this->axis, x1.axis_size.size());
-    return ge::FAILED;
-  } else {
-    if (x1.axis_size.size() == 1) {
-      ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << dst_offset << "], "
-         << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
-         << tpipe.tmp_buf << ");" << std::endl;
+Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+    std::stringstream ss;
+    const auto& x1 = inputs[0].get(); // param_gm
+    const auto& x2 = inputs[1].get(); // indices_gm
+    const auto& y = outputs[0].get(); // dst_ub
+    DataCopyParams param_x1;
+    DataCopyParams param_x2;
+    DataCopyParams param;
+    std::string x1_offset = tpipe.tiler.Offset(current_axis, x1.axis, x1.axis_strides);
+    std::string dst_offset = tpipe.tiler.Offset(current_axis, y.axis, y.axis_strides);
+    size_t pos = dst_offset.rfind('+');
+    std::string x2_offset = (pos != std::string::npos) ? dst_offset.substr(pos + 1) : dst_offset;
+    x2_offset.erase(0, x2_offset.find_first_not_of(" "));
+    if (this->axis + 1 != x1.axis_size.size()) {
+      GELOGE(ge::FAILED, "Gather not support auto fuse when axis is not last axis, current axis = %d, x1.axis_size = %d", this->axis, x1.axis_size.size());
+      return ge::FAILED;
     } else {
-      auto first_merge_axis = tpipe.tiler.GetAxis(x1.axis_size.size() + x2.axis_size.size()); // 获取首轴合轴之后的拼接字符串
-      std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
-      x1_offset = first_merge_axis.Str() + " * " + param_last_axis_size;
-      ss << binaryname << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
-         << param_last_axis_size << ", " << y.actual_size << ", "
-         << tpipe.tmp_buf << ");" << std::endl;
+      if (x1.axis_size.size() == 1) {
+        ss << this->api_name_ << "(" << y << ", " << x1 << ", " << x2 << "[" << dst_offset << "], "
+           << tpipe.tiler.Size(x1.axis_size[0], true) << ", " << y.actual_size << ", "
+           << tpipe.tmp_buf << ");" << std::endl;
+      } else {
+        auto first_merge_axis = tpipe.tiler.GetAxis(x1.axis_size.size() + x2.axis_size.size() - 1); // 获取首轴合轴之后的拼接字符串
+        std::string param_last_axis_size = tpipe.tiler.Size(x1.axis_size[x1.axis_size.size() - 1], true);
+        x1_offset = first_merge_axis.Str() + " * " + param_last_axis_size;
+        ss << this->api_name_ << "(" << y << ", " << x1 << "[" << x1_offset << "], " << x2 << "[" << x2_offset << "], "
+           << param_last_axis_size << ", " << y.actual_size << ", "
+           << tpipe.tmp_buf << ");" << std::endl;
+      }
     }
-  }
-  result = ss.str();
-  return ge::SUCCESS;
+    result = ss.str();
+    return ge::SUCCESS;
 }
 
 Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
@@ -79,9 +79,8 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     ss << pre_result;
 
     std::string local_result;
-    string api_name = "GatherExtend";
-    GE_CHK_STATUS_RET(Generate(api_name, tpipe, current_axis, input_tensors, output_tensors, local_result),
-                      "Codegen generate API call failed, api_name: %s", api_name.c_str());
+    GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                      "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
     ss << local_result;
 
     // apicall post precess
@@ -95,11 +94,11 @@ Status GatherApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
 }
 
 Status GatherApiCall::ParseAttr(const ascir::NodeView &node) {
- GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
-                            "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
-    GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
+  GE_CHK_GRAPH_STATUS_RET(node->attr.ir_attr->GetAttrValue("axis", this->axis),
+    "Failed to get Gahter axis attr, node = %s", node->GetNamePtr());
+  GELOGI("name:%s, axis:%lld", node->GetNamePtr(), this->axis);
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(Gather::Type, GatherApiCall, gather);
+REGISTER_API_CALL_INFO(Gather, GatherApiCall, GatherExtend);
 }

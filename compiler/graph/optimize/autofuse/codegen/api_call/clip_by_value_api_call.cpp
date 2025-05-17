@@ -23,7 +23,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-Status ClipByValueApiCall::Generate(std::string binaryname, const TPipe &tpipe,
+Status ClipByValueApiCall::Generate(const TPipe &tpipe,
   const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
@@ -33,7 +33,7 @@ Status ClipByValueApiCall::Generate(std::string binaryname, const TPipe &tpipe,
     const auto& y = outputs[0].get();
     stringstream ss;
     if (!x1.is_constant && x2.is_constant && x3.is_constant) { // 场景2
-      ss << binaryname << "("
+      ss << this->api_name_ << "("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
          << x2 << ", "
@@ -41,7 +41,7 @@ Status ClipByValueApiCall::Generate(std::string binaryname, const TPipe &tpipe,
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     } else if (!x1.is_constant && !x2.is_constant && x3.is_constant) { // 场景3
-      ss << binaryname << "("
+      ss << this->api_name_ << "("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
          << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
@@ -49,7 +49,7 @@ Status ClipByValueApiCall::Generate(std::string binaryname, const TPipe &tpipe,
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     } else if (!x1.is_constant && x2.is_constant && !x3.is_constant) { // 场景3
-      ss << binaryname << "("
+      ss << this->api_name_ << "("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
          << x2 << ", "
@@ -57,7 +57,7 @@ Status ClipByValueApiCall::Generate(std::string binaryname, const TPipe &tpipe,
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     } else if (!x1.is_constant && !x2.is_constant && !x3.is_constant) { // 场景1
-      ss << binaryname << "("
+      ss << this->api_name_ << "("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
          << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
@@ -65,14 +65,13 @@ Status ClipByValueApiCall::Generate(std::string binaryname, const TPipe &tpipe,
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     } else if (x1.is_constant && x2.is_constant && x3.is_constant) { // 场景4
-      ss << binaryname << "(" << y << ", "
+      ss << this->api_name_ << "(" << y << ", "
          << x1 << ", "
          << x2 << ", "
          << x3 << ", "
          << x1.actual_size << ", "
          << tpipe.tmp_buf << ");" << std::endl;
     }
-
     result = ss.str();
     return ge::SUCCESS;
 }
@@ -97,9 +96,8 @@ Status ClipByValueApiCall::Generate(const TPipe &tpipe, const std::vector<ascir:
     ss << pre_result;
 
     std::string local_result;
-    string api_name = "ClipByValue";
-    GE_CHK_STATUS_RET(Generate(api_name, tpipe, current_axis, input_tensors, output_tensors, local_result),
-                      "Codegen generate API call failed, api_name: %s", api_name.c_str());
+    GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                      "Codegen generate API call failed, api_name: %s", api_name_.c_str());
     ss << local_result;
 
     // apicall post precess
@@ -112,5 +110,5 @@ Status ClipByValueApiCall::Generate(const TPipe &tpipe, const std::vector<ascir:
     return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(ClipByValue::Type, ClipByValueApiCall, clip_by_value);
+REGISTER_API_CALL_INFO(ClipByValue, ClipByValueApiCall, ClipByValue);
 }

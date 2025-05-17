@@ -1,32 +1,34 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
+#include "api_call_factory.h"
 #include "codegen_kernel.h"
 
 using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
 using namespace testing;
+using namespace codegen;
 
 Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-    const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-    const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result);
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result);
 class WhereApiCallTest : public ::testing::Test {
 protected:
-    void SetUp() override {}
-    void TearDown() override {}
+  void SetUp() override {}
+  void TearDown() override {}
 };
 
 
 TEST(WhereApiCallTest, WhereApiCall) {
     ge::AscGraph graph("test_graph");
-  
+
     auto s0 = graph.CreateSizeVar("s0");
     auto s1 = graph.CreateSizeVar("s1");
     auto s2 = graph.CreateSizeVar("s2");
     auto z0 = graph.CreateAxis("z0", s0);
     auto z1 = graph.CreateAxis("z1", s1);
     auto z2 = graph.CreateAxis("z2", s2);
-  
+
     Data x_op1("x1", graph);
     Data x_op2("x2", graph);
     Data x_op3("x3", graph);
@@ -38,13 +40,13 @@ TEST(WhereApiCallTest, WhereApiCall) {
     graph.AddNode(load_op2);
     graph.AddNode(load_op3);
     graph.AddNode(where_op);
-  
+
     load_op1.x = x_op1.y;
     load_op1.attr.sched.axis = {z0.id, z1.id, z2.id};
     *load_op1.y.axis = {z0.id, z1.id, z2.id};
     *load_op1.y.repeats = {s0, s1, s2};
     *load_op1.y.strides = {s1*s2, s2, One};
-    
+
     load_op2.x = x_op2.y;
     load_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
     *load_op2.y.axis = {z0.id, z1.id, z2.id};
@@ -63,7 +65,7 @@ TEST(WhereApiCallTest, WhereApiCall) {
     *where_op.y.axis = {z0.id, z1.id, z2.id};
     *where_op.y.repeats = {s0, s1, s2};
     *where_op.y.strides = {s1*s2, s2, One};
-  
+
     auto load1 = graph.FindNode("load1");
     load1->attr.api.compute_type = ge::ComputeType::kComputeLoad;
     load1->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -108,7 +110,7 @@ TEST(WhereApiCallTest, WhereApiCall) {
     load3->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
     load3->outputs[0].attr.que.id = 1;
     load3->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-  
+
     auto where = graph.FindNode("where");
     where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -122,14 +124,14 @@ TEST(WhereApiCallTest, WhereApiCall) {
     where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
     where->outputs[0].attr.que.id = 2;
     where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-  
+
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor(load2->outputs[0]);
     tpipe.AddTensor(load3->outputs[0]);
     tpipe.AddTensor(where->outputs[0]);
-  
+
     tiler.AddAxis(z0);
     tiler.AddAxis(z1);
     tiler.AddAxis(z2);
@@ -138,36 +140,37 @@ TEST(WhereApiCallTest, WhereApiCall) {
     tiler.AddSizeVar(ge::SizeVar(s2));
     std::vector<ge::AxisId> current_axis;
     current_axis.push_back(z0.id);
-  
+
     codegen::ApiTensor x1;
     x1.id = load1->outputs[0].attr.mem.tensor_id;
     codegen::ApiTensor x2;
     x2.id = load2->outputs[0].attr.mem.tensor_id;
     codegen::ApiTensor x3;
     x3.id = load1->outputs[0].attr.mem.tensor_id;
-    codegen::ApiCall call(where);
+    codegen::ApiCall call("Where");
+    EXPECT_EQ(call.Init(where), 0);
     call.inputs.push_back(&x1);
     call.inputs.push_back(&x2);
     call.inputs.push_back(&x3);
-  
+
     std::string result;
     call.Generate(tpipe, current_axis, result);
     std::cout << result << std::endl;
     EXPECT_EQ(result, std::string{
-      "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nWhere(local_3[outer_for_0 * t.s2], local_0[outer_for_0 * t.s2], local_1[outer_for_0 * (2 * t.s2)], local_0[outer_for_0 * t.s2], t.s2, tmp_buf);\n\n}\n"
+        "for( int outer_for_0 = 0; outer_for_0 < t.s1; outer_for_0++) {\nWhere(local_3[outer_for_0 * t.s2], local_0[outer_for_0 * t.s2], local_1[outer_for_0 * (2 * t.s2)], local_0[outer_for_0 * t.s2], t.s2, tmp_buf);\n\n}\n"
     });
 }
 
 TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     ge::AscGraph graph("test_graph");
-  
+
     auto s0 = graph.CreateSizeVar("s0");
     auto s1 = graph.CreateSizeVar("s1");
     auto s2 = graph.CreateSizeVar("s2");
     auto z0 = graph.CreateAxis("z0", s0);
     auto z1 = graph.CreateAxis("z1", s1);
     auto z2 = graph.CreateAxis("z2", s2);
-  
+
     Data x_op1("x1", graph);
     Data x_op2("x2", graph);
     Data x_op3("x3", graph);
@@ -179,13 +182,13 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     graph.AddNode(load_op2);
     graph.AddNode(load_op3);
     graph.AddNode(where_op);
-  
+
     load_op1.x = x_op1.y;
     load_op1.attr.sched.axis = {z0.id, z1.id, z2.id};
     *load_op1.y.axis = {z0.id, z1.id, z2.id};
     *load_op1.y.repeats = {s0, s1, s2};
     *load_op1.y.strides = {s1*s2, s2, One};
-    
+
     load_op2.x = x_op2.y;
     load_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
     *load_op2.y.axis = {z0.id, z1.id, z2.id};
@@ -204,7 +207,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     *where_op.y.axis = {z0.id, z1.id, z2.id};
     *where_op.y.repeats = {s0, s1, s2};
     *where_op.y.strides = {s1*s2, s2, One};
-  
+
     auto load1 = graph.FindNode("load1");
     load1->attr.api.compute_type = ge::ComputeType::kComputeLoad;
     load1->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -249,7 +252,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     load3->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
     load3->outputs[0].attr.que.id = 1;
     load3->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-  
+
     auto where = graph.FindNode("where");
     where->attr.api.compute_type = ge::ComputeType::kComputeElewise;
     where->attr.api.type = ge::ApiType::kAPITypeCompute;
@@ -263,14 +266,14 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     where->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
     where->outputs[0].attr.que.id = 2;
     where->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-  
+
     codegen::Tiler tiler;
     codegen::TPipe tpipe("tpipe", tiler);
     tpipe.AddTensor(load1->outputs[0]);
     tpipe.AddTensor("1", load2->outputs[0]);
     tpipe.AddTensor(load3->outputs[0]);
     tpipe.AddTensor(where->outputs[0]);
-  
+
     tiler.AddAxis(z0);
     tiler.AddAxis(z1);
     tiler.AddAxis(z2);
@@ -279,18 +282,19 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x2) {
     tiler.AddSizeVar(ge::SizeVar(s2));
     std::vector<ge::AxisId> current_axis;
     current_axis.push_back(z0.id);
-  
+
     codegen::ApiTensor x1;
     x1.id = load1->outputs[0].attr.mem.tensor_id;
     codegen::ApiTensor x2;
     x2.id = load2->outputs[0].attr.mem.tensor_id;
     codegen::ApiTensor x3;
     x3.id = load3->outputs[0].attr.mem.tensor_id;
-    codegen::ApiCall call(where);
+    codegen::ApiCall call("Where");
+    EXPECT_EQ(call.Init(where), 0);
     call.inputs.push_back(&x1);
     call.inputs.push_back(&x2);
     call.inputs.push_back(&x3);
-  
+
     std::string result;
     call.Generate(tpipe, current_axis, result);
     std::cout << result << std::endl;
@@ -328,7 +332,7 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x3) {
   *load_op1.y.axis = {z0.id, z1.id, z2.id};
   *load_op1.y.repeats = {s0, s1, s2};
   *load_op1.y.strides = {s1*s2, s2, One};
-  
+
   load_op2.x = x_op2.y;
   load_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
   *load_op2.y.axis = {z0.id, z1.id, z2.id};
@@ -429,7 +433,8 @@ TEST(WhereApiCallTest, WhereApiCall_Scaler_x3) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
   codegen::ApiTensor x3;
   x3.id = load3->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(where);
+  codegen::ApiCall call("Where");
+  EXPECT_EQ(call.Init(where), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
   call.inputs.push_back(&x3);
@@ -471,7 +476,7 @@ TEST(WhereApiCallTest, WhereApiCall_x2_x3_is_ub_scalar) {
   *load_op1.y.axis = {z0.id, z1.id, z2.id};
   *load_op1.y.repeats = {s0, s1, s2};
   *load_op1.y.strides = {s1*s2, s2, One};
-  
+
   load_op2.x = x_op2.y;
   load_op2.attr.sched.axis = {z0.id, z1.id, z2.id};
   *load_op2.y.axis = {z0.id, z1.id, z2.id};
@@ -568,7 +573,7 @@ TEST(WhereApiCallTest, WhereApiCall_x2_x3_is_ub_scalar) {
   t_x3.need_gen_get_value_of_ub_scalar = true;
   t_x3.is_ub_scalar = true;
   EXPECT_EQ(tpipe.AddTensor(t_x3), 0);
-  // end 
+  // end
   tpipe.AddTensor(where->outputs[0]);
 
   tiler.AddAxis(z0);
@@ -586,7 +591,9 @@ TEST(WhereApiCallTest, WhereApiCall_x2_x3_is_ub_scalar) {
   x2.id = load2->outputs[0].attr.mem.tensor_id;
   codegen::ApiTensor x3;
   x3.id = load3->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(where);
+  codegen::ApiCall call("Where");
+  EXPECT_EQ(call.Init(where), 0);
+
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
   call.inputs.push_back(&x3);

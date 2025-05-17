@@ -23,7 +23,7 @@ using namespace ge::ops;
 using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
-Status LeakyReluApiCall::Generate(std::string binaryname, const TPipe &tpipe,
+Status LeakyReluApiCall::Generate(const TPipe &tpipe,
   const std::vector<ascir::AxisId> &current_axis,
   const std::vector<std::reference_wrapper<const Tensor>> &inputs,
   const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
@@ -34,7 +34,7 @@ Status LeakyReluApiCall::Generate(std::string binaryname, const TPipe &tpipe,
     GE_CHK_STATUS_RET(Tensor::DtypeName(x.dtype, x_dtype), "get name of dtype:%d failed", static_cast<int32_t>(x.dtype));
 
     stringstream ss;
-    ss << binaryname << "("
+    ss << this->api_name_ << "("
        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
        << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "], "
        << "(" << x_dtype << ")" << std::to_string(this->negative_slope) << ", "
@@ -64,9 +64,8 @@ Status LeakyReluApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
     ss << pre_result;
 
     std::string local_result;
-    string api_name = "LeakyRelu";
-    GE_CHK_STATUS_RET(Generate(api_name, tpipe, current_axis, input_tensors, output_tensors, local_result),
-                      "Codegen generate API call failed, api_name: %s", api_name.c_str());
+    GE_CHK_STATUS_RET(Generate(tpipe, current_axis, input_tensors, output_tensors, local_result),
+                      "Codegen generate API call failed, api_name: %s", this->api_name_.c_str());
     ss << local_result;
 
     // apicall post precess
@@ -86,5 +85,5 @@ Status LeakyReluApiCall::ParseAttr(const ascir::NodeView &node) {
   return ge::SUCCESS;
 }
 
-REGISTER_API_CALL_INFO(LeakyRelu::Type, LeakyReluApiCall, leaky_relu);
+  REGISTER_API_CALL_INFO(LeakyRelu, LeakyReluApiCall, LeakyRelu);
 }

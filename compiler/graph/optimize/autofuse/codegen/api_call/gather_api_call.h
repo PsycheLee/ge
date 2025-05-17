@@ -13,13 +13,13 @@
 namespace codegen {
 class GatherApiCall : public ApiCall {
 public:
-  explicit GatherApiCall(const ascir::NodeView &node) : ApiCall(node) {}
+  explicit GatherApiCall(const std::string &api_name) : ApiCall(api_name) {}
   Status Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
       std::string &result) const override;
   Status ParseAttr(const ascir::NodeView &node) override;
   ~GatherApiCall() final = default;
 private:
-  Status Generate(std::string binaryname, const TPipe &tpipe,
+  Status Generate(const TPipe &tpipe,
     const std::vector<ascir::AxisId> &current_axis,
     const std::vector<std::reference_wrapper<const Tensor>> &inputs,
     const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const;

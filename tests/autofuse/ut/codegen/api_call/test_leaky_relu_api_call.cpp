@@ -9,11 +9,13 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
+#include "api_call_factory.h"
 #include "leaky_relu_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
+using namespace codegen;
 
 TEST(CodegenKernel, LeakyReluApiCall) {
   ge::AscGraph graph("test_graph");
@@ -81,7 +83,8 @@ TEST(CodegenKernel, LeakyReluApiCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::LeakyReluApiCall call(leakyrelu);
+
+  codegen::LeakyReluApiCall call("LeakyRelu");
   EXPECT_EQ(call.Init(leakyrelu), 0);
 
   call.inputs.push_back(&x1);
@@ -91,4 +94,5 @@ TEST(CodegenKernel, LeakyReluApiCall) {
   EXPECT_EQ(result, std::string{
       "LeakyRelu(local_1[0], local_0[0], (float)0.800000, local_0_actual_size);\n"
   });
+  delete call;
 }

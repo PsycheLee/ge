@@ -9,12 +9,13 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
+#include "api_call_factory.h"
 #include "gather_api_call.h"
 
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
-
+using namespace codegen;
 
 template<ge::DataType T>
 void CreateGraph(ge::AscGraph &graph, int axis = 0) {
@@ -128,7 +129,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenInputsAreNormal) {
   x1.id = node->inputs[0].attr.mem.tensor_id;
   x2.id = node->inputs[1].attr.mem.tensor_id;
 
-  codegen::GatherApiCall call(node);
+  codegen::GatherApiCall call("GatherExtend");
   EXPECT_EQ(call.Init(node), 0);
 
   call.inputs.push_back(&x1);
@@ -137,7 +138,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenInputsAreNormal) {
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "GatherExtend(global_-1, global_-1[0], global_-1[0], 4000, global_-1_actual_size, tmp_buf);\n"
+      "GatherExtend(global_-1, global_-1, global_-1[0], 4000, global_-1_actual_size, tmp_buf);\n"
   });
 }
 
@@ -179,7 +180,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenX1AxisHasMoreThanO
   x1.id = node->inputs[0].attr.mem.tensor_id;
   x2.id = node->inputs[1].attr.mem.tensor_id;
 
-  codegen::GatherApiCall call(node);
+  codegen::GatherApiCall call("GatherExtend");
   EXPECT_EQ(call.Init(node), 0);
 
   call.inputs.push_back(&x1);
@@ -188,8 +189,8 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnSuccess_WhenX1AxisHasMoreThanO
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-      "GatherExtend(global_-1, global_-1[z0z1 * 4000], global_-1[0], "
-            "4000, global_-1_actual_size, tmp_buf);\n"
+      "GatherExtend(global_-1, global_-1[z3 * 4000], global_-1[0], "
+      "4000, global_-1_actual_size, tmp_buf);\n"
   });
 }
 
@@ -211,7 +212,7 @@ TEST(CodegenKernel, LoadGatherApiCall_ShouldReturnFalse_WhenAttrAxisIsNotLastAxi
   x1.id = node->inputs[0].attr.mem.tensor_id;
   x2.id = node->inputs[1].attr.mem.tensor_id;
 
-  codegen::GatherApiCall call(node);
+  codegen::GatherApiCall call("GatherExtend");
   EXPECT_EQ(call.Init(node), 0);
 
   call.inputs.push_back(&x1);

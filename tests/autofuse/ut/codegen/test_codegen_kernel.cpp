@@ -9,11 +9,12 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
-#include "leaky_relu_api_call.h"
+#include "api_call_factory.h"
 
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
+using namespace codegen;
 
 TEST(CodegenKernel, Type_StrWillReturnTypeName) {
   codegen::Type t{"int"};
@@ -372,7 +373,7 @@ TEST(CodegenKernel, Tensor_ubScalarVrInitTest) {
   EXPECT_EQ(t.Init(), 0);
   // 校验bool ub_scalar
   EXPECT_EQ(t.is_ub_scalar, true);
-  
+
   // 定义ub_scalar变量
   std::string result1;
   EXPECT_EQ(t.DefineUbScalar(result1), 0);
@@ -468,7 +469,8 @@ TEST(CodegenKernel, ApiCallPreProcessTest) {
   EXPECT_EQ(t.Init(), 0);
 
   // 定义api all
-  codegen::ApiCall call(node);
+  codegen::ApiCall call("Load");
+  EXPECT_EQ(call.Init(node), 0);
   //1
   std::string result1, result2;
   //2
@@ -1043,8 +1045,8 @@ TEST(CodegenKernel, Stage_AddCall_WillAddCall) {
 
 class MockApiCall : public virtual codegen::ApiCall {
  public:
-  MockApiCall(const ge::AscNodePtr &node) :
-      codegen::ApiCall(node) {}
+  MockApiCall(const ge::AscNodePtr &node, const std::string &api_name) :
+    codegen::ApiCall(api_name) {Init(node);}
 
   Status Generate(const codegen::TPipe &tpipe, const std::vector<ge::AxisId> &current_axis, std::string &result) const override{
     result = this->type + "();\n";
@@ -1084,7 +1086,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
       ge::GraphUtils::AddEdge(input->GetOutDataAnchor(0), node->GetInDataAnchor(in_index));
       in_index++;
     }
-    
+
 
     auto n = graph.FindNode(name);
     if (has_output) {
@@ -1227,7 +1229,7 @@ class CodegenKernel_CallSync : public ::testing::Test {
         continue;
       }
 
-      auto [it, _] = calls.insert({node_to_order_[node.get()], MockApiCall(node)});
+      auto [it, _] = calls.insert({node_to_order_[node.get()], MockApiCall(node, "")});
       for (auto i: node->inputs()) {
         auto i_index = ge::ascir::AscTensorUtils::Index(*i);
         if (i->attr.mem.alloc_type == ge::AllocType::kAllocTypeGlobal) {
@@ -1864,7 +1866,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1Enq_DeqVec1_AllocLoad2_ShareLoad3Enq_De
 }
 
 /*
-*    load1 load3  load2 
+*    load1 load3  load2
 *       \   /       |
 *        vec1     vec2
 *   load1和load3共用, load2使用其他que，拓扑序为load1 - load2 - load3 - vec1 - vec2
@@ -1906,7 +1908,7 @@ TEST_F(CodegenKernel_CallSync, AllocLoad1_AllocLoad2Enq_ShareLoad3Enq_DeqVec1_De
 }
 
 /*
-*    load1 load2 load3 
+*    load1 load2 load3
 *        \   |   /
 *           vec
 *   load1和load3共用, load2使用其他que
@@ -2022,14 +2024,15 @@ TEST(CodegenKernel, Reciprocal_divs) {
   x1.id = constant_node->outputs[0].attr.mem.tensor_id;
   x2.id = load->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call(div);
+  codegen::ApiCall call("Div");
+  EXPECT_EQ(call.Init(div), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
   std::string result;
   call.Generate(tpipe, vector<ge::AxisId>{}, result);
   EXPECT_EQ(result, std::string{
-    "ScalarDiv(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
+      "ScalarDiv(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size, tmp_buf);\n"
   });
 }
 
@@ -2131,14 +2134,15 @@ TEST(CodegenKernel, addsApicallWithSecondInputIsUbScalar) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call(add);
+  codegen::ApiCall call("Add");
+  EXPECT_EQ(call.Init(add), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
   std::string result;
   EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
   EXPECT_EQ(result, std::string{
-    "Adds(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size);\n"
+      "Adds(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size);\n"
   });
 }
 
@@ -2245,7 +2249,8 @@ TEST(CodegenKernel, ConcatApicallWithConcatDimIsInerAxis) {
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call(concat);
+  codegen::ApiCall call("Concat");
+  EXPECT_EQ(call.Init(concat), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -2339,7 +2344,8 @@ TEST(CodegenKernel, CastApiCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(cast);
+  codegen::ApiCall call("Cast");
+  EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
   std::string result;
@@ -2420,7 +2426,8 @@ TEST(CodegenKernel, CastApiCallTwoDimension) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(cast);
+  codegen::ApiCall call("Cast");
+  EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
   std::string result;
@@ -2505,7 +2512,8 @@ TEST(CodegenKernel, CastApiCallThreeDimension) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(cast);
+  codegen::ApiCall call("Cast");
+  EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
   std::string result;
@@ -2589,7 +2597,8 @@ TEST(CodegenKernel, CastApiCall_Offset) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(cast);
+  codegen::ApiCall call("Cast");
+  EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
   std::string result;
@@ -2704,7 +2713,8 @@ TEST(CodegenKernel, CompareApiCallThrowingFor) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(gt);
+  codegen::ApiCall call("GT");
+  EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -2816,7 +2826,7 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalar) {
   t.need_gen_get_value_of_ub_scalar = true;
   t.is_ub_scalar = true;
   EXPECT_EQ(tpipe.AddTensor(t), 0);
-  // end  
+  // end
   tpipe.AddTensor(gt->outputs[0]);
 
   tiler.AddAxis(z0);
@@ -2832,7 +2842,8 @@ TEST(CodegenKernel, CompareApiCallThrowingForWithX2IsUbScalar) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(gt);
+  codegen::ApiCall call("GT");
+  EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -2940,7 +2951,7 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
   t.need_gen_get_value_of_ub_scalar = true;
   t.is_ub_scalar = true;
   EXPECT_EQ(tpipe.AddTensor(t), 0);
-  // end  
+  // end
   tpipe.AddTensor(gt->outputs[0]);
 
   tiler.AddAxis(z0);
@@ -2956,7 +2967,8 @@ TEST(CodegenKernel, CompareApiCallNotThrowingForWithX2IsUbScalar) {
   codegen::ApiTensor x2;
   x1.id = load->outputs[0].attr.mem.tensor_id;
   x2.id = load2->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(gt);
+  codegen::ApiCall call("GT");
+  EXPECT_EQ(call.Init(gt), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
 
@@ -3040,7 +3052,8 @@ TEST(CodegenKernel, CastApiCall_Zero_Stride) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(cast);
+  codegen::ApiCall call("Cast");
+  EXPECT_EQ(call.Init(cast), 0);
   call.inputs.push_back(&x1);
 
   std::string result;
@@ -3105,7 +3118,8 @@ TEST(CodegenKernel, Ub2ubApiCall) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(ub2ub);
+  codegen::ApiCall call("DataCopy");
+  EXPECT_EQ(call.Init(ub2ub), 0);
   call.inputs.push_back(&x1);
 
   std::string result;
@@ -3182,7 +3196,8 @@ TEST(CodegenKernel, ConstantBroadCastStore) {
   x1.id = constant_node->outputs[0].attr.mem.tensor_id;
   x2.id = broadcast_node->outputs[0].attr.mem.tensor_id;
 
-  codegen::ApiCall call(broadcast_node);
+  codegen::ApiCall call("Broadcast");
+  EXPECT_EQ(call.Init(broadcast_node), 0);
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
   std::string result;
@@ -3256,7 +3271,7 @@ TEST(CodegenKernel, BroadcastApiCallAllCommonAxis) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(broadcast);
+  codegen::ApiCall call("Broadcast");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -3333,7 +3348,7 @@ TEST(CodegenKernel, BroadcastApiCallUBScalar) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(broadcast);
+  codegen::ApiCall call("Broadcast");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -3410,7 +3425,7 @@ TEST(CodegenKernel, BroadcastApiCallScalar) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(broadcast);
+  codegen::ApiCall call("Broadcast");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -3490,7 +3505,7 @@ TEST(CodegenKernel, BroadcastApiCallVectorizedSizeInvalid) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(broadcast);
+  codegen::ApiCall call("Broadcast");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -3569,7 +3584,7 @@ TEST(CodegenKernel, BroadcastApiCallNotSupportCase) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(broadcast);
+  codegen::ApiCall call("Broadcast");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -3656,7 +3671,7 @@ TEST(CodegenKernel, BroadcastApiCall_ABAB) {
 
   codegen::ApiTensor x1;
   x1.id = load->outputs[0].attr.mem.tensor_id;
-  codegen::ApiCall call(broadcast);
+  codegen::ApiCall call("Broadcast");
   EXPECT_EQ(call.Init(broadcast), 0);
 
   call.inputs.push_back(&x1);
@@ -5614,7 +5629,8 @@ TEST(CodegenKernel, GetReducePattern_Test) {
 
   auto rmax_node = graph.FindNode("rmax");
 
-  codegen::ApiCall call(rmax_node);
+  codegen::ApiCall call("Max");
+  EXPECT_EQ(call.Init(rmax_node), 0);
   codegen::Loop loop(z0.id);
   loop.AddCall(&call);
 
@@ -5831,7 +5847,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
 
   load1->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load1->outputs[0].attr.mem.tensor_id = 3;
-  
+
   load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeGlobal;
   load2->outputs[0].attr.mem.tensor_id = 4;
 

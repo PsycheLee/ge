@@ -9,6 +9,7 @@
 #include "codegen_kernel.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common_utils.h"
+#include "api_call_factory.h"
 #include "clip_by_value_api_call.h"
 
 using namespace std;
@@ -16,6 +17,7 @@ using namespace ascir;
 using namespace ge;
 using namespace ge::ops;
 using namespace ge::ascir_op;
+using namespace codegen;
 
 void ClipByValueFloat_BeforeAutofuse(ge::AscGraph &graph, codegen::Tiler &tiler, ge::DataType data_type) {
   auto s0 = graph.CreateSizeVar("s0");
@@ -326,9 +328,8 @@ TEST(CodegenKernel, ClipByValueApiCall) {
   codegen::ApiTensor x3;
   x3.id = load3->outputs[0].attr.mem.tensor_id;
 
-  codegen::ClipByValueApiCall call(clipbyvalue);
+  codegen::ClipByValueApiCall call("ClipByValue");
   EXPECT_EQ(call.Init(clipbyvalue), 0);
-
   call.inputs.push_back(&x1);
   call.inputs.push_back(&x2);
   call.inputs.push_back(&x3);
