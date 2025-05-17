@@ -194,6 +194,8 @@ REG_OP(ConcatV2D)
    ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
    ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
    ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+   ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
  
  
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(0, ConcatNode2_1->GetOpDesc()->GetOutputDesc(0));
@@ -201,6 +203,8 @@ REG_OP(ConcatV2D)
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(2, ConcatNode1_2->GetOpDesc()->GetOutputDesc(0));
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
    ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+   ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
    graph->TopologicalSorting();
    FlattenConcatPass multiConcatFusionPro;
    auto result = multiConcatFusionPro.Run(graph);
@@ -359,6 +363,8 @@ REG_OP(ConcatV2D)
    ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
    ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
    ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+   ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
 
 
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(0, ConcatNode2_1->GetOpDesc()->GetOutputDesc(0));
@@ -366,6 +372,8 @@ REG_OP(ConcatV2D)
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(2, ConcatNode1_2->GetOpDesc()->GetOutputDesc(0));
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
    ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+   ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
    graph->TopologicalSorting();
    FlattenConcatPass multiConcatFusionPro;
    EXPECT_EQ(multiConcatFusionPro.Run(graph), ge::GRAPH_SUCCESS);
@@ -526,6 +534,8 @@ REG_OP(ConcatV2D)
    ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
    ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
    ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+   ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
  
  
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(0, ConcatNode2_1->GetOpDesc()->GetOutputDesc(0));
@@ -534,6 +544,8 @@ REG_OP(ConcatV2D)
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
    ConcatNode3_1->GetOpDesc()->UpdateInputDesc(4, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
    ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+   ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+       ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
    graph->TopologicalSorting();
    FlattenConcatPass multiConcatFusionPro;
    auto result = multiConcatFusionPro.Run(graph);
@@ -702,6 +714,8 @@ REG_OP(ConcatV2D)
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+  ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   GraphUtils::AddEdge(node_switch1->GetOutControlAnchor(), ConcatNode2_1->GetInControlAnchor());
 
 
@@ -711,6 +725,8 @@ REG_OP(ConcatV2D)
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(4, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+  ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
 
   PatternFusion multiconcatFusionpattern;
@@ -928,6 +944,8 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_4) {
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+  ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   GraphUtils::AddEdge(node_switch1->GetOutControlAnchor(), ConcatNode2_1->GetInControlAnchor());
 
 
@@ -937,6 +955,8 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_4) {
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(4, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+  ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
   FlattenConcatPass multiConcatFusionPro;
   auto result = multiConcatFusionPro.Run(graph);
@@ -1140,6 +1160,8 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_5) {
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+  ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   GraphUtils::AddEdge(node_switch1->GetOutControlAnchor(), ConcatNode2_1->GetInControlAnchor());
 
 
@@ -1149,6 +1171,8 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_5) {
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(4, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+  ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
   FlattenConcatPass multiConcatFusionPro;
   auto result = multiConcatFusionPro.Run(graph);
@@ -1353,6 +1377,8 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_6) {
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(1, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateInputDesc(2, node_cast2->GetOpDesc()->GetOutputDesc(0));
   ConcatNode2_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_c);
+  ConcatNode2_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   GraphUtils::AddEdge(node_switch1->GetOutControlAnchor(), ConcatNode2_1->GetInControlAnchor());
 
 
@@ -1362,6 +1388,8 @@ TEST_F(PatternFusionBeforeAutoFuseUT, ConcatCombineProcess_6) {
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(3, node_cast4->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateInputDesc(4, ConcatNode1_1->GetOpDesc()->GetOutputDesc(0));
   ConcatNode3_1->GetOpDesc()->UpdateOutputDesc(0, tensor_desc_d);
+  ConcatNode3_1->GetOpDesc()->MutableOutputDesc(0)->GetOrCreateAttrsGroup<ge::SymbolicDescAttr>()
+      ->symbolic_tensor.MutableOriginSymbolShape() = {Symbol("s0"), Symbol("s1")};
   graph->TopologicalSorting();
   FlattenConcatPass multiConcatFusionPro;
   auto result = multiConcatFusionPro.Run(graph);

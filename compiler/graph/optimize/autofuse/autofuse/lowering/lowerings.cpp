@@ -520,6 +520,7 @@ graphStatus AddDataEdgesForAscNode(const NodePtr &asc_node, const std::vector<co
 }
 
 graphStatus LowerConcat(const NodePtr &node) {
+  constexpr size_t kMaxFreeSymbols = 16;
   int64_t concat_dim = 0;
   int64_t concat_dim_tensor_index = -1L;
   if (!AttrUtils::GetInt(node->GetOpDesc(), "concat_dim", concat_dim)) {
@@ -547,6 +548,8 @@ graphStatus LowerConcat(const NodePtr &node) {
   concat_dim = concat_dim < 0 ? concat_dim + static_cast<int64_t>(output_dims.size()) : concat_dim;
   GE_WARN_ASSERT(concat_dim >= 0 && concat_dim < static_cast<int64_t>(output_dims.size()),
                  "Concat dim %ld must in dim range [0, %zu)", concat_dim, output_dims.size());
+  GE_WARN_ASSERT(output_dims[concat_dim].FreeSymbols().size() <= kMaxFreeSymbols,
+                 "Output concat dim has too many free symbols: %zu", output_dims[concat_dim].FreeSymbols().size());
 
   std::vector<InDataAnchorPtr> inputs;
   int64_t input_index = 0;

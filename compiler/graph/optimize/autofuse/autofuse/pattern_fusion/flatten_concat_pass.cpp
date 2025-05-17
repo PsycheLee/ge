@@ -18,6 +18,7 @@
 #include "register/shape_inference.h"
 #include "utils/cg_utils.h"
 #include "utils/auto_fuse_config.h"
+#include "lowering/loop_common.h"
 
 namespace ge {
 const string CONCAT = "Concat";
@@ -217,7 +218,8 @@ Status ConcatNodeCombine(const ComputeGraphPtr &graph, NodePtr &concat_node) {
     fuse_flag += concat_node_Flag;
   }
 
-  if (static_cast<int>(fuse_flag) == 0) {
+  if (static_cast<int>(fuse_flag) == 0 ||
+      FlattenConcatPass::CanFlatten(concat_node, original_concatdim, fusion_incount_total) != ge::GRAPH_SUCCESS) {
     return SUCCESS;
   }
 
@@ -248,5 +250,25 @@ graphStatus FlattenConcatPass::Run(const ComputeGraphPtr &graph) {
     }
   }
   return SUCCESS;
+}
+
+graphStatus FlattenConcatPass::CanFlatten(const NodePtr &node, size_t concat_dim, size_t num_inputs) {
+  constexpr size_t kMaxFusedInputNum = 800;
+  constexpr size_t kMaxSingleOpInputNum = 63;
+  constexpr size_t kMaxFreeSymbols = 16; // 过多的symbol会导致TilingData大小膨胀，导致编译失败。在有需求削减前，先限制
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(num_inputs > kMaxFusedInputNum,
+                                 ge::GRAPH_FAILED,
+                                 "number of inputs(%zu) exceeds max input num(%zu), do not flatten concat",
+                                 num_inputs, kMaxFusedInputNum);
+  std::vector<Expression> output_shape;
+  GE_WARN_ASSERT(ge::loop::GetBufferShape(node->GetOutDataAnchor(0), output_shape) == ge::GRAPH_SUCCESS);
+  GE_WARN_ASSERT(concat_dim < output_shape.size());
+  const auto &concat_dim_size = output_shape[concat_dim];
+  // 如果FreeSymbols多，但融合完不超过单算子能处理的上限，也可以融，只是后续不Lowering
+  GE_WARN_ASSERT((num_inputs <= kMaxSingleOpInputNum) ||
+      (concat_dim_size.FreeSymbols().size() <= kMaxFreeSymbols),
+                 "flatten concat will cause too many free symbols, do not flatten concat, output concat dim size = %s",
+                 concat_dim_size.Str().get());
+  return ge::GRAPH_SUCCESS;
 }
 }  // namespace ge

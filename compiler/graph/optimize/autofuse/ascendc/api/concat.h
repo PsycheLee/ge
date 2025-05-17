@@ -643,7 +643,6 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
     src_is_continuous[index] = (src.stride[DIM_SIZE - 2] == dim_size);
     src_strides[index] = max_orig_row_num * src.stride[DIM_SIZE - 2];
   }
-  TransDataTo5HDParams first_trans_params{false, false, 0, kRowNumPerTrans, 1};
   TransDataTo5HDParams last_trans_params
       {false, false, static_cast<uint8_t>(max_repeat_times * dst_row_num_unit), kRowNumPerTrans, kRowNumPerTrans};
   DataCopyParams first_copy_params{static_cast<uint16_t>(max_repeat_times * kRowNumPerTrans), 0, 0, 0};
@@ -680,7 +679,12 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
       }
       uint64_t first_trans_src_list[kAddrListSize];
       uint64_t first_trans_dst_list[kAddrListSize];
-      first_trans_params.repeatTimes = repeat_times * src_row_num_units[index];
+      TransDataTo5HDParams first_trans_params
+          {false, false, static_cast<uint8_t>(repeat_times * src_row_num_units[index]), kRowNumPerTrans, 1};
+      if (first_trans_params.repeatTimes == 1) {
+        first_trans_params.srcRepStride = 0;
+        first_trans_params.dstRepStride = 0;
+      }
       FillTransDataAddrList(first_trans_dst_list,
                             first_trans_src_list,
                             tmp_buf_low[src_buffer_offsets[index]],
@@ -695,6 +699,10 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
       first_copy_params.dstStride = dst_row_num_unit - first_copy_params.blockLen;
       DataCopy(tmp_buf_high[dim_start * kRowEltNum], tmp_buf_low[src_buffer_offsets[index]], first_copy_params);
       dim_start += first_copy_params.blockLen;
+    }
+    if (last_trans_params.repeatTimes == 1) {
+      last_trans_params.srcRepStride = 0;
+      last_trans_params.dstRepStride = 0;
     }
     TransDataTo5HD<uint16_t>(last_trans_dst_list, last_trans_src_list, last_trans_params);
     uint32_t src_elt_offset = 0;
