@@ -322,3 +322,17 @@ TEST_F(UTEST_tbe_op_store_adapter, trans_dtype_to_string01) {
   TransDtypeToString(ge_dtype, dtype_str);
   EXPECT_EQ(dtype_str, "float8_e8m0");
 }
+
+TEST_F(UTEST_tbe_op_store_adapter, test_set_extra_params) {
+  std::string op_name    = "conv";
+  std::string op_module   = "";
+  std::string op_type     = "tbe";
+  std::string core_type   = "AIcoreEngine";
+  OpDescPtr conv_op = std::make_shared<OpDesc>("Conv", "conv");
+
+  TbeInfoAssembler tbe;
+  TbeOpInfo op_info(op_name, op_module, op_type, core_type);
+  ge::AttrUtils::SetStr(*(conv_op.get()), "_op_aicore_num", "10");
+  ge::AttrUtils::SetStr(*(conv_op.get()), "_op_vectorcore_num", "10");
+  tbe.SetCustCoreNum(*(conv_op.get()), op_info);
+}

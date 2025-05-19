@@ -44,6 +44,8 @@ const string kDebugMode = "2";
 const string kNeedEstimationCoreNum = "1";
 const string kEnableSuperkernelPlus = "enable_superkernel_plus";
 const string kOpDebugConfigTe = "op_debug_config_te";
+const string kAicCntKeyOp = "_op_aicore_num";
+const string kAivCntKeyOp = "_op_vectorcore_num";
 
 const std::map<JitCompile, te::JitCompileType> kJitCompileMap {
     {JitCompile::DEFAULT, te::JitCompileType::DEFAULT},
@@ -1472,6 +1474,20 @@ void TbeInfoAssembler::SetExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &
   op_info.SetExtraParams(extra_params);
 }
 
+void TbeInfoAssembler::SetCustCoreNum(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const {
+  std::string opAicoreNum;
+  if (ge::AttrUtils::GetStr(op_desc, kAicCntKeyOp, opAicoreNum)) {
+    op_info.SetCustAicNum(opAicoreNum);
+    FE_LOGI("Node[%s] has _op_aicore_num[%s].", op_desc.GetName().c_str(), opAicoreNum.c_str());
+  }
+
+  std::string opVectorCoreNum;
+  if (ge::AttrUtils::GetStr(op_desc, kAivCntKeyOp, opVectorCoreNum)) {
+    op_info.SetCustAivNum(opVectorCoreNum);
+    FE_LOGI("Node[%s] has _op_vectorcore_num[%s].", op_desc.GetName().c_str(), opVectorCoreNum.c_str());
+  }
+}
+
 void TbeInfoAssembler::SetHashedExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const {
   std::string extra_params = op_info.GetExtraParams();
   std::string hashed_extra_params;
@@ -1951,6 +1967,7 @@ Status TbeInfoAssembler::AssembleTbeInfo(ge::Node *node, const OpKernelInfoPtr &
   SetTbeInfoLimitedRange(op_kernel_info_ptr, tbe_op_info);
   SetTbeInfoVectorCore(op, op_kernel_info_ptr, tbe_op_info);
   SetSingleOpScene(node, tbe_op_info);
+  SetCustCoreNum(*op, tbe_op_info);
   SetOpDynamicRank(op_kernel_info_ptr, tbe_op_info);
   SetOpStorePattern(op_kernel_info_ptr, tbe_op_info);
   SetOpImplSwitch(op, tbe_op_info);

@@ -219,7 +219,9 @@ class TbeInfoAssembler {
   void SetExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const;
 
   void SetHashedExtraParams(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const;
-
+  
+  void SetCustCoreNum(const ge::OpDesc &op_desc, te::TbeOpInfo &op_info) const;
+  
   void SetSingleOpScene(const ge::Node *node, te::TbeOpInfo &op_info) const;
 
   void SetOpDynamicRank(const OpKernelInfoPtr &op_kernel_info_ptr, te::TbeOpInfo &op_info) const;

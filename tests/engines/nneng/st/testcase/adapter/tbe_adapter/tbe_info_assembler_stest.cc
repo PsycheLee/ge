@@ -552,3 +552,17 @@ TEST_F(STEST_TbeInfoAssembler, test_get_op_input_l1_attr) {
   ge::AttrUtils::GetListInt(op_desc, ATTR_NAME_OP_INPUT_L1_ADDR, op_input_l1_addr_ori);
   tbe_info_assembler.GetOpInputL1Attr(op_desc, op_input_l1_flag, op_input_l1_addr, op_input_l1_valid_size);
 }
+
+TEST_F(STEST_TbeInfoAssembler, test_set_extra_params) {
+  std::string op_name    = "conv";
+  std::string op_module   = "";
+  std::string op_type     = "tbe";
+  std::string core_type   = "AIcoreEngine";
+  OpDescPtr conv_op = std::make_shared<OpDesc>("Conv", "conv");
+
+  TbeInfoAssembler tbe;
+  TbeOpInfo op_info(op_name, op_module, op_type, core_type);
+  ge::AttrUtils::SetStr(*(conv_op.get()), "_op_aicore_num", "10");
+  ge::AttrUtils::SetStr(*(conv_op.get()), "_op_vectorcore_num", "10");
+  tbe.SetCustCoreNum(*(conv_op.get()), op_info);
+}
