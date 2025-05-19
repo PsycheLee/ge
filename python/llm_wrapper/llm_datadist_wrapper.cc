@@ -234,7 +234,9 @@ ge::Status LLMDataDistWrapper::TransferCache(uint64_t task_id,
                                              const TransferCacheConfigTuple &transfer_cache_config_tuple,
                                              const TransferBlockConfigTuple &transfer_block_config_tuple) {
   GE_CHECK_NOTNULL(llm_data_dist);
-  return llm_data_dist->TransferCache(task_id, UnpackTransferCacheConfig(transfer_cache_config_tuple),
+  auto config = UnpackTransferCacheConfig(transfer_cache_config_tuple);
+  config.type = 0U;
+  return llm_data_dist->TransferCache(task_id, config,
                                       UnpackTransferBlockConfig(transfer_block_config_tuple));
 }
 
