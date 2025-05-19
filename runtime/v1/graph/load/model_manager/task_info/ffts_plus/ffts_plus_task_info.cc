@@ -431,10 +431,7 @@ Status FftsPlusTaskInfo::Distribute() {
 }
 
 Status FftsPlusTaskInfo::Release() {
-  for (auto &ext_info_addr : ext_info_addrs_) {
-    GE_FREE_RT_LOG(ext_info_addr);
-  }
-
+  ext_info_addrs_.clear();
   CleanRtFftsPlusTask(ffts_plus_task_info_);
   return SUCCESS;
 }
@@ -629,9 +626,8 @@ int64_t FftsPlusTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
 
 Status FftsPlusTaskInfo::InitTilingInfo() {
   ffts_flus_args_helper_->SetTilingDataLen(tiling_data_len_);
-  void *tiling_data_dev;
-  GE_ASSERT_RT_OK(rtMalloc(&tiling_data_dev, static_cast<uint64_t>(tiling_data_len_ + kDescBufAlignedBytes),
-                           RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  void *tiling_data_dev = davinci_model_->MallocDynamicMemory(
+      static_cast<size_t>(tiling_data_len_ + kDescBufAlignedBytes));
   GE_ASSERT_NOTNULL(tiling_data_dev);
   ext_info_addrs_.emplace_back(tiling_data_dev);
   ffts_flus_args_helper_->SetTilingDataDev(tiling_data_dev);

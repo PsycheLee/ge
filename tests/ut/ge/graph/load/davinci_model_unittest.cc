@@ -5604,7 +5604,7 @@ TEST_F(UtestDavinciModel, malloc_and_free_dynamic_memory) {
   const size_t mem_size = 1024U;
   auto workspaces = model.MallocDynamicMemory(mem_size);
   EXPECT_NE(workspaces, nullptr);
-  EXPECT_EQ(model.dynamic_mem_.size(), 1);
+  model.FreeDynamicWorkspaceMemory();
 }
 
 TEST_F(UtestDavinciModel, NnExecute_update_step) {
@@ -7645,6 +7645,42 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   mem_allocator1->FreeMemory();
 }
 
+TEST_F(UtestDavinciModel, MallocDynamicMemorySuccess) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) override {
+      call_count++;
+      *dev_ptr = new uint8_t[size];
+      memset_s(*dev_ptr, size, 0, size);
+      return RT_ERROR_NONE;
+    }
+
+    rtError_t rtFree(void *dev_ptr) override {
+      --call_count;
+      delete[](uint8_t *) dev_ptr;
+      return RT_ERROR_NONE;
+    }
+    uint32_t call_count = 0U;
+    uint32_t size_local = 0;
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+
+  DavinciModel model(0, nullptr);
+  for (size_t i = 0U; i < 2 * 1024 * 1024 / 512; ++i) {
+    auto ptr = model.MallocDynamicMemory(1U);
+    ASSERT_NE(ptr, nullptr);
+    EXPECT_EQ(mock_runtime->call_count, 1);
+  }
+  auto ptr = model.MallocDynamicMemory(1U);
+  ASSERT_NE(ptr, nullptr);
+  EXPECT_EQ(mock_runtime->call_count, 2);
+
+  model.FreeDynamicWorkspaceMemory();
+  EXPECT_EQ(mock_runtime->call_count, 0);
+  ge::RuntimeStub::Reset();
+}
+
 TEST_F(UtestDavinciModel, test_restore_variable) {
   DavinciModel model(0, nullptr);
   model.session_id_ = 8765U;
@@ -8104,7 +8140,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
 
 
   // 获取model args manager 地址
-  uint64_t host_input_device_addr = model.args_manager_.activate_mem_base_device_addrs_dev_.Get() + 64; // 64：原来的active membase长度
+  uint64_t host_input_device_addr = PtrToValue(model.args_manager_.activate_mem_base_device_addrs_dev_) + 64; // 64：原来的active membase长度
 
   // io段的active地址已经更新为model args mnanager的物理地址
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr);
@@ -8283,12 +8319,12 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
     uint64_t dst_address = PtrToValue(args.dst_address);
     void *src_address = const_cast<void*>(args.src_address);
     std::cout << "src_address " <<src_address << "dst_address" << dst_address << endl;
-    if (dst_address == model.args_manager_.model_args_device_offset_.Get()) {
+    if (dst_address == PtrToValue(model.args_manager_.model_args_device_offset_)) {
       uint64_t *offset_ptr = (uint64_t *)dst_address;
       for (size_t i = 8 ; i < 16; i ++) {
         EXPECT_EQ(*(offset_ptr + i), 0);
       }
-    } else if (dst_address == model.args_manager_.model_args_device_index_.Get()) {
+    } else if (dst_address == PtrToValue(model.args_manager_.model_args_device_index_)) {
       uint32_t *index_ptr = (uint32_t *)dst_address;
       for (size_t i = 8 ; i < 16; i ++) {
         EXPECT_EQ(*(index_ptr + i * 2), i * 2 * sizeof(uint32_t));

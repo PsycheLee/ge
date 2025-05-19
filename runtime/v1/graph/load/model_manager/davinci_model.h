@@ -48,6 +48,7 @@
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "external/register/op_tiling_info.h"
 #include "reusable_stream_allocator.h"
+#include "memory_block_manager.h"
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -1503,8 +1504,6 @@ class DavinciModel {
   bool known_node_ = false;
   bool feature_base_refreshable_ = false;
 
-  std::vector<void *> dynamic_mem_;
-
   OmeContext run_context_;
   std::vector<std::vector<int64_t>> batch_info_;
   std::vector<std::vector<int64_t>> combined_batch_info_;
@@ -1675,6 +1674,7 @@ class DavinciModel {
   std::unordered_set<uint32_t> copy_host_input_indexes_;
   std::vector<CopyHostInputInfo> copy_host_input_infos_;
   uint64_t host_input_size_{0UL};
+  std::map<uint32_t, std::shared_ptr<MemoryBlockManager>> mem_type_to_allocator_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

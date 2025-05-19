@@ -287,7 +287,8 @@ Status DSATaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciMode
     workspace_offset_.push_back(wkspace_size);
     wkspace_size += workspace_bytes[i];
   }
-  GE_CHK_RT_RET(rtMalloc(&self_wkspace_base_, static_cast<uint64_t>(wkspace_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  self_wkspace_base_ = davinci_model->MallocDynamicMemory(static_cast<size_t>(wkspace_size));
+  GE_ASSERT_NOTNULL(self_wkspace_base_);
 
   return SUCCESS;
 }
@@ -308,7 +309,7 @@ Status DSATaskInfo::Distribute() {
 }
 
 Status DSATaskInfo::Release() {
-  GE_FREE_RT_LOG(self_wkspace_base_);
+  self_wkspace_base_ = nullptr;
   return SUCCESS;
 }
 

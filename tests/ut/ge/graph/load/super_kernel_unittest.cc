@@ -32,13 +32,12 @@ TEST_F(UtestSuperKernel, launch_01) {
   rtStreamCreate(&stream, 0);
 
   std::unique_ptr<skt::SuperKernel> super_kernel = nullptr;
+  DavinciModel davinci_model(0, nullptr);
   EXPECT_EQ(skt::SuperKernelFactory::GetInstance().FuseKernels(
-    { stream, stream }, { stream, stream }, 32, super_kernel), SUCCESS);
+    { stream, stream }, { stream, stream }, 32, super_kernel, &davinci_model), SUCCESS);
 
   EXPECT_EQ(super_kernel->Launch(stream, 0), SUCCESS);
 
-  rtFree(super_kernel->GetNavTablePtr());
-  rtFree(super_kernel->GetDeviceArgsPtr());
   rtStreamDestroy(stream);
 }
 
@@ -48,13 +47,11 @@ TEST_F(UtestSuperKernel, launch_02) {
   rtStreamCreate(&stream, 0);
 
   std::unique_ptr<skt::SuperKernel> super_kernel = nullptr;
+  DavinciModel model(0, nullptr);
   EXPECT_EQ(skt::SuperKernelFactory::GetInstance().FuseKernels(
-    { stream, stream }, { stream, stream }, 32, super_kernel), SUCCESS);
+    { stream, stream }, { stream, stream }, 32, super_kernel, &model), SUCCESS);
 
   EXPECT_EQ(super_kernel->Launch(stream, 0, "op_name"), SUCCESS);
-
-  rtFree(super_kernel->GetNavTablePtr());
-  rtFree(super_kernel->GetDeviceArgsPtr());
   rtStreamDestroy(stream);
 }
 }  // namespace ge

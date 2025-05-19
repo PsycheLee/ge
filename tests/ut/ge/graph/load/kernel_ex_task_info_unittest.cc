@@ -116,6 +116,7 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_release) {
 
   kernel_ex_task_info.input_output_addr_ = nullptr;
   rtMalloc(&kernel_ex_task_info.kernel_buf_, 64, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+  rtFree(kernel_ex_task_info.kernel_buf_);
   EXPECT_EQ(kernel_ex_task_info.Release(), SUCCESS);
 
   void *addr = nullptr;
@@ -124,6 +125,8 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_release) {
   rtMalloc(&kernel_ex_task_info.kernel_buf_, 64, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   rtMalloc(&kernel_ex_task_info.input_output_addr_, 64, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   ptr = kernel_ex_task_info.input_output_addr_;
+  rtFree(addr);
+  rtFree(kernel_ex_task_info.kernel_buf_);
   EXPECT_EQ(kernel_ex_task_info.Release(), SUCCESS);
   rtFree(ptr);
 }

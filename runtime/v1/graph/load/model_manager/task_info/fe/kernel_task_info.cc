@@ -555,7 +555,7 @@ Status KernelTaskInfo::SuperKernelLaunch() {
   }
   // Call the fuse API
   std::unique_ptr<skt::SuperKernel> superKernel = nullptr;
-  ge_ret = factory->FuseKernels(skt_kernel_list, skt_arg_list, skt_info.last_block_dim, superKernel);
+  ge_ret = factory->FuseKernels(skt_kernel_list, skt_arg_list, skt_info.last_block_dim, superKernel, davinci_model_);
   if (ge_ret != SUCCESS) {
     REPORT_CALL_ERROR("E19999", "Call SuperKernelFactory FuseKernels fail, ret:0x%X", ge_ret);
     GELOGE(ge_ret, "[Call][FuseKernels] failed, ret:0x%X", ge_ret);
@@ -1647,22 +1647,15 @@ Status KernelTaskInfo::Release() {
   rtContext_t ctx = nullptr;
   GE_CHK_RT(rtCtxGetCurrent(&ctx));
 
-  if (own_args_memory_) {
-    GE_FREE_RT_LOG(args_);
-  }
   args_ = nullptr;
-
-  if (deploy_type_flag_ == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
-    GE_FREE_RT_LOG(kernel_name_arg_);
-    GE_FREE_RT_LOG(launch_addr_);
-  }
-
-  GE_FREE_RT_LOG(superkernel_device_args_addr_);
-  GE_FREE_RT_LOG(superkernel_dev_nav_table_);
-  GE_FREE_RT_LOG(custom_info_.input_descs);
-  GE_FREE_RT_LOG(custom_info_.output_descs);
-  GE_FREE_RT_LOG(custom_info_.attr_handle);
-  GE_FREE_RT_LOG(aicpu_ext_info_addr_);
+  kernel_name_arg_ = nullptr;
+  launch_addr_ = nullptr;
+  superkernel_device_args_addr_ = nullptr;
+  superkernel_dev_nav_table_ = nullptr;
+  custom_info_.input_descs = nullptr;
+  custom_info_.output_descs = nullptr;
+  custom_info_.attr_handle = nullptr;
+  aicpu_ext_info_addr_ = nullptr;
 
   ctx_.argsOffset.clear();
 
@@ -2166,7 +2159,8 @@ Status KernelTaskInfo::InitAICPUCustomTask(const OpDescPtr &op_desc, const domi:
     return PARAM_INVALID;
   }
 
-  GE_CHK_RT_RET(rtMalloc(&custom_info_.attr_handle, op_attr_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  custom_info_.attr_handle = davinci_model_->MallocDynamicMemory(op_attr_size);
+  GE_ASSERT_NOTNULL(custom_info_.attr_handle);
   GE_CHK_RT_RET(rtMemcpy(custom_info_.attr_handle, op_attr_size, buffer.GetData(), op_attr_size,
                          RT_MEMCPY_HOST_TO_DEVICE));
 
@@ -2491,13 +2485,14 @@ Status KernelTaskInfo::InitAicpuTaskExtInfo(const std::string &ext_info) {
 
 Status KernelTaskInfo::UpdateExtraInfo(const hybrid::AicpuExtInfoHandler &ext_handle) {
   if (deploy_type_flag_ == static_cast<int32_t>(RT_KERNEL_HOST_ONLY)) {
-    GE_CHK_RT_RET(rtMalloc(&aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), RT_MEMORY_HOST_SVM,
-                           GE_MODULE_NAME_U16));
+    aicpu_ext_info_addr_ = davinci_model_->MallocDynamicMemory(ext_handle.GetExtInfoLen(), RT_MEMORY_HOST_SVM);
+    GE_ASSERT_NOTNULL(aicpu_ext_info_addr_);
     GE_CHK_RT_RET(rtMemcpy(aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), ext_handle.GetExtInfo(),
                            ext_handle.GetExtInfoLen(), RT_MEMCPY_HOST_TO_HOST));
     GELOGI("op %s use host mem %p for ext info", op_desc_->GetName().c_str(), aicpu_ext_info_addr_);
   } else {
-    GE_CHK_RT_RET(rtMalloc(&aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    aicpu_ext_info_addr_ = davinci_model_->MallocDynamicMemory(ext_handle.GetExtInfoLen());
+    GE_ASSERT_NOTNULL(aicpu_ext_info_addr_);
     GE_CHK_RT_RET(rtMemcpy(aicpu_ext_info_addr_, ext_handle.GetExtInfoLen(), ext_handle.GetExtInfo(),
                            ext_handle.GetExtInfoLen(), RT_MEMCPY_HOST_TO_DEVICE));
     GELOGI("op %s use device mem %p for ext info with flag %d", op_desc_->GetName().c_str(), aicpu_ext_info_addr_,
@@ -2514,7 +2509,8 @@ Status KernelTaskInfo::StoreInputOutputTensor(const std::vector<uint64_t> &input
     const auto input_size = input_descs.size();
     const size_t total_desc_size = sizeof(ccAICPUTensor) * input_size;
     // inputDescs
-    GE_CHK_RT_RET(rtMalloc(&custom_info_.input_descs, total_desc_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    custom_info_.input_descs = davinci_model_->MallocDynamicMemory(total_desc_size);
+    GE_ASSERT_NOTNULL(custom_info_.input_descs);
     GE_CHK_RT_RET(rtMemcpy(custom_info_.input_descs, total_desc_size, input_descs.data(), total_desc_size,
                            RT_MEMCPY_HOST_TO_DEVICE));
 
@@ -2528,7 +2524,8 @@ Status KernelTaskInfo::StoreInputOutputTensor(const std::vector<uint64_t> &input
     const auto output_size = output_descs.size();
     const size_t total_desc_size = sizeof(ccAICPUTensor) * output_size;
     // outputDescs
-    GE_CHK_RT_RET(rtMalloc(&custom_info_.output_descs, total_desc_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    custom_info_.output_descs = davinci_model_->MallocDynamicMemory(total_desc_size);
+    GE_ASSERT_NOTNULL(custom_info_.output_descs);
     GE_CHK_RT_RET(rtMemcpy(custom_info_.output_descs, total_desc_size, output_descs.data(),
                            sizeof(ccAICPUTensor) * output_size, RT_MEMCPY_HOST_TO_DEVICE));
 
@@ -2592,7 +2589,8 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
     }
     total_launch_size += op_name.size();
     const std::string launch_info = so_name_ + kernel_name_ + op_name;
-    GE_CHK_RT_RET(rtMalloc(&launch_addr_, total_launch_size, RT_MEMORY_HOST_SVM, GE_MODULE_NAME_U16));
+    launch_addr_ = davinci_model_->MallocDynamicMemory(total_launch_size, RT_MEMORY_HOST_SVM);
+    GE_ASSERT_NOTNULL(launch_addr_);
     GE_CHK_RT_RET(
         rtMemcpy(launch_addr_, launch_info.size(), launch_info.c_str(), launch_info.size(), RT_MEMCPY_HOST_TO_HOST));
     launch_name.soName = PtrToPtr<void, const char>(launch_addr_);
@@ -2600,7 +2598,8 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
     launch_name.opName =
         PtrAdd(PtrToPtr<void, const char>(launch_addr_), total_launch_size, so_name_.size() + kernel_name_.size());
 
-    GE_CHK_RT_RET(rtMalloc(&kernel_name_arg_, sizeof(rtKernelLaunchNames_t), RT_MEMORY_HOST_SVM, GE_MODULE_NAME_U16));
+    kernel_name_arg_ = davinci_model_->MallocDynamicMemory(sizeof(rtKernelLaunchNames_t), RT_MEMORY_HOST_SVM);
+    GE_ASSERT_NOTNULL(kernel_name_arg_);
     GELOGI("Using host mem info: kernel_name_arg_ %p, so_name_host_ %p, kernel_name_host_ %p, op_name_host_ %p",
            kernel_name_arg_, launch_name.soName, launch_name.kernelName, launch_name.opName);
     GE_CHK_RT_RET(rtMemcpy(kernel_name_arg_, sizeof(rtKernelLaunchNames_t),

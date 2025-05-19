@@ -30,11 +30,10 @@ TEST_F(UtestSuperKernelFactory, test_fuse_kernels) {
   std::vector<const void *> stub_func_list = {(void *)0x1234, (void *)0x1111};
   std::vector<void *> args_addr_list = { (void*)0x1234, (void*)0x1111 };
   std::unique_ptr<skt::SuperKernel> h;
-
-  Status ret = skt::SuperKernelFactory::GetInstance().FuseKernels(stub_func_list, args_addr_list, 32, h);
+  std::shared_ptr<ModelListener> listener;
+  DavinciModel davinciModel(0, listener);
+  Status ret = skt::SuperKernelFactory::GetInstance().FuseKernels(stub_func_list, args_addr_list, 32, h, &davinciModel);
   EXPECT_EQ(ret, ge::SUCCESS);
-
-  rtFree(h->GetNavTablePtr());
 }
 
 }

@@ -78,6 +78,7 @@ const std::string kAddrRefreshOpPath = "/UpdateModelParam";
 const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
 const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
+const std::string kMallocPurpose = "davinci_model_load";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
 constexpr const char_t *kHostInputIndexes = "ge.exec.hostInputIndexes";
@@ -329,7 +330,7 @@ void DavinciModel::DestroyResources() {
 
     OpDebugUnRegister();
 
-    GE_FREE_RT_LOG(l1_fusion_addr_);
+    l1_fusion_addr_ = nullptr;
 
     if (rt_model_handle_ != nullptr) {
       GE_CHK_RT(rtModelDestroy(rt_model_handle_));
@@ -341,34 +342,15 @@ void DavinciModel::DestroyResources() {
   aicpu_resources_.ReleaseResources();
 
   var_mem_base_ = 0U;
-
-  const auto free_mem_by_value = [](uintptr_t &ptr_value) {
-    if (ptr_value != 0U) {
-      GE_CHK_RT(rtFree(ValueToPtr(static_cast<uint64_t>(ptr_value))));
-      ptr_value = 0U;
-    }
-  };
-
-  if (need_free_global_step_addr_) {
-    free_mem_by_value(global_step_addr_);
-  }
-
-  if (platform_infos_addr_ != nullptr) {
-    (void)rtFree(platform_infos_addr_);
-  }
-
-  if (cust_platform_infos_addr_ != nullptr) {
-    (void)rtFree(cust_platform_infos_addr_);
-  }
+  global_step_addr_ = 0U;
+  platform_infos_addr_ = nullptr;
+  cust_platform_infos_addr_ = nullptr;
 
   has_finalized_ = true;
   GELOGD("Npu model: %u success to destroy resources.", model_id_);
 }
 
 void DavinciModel::ClearTaskAddrs() {
-  for (auto &op_and_addr : saved_task_addrs_) {
-    GE_FREE_RT_LOG(op_and_addr.second);
-  }
   saved_task_addrs_.clear();
 }
 
@@ -393,9 +375,6 @@ void DavinciModel::ReleaseTask() {
     }
   }
   task_list_.clear();
-  for (auto &item : label_goto_args_) {
-    GE_FREE_RT_LOG(item.second.first);
-  }
   label_goto_args_.clear();
 }
 
@@ -1662,9 +1641,9 @@ Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
     (void)device_addrs.insert(device_addrs.cend(), input_data_addrs.cbegin(), input_data_addrs.cend());
     (void)device_addrs.insert(device_addrs.cend(), output_data_addrs.cbegin(), output_data_addrs.cend());
     (void)device_addrs.insert(device_addrs.cend(), workspace_data_addrs.cbegin(), workspace_data_addrs.cend());
-    void *addr = nullptr;
     const size_t addr_size = kAddrSize * device_addrs.size();
-    GE_CHK_RT_RET(rtMalloc(&addr, static_cast<uint64_t>(addr_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    void *addr = MallocDynamicMemory(addr_size);
+    GE_ASSERT_NOTNULL(addr);
     saved_task_addrs_[op_desc] = addr;
 
     GE_CHK_RT_RET(rtMemcpy(addr, addr_size, device_addrs.data(), addr_size, RT_MEMCPY_HOST_TO_DEVICE));
@@ -2574,7 +2553,8 @@ Status DavinciModel::GetLabelGotoAddr(const uint32_t label_index, const rtMemTyp
   std::vector<rtLabel_t> label_used = { label_list_[static_cast<size_t>(label_index)] };
 
   arg_size = static_cast<uint32_t>(label_used.size() * sizeof(rtLabelDevInfo));
-  GE_CHK_RT_RET(rtMalloc(&arg_addr, static_cast<uint64_t>(arg_size), mem_type, GE_MODULE_NAME_U16));
+  arg_addr = MallocDynamicMemory(static_cast<uint64_t>(arg_size), mem_type);
+  GE_ASSERT_NOTNULL(arg_addr);
   label_goto_args_[label_index] = { arg_addr, arg_size };
 
   GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), arg_addr, arg_size));
@@ -7191,35 +7171,30 @@ Status DavinciModel::MallocExMem() {
   return SUCCESS;
 }
 
+/*
+ * 加载时申请的内存，单独申请，统一释放。
+ */
 void* DavinciModel::MallocDynamicMemory(const size_t size, const rtMemType_t mem_type) {
-  void *buffer = nullptr;
-  GE_CHK_RT_EXEC(rtMalloc(&buffer, size, mem_type, GE_MODULE_NAME_U16), return nullptr);
-
-  const auto ret = rtMemset(buffer, size, 0U, size);
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[RtMemset][Memory] failed, ret = %d", ret);
-    REPORT_INNER_ERROR("E19999", "rtMemset failed, ret = %d.", ret);
-    const auto rt_ret = rtFree(buffer);
-    if (rt_ret != RT_ERROR_NONE) {
-      GELOGE(RT_FAILED, "[RtFree][Memory] failed");
-    }
-    return nullptr;
+  auto &allocator = mem_type_to_allocator_[mem_type];
+  if (allocator == nullptr) {
+    allocator = ge::MakeShared<MemoryBlockManager>(mem_type);
+    GE_ASSERT_NOTNULL(allocator);
   }
 
-  GELOGD("Malloc new memory succeeded. size = %zu", size);
-  dynamic_mem_.emplace_back(buffer);
-  return buffer;
+  auto ptr = allocator->Malloc(kMallocPurpose, static_cast<int64_t>(size));
+  GE_ASSERT_NOTNULL(ptr, "malloc failed, size: %zu, mem_type: %u", size, mem_type);
+  GELOGI("malloc success, ptr: %p, size: %zu, mem_type: %u", ptr, size, mem_type);
+  return ptr;
 }
 
 void DavinciModel::FreeDynamicWorkspaceMemory() {
-  for (const auto mem : dynamic_mem_) {
-    if (mem != nullptr) {
-      const auto rt_ret = rtFree(mem);
-      if (rt_ret != RT_ERROR_NONE) {
-        GELOGE(RT_FAILED, "[RtFree][Memory] failed");
-      }
+  for (auto &iter : mem_type_to_allocator_) {
+    if (iter.second != nullptr) {
+      iter.second->Release();
     }
   }
+  mem_type_to_allocator_.clear();
+  GELOGI("free dynamic memory.");
 }
 
 uint8_t *DavinciModel::MallocWeightsMem(const size_t weights_size) const {
@@ -7340,8 +7315,8 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   };
   // prepare for inference, tran will be setted by SetGlobalStep
   if (ValueToPtr(static_cast<uint64_t>(global_step_addr_)) == nullptr) {
-    void *malloc_mem = nullptr;
-    GE_CHK_RT_RET(rtMalloc(&malloc_mem, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    void *malloc_mem = MallocDynamicMemory(sizeof(uint64_t));
+    GE_ASSERT_NOTNULL(malloc_mem);
     global_step_addr_ = static_cast<uintptr_t>(PtrToValue(malloc_mem));
     GELOGI("Malloc global_step_addr: 0x%lx", global_step_addr_);
     global_step_size_ = sizeof(uint64_t);
@@ -7392,7 +7367,8 @@ Status DavinciModel::GetAllAippInputOutputDims(const uint32_t index, std::vector
 Status DavinciModel::InitL1DataDumperArgs() {
   if (ModelNeedDump()) {
     // malloc 2M for dump l1fusion op
-    GE_CHK_RT_RET(rtMalloc(&l1_fusion_addr_, kModelL1FusionOpMByteSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    l1_fusion_addr_ = MallocDynamicMemory(kModelL1FusionOpMByteSize);
+    GE_ASSERT_NOTNULL(l1_fusion_addr_);
 
     // send l1fusion dump addr to rts
     if (rtDumpAddrSet(rt_model_handle_, l1_fusion_addr_, kModelL1FusionOpMByteSize, kModelFlagOfL1Fusion) !=
@@ -8109,7 +8085,8 @@ Status DavinciModel::LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_
   std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
   GE_ASSERT_NOTNULL(host_addr);
   GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
-  GE_CHK_RT_RET(rtMalloc(&platform_infos_addr, total_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  platform_infos_addr = MallocDynamicMemory(total_size);
+  GE_ASSERT_NOTNULL(platform_infos_addr);
   GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(platform_infos_)], serialized_size, serialized_str.data(), serialized_size));
 
   PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
