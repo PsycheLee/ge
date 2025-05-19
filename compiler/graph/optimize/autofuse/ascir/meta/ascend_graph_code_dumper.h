@@ -90,11 +90,6 @@ class PythonCodeDumperFused {
   std::shared_ptr<NameGenerator> name_generator_;
   PythonCodeDumper code_dumper_asc_graph_;
 };
-
-// C++代码生成器
-class CppCodeDumper {
- public:
-};
 }  // namespace ge::ascir
 #endif // AUTOFUSE_ASCEND_GRAPH_CODE_DUMPER_H
 

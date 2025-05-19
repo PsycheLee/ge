@@ -175,26 +175,16 @@ std::string GenerateAxisCode(const std::vector<int64_t> &axis, const std::vector
   return axis_code;
 }
 
-std::string GenerateAxisSizeCode(const std::vector<int64_t> &axis, const std::vector<Expression> &repeats,
-                                 const std::vector<AxisPtr> &axis_ptrs) {
-  GE_WARN_ASSERT(axis.size() == repeats.size(),
-                 "Axis size %zu should be equal with repeat size %zu",
-                 axis.size(), repeats.size());
-  std::string axis_size_code = "[";
-  for (size_t i = 0; i < axis.size(); ++i) {
-    if (repeats[i].IsConstExpr()) {
-      axis_size_code += repeats[i].Str().get();
-    } else {
-      GE_ASSERT_TRUE(axis[i] >= 0);
-      GE_ASSERT_TRUE(static_cast<size_t>(axis[i]) < axis_ptrs.size());
-      axis_size_code += axis_ptrs[axis[i]]->size.Str().get();
-    }
-    if (i < axis.size() - 1) {
-      axis_size_code += ", ";
+std::string GenerateAxisRepeatCode(const std::vector<Expression> &repeats) {
+  std::string axis_repeat_code = "[";
+  for (size_t i = 0; i < repeats.size(); ++i) {
+    axis_repeat_code += repeats[i].Str().get();
+    if (i < repeats.size() - 1) {
+      axis_repeat_code += ", ";
     }
   }
-  axis_size_code += "]";
-  return axis_size_code;
+  axis_repeat_code += "]";
+  return axis_repeat_code;
 }
 
 std::string GenerateAxisStrideCode(const std::vector<ge::Expression> &strides) {
@@ -363,7 +353,6 @@ Status PythonCodeDumper::GenerateTensorCode(const NodePtr &node, std::ostream &o
     auto dtype = static_cast<ge::DataType>(tensor_desc->GetDataType());
     auto python_dtype = GenerateDataTypeCode(dtype);
     output_file << node_name_of_python_ << "." << out_name << ".dtype = " << python_dtype << std::endl;
-    // todoo:后续这里增加更多的tensor信息的设置
     auto tensor_group_attr = tensor_desc->GetAttrsGroup<AscTensorAttr>();
     GE_ASSERT_NOTNULL(tensor_group_attr);
     if (tensor_group_attr->axis.empty()) {
@@ -372,8 +361,8 @@ Status PythonCodeDumper::GenerateTensorCode(const NodePtr &node, std::ostream &o
 
     const auto &axis_code = GenerateAxisCode(tensor_group_attr->axis, asis_ptrs);
     output_file << node_name_of_python_ << "." << out_name << ".axis = " << axis_code << std::endl;
-    const auto &axis_size_code = GenerateAxisSizeCode(tensor_group_attr->axis, tensor_group_attr->repeats, asis_ptrs);
-    output_file << node_name_of_python_ << "." << out_name << ".size = " << axis_size_code << std::endl;
+    const auto &axis_repeat_code = GenerateAxisRepeatCode(tensor_group_attr->repeats);
+    output_file << node_name_of_python_ << "." << out_name << ".size = " << axis_repeat_code << std::endl;
     const auto &axis_stride_code = GenerateAxisStrideCode(tensor_group_attr->strides);
     output_file << node_name_of_python_ << "." << out_name << ".strides = " << axis_stride_code << std::endl;
   }
