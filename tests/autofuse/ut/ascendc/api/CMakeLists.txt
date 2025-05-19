@@ -21,7 +21,8 @@ add_library(test_ascendc OBJECT
     ./test_sigmoid.cpp
     ./test_bitwiseand.cpp
     ./test_transpose.cpp
-    ./test_gather.cpp)
+    ./test_gather.cpp
+    ./test_subs.cpp)
 target_link_libraries(test_ascendc
     ascendc_api_extend
     tikicpulib_ascend910B1

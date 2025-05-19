@@ -1,29 +1,46 @@
 #include "kernel_operator.h"
 
-template <typename T>
-inline __aicore__ void ScalarDiv(const LocalTensor<T>& dst, const LocalTensor<T>& src, const T constant_x, const uint32_t cal_cnt, LocalTensor<uint8_t>& tmp_buf)
+template <typename T, bool IS_SCALAR_LATTER = true>
+inline __aicore__ void Divs(const LocalTensor<T>& dst, const LocalTensor<T>& src, const T constant_x,
+  const uint32_t calc_cnt, LocalTensor<uint8_t>& tmp_buf)
 {
-  const uint16_t max_size = 8192;
-  const uint16_t max_cnt = max_size / sizeof(T);
-  const int32_t loop_num = cal_cnt / max_cnt;
-
-  LocalTensor<T> tmp = tmp_buf[0].template ReinterpretCast<T>();
-
-  int32_t cnt = 0;
-  pipe_barrier(PIPE_V);
-  Duplicate(tmp[0], constant_x, max_cnt);
-  for (int loop = 0; loop < loop_num; loop++) {
-    pipe_barrier(PIPE_V);
-    Div(dst[cnt], tmp[0], src[cnt], max_cnt);
-    pipe_barrier(PIPE_V);
-    cnt += max_cnt;
+  uint32_t calc_size = 0;
+  uint32_t one_blk_num = KernelUtils::BlkSize<T>();
+  LocalTensor<T> tmp = tmp_buf.template ReinterpretCast<T>();
+  Duplicate(tmp, constant_x, one_blk_num);
+  PipeBarrier<PIPE_V>();
+  uint32_t repeat_times = calc_cnt / one_blk_num;
+  BinaryRepeatParams binary_param(1, 1, 0, 1, 1, 0);
+  uint32_t max_rpt_loop_cnt = repeat_times / MAX_REPEAT_NUM;
+  SetMaskNorm();
+  AscendC::SetVectorMask<T, MaskMode::NORMAL>(one_blk_num);
+  for (uint32_t idx = 0; idx < max_rpt_loop_cnt; idx++) {
+    if constexpr (IS_SCALAR_LATTER) {
+      AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
+    } else {
+      AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, MAX_REPEAT_NUM, binary_param);
+    }
+    calc_size += MAX_REPEAT_NUM * one_blk_num;
   }
-  int32_t tail_cnt = cal_cnt - cnt;
-  if (tail_cnt > 0) {
-    pipe_barrier(PIPE_V);
-    Duplicate(tmp[0], constant_x, tail_cnt);
-    pipe_barrier(PIPE_V);
-    Div(dst[cnt], tmp[0], src[cnt], tail_cnt);
-    pipe_barrier(PIPE_V);
+  uint32_t remain_rpt_times = repeat_times - max_rpt_loop_cnt * MAX_REPEAT_NUM;
+  if (remain_rpt_times != 0) {
+    if constexpr (IS_SCALAR_LATTER) {
+      AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, remain_rpt_times, binary_param);
+    } else {
+      AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, remain_rpt_times, binary_param);
+    }
+    calc_size += remain_rpt_times * one_blk_num;
   }
+  uint32_t calc_tail = calc_cnt - calc_size;
+  if (calc_tail != 0) {
+    SetMaskNorm();
+    AscendC::SetVectorMask<T, MaskMode::NORMAL>(calc_tail);
+    if constexpr (IS_SCALAR_LATTER) {
+      AscendC::Div<T, false>(dst[calc_size], src[calc_size], tmp, MASK_PLACEHOLDER, 1, binary_param);
+    } else {
+      AscendC::Div<T, false>(dst[calc_size], tmp, src[calc_size], MASK_PLACEHOLDER, 1, binary_param);
+    }
+  }
+  AscendC::SetMaskNorm();
+  AscendC::ResetMask();
 }

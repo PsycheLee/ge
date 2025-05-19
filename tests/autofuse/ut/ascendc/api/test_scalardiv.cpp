@@ -54,7 +54,63 @@ TEST(TestApiScalarDiv, Test_a1_to_ab) {
     GmToUb(l_x, x, a * b);
     GmToUb(l_y, y, a * b);
 
-    ScalarDiv(l_y, l_x, constant_x, cal_cnt, l_tmp);
+    Divs<half, false>(l_y, l_x, constant_x, cal_cnt, l_tmp);
+
+    UbToGm(y, l_y, a * b);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, a, b, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      auto diff = (double)(y[i*b + j] - expect[i][j]);
+      if (diff < -1e-5 || diff > 1e-5) {
+        diff_count++;
+      }
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
+TEST(TestApiScalarDiv, Test_scalar_latter) {
+  // 构造测试输入和预期结果
+  int a = 2, b = 4;
+  auto *x = (half*)AscendC::GmAlloc(sizeof(half) * a * b);
+  auto *y = (half*)AscendC::GmAlloc(sizeof(half) * a * b);
+
+  half expect[a][b];
+
+  for (int i = 0; i < a; i++) {
+    for (int j = 0; j < b; j++) {
+      x[i * b + j] = (double)(i + 1);
+      expect[i][j] = (double)((i + 1)/ 1.0);
+    }
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int a, int b, half *x, half *y) {
+    half constant_x = (double)(1.0);
+    uint32_t cal_cnt = 2 * 4;
+    // 1. 分配内存
+    TPipe tpipe;
+    TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+    tpipe.InitBuffer(xbuf, sizeof(half) * a * b);
+    tpipe.InitBuffer(ybuf, sizeof(half) * a * b);
+    tpipe.InitBuffer(tmp, 8 * 1024);
+
+    auto l_x = xbuf.Get<half>();
+    auto l_y = ybuf.Get<half>();
+    auto l_tmp = tmp.Get<uint8_t>();
+
+    GmToUb(l_x, x, a * b);
+    GmToUb(l_y, y, a * b);
+
+    Divs<half, true>(l_y, l_x, constant_x, cal_cnt, l_tmp);
 
     UbToGm(y, l_y, a * b);
   };

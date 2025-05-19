@@ -1909,16 +1909,12 @@ Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vect
       ss << "(" << dtype_name << ")" << x2.ub_scalar_name << ", ";
       ss << x1.actual_size << ");" << std::endl;
     } else if (is_scalar) {
-      if (binaryname == "Div" && switch_scalar) {
-        ss << "ScalarDiv(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
+      std::string is_scalar_latter = switch_scalar ? "false" : "true";
+      if (binaryname == "Div" || binaryname == "Sub") {
+        ss << binaryname << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
+          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
           << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-          << "(" << dtype_name << ")" << x2 << ", "
-          << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-      } else if (binaryname == "Div") {
-        ss << "Muls(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-          << "(" << dtype_name << ")" << x2 << "_recip" << ", "
-          << x1.actual_size << ");" << std::endl;
+          << "(" << dtype_name << ")" << x2 << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
       } else {
         ss << binaryname << "s(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
           << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
@@ -5095,6 +5091,9 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   const string kAscendcGatherStr = {
     #include "gather_str.h"
   };
+  const string kAscendcSubsStr = {
+    #include "subs_str.h"
+  };
   std::unordered_map<std::string, std::vector<std::reference_wrapper<const std::string>>> call2file{
     {BitwiseAnd::Type, {kAscendcBitwise_andStr}},
     {Broadcast::Type, {kAscendcDuplicateStr, kAscendcBroadcastStr}},
@@ -5126,6 +5125,7 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {All::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
     {Rsqrt::Type, {kAscendcRsqrtStr}},
     {Div::Type, {kAscendcScalar_divStr}},
+    {Sub::Type, {kAscendcSubsStr}},
     {Sigmoid::Type, {kAscendcSigmoidStr}},
     {Sign::Type, {kAscendcSignStr}},
     {Gather::Type, {kAscendcGatherStr}},

@@ -24,6 +24,7 @@ set(ascendc_api_extend_src
     reciprocal.h
     bitwise_and.h
     gather.h
+    subs.h
     )
 
 set(generated_files)
