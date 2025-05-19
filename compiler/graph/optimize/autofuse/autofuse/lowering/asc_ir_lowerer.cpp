@@ -62,6 +62,7 @@ graphStatus SetDataDumpAttrForAscBackend(NodePtr &node) {
   std::vector<const ge::Node *> original_nodes;
   std::set<const ge::Node *> original_nodes_set;
   for (const ge::Node *ge_node : fuse_attrs->GetOriginNodes()) {
+    GE_CHECK_NOTNULL(ge_node);
     original_nodes_set.insert(ge_node);
   }
   for (auto ge_node : original_nodes_set) {

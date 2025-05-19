@@ -749,6 +749,7 @@ ComputeGraphPtr LoweringManager::GetFusedOriginComputeGraph(const AutoFuseAttrs 
     auto desc = std::make_shared<OpDesc>(loop::BufferName(target_buffer), NETOUTPUT);
     desc->AddInputDesc(GeTensorDesc());
     const auto net_output = graph->AddNode(desc);
+    GE_ASSERT_NOTNULL(net_output);
     GE_ASSERT_GRAPH_SUCCESS(GraphUtils::AddEdge(iter->second, net_output->GetInDataAnchor(0)));
   }
   GE_DUMP(graph, "After_reconstruct_graph");
@@ -1996,6 +1997,9 @@ REGISTER_LOWERING(Select) {
   loop::Index broadcasted;
   std::vector<loop::Index> indices;
 
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(2));
   auto cond = node->GetInDataAnchor(0)->GetPeerOutAnchor();
   auto input0 = node->GetInDataAnchor(1)->GetPeerOutAnchor();
   auto input1 = node->GetInDataAnchor(2)->GetPeerOutAnchor();

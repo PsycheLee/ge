@@ -2272,4 +2272,132 @@ tmp3.attr = {axis = [0, 1], repeats = [s0, s1], strides = [s1, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
+
+TEST_F(LoopLoweringToAscBackendUT, SimpleFill) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto value = CreateConst(*es_graph_, DT_FLOAT, {}, std::vector<float>{1});
+    value.SetSymbolShape({});
+    auto tmp = es::Fill(data0, value);
+    tmp.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp, 0);
+
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto value1 = CreateConst(*es_graph_, ge::DT_INT8, {}, std::vector<int8_t>{1});
+    value1.SetSymbolShape({});
+    auto tmp1 = es::Fill(data1, value1);
+    tmp1.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp1, 1);
+
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s0", "s1", "s2"});
+    auto value2 = CreateConst(*es_graph_, ge::DT_INT32, {}, std::vector<int32_t>{1});
+    value2.SetSymbolShape({});
+    auto tmp2 = es::Fill(data2, value2);
+    tmp2.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp2, 2);
+
+    auto data3 = es_graph_->CreateInput(3, "data3", nullptr);
+    data3.SetSymbolShape({"s0", "s1", "s2"});
+    auto value3 = CreateConst(*es_graph_, ge::DT_UINT8, {}, std::vector<uint8_t>{1});
+    value3.SetSymbolShape({});
+    auto tmp3 = es::Fill(data3, value3);
+    tmp3.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp3, 3);
+
+    auto data4 = es_graph_->CreateInput(4, "data4", nullptr);
+    data4.SetSymbolShape({"s0", "s1", "s2"});
+    auto value4 = CreateConst(*es_graph_, ge::DT_INT16, {}, std::vector<int16_t>{1});
+    value4.SetSymbolShape({});
+    auto tmp4 = es::Fill(data4, value4);
+    tmp4.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp4, 4);
+
+    auto data5 = es_graph_->CreateInput(5, "data5", nullptr);
+    data5.SetSymbolShape({"s0", "s1", "s2"});
+    auto value5 = CreateConst(*es_graph_, ge::DT_UINT16, {}, std::vector<uint16_t>{1});
+    value5.SetSymbolShape({});
+    auto tmp5 = es::Fill(data5, value5);
+    tmp5.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp5, 5);
+
+    auto data6 = es_graph_->CreateInput(6, "data6", nullptr);
+    data6.SetSymbolShape({"s0", "s1", "s2"});
+    auto value6 = CreateConst(*es_graph_, ge::DT_UINT32, {}, std::vector<uint32_t>{1});
+    value6.SetSymbolShape({});
+    auto tmp6 = es::Fill(data6, value6);
+    tmp6.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp6, 6);
+
+    auto data7 = es_graph_->CreateInput(7, "data7", nullptr);
+    data7.SetSymbolShape({"s0", "s1", "s2"});
+    auto value7 = CreateConst(*es_graph_, ge::DT_FLOAT16, {}, std::vector<int16_t>{1});
+    value7.SetSymbolShape({});
+    auto tmp7 = es::Fill(data7, value7);
+    tmp7.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(tmp7, 7);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto tmp = cg->FindNode("Fill_1");
+  auto tmp1 = cg->FindNode("Fill_3");
+  auto tmp_desc1 = tmp1->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc1->SetDataType(ge::DT_INT8);
+  tmp_desc1->SetOriginDataType(ge::DT_INT8);
+  auto tmp2 = cg->FindNode("Fill_5");
+  auto tmp_desc2 = tmp2->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc2->SetDataType(ge::DT_INT32);
+  tmp_desc2->SetOriginDataType(ge::DT_INT32);
+  auto tmp3 = cg->FindNode("Fill_7");
+  auto tmp_desc3 = tmp3->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc3->SetDataType(ge::DT_UINT8);
+  tmp_desc3->SetOriginDataType(ge::DT_UINT8);
+  auto tmp4 = cg->FindNode("Fill_9");
+  auto tmp_desc4 = tmp4->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc4->SetDataType(ge::DT_INT16);
+  tmp_desc4->SetOriginDataType(ge::DT_INT16);
+  auto tmp5 = cg->FindNode("Fill_11");
+  auto tmp_desc5 = tmp5->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc5->SetDataType(ge::DT_UINT16);
+  tmp_desc5->SetOriginDataType(ge::DT_UINT16);
+  auto tmp6 = cg->FindNode("Fill_13");
+  auto tmp_desc6 = tmp6->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc6->SetDataType(ge::DT_UINT32);
+  tmp_desc6->SetOriginDataType(ge::DT_UINT32);
+  auto tmp7 = cg->FindNode("Fill_15");
+  auto tmp_desc7 = tmp7->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc7->SetDataType(ge::DT_FLOAT16);
+  tmp_desc7->SetOriginDataType(ge::DT_FLOAT16);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  vector<NodePtr> nodes = {tmp, tmp1, tmp2, tmp3, tmp4, tmp5, tmp6};
+  for (auto node : nodes) {
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node->GetOutDataAnchor(0));
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+    ASSERT_NE(asc_graph, nullptr);
+    EXPECT_EQ(ReadableAscGraph(asc_graph->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Scalar(Scalar_0, [])
+tmp1 = ascir.Store(Store_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Output(Output_0, [tmp1])
+)");
+  }
+
+    loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(tmp7->GetOutDataAnchor(0));
+    auto asc_graph1 = asc_kernel1.Realize<loop::AscOverrides>("graph");
+    ASSERT_NE(asc_graph1, nullptr);
+    EXPECT_EQ(ReadableAscGraph(asc_graph1->Graph()), R"(AscGraph(graph, axis=[0:s0, 1:s1, 2:s2])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [0, 1, 2], repeats = [1, 1, 1], strides = [0, 0, 0]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Cast(Cast_0, [tmp1])
+tmp3 = ascir.Store(Store_0, [tmp2])
+tmp3.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp4 = ascir.Output(Output_0, [tmp3])
+)");
+}
 }  // namespace ge

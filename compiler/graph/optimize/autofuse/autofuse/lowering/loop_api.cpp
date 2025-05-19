@@ -68,6 +68,10 @@ KernelBox StoreExtern(const ge::OutDataAnchorPtr &dst) {
 
 namespace {
 KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) {
+  if (dst == nullptr || dst->GetOwnerNode() == nullptr || dst->GetOwnerNode()->GetOpDesc() == nullptr) {
+    GELOGW("The output node is null.");
+    return KernelBox(dst, std::make_shared<KernelBoxMeta>());
+  }
   const auto lowered = dst->GetOwnerNode()->GetOpDesc()->GetOrCreateAttrsGroup<LoweringResultAttrs>();
   auto meta = std::make_shared<KernelBoxMeta>(result);
   if (meta->type == FuseType::kReduction && !ge::AutoFuseConfig::LoweringConfig().experimental_lowering_reduce) {
@@ -84,10 +88,67 @@ KernelBox SetLoopKernel(const ge::OutDataAnchorPtr &dst, const LoopVar &result) 
 }
 }  // namespace
 
+graphStatus GetScalarFromInput(const ge::InDataAnchorPtr &src, ge::loop::LoopVar &value) {
+  auto out = src->GetPeerOutAnchor();
+  GE_WARN_ASSERT(out != nullptr);
+  auto src_node = out->GetOwnerNode();
+  GE_WARN_ASSERT(src_node != nullptr);
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(out, dims) == GRAPH_SUCCESS);
+  if (!(dims.empty() && (src_node->GetType() == "Const" || src_node->GetType() == "Constant"))) {
+    return GRAPH_FAILED;
+  }
+  auto node = src->GetOwnerNode();
+  GE_WARN_ASSERT(node != nullptr);
+  auto desc = src->GetOwnerNode()->GetOpDesc();
+  GE_WARN_ASSERT(desc != nullptr);
+  auto input_names = desc->GetAllInputNames();
+  const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+  ge::Tensor val_tensor;
+  GE_WARN_ASSERT(static_cast<size_t>(src->GetIdx()) < input_names.size(), "idx %d is out of names size %zu", src->GetIdx(), input_names.size());
+  GE_WARN_ASSERT(op.GetInputConstData(input_names.at(static_cast<size_t>(src->GetIdx())).c_str(), val_tensor) == ge::SUCCESS,
+                 "%s %s as failed to get tensor", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(val_tensor.GetData() != nullptr);
+  const ge::DataType dtype = val_tensor.GetTensorDesc().GetDataType();
+  if (dtype == ge::DT_FLOAT) {
+    float tensor_val = *reinterpret_cast<const float *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_INT8) {
+    int8_t tensor_val = *reinterpret_cast<const int8_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_INT32) {
+    int32_t tensor_val = *reinterpret_cast<const int32_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_UINT8 || dtype == ge::DT_BOOL) {
+    uint8_t tensor_val = *reinterpret_cast<const uint8_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_INT16) {
+    int16_t tensor_val = *reinterpret_cast<const int16_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else if (dtype == ge::DT_UINT16) {
+    uint16_t tensor_val = *reinterpret_cast<const uint16_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  }else if (dtype == ge::DT_UINT32) {
+    uint32_t tensor_val = *reinterpret_cast<const uint32_t *>(val_tensor.GetData());
+    value = loop::Scalar(to_string(tensor_val), dtype);
+  } else {
+    GE_WARN_ASSERT(dtype == ge::DT_FLOAT16, "Unable to tran not support DT_FLOAT16");
+    GELOGW("Scalar only support {DT_FLOAT, DT_INT8, DT_INT32, DT_UINT8, DT_INT16, DT_UINT16, DT_UINT32}");
+    return GRAPH_FAILED;
+  }
+  GELOGD("Node %s create scalar ascir without load ascir", src_node->GetName().c_str());
+  return GRAPH_SUCCESS;
+}
+
 LoopVar Load(const ge::InDataAnchorPtr &src) {
   GE_WARN_ASSERT(src != nullptr);
   auto out = src->GetPeerOutAnchor();
   GE_WARN_ASSERT(out != nullptr);
+  LoopVar value;
+  if (GetScalarFromInput(src, value) == GRAPH_SUCCESS) {
+    return value;
+  }
+
   auto kernel_box = GetKernelBox(out);
   return kernel_box.Load(src);
 }
