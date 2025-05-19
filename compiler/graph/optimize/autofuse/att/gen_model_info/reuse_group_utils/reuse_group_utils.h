@@ -24,12 +24,20 @@ class ReuseGroupUtils {
  public:
   ReuseGroupUtils() = default;
   ~ReuseGroupUtils() = default;
-  static bool IsGroupGraphsEquivalent(const std::vector<ge::AscGraph> &graphs1,
-                                      const std::vector<ge::AscGraph> &graphs2);
+  static bool IsGroupGraphsEquivalent(const std::vector<ge::AscGraph> &graphs_to,
+                                      const std::vector<ge::AscGraph> &graphs_from,
+                                      ReuseScheduleGroupInfo &group_info_to,
+                                      ReuseScheduleGroupInfo &group_info_from);
   static ge::Status InitReuseScheduleGroup(const size_t result_id, const size_t group_id,
                                            TilingModelInfo &group_tiling_model_info);
   static ge::Status MergeAllReusableGroups(const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
                                            std::map<size_t, ParsedScheduleResult> &all_model_infos);
+
+ private:
+  static ge::Status MergeEqualReusableGroups(
+      const ReuseScheduleGroupPtr &group_from, const ReuseScheduleGroupPtr &group_to,
+      const std::vector<std::vector<std::vector<ge::AscGraph>>> &all_graphs_lists,
+      std::map<size_t, ParsedScheduleResult> &all_model_infos);
 };
 }
 #endif  // AUTOFUSE_REUSE_GROUP_UTILS_H

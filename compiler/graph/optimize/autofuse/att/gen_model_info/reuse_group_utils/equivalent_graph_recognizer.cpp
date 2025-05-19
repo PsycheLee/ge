@@ -15,6 +15,7 @@
  */
 #include "equivalent_graph_recognizer.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
+#include "common/ge_common/util.h"
 namespace att {
 namespace {
 std::vector<ge::AscNodePtr> GetAllNodes(const ge::AscGraph &graph) {
@@ -61,16 +62,31 @@ std::vector<ge::AxisPtr> GetCompareAxes(const std::vector<ge::AxisPtr> &graph1_a
   return graph1_axes;
 }
 }
-EquivalentGraphRecognizer::EquivalentGraphRecognizer(const ge::AscGraph &graph1, const ge::AscGraph &graph2)
-    : graph1_(graph1), graph2_(graph2) {
-  axis_id_to_axis_map1_ = GetAllAxisInfo(graph1_);
-  axis_id_to_axis_map2_ = GetAllAxisInfo(graph2_);
+
+bool EquivalentGraphRecognizer::IsInputVar(const Expr &expr1, const Expr &expr2) const {
+  const bool is_expr1_input_var = (expr1.GetExprType() == ge::ExprType::kExprVariable) &&
+                                  (input_axes_name_to_.find(expr1.ToString()) != input_axes_name_to_.end());
+  const bool is_expr2_input_var = (expr2.GetExprType() == ge::ExprType::kExprVariable) &&
+                                  (input_axes_name_from_.find(expr2.ToString()) != input_axes_name_from_.end());
+  return is_expr1_input_var && is_expr2_input_var;
+}
+
+EquivalentGraphRecognizer::EquivalentGraphRecognizer(const ge::AscGraph &graph_to, const ge::AscGraph &graph_from,
+                                                     const ReuseScheduleGroupInfo &group_info_to,
+                                                     const ReuseScheduleGroupInfo &group_info_from)
+    : graph_to_(graph_to), graph_from_(graph_from), group_info_to_(group_info_to), group_info_from_(group_info_from) {
+  axis_id_to_axis_map_to_ = GetAllAxisInfo(graph_to_);
+  axis_id_to_axis_map_from_ = GetAllAxisInfo(graph_from_);
+  search_axes_name_to_.insert(group_info_to_.reuse_search_axes.begin(), group_info_to_.reuse_search_axes.end());
+  search_axes_name_from_.insert(group_info_to_.reuse_search_axes.begin(), group_info_to_.reuse_search_axes.end());
+  input_axes_name_to_.insert(group_info_to_.reuse_input_axes.begin(), group_info_to_.reuse_input_axes.end());
+  input_axes_name_from_.insert(group_info_from_.reuse_input_axes.begin(), group_info_from_.reuse_input_axes.end());
 }
 
 bool EquivalentGraphRecognizer::CompareAxis(const int64_t axis_id, const int64_t axis_id2) const {
-  const auto iter1 = axis_id_to_axis_map1_.find(axis_id);
-  const auto iter2 = axis_id_to_axis_map2_.find(axis_id2);
-  if ((iter1 != axis_id_to_axis_map1_.cend()) && (iter2!= axis_id_to_axis_map2_.cend())) {
+  const auto iter1 = axis_id_to_axis_map_to_.find(axis_id);
+  const auto iter2 = axis_id_to_axis_map_from_.find(axis_id2);
+  if ((iter1 != axis_id_to_axis_map_to_.cend()) && (iter2!= axis_id_to_axis_map_from_.cend())) {
     auto axis1_from = iter1->second->from;
     auto axis2_from = iter2->second->from;
     if (axis1_from.size() != axis2_from.size()) {
@@ -101,7 +117,58 @@ bool EquivalentGraphRecognizer::IsMemEquivalent(const ge::AscTensorAttr &tensor1
   return IsMemAttrEqual(mem1, mem2);
 }
 
-bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, const ge::Expression &expr2) const {
+std::string EquivalentGraphRecognizer::ReplaceSearchVarStr(const std::string &str) const {
+  std::string cp_str(str);
+  for (size_t i = 0UL; i < group_info_to_.reuse_search_axes.size(); ++i) {
+    const std::string &reuse_search_axes1 = group_info_to_.reuse_search_axes[i];
+    const std::string &reuse_search_axes2 = group_info_from_.reuse_search_axes[i];
+    size_t pos = 0UL;
+    while ((pos = cp_str.find(reuse_search_axes1, pos)) != std::string::npos) {
+      cp_str.replace(pos, reuse_search_axes1.length(), reuse_search_axes2);
+      pos += reuse_search_axes2.length();
+    }
+  }
+  GELOGD("Before replace search var %s, after replace search var %s", str.c_str(), cp_str.c_str());
+  return cp_str;
+}
+
+bool EquivalentGraphRecognizer::CanExprEquivalentAfterReplace(const ge::Expression &replace_expr,
+                                                              const ge::Expression &reuse_expr) {
+  // 需要对expr1尝试进行原始轴替换，检查替换后是否可以和reuse_expr相等，相等的话就可以复用，先不考虑需要替换多个原始轴的场景(TTODO)
+  for (const auto &input_var : input_axes_name_to_) {
+    std::vector<std::pair<Expr, Expr>> var_replacement;
+    var_replacement.emplace_back(std::make_pair(ge::Symbol(input_var.c_str()), reuse_expr));
+    auto replace_expr2 = replace_expr.Replace(var_replacement);
+    const auto &replace_expr3 = ReplaceSearchVarStr(replace_expr2.ToString());
+    const auto &reuse_expr3 = ReplaceSearchVarStr(reuse_expr.ToString());
+    GELOGD("After replace input var[%s] is %s, reuse expr %s, replace org expr %s, replace reuse_expr %s",
+           input_var.c_str(), replace_expr2.ToString().c_str(), reuse_expr.ToString().c_str(), replace_expr3.c_str(),
+           reuse_expr3.c_str());
+    if (replace_expr3 == reuse_expr3) {
+      const auto &iter = mapped_input_axes_names_.find(reuse_expr.ToString());
+      if (iter == mapped_input_axes_names_.end()) {
+        GELOGD("Update map input axes %s->%s of graph %s->%s", reuse_expr.ToString().c_str(), input_var.c_str(),
+               graph_from_.GetName().c_str(), graph_to_.GetName().c_str());
+        mapped_input_axes_names_[reuse_expr.ToString()] = input_var;
+        return true;
+      }
+      // 当前输入轴已经被映射过，但是映射的结果不一致，认为不一致
+      if (iter->second != input_var) {
+        GELOGD("Current map is %s->%s, but already has map %s->%s of graph %s->%s", reuse_expr.ToString().c_str(),
+               input_var.c_str(), reuse_expr.ToString().c_str(), iter->second.c_str(), graph_from_.GetName().c_str(),
+               graph_to_.GetName().c_str());
+        return false;
+      }
+      return true;
+    }
+    GELOGD("Expression: [%s] and Expression: [%s] has different free symbols", replace_expr3.c_str(),
+           reuse_expr3.c_str());
+  }
+  // 尝试替换所有输入轴后，都不相等，返回false
+  return false;
+}
+
+bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, const ge::Expression &expr2) {
   if (expr1.GetExprType() != expr2.GetExprType()) {
     GELOGD("Expression: [%s] and Expression: [%s] has different type [%d vs %d]", expr1.ToString().c_str(),
            expr2.ToString().c_str(), expr1.GetExprType(), expr2.GetExprType());
@@ -113,7 +180,9 @@ bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, c
              expr2.Serialize().get());
       return false;
     }
+    return true;
   }
+  // 替换Search变量
   const auto &free_sym1 = expr1.FreeSymbols();
   const auto &free_sym2 = expr2.FreeSymbols();
   if (free_sym1.size() != free_sym2.size()) {
@@ -121,27 +190,24 @@ bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, c
            expr1.ToString().c_str(), expr2.ToString().c_str(), free_sym1.size(), free_sym2.size());
     return false;
   }
-  std::vector<std::pair<Expr, Expr>> var_replacement;
   for (size_t i = 0UL; i < free_sym1.size(); i++) {
-    if ((free_sym1[i].GetExprType() == ge::ExprType::kExprVariable) &&
-        (free_sym2[i].GetExprType() == ge::ExprType::kExprVariable)) {
-      var_replacement.emplace_back(std::make_pair(free_sym1[i], free_sym2[i]));
+    // 非输入轴不做替换
+    if (!IsInputVar(free_sym1[i], free_sym2[i])) {
+      continue;
     }
-  }
-  auto replace_expr1 = expr1.Replace(var_replacement);
-  if (strcmp(replace_expr1.Serialize().get(), expr2.Serialize().get()) != 0) {
-    GELOGD("Expression: [%s] and Expression: [%s] has different free symbols", expr1.Serialize().get(),
-           expr2.Serialize().get());
-    return false;
+    const auto &replace_expr = free_sym1[i];
+    const auto &reuse_expr = free_sym2[i];
+    if (!CanExprEquivalentAfterReplace(replace_expr, reuse_expr)) {
+      return false;
+    }
   }
   return true;
 }
 
 bool EquivalentGraphRecognizer::CompareExprs(const std::vector<ge::Expression> &exprs1,
-                                             const std::vector<ge::Expression> &exprs2) const {
+                                             const std::vector<ge::Expression> &exprs2) {
   for (size_t i = 0; i < exprs1.size(); ++i) {
     if (!CompareExpression(exprs1[i], exprs2[i])) {
-      GELOGD("Tensor is not equivalent", i);
       return false;
     }
   }
@@ -149,7 +215,7 @@ bool EquivalentGraphRecognizer::CompareExprs(const std::vector<ge::Expression> &
 }
 
 bool EquivalentGraphRecognizer::IsTensorViewEquivalent(const ge::AscTensorAttr &tensor1,
-                                                       const ge::AscTensorAttr &tensor2) const {
+                                                       const ge::AscTensorAttr &tensor2) {
   bool is_view_size_same = (tensor1.repeats.size() == tensor2.repeats.size()) &&
                            (tensor1.strides.size() == tensor2.strides.size()) &&
                            (tensor1.vectorized_strides.size() == tensor2.vectorized_strides.size()) &&
@@ -176,7 +242,7 @@ bool EquivalentGraphRecognizer::IsTensorViewEquivalent(const ge::AscTensorAttr &
 }
 
 bool EquivalentGraphRecognizer::IsAscTensorEquivalent(const ge::AscTensorAttr &tensor1,
-                                                      const ge::AscTensorAttr &tensor2) const {
+                                                      const ge::AscTensorAttr &tensor2) {
   if (tensor1.dtype != tensor2.dtype) {
     GELOGD("Tensor has different dtype [%d vs %d]", tensor1.dtype.operator ge::DataType(),
            tensor2.dtype.operator ge::DataType());
@@ -195,7 +261,7 @@ bool EquivalentGraphRecognizer::IsAscTensorEquivalent(const ge::AscTensorAttr &t
   return IsMemEquivalent(tensor1, tensor2);
 }
 
-bool EquivalentGraphRecognizer::IsAscNodeEquivalent(ge::AscNode &node1, ge::AscNode &node2) const {
+bool EquivalentGraphRecognizer::IsAscNodeEquivalent(ge::AscNode &node1, ge::AscNode &node2) {
   if (node1.GetType() != node2.GetType()) {
     GELOGD("Node: [%s] and Node: [%s] has different type [%s vs %s]", node1.GetName().c_str(),
            node2.GetName().c_str(), node1.GetType().c_str(), node2.GetType().c_str());
@@ -223,7 +289,7 @@ bool EquivalentGraphRecognizer::IsAscNodeEquivalent(ge::AscNode &node1, ge::AscN
 }
 
 bool EquivalentGraphRecognizer::IsInputNodeSame(const ge::AscNodePtr &asc_node1,
-                                                const ge::AscNodePtr &asc_node2) const {
+                                                const ge::AscNodePtr &asc_node2) {
   std::vector<ge::Node *> input_nodes1;
   for (const auto &input : asc_node1->inputs()) {
     GE_ASSERT_NOTNULL(input);
@@ -255,21 +321,88 @@ bool EquivalentGraphRecognizer::IsInputNodeSame(const ge::AscNodePtr &asc_node1,
   return true;
 }
 
-bool EquivalentGraphRecognizer::IsEquivalent() const {
-  std::vector<ge::AscNodePtr> graph1_nodes = GetAllNodes(graph1_);
-  std::vector<ge::AscNodePtr> graph2_nodes = GetAllNodes(graph2_);
+bool EquivalentGraphRecognizer::UpdateOrderedInputNames() {
+  // example1:
+  // from s1,s2,s3,s4 s1->s3, s2->s1, s3->s2, s4->s4(mapped)
+  // to   s1,s2,s3,s4 s3,     s1,     s2,     s4
+  // example2:
+  // from s1,s2,s3,s4 s1->s3, s2->s1(mapped)
+  // to   s1,s2,s3,s4 s3,     s1(mapped),     s2,     s4(not mapped)
+  std::set<std::string> not_mapped_input_axes(group_info_to_.reuse_input_axes.begin(),
+                                              group_info_to_.reuse_input_axes.end());
+  std::vector<std::string> mapped_input_axes;
+  mapped_input_axes.reserve(group_info_to_.reuse_input_axes.size());
+  graph_to_ordered_input_names_.resize(group_info_to_.reuse_input_axes.size());
+  size_t input_id = 0UL;
+  std::set<size_t> mapped_input_axis_ids;
+  for (const auto &input_var : group_info_from_.reuse_input_axes) {
+    const auto &iter = mapped_input_axes_names_.find(input_var);
+    if (iter != mapped_input_axes_names_.end()) {
+      graph_to_ordered_input_names_[input_id] = (iter->second);
+      not_mapped_input_axes.erase(iter->second);
+      mapped_input_axis_ids.insert(input_id);
+    }
+    input_id++;
+  }
+  for (size_t i = 0UL; i < group_info_to_.reuse_input_axes.size(); ++i) {
+    if (mapped_input_axis_ids.insert(i).second) {
+      GE_ASSERT_TRUE(!not_mapped_input_axes.empty());
+      graph_to_ordered_input_names_[i] = *not_mapped_input_axes.begin();
+      not_mapped_input_axes.erase(graph_to_ordered_input_names_[i]);
+    }
+  }
+  GELOGD("Got Equal group graphs, ordered input names %s, mapped size %zu of graph %s->%s",
+         ge::ToString(graph_to_ordered_input_names_).c_str(), mapped_input_axes_names_.size(),
+         graph_from_.GetName().c_str(), graph_to_.GetName().c_str());
+  return true;
+}
+
+bool EquivalentGraphRecognizer::IsInputAxesFromDuplicityMapped() const {
+  // 检查是否有重复映射的轴
+  std::set<std::string> mapped_to_input_axes_names;
+  for (const auto &mapped_input_axis_name : mapped_input_axes_names_) {
+    if (!mapped_to_input_axes_names.insert(mapped_input_axis_name.second).second) {
+      GELOGD("Graph: [%s] and Graph: [%s]: mapped input axis[%s] has duplicate map to input axis[%s]",
+             graph_to_.GetName().c_str(), graph_from_.GetName().c_str(), mapped_input_axis_name.first.c_str(),
+             mapped_input_axis_name.second.c_str());
+      return false;
+    }
+  }
+  return true;
+}
+
+bool EquivalentGraphRecognizer::IsAscNodeAttrEquivalent(const ge::AscNodeAttr &node_attr_to,
+                                                        const ge::AscNodeAttr &node_attr_from) {
+  if (node_attr_to.sched.axis.size() != node_attr_from.sched.axis.size()) {
+    GELOGD("Graph: [%s] and Graph: [%s] has different schedule axis size [%zu vs %zu]", graph_to_.GetName().c_str(),
+           graph_from_.GetName().c_str(), node_attr_to.sched.axis.size(), node_attr_from.sched.axis.size());
+    return false;
+  }
+  return true;
+}
+
+bool EquivalentGraphRecognizer::IsEquivalent() {
+  std::vector<ge::AscNodePtr> graph1_nodes = GetAllNodes(graph_to_);
+  std::vector<ge::AscNodePtr> graph2_nodes = GetAllNodes(graph_from_);
   auto graph1_nodes_size = graph1_nodes.size();
   auto graph2_nodes_size = graph2_nodes.size();
   if (graph1_nodes_size != graph2_nodes_size) {
-    GELOGD("Graph: [%s] and Graph: [%s] has different node size [%zu vs %zu]", graph1_.GetName().c_str(),
-           graph2_.GetName().c_str(), graph1_nodes_size, graph2_nodes_size);
+    GELOGD("Graph: [%s] and Graph: [%s] has different node size [%zu vs %zu]", graph_to_.GetName().c_str(),
+           graph_from_.GetName().c_str(), graph1_nodes_size, graph2_nodes_size);
     return false;
   }
-  const auto &graph1_axes = GetCompareAxes(graph1_.GetAllAxis());
-  const auto &graph2_axes = GetCompareAxes(graph2_.GetAllAxis());
+  if ((group_info_to_.reuse_input_axes.size() != group_info_from_.reuse_input_axes.size()) ||
+      (group_info_to_.reuse_search_axes.size() != group_info_from_.reuse_search_axes.size())) {
+    GELOGD("AscGraphs are not equivalent, input axes[%zu vs %zu], search axes[%zu vs %zu]",
+           group_info_to_.reuse_input_axes.size(), group_info_from_.reuse_input_axes.size(),
+           group_info_to_.reuse_search_axes.size(), group_info_from_.reuse_search_axes.size());
+    return false;
+  }
+  const auto &graph1_axes = GetCompareAxes(graph_to_.GetAllAxis());
+  const auto &graph2_axes = GetCompareAxes(graph_from_.GetAllAxis());
   if (graph1_axes.size()!= graph2_axes.size()) {
-    GELOGD("Graph: [%s] and Graph: [%s] has different axis size [%zu vs %zu]", graph1_.GetName().c_str(),
-           graph2_.GetName().c_str(), graph1_axes.size(), graph2_axes.size());
+    GELOGD("Graph: [%s] and Graph: [%s] has different axis size [%zu vs %zu]", graph_to_.GetName().c_str(),
+           graph_from_.GetName().c_str(), graph1_axes.size(), graph2_axes.size());
     return false;
   }
   for (size_t i = 0; i < graph1_nodes_size; ++i) {
@@ -280,19 +413,20 @@ bool EquivalentGraphRecognizer::IsEquivalent() const {
     if (!IsInputNodeSame(graph1_node, graph2_node)) {
       return false;
     }
-    auto graph1_axis_size = graph1_node->attr.sched.axis.size();
-    auto graph2_axis_size = graph2_node->attr.sched.axis.size();
-    if (graph1_axis_size != graph2_axis_size) {
-      GELOGD("Graph: [%s] and Graph: [%s]: node[%d] has different axis size [%zu vs %zu]", graph1_.GetName().c_str(),
-             graph2_.GetName().c_str(), i, graph1_axis_size, graph2_axis_size);
+    if (!IsAscNodeAttrEquivalent(graph1_node->attr, graph2_node->attr)) {
+      GELOGD("Graph: [%s] and Graph: [%s]: node[%d] has different node attr", graph_to_.GetName().c_str(),
+             graph_from_.GetName().c_str(), i);
       return false;
     }
     if (!IsAscNodeEquivalent(*graph1_node, *graph2_node)) {
-      GELOGD("Graph: [%s] and Graph: [%s]: node[%d] is not equivalent", graph1_.GetName().c_str(),
-             graph2_.GetName().c_str(), i);
+      GELOGD("Graph: [%s] and Graph: [%s]: node[%d] is not equivalent", graph_to_.GetName().c_str(),
+             graph_from_.GetName().c_str(), i);
       return false;
     }
   }
-  return true;
+  if (!IsInputAxesFromDuplicityMapped()) {
+    return false;
+  }
+  return UpdateOrderedInputNames();
 }
 }

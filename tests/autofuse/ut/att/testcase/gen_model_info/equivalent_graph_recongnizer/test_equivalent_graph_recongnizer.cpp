@@ -337,6 +337,56 @@ Status BuildAscendGraphTest1_NotEqualValue3(ge::AscGraph &graph) {
   node->outputs[0].attr.repeats.emplace_back(ge::Symbol(222));
   return ge::SUCCESS;
 }
+
+Status BuildAscendGraphTest1_InputAxes1(ge::AscGraph &graph) {
+  // create default axis
+  auto S0 = ge::Symbol("S0");
+  auto S1 = ge::Symbol("S1");
+  auto S2 = ge::Symbol("S2");
+  auto z0 = graph.CreateAxis("z0", S0); // 0
+  auto z1 = graph.CreateAxis("z1", S1); // 1
+  auto z2 = graph.CreateAxis("z2", S2); // 2
+  auto [ndB, ndb] = graph.BlockSplit(z0.id); // 3,4
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id); // 5,6
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z1});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto store1 = Store("store1", load1);
+      auto store2 = Store("store2", load2_perm);
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+    }
+  }
+  return ge::SUCCESS;
+}
+
+Status BuildAscendGraphTest1_InputAxes2(ge::AscGraph &graph) {
+  // create default axis
+  auto S0 = ge::Symbol("S1");
+  auto S1 = ge::Symbol("S0");
+  auto S2 = ge::Symbol("S2");
+  auto z0 = graph.CreateAxis("z0", S0); // 0
+  auto z1 = graph.CreateAxis("z1", S1); // 1
+  auto z2 = graph.CreateAxis("z2", S2); // 2
+  auto [ndB, ndb] = graph.BlockSplit(z0.id); // 3,4
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id); // 5,6
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z1});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto store1 = Store("store1", load1);
+      auto store2 = Store("store2", load2_perm);
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+    }
+  }
+  return ge::SUCCESS;
+}
 }
 }
 }
@@ -350,7 +400,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphGraphSizeNotEqual) {
   ge::AscGraph graph2("graph2");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest2(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph1);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphSizeNotEqual) {
@@ -362,7 +414,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphSizeNotEqual) {
   ge::AscGraph graph2("graph2");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest2(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphAxesNumNotEqual) {
@@ -374,7 +428,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphAxesNumNotEqual) {
   ge::AscGraph graph2("graph2");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest3(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphApiTypeNotEqual) {
@@ -386,7 +442,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphApiTypeNotEqual) {
   ge::AscGraph graph2("graph2");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest4(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphTensorDTypeNotEqual) {
@@ -398,7 +456,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphTensorDTypeNotEqual) {
   ge::AscGraph graph2("graph2");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest5(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphAxisSplitNotEqual) {
@@ -410,7 +470,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphAxisSplitNotEqual) {
   ge::AscGraph graph2("graph2");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest6(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphAxisSplitNotEqual2) {
@@ -428,7 +490,26 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphAxisSplitNotEqual2) {
     }
   }
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+}
+
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphScheduleAxisNotEqual3) {
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph2");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1(graph2), ge::SUCCESS);
+  const auto input1 = graph2.FindNode("input1");
+  ASSERT_NE(input1, nullptr);
+  input1->attr.sched.axis = {1, 2, 3, 4, 5};
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1) {
@@ -440,7 +521,166 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual1) {
   ge::AscGraph graph2("graph1_equal");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_Equal(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("ND");
+  group_info1.reuse_search_axes.emplace_back("ndb_size");
+  group_info1.reuse_search_axes.emplace_back("ndbt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+  // init all_graphs_lists
+  std::vector<std::vector<std::vector<ge::AscGraph>>> all_graphs_lists; // schedule result->group->tiling cases
+  std::vector<std::vector<ge::AscGraph>> groups1_graph;
+  groups1_graph.emplace_back(group_graphs1);
+  groups1_graph.emplace_back(group_graphs2);
+  all_graphs_lists.emplace_back(groups1_graph);
+  // init parsed_model_info
+  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  ParsedScheduleResult parsed_schedule_result;
+  TilingModelInfo tiling_model_info1;
+  tiling_model_info1.resize(1);
+  TilingModelInfo tiling_model_info2;
+  tiling_model_info2.resize(1);
+  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup(0, 0, tiling_model_info1) == ge::SUCCESS);
+  EXPECT_TRUE(ReuseGroupUtils::InitReuseScheduleGroup(0, 1, tiling_model_info2) == ge::SUCCESS);
+  all_model_infos[0].groups_tiling_model_info[0] = tiling_model_info1;
+  all_model_infos[0].groups_tiling_model_info[1] = tiling_model_info2;
+  all_model_infos[0].impl_graph_id = 0;
+  EXPECT_TRUE(ReuseGroupUtils::MergeAllReusableGroups(all_graphs_lists, all_model_infos) == ge::SUCCESS);
+}
+
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphEqual2) {
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph2");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes2(graph2), ge::SUCCESS);
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("S0");
+  group_info1.reuse_input_axes.emplace_back("S1");
+  group_info1.reuse_input_axes.emplace_back("S2");
+  group_info1.reuse_search_axes.emplace_back("z0b_size");
+  group_info1.reuse_search_axes.emplace_back("z0bt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_input_axes.emplace_back("S1");
+  group_info2.reuse_input_axes.emplace_back("S2");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  // TTODO 暂时不支持轴映射不一致的场景，待后续TilingDataCopy整改后支持
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+}
+
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphNotEqualDuplicateMappedToDiffAxes) {
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph2");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes2(graph2), ge::SUCCESS);
+  auto input1 = graph2.FindNode("input1");
+  ASSERT_NE(input1, nullptr);
+  input1->outputs[0].attr.repeats[0] = ge::Symbol("S2");
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("S0");
+  group_info1.reuse_input_axes.emplace_back("S1");
+  group_info1.reuse_input_axes.emplace_back("S2");
+  group_info1.reuse_search_axes.emplace_back("z0b_size");
+  group_info1.reuse_search_axes.emplace_back("z0bt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_input_axes.emplace_back("S1");
+  group_info2.reuse_input_axes.emplace_back("S2");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+}
+
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphNotEqualDuplicateMappedFromDiffAxes) {
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph2");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes2(graph2), ge::SUCCESS);
+  auto input1 = graph1.FindNode("input1");
+  ASSERT_NE(input1, nullptr);
+  input1->outputs[0].attr.repeats[0] = ge::Symbol("S2");
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("S0");
+  group_info1.reuse_input_axes.emplace_back("S1");
+  group_info1.reuse_input_axes.emplace_back("S2");
+  group_info1.reuse_search_axes.emplace_back("z0b_size");
+  group_info1.reuse_search_axes.emplace_back("z0bt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_input_axes.emplace_back("S1");
+  group_info2.reuse_input_axes.emplace_back("S2");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+}
+
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphNotEqualDiffInputAxesSize) {
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph2");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes2(graph2), ge::SUCCESS);
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("S0");
+  group_info1.reuse_input_axes.emplace_back("S1");
+  group_info1.reuse_search_axes.emplace_back("z0b_size");
+  group_info1.reuse_search_axes.emplace_back("z0bt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_input_axes.emplace_back("S1");
+  group_info2.reuse_input_axes.emplace_back("S2");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
+}
+
+TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphNotEqualDiffNodeScheduleAxesSize) {
+  std::vector<ge::AscGraph> group_graphs1;
+  ge::AscGraph graph1("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes1(graph1), ge::SUCCESS);
+  group_graphs1.emplace_back(graph1);
+  std::vector<ge::AscGraph> group_graphs2;
+  ge::AscGraph graph2("graph2");
+  ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_InputAxes2(graph2), ge::SUCCESS);
+  auto input1 = graph1.FindNode("input1");
+  ASSERT_NE(input1, nullptr);
+  input1->attr.sched.axis = {1,2,3};
+  auto input1_2 = graph2.FindNode("input1");
+  ASSERT_NE(input1_2, nullptr);
+  input1_2->attr.sched.axis = {1,2};
+  group_graphs2.emplace_back(graph2);
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("S0");
+  group_info1.reuse_input_axes.emplace_back("S1");
+  group_info1.reuse_input_axes.emplace_back("S2");
+  group_info1.reuse_search_axes.emplace_back("z0b_size");
+  group_info1.reuse_search_axes.emplace_back("z0bt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_input_axes.emplace_back("S1");
+  group_info2.reuse_input_axes.emplace_back("S2");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphDifferentInput) {
@@ -452,7 +692,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphDifferentInput) {
   ge::AscGraph graph2("graph1_equal");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest7_AddSwapInput(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphDifferentExprType) {
@@ -464,7 +706,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphDifferentExprType) {
   ge::AscGraph graph2("graph1_equal");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_ConstND(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphSameExprValue) {
@@ -476,7 +720,15 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphSameExprValue) {
   ge::AscGraph graph2("graph1_equal");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_EqualValue(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  group_info1.reuse_input_axes.emplace_back("ND");
+  group_info1.reuse_search_axes.emplace_back("ndb_size");
+  group_info1.reuse_search_axes.emplace_back("ndbt_size");
+  ReuseScheduleGroupInfo group_info2;
+  group_info2.reuse_input_axes.emplace_back("S0");
+  group_info2.reuse_search_axes.emplace_back("z0b_size");
+  group_info2.reuse_search_axes.emplace_back("z0bt_size");
+  EXPECT_TRUE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphDifferentExprValue) {
@@ -488,13 +740,17 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, GroupGraphDifferentExprValue) {
   ge::AscGraph graph2("graph1_equal");
   ASSERT_EQ(ge::ascir::cg::BuildAscendGraphTest1_NotEqualValue3(graph2), ge::SUCCESS);
   group_graphs2.emplace_back(graph2);
-  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2));
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EXPECT_FALSE(ReuseGroupUtils::IsGroupGraphsEquivalent(group_graphs1, group_graphs2, group_info1, group_info2));
 }
 
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentViewNotSame) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.repeats.emplace_back(ge::Symbol(1));
   ge::AscTensorAttr tensor2;
@@ -506,7 +762,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentViewNotSame) {
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentViewNotSame2) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.strides.emplace_back(ge::Symbol(1));
   ge::AscTensorAttr tensor2;
@@ -518,7 +776,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentViewNotSame2) {
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentViewNotSame3) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.vectorized_strides.emplace_back(ge::Symbol(1));
   ge::AscTensorAttr tensor2;
@@ -530,7 +790,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentViewNotSame3) {
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentStrideExprNotSame) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.repeats.emplace_back(ge::Symbol(10));
   tensor1.repeats.emplace_back(ge::Symbol(5));
@@ -547,7 +809,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentStrideExprNotSa
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentVectorizedStrideExprNotSame) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.repeats.emplace_back(ge::Symbol(10));
   tensor1.repeats.emplace_back(ge::Symbol(5));
@@ -568,7 +832,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentVectorizedStrid
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentFreeSymbolsNotSameSize) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.repeats.emplace_back(ge::Symbol(10) * ge::Symbol("ND") + ge::Symbol("A") * ge::Symbol("B"));
   tensor1.repeats.emplace_back(ge::Symbol(5));
@@ -589,7 +855,9 @@ TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentFreeSymbolsNotS
 TEST_F(EquivalentGraphRecongnizerUnitTest, IsTensorViewEquivalentFreeSymbolsNotSameType) {
   ge::AscGraph graph1("graph");
   ge::AscGraph graph2("graph1_equal");
-  EquivalentGraphRecognizer recognizer(graph1, graph2);
+  ReuseScheduleGroupInfo group_info1;
+  ReuseScheduleGroupInfo group_info2;
+  EquivalentGraphRecognizer recognizer(graph1, graph2, group_info1, group_info2);
   ge::AscTensorAttr tensor1;
   tensor1.repeats.emplace_back(ge::Symbol(100) + ge::Symbol("A") * ge::Symbol("B"));
   tensor1.repeats.emplace_back(ge::Symbol(5));
