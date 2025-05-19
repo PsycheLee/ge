@@ -53,9 +53,6 @@ Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, std::vector<Tens
 }
 
 Status UserGraphsManager::Finalize() {
-  for (auto iter = ids_to_user_graph_ctrl_.cbegin(); iter != ids_to_user_graph_ctrl_.cend(); ++iter) {
-    iter->second->Finalize();
-  }
   ids_to_user_graph_ctrl_.clear();
   return SUCCESS;
 }
