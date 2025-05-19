@@ -143,6 +143,10 @@ class TestAscir():
             graph.infer_dtypes()
         except Exception as e:
             assert e.args[0] == 'Check dtype failed for cast Cast; input_dtypes: [DT_INT8], output_dytpes: [DT_INT4]'
+        import sys
+        # 通常为2 （变量 + getrefcount 参数）
+        print(f"x.attr ref count is {sys.getrefcount(x.attr)}")
+        del x.attr
 
     @staticmethod
     def test_graph_create_const_node_with_value_str_attr():

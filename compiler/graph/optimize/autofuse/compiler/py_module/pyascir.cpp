@@ -421,10 +421,10 @@ PyMemberDef AscNodeAttr::members[] = {{"api", T_OBJECT_EX, offsetof(Object, api)
 PyTypeObject AscNodeAttr::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 void AscNodeAttr::Dealloc(PyObject *self) {
-  auto self_ = (Object *)self;
-  Py_XDECREF(self_->sched);
-  Py_XDECREF(self_->api);
-  Py_XDECREF(self_->ir_attr);
+  auto self_obj = ge::PtrToPtr<PyObject, Object>(self);
+  Py_XDECREF(self_obj->sched);
+  Py_XDECREF(self_obj->api);
+  Py_XDECREF(self_obj->ir_attr);
   Py_TYPE(self)->tp_free(self);
 }
 template <typename OpType>
@@ -438,7 +438,6 @@ PyObject *AscNodeAttr::FromAscNode(ge::AscNodeAttr &node_attr, const char *op_ty
   attr->sched = SchedInfo::FromAscNode(node_attr);
   attr->ir_attr = IrAttr<OpType>::FromAscNode(node_attr, op_type);
   auto attr_py_obj = ge::PtrToPtr<AscNodeAttr::Object, PyObject>(attr);
-  Py_IncRef(attr_py_obj);
   return attr_py_obj;
 }
 }  // namespace pyascir
@@ -508,7 +507,7 @@ int OpsOperatorOutput::SetDtype(PyObject *self, PyObject *value, void *closure) 
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
     return -1;
   }
-  self_->attr_holder->dtype = (ge::DataType)dtype;
+  self_->attr_holder->dtype = static_cast<ge::DataType>(dtype);
   return 0;
 }
 
@@ -590,7 +589,8 @@ int OpsOperatorOutput::SetStrides(PyObject *self, PyObject *value, void *closure
   operator_output->attr_holder->strides.clear();
   for (int i = 0; i < PyList_Size(value); ++i) {
     auto strides = PyList_GetItem(value, i);
-    if (PyObject_IsInstance((PyObject *)strides, (PyObject *)&SizeExpr::type) == 0 && PyLong_Check(strides) == 0) {
+    if (PyObject_IsInstance(strides, ge::PtrToPtr<PyTypeObject, PyObject>(&SizeExpr::type)) == 0 &&
+        PyLong_Check(strides) == 0) {
       PyErr_Format(PyExc_ValueError, "strides on %d is not SizeExpr or long type.", i);
       return -1;
     }
@@ -628,7 +628,8 @@ int OpsOperatorOutput::SetRepeats(PyObject *self, PyObject *value, void *closure
   operator_output->attr_holder->repeats.clear();
   for (int i = 0; i < PyList_Size(value); ++i) {
     auto repeats = PyList_GetItem(value, i);
-    if (PyObject_IsInstance((PyObject *)repeats, (PyObject *)&SizeExpr::type) == 0 && PyLong_Check(repeats) == 0) {
+    if (PyObject_IsInstance(repeats, ge::PtrToPtr<PyTypeObject, PyObject>(&SizeExpr::type)) == 0 &&
+        PyLong_Check(repeats) == 0) {
       PyErr_Format(PyExc_ValueError, "strides on %d is not SizeExpr or long type.", i);
       return -1;
     }
@@ -802,7 +803,7 @@ class OpsOperator {
 
 template <typename OpType>
 bool SetupOutputs(PyObject *self_pyobject, OpType *op) {
-  auto self = (typename OpsOperator<OpType>::Object *)self_pyobject;
+  auto self = reinterpret_cast<typename OpsOperator<OpType>::Object *>(self_pyobject);
   auto outputs_list = PyList_New(op->GetOutputsSize());
   PY_ASSERT_NOTNULL(outputs_list);
   for (size_t i = 0; i < op->GetOutputsSize(); ++i) {
@@ -836,7 +837,7 @@ int CommonOpsOperatorInit(PyObject *self_pyobject, PyObject *args, PyObject *kwa
   const char *name = "";
   PyObject *ascgraph_object{nullptr};
   PyObject *fusedgraph_object{nullptr};
-  if (!PyArg_ParseTuple(args, "sO|O", &name, &ascgraph_object, &fusedgraph_object)) {
+  if (PyArg_ParseTuple(args, "sO|O", &name, &ascgraph_object, &fusedgraph_object) == 0) {
     return -1;
   }
   auto op = new OpType(name);
@@ -865,7 +866,7 @@ int CommonOpsOperatorInit(PyObject *self_pyobject, PyObject *args, PyObject *kwa
     PY_ASSERT(
         PyObject_IsInstance(fusedgraph_object, ge::PtrToPtr<PyTypeObject, PyObject>(&pyascir::FusedGraph::type)) != 0,
         "The asc graph node requires fusedgraph type.");
-    auto fused_graph = (pyascir::FusedGraph::Object *)fusedgraph_object;
+    auto fused_graph = ge::PtrToPtr<PyObject, pyascir::FusedGraph::Object>(fusedgraph_object);
     PY_ASSERT_NOTNULL(fused_graph->graph, "The input param fusedgraph is nullptr.");
     auto op_desc = ge::OpDescUtils::GetOpDescFromOperator(*op);
     PY_ASSERT_NOTNULL(op_desc);
@@ -895,7 +896,7 @@ int OpsOperatorInput::_setter(PyObject *self, PyObject *value, void *closure) {
   auto self_ = reinterpret_cast<OpsOperator<ge::Operator>::Object *>(self);
   auto index = PyLong_AsLong(ge::PtrToPtr<void, PyObject>(closure));
 
-  if (PyObject_IsInstance(value, (PyObject *)&Operator::type) != 0) {
+  if (PyObject_IsInstance(value, ge::PtrToPtr<PyTypeObject, PyObject>(&Operator::type)) != 0) {
     auto op = reinterpret_cast<Operator::Object *>(value);
     ge::LinkByIrIndex(*op->op, 0, *self_->op, index);
     return 0;
@@ -1200,11 +1201,13 @@ static PyObject *UtilsDumpGraph(PyObject *self_pyobject, PyObject *args) {
   }
   Py_RETURN_NONE;
 }
-
-static PyMethodDef UtilsMethods[] = {{"debug_str", (PyCFunction)UtilsDebugStr, METH_VARARGS, "Get graph debug string"},
-                                     {"dump", (PyCFunction)UtilsDumpGraph, METH_VARARGS, "Dump graph"},
-                                     {"deserialize", (PyCFunction)pyascir::UtilsDeserialize, METH_VARARGS, "info deserialize"},
-                                     {NULL}};
+namespace {
+PyMethodDef UtilsMethods[] = {
+    {"debug_str", UtilsDebugStr, METH_VARARGS, "Get graph debug string"},
+    {"dump", UtilsDumpGraph, METH_VARARGS, "Dump graph"},
+    {"deserialize", reinterpret_cast<PyCFunction>(pyascir::UtilsDeserialize), METH_VARARGS, "info deserialize"},
+    {NULL}};
+}
 
 static PyModuleDef UtilsModule = {
     PyModuleDef_HEAD_INIT, "utils", "Utils module", -1, UtilsMethods,
@@ -1251,7 +1254,7 @@ static int OpsModule_init(PyObject *ascir_module) {
       return -1;
     }
     Py_INCREF(type);
-    PyModule_AddObject(ascir_module, name, (PyObject *)type);
+    PyModule_AddObject(ascir_module, name, ge::PtrToPtr<PyTypeObject, PyObject>(type));
   }
 
   return 0;
@@ -1353,7 +1356,7 @@ PyMODINIT_FUNC PyInit_ascir(void) {
       return nullptr;
     }
     Py_INCREF(&type.GetPyType());
-    PyModule_AddObject(ops_module, type.op_type.c_str(), (PyObject *)&type.GetPyType());
+    PyModule_AddObject(ops_module, type.op_type.c_str(), ge::PtrToPtr<PyTypeObject, PyObject>(&type.GetPyType()));
   }
 
   PyModule_AddObject(ascir_module, "ops", ops_module);
