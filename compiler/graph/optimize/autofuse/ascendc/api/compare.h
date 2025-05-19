@@ -728,6 +728,7 @@ template <typename T>
 inline __aicore__ void CompareSingleLoopGT(const AscendC::LocalTensor<T> &dst,         // output
   const AscendC::LocalTensor<int64_t> &src0,  // input 0 is a tensor
   const AscendC::LocalTensor<int64_t> &src1,  // input 1 is a tensor
+  CMPMODE mode,
   const uint32_t cal_cnt,                     // total numbers
   AscendC::LocalTensor<uint8_t> &tmp_buf)
 {
@@ -793,18 +794,30 @@ inline __aicore__ void CompareSingleLoopGT(const AscendC::LocalTensor<T> &dst,  
   AscendC::PipeBarrier<PIPE_V>();
   AscendC::Add(sign_res, sign_res, value_res, cal_cnt);
   AscendC::PipeBarrier<PIPE_V>();
-  AscendC::Maxs(sign_res, sign_res, half(0), cal_cnt);
-  AscendC::PipeBarrier<PIPE_V>();
-  AscendC::Mins(sign_res, sign_res, half(1), cal_cnt);
-  // step 10. cast the final result into int8
-  AscendC::PipeBarrier<PIPE_V>();
-  AscendC::Cast(dst, sign_res, AscendC::RoundMode::CAST_NONE, cal_cnt);
+  if (mode == CMPMODE::GT) {
+    AscendC::Maxs(sign_res, sign_res, half(0), cal_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(sign_res, sign_res, half(1), cal_cnt);
+    // step 10. cast the final result into int8
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst, sign_res, AscendC::RoundMode::CAST_NONE, cal_cnt);
+  } else {
+    AscendC::Maxs(sign_res, sign_res, half(-1), cal_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(sign_res, sign_res, half(0), cal_cnt);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Adds(sign_res, sign_res, half(1), cal_cnt);
+    // step 10. cast the final result into int8
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst, sign_res, AscendC::RoundMode::CAST_NONE, cal_cnt);
+  }
 }
 
 template <typename T>
 inline __aicore__ void CompareExtendGT(const AscendC::LocalTensor<T> &dst,         // output
                                            const AscendC::LocalTensor<int64_t> &src0,  // input 0 is a tensor
                                            const AscendC::LocalTensor<int64_t> &src1,  // input 1 is a tensor
+                                           CMPMODE mode,
                                            const uint32_t cal_cnt,                     // total numbers
                                            AscendC::LocalTensor<uint8_t> &tmp_buf)
 {
@@ -815,12 +828,12 @@ inline __aicore__ void CompareExtendGT(const AscendC::LocalTensor<T> &dst,      
   const uint32_t loop_num = cal_cnt / max_cnt;
   uint32_t offset = 0;
   for (uint32_t loop = 0; loop < loop_num; loop++) {
-    CompareSingleLoopGT(dst[offset], src0[offset], src1[offset], max_cnt, tmp_buf);
+    CompareSingleLoopGT(dst[offset], src0[offset], src1[offset], mode, max_cnt, tmp_buf);
     offset += max_cnt;
   }
   uint32_t tail_cnt = cal_cnt - offset;
   if (tail_cnt > 0) {
-    CompareSingleLoopGT(dst[offset], src0[offset], src1[offset], tail_cnt, tmp_buf);
+    CompareSingleLoopGT(dst[offset], src0[offset], src1[offset], mode, tail_cnt, tmp_buf);
   }
 }
 
@@ -831,13 +844,15 @@ inline __aicore__ void CompareExtend(const AscendC::LocalTensor<T> &dst,        
                                            CMPMODE mode,                               // compare mode
                                            const uint32_t cal_cnt,                     // total numbers
                                            AscendC::LocalTensor<uint8_t> &tmp_buf) {
-  if (mode != CMPMODE::EQ && mode != CMPMODE::NE && mode != CMPMODE::GT) {
-    ASSERT(false && "CompareExtend mode only support EQ/NE/GT when DataType is int64.");
+  if (mode != CMPMODE::EQ && mode != CMPMODE::NE && mode != CMPMODE::GT && mode != CMPMODE::GE && mode != CMPMODE::LE) {
+    ASSERT(false && "CompareExtend mode only support EQ/NE/GT/GE/LE when DataType is int64.");
   }
 
   if (mode == CMPMODE::EQ || mode == CMPMODE::NE) {
     CompareExtendEQ(dst, src0, src1, mode, cal_cnt, tmp_buf);
+  } else if (mode == CMPMODE::LE) {
+    CompareExtendGT(dst, src1, src0, CMPMODE::GE, cal_cnt, tmp_buf);
   } else {
-    CompareExtendGT(dst, src0, src1, cal_cnt, tmp_buf);
+    CompareExtendGT(dst, src0, src1, mode, cal_cnt, tmp_buf);
   }
 }
