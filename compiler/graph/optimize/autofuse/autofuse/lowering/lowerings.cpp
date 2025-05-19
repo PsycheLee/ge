@@ -28,6 +28,8 @@
 namespace ge {
 namespace {
 constexpr int gather_mode_two = 2;
+constexpr int gather_data_num_two = 2;
+constexpr int gather_data_num_three = 3;
 
 graphStatus FallbackLowering(const NodePtr &node) {
   for (auto &anchor : node->GetAllInDataAnchors()) {
@@ -1250,6 +1252,53 @@ graphStatus LowerSplit(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus LowerGather(const NodePtr &node) {
+  const ge::OpDescPtr gather_op_desc = node->GetOpDesc();
+  int64_t op_impl_mode = -1L;
+  int64_t batch_dims = -1L;
+  int64_t input_nums = 0L;
+  ge::AttrUtils::GetInt(gather_op_desc, "_op_impl_mode_enum", op_impl_mode);
+  ge::AttrUtils::GetInt(gather_op_desc, "batch_dims", batch_dims);
+  GE_WARN_ASSERT(op_impl_mode != gather_mode_two,
+                  "Skip lowering node %s %s as Gather is in high_performance mode", node->GetNamePtr(), node->GetTypePtr());
+  GE_WARN_ASSERT(batch_dims == 0,
+                  "Skip lowering node %s %s as batch dims is not 0", node->GetNamePtr(), node->GetTypePtr());
+
+  for (auto &anchor : node->GetAllInDataAnchors()) {
+    if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
+      continue;
+    }
+    input_nums ++ ;
+    loop::GetKernelBox(anchor->GetPeerOutAnchor()).Realize();
+  }
+
+  if (input_nums == gather_data_num_two) { // lowering for Gather
+    auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), 0);
+    (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
+  } else if (input_nums == gather_data_num_three) { // lowering for GatherV2
+    auto node_axis = node->GetInDataAnchor(2)->GetPeerOutAnchor();
+    auto node_type = node_axis->GetOwnerNode()->GetOpDesc()->GetType();
+    GE_WARN_ASSERT(((node_axis != nullptr) && ((node_type == CONSTANT))),
+                    "Skip lowering node %s %s as axis is not a CONSTANT input", node->GetNamePtr(), node->GetTypePtr());
+
+    vector<int64_t> axis = {};
+    GE_WARN_ASSERT(GetListIntByInputOrAttr(node, axis, "axis", "axis") == GRAPH_SUCCESS);
+    GE_ASSERT(!axis.empty());
+
+    std::vector<Expression> params_dims;
+    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(node->GetInDataAnchor(0), params_dims));
+    axis[0] = axis[0] < 0 ? axis[0] + static_cast<int64_t>(params_dims.size()) : axis[0];
+    GE_WARN_ASSERT(axis[0] >= 0 && axis[0] < static_cast<int64_t>(params_dims.size()),
+                  "Axis %ld must in dim range [0, %zu)", axis[0], params_dims.size());
+    GE_WARN_ASSERT(axis[0] + 1 == static_cast<int64_t>(params_dims.size()),
+                  "Skip lowering node %s %s as is not last dim gather", node->GetNamePtr(), node->GetTypePtr());
+    auto loop_var = loop::GatherLoad(node->GetOutDataAnchor(0), node->GetInDataAnchor(0), node->GetInDataAnchor(1), axis[0]);
+    (void)loop::Store(node->GetOutDataAnchor(0), loop_var).Realize();
+  }
+
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
@@ -1299,6 +1348,9 @@ REGISTER_LOWERING_WITH_EXISTED(Concat, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatD, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatV2, LowerConcat);
 REGISTER_LOWERING_WITH_EXISTED(ConcatV2D, LowerConcat);
+
+REGISTER_LOWERING_WITH_EXISTED(GatherV2, LowerGather);
+REGISTER_LOWERING_WITH_EXISTED(Gather, LowerGather);
 
 REGISTER_LOWERING_WITH_EXISTED(Tile, LowerTile);
 REGISTER_LOWERING_WITH_EXISTED(TileD, LowerTile);

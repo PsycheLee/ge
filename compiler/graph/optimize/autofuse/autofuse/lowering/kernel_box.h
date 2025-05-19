@@ -170,6 +170,10 @@ class KernelBox {
     return meta_ != nullptr && meta_->type == FuseType::kReduction;
   }
 
+  bool IsGather() const {
+    return meta_ != nullptr && meta_->type == FuseType::kGather;
+  }
+
   bool IsExternKernel() const {
     return meta_ == nullptr || meta_->type == FuseType::kExtern;
   }

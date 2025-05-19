@@ -151,6 +151,7 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
 }
 
 inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  printf("=== CompleteNodeAttrsOnAscGraph ===\n");
   std::vector<int64_t> axis;
   std::vector<Expression> repeats;
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
@@ -166,6 +167,14 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
     // torch data 没有任何轴或者node属性信息，直接跳过
     if (IsTorchDataType(node)) {
       GELOGI("torch node %s %s not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
+      continue;
+    }
+    // data 节点后接 gather，不补轴，直接跳过
+    printf("node->GetType() = %s\n", node->GetType().c_str());
+    if (node->GetType() == kDataType && IsGatherNode(node)) {
+      printf("=== CompleteNodeAttrsOnAscGraph 174 ===\n");
+      GELOGI("gather node %s %s not complete node attr.", node->GetName().c_str(),
+            node->GetType().c_str());
       continue;
     }
     std::vector<int64_t> tensor_axis;

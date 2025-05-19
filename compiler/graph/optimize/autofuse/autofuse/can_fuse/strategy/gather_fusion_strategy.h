@@ -25,9 +25,6 @@ class GatherFusionStrategy : public FusionStrategy {
   // 检查两个节点是否可以融合
   bool CanFuse(const NodePtr &node1, const NodePtr &node2) override;
 
-  // 检查两个节点是否可以循环合并
-  bool CanMergeLoop(const NodePtr &node1, const NodePtr &node2) override;
-
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
 };

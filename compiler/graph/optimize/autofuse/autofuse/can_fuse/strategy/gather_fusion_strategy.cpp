@@ -33,39 +33,34 @@ bool GatherFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node2) {
     return false;
   }
 
-  // 3.gather只能和elementwise垂直融合
+  // 3.gather不能和concat融合
+  if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kConcat)){
+    GELOGI("node1 %s(Gather) --> node2 %s(Concat) can not fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+    return false;
+  }
+
+  // 4.gather只能和elementwise垂直融合
   if (attr1->HasFuseType(loop::FuseType::kGather) && attr2->HasFuseType(loop::FuseType::kPointwise)){
     if (BackendUtils::IsVertical(node1, node2)) {
       GELOGI("only node1 %s(Gather) --> node2 %s(Pointwise) can fuse.", node1->GetNamePtr(), node2->GetNamePtr());
+      // 5.调度轴个数不同不能融合，不区分垂直融合还是水平融合
+      ComputeGraphPtr graph1;
+      ComputeGraphPtr graph2;
+      GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
+      GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph2));
+      const auto graph_attr1 = graph1->GetOrCreateAttrsGroup<AscGraphAttr>();
+      GE_ASSERT_NOTNULL(graph_attr1);
+      const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
+      GE_ASSERT_NOTNULL(graph_attr2);
+      if ((attr1->HasFuseType(loop::FuseType::kGather) && graph_attr1->axis.size() < graph_attr2->axis.size()) || 
+            (attr2->HasFuseType(loop::FuseType::kGather) && graph_attr2->axis.size() < graph_attr1->axis.size())) {
+        return false;
+      }
       return true;
     }
   }
 
-  // 4.调度轴个数不同不能融合，不区分垂直融合还是水平融合
-  ComputeGraphPtr graph1;
-  ComputeGraphPtr graph2;
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node1, graph1));
-  GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(node2, graph2));
-  const auto graph_attr1 = graph1->GetOrCreateAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr1);
-  const auto graph_attr2 = graph2->GetOrCreateAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr2);
-  if ((attr1->HasFuseType(loop::FuseType::kGather) && graph_attr1->axis.size() < graph_attr2->axis.size()) || 
-        (attr2->HasFuseType(loop::FuseType::kGather) && graph_attr2->axis.size() < graph_attr1->axis.size())) {
-    return false;
-  }
-  return true;
-}
-
-bool GatherFusionStrategy::CanMergeLoop(const NodePtr &node1, const NodePtr &node2) {
-  auto attr = BackendUtils::GetNodeAutoFuseAttr(node1);
-  GE_ASSERT_NOTNULL(attr);
-  // Gather不能循环合并，有FusedAscBackend场景使用HasFuseType判断
-  if (attr->HasFuseType(loop::FuseType::kGather)) {
-    GELOGI("node1 %s(Gather) and node2 %s(*) can not merge.", node1->GetNamePtr(), node2->GetNamePtr());
-    return false;
-  }
-  return true;
+  return false;
 }
 
 // gather 向下垂直融合，设置优先级

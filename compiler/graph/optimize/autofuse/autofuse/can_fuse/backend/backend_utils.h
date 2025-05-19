@@ -30,6 +30,7 @@ const std::string kNetOutputType = "NetOutput";
 const std::string kAscBackendType = "AscBackend";
 const std::string kFusedAscBackendType = "FusedAscBackend";
 const std::string kConcatType = "Concat";
+const std::string kGatherType = "Gather";
 const ge::Expression kSymbolZero = ge::Symbol(0);
 const ge::Expression kSymbolOne = ge::Symbol(1);
 inline std::string kCanFuseDir = "./canfuse";

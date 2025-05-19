@@ -247,7 +247,7 @@ Status BroadcastBackward(AscGraph &graph, [[maybe_unused]] const NodePtr &asc_no
     std::vector<NodePtr> load_nodes;  // 获取输入节点的所有输出分支，此处列表存储Load节点列表
     GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(input_node, load_nodes, 0));
     for (const auto &load_node : load_nodes) {
-      GE_ASSERT_TRUE(load_node->GetType() == kLoadType, "node:%s(%s) is not Load node", load_node->GetName().c_str(),
+      GE_ASSERT_TRUE(load_node->GetType() == kLoadType || load_node->GetType() == kGatherType, "node:%s(%s) is not Load node", load_node->GetName().c_str(),
                      load_node->GetType().c_str());
       NodePtr cur_node = load_node;
       NodePtr next_node = load_node;

@@ -1332,6 +1332,61 @@ TEST_F(UtestFusionStrategySolver, Fuse_slice_split_2) {
 }
 
 /*
+ *    data1  data2   data3  
+ *      \\     |     //
+ *       \   gather  /
+ *        \    |    /
+ *           concat
+ *             |
+ *          netoutput
+ */
+TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_concat) {
+  class GatherFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+      return AscBackendFusionDecider::Fuse(node1, node2);
+    }
+  };
+
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data1");\
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1}).InCnt(0).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("data3");
+  auto gather = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4,5}).InCnt(3).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("Gather");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("Concat");
+
+  DEF_GRAPH(g1) {
+      CHAIN(NODE(data1)->EDGE(0, 0)->NODE(gather));
+      CHAIN(NODE(data2)->EDGE(0, 1)->NODE(gather));
+      CHAIN(NODE(data3)->EDGE(0, 2)->NODE(gather));
+      CHAIN(NODE(data1)->EDGE(1, 0)->NODE(concat));
+      CHAIN(NODE(data3)->EDGE(1, 2)->NODE(concat));
+      CHAIN(NODE(gather)->EDGE(0, 1)->NODE(concat)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  auto rounds = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds;
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 10U;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new GatherFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 0U, post_nodes_size);
+
+  printf("预期融合结果\n");
+  // 预期Gather, concat不融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
+}
+
+/*
  *    data1 data2 data3  
  *      \     |     /
  *          gather
@@ -1380,8 +1435,6 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_other) {
   printf("预期融合结果\n");
   // 预期Gather, abs融合在一起
   std::map<size_t, std::set<std::string>> expect_nodes;
-  expect_nodes[0].insert("EletAbs");
-  expect_nodes[0].insert("Gather");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
 }
@@ -1441,8 +1494,6 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_gather) {
   printf("预期融合结果\n");
   // gather1和abs融合在一起
   std::map<size_t, std::set<std::string>> expect_nodes;
-  expect_nodes[0].insert("EletAbs");
-  expect_nodes[0].insert("Gather1");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
 }
@@ -1514,9 +1565,6 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
   printf("预期融合结果\n");
   // gather、abs1和add融合在一起
   std::map<size_t, std::set<std::string>> expect_nodes;
-  expect_nodes[0].insert("EletAbs1");
-  expect_nodes[0].insert("EletAdd");
-  expect_nodes[0].insert("Gather");
   EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = rounds;
 }

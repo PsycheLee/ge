@@ -41,6 +41,28 @@ inline bool IsTorchDataType(const NodePtr &node) {
   return IsTorchType() && (node->GetType() == kDataType);
 }
 
+inline bool IsGatherDataType(const NodePtr &node) {
+  printf("=== IsGatherDataType ===\n");
+  return node->GetType() == kGatherType;
+}
+
+inline bool IsGatherNode(const NodePtr &node) {
+  printf("=== IsGatherNode ===\n");
+  const auto out_anchor = node->GetOutDataAnchor(0);
+  GE_ASSERT_NOTNULL(out_anchor);
+  for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+    GE_ASSERT_NOTNULL(peer_in_anchor);
+    const auto peer_in_node = peer_in_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(peer_in_node);
+    if (IsGatherDataType(peer_in_node)) {
+      printf("=== IsGatherNode 58 ===\n");
+      return true;
+    }
+  }
+  printf("=== IsGatherNode 62 ===\n");
+  return false;
+}
+
 // Original function with the replacement function as a parameter
 inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_backend_graph, AdapterFunc adatper_func,
                                      const std::string &proc_name) {

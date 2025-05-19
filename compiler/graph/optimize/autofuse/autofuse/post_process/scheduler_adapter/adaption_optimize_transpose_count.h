@@ -38,7 +38,7 @@ inline Status PreCompleteAttrs(AscGraph &asc_graph, std::vector<int64_t> &graph_
   const string s_axis = AutofuseUtils::VectorToStr(graph_axis);
   GELOGI("graph axis: %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (CheckNodeType(node, kOutputType) || CheckNodeType(node, kScalarType)) {
+    if (CheckNodeType(node, kOutputType) || CheckNodeType(node, kScalarType) || CheckNodeType(node, kDataType)) {
       continue;
     }
     const auto node_opdesc = node->GetOpDesc();
