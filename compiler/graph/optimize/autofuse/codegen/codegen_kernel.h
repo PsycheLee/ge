@@ -328,6 +328,7 @@ public:
   std::vector<ApiTensor> outputs;
   ApiAttr api_attr;
   bool enable_cache { false };
+  std::string enable_cache_with_condition;
   std::string api_name_;
 
   virtual ~ApiCall() = default;
