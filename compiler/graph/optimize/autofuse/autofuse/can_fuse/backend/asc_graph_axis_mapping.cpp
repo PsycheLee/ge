@@ -58,6 +58,10 @@ Status NodeFuseInfo::GetSubgraphLinkIndex(const NodePtr &node1, const NodePtr &n
     const auto node1_out_anchor = node1->GetOutDataAnchor(node1_output);
     GE_ASSERT_NOTNULL(node1_out_anchor);
     const auto &node1_peer_anchors = node1_out_anchor->GetPeerInDataAnchors();
+    if (node1_peer_anchors.size() == 0U) {
+      out_index++;
+      continue;
+    }
     for (const auto &node1_peer_anchor : node1_peer_anchors) {
       const auto &node1_peer_node = node1_peer_anchor->GetOwnerNode();
       if (node1_peer_node == node2) {
