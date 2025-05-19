@@ -314,16 +314,6 @@ Status IsContinuousBroadcastNode(const ge::AscNodePtr &brc_node, bool &is_find, 
   return ge::SUCCESS;
 }
 
-bool IsScalarBroadcastNode(const ascir::NodeView &brc_node) {
-  GELOGD("%s[%s] output_size=%u, input_size=%u", brc_node->GetTypePtr(), brc_node->GetNamePtr(),
-         brc_node->GetOutDataNodesSize(), brc_node->GetInDataNodesSize());
-  // 当前只支持输入输入输出节点数是1的Scalar广播场景
-  if (brc_node->GetOutDataNodesSize() != 1UL || brc_node->GetInDataNodesSize() != 1UL) {
-    return false;
-  }
-  return ScheduleUtils::IsScalarInput(brc_node->inputs[0].attr.repeats);
-}
-
 Status FindContinuesBroadcastNode(const ascir::NodeView &node, std::vector<ge::AscNodePtr> &continues_brc_nodes) {
   auto brc_node = node;
   continues_brc_nodes.push_back(node);
@@ -393,7 +383,7 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
     GE_CHECK_NOTNULL(node);
     GELOGD("Check node : %s %s, out size: %d, in size: %d", node->GetTypePtr(), node->GetNamePtr(),
            node->GetOutDataNodesSize(), node->GetInDataNodesSize());
-    if (!IsOps<Broadcast>(node) || !IsScalarBroadcastNode(node)) {
+    if (!IsOps<Broadcast>(node) || !ScheduleUtils::IsScalarBroadcastNode(node)) {
       continue;
     }
     GELOGD("Find scalar Broadcast node [%s], start to check", node->GetNamePtr());

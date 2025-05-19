@@ -448,7 +448,7 @@ TEST_F(BufQueReuseSt, TestShortenLoadLifeTime) {
   optimizer.Optimize(graph, schedule_results);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
 
   ::ascir::utils::DumpGraph(impl_graph, "XXXXXXX", 1, true);

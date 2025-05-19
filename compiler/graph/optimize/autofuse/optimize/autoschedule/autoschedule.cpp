@@ -22,6 +22,7 @@
 #include "common_utils.h"
 #include "graph_utils.h"
 #include "node_utils.h"
+#include "ascendc_ir/core/ascendc_ir_impl.h"
 
 namespace {
 constexpr uint32_t kAlignWidth = 32U;
@@ -163,11 +164,11 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
     if (has_gather) {
       // scalar == input[0].repeat.size() - 1 --> gather尾轴场景
       if (attr_axis == params_size - 1 && attr_axis != 0) {
-        tiling_case_.block_tiling_id = non_reduce_outer_axes[0]; 
+        tiling_case_.block_tiling_id = non_reduce_outer_axes[0];
       }
     } else {
       auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
-      tiling_case_.block_tiling_id = new_axis->id;    
+      tiling_case_.block_tiling_id = new_axis->id;
     }
   } else {
     GE_ASSERT_TRUE((non_reduce_outer_axes.size() == 1UL), "No block axis.");
@@ -374,6 +375,61 @@ Status Scheduler::DoScheduler() {
   return ge::SUCCESS;
 }
 
+Status Scheduler::ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
+                                        std::set<ge::NodePtr> &visited_nodes) {
+  if (ge::ops::IsOps<ge::ascir_op::Data>(ge_node) || ge::ops::IsOps<ge::ascir_op::RemovePad>(ge_node)) {
+    return ge::SUCCESS;
+  }
+  const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);
+  if (visited_nodes.find(node) != visited_nodes.end()) {
+    return ge::SUCCESS;
+  }
+  visited_nodes.insert(node);
+  // step3: 判断是否需要插入RemovePad，如果需要则插入RemovePad并结束
+  if (NeedRemovePad(node)) {
+    GE_WARN_ASSERT(AddRemovePadNode(node, impl_graph) == ge::SUCCESS, "Add RemovePad node failed.");
+    const auto remove_pad_node = node->GetOutDataNodes().at(0);
+    visited_nodes.insert(remove_pad_node);
+    return ge::SUCCESS;
+  }
+  // step4: 如果不需要插入RemovePad，则还原不对齐的vector_strides
+  GE_WARN_ASSERT(UnAlignVectorizedStrides(node) == ge::SUCCESS);
+  for (const auto &in_node : node->GetInDataNodes()) {
+    GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes) == ge::SUCCESS);
+  }
+  return ge::SUCCESS;
+}
+
+/**
+ * 在optimized graph基础上，对已经对齐到32B的vector_stride进行还原。具体逻辑如下：
+ * 1. broadcast以及broadcast之前的节点尾轴正常对齐，broadcast之后的节点尾轴不做32B对齐。
+ * 2. 在broadcast之后新增一个RemovePad节点，其输出也不做32B对齐。
+ * 3. 若整个TilingCase中没有broadcast，则表示原TilingCase中存在的Broadcast因为冗余被消除了，此时所有节点都不做32B对齐。
+ *
+ * 处理逻辑如下：先找到所有的output节点，然后倒序遍历，逐节点还原vector_strides，若遇到brc则停止，并在其后插入RemovePad节点。
+ */
+Status Scheduler::UnAlignTilingCase(ascir::ImplGraph &impl_graph) {
+  // step1: 收集所有的output节点
+  std::vector<ge::NodePtr> output_nodes;
+  for (const auto &node : impl_graph.GetAllNodes()) {
+    if (ge::ops::IsOps<ge::ascir_op::Output>(node)) {
+      output_nodes.push_back(node);
+    }
+  }
+
+  std::set<ge::NodePtr> visited_nodes;
+  // step2: 从output节点倒序遍历，output节点本身不需要取消对齐
+  GE_CHECK_GE(output_nodes.size(), 1UL);
+  for (const auto &node : output_nodes) {
+    for (const auto &in_node : node->GetInDataNodes()) {
+      GE_WARN_ASSERT(ReverseDfsUnAlignNode(impl_graph, in_node, visited_nodes) == ge::SUCCESS);
+    }
+  }
+  GE_ASSERT_SUCCESS(ScheduleUtils::TopologicalSorting(impl_graph));
+  visited_nodes.clear();
+  return ge::SUCCESS;
+}
+
 Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const {
   // 由于codegen需要，将store的vetorized_stride刷成与输入保持一致, 表示输入在ub的stride
   if (ScheduleUtils::IsStore(node)) {
@@ -404,7 +460,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
             // last axis no need align after reduce.
             last_vec_axis_size = false;
           } else if (!has_non_zero_stride) {
-            // if exist last broadcast, need align to one block. 
+            // if exist last broadcast, need align to one block.
             last_brc_before_reduce = true;
           }
         } else {
@@ -457,6 +513,71 @@ void Scheduler::ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) cons
               });
     output->attr.vectorized_axis = origin_vectorized_axes;
   }
+}
+
+Status Scheduler::UnAlignVectorizedStrides(const ascir::NodeView &node) {
+  GELOGD("Calc un-alignment vectorized strides for node: %s[%s]", node->GetTypePtr(), node->GetNamePtr());
+  for (const auto &output_attr : node->outputs()) {
+    GE_CHECK_NOTNULL(output_attr);
+    auto &attr = output_attr->attr;
+    std::vector<ge::Expression> vector_repeats;
+    GE_ASSERT_SUCCESS(ScheduleUtils::GetVectorRepeats(attr.repeats, attr.axis, attr.vectorized_axis, vector_repeats));
+    GE_ASSERT_EQ(vector_repeats.size(), attr.vectorized_strides.size());
+    ge::Expression size_product = ge::sym::kSymbolOne;
+    for (int64_t i = static_cast<int64_t>(attr.vectorized_strides.size()) - 1; i >= 0; i--) {
+      // 如果vector_strides不是0，说明要么repeat不是1，要么是非连续写，此时stride需要改为乘积
+      if (attr.vectorized_strides[i] != ge::sym::kSymbolZero) {
+        attr.vectorized_strides[i] = size_product;
+      }
+      size_product = size_product * vector_repeats[i];
+    }
+  }
+  return ge::SUCCESS;
+}
+
+bool Scheduler::NeedRemovePad(const ascir::NodeView &node) {
+  // 如果是非scalar的Broadcast节点，直接插RemovePad，结束循环
+  if (ScheduleUtils::IsBroadcast(node) && !ScheduleUtils::IsScalarBroadcastNode(node)) {
+    return true;
+  }
+  return false;
+}
+
+Status Scheduler::AddRemovePadNode(const ascir::NodeView &node, ascir::ImplGraph &impl_graph) {
+  // 先校验RemovePad是否支持当前节点的输入输出数据类型
+  const auto &dtype = node->outputs[0].attr.dtype;
+  const auto &dtype_str_ptr = ge::TypeUtils::DataTypeToSerialString(dtype).c_str();
+  std::vector<ge::DataType> exp_dtypes{dtype};
+  GE_WARN_ASSERT(ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes) == ge::SUCCESS,
+    "RemovePad not support dtype=%s", dtype_str_ptr);
+  // 当前支持增加RemovePad的节点都是单输出多引用，暂不考虑多输出场景。
+  GELOGD("%s[%s] need add RemovePad node, dtype=%s", node->GetTypePtr(), node->GetNamePtr(), dtype_str_ptr);
+  GE_CHECK_NOTNULL(node->GetOpDesc());
+  const std::string node_name = node->GetName() + "_remove_pad";
+  ge::ascir_op::RemovePad remove_pad_op(node_name.c_str());
+  auto remove_pad_node = impl_graph.AddNode(remove_pad_op);
+  GE_CHECK_NOTNULL(remove_pad_node);
+  GE_CHECK_NOTNULL(remove_pad_node->GetOpDesc());
+  remove_pad_node->GetOpDesc()->AddInputDesc(0U, node->GetOpDesc()->GetInputDesc(0U));
+
+  const auto &remove_pad_in_anchor = remove_pad_node->GetInDataAnchor(0);
+  const auto &remove_pad_out_anchor = remove_pad_node->GetOutDataAnchor(0);
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    GE_CHECK_NOTNULL(out_anchor);
+    for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_ASSERT_SUCCESS(ge::GraphUtils::ReplaceEdgeSrc(out_anchor, peer_in_anchor, remove_pad_out_anchor));
+    }
+    GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(out_anchor, remove_pad_in_anchor));
+  }
+
+  GE_CHECK_GE(remove_pad_node->GetAllInDataAnchorsSize(), 1U);
+  GE_CHECK_GE(remove_pad_node->GetAllOutDataAnchorsSize(), 1U);
+  remove_pad_node->attr = node->attr;
+  remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  remove_pad_node->inputs[0].attr = node->outputs[0].attr;
+  remove_pad_node->outputs[0].attr = node->outputs[0].attr;
+  GE_WARN_ASSERT(UnAlignVectorizedStrides(remove_pad_node) == ge::SUCCESS);
+  return ge::SUCCESS;
 }
 
 Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
@@ -759,6 +880,23 @@ bool LastAxisIsReduce(AxisGroup &axes_group) {
   return false;
 }
 
+/**
+ * 为不需要vector stride 32B对齐的场景，单独生成TilingCase
+ */
+Status AutoSchedule::GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
+                                            std::vector<ascir::ImplGraph> &unaligned_graphs) const {
+  const std::string name = GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case) + "_unaligned";
+  ascir::Graph optimized_tiling_case_graph(name.c_str());
+  optimized_tiling_case_graph.CopyFrom(optimized_graph);
+  if (Scheduler::UnAlignTilingCase(optimized_tiling_case_graph) == ge::SUCCESS) {
+    unaligned_graphs.emplace_back(optimized_tiling_case_graph);
+    GELOGI("Gen unaligned tiling case success, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
+  } else {
+    GELOGI("Gen unaligned tiling case failed, graph:[%s].", optimized_tiling_case_graph.GetName().c_str());
+  }
+  return ge::SUCCESS;
+}
+
 Status AutoSchedule::DoAutoSchedule() {
   ScheduleUtils::SetAscGraphType(graph_, ge::AscGraphType::kImplGraph);
   GE_CHK_STATUS_RET(TilingGroup::GenTilingGroup(graph_, axes_group_), "Gen tiling group failed.");
@@ -780,13 +918,22 @@ Status AutoSchedule::DoAutoSchedule() {
   GE_ASSERT_TRUE(!tiling_cases.empty(), "No valid tiling case. Please confirm whether the graph [%s] is legal.",
                  graph_.GetName().c_str());
 
+  bool not_need_align = ScheduleUtils::NotNeedAlignVectorStride(graph_);
+  std::vector<ascir::ImplGraph> unaligned_graphs;
   for (auto &tiling_case : tiling_cases) {
     ascir::Graph optimize_graph(GetTilingCaseStr(ascgen_utils::GenValidName(graph_.GetName()), tiling_case).c_str());
     optimize_graph.CopyFrom(graph_);
     Scheduler scheduler(optimize_graph, axes_group_, tiling_case, zero_stride_num, is_last_axis_reduce);
     GE_CHK_STATUS_RET(scheduler.DoScheduler(), "Gen tiling case failed, graph:[%s].", optimize_graph.GetName().c_str());
     this->sch_graphs_.emplace_back(optimize_graph);
+    // 为不需要vector stride 32B对齐的场景，单独生成TilingCase
+    if (not_need_align) {
+      GE_CHK_STATUS_RET(GenUnalignedTilingCase(optimize_graph, tiling_case, unaligned_graphs));
+    }
   }
+  // 把非对齐TilingCase放到原TilingCase之后，便于定位分析问题
+  this->sch_graphs_.insert(this->sch_graphs_.end(), unaligned_graphs.begin(), unaligned_graphs.end());
+  unaligned_graphs.clear();
   return ge::SUCCESS;
 }
 }  // namespace optimize::autoschedule

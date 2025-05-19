@@ -16,6 +16,7 @@
 #include "ascir_ops_utils.h"
 #include "ascgen_log.h"
 #include "ascir.h"
+#include "ascir_ops.h"
 
 namespace optimize {
 class ScheduleUtils {
@@ -252,6 +253,8 @@ class ScheduleUtils {
   static bool IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
                                    const std::vector<ge::Expression> &out_repeats);
 
+  static bool NotNeedAlignVectorStride(const ge::AscGraph &graph);
+
   static bool IsComputeNodes(const ascir::NodeView &node) {
     for (auto &out_node : node->GetOutDataNodes()) {
       auto cur_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);
@@ -277,6 +280,7 @@ class ScheduleUtils {
   static bool IsReduceArFullLoad(const ascir::ImplGraph &implGraph);
   static bool HasReduceNode(const ascir::ImplGraph &impl_graph);
   static bool IsScalarInput(const std::vector<ge::Expression> &repeats);
+  static bool IsScalarBroadcastNode(const ascir::NodeView &node);
   static Status SwapInputIndex(const ascir::NodeView &node, const int32_t idx1, const int32_t idx2);
 };
 }  // namespace optimize

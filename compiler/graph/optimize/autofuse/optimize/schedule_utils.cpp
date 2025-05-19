@@ -91,6 +91,50 @@ bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_r
   return true;
 }
 
+/**
+ * 当前只支持对Elementwise、Broadcast、等效成Load的节点做不对齐，其中Data、Output节点没有VectorStride
+ */
+bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
+  using func_type = std::function<bool(ge::AscNodePtr)>;
+  static std::vector<func_type> support_list{IsElewise,
+                                             IsBroadcast,
+                                             IsLoad,
+                                             IsStore,
+                                             ge::ops::IsOps<ge::ascir_op::Data>,
+                                             ge::ops::IsOps<ge::ascir_op::Output>};
+  for (const auto &node : graph.GetAllNodes()) {
+    if (!std::any_of(support_list.begin(), support_list.end(), [&node](const auto &func) { return func(node); })) {
+      GELOGD("Graph[%s], %s[%s] not support unaligned vector stride.", graph.GetName().c_str(), node->GetTypePtr(),
+             node->GetNamePtr());
+      return false;
+    }
+    // 若原图有Concat节点，会在GenerateTask阶段将Concat转成Store节点，因此要根据Store是否是连续的判断是否由Concat节点转换而来。
+    if (IsStore(node)) {
+      if (node->outputs().empty() || node->inputs().empty()) {
+        GELOGW("Graph[%s], %s[%s] the output size=%zu or input size=%zu is zero.", graph.GetName().c_str(),
+               node->GetTypePtr(), node->GetNamePtr(), node->outputs().size(), node->inputs().size());
+        return false;
+      }
+      // 小于等于1，认为是首轴concat，支持非对齐
+      if (node->outputs[0].attr.repeats.size() <= 1UL) {
+        continue;
+      }
+      const auto &in_strides = node->inputs[0].attr.strides;
+      const auto &out_strides = node->outputs[0].attr.strides;
+      if (in_strides != out_strides) {
+        GELOGD("Graph[%s], %s[%s] in_strides != out_strides.", graph.GetName().c_str(), node->GetTypePtr(),
+               node->GetNamePtr());
+        for (size_t i = 0UL; i < in_strides.size(); ++i) {
+          GELOGD("Graph[%s], %s[%s], index=%zu, in=%s, out=%s", graph.GetName().c_str(), node->GetTypePtr(),
+               node->GetNamePtr(), i, in_strides[i].Str().get(), out_strides[i].Str().get());
+        }
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 std::vector<NodePtr> FindNodeSequence(NodePtr start_node) {
   std::vector<NodePtr> sequence;
   if (start_node == nullptr) {
@@ -477,6 +521,19 @@ bool ScheduleUtils::HasReduceNode(const ascir::ImplGraph &impl_graph) {
     }
   }
   return false;
+}
+
+bool ScheduleUtils::IsScalarBroadcastNode(const ascir::NodeView &node) {
+  GELOGD("%s[%s] output_size=%u, input_size=%u", node->GetTypePtr(), node->GetNamePtr(), node->GetOutDataNodesSize(),
+         node->GetInDataNodesSize());
+  if (!IsBroadcast(node)) {
+    return false;
+  }
+  // 当前只支持输入输入输出节点数是1的Scalar广播场景
+  if (node->GetOutDataNodesSize() != 1UL || node->GetInDataNodesSize() != 1UL) {
+    return false;
+  }
+  return IsScalarInput(node->inputs[0].attr.repeats);
 }
 
 bool ScheduleUtils::IsScalarInput(const std::vector<ge::Expression> &repeats) {

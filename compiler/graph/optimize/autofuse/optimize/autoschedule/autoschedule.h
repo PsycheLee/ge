@@ -53,6 +53,7 @@ class Scheduler {
                      const std::vector<ascir::AxisId> &vectorized_axes,
                      const std::vector<size_t> &vectorized_axes_order);
   void Vectorize(std::vector<ascir::AxisId> &vectorized_axes, std::vector<size_t> &vectorized_axes_order);
+  static Status UnAlignTilingCase(ascir::ImplGraph &impl_graph);
   static Status RemoveRedundantBroadcastNode(const ascir::ImplGraph &impl_graph);
 
  private:
@@ -66,6 +67,13 @@ class Scheduler {
   void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;
+  Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, int min_datatype_size) const;
+  static Status UnAlignVectorizedStrides(const ascir::NodeView &node);
+  static Status ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
+                                      std::set<ge::NodePtr> &visited_nodes);
+  static Status AddRemovePadNode(const ascir::NodeView &node, ascir::ImplGraph &impl_graph);
+  static bool NeedRemovePad(const ascir::NodeView &node);
+
   void ReorderVectorizeAxes(ge::AscNodePtr &node, bool has_reduce) const;
   Status AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const;
   inline void TileTiling(ascir::AxisId tile_id, std::pair<ge::AxisPtr, ge::AxisPtr> &tiled_axes) {
@@ -106,6 +114,8 @@ class AutoSchedule {
   Status MergeContinuousAxis();
   void GenTilingCase(std::vector<TilingCase> &tiling_cases);
   Status PruneTilingCase(std::vector<TilingCase> &tiling_cases) const;
+  Status GenUnalignedTilingCase(const ascir::Graph &optimized_graph, const TilingCase &tiling_case,
+                                std::vector<ascir::ImplGraph> &unaligned_graphs) const;
 
  private:
   Status MergeContinuousAxisInGroup(std::vector<ascir::AxisId> &group, std::vector<size_t> &axis_order,

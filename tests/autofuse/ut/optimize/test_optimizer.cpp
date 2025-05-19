@@ -259,7 +259,7 @@ TEST_F(TestOptimizer, ReOrderMergeAxisGraph_scheduler) {
   optimizer.Optimize(graph, schedule_results);
   ASSERT_EQ(schedule_results.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
 
   auto optimize_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto abs_sched = optimize_graph.FindNode("abs");
@@ -669,7 +669,7 @@ TEST_F(TestOptimizer, ConcatFirstDim) {
   auto &schedule_result = schedule_results[0];
 
   std::vector<Expression> offsets;
-  std::vector<Expression> expect = {Symbol(0), (s0 * s2)};
+  std::vector<Expression> expect = {Symbol(0), (s0 * s2), Symbol(0), (s0 * s2)};
   for (const auto &schedule_group : schedule_result.schedule_groups) {
     for (auto &sub_impl_graph : schedule_group.impl_graphs) {
       for (const auto &sub_node : sub_impl_graph.GetAllNodes()) {
@@ -2610,6 +2610,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Single) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -2618,6 +2619,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Single) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -2626,6 +2628,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Single) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -2713,6 +2716,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Multi_Out_Success) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -2721,6 +2725,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Multi_Out_Success) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -2729,6 +2734,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Multi_Out_Success) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -2833,6 +2839,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Multi_Out_Failed) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -2841,6 +2848,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Multi_Out_Failed) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -2849,6 +2857,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Multi_Out_Failed) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -2931,6 +2940,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -2939,6 +2949,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -2947,6 +2958,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Api_Not_Support_Scalar) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3029,6 +3041,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Load) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = exp.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3037,6 +3050,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Load) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3045,6 +3059,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Not_Load) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3119,6 +3134,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Two_Scalar) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3127,6 +3143,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Two_Scalar) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3135,6 +3152,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Two_Scalar) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3155,6 +3173,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Two_Scalar) {
 
   Broadcast brc4("brc4");
   brc4.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc4.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc4.x = load1.y;
   *brc4.y.axis = {z0.id, z1.id, z2.id};
   brc4.y.dtype = ge::DT_FLOAT;
@@ -3163,6 +3182,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Two_Scalar) {
 
   Broadcast brc5("brc5");
   brc5.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc5.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc5.x = brc4.y;
   *brc5.y.axis = {z0.id, z1.id, z2.id};
   brc5.y.dtype = ge::DT_FLOAT;
@@ -3171,6 +3191,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Two_Scalar) {
 
   Broadcast brc6("brc6");
   brc6.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc6.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc6.x = brc5.y;
   *brc6.y.axis = {z0.id, z1.id, z2.id};
   brc6.y.dtype = ge::DT_FLOAT;
@@ -3236,6 +3257,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Compare_2nd_Scalar) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3244,6 +3266,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Compare_2nd_Scalar) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3252,6 +3275,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Compare_2nd_Scalar) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3339,6 +3363,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Compare_1nd_Scalar) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3347,6 +3372,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Compare_1nd_Scalar) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3355,6 +3381,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Compare_1nd_Scalar) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3429,6 +3456,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Add_Eq_Common_Scalar_Success) 
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3437,6 +3465,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Add_Eq_Common_Scalar_Success) 
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3445,6 +3474,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Add_Eq_Common_Scalar_Success) 
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3549,6 +3579,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Add_Lt_Common_Scalar_Failed) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3557,6 +3588,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Add_Lt_Common_Scalar_Failed) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3565,6 +3597,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Add_Lt_Common_Scalar_Failed) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3650,6 +3683,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3658,6 +3692,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3666,6 +3701,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3707,6 +3743,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
 
   Broadcast brc21("brc21");
   brc21.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc21.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc21.x = load2.y;
   *brc21.y.axis = {z0.id, z1.id, z2.id};
   brc21.y.dtype = ge::DT_FLOAT;
@@ -3715,6 +3752,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
 
   Broadcast brc22("brc22");
   brc22.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc22.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc22.x = brc21.y;
   *brc22.y.axis = {z0.id, z1.id, z2.id};
   brc22.y.dtype = ge::DT_FLOAT;
@@ -3723,6 +3761,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Sub_Eq_Success) {
 
   Broadcast brc23("brc23");
   brc23.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc23.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc23.x = brc22.y;
   *brc23.y.axis = {z0.id, z1.id, z2.id};
   brc23.y.dtype = ge::DT_FLOAT;
@@ -3788,6 +3827,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Min_Ne_Success) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3796,6 +3836,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Min_Ne_Success) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3804,6 +3845,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Min_Ne_Success) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3933,6 +3975,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Where_3S_Success) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load1.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -3941,6 +3984,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Where_3S_Success) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -3949,6 +3993,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Where_3S_Success) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -3969,6 +4014,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Where_3S_Success) {
 
   Broadcast brc4("brc4");
   brc4.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc4.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc4.x = load2.y;
   *brc4.y.axis = {z0.id, z1.id, z2.id};
   brc4.y.dtype = ge::DT_FLOAT;
@@ -3977,6 +4023,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Where_3S_Success) {
 
   Broadcast brc5("brc5");
   brc5.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc5.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc5.x = brc4.y;
   *brc5.y.axis = {z0.id, z1.id, z2.id};
   brc5.y.dtype = ge::DT_FLOAT;
@@ -3985,6 +4032,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Where_3S_Success) {
 
   Broadcast brc6("brc6");
   brc6.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc6.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc6.x = brc5.y;
   *brc6.y.axis = {z0.id, z1.id, z2.id};
   brc6.y.dtype = ge::DT_FLOAT;
@@ -4107,6 +4155,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_Success) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load1.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -4115,6 +4164,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_Success) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -4123,6 +4173,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_Success) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -4143,6 +4194,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_Success) {
 
   Broadcast brc4("brc4");
   brc4.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc4.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc4.x = load2.y;
   *brc4.y.axis = {z0.id, z1.id, z2.id};
   brc4.y.dtype = ge::DT_FLOAT;
@@ -4151,6 +4203,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_Success) {
 
   Broadcast brc5("brc5");
   brc5.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc5.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc5.x = brc4.y;
   *brc5.y.axis = {z0.id, z1.id, z2.id};
   brc5.y.dtype = ge::DT_FLOAT;
@@ -4159,6 +4212,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_Success) {
 
   Broadcast brc6("brc6");
   brc6.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc6.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc6.x = brc5.y;
   *brc6.y.axis = {z0.id, z1.id, z2.id};
   brc6.y.dtype = ge::DT_FLOAT;
@@ -4281,6 +4335,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc1("brc1");
   brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc1.x = load1.y;
   *brc1.y.axis = {z0.id, z1.id, z2.id};
   brc1.y.dtype = ge::DT_FLOAT;
@@ -4289,6 +4344,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc2("brc2");
   brc2.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc2.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc2.x = brc1.y;
   *brc2.y.axis = {z0.id, z1.id, z2.id};
   brc2.y.dtype = ge::DT_FLOAT;
@@ -4297,6 +4353,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc3("brc3");
   brc3.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc3.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc3.x = brc2.y;
   *brc3.y.axis = {z0.id, z1.id, z2.id};
   brc3.y.dtype = ge::DT_FLOAT;
@@ -4317,6 +4374,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc4("brc4");
   brc4.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc4.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc4.x = load2.y;
   *brc4.y.axis = {z0.id, z1.id, z2.id};
   brc4.y.dtype = ge::DT_FLOAT;
@@ -4325,6 +4383,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc5("brc5");
   brc5.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc5.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc5.x = brc4.y;
   *brc5.y.axis = {z0.id, z1.id, z2.id};
   brc5.y.dtype = ge::DT_FLOAT;
@@ -4333,6 +4392,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc6("brc6");
   brc6.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc6.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc6.x = brc5.y;
   *brc6.y.axis = {z0.id, z1.id, z2.id};
   brc6.y.dtype = ge::DT_FLOAT;
@@ -4362,6 +4422,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc7("brc7");
   brc7.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc7.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc7.x = load3.y;
   *brc7.y.axis = {z0.id, z1.id, z2.id};
   brc7.y.dtype = ge::DT_FLOAT;
@@ -4370,6 +4431,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc8("brc8");
   brc8.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc8.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc8.x = brc7.y;
   *brc8.y.axis = {z0.id, z1.id, z2.id};
   brc8.y.dtype = ge::DT_FLOAT;
@@ -4378,6 +4440,7 @@ TEST_F(TestOptimizer, ScalarBroadcastOptimization_Select_2S_3S_Success) {
 
   Broadcast brc9("brc9");
   brc9.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc9.attr.api.compute_type = ComputeType::kComputeBroadcast;
   brc9.x = brc8.y;
   *brc9.y.axis = {z0.id, z1.id, z2.id};
   brc9.y.dtype = ge::DT_FLOAT;
