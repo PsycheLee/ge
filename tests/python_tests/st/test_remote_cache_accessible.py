@@ -89,9 +89,13 @@ class LlmCacheManagerSt(unittest.TestCase):
         cache_mgr = self.llm_datadist.cache_manager
         cache_desc = CacheDesc(2, [2, 8], DataType.DT_INT8, Placement.DEVICE)
         kv_cache = cache_mgr.allocate_blocks_cache(cache_desc)
-        dst_kv_cache = cache_mgr.allocate_blocks_cache(cache_desc, BlocksCacheKey(cluster_id=2, model_id=0))
+        cache_key = BlocksCacheKey(cluster_id=2, model_id=0)
+        print(cache_key)
+        dst_kv_cache = cache_mgr.allocate_blocks_cache(cache_desc, cache_key)
 
-        transfer_config_1 = TransferWithCacheKeyConfig(BlocksCacheKey(cluster_id=2, model_id=0), range(0, 1))
+        transfer_config_1 = TransferWithCacheKeyConfig(BlocksCacheKey(cluster_id=2, model_id=0), range(0, 1),
+                                                       range(0, 1))
+        print(transfer_config_1)
         cache_task = cache_mgr.transfer_cache_async(kv_cache, LayerSynchronizerImpl(True), [transfer_config_1])
         ret = cache_task.synchronize()
         rets = cache_task.get_results()
@@ -105,7 +109,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         dst_kv_cache = cache_mgr.allocate_blocks_cache(cache_desc)
 
         transfer_config_1 = TransferWithCacheKeyConfig(
-            CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id), range(0, 1))
+            CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id), range(0, 1), range(0, 1))
         transfer_config_1.cache_key = CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id)
         transfer_config_1.src_layer_range = range(0, 1)
         transfer_config_1.dst_layer_range = range(0, 1)
@@ -137,7 +141,7 @@ class LlmCacheManagerSt(unittest.TestCase):
         has_err = False
         try:
             cache_mgr.push_cache(CacheKeyByIdAndIndex(cluster_id=2, cache_id=dst_kv_cache.cache_id), kv_cache,
-                                 0, range(0, 1), range(0, 1))
+                                 0, range(0, 1), range(0, 1), -1)
         except:
             has_err = True
         self.assertEqual(has_err, False)

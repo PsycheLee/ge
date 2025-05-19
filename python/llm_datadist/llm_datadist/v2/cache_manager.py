@@ -446,12 +446,13 @@ class CacheManager(object):
                    src_cache: Cache,
                    src_batch_index: int = 0,
                    src_layer_range: range = None,
-                   dst_layer_range: range = None) -> None:
+                   dst_layer_range: range = None,
+                   size: int = -1) -> None:
         # only C2C
         raise_if_false(self._enable_remote_cache_accessible,
                        "push_cache is only supported while enable_remote_cache_accessible is True")
-        check_isinstance("dst_cache_key", dst_cache_key, [CacheKeyByIdAndIndex])
-        check_isinstance("src_cache", src_cache, Cache)
+        check_isinstance("dst_cache_key", dst_cache_key, [CacheKeyByIdAndIndex], allow_none=False)
+        check_isinstance("src_cache", src_cache, Cache, allow_none=False)
         check_uint32("src_batch_index", src_batch_index)
         raise_if_false(not src_cache.is_blocks_cache, 'param check failed, cache can not be blocks cache.')
         raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
@@ -459,6 +460,9 @@ class CacheManager(object):
         check_layer_range('dst_layer_range', dst_layer_range, False)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),
                        "src_layer_range size should be equal to size of dst_layer_range size.")
+        check_int64("size", size)
+        raise_if_false(size == -1,
+                       '[push_cache] param check failed, size ({0}) is invalid, should be = -1.', size)
         log.info('[push_cache] start, cache_id = %d, src_batch_index = %d, dst_cache_key = %s, '
                  'src_layer_range = %s, dst_layer_range = %s',
                  src_cache.cache_id, src_batch_index, dst_cache_key, src_layer_range, dst_layer_range)
@@ -477,7 +481,8 @@ class CacheManager(object):
                     src_cache: Cache,
                     src_blocks: Optional[Union[Tuple[int], List[int]]] = (),
                     dst_blocks: Union[Tuple[int], List[int]] = (),
-                    **kwargs):
+                    src_layer_range: range = None,
+                    dst_layer_range: range = None):
         # C2B or B2B
         raise_if_false(self._enable_remote_cache_accessible,
                        "push_blocks is only supported while enable_remote_cache_accessible is True")
@@ -488,8 +493,6 @@ class CacheManager(object):
         raise_if_false(src_cache.is_blocks_cache, 'param check failed, cache should be blocks cache.')
         raise_if_false(len(dst_blocks) > 0, "dst_blocks can not be empty.")
         raise_if_false(self._is_memory_prepared, "you should check whether memory is prepared or not firstly.")
-        src_layer_range = kwargs.get("src_layer_range")
-        dst_layer_range = kwargs.get("dst_layer_range")
         check_layer_range('src_layer_range', src_layer_range, False)
         check_layer_range('dst_layer_range', dst_layer_range, False)
         raise_if_false(len(src_layer_range) == len(dst_layer_range),
@@ -506,7 +509,7 @@ class CacheManager(object):
                             src_blocks if src_blocks is not None else [],
                             dst_blocks if dst_blocks is not None else [])
             ret = self._llm_datadist.transfer_cache_v2(0, transfer_config, block_config)
-            handle_llm_status(ret, '[push_cache]', dst_cache_key)
+            handle_llm_status(ret, '[push_blocks]', dst_cache_key)
         log.info('[push_blocks] success')
 
     def _get_remote_accessible(self, func_name, cache_desc: CacheDesc, remote_accessible: Optional[bool] = None):
