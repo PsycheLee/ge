@@ -31,6 +31,8 @@ class NodeCheckerUtils {
   static Status CheckNoPaddingContinuousOutputNodeAttrs(const Node *const node);
   static Status CheckPhonyConcatOutputSize(const Node *const node);
   static Status CheckPhonySplitInputSize(const Node *const node);
+  static Status GetOutputSize(const Node *const node, const int32_t index, int64_t &size);
+  static Status GetInputSize(const Node *const node, const int32_t index, int64_t &size);
 };
 }  // namespace ge
 

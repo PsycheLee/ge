@@ -68,28 +68,29 @@ bool MemReuseUtils::IsNoPaddingContinuousInput(const Node *node) {
   return is_nopading_input_continuous && (node->GetAllInDataAnchorsSize() > 1U);
 }
 
-Status MemReuseUtils::GetNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size) {
-  // calculate tensor real size
-  auto output_op_desc = desc.GetOutputDescPtr(index);
-  GE_ASSERT_NOTNULL(output_op_desc, "output_op_desc is null. OpName: %s, OpType: %s, index: %d",
-                    desc.GetNamePtr(), desc.GetTypePtr(), index);
+Status MemReuseUtils::GetOutputNoAlignSize(const ge::OpDesc &desc, uint32_t index, size_t &size) {
+  const auto tensor_desc = desc.GetOutputDesc(index);
+  GE_ASSERT_SUCCESS(GetNoAlignSize(tensor_desc, size), "node: %s, output index: %u", desc.GetNamePtr(), index);
+  return SUCCESS;
+}
+
+Status MemReuseUtils::GetNoAlignSize(const GeTensorDesc &tensor, size_t &size) {
   int64_t tensor_size = 0;
-  const GeShape &shape = output_op_desc->GetShape();
-  Format format = output_op_desc->GetFormat();
-  DataType data_type = output_op_desc->GetDataType();
+  const GeShape &shape = tensor.GetShape();
+  Format format = tensor.GetFormat();
+  DataType data_type = tensor.GetDataType();
   bool is_no_tiling = false;
-  (void)AttrUtils::GetBool(output_op_desc, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
+  (void)AttrUtils::GetBool(tensor, ATTR_NAME_TENSOR_NO_TILING_MEM_TYPE, is_no_tiling);
   graphStatus graph_status;
   if (is_no_tiling) {
-    graph_status = TensorUtils::CalcTensorMemSizeForNoTiling(*output_op_desc, format, data_type, tensor_size);
+    graph_status = TensorUtils::CalcTensorMemSizeForNoTiling(tensor, format, data_type, tensor_size);
   } else {
     graph_status = TensorUtils::CalcTensorMemSize(shape, format, data_type, tensor_size);
   }
-  GE_ASSERT_SUCCESS(graph_status, "[Calculate][TensorSize]shape:%s, format:%s, data_type:%s, op:%s, out_index:%u",
+  GE_ASSERT_SUCCESS(graph_status, "[Calculate][TensorSize]shape:%s, format:%s, data_type:%s",
                     shape.ToString().c_str(),
                     TypeUtils::FormatToSerialString(format).c_str(),
-                    TypeUtils::DataTypeToSerialString(data_type).c_str(),
-                    desc.GetNamePtr(), index);
+                    TypeUtils::DataTypeToSerialString(data_type).c_str());
   size = static_cast<size_t>(tensor_size);
   return SUCCESS;
 }

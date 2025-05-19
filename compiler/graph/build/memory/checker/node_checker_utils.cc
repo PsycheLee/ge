@@ -150,7 +150,7 @@ Status GetSize(const Node *const node, const int32_t out_index, int64_t &size, i
   aligned_size = size;
   GE_ASSERT_SUCCESS(NodeCheckerUtils::AlignMemSize(aligned_size), "size: %" PRId64 " < 0, node: %s, out_index: %d",
                     size, node->GetNamePtr(), out_index);
-  GE_ASSERT_SUCCESS(MemReuseUtils::GetNoAlignSize(*node->GetOpDescBarePtr(), out_index, no_aligned_size),
+  GE_ASSERT_SUCCESS(MemReuseUtils::GetOutputNoAlignSize(*node->GetOpDescBarePtr(), out_index, no_aligned_size),
                     "node: %s, out_index: %d", NodeCheckerUtils::NodeName(node).c_str(), out_index);
   return SUCCESS;
 }
@@ -166,6 +166,28 @@ Status GetOutputOffsetForBufferFusion(const Node *const peer_node, const int32_t
                    peer_node->GetNamePtr());
     stride = offsets_for_fusion[out_index];
   }
+  return SUCCESS;
+}
+
+Status ChangeToNoAlignSizeIfNeed(const OutDataAnchor *const out_data_anchor, int64_t &mem_size) {
+  // NoPaddingContinuousInput node input, mem_size need use no-aligned size
+  InDataAnchor *continous_node_in_anchor = nullptr;
+  for (const auto peer_in : out_data_anchor->GetPeerInDataAnchorsPtr()) {
+    if (!MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in, true,
+                                                                continous_node_in_anchor)) {
+      continue;
+    }
+    GE_ASSERT_NOTNULL(continous_node_in_anchor);
+    const auto op_desc = out_data_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    size_t no_aligned_size = 0U;
+    GE_CHK_STATUS_RET(MemReuseUtils::GetOutputNoAlignSize(*op_desc, static_cast<uint32_t>(out_data_anchor->GetIdx()),
+        no_aligned_size), "Get node_name:%s, output_index:%d no align size failed", op_desc->GetNamePtr(),
+        out_data_anchor->GetIdx());
+    GE_ASSERT_TRUE(no_aligned_size < static_cast<size_t>(std::numeric_limits<int64_t>::max()));
+    mem_size = static_cast<int64_t>(no_aligned_size);
+  }
+
   return SUCCESS;
 }
 }  // namespace
@@ -454,6 +476,47 @@ Status NodeCheckerUtils::CheckPhonySplitInputSize(const Node *const node) {
   GE_ASSERT_TRUE(node->GetOpDescBarePtr()->GetInputsSize() == 1U,
                  "node %s need nopadding continuous output, should only has one input, but actual input size: %zu",
                  NodeCheckerUtils::NodeName(node).c_str(), node->GetOpDescBarePtr()->GetInputsSize());
+  return SUCCESS;
+}
+
+// 如果node的index输出直连或经RefNode间接连接到了NOPADDING连续输入节点，那么mem_size使用非对齐大小
+Status NodeCheckerUtils::GetOutputSize(const Node *const node, const int32_t index, int64_t &mem_size) {
+  GE_ASSERT_NOTNULL(node);
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto output_tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(index));
+  GE_ASSERT_NOTNULL(output_tensor_desc, "node %s output[%d] tensor desc is null", node->GetNamePtr(), index);
+  const auto out_anchor_ptr = node->GetOutDataAnchor(index).get();
+  GE_ASSERT_NOTNULL(out_anchor_ptr);
+
+  GE_ASSERT_SUCCESS(BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size),
+                    "get node %s output[%d] tensor size failed", node->GetNamePtr(), index);
+  GE_ASSERT_SUCCESS(ChangeToNoAlignSizeIfNeed(out_anchor_ptr, mem_size));
+  return SUCCESS;
+}
+
+// 如果node的index输出直连或经RefNode间接连接到了NOPADDING连续输入节点，那么mem_size使用非对齐大小
+Status NodeCheckerUtils::GetInputSize(const Node *const node, const int32_t index, int64_t &mem_size) {
+  GE_ASSERT_NOTNULL(node);
+  const auto op_desc = node->GetOpDescBarePtr();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto in_tensor_desc = op_desc->MutableInputDesc(static_cast<uint32_t>(index));
+  GE_ASSERT_NOTNULL(in_tensor_desc, "node %s input[%d] tensor desc is null", node->GetNamePtr(), index);
+  const auto in_anchor_ptr = node->GetInDataAnchor(index).get();
+  GE_ASSERT_NOTNULL(in_anchor_ptr);
+
+  GE_ASSERT_SUCCESS(BlockMemAssigner::GetTensorSize(*in_tensor_desc, mem_size),
+                    "node %s get %d input tensor size failed", node->GetNamePtr(), index);
+
+  InDataAnchor *continous_node_in_anchor = nullptr;
+  if (MemLayoutConflictUtil::IsContinuousInputThroughRefNode(in_anchor_ptr, true, continous_node_in_anchor)) {
+    (void)continous_node_in_anchor;
+    size_t no_aligned_size = 0U;
+    GE_CHK_STATUS_RET(MemReuseUtils::GetNoAlignSize(*in_tensor_desc, no_aligned_size),
+                      "Get node_name:%s, input_index:%d no align size failed", op_desc->GetNamePtr(), index);
+    GE_ASSERT_TRUE(no_aligned_size < static_cast<size_t>(std::numeric_limits<int64_t>::max()));
+    mem_size = static_cast<int64_t>(no_aligned_size);
+  }
   return SUCCESS;
 }
 }  // namespace ge

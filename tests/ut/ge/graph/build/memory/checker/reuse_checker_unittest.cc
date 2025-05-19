@@ -260,7 +260,6 @@ TEST_F(UtestReuseChecker, ReuseWithOutputNodeWrapper) {
   MemoryAssigner memory_assigner(graph);
   map<uint64_t, size_t> mem_offset;
   size_t zero_memory_size = 0;
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(memory_assigner.AssignMemory(mem_offset, zero_memory_size), GRAPH_SUCCESS);
 }
 
@@ -303,7 +302,6 @@ TEST_F(UtestReuseChecker, OutputNoAssignSkip) {
 //  240(b) + 288(c) = 528 > 512
 //
 TEST_F(UtestReuseChecker, ModifyPhonyConcatLastInputMemSize) {
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto graph = block_mem_ut::BuildPhonyConcatSizeLessThanSumOfAllInputs();
   MemoryAssigner memory_assigner(graph);
   map<uint64_t, size_t> mem_offset;

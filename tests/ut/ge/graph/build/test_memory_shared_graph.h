@@ -83,6 +83,8 @@ ComputeGraphPtr BuildPhonyConcatWithRefNodeInputs();
 ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode();
 ComputeGraphPtr BuildPhonyConcatWithSameInputThrougRefNode2();
 ComputeGraphPtr AtomicNodeConnectReShapeConnectNetoutput();
+ComputeGraphPtr BuildAtomicCleanInputGraph();
+ComputeGraphPtr BuildAtomicCleanWorkspaceGraph();
 ComputeGraphPtr BuildHcomWithBufferPoolId();
 ComputeGraphPtr BuildHcomWithContinuousOutputGraph();
 ComputeGraphPtr BuildGraphWithOutputNotAssign();
