@@ -40,7 +40,7 @@ Status AscBackendSchedulerAdapter::DoBeforePass(const ComputeGraphPtr &graph) co
 
 Status AscBackendSchedulerAdapter::DoAfterPass(const ComputeGraphPtr &graph) const {
   // 给ascGraph的节点补充index属性
-    GE_ASSERT_SUCCESS(asc_adapt::CompleteIndexAttrForAscGraph(graph));
+  GE_ASSERT_SUCCESS(asc_adapt::CompleteIndexAttrForAscGraph(graph));
 
   // 给ascGraph的节点序列化,torch路径不需要序列化
   if (asc_adapt::IsGeType()) {

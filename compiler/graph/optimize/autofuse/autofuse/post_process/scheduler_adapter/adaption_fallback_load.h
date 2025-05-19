@@ -88,9 +88,11 @@ inline Status ConnectNodeBeforeStore(const NodePtr &store_node, const NodePtr &n
   return SUCCESS;
 }
 
-inline Status ConnectNodeWithLoadOrStore(const NodePtr &node, const NodePtr &new_node) {
-  if (node->GetType() == kLoadType) {
-    return ConnectNodeAfterLoad(node, new_node);
+inline Status ConnectNodeWithLoadOrStore(NodePtr &node, const NodePtr &new_node) {
+  if (node->GetType() != kStoreType) {
+    GE_ASSERT_SUCCESS(ConnectNodeAfterLoad(node, new_node));
+    node = new_node;
+    return SUCCESS;
   }
   // if is store
   return ConnectNodeBeforeStore(node, new_node);
@@ -315,7 +317,7 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &node,
   auto current_topo_id = node_opdesc->GetId();
   auto dtype = output_tensor_desc->GetDataType();
 
-  // 第一次插入的transpose在load后面或着store前面,后面的transpose接着上一个transpose后面或前面继续插
+  // 插入的transpose在load后面或着store前面均从上到下依次插入
   auto connect_node = static_cast<NodePtr>(node);
   for (auto index = 0U; index < transpose_info.size(); index++) {
     const auto t_node = CreateTransposeNode(asc_graph, node, transpose_info, index);

@@ -82,6 +82,10 @@ inline Status UpdateTensorAttrsIfNotEmpty(const NodePtr &node, const std::vector
   }
   // slice 的 stride 不连续,不能刷srides
   if (node->GetType() == kLoadType) {
+    GELOGD("after update attrs: node %s %s ,axis:%s, repeats:%s stride:%s.", node->GetName().c_str(),
+           node->GetType().c_str(), AutofuseUtils::VectorToStr(tensor_attr->axis).c_str(),
+           AutofuseUtils::VectorToStr(tensor_attr->repeats).c_str(),
+           AutofuseUtils::VectorToStr(tensor_attr->strides).c_str());
     return SUCCESS;
   }
 
@@ -116,7 +120,7 @@ inline Status CalculateStrides(AscTensorAttr *tensor_attr, const std::vector<siz
 }
 
 inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> &axis,
-                                const std::vector<Expression> &repeats) {
+                                const std::vector<Expression> &repeats, std::vector<int64_t> &tensor_axis) {
   // 获取node属性
   const auto &op_desc = node->GetOpDesc();
   GE_ASSERT_NOTNULL(op_desc);
@@ -130,15 +134,18 @@ inline Status UpdateTensorAttrs(const NodePtr &node, const std::vector<int64_t> 
     // Scalar的tensor轴信息为空，只处理axis，因为codegen不需要repeats和strides
     if (node->GetType() == kScalarType) {
       tensor_attr->axis = axis;
+      tensor_axis = tensor_attr->axis;
       continue;
     }
     if ((tensor_attr->axis.size() == 0U) && (node->GetType() != kDataType)) {
       // 当前节点的轴信息为空，则需要根据前一个节点的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
       GE_ASSERT_SUCCESS(UpdateTensorAttrsIfEmpty(node, tensor_attr, axis, repeats));
+      tensor_axis = tensor_attr->axis;
       continue;
     }
     // 当前节点的轴信息不为空，则根据graph的轴信息进行补齐，data、load、broadcast、reduce等节点轴信息不为空
     GE_ASSERT_SUCCESS(UpdateTensorAttrsIfNotEmpty(node, axis, repeats, tensor_attr));
+    tensor_axis = tensor_attr->axis;
   }
   return SUCCESS;
 }
@@ -152,18 +159,30 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
     axis.push_back(axis_info->id);
     repeats.push_back(axis_info->size);
   }
-
   const string s_axis = AutofuseUtils::VectorToStr(axis);
   GELOGI("max sched axis %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
 
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
     // torch data 没有任何轴或者node属性信息，直接跳过
     if (IsTorchDataType(node)) {
-      GELOGI("torch node %s %s not complete node attr.", node->GetName().c_str(),
-            node->GetType().c_str());
+      GELOGI("torch node %s %s not complete node attr.", node->GetName().c_str(), node->GetType().c_str());
       continue;
     }
-    // 获取node属性
+    std::vector<int64_t> tensor_axis;
+    // output是由sched axis的，但是没有tensor轴，所以得把sched axis刷成output前一个节点的sched axis，不刷新tensor轴
+    if (BackendUtils::IsOutputNode(node)) {
+      NodePtr peer_out_node;
+      GE_ASSERT_SUCCESS(asc_adapt::GetPeerOutNode(node, peer_out_node, 0));
+      const auto &peer_out_op_desc = peer_out_node->GetOpDesc();
+      GE_ASSERT_NOTNULL(peer_out_op_desc);
+      auto peer_out_node_attr = peer_out_op_desc->GetAttrsGroup<AscNodeAttr>();
+      GE_ASSERT_NOTNULL(peer_out_node_attr);
+      tensor_axis = peer_out_node_attr->sched.axis;
+    } else {
+      // 以graph轴刷新tensor轴，并获取tensor轴给node属性中的sched轴赋值
+      GE_ASSERT_SUCCESS(UpdateTensorAttrs(node, axis, repeats, tensor_axis));
+    }
+    // 以tensor轴刷新sched轴
     const auto &op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
     auto node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
@@ -171,16 +190,10 @@ inline Status CompleteNodeAttrsOnAscGraph(AscGraph &asc_graph, [[maybe_unused]] 
     GELOGI("node %s %s before complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
            AutofuseUtils::VectorToStr(axis).c_str(), asc_graph.GetName().c_str());
-    node_attr->sched.axis = axis;
+    node_attr->sched.axis = tensor_axis;
     GELOGI("node %s %s after complete sched axis %s to %s in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
            AutofuseUtils::VectorToStr(axis).c_str(), asc_graph.GetName().c_str());
-    // output是由sched axis的，但是没有tensor轴，所以前面的sched axis刷成graph的sched axis流程还是需要走的
-    if (BackendUtils::IsOutputNode(node)) {
-      continue;
-    }
-    // 以sched轴刷新tensor轴
-    GE_ASSERT_SUCCESS(UpdateTensorAttrs(node, axis, repeats));
   }
   return SUCCESS;
 }

@@ -79,34 +79,6 @@ Status SwapTensorInfo(const std::vector<std::pair<int64_t, int64_t>> &transpose_
   return SUCCESS;
 }
 
-Status SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info, std::vector<AxisPtr> &axis) {
-  if (axis.empty()) {
-    return SUCCESS;
-  }
-  for (const auto &info : transpose_info) {
-    auto find_index = [&axis](const auto &value) -> size_t {
-      auto it =
-          std::find_if(axis.begin(), axis.end(), [value](const AxisPtr &axis_ptr) { return axis_ptr->id == value; });
-      if (it == axis.end()) {
-        return static_cast<size_t>(-1);
-      }
-      return std::distance(axis.begin(), it);
-    };
-
-    auto index1 = find_index(info.first);
-    if (index1 == static_cast<size_t>(-1)) {
-      return FAILED;
-    }
-
-    auto index2 = find_index(info.second);
-    if (index2 == static_cast<size_t>(-1)) {
-      return FAILED;
-    }
-    std::swap(axis[index1], axis[index2]);
-  }
-  return SUCCESS;
-}
-
 Status UpdateContinueStrides(const std::vector<ge::Expression> &repeats, std::vector<ge::Expression> &strides) {
   auto size = repeats.size();
   if (size > 0U) {
@@ -159,18 +131,30 @@ Status GetCurAscLoadNode(const ComputeGraphPtr &graph, const int32_t index, Node
 }
 }  // namespace
 
+Status BackendUtils::SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
+                                   std::vector<AxisPtr> &axis) {
+  if (axis.empty()) {
+    return SUCCESS;
+  }
+  for (const auto &info : transpose_info) {
+    auto find_index = [&axis](const auto &value) -> size_t {
+      auto it =
+          std::find_if(axis.begin(), axis.end(), [value](const AxisPtr &axis_ptr) { return axis_ptr->id == value; });
+      return (it == axis.end()) ? (static_cast<size_t>(-1)) : (std::distance(axis.begin(), it));
+    };
+
+    auto index1 = find_index(info.first);
+    GE_ASSERT_TRUE(index1 != static_cast<size_t>(-1));
+
+    auto index2 = find_index(info.second);
+    GE_ASSERT_TRUE(index2 != static_cast<size_t>(-1));
+    std::swap(axis[index1], axis[index2]);
+  }
+  return SUCCESS;
+}
+
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
 bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_node) {
-  auto data_op_desc = data_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(data_op_desc);
-  auto data_output_desc = data_op_desc->MutableOutputDesc(0);
-  GE_ASSERT_NOTNULL(data_output_desc);
-  auto data_output_attr = data_output_desc->GetAttrsGroup<AscTensorAttr>();
-  GE_ASSERT_NOTNULL(data_output_attr);
-  const auto &input_repeats = data_output_attr->repeats;
-  const auto &input_strides = data_output_attr->strides;
-  AscNodeAttr *data_node_attr = data_op_desc->GetAttrsGroup<AscNodeAttr>();
-  GE_ASSERT_NOTNULL(data_node_attr);
   // 如果load后有broadcast或者transpose说明是有view算子的
   NodePtr finded_node = nullptr;
   GE_ASSERT_SUCCESS(BackendUtils::GetViewOpNextNodeByLoad(load_node, finded_node));
@@ -346,15 +330,17 @@ Status BackendUtils::ApplySwaps(TensorAttrInfo &temp_data_attr, const std::vecto
 
 // Transpose 反推处理函数
 Status BackendUtils::PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_cur_attr,
-                                                        ViewOpAttrInfo &attr_info) {
+                                                        ViewOpAttrInfo &attr_info, const std::string &cur_node_type) {
   auto &transpose_info = attr_info.transpose_info;
   const auto &graph_axis = temp_graph_attr.axis;
   auto &cur_axis = temp_cur_attr.axis;
-  auto &cur_repeats = temp_cur_attr.repeats;
-  auto &cur_strides = temp_cur_attr.strides;
   // 反推出 transpose_info 并 根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
   int64_t swap_count = 0;
-  GE_ASSERT_SUCCESS(MinSwapCount(graph_axis, cur_axis, swap_count, transpose_info));
+  if (cur_node_type == kLoadType) {
+    GE_ASSERT_SUCCESS(MinSwapCount(cur_axis, graph_axis, swap_count, transpose_info));
+  } else {  // if is store
+    GE_ASSERT_SUCCESS(MinSwapCount(graph_axis, cur_axis, swap_count, transpose_info));
+  }
   GELOGD("post process back stepping view op transpose axis id:%s.",
          AutofuseUtils::VectorPairToStr(attr_info.transpose_info).c_str());
   return SUCCESS;
@@ -420,11 +406,12 @@ Status BackendUtils::FusedApplyViewOpPro(const AscNodeAttr *node_attr, AscTensor
 
 // 融合后的还原
 Status BackendUtils::PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_cur_attr,
-                                                  ViewOpAttrInfo &attr_info, bool is_back_broadcast) {
+                                                  ViewOpAttrInfo &attr_info, bool is_back_broadcast,
+                                                  const std::string &cur_node_type) {
   if (is_back_broadcast) {
     GE_ASSERT_SUCCESS(FusedBackSteppingViewOpBroadcast(temp_graph_attr, temp_cur_attr, attr_info));
   }
-  GE_ASSERT_SUCCESS(PostProBackSteppingViewOpTranspose(temp_graph_attr, temp_cur_attr, attr_info));
+  GE_ASSERT_SUCCESS(PostProBackSteppingViewOpTranspose(temp_graph_attr, temp_cur_attr, attr_info, cur_node_type));
   return SUCCESS;
 }
 
@@ -468,7 +455,8 @@ Status BackendUtils::PostProBackSteppingViewOp(AscGraph &asc_graph, const NodePt
       AutofuseUtils::VectorToStr(cur_output_attr->axis).c_str(),
       AutofuseUtils::VectorToStr(cur_node_attr->sched.axis).c_str());
 
-  GE_ASSERT_SUCCESS(PostProBackSteppingViewOpPro(temp_graph_attr, temp_cur_attr, attr_info, is_back_broadcast));
+  auto cur_node_type = cur_node->GetType();
+  GE_ASSERT_SUCCESS(PostProBackSteppingViewOpPro(temp_graph_attr, temp_cur_attr, attr_info, is_back_broadcast, cur_node_type));
   return SUCCESS;
 }
 

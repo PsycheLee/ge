@@ -580,7 +580,6 @@ class BackendUtils {
   static Status ApplySwaps(TensorAttrInfo &temp_data_attr, const std::vector<std::pair<int64_t, int64_t>> &swaps);
   static Status PostProBackSteppingViewOp(AscGraph &asc_graph, const NodePtr &cur_node, ViewOpAttrInfo &attr_info,
                                           bool is_back_broadcast);
-
   static Status TuningSubgraphBeforeMerge(const NodePtr &node1, const NodePtr &node2, const ComputeGraphPtr &graph1,
                                           const ComputeGraphPtr &graph2, const NodeFuseInfo &fuse_info);
   static Status GetPreNodeAndAnchor(const NodePtr &node, const int32_t index, NodePtr &peer_node,
@@ -597,6 +596,8 @@ class BackendUtils {
                                        uint32_t &anchor_index, uint32_t &node_index);
   static Status ProcessAscgraphAfterMerge(const NodePtr &new_node);
   static Status GetGraphAttrInfo(const AscGraph &asc_graph, TensorAttrInfo &current_node_attr);
+  static Status SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>> &transpose_info,
+                              std::vector<AxisPtr> &axis);
 
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
@@ -614,9 +615,10 @@ class BackendUtils {
   static Status FusedApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                     const ViewOpAttrInfo &attr_info);
   static Status PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
-                                                   ViewOpAttrInfo &attr_info);
+                                                   ViewOpAttrInfo &attr_info, const std::string &cur_node_type);
   static Status PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
-                                             ViewOpAttrInfo &attr_info, bool is_back_broadcast);
+                                             ViewOpAttrInfo &attr_info, bool is_back_broadcast,
+                                             const std::string &cur_node_type);
   static bool ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &load_node1,
                           const NodePtr &load_node2);
   static Status GetPreStoreNode(const NodePtr &node, const int32_t index, NodePtr &store_node);

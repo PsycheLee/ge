@@ -27,10 +27,9 @@ inline Status DelAllTrnasposeNode(AscGraph &asc_graph) {
   return SUCCESS;
 }
 
-inline Status PreCompleteAttrs(AscGraph &asc_graph) {
+inline Status PreCompleteAttrs(AscGraph &asc_graph, std::vector<int64_t> &graph_axis) {
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
-  std::vector<int64_t> graph_axis;
   std::vector<ge::Expression> graph_axis_size;
   for (const auto &axis_info : graph_attr->axis) {
     graph_axis.push_back(axis_info->id);
@@ -60,15 +59,15 @@ inline Status PreCompleteAttrs(AscGraph &asc_graph) {
 
 inline Status FindLoopAxesForLoadStore(AscGraph &asc_graph, std::vector<std::vector<int64_t>> &all_loop_axes) {
   for (const auto &node : asc_graph.GetAllNodes()) {
-    if (node->GetType() == kDataType) {
-      auto &data_node = node;
-      const auto data_node_opdesc = data_node->GetOpDesc();
-      GE_ASSERT_NOTNULL(data_node_opdesc);
-      const auto data_output_tensor_desc = data_node_opdesc->MutableOutputDesc(0);
-      GE_ASSERT_NOTNULL(data_output_tensor_desc);
-      auto data_output_attr = data_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-      GE_ASSERT_NOTNULL(data_output_attr);
-      all_loop_axes.push_back(data_output_attr->axis);
+    // tf和torch的 transpose反推流程归一，在canfuse前做完融合前的反推
+    if (node->GetType() == kLoadType || node->GetType() == kStoreType) {
+      const auto node_opdesc = node->GetOpDesc();
+      GE_ASSERT_NOTNULL(node_opdesc);
+      const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
+      GE_ASSERT_NOTNULL(output_tensor_desc);
+      auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+      GE_ASSERT_NOTNULL(output_attr);
+      all_loop_axes.push_back(output_attr->axis);
     }
   }
   return SUCCESS;
@@ -192,46 +191,74 @@ inline Status SelectOptimalLoopAxisByTransposeCount(
 }
 
 inline bool IsInUpdateLoopAxisBlackList(const NodePtr &node) {
-  if (CheckNodeType(node, kDataType) || CheckNodeType(node, kStoreType) || CheckNodeType(node, kOutputType)) {
+  if (CheckNodeType(node, kDataType) || CheckNodeType(node, kStoreType) || CheckNodeType(node, kOutputType) ||
+      CheckNodeType(node, kLoadType) || CheckNodeType(node, kScalarType)) {
     GELOGD("node %s(%s) no need update loop axis.", node->GetNamePtr(), node->GetType().c_str());
     return true;
   }
   return false;
 }
 
-inline Status UpdateAscGraphWithAppliedLoopAxis(AscGraph &asc_graph, const std::vector<int64_t> &optimal_loop_axes) {
+inline Status UpdateAscGraphWithAppliedLoopAxis(AscGraph &asc_graph, std::vector<int64_t> &graph_axis,
+                                                const std::vector<int64_t> &optimal_loop_axes) {
+  // 更新graph
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  int64_t swap_count = 0;
+  std::vector<std::pair<int64_t, int64_t>> transpose_info;
+  GE_ASSERT_SUCCESS(BackendUtils::MinSwapCount(graph_axis, optimal_loop_axes, swap_count, transpose_info));
+  GE_ASSERT_SUCCESS(BackendUtils::SwapGraphAxis(transpose_info, graph_attr->axis));
+
+  // 更新node
   for (const auto &node : asc_graph.GetAllNodes()) {
-    // data、store、output节点不需要刷轴
+    // data、scalar、load、store、output节点不需要刷轴，其他节点（这些节点轴可能不同）刷成和最优轴一致
     if (IsInUpdateLoopAxisBlackList(node)) {
       continue;
     }
     const auto node_opdesc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(node_opdesc);
-    const auto output_tensor_desc = node_opdesc->MutableOutputDesc(0);
-    GE_ASSERT_NOTNULL(output_tensor_desc);
-    auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
-    GE_ASSERT_NOTNULL(output_attr);
-    // 只有非空轴信息节点才在此处刷轴，其他节点在后续的补轴过程中刷轴
-    if (output_attr->axis.size() != 0U) {
-      GELOGD("node %s(%s) update loop axis from %s to %s.", node->GetNamePtr(), node->GetType().c_str(),
-             AutofuseUtils::VectorToStr(output_attr->axis).c_str(),
-             AutofuseUtils::VectorToStr(optimal_loop_axes).c_str());
-      output_attr->axis = optimal_loop_axes;
+    auto node_attr = node_opdesc->GetAttrsGroup<AscNodeAttr>();
+    GE_ASSERT_NOTNULL(node_attr);
+    for (size_t i = 0; i < node_opdesc->GetAllOutputsDescSize(); ++i) {
+      const auto output_tensor_desc = node_opdesc->MutableOutputDesc(i);
+      GE_ASSERT_NOTNULL(output_tensor_desc);
+      auto output_attr = output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+      GE_ASSERT_NOTNULL(output_attr);
+      // 只有非空轴信息节点才在此处刷轴，其他节点在后续的补轴过程中刷轴
+      if (output_attr->axis.size() != 0U) {
+        GELOGD("node %s(%s) update loop axis from %s to %s.", node->GetNamePtr(), node->GetType().c_str(),
+               AutofuseUtils::VectorToStr(output_attr->axis).c_str(),
+               AutofuseUtils::VectorToStr(optimal_loop_axes).c_str());
+        int64_t output_attr_swap_count = 0;
+        std::vector<std::pair<int64_t, int64_t>> output_attr_transpose_info;
+        GE_ASSERT_SUCCESS(BackendUtils::MinSwapCount(output_attr->axis, optimal_loop_axes, output_attr_swap_count,
+                                                     output_attr_transpose_info));
+        GE_ASSERT_SUCCESS(BackendUtils::ApplySwaps(output_attr->axis, output_attr->repeats, output_attr->strides,
+                                                   node_attr->sched.axis, output_attr_transpose_info));
+        GELOGI("applied transpose info, node %s %s sched_axis:%s, out tensor axis:%s repeats:%s stride:%s.",
+               node->GetName().c_str(), node->GetType().c_str(),
+               AutofuseUtils::VectorToStr(node_attr->sched.axis).c_str(),
+               AutofuseUtils::VectorToStr(output_attr->axis).c_str(),
+               AutofuseUtils::VectorToStr(output_attr->repeats).c_str(),
+               AutofuseUtils::VectorToStr(output_attr->strides).c_str());
+      }
     }
   }
+  // 预留接口给slices场景刷新load轴做特殊处理
   return SUCCESS;
 }
 
-// 1、删除原本的transpose节点,便于对比轴id获取最优循环轴
-// 2、对有轴信息且轴size小于graph轴size的节点预补轴
-// 3、找出所有load和store可能循环轴，去重
-// 4、根据某个循环轴为基准，应用到loat和store，统计load和store预期反推出的transpose个数
-// 5、找出transpose总个数最少的循环轴，如果总个数相等，找出load预期反推出的transpose个数少的循环轴，应用到loat和store
-// 6、根据应用后的循环轴，刷新ascgraph图
 inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {
+  // 1、删除原本的transpose节点,便于对比轴id获取最优循环轴
   GE_ASSERT_SUCCESS(DelAllTrnasposeNode(asc_graph));
-  return SUCCESS; // 当前transpose数量优化能力待验证,暂时直接返回
-  GE_ASSERT_SUCCESS(PreCompleteAttrs(asc_graph));
+  // 2、对有轴信息且轴size小于graph轴size的节点预补轴
+  std::vector<int64_t> graph_axis;
+  GE_ASSERT_SUCCESS(PreCompleteAttrs(asc_graph, graph_axis));
+  // 6、根据应用后的循环轴，刷新ascgraph图,将刷轴暂时提前，因为删除transpose节点后如果在load和transpose之间有broadcast节点，轴信息也需要刷新成和graph轴一样
+  GE_ASSERT_SUCCESS(UpdateAscGraphWithAppliedLoopAxis(asc_graph, graph_axis, graph_axis));
+  return SUCCESS;  // 当前transpose数量优化能力待验证,暂时直接返回
+
+  // 3、找出所有load和store可能循环轴，去重
   std::vector<std::vector<int64_t>> unique_loop_axes;
   GE_ASSERT_SUCCESS(FindUniqueLoopAxesForLoadStore(asc_graph, unique_loop_axes));
   if (unique_loop_axes.size() <= 1U) {
@@ -239,13 +266,19 @@ inline Status OptimizeTransposeCountPro(AscGraph &asc_graph, [[maybe_unused]] co
            asc_graph.GetName().c_str());
     return SUCCESS;
   }
+
+  // 4、根据某个循环轴为基准，应用到loat和store，统计load和store预期反推出的transpose个数
   // 初始化load和store的transpose计数器，pair的first是load的transpose计数器，second是store的transpose计数器
   std::vector<std::pair<int64_t, int64_t>> load_store_transpose_cnt(unique_loop_axes.size(), {0, 0});
   GE_ASSERT_SUCCESS(CountExpectedTransposesForLoopAxis(asc_graph, unique_loop_axes, load_store_transpose_cnt));
+
+  // 5、找出transpose总个数最少的循环轴，如果总个数相等，找出load预期反推出的transpose个数少的循环轴，应用到loat和store
   std::vector<int64_t> optimal_loop_axes;
   GE_ASSERT_SUCCESS(
       SelectOptimalLoopAxisByTransposeCount(unique_loop_axes, load_store_transpose_cnt, optimal_loop_axes));
-  GE_ASSERT_SUCCESS(UpdateAscGraphWithAppliedLoopAxis(asc_graph, optimal_loop_axes));
+
+  // 6、根据应用后的循环轴，刷新ascgraph图
+  GE_ASSERT_SUCCESS(UpdateAscGraphWithAppliedLoopAxis(asc_graph, graph_axis, optimal_loop_axes));
   return SUCCESS;
 }
 
