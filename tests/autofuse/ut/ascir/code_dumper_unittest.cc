@@ -142,8 +142,8 @@ TEST_F(AscendGraphCodeDumperUT, test_python_gen) {
   ascir::PythonCodeDumper dumper;
   EXPECT_EQ(dumper.Dump(graph, "./asc_graph_python.py"), SUCCESS);
   const std::string expected_graph_code = R"(# Python code to construct AscGraph
-from pyautofuse import ascir
-from pyautofuse import Autofuser, AutofuserOptions
+from autofuse.pyautofuse import ascir
+from autofuse.pyautofuse import Autofuser, AutofuserOptions
 
 graph = ascir.HintGraph("test")
 s0 = graph.create_size("s0")
@@ -210,8 +210,8 @@ Output_0.x = Select_0.y
 Output_0.y.dtype = ascir.dtypes.float32
 Output_0.attr.ir_attr.index = 1
 fuser = Autofuser(AutofuserOptions())
-fused_NpuKernel0Graph = fuser.schedule(graph)
-op_proto, tiling_def, host_impl, device_impl = fuser.codegen(graph, fused_NpuKernel0Graph)
+schedule_results = fuser.schedule(graph)
+tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)
 )";
   EXPECT_EQ(expected_graph_code, ReadFileContent("./asc_graph_python.py"));
 }
@@ -266,8 +266,8 @@ TEST_F(AscendGraphCodeDumperUT, test_wrong_python_gen) {
   ascir::PythonCodeDumper dumper;
   EXPECT_EQ(dumper.Dump(graph, "./asc_wrong_graph_python.py"), SUCCESS);
   const std::string expected_graph_code = R"(# Python code to construct AscGraph
-from pyautofuse import ascir
-from pyautofuse import Autofuser, AutofuserOptions
+from autofuse.pyautofuse import ascir
+from autofuse.pyautofuse import Autofuser, AutofuserOptions
 
 graph = ascir.HintGraph("wrong_graph")
 s0 = graph.create_size("s0")
@@ -300,8 +300,8 @@ Output_0.x = Add_0.y
 Output_0.y.dtype = ascir.dtypes.float32
 Output_0.attr.ir_attr.index = 1
 fuser = Autofuser(AutofuserOptions())
-fused_NpuKernel0Graph = fuser.schedule(graph)
-op_proto, tiling_def, host_impl, device_impl = fuser.codegen(graph, fused_NpuKernel0Graph)
+schedule_results = fuser.schedule(graph)
+tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)
 )";
   EXPECT_EQ(expected_graph_code, ReadFileContent("./asc_wrong_graph_python.py"));
 }
@@ -706,8 +706,8 @@ TEST_F(AscendGraphCodeDumperUT, test_compute_graph1) {
   EXPECT_EQ(dumper.Dump(*fused_graph, "./asc_wrong_graph_python.py"), SUCCESS);
 
   const std::string expected_graph_code = R"(# Python code to construct ComputeGraph
-from pyautofuse import ascir
-from pyautofuse import Autofuser, AutofuserOptions
+from autofuse.pyautofuse import ascir
+from autofuse.pyautofuse import Autofuser, AutofuserOptions
 
 graph = ascir.FusedGraph("fused_graph")
 Data_0 = ascir.ops.Data("data0", graph)
@@ -916,8 +916,8 @@ Output_5.x = AscBackend_2.y[0]
 Output_5.y.dtype = ascir.dtypes.float32
 Output_5.attr.ir_attr.index = 0
 fuser = Autofuser(AutofuserOptions())
-fused_NpuKernel0Graph = fuser.schedule(graph)
-op_proto, tiling_def, host_impl, device_impl = fuser.codegen(graph, fused_NpuKernel0Graph)
+schedule_results = fuser.schedule(graph)
+tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)
 )";
   EXPECT_EQ(expected_graph_code, ReadFileContent("./asc_wrong_graph_python.py"));
 }
@@ -928,8 +928,8 @@ TEST_F(AscendGraphCodeDumperUT, test_compute_graph2) {
   EXPECT_EQ(dumper.Dump(*fused_graph, "./asc_wrong_graph_python.py"), SUCCESS);
 
   const std::string expected_graph_code = R"(# Python code to construct ComputeGraph
-from pyautofuse import ascir
-from pyautofuse import Autofuser, AutofuserOptions
+from autofuse.pyautofuse import ascir
+from autofuse.pyautofuse import Autofuser, AutofuserOptions
 
 graph = ascir.FusedGraph("fused_graph")
 Data_0 = ascir.ops.Data("data0", graph)
@@ -1073,8 +1073,8 @@ Output_3.x = AscBackend_2.y[0]
 Output_3.y.dtype = ascir.dtypes.float32
 Output_3.attr.ir_attr.index = 0
 fuser = Autofuser(AutofuserOptions())
-fused_NpuKernel0Graph = fuser.schedule(graph)
-op_proto, tiling_def, host_impl, device_impl = fuser.codegen(graph, fused_NpuKernel0Graph)
+schedule_results = fuser.schedule(graph)
+tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)
 )";
   EXPECT_EQ(expected_graph_code, ReadFileContent("./asc_wrong_graph_python.py"));
 }

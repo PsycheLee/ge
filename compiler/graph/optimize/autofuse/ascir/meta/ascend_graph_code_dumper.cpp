@@ -59,14 +59,14 @@ static const std::map<ge::DataType, std::string> ge_dtype_2_python_type = {
 
 void GeneratePythonHeader(std::ofstream &output_file, const std::string &graph_type) {
   output_file << "# Python code to construct "<< graph_type << "\n";
-  output_file << "from pyautofuse import ascir\n";
-  output_file << "from pyautofuse import Autofuser, AutofuserOptions\n\n";
+  output_file << "from autofuse.pyautofuse import ascir\n";
+  output_file << "from autofuse.pyautofuse import Autofuser, AutofuserOptions\n\n";
 }
 
 void GeneratePythonFooter(std::ofstream &output_file) {
   output_file << "fuser = Autofuser(AutofuserOptions())\n";
-  output_file << "fused_NpuKernel0Graph = fuser.schedule(graph)\n";
-  output_file << "op_proto, tiling_def, host_impl, device_impl = fuser.codegen(graph, fused_NpuKernel0Graph)\n";
+  output_file << "schedule_results = fuser.schedule(graph)\n";
+  output_file << "tiling_def, host_impl, device_impl = fuser.codegen(schedule_results)\n";
 }
 
 void FloatHandle(const AscNodeAttr *asc_node_attr, const string &name, std::string &value_string) {

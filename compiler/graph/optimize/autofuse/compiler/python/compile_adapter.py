@@ -4,7 +4,7 @@ import tempfile
 import argparse
 import subprocess
 from typing import List
-import ascendc_compile
+from autofuse import ascendc_compile
 import re
 
 def camel_to_snake(camel_str):
