@@ -111,6 +111,16 @@ void TestNnExecute() {
     NodePtr node = graph->AddNode(op_desc);  // op_index = 3
   }
 
+  {
+    OpDescPtr op_desc = CreateOpDesc("sk", "SuperKernel");
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 4
+    AttrUtils::SetGraph(op_desc, "_sk_sub_graph", graph);
+  }
+
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
 
@@ -5605,6 +5615,18 @@ TEST_F(UtestDavinciModel, malloc_and_free_dynamic_memory) {
   auto workspaces = model.MallocDynamicMemory(mem_size);
   EXPECT_NE(workspaces, nullptr);
   model.FreeDynamicWorkspaceMemory();
+}
+
+TEST_F(UtestDavinciModel, GetMemEventIdAddr) {
+  DavinciModel model(0, nullptr);
+  auto p1 = model.GetMemEventIdAddr(1);
+  EXPECT_NE(p1, nullptr);
+  auto p2 = model.GetMemEventIdAddr(1);
+  EXPECT_EQ(p1, p2);
+  EXPECT_EQ(model.mem_event_id_mem_map_.size(), 1);
+  auto p3 = model.GetMemEventIdAddr(2);
+  EXPECT_NE(p1, p3);
+  EXPECT_EQ(model.mem_event_id_mem_map_.size(), 2);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_update_step) {

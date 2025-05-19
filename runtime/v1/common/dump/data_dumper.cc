@@ -226,11 +226,13 @@ void DataDumper::SavePrintDumpTask(const OpDescInfoId &id, const std::shared_ptr
 
   uint32_t context_id = 0U;
   (void)AttrUtils::GetInt(op_desc, "current_context_id", context_id);
-  GELOGI("Save ascendc printf dump task %s, task id: %u, stream id: %u, context id: %u, thread id: %u.",
-         op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
-  op_print_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
-                            first_level_address_info.address_type, first_level_address_info.address, {}, {},
-                            task_type, false});
+  if ((op_desc->GetType() != "SuperKernel") || (task_type == RT_MODEL_TASK_SUPER_KERNEL)) {
+    GELOGI("Save ascendc printf dump task %s, task id: %u, stream id: %u, context id: %u, thread id: %u.",
+           op_desc->GetName().c_str(), id.task_id, id.stream_id, context_id, id.thread_id);
+    op_print_list_.push_back({id.task_id, id.stream_id, context_id, id.thread_id, op_desc, args, true, 0, 0, {}, 0,
+                              first_level_address_info.address_type, first_level_address_info.address, {}, {},
+                              task_type, false});
+  }
 }
 
 static void SetOpMappingLoopAddr(const uintptr_t step_id, const uintptr_t loop_per_iter, const uintptr_t loop_cond,
@@ -1150,12 +1152,12 @@ Status DataDumper::BuildTaskInfoForPrint(toolkit::aicpu::dump::OpMappingInfo &op
                "v_workspace_size[%zu], buffer_size[%ld]", v_workspace_size.size(), buffer_size);
         return PARAM_INVALID;
       }
-      GELOGD("v_workspace_size[0] is [%ld], buffer_size is [%ld],", v_workspace_size[0], buffer_size);
+      GELOGI("v_workspace_size[0] is [%ld], buffer_size is [%ld],", v_workspace_size[0], buffer_size);
       toolkit::aicpu::dump::Workspace space;
       space.set_type(toolkit::aicpu::dump::Workspace::LOG);
       space.set_size(static_cast<uint64_t>(buffer_size));
       if (!op_iter.space_addr.empty()) {
-        GELOGD("the size of op_iter.space_addr is [%zu], op_iter.space_addr[0] is [0x%llx]",
+        GELOGI("the size of op_iter.space_addr is [%zu], op_iter.space_addr[0] is [0x%llx]",
                op_iter.space_addr.size(), op_iter.space_addr[0]);
         if (op_desc->HasAttr("current_context_id")) {
           toolkit::aicpu::dump::Context ffts_context;

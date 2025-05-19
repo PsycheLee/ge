@@ -1469,7 +1469,6 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
       {LABELSET, &DavinciModel::InitLabelSet},
       {CASE, &DavinciModel::InitCase},
   };
-
   std::map<std::string, OpDescPtr> variable_by_name;
   const auto &nodes = compute_graph->GetAllNodes();
   std::vector<std::pair<std::string, std::string>> hccl_ops;
@@ -1498,6 +1497,21 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     const auto op_type = op_desc->GetType();
     if (OpTypeUtils::IsDataNode(op_type) || (kIoNodeTypes.count(op_type) > 0U)) {
       continue;
+    }
+
+    if (op_type == "SuperKernel") {
+      GELOGI("find sk node %s", op_desc->GetNamePtr());
+      ComputeGraphPtr sub_ext_graph = nullptr;
+      sub_ext_graph = op_desc->TryGetExtAttr("_sk_sub_graph", sub_ext_graph);
+      if (sub_ext_graph == nullptr) {
+        ComputeGraphPtr sub_graph = nullptr;
+        GELOGI("find sk %s has setgraph", op_desc->GetNamePtr());
+        GE_ASSERT_TRUE(AttrUtils::GetGraph(op_desc, "_sk_sub_graph", sub_graph));
+        if (sub_graph != nullptr) {
+          GELOGI("set extattr to sk %s", op_desc->GetNamePtr());
+          GE_ASSERT_TRUE(op_desc->SetExtAttr("_sk_sub_graph", sub_graph));
+        }
+      }
     }
 
     if (op_type == VARIABLE) {
@@ -2572,6 +2586,23 @@ void DavinciModel::SetModelQueueParam(const ModelQueueParam &model_queue_param) 
 void DavinciModel::SetGlobalStep(const uintptr_t step_addr, const uint64_t step_size) {
   global_step_addr_ = step_addr;
   global_step_size_ = step_size;
+}
+
+void* DavinciModel::GetMemEventIdAddr(const uint32_t mem_event_id) {
+  auto it = mem_event_id_mem_map_.find(mem_event_id);
+  if (it != mem_event_id_mem_map_.end()) {
+    auto ret = it->second;
+    GELOGI("get mem_event_id %u, addr %p", mem_event_id, ret);
+    return ret;
+  } else {
+    const size_t mem_event_size = 8;
+    void *cur_mem = MallocDynamicMemory(mem_event_size);
+    GE_ASSERT_NOTNULL(cur_mem);
+    (void)rtMemset(cur_mem, mem_event_size, 0, mem_event_size);
+    mem_event_id_mem_map_[mem_event_id] = cur_mem;
+    GELOGI("append mem_event_id %u, addr is %p", mem_event_id, cur_mem);
+    return cur_mem;
+  }
 }
 
 /// @ingroup ge
@@ -7812,7 +7843,7 @@ bool DavinciModel::CheckModelNoInputAndOutput() const {
 }
 
 bool DavinciModel::IsSendRecvOp(const std::string &op_type) {
-  return (op_type == SEND) || (op_type == RECV) || (op_type == SENDNOTIFY) ||
+  return (op_type == "SendMem") || (op_type == "RecvMem") || (op_type == SEND) || (op_type == RECV) || (op_type == SENDNOTIFY) ||
          (op_type == RECVNOTIFY);
 }
 

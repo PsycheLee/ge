@@ -4227,6 +4227,7 @@ TEST_F(DavinciModelTest, sample_davinci_model_end_sequence) {
 }
 
 TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
+  dlog_setlevel(GE_MODULE_NAME,0,0);
   auto hcom_hidden_funcs = [](const ge::OpDescPtr &op_desc, std::vector<void *> &addrs) {
     addrs.push_back(reinterpret_cast<void *>(0xf1));
     return ge::GRAPH_SUCCESS;
@@ -4245,13 +4246,13 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     auto data_7 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 7);  // sub node 2 input 3
 
     auto node_1 = OP_CFG("node_1")
-                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
-                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
-                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
-    auto node_2 = OP_CFG("node_1")
-                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
-                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
-                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+        .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
+        .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
+        .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    auto node_2 = OP_CFG("HcomAllReduce")
+        .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
+        .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
+        .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
 
     CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("node_1", node_1));
     CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("node_1", node_1));
@@ -4367,6 +4368,20 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
 
     op_desc_2->SetId(20);
     AttrUtils::SetInt(op_desc_2, ATTR_NAME_ATTACHED_STREAM_ID, 0);
+    AttrUtils::SetInt(op_desc_2, "op_para_size", 256);
+
+    gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+    auto &space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+    auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+    auto &types_to_impl = registry_holder->GetTypesToImpl();
+    gert::OpImplKernelRegistry::OpImplFunctions funcs;
+    funcs.tiling = StubTiling;
+    funcs.tiling_parse = StubTilingParse;
+    funcs.compile_info_creator = CompileInfoCreator;
+    funcs.compile_info_deleter = nullptr;
+    EXPECT_EQ(funcs.SetTilingInputDataDependency(0), GRAPH_SUCCESS);
+    types_to_impl["node_2"] = funcs;
+    space_registry->AddRegistry(registry_holder);
   }
 
   // 构造super kernel所在的图
@@ -4380,10 +4395,10 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     auto data_6 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);
     auto data_7 = OP_CFG(DATA).Attr(ATTR_NAME_PARENT_NODE_INDEX, 6);
 
-    auto skt_node = OP_CFG("SuperKernel")
-                   .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
-                   .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
-                   .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
+    auto skt_node = OP_CFG("super_kernel")
+        .Attr(ATTR_NAME_IMPLY_TYPE, static_cast<int64_t>(domi::ImplyType::TVM))
+        .Attr(ATTR_NAME_CUBE_VECTOR_CORE_TYPE, "AIV")
+        .Attr(TVM_ATTR_NAME_MAGIC, "RT_DEV_BINARY_MAGIC_ELF");
 
     CHAIN(NODE("_arg_0", data_0)->EDGE(0, 0)->NODE("super_kernel", skt_node));
     CHAIN(NODE("_arg_1", data_1)->EDGE(0, 1)->NODE("super_kernel", skt_node));
@@ -4445,7 +4460,6 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     op_desc->SetInputOffset({11000, 12000, 13000, 14000, 15000, 31000, 32000, 33000});
     op_desc->SetOutputOffset({41000, 42000, 43000});
     op_desc->SetId(19);
-
     int32_t run_mode = static_cast<uint32_t>(domi::ImplyType::TVM);
     EXPECT_TRUE(AttrUtils::SetInt(op_desc, ATTR_NAME_IMPLY_TYPE, run_mode));
     std::vector<char> kernel_bin(64, '\0');
@@ -4458,6 +4472,8 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   auto super_node = root_graph->FindNode("super_kernel");
   const auto op_desc = super_node->GetOpDescBarePtr();
   op_desc->SetId(21);
+  op_desc->SetWorkspace({9000});
+  op_desc->SetWorkspaceBytes({512});
 
   // 将子图填入父节点属性
   super_node->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph);
@@ -4477,14 +4493,30 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
   aicore_context.set_kernel_type(static_cast<int32_t>(ge::ccKernelType::TE));
   aicore_context.set_op_id(super_node->GetOpDescBarePtr()->GetId());
   aicore_context.set_op_index(super_node->GetOpDescBarePtr()->GetId());
-  aicore_context.set_args_format("{skn19ffts_addr}{skn19i_desc0}{skn19i_desc1}{skn19o0}{skn19ws0}{skn20ffts_addr}{skn20i_desc0}{skn20i1}{skn20i_instance3}{skn20o_desc0}{skn20o_instance2}{skn20ws0}{skn20hi.hcom0*}{skn20t}");
-  aicore_context.set_args_count(9);
+  aicore_context.set_args_format("{skn19ffts_addr}{skn19i_desc0}{skn19i_desc1}{skn19o0}{skn19ws0}{skn20ffts_addr}{skn20event_addr123*}"
+                                 "{skn20i_desc0}{skn20i1}{skn20i_instance3}{skn20o_desc0}{skn20o_instance2}{skn20ws*}{skn20hi.hcom0*}"
+                                 "{skn20tiling_context}{skn20tiling_context.tiling_data}{skn20*op_type}{skn20tiling_context.tiling_key}{skn20tiling_context.block_dim}{ws0}{overflow_addr}");
+  aicore_context.set_args_count(14);
   uint16_t args_offset = 0;
   aicore_context.set_args_offset(&args_offset, sizeof(uint16_t));
   size_t args_size = 128UL;
   const std::vector<uint8_t> args_info(args_size, 0);
   aicore_kernel->set_args(args_info.data(), args_info.size() * sizeof(uint8_t));
   aicore_kernel->set_args_size(args_size);
+
+  auto &event_mem_record_task = *model_task_def->add_task();
+  event_mem_record_task.set_type(static_cast<rtModelTaskType_t>(45));
+  event_mem_record_task.set_stream_id(0);
+  event_mem_record_task.set_event_id(1);
+  auto event_ex = event_mem_record_task.mutable_event_ex();
+  event_ex->set_op_index(super_node->GetOpDescBarePtr()->GetId());
+
+  auto &event_mem_wait_task = *model_task_def->add_task();
+  event_mem_wait_task.set_type(static_cast<rtModelTaskType_t>(46));
+  event_mem_wait_task.set_stream_id(0);
+  event_mem_wait_task.set_event_id(1);
+  auto event_wait_ex = event_mem_record_task.mutable_event_ex();
+  event_wait_ex->set_op_index(super_node->GetOpDescBarePtr()->GetId());
 
   GeModelPtr ge_model = MakeShared<GeModel>();
   auto &kernel_store = ge_model->GetTBEKernelStore();
@@ -4517,6 +4549,7 @@ TEST_F(DavinciModelTest, super_kernel_graph_load_and_success) {
     ModelExecutor model_executor;
     EXPECT_EQ(model_executor.Initialize({}, root_graph->GetSessionID()), SUCCESS);
     model_executor.StartRunThread();
+
     EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node, nullptr), SUCCESS);
     EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
     EXPECT_EQ(model_executor.Finalize(), SUCCESS);

@@ -173,9 +173,15 @@ class MockGraphOptimizer {
         .Install(FakeOp(ADD).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(MEMSET).InfoStoreAndBuilder(kAIcoreEngine))
         .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("DNN_VM_HCCL_OP_STORE"))
-        .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine));
+        .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(MATMUL).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(DEQUANTIZE).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(BATCHMATMUL).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(SEND).InfoStoreAndBuilder("DNN_VM_RTS_OP_STORE"))
+        .Install(FakeOp(RECV).InfoStoreAndBuilder("DNN_VM_RTS_OP_STORE"));
     graph_optimizer_option = option;
   }
+
   virtual ~MockGraphOptimizer() {
     auto ge_env = GeRunningEnvFaker();
     ge_env.InstallDefault();
@@ -1504,9 +1510,77 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
 
   std::vector<InputTensorInfo> inputs;
   auto ret = session.CompileGraph(1);
-
   EXPECT_EQ(ret, SUCCESS);
+}
 
+TEST_F(GraphCompilerTest, test_build_super_kernel_cmo) {
+  MockAIcoreEngineEnGenerateTask();
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
+
+  DEF_GRAPH(g1) {
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+
+    const auto matmul_2 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+
+    const auto matmul_3 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope3");
+    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope3");
+    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope3");
+
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
+        NODE("dequant_1", dequant_1)->EDGE(0, 0)->
+        NODE("batch_matmul_1", batch_matmul_1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("data2", DATA)->EDGE(0, 0)->NODE("matmul_2", matmul_2)->EDGE(0, 0)->
+        NODE("dequant_2", dequant_2)->EDGE(0, 0)->
+        NODE("batch_matmul_2", batch_matmul_2)->EDGE(0, 1)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("data3", DATA)->EDGE(0, 0)->NODE("matmul_3", matmul_3)->EDGE(0, 0)->
+        NODE("dequant_3", dequant_3)->EDGE(0, 0)->
+        NODE("batch_matmul_3", batch_matmul_3)->EDGE(0, 2)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("batch_matmul_1")->CTRL_EDGE()->NODE("matmul_2"));
+
+    CHAIN(NODE("batch_matmul_2")->CTRL_EDGE()->NODE("matmul_3"));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  EXPECT_EQ(compute_graph->TopologicalSorting(), GRAPH_SUCCESS);
+
+  auto matmul_1 = compute_graph->FindNode("matmul_1");
+  auto dequant_1 = compute_graph->FindNode("dequant_1");
+  auto batch_matmul_1 = compute_graph->FindNode("batch_matmul_1");
+
+  AttrUtils::SetStr(matmul_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+  AttrUtils::SetStr(dequant_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+  AttrUtils::SetStr(batch_matmul_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+
+  auto matmul_2 = compute_graph->FindNode("matmul_2");
+  auto dequant_2 = compute_graph->FindNode("dequant_2");
+  auto batch_matmul_2 = compute_graph->FindNode("batch_matmul_2");
+
+  AttrUtils::SetStr(matmul_2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+  AttrUtils::SetStr(dequant_2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+  AttrUtils::SetStr(batch_matmul_2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+
+  auto matmul_3 = compute_graph->FindNode("matmul_3");
+  auto dequant_3 = compute_graph->FindNode("dequant_3");
+  auto batch_matmul_3 = compute_graph->FindNode("batch_matmul_3");
+
+  AttrUtils::SetStr(matmul_3->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "3");
+  AttrUtils::SetStr(dequant_3->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "3");
+  AttrUtils::SetStr(batch_matmul_3->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "3");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+
+  auto ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 TEST_F(GraphCompilerTest, test_partiton_stable_topo) {

@@ -64,6 +64,26 @@ static size_t CalcTilingSerializeSize(
   return total_size;
 }
 
+graphStatus HostResourceSerializer::RecoverOpRunInfoToExtAttrs(const TilingResourceManager *tiling_resource_manager,
+                                                               OpDescPtr op_desc) {
+  auto aicore_resource =
+      tiling_resource_manager->GetResource(op_desc, static_cast<int64_t>(TilingResourceType::kAiCore));
+  auto aicore_tiling = dynamic_cast<const TilingResource *>(aicore_resource);
+  if (aicore_tiling != nullptr) {
+    GELOGI("recover %s aicore info", op_desc->GetNamePtr());
+    GE_ASSERT_TRUE(op_desc->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, aicore_tiling->GetOpRunInfo()));
+  }
+
+  auto atomic_resource =
+      tiling_resource_manager->GetResource(op_desc, static_cast<int64_t>(TilingResourceType::kAtomic));
+  auto atomic_tiling = dynamic_cast<const TilingResource *>(atomic_resource);
+  if (atomic_tiling != nullptr) {
+    GELOGI("recover %s atomic_tiling info", op_desc->GetNamePtr());
+    GE_ASSERT_TRUE(op_desc->SetExtAttr(ge::ATTR_NAME_ATOMIC_OP_RUN_INFO, atomic_tiling->GetOpRunInfo()));
+  }
+  return GRAPH_SUCCESS;
+}
+
 graphStatus HostResourceSerializer::RecoverOpRunInfoToExtAttrs(const HostResourceCenter &host_resource_center,
                                                                const ComputeGraphPtr &graph) {
   const HostResourceManager *manager = host_resource_center.GetHostResourceMgr(HostResourceType::kTilingData);
@@ -73,21 +93,24 @@ graphStatus HostResourceSerializer::RecoverOpRunInfoToExtAttrs(const HostResourc
   for (const Node *node : graph->GetAllNodesPtr()) {
     auto op_desc = node->GetOpDesc();
     GE_ASSERT_NOTNULL(op_desc);
-    auto aicore_resource =
-        tiling_resource_manager->GetResource(op_desc, static_cast<int64_t>(TilingResourceType::kAiCore));
-    auto aicore_tiling = dynamic_cast<const TilingResource *>(aicore_resource);
-    if (aicore_tiling != nullptr) {
-      GE_ASSERT_TRUE(op_desc->SetExtAttr(ge::ATTR_NAME_OP_RUN_INFO, aicore_tiling->GetOpRunInfo()));
-    }
-
-    auto atomic_resource =
-        tiling_resource_manager->GetResource(op_desc, static_cast<int64_t>(TilingResourceType::kAtomic));
-    auto atomic_tiling = dynamic_cast<const TilingResource *>(atomic_resource);
-    if (atomic_tiling != nullptr) {
-      GE_ASSERT_TRUE(op_desc->SetExtAttr(ge::ATTR_NAME_ATOMIC_OP_RUN_INFO, atomic_tiling->GetOpRunInfo()));
+    if (op_desc->GetType() == "SuperKernel") {
+      GELOGI("find sk node %s", op_desc->GetNamePtr());
+      ComputeGraphPtr sub_graph = nullptr;
+      GE_ASSERT_TRUE(AttrUtils::GetGraph(op_desc, "_sk_sub_graph", sub_graph));
+      if (sub_graph != nullptr) {
+        GE_ASSERT_TRUE(op_desc->SetExtAttr("_sk_sub_graph", sub_graph));
+        GELOGI("recover op_run_info in sk %s sub_graph %s", op_desc->GetNamePtr(), sub_graph->GetName().c_str());
+        for (auto &sub_node : sub_graph->GetDirectNode()) {
+          GE_ASSERT_NOTNULL(sub_node);
+          auto sub_op_desc = sub_node->GetOpDesc();
+          GE_ASSERT_NOTNULL(sub_op_desc);
+          GE_ASSERT_SUCCESS(RecoverOpRunInfoToExtAttrs(tiling_resource_manager, sub_op_desc));
+        }
+      }
+    } else {
+      GE_ASSERT_SUCCESS(RecoverOpRunInfoToExtAttrs(tiling_resource_manager, op_desc));
     }
   }
-
   GELOGI("Recover oprun_info to ext attrs successfully.");
   return GRAPH_SUCCESS;
 }
