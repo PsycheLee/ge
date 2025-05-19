@@ -527,7 +527,6 @@ TEST_F(ExternalAllocatorGraphTest, malloc_const_feature_success_unrefresh) {
 
 TEST_F(ExternalAllocatorGraphTest, host_input_success) {
   GertRuntimeStub runtime_stub;
-
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
   options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "0");

@@ -237,7 +237,8 @@ Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, co
   size_t sub_output_num = sub_node->GetAllOutDataAnchors().size();
   for (size_t out_idx = 0U; out_idx < sub_output_num; out_idx++) {
     auto out_data_anchor = sub_node->GetOutDataAnchor(out_idx);
-    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) { // 只有一个？
+    GE_ASSERT_NOTNULL(out_data_anchor);
+    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
       if (peer_in_anchor == nullptr) {
         continue;
       } else {

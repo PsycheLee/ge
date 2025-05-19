@@ -344,7 +344,7 @@ class DavinciModel {
   uint32_t GetNoFrozenInputAllocationBaseId() {
     return no_frozen_input_allocation_base_id_;
   }
-  
+
   void SetNoFrozenInputIndexes(std::unordered_set<uint32_t> frozen_input_indexes) {
     frozen_input_indexes_ = frozen_input_indexes;
   }

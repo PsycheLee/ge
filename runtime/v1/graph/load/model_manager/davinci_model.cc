@@ -81,7 +81,6 @@ const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
 const std::string kMallocPurpose = "davinci_model_load";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
-constexpr const char_t *kHostInputIndexes = "ge.exec.hostInputIndexes";
 
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
@@ -713,6 +712,9 @@ Status DavinciModel::InitCopyHostInputInfos() {
   std::vector<uint32_t> copy_host_input_indexes_vec(copy_host_input_indexes_.begin(), copy_host_input_indexes_.end());
   std::sort(copy_host_input_indexes_vec.begin(), copy_host_input_indexes_vec.end());
   for (const auto &index : copy_host_input_indexes_vec) {
+    if (input_indexes_to_copy_info_.find(index) != input_indexes_to_copy_info_.end()) {
+      continue;
+    }
     auto &copy_info = copy_host_input_infos_.at(index);
     GE_ASSERT(len >= copy_info.tensor_size,
       "host input index:%u, tensro size:%lu, len:%lu", index, copy_info.tensor_size, len);
@@ -1897,10 +1899,11 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
             model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
 
         // host input index随路拷贝只支持零拷贝场景
-        GE_ASSERT_TRUE((copy_host_input_indexes_.count(input_index) == 0U),
-            "model_id %u, host input_index %u, op_name %s op_type %s not support zero copy",
-            model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
-        
+        if (copy_host_input_indexes_.count(input_index) != 0U) {
+          GELOGW("model_id %u, host_input_index %u, op_name %s op_type %s not support zero copy",
+              model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
+        }
+
         input_index++;
         continue;
       }
@@ -1933,9 +1936,9 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
         copy_host_input_infos_[input_index] = std::move(copy_host_input);
         host_input_size_ += tensor_size;
       }
-      
+
       if (frozen_input_indexes_.count(input_index) == 0) {
-        refreshable_input_index_no_frozen_and_allocation_ids_.push_back(std::make_pair(input_index, 
+        refreshable_input_index_no_frozen_and_allocation_ids_.push_back(std::make_pair(input_index,
           mem_allocation.id));
         zero_copy_input_indexes_no_frozen_.push_back(input_index);
       }
@@ -1946,7 +1949,7 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
   if (host_input_size_ > 0U) {
     host_input_size_ = ge::MemSizeAlign(host_input_size_, kAlign32B); // 后续可能会通过算子计算方式刷新，此处先做32字节对齐
   }
-  
+
   no_frozen_input_allocation_base_id_ = frozen_input_indexes_.size() + input_base_allocation_id;
   InitModelInputsMergeCopyHostMem();
   InitBatchMemcpyH2d();
@@ -6027,7 +6030,8 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(input_idx).length :
         tensors.at(input_idx).GetData().size();
     uint32_t buffer_placement = !isBlobsEmpty ? blobs.at(input_idx).placement :
-        static_cast<uint32_t>(Placement::kPlacementDevice);
+        (!copy_host_input_indexes_.empty() ? static_cast<uint32_t>(tensors[input_idx].GetTensorDesc().GetPlacement()):
+        static_cast<uint32_t>(Placement::kPlacementDevice));
     void *data = !isBlobsEmpty ? blobs.at(input_idx).data :
         ValueToPtr(PtrToValue(tensors[input_idx].GetData().data()));
 
@@ -6079,7 +6083,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
         tensors.at(io_idx).GetData().size();
 
     uint32_t pls = !isBlobsEmpty ? blobs[io_idx].placement :
-        (host_input_size_ > 0U ? static_cast<uint32_t>(tensors[io_idx].GetTensorDesc().GetPlacement()):
+        (!copy_host_input_indexes_.empty() ? static_cast<uint32_t>(tensors[io_idx].GetTensorDesc().GetPlacement()):
         static_cast<uint32_t>(Placement::kPlacementDevice));
 
     void *data = !isBlobsEmpty ? ValueToPtr(PtrToValue(blobs.at(static_cast<size_t>(io_idx)).data)) :
@@ -8244,7 +8248,7 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
 Status DavinciModel::ParseHostInputIndexOption(const size_t input_num) {
   copy_host_input_indexes_.clear();
   string copy_host_inputs;
-  (void)ge::GetContext().GetOption(kHostInputIndexes, copy_host_inputs);
+  (void)ge::GetContext().GetOption(OPTION_EXEC_HOST_INPUT_INDEXES, copy_host_inputs);
   if (copy_host_inputs.empty()) {
     GELOGI("host input indexes is empty.");
     return SUCCESS;

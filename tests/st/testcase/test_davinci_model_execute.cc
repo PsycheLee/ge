@@ -2532,7 +2532,8 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_reuse_zero_copy_memory) {
 
   GraphId graph_id = 1001;
   GraphNodePtr graph_node = MakeShared<GraphNode>(graph_id);
-  GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}});
+  GetThreadLocalContext().SetGraphOption(
+    std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, "1"}, {"ge.exec.hostInputIndexes", "0"}});
   GetThreadLocalContext().SetSessionOption(std::map<std::string, std::string>{{"ge.exec.overflow", "1"}});
   GetThreadLocalContext().SetSessionOption(std::map<std::string, std::string>{{"ge.graphLevelSat", "1"}});
 
@@ -2555,7 +2556,8 @@ TEST_F(DavinciModelTest, sample_davinci_model_execute_reuse_zero_copy_memory) {
   // model_executor session_id is 0, graph session_id is 10086
   (void)VarManagerPool::Instance().GetVarManager(graph->GetSessionID())->FreeVarMemory();
 
-  GetThreadLocalContext().SetGraphOption(std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, ""}});
+  GetThreadLocalContext().SetGraphOption(
+    std::map<std::string, std::string>{{OPTION_EXEC_REUSE_ZERO_COPY_MEMORY, ""}, {"ge.exec.hostInputIndexes", ""}});
 }
 
 TEST_F(DavinciModelTest, sample_davinci_model_execute_cmo_offset_invalid) {
