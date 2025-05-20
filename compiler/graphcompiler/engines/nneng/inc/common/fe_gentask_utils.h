@@ -33,5 +33,10 @@ bool IsCustomiseOp(const ge::OpDesc &op_desc);
 bool CheckTilingSink(const ge::Node &node);
 Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const ParamDef &param,
                              std::vector<domi::TaskDef> &tasks);
+ge::Status CreateTilingTaskSuperKernel(const gert::ExeResGenerationContext* context,
+    domi::TaskDef &aicpu_task, const ParamDef &param);
+ge::Status GenerateTaskSuperKernel(const gert::ExeResGenerationContext* context,
+                                   std::vector<domi::TaskDef> &tasks, const ParamDef &param);
+
 } // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_INC_COMMON_FE_GENTASK_UTILS_H_
