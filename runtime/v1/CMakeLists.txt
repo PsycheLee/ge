@@ -68,6 +68,8 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/rts/end_graph_task_info.cc
     graph/load/model_manager/task_info/rts/event_record_task_info.cc
     graph/load/model_manager/task_info/rts/event_wait_task_info.cc
+    graph/load/model_manager/task_info/rts/event_mem_record_task_info.cc
+    graph/load/model_manager/task_info/rts/event_mem_wait_task_info.cc
     graph/load/model_manager/task_info/rts/notify_record_task_info.cc
     graph/load/model_manager/task_info/rts/notify_wait_task_info.cc
     graph/load/model_manager/task_info/ffts_plus/ffts_plus_context_adapter.cc

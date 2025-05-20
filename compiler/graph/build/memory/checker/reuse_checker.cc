@@ -18,6 +18,7 @@
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
 #include "graph/unfold/graph_unfolder.h"
 #include "runtime/mem.h"
+#include "node_checker_utils.h"
 
 namespace ge {
 namespace {
@@ -129,33 +130,6 @@ int64_t GetMemoryType(const OpDesc *const op_desc, const int32_t out_index,
     }
   }
   return memory_type;
-}
-
-Status ModifySizeIfNeed(const OutDataAnchor *const out_data_anchor, int64_t &mem_size) {
-  // NoPaddingContinuousInput node input, mem_size need use no-aligned size
-  InDataAnchor *continous_node_in_anchor = nullptr;
-  for (const auto peer_in : out_data_anchor->GetPeerInDataAnchorsPtr()) {
-    if (!MemLayoutConflictUtil::IsContinuousInputThroughRefNode(peer_in, true,
-                                                               continous_node_in_anchor)) {
-      continue;
-    }
-    GE_ASSERT_NOTNULL(continous_node_in_anchor);
-    if (continous_node_in_anchor->GetIdx() + 1U !=
-        continous_node_in_anchor->GetOwnerNodeBarePtr()->GetAllInDataAnchorsSize()) {
-      continue;
-    }
-    const auto op_desc = out_data_anchor->GetOwnerNodeBarePtr()->GetOpDescBarePtr();
-    GE_ASSERT_NOTNULL(op_desc);
-    size_t no_aligned_size = 0U;
-    GE_CHK_STATUS_RET(MemReuseUtils::GetNoAlignSize(*op_desc, static_cast<uint32_t>(out_data_anchor->GetIdx()),
-                                                    no_aligned_size),
-                      "Get node_name:%s, output_index:%d no align size failed",
-                      op_desc->GetNamePtr(), out_data_anchor->GetIdx());
-    GE_ASSERT_TRUE(no_aligned_size < static_cast<size_t>(std::numeric_limits<int64_t>::max()));
-    mem_size = static_cast<int64_t>(no_aligned_size);
-  }
-
-  return SUCCESS;
 }
 }  // namespacekMaxLogLen
 
@@ -274,8 +248,8 @@ Status ReuseChecker::CollectNodeOffset() {
       const auto output_tensor_desc = op_desc->MutableOutputDesc(static_cast<uint32_t>(out_anchor_ptr->GetIdx()));
       GE_ASSERT_NOTNULL(output_tensor_desc);
       int64_t mem_size = 0;
-      BlockMemAssigner::GetTensorSize(*output_tensor_desc, mem_size);
-      GE_ASSERT_SUCCESS(ModifySizeIfNeed(out_anchor_ptr, mem_size));
+      GE_ASSERT_SUCCESS(NodeCheckerUtils::GetOutputSize(node_ptr, out_anchor_ptr->GetIdx(), mem_size),
+                        "get node: %s output[%d] size failed.", node_ptr->GetNamePtr(), out_anchor_ptr->GetIdx());
       if (IsSkip(output_tensor_desc, memory_type, mem_size)) {
         continue;
       }

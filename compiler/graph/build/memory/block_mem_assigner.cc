@@ -3352,7 +3352,7 @@ Status BlockMemAssigner::GetOutputTotalSizeAndOutCount(const NodePtr &n, uint32_
     GE_CHK_STATUS_RET(GetTensorSize(*output_op_desc, size, IsNeedSplitSize(n, output_index)),
                       "Get node %s output %ld size failed", node_op_desc->GetNamePtr(), output_index);
     max_size = static_cast<size_t>(size);
-    GE_CHK_STATUS_RET(MemReuseUtils::GetNoAlignSize(*node_op_desc, output_index, no_align_size),
+    GE_CHK_STATUS_RET(MemReuseUtils::GetOutputNoAlignSize(*node_op_desc, output_index, no_align_size),
                       "Get node_name:%s, output_index:%u no align size failed", n->GetNamePtr(), output_index);
     return SUCCESS;
   }

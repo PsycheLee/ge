@@ -32,6 +32,7 @@ void SetSizeAndOffset(ComputeGraphPtr graph) {
       auto input = node->GetOpDesc()->MutableInputDesc(input_name);
       int64_t tensor_size = 0;
       TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      tensor_size = (tensor_size + 32 - 1) / 32 * 32 + 32;
       TensorUtils::SetSize(*input, tensor_size);
     }
     auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
@@ -41,9 +42,18 @@ void SetSizeAndOffset(ComputeGraphPtr graph) {
       auto output = node->GetOpDesc()->MutableOutputDesc(id);
       int64_t tensor_size = 0;
       TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      tensor_size = (tensor_size + 32 - 1) / 32 * 32 + 32;
       TensorUtils::SetSize(*output, tensor_size);
     }
   }
+}
+
+Status GetNoAlignedSize(const GeTensorDesc &tensor_desc, int64_t &no_aligned_size) {
+  const Format out_format = tensor_desc.GetFormat();
+  const DataType data_type = tensor_desc.GetDataType();
+  const auto &shape = tensor_desc.GetShape();
+  GE_ASSERT_SUCCESS(ge::TensorUtils::CalcTensorMemSize(shape, out_format, data_type, no_aligned_size));
+  return SUCCESS;
 }
 }
 class UtestNodeCheckerUtils : public testing::Test {};
@@ -462,5 +472,53 @@ TEST_F(UtestNodeCheckerUtils, CheckNoPaddingContinuousOutputNodeAttrs_Success) {
 
   ASSERT_EQ(NodeCheckerUtils::CheckNoPaddingContinuousOutputNodeAttrs(ps1.get()), SUCCESS);
   ASSERT_EQ(NodeCheckerUtils::CheckNoPaddingContinuousOutputNodeAttrs(ps2.get()), SUCCESS);
+}
+
+/*
+ *    a
+ *    |
+ *   refnode   b
+ *        \  /
+ *         pc
+ */
+TEST_F(UtestNodeCheckerUtils, GetInputOutputSizeSuccess) {
+  const auto refnode = OP_CFG(ASSIGNADD).Attr(ATTR_NAME_REFERENCE, true).InNames({"ref"}).OutNames({"ref"});
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("a", RELU)->NODE("refnode", refnode)->NODE("pc", PHONYCONCAT)->NODE("netoutput", NETOUTPUT));
+    CHAIN(NODE("b", RELU)->EDGE(0, 1)->NODE("pc", PHONYCONCAT));
+  };
+  auto graph = ToComputeGraph(g1);
+  auto pc = graph->FindNode("pc");
+  (void)ge::AttrUtils::SetBool(pc->GetOpDesc(), ATTR_NAME_NOPADDING_CONTINUOUS_INPUT, true);
+
+  graph->TopologicalSorting();
+  SetSizeAndOffset(graph);
+
+  auto ref_node = graph->FindNode("refnode");
+
+  // 由于refnode的输出连接的是NOPADDING连续输入，所以这里获取的size是no aligned size
+  int64_t mem_size = 0;
+  auto ret = NodeCheckerUtils::GetInputSize(ref_node.get(), 0, mem_size);
+  ASSERT_EQ(ret, SUCCESS);
+
+  int64_t noalign_size = 0;
+  GetNoAlignedSize(ref_node->GetOpDescBarePtr()->GetInputDesc(0), noalign_size);
+  EXPECT_EQ(mem_size, noalign_size);
+
+  // 由于a的输出经RefNode连接到了NOPADDING连续输入，所以这里获取的size是no aligned size
+  auto a = graph->FindNode("a");
+  ret = NodeCheckerUtils::GetOutputSize(a.get(), 0, mem_size);
+  ASSERT_EQ(ret, SUCCESS);
+
+  noalign_size = 0;
+  GetNoAlignedSize(a->GetOpDescBarePtr()->GetOutputDesc(0), noalign_size);
+  EXPECT_EQ(mem_size, noalign_size);
+
+  auto b = graph->FindNode("b");
+  ret = NodeCheckerUtils::GetOutputSize(b.get(), 0, mem_size);
+  ASSERT_EQ(ret, SUCCESS);
+  noalign_size = 0;
+  GetNoAlignedSize(b->GetOpDescBarePtr()->GetOutputDesc(0), noalign_size);
+  EXPECT_EQ(mem_size, noalign_size);
 }
 } // namespace ge

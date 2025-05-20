@@ -67,9 +67,7 @@ Status TilingResourceManager::AddResource(const std::shared_ptr<AttrHolder> &att
   return SUCCESS;
 }
 
-Status TilingResourceManager::TakeoverResources(const std::shared_ptr<AttrHolder> &attr_holder) {
-  auto op_desc = std::dynamic_pointer_cast<OpDesc>(attr_holder);
-  GE_ASSERT_NOTNULL(op_desc, "The type of the attr holder  does not match the tiling resource.");
+Status TilingResourceManager::TakeoverResources(const OpDescPtr op_desc) {
   std::shared_ptr<optiling::utils::OpRunInfo> tmp_op_run_info;
   std::shared_ptr<optiling::utils::OpRunInfo> tmp_atomic_op_run_info;
   tmp_op_run_info = op_desc->TryGetExtAttr(ATTR_NAME_OP_RUN_INFO, tmp_op_run_info);
@@ -79,14 +77,38 @@ Status TilingResourceManager::TakeoverResources(const std::shared_ptr<AttrHolder
     std::shared_ptr<HostResource> host_resource = MakeShared<TilingResource>(tmp_op_run_info);
     GE_ASSERT_NOTNULL(host_resource);
     GE_ASSERT_SUCCESS(AddResource(op_desc, static_cast<int64_t>(TilingResourceType::kAiCore), host_resource));
+    GELOGI("find %s has aicore tiling info", op_desc->GetNamePtr());
   }
 
   if (tmp_atomic_op_run_info != nullptr) {
     std::shared_ptr<HostResource> host_resource = MakeShared<TilingResource>(tmp_atomic_op_run_info);
     GE_ASSERT_NOTNULL(host_resource);
     GE_ASSERT_SUCCESS(AddResource(op_desc, static_cast<int64_t>(TilingResourceType::kAtomic), host_resource));
+    GELOGI("find %s has atomic tiling info", op_desc->GetNamePtr());
   }
+  return SUCCESS;
+}
 
+Status TilingResourceManager::TakeoverResources(const std::shared_ptr<AttrHolder> &attr_holder) {
+  auto op_desc = std::dynamic_pointer_cast<OpDesc>(attr_holder);
+  GE_ASSERT_NOTNULL(op_desc, "The type of the attr holder  does not match the tiling resource.");
+  if (op_desc->GetType() == "SuperKernel") {
+    GELOGI("find sk node %s", op_desc->GetNamePtr());
+    ComputeGraphPtr sub_graph = nullptr;
+    sub_graph = op_desc->TryGetExtAttr("_sk_sub_graph", sub_graph);
+    if (sub_graph != nullptr) {
+      GELOGI("takeover resource in sk %s sub_graph %s", op_desc->GetNamePtr(), sub_graph->GetName().c_str());
+      for (auto &sub_node : sub_graph->GetDirectNode()) {
+        GE_ASSERT_NOTNULL(sub_node);
+        auto sub_op_desc = sub_node->GetOpDesc();
+        GE_ASSERT_NOTNULL(sub_op_desc);
+        GE_ASSERT_SUCCESS(TakeoverResources(sub_op_desc));
+      }
+      GE_ASSERT_TRUE(AttrUtils::SetGraph(op_desc, "_sk_sub_graph", sub_graph));
+    }
+  } else {
+    GE_ASSERT_SUCCESS(TakeoverResources(op_desc));
+  }
   return SUCCESS;
 }
 

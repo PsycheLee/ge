@@ -246,6 +246,7 @@ class BlocksCacheKey(object):
         for k in kwargs.keys():
             raise_if_false(k in valid_keys, "Unsupported param:{}", k)
         self._cluster_id = kwargs["cluster_id"] if "cluster_id" in kwargs else kwargs["prompt_cluster_id"]
+        self._cluster_id_key = "cluster_id" if "cluster_id" in kwargs else "prompt_cluster_id"
         self._model_id = kwargs["model_id"] if "model_id" in kwargs else 0
         check_isinstance("cluster_id", self._cluster_id, int, extra_fmt="The first param ")
         check_isinstance("model_id", self._model_id, int, extra_fmt="The second param ")
@@ -263,7 +264,7 @@ class BlocksCacheKey(object):
         return self._model_id
 
     def __repr__(self):
-        return (f'BlocksCacheKey(prompt_cluster_id={self.cluster_id}, '
+        return (f'BlocksCacheKey({self._cluster_id_key}={self.cluster_id}, '
                 f'model_id={self.model_id})')
 
 
@@ -541,20 +542,29 @@ def check_layer_range(name, layer_range: Optional[range], allow_none=True):
 class TransferWithCacheKeyConfig:
     def __init__(self,
                  cache_key: Union[BlocksCacheKey, CacheKeyByIdAndIndex],
-                 src_layer_range: Optional[range] = None,
-                 dst_layer_range: Optional[range] = None,
+                 src_layer_range: range = None,
+                 dst_layer_range: range = None,
                  src_batch_index: int = 0):
-        check_isinstance('cache_key', cache_key, [BlocksCacheKey, CacheKeyByIdAndIndex])
+        check_isinstance('cache_key', cache_key, [BlocksCacheKey, CacheKeyByIdAndIndex], allow_none=False)
         self._cache_key = cache_key
-        check_layer_range('src_layer_range', src_layer_range)
+        check_layer_range('src_layer_range', src_layer_range, allow_none=False)
         self._src_layer_range = src_layer_range
-        check_layer_range('dst_layer_range', dst_layer_range)
+        check_layer_range('dst_layer_range', dst_layer_range, allow_none=False)
         self._dst_layer_range = dst_layer_range
+        raise_if_false((src_layer_range.stop - src_layer_range.start) == (dst_layer_range.stop - src_layer_range.start),
+                       f'src_layer_range size shoulde be equal to dst_layer_range size')
+        check_uint32('src_batch_index', src_batch_index)
 
         raise_if_true(isinstance(cache_key, BlocksCacheKey) and src_batch_index != 0,
                       "src_batch_index shoulde be 0 when cache_key is BlocksCacheKey.")
         self._src_batch_index = src_batch_index
         self.dst_cluster_id = cache_key.cluster_id
+
+    def __repr__(self) -> str:
+        return (f"TransferWithCacheKeyConfig(cache_key={self._cache_key},"
+                f" src_layer_range={self._src_layer_range},"
+                f" dst_layer_range={self._dst_layer_range},"
+                f" src_batch_index={self._src_batch_index})")
 
     @property
     def cache_key(self):

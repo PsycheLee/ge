@@ -256,6 +256,7 @@ class KernelTaskInfo : public TaskInfo {
   Status AppendWorkspaceAddr(int32_t ir_idx);
   Status AppendInputOutputAddrByInstanceIndex(size_t ins_idx, bool is_input);
   Status AppendInputOutputAddr(size_t ir_idx, bool is_input);
+  Status PreprocessForSkNode();
   rtArgsEx_t args_ex_{};
   rtAicpuArgsEx_t aicpu_args_ex_{};
   const void *stub_func_{nullptr};
@@ -271,8 +272,10 @@ class KernelTaskInfo : public TaskInfo {
   bool has_memory_log_ = false;
   uint32_t dump_flag_{RT_KERNEL_DEFAULT};
   void *dump_args_{nullptr};
+  OpDescPtr super_kernel_op_desc_;   // Clear after distribute.
   OpDescPtr op_desc_;   // Clear after distribute.
   std::shared_ptr<Operator> operator_;
+  std::shared_ptr<Operator> sk_sub_operator_;
   std::vector<uint64_t> io_addrs_;
   std::vector<uint64_t> io_addr_mem_types_;
   DavinciModel *davinci_model_{nullptr};

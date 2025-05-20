@@ -15,12 +15,9 @@
 #include "framework/common/debug/log.h"
 #include "framework/common/debug/ge_log.h"
 #include "common/plugin/ge_util.h"
-#include "framework/common/debug/ge_log.h"
-#include "graph/anchor.h"
 #include "common/omg_util.h"
 #include "external/graph/graph.h"
 #include "graph/node.h"
-#include "graph/passes/pass_utils.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/utils/node_utils.h"
 #include "graph/utils/op_desc_utils.h"
@@ -28,11 +25,24 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/ge_context.h"
 #include "common/checker.h"
+#include "exe_graph/lowering/data_dependent_interpreter.h"
 
 namespace ge {
 namespace {
   const std::string super_scope_key = "_super_kernel_scope";
+  bool IsSendNode(const NodePtr node) {
+    auto type = node->GetType();
+    return ((type == SEND) || (type == SENDNOTIFY) || (type == "SendMem"));
+  }
+  bool IsRcvNode(const NodePtr node) {
+    auto type = node->GetType();
+    return ((type == RECV) || (type == RECVNOTIFY) || (type == "RecvMem"));
+  }
+  bool IsSendRcvNode(const NodePtr node) {
+    return (IsSendNode(node) || IsRcvNode(node));
+  }
 }
+
 Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
   GE_CHECK_NOTNULL(graph);
   GELOGI("SuperKernelPass start graph is [%s]", graph->GetName().c_str());
@@ -43,102 +53,282 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     return SUCCESS;
   }
   // 先找出所有的scope的节点
-  std::unordered_map<std::string, std::vector<NodePtr>> super_nodes;
-  std::unordered_map<std::string, std::vector<size_t>> super_nodes_id;
-  auto all_nodes = graph->GetDirectNode();
-  for (size_t i = 0; i < all_nodes.size(); ++i) {
-    auto node = all_nodes.at(i);
+  auto all_nodes = graph->GetAllNodes();
+  std::vector<NodePtr> send_rcv_nodes;
+  for (auto &node : all_nodes) {
     GE_ASSERT_NOTNULL(node);
     auto op_desc = node->GetOpDescBarePtr();
     GE_ASSERT_NOTNULL(op_desc);
+    const int64_t stream_id = op_desc->GetStreamId();
+    ori_stream_ordered_nodes_[stream_id].emplace_back(node);
+    size_t cur_pos = ori_stream_ordered_nodes_[stream_id].size() - 1;
+    if (IsSendRcvNode(node)) {
+      send_rcv_nodes.emplace_back(node);
+    }
     std::string super_scope_name;
-    if (!AttrUtils::GetStr(op_desc, super_scope_key, super_scope_name)) {
+    (void)AttrUtils::GetStr(op_desc, super_scope_key, super_scope_name);
+    if (super_scope_name.empty()) {
       continue;
     }
-    GELOGI("find super kernel sub op %s(%s), super_scope_name %s",
-        op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str());
-    super_nodes[super_scope_name].emplace_back(node);
-    super_nodes_id[super_scope_name].emplace_back(i);
+    GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu",
+        op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos);
+    ori_super_nodes_[super_scope_name].emplace_back(node);
+    ori_super_nodes_id_[super_scope_name][stream_id].emplace_back(cur_pos);
   }
 
   // 对每个scope进行校验，是否能融合，执行序列不连续的都不融合
-  GE_ASSERT_SUCCESS(SelectFusionScope(all_nodes, super_nodes, super_nodes_id));
- 
-  // 对每个scope进行合并
-  size_t cur_nodes_size = root_graph->GetAllNodesSize();
-  for (auto &super_ops_it : super_nodes) {
-    SuperKernelScope kerne_scope;
-    GE_ASSERT_SUCCESS(kerne_scope.Init(super_ops_it.first, super_ops_it.second, cur_nodes_size));
-    GE_ASSERT_SUCCESS(kerne_scope.MergeSuperKernelsToSubgraph());
-    cur_nodes_size += kerne_scope.GetScopeNodeSize();
+  GE_ASSERT_SUCCESS(SelectFusionScope());
+  if (ori_super_nodes_.empty()) {
+    GELOGI("graph [%s] has no super kernel scope", graph->GetName().c_str());
+    return SUCCESS;
   }
+  // avoid mem event_id is repeated
+  uint32_t cur_event_id = static_cast<uint32_t>(INT32_MAX / 2);
+  // 对每个scope进行合并
+  for (auto &super_ops_it : ori_super_nodes_) {
+    SuperKernelScope kernel_scope;
+    GE_ASSERT_SUCCESS(kernel_scope.Init(super_ops_it.first, super_ops_it.second, cur_event_id));
+    GE_ASSERT_SUCCESS(kernel_scope.MergeSuperKernelsToSubgraph());
+    cur_event_id += kernel_scope.GetScopeEventSize();
+  }
+  GE_ASSERT_SUCCESS(RefreshAllNodesTopoId(root_graph));
+  GE_DUMP(graph, "AfterSkGraph");
   return ge::SUCCESS;
 }
 
-Status SuperKernelPass::SelectFusionScope(const ComputeGraph::Vistor<NodePtr> &all_nodes,
-                                    std::unordered_map<std::string, std::vector<NodePtr>> &super_nodes,
-                                    std::unordered_map<std::string, std::vector<size_t>> &super_nodes_id) {
-  std::vector<std::string> no_fusion_scope;
-  for (auto &super_ops_it : super_nodes) {
-    GE_ASSERT_TRUE(super_ops_it.second.size() > 1);
-    auto cur_scope_str = super_ops_it.first;
-    // 校验执行序列
-    int64_t target_stream_id = super_ops_it.second[0]->GetOpDesc()->GetStreamId();
-    auto it = super_nodes_id.find(cur_scope_str);
-    GE_ASSERT_TRUE(it != super_nodes_id.end());
-    auto begin_id = it->second[0];
-    size_t cur_sub_nodes_size = it->second.size();
-    auto end_id = it->second[cur_sub_nodes_size - 1];
-    GELOGI("start to verify %s from %zu to %zu, target_stream_id %ld",
-           cur_scope_str.c_str(), begin_id, end_id, target_stream_id);
-    for (size_t i = begin_id; i <= end_id; ++i) {
-      auto cur_node = all_nodes.at(i);
-      GE_ASSERT_NOTNULL(cur_node);
-      // CMO is control edge, need to ignore
-      bool ignore_node_type = ((cur_node->GetType() == ge::CONSTANT) ||
-                               (cur_node->GetType() == ge::CONSTANTOP) ||
-                               (cur_node->GetType() == ge::CONSTPLACEHOLDER) ||
-                               (cur_node->GetType() == "Cmo"));
-      if (ignore_node_type) {
-        continue;
+Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) {
+  int64_t topo_id_refresh = 0;
+  for (auto &seen_node : root_graph->GetAllNodesPtr()) {
+    GE_ASSERT_NOTNULL(seen_node);
+    auto seen_op_desc = seen_node->GetOpDesc();
+    GE_ASSERT_NOTNULL(seen_op_desc);
+    seen_op_desc->SetId(topo_id_refresh);
+    GELOGD("set op %s(%s) id %ld", seen_op_desc->GetNamePtr(), seen_op_desc->GetTypePtr(), topo_id_refresh);
+    ++topo_id_refresh;
+
+    if (seen_op_desc->GetType() == "SuperKernel") {
+      ComputeGraphPtr sk_sub_graph = nullptr;
+      sk_sub_graph = seen_op_desc->TryGetExtAttr("_sk_sub_graph", sk_sub_graph);
+      GE_ASSERT_NOTNULL(sk_sub_graph);
+      for (auto &sub_seen_node : sk_sub_graph->GetAllNodesPtr()) {
+        GE_ASSERT_NOTNULL(sub_seen_node);
+        auto sub_seen_op_desc = sub_seen_node->GetOpDesc();
+        GE_ASSERT_NOTNULL(sub_seen_op_desc);
+        sub_seen_op_desc->SetId(topo_id_refresh);
+        GELOGD("set sk sub op %s(%s) id %ld",
+               sub_seen_op_desc->GetNamePtr(), sub_seen_op_desc->GetTypePtr(), topo_id_refresh);
+        ++topo_id_refresh;
       }
-      int64_t cur_stream_id = cur_node->GetOpDesc()->GetStreamId();
-      std::string super_scope_name;
-      (void)AttrUtils::GetStr(cur_node->GetOpDesc(), super_scope_key, super_scope_name);
-      if ((cur_stream_id != target_stream_id) || (super_scope_name != cur_scope_str)) {
-        GELOGI("node %s stream id %ld is not equal target stream id %ld, or scope %s is not equal %s, can not fusion",
-            cur_node->GetNamePtr(), cur_stream_id, target_stream_id, super_scope_name.c_str(), cur_scope_str.c_str());
-        no_fusion_scope.emplace_back(cur_scope_str);
-        continue;
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelPass::SelectFusionScope() {
+  std::vector<std::string> no_fusion_scope;
+  for (auto &super_ops_it : ori_super_nodes_id_) {
+    GE_ASSERT_TRUE(!super_ops_it.second.empty());
+    auto cur_scope_str = super_ops_it.first;
+
+    // 校验执行序列
+    auto &streams_id_nodes = super_ops_it.second;
+    for (auto &stream_id_nodes : streams_id_nodes) {
+      int64_t cur_stream_id = stream_id_nodes.first;
+      GE_ASSERT_TRUE(!stream_id_nodes.second.empty());
+      size_t begin_id = stream_id_nodes.second[0];
+      size_t cur_sub_nodes_size = stream_id_nodes.second.size();
+      auto end_id = stream_id_nodes.second[cur_sub_nodes_size - 1];
+      GELOGI("start to verify %s from %zu to %zu, cur_stream_id %ld",
+             cur_scope_str.c_str(), begin_id, end_id, cur_stream_id);
+      for (size_t i = begin_id; i <= end_id; ++i) {
+        auto it_ordered = ori_stream_ordered_nodes_.find(cur_stream_id);
+        GE_ASSERT_TRUE(it_ordered != ori_stream_ordered_nodes_.end());
+        auto cur_node = it_ordered->second.at(i);
+        GE_ASSERT_NOTNULL(cur_node);
+        bool ignore_node_type = (IsSendRcvNode(cur_node) ||
+                                 (cur_node->GetType() == ge::DATA) ||
+                                 (cur_node->GetType() == ge::VARIABLE) ||
+                                 (cur_node->GetType() == ge::CONSTANT) ||
+                                 (cur_node->GetType() == ge::CONSTANTOP) ||
+                                 (cur_node->GetType() == ge::CONSTPLACEHOLDER));
+        if (ignore_node_type) {
+          continue;
+        }
+        std::string super_scope_name;
+        (void)AttrUtils::GetStr(cur_node->GetOpDesc(), super_scope_key, super_scope_name);
+        if (super_scope_name != cur_scope_str) {
+          GELOGW("node %s stream id %ld index %zu scope %s is not equal %s, can not fusion",
+                 cur_node->GetNamePtr(), cur_stream_id, i, super_scope_name.c_str(), cur_scope_str.c_str());
+          no_fusion_scope.emplace_back(cur_scope_str);
+          continue;
+        }
       }
     }
   }
   // 删除不能融合的
   for (const auto &scope : no_fusion_scope) {
-    (void)super_nodes.erase(scope);
-    (void)super_nodes_id.erase(scope);
+    (void)ori_super_nodes_.erase(scope);
+    (void)ori_super_nodes_id_.erase(scope);
   }
   return SUCCESS;
 }
 
-Status SuperKernelScope::Init(const std::string &name, const std::vector<NodePtr> &sk_nodes, size_t topo_begin_index) {
+Status SuperKernelScope::Init(const std::string &name, const std::vector<NodePtr> &sk_nodes, uint32_t event_begin_id) {
   super_nodes_ = sk_nodes;
-  // to ensure topo id not repeat
-  topo_begin_id_ = topo_begin_index;
+  event_begin_id_ = event_begin_id;
   for (const auto &sub_node : super_nodes_) {
     super_nodes_set_.insert(sub_node->GetName());
   }
   super_scope_name_ = name;
   origin_graph_ = super_nodes_[0]->GetOwnerComputeGraph();
-  GELOGI("start to process scope %s, topo begin id is %zu", super_scope_name_.c_str(), topo_begin_id_);
+  scope_stream_id_ = super_nodes_[0]->GetOpDesc()->GetStreamId();
+  GELOGI("start to process scope %s, event begin id is %u, scope_stream_id_ is %ld",
+         super_scope_name_.c_str(), event_begin_id_, scope_stream_id_);
   GE_ASSERT_NOTNULL(origin_graph_);
+  auto all_nodes = origin_graph_->GetAllNodes();
+  std::vector<NodePtr> send_rcv_nodes;
+  for (auto &node : all_nodes) {
+    GE_ASSERT_NOTNULL(node);
+    auto op_desc = node->GetOpDescBarePtr();
+    GE_ASSERT_NOTNULL(op_desc);
+    const int64_t stream_id = op_desc->GetStreamId();
+    stream_ordered_nodes_[stream_id].emplace_back(node);
+    size_t cur_pos = stream_ordered_nodes_[stream_id].size() - 1;
+    std::string super_scope_name;
+    (void)AttrUtils::GetStr(op_desc, super_scope_key, super_scope_name);
+    if (super_scope_name == super_scope_name_) {
+      GELOGI("find current super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu",
+             op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos);
+      super_nodes_id_[stream_id].emplace_back(cur_pos);
+    }
+    if (IsSendRcvNode(node)) {
+      send_rcv_nodes.emplace_back(node);
+    }
+    if (op_desc->GetType() == "SuperKernel") {
+      ComputeGraphPtr sk_sub_graph = nullptr;
+      sk_sub_graph = op_desc->TryGetExtAttr("_sk_sub_graph", sk_sub_graph);
+      GE_ASSERT_NOTNULL(sk_sub_graph);
+      for (auto &sub_seen_node : sk_sub_graph->GetAllNodes()) {
+        GE_ASSERT_NOTNULL(sub_seen_node);
+        if (IsSendRcvNode(sub_seen_node)) {
+          send_rcv_nodes.emplace_back(sub_seen_node);
+        }
+      }
+    }
+  }
+  GE_ASSERT_SUCCESS(UpdateWholeSendRcvMap(send_rcv_nodes));
+  return SUCCESS;
+}
+
+Status SuperKernelScope::RecordSendInfo(const NodePtr &send_node) {
+  uint32_t event_id = 0;
+  std::string event_key = (send_node->GetType() == SENDNOTIFY) ? SEND_ATTR_NOTIFY_ID : SEND_ATTR_EVENT_ID;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(send_node->GetOpDesc(), event_key, event_id),
+                 "%s can not get event id", send_node->GetNamePtr());
+  GELOGI("start to record send info from %s, event id %u", send_node->GetNamePtr(), event_id);
+  auto in_control_anchor = send_node->GetInControlAnchor();
+  GE_ASSERT_NOTNULL(in_control_anchor);
+  auto out_control_anchors = in_control_anchor->GetPeerOutControlAnchors();
+  GE_ASSERT_TRUE(out_control_anchors.size() == 1);
+  GE_ASSERT_NOTNULL(out_control_anchors.at(0));
+  auto src_node = out_control_anchors.at(0)->GetOwnerNode();
+  GE_ASSERT_NOTNULL(src_node);
+  const auto send_stream_id = send_node->GetOpDescBarePtr()->GetStreamId();
+  send_nodes_map_[src_node].emplace_back(std::make_pair(nullptr, event_id));
+  event_nodes_list_[event_id].src_node = src_node;
+  event_nodes_list_[event_id].src_node_name = src_node->GetName();
+  event_nodes_list_[event_id].send_node = send_node;
+  event_nodes_list_[event_id].send_node_name = send_node->GetName();
+  event_nodes_list_[event_id].event_id = event_id;
+  event_nodes_list_[event_id].send_stream_id = send_stream_id;
+  GELOGI("record send info from %s, event id %u, src_node %s, event_id %u, send_stream_id %ld",
+         send_node->GetNamePtr(), event_id, src_node->GetNamePtr(), event_id, send_stream_id);
+  return SUCCESS;
+}
+
+Status SuperKernelScope::RecordRcvInfo(const NodePtr &rcv_node) {
+  uint32_t event_id = 0;
+  std::string event_key = (rcv_node->GetType() == RECVNOTIFY) ? RECV_ATTR_NOTIFY_ID : RECV_ATTR_EVENT_ID;
+  GE_ASSERT_TRUE(AttrUtils::GetInt(rcv_node->GetOpDesc(), event_key, event_id),
+                 "%s can not get event id", rcv_node->GetNamePtr());
+  GELOGI("start to record recv info from %s, event id %u", rcv_node->GetNamePtr(), event_id);
+  auto out_control_anchor = rcv_node->GetOutControlAnchor();
+  GE_ASSERT_NOTNULL(out_control_anchor);
+  auto in_control_anchors = out_control_anchor->GetPeerInControlAnchors();
+  GE_ASSERT_TRUE(in_control_anchors.size() == 1);
+  GE_ASSERT_NOTNULL(in_control_anchors.at(0));
+  auto dst_node = in_control_anchors.at(0)->GetOwnerNode();
+  GE_ASSERT_NOTNULL(dst_node);
+  const auto rcv_stream_id = rcv_node->GetOpDescBarePtr()->GetStreamId();
+  rcv_nodes_map_[dst_node].emplace_back(std::make_pair(nullptr, event_id));
+  event_nodes_list_[event_id].dst_node = dst_node;
+  event_nodes_list_[event_id].dst_node_name = dst_node->GetName();
+  event_nodes_list_[event_id].rcv_node = rcv_node;
+  event_nodes_list_[event_id].rcv_node_name = rcv_node->GetName();
+  event_nodes_list_[event_id].event_id = event_id;
+  event_nodes_list_[event_id].rcv_stream_id = rcv_stream_id;
+  GELOGI("record recv info from %s, event id %u, dst_node %s, event_id %u, rcv_stream_id is %ld",
+         rcv_node->GetNamePtr(), event_id, dst_node->GetNamePtr(), event_id, rcv_stream_id);
+  return SUCCESS;
+}
+
+Status SuperKernelScope::UpdateWholeSendRcvMap(const std::vector<NodePtr> &send_rcv_nodes) {
+  for (const auto &ele : send_rcv_nodes) {
+    if (IsSendNode(ele)) {
+      GE_ASSERT_SUCCESS(RecordSendInfo(ele));
+    }
+    if (IsRcvNode(ele)) {
+      GE_ASSERT_SUCCESS(RecordRcvInfo(ele));
+    }
+  }
+  for (auto &send_ele : send_nodes_map_) {
+    for (auto &send_pair : send_ele.second) {
+      const uint32_t event_id = send_pair.second;
+      auto it = event_nodes_list_.find(event_id);
+      GE_ASSERT_TRUE(it != event_nodes_list_.end(), "%u can not find in event map for src_node %s",
+                     event_id, send_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.src_node, "event id %u src_node can not be null for src_node %s",
+                        event_id, send_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.send_node, "event id %u send_node can not be null for src_node %s",
+                        event_id, send_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.dst_node, "event id %u dst_node can not be null for src_node %s",
+                        event_id, send_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.rcv_node, "event id %u rcv_node can not be null for src_node %s",
+                        event_id, send_ele.first->GetNamePtr());
+      send_pair.first = it->second.dst_node;
+      GELOGI("get src_node %s, event id %u src_node %s, send_node %s, rcv_node %s, dst_node %s",
+             send_ele.first->GetNamePtr(), event_id, it->second.src_node->GetNamePtr(),
+             it->second.send_node->GetNamePtr(), it->second.rcv_node->GetNamePtr(),
+             it->second.dst_node->GetNamePtr());
+    }
+  }
+  for (auto &rcv_ele : rcv_nodes_map_) {
+    for (auto &rcv_pair : rcv_ele.second) {
+      const uint32_t event_id = rcv_pair.second;
+      auto it = event_nodes_list_.find(event_id);
+      GE_ASSERT_TRUE(it != event_nodes_list_.end(), "%u can not find in event map for dst_node %s",
+                     event_id, rcv_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.src_node, "event id %u src_node can not be null for dst_node %s",
+                        event_id, rcv_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.send_node, "event id %u send_node can not be null for dst_node %s",
+                        event_id, rcv_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.dst_node, "event id %u dst_node can not be null for dst_node %s",
+                        event_id, rcv_ele.first->GetNamePtr());
+      GE_ASSERT_NOTNULL(it->second.rcv_node, "event id %u rcv_node can not be null for dst_node %s",
+                        event_id, rcv_ele.first->GetNamePtr());
+      rcv_pair.first = it->second.src_node;
+      GELOGI("get dst_node %s, event id %u src_node %s, send_node %s, rcv_node %s, dst_node %s",
+             rcv_ele.first->GetNamePtr(), event_id, it->second.src_node->GetNamePtr(),
+             it->second.send_node->GetNamePtr(), it->second.rcv_node->GetNamePtr(),
+             it->second.dst_node->GetNamePtr());
+    }
+  }
   return SUCCESS;
 }
 
 Status SuperKernelScope::GetSuperNodesIoInfo() {
   // 得到所有节点的输入输出连边关系
   for (const auto &node : super_nodes_) {
-    ge::AttrUtils::SetBool(node->GetOpDesc(), ATTR_NAME_NOTASK, true);
     NodeIoInfo cur_node_info;
     cur_node_info.node_name = node->GetName();
     cur_node_info.cur_node = node;
@@ -183,16 +373,129 @@ Status SuperKernelScope::GetSuperNodesIoInfo() {
       }
       cur_node_info.output_nodes_info.emplace_back(cur_output_nodes_info);
     }
+    GE_ASSERT_SUCCESS(GetSuperNodesEventInfo(node, cur_node_info));
     super_nodes_info_[node->GetName()] = cur_node_info;
+  }
+  GE_ASSERT_SUCCESS(GetSkBoundaryEventInfo());
+  return SUCCESS;
+}
+
+Status SuperKernelScope::GetSkBoundaryEventInfo() {
+  for (auto &it_stream_ele : super_nodes_id_) {
+    const int64_t cur_stream_id = it_stream_ele.first;
+    if (cur_stream_id == scope_stream_id_) {
+      continue;
+    }
+    GELOGI("find stream %ld should add event info", cur_stream_id);
+    auto &stream_sub_nodes_id = it_stream_ele.second;
+    GE_ASSERT_TRUE(!stream_sub_nodes_id.empty());
+    auto begin_id = stream_sub_nodes_id[0];
+    auto end_id = stream_sub_nodes_id[stream_sub_nodes_id.size() - 1];
+    auto it_stream_ordered_nodes = stream_ordered_nodes_.find(cur_stream_id);
+    GE_ASSERT_TRUE(it_stream_ordered_nodes != stream_ordered_nodes_.end());
+    auto &tmp_stream_ordered_nodes = it_stream_ordered_nodes->second;
+    GE_ASSERT_TRUE(tmp_stream_ordered_nodes.size() > begin_id);
+    GE_ASSERT_TRUE(tmp_stream_ordered_nodes.size() > end_id);
+    first_other_stm_sub_nodes_.insert(tmp_stream_ordered_nodes[begin_id]->GetName());
+    GELOGI("find stream %ld should add event info, begin_id is %zu name %s,end_id is %zu, name %s", cur_stream_id, begin_id,
+           tmp_stream_ordered_nodes[begin_id]->GetNamePtr(), end_id, tmp_stream_ordered_nodes[end_id]->GetNamePtr());
+    {
+      NodePtr src_node;
+      NodePtr dst_node;
+      for (size_t i = (begin_id - 1); i < begin_id; --i) {
+        if (!IsSendRcvNode(tmp_stream_ordered_nodes[i])) {
+          src_node = tmp_stream_ordered_nodes[i];
+          break;
+        }
+      }
+      for (size_t i = begin_id; (i <= end_id); ++i) {
+        if (!IsSendRcvNode(tmp_stream_ordered_nodes[i])) {
+          dst_node = tmp_stream_ordered_nodes[i];
+          break;
+        }
+      }
+      if ((src_node != nullptr) && (dst_node != nullptr)) {
+        super_nodes_info_[dst_node->GetName()].rcv_nodes_info.push_back(
+            {src_node, src_node->GetName(), nullptr, "",
+            dst_node, dst_node->GetName(), nullptr, "", 0, cur_stream_id, scope_stream_id_});
+        GELOGI("find stream id %lu top add event to src_node %s, dst_node %s",
+               cur_stream_id, src_node->GetNamePtr(), dst_node->GetNamePtr());
+      }
+    }
+
+    {
+      NodePtr src_node;
+      NodePtr dst_node;
+      for (size_t i = end_id; ((i >= begin_id) && (i <= end_id)); --i) {
+        if (!IsSendRcvNode(tmp_stream_ordered_nodes[i])) {
+          src_node = tmp_stream_ordered_nodes[i];
+          break;
+        }
+      }
+      for (size_t i = end_id + 1; i < tmp_stream_ordered_nodes.size(); ++i) {
+        if (!IsSendRcvNode(tmp_stream_ordered_nodes[i])) {
+          dst_node = tmp_stream_ordered_nodes[i];
+          break;
+        }
+      }
+      if ((src_node != nullptr) && (dst_node != nullptr)) {
+        super_nodes_info_[src_node->GetName()].send_nodes_info.push_back(
+            {src_node, src_node->GetName(), nullptr, "",
+            dst_node, dst_node->GetName(), nullptr, "", 0, scope_stream_id_, cur_stream_id});
+        GELOGI("find stream id %lu bottom add event to src_node %s, dst_node %s",
+               cur_stream_id, src_node->GetNamePtr(), dst_node->GetNamePtr());
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelScope::GetSuperNodesEventInfo(const NodePtr &cur_node, NodeIoInfo &cur_node_info) {
+  auto it_send = send_nodes_map_.find(cur_node);
+  GELOGI("start to GetSuperNodesEventInfo %s", cur_node->GetNamePtr());
+  if (it_send != send_nodes_map_.end()) {
+    GELOGI("start to record send info %s", cur_node->GetNamePtr());
+    std::vector<EventNodeInfo> send_nodes_info;
+    for (auto &send_ele : it_send->second) {
+      uint32_t event_id = send_ele.second;
+      auto it_event = event_nodes_list_.find(event_id);
+      GE_ASSERT_TRUE(it_event != event_nodes_list_.end());
+      send_nodes_info.emplace_back(it_event->second);
+      GELOGI("find src_node %s, event id %u src_node %s, send_node %s, rcv_node %s, dst_node %s",
+             cur_node->GetNamePtr(), event_id, it_event->second.src_node->GetNamePtr(),
+             it_event->second.send_node->GetNamePtr(), it_event->second.rcv_node->GetNamePtr(),
+             it_event->second.dst_node->GetNamePtr());
+    }
+    cur_node_info.send_nodes_info = send_nodes_info;
+  }
+  auto it_rcv = rcv_nodes_map_.find(cur_node);
+  if (it_rcv != rcv_nodes_map_.end()) {
+    GELOGI("start to record rcv info %s", cur_node->GetNamePtr());
+    std::vector<EventNodeInfo> rcv_nodes_info;
+    for (auto &rcv_ele : it_rcv->second) {
+      uint32_t event_id = rcv_ele.second;
+      auto it_event = event_nodes_list_.find(event_id);
+      GE_ASSERT_TRUE(it_event != event_nodes_list_.end());
+      rcv_nodes_info.emplace_back(it_event->second);
+      GELOGI("find dst_node %s, event id %u src_node %s, send_node %s, rcv_node %s, dst_node %s",
+             cur_node->GetNamePtr(), event_id, it_event->second.src_node->GetNamePtr(),
+             it_event->second.send_node->GetNamePtr(), it_event->second.rcv_node->GetNamePtr(),
+             it_event->second.dst_node->GetNamePtr());
+    }
+    cur_node_info.rcv_nodes_info = rcv_nodes_info;
   }
   return SUCCESS;
 }
 
 Status SuperKernelScope::GetSkNodeLinkInfo() {
+  std::set<std::string> merge_node_input_set;
+  std::set<std::string> merge_node_output_set;
   for (auto &super_node_info_it : super_nodes_info_) {
     for (const auto &input_node_info : super_node_info_it.second.input_nodes_info) {
       if (super_nodes_set_.find(input_node_info.node_name) == super_nodes_set_.end()) {
-        merge_node_input_vec_.emplace_back(std::make_pair(input_node_info.cur_node, input_node_info.out_data_anchor_id));
+        merge_node_input_vec_.emplace_back(
+            std::make_pair(input_node_info.cur_node, input_node_info.out_data_anchor_id));
+        merge_node_input_set.insert(input_node_info.cur_node->GetName());
         GELOGI("find node %s output %zu should link merge node",
           input_node_info.cur_node->GetNamePtr(), input_node_info.out_data_anchor_id);
       }
@@ -202,6 +505,7 @@ Status SuperKernelScope::GetSkNodeLinkInfo() {
       for (const auto &output_node_info : output_nodes_info) {
         if (super_nodes_set_.find(output_node_info.node_name) == super_nodes_set_.end()) {
           tmp_out_node_info.emplace_back(std::make_pair(output_node_info.cur_node, output_node_info.in_data_anchor_id));
+          merge_node_output_set.insert(output_node_info.cur_node->GetName());
           GELOGI("find merge node should link node %s input %zu, current linked node %s",
             output_node_info.cur_node->GetNamePtr(), output_node_info.in_data_anchor_id,
             super_node_info_it.second.node_name.c_str());
@@ -218,12 +522,18 @@ Status SuperKernelScope::GetSkNodeLinkInfo() {
       out_nodes_order_[super_node_info_it.second.node_name].emplace_back(std::make_pair(parent_index, out_data_anchor_id));
     }
   }
+  for (const auto &input_ele : merge_node_input_set) {
+    GE_ASSERT_TRUE(merge_node_output_set.find(input_ele) == merge_node_output_set.end(),
+                   "%s should not be sk both input and output, please check your scope %s",
+                   input_ele.c_str(), super_scope_name_.c_str());
+  }
   return SUCCESS;
 }
 
 NodePtr SuperKernelScope::ConstructSkNode() {
   static size_t name_index = 0;
-  std::string super_node_name = "super_kernel_" + to_string(name_index);
+  std::string super_node_name = "sk_" + to_string(name_index) + "_" + super_scope_name_ + "_start_" +
+                                super_nodes_[0]->GetName() + "_end_" + super_nodes_[super_nodes_.size() - 1]->GetName();
   ++name_index;
   OpDescBuilder op_builder(super_node_name, "SuperKernel");
   uint32_t input_num = merge_node_input_vec_.size();
@@ -280,7 +590,7 @@ Status SuperKernelScope::LinkSkInputNode() {
   return SUCCESS;
 }
 
-Status SuperKernelScope::LinkSkOutputNode(NodePtr inner_netoutput_node) {
+Status SuperKernelScope::LinkSkOutputNode(NodePtr &inner_netoutput_node) {
   for (size_t i = 0; i < merge_node_output_vec_.size(); ++i) {
     for (auto &out_lin_node_index : merge_node_output_vec_[i]) {
       auto dst_node = out_lin_node_index.first;
@@ -298,7 +608,225 @@ Status SuperKernelScope::LinkSkOutputNode(NodePtr inner_netoutput_node) {
   return SUCCESS;
 }
 
-Status SuperKernelScope::LinkInnerNodes(NodePtr inner_netoutput_node) {
+Status SuperKernelScope::InsertSrcNode2SendMem(const NodePtr &src_node, const uint32_t event_id,
+                                               const int64_t send_stream_id, const bool is_mem_event) {
+  GE_ASSERT_NOTNULL(src_node);
+  GE_CHECK_NOTNULL(src_node->GetOpDesc());
+  std::string send_node_name = "sk_send_" + std::to_string(event_id);
+  std::string send_type = is_mem_event ? "SendMem" : SEND;
+  OpDescPtr op_desc_ptr = MakeShared<OpDesc>(send_node_name, send_type);
+  GE_CHECK_NOTNULL(op_desc_ptr);
+
+  op_desc_ptr->SetStreamId(send_stream_id);
+  op_desc_ptr->SetOpKernelLibName("DNN_VM_RTS_OP_STORE");
+  GE_ASSERT_TRUE(AttrUtils::SetInt(op_desc_ptr, SEND_ATTR_EVENT_ID, event_id));
+  (void)AttrUtils::SetListStr(op_desc_ptr, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
+                              std::move(std::vector<std::string>()));
+  auto graph = src_node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(graph);
+  NodePtr send_node = graph->InsertNode(src_node, op_desc_ptr);
+  GE_CHECK_NOTNULL(send_node);
+  GE_CHECK_NOTNULL(send_node->GetInControlAnchor());
+  GE_ASSERT_SUCCESS(GraphUtils::AddEdge(src_node->GetOutControlAnchor(), send_node->GetInControlAnchor()),
+                    "Add edge from node %s to node %s failed", src_node->GetNamePtr(), send_node->GetNamePtr());
+  GE_ASSERT_SUCCESS(RefreshSendList(src_node, event_id, false));
+  GELOGI("Insert send event node: %s event id %u after node: %s with stream: %ld",
+         send_node->GetNamePtr(), event_id, src_node->GetNamePtr(), send_stream_id);
+
+  return SUCCESS;
+}
+
+Status SuperKernelScope::RefreshSendList(const NodePtr src_node, const uint32_t event_id, const bool just_refresh) {
+  std::vector<uint32_t> sk_send_event_ids;
+  std::vector<uint32_t> sk_send_event_ids_newest;
+  (void)AttrUtils::GetListInt(src_node->GetOpDesc(), "_sk_send_event_ids", sk_send_event_ids);
+  for (const auto &ele : sk_send_event_ids) {
+    if (delete_event_id_set_.find(ele) != delete_event_id_set_.end()) {
+      GELOGI("event id %u is delete, no need to insert to _sk_send_event_ids", ele);
+      continue;
+    }
+    sk_send_event_ids_newest.emplace_back(ele);
+  }
+  if (!just_refresh) {
+    sk_send_event_ids_newest.emplace_back(event_id);
+  }
+  GE_ASSERT_TRUE(AttrUtils::SetListInt(src_node->GetOpDesc(), "_sk_send_event_ids", sk_send_event_ids_newest));
+  GELOGI("src node: %s event id %u sk_send_event_ids_newest size is %zu",
+         src_node->GetNamePtr(), event_id, sk_send_event_ids_newest.size());
+  return SUCCESS;
+}
+
+Status SuperKernelScope::RefreshRcvList(const NodePtr dst_node, const uint32_t event_id, const bool just_refresh) {
+  std::vector<uint32_t> sk_rcv_event_ids;
+  std::vector<uint32_t> sk_rcv_event_ids_newest;
+  (void)AttrUtils::GetListInt(dst_node->GetOpDesc(), "_sk_rcv_event_ids", sk_rcv_event_ids);
+  for (const auto &ele : sk_rcv_event_ids) {
+    if (delete_event_id_set_.find(ele) != delete_event_id_set_.end()) {
+      GELOGI("event id %u is delete, no need to insert to _sk_send_event_ids", ele);
+      continue;
+    }
+    sk_rcv_event_ids_newest.emplace_back(ele);
+  }
+  if (!just_refresh) {
+    sk_rcv_event_ids_newest.emplace_back(event_id);
+  }
+  GE_ASSERT_TRUE(AttrUtils::SetListInt(dst_node->GetOpDesc(), "_sk_rcv_event_ids", sk_rcv_event_ids_newest));
+  GELOGI("src dst_node: %s event id %u sk_rcv_event_ids_newest size is %zu",
+         dst_node->GetNamePtr(), event_id, sk_rcv_event_ids_newest.size());
+  return SUCCESS;
+}
+
+Status SuperKernelScope::InsertRecvMem2DstNode(const NodePtr &dst_node, const uint32_t event_id,
+                                               const int64_t rcv_stream_id, const bool is_mem_event) {
+  GE_ASSERT_NOTNULL(dst_node);
+  GE_CHECK_NOTNULL(dst_node->GetOpDesc());
+  std::string rcv_node_name = "sk_rcv_" + std::to_string(event_id);
+  std::string rcv_type = is_mem_event ? "RecvMem" : RECV;
+  OpDescPtr op_desc_ptr = MakeShared<OpDesc>(rcv_node_name, rcv_type);
+  GE_CHECK_NOTNULL(op_desc_ptr);
+
+  op_desc_ptr->SetStreamId(rcv_stream_id);
+  op_desc_ptr->SetOpKernelLibName("DNN_VM_RTS_OP_STORE");
+  GE_ASSERT_TRUE(AttrUtils::SetInt(op_desc_ptr, RECV_ATTR_EVENT_ID, event_id));
+  (void)AttrUtils::SetListStr(op_desc_ptr, ATTR_NAME_DATA_DUMP_ORIGIN_OP_NAMES,
+                              std::move(std::vector<std::string>()));
+  auto graph = dst_node->GetOwnerComputeGraph();
+  GE_ASSERT_NOTNULL(graph);
+  NodePtr recv_node = graph->InsertNodeBefore(dst_node, op_desc_ptr);
+  GE_CHECK_NOTNULL(recv_node);
+  GE_CHECK_NOTNULL(recv_node->GetOutControlAnchor());
+  GE_ASSERT_SUCCESS(GraphUtils::AddEdge(recv_node->GetOutControlAnchor(), dst_node->GetInControlAnchor()),
+                    "Add edge from node %s to node %s failed", recv_node->GetNamePtr(), dst_node->GetNamePtr());
+  GE_ASSERT_SUCCESS(RefreshRcvList(dst_node, event_id, false));
+  GEEVENT("Insert recv event node %s event id %u before node: %s with stream %ld",
+         recv_node->GetNamePtr(), event_id, dst_node->GetNamePtr(), rcv_stream_id);
+  return SUCCESS;
+}
+
+Status SuperKernelScope::LinkEventNode() {
+  std::map<std::string, std::set<std::string>> has_insert_send_rcv_nodes_set;
+  for (auto &sub_info : super_nodes_info_) {
+    for (auto &send_event_info : sub_info.second.send_nodes_info) {
+      GELOGI("start to process %s send link, origin event_id is %u",
+             sub_info.second.cur_node->GetNamePtr(), send_event_info.event_id);
+      send_event_info.send_node = nullptr;
+      send_event_info.rcv_node = nullptr;
+
+      auto it_new = newNodeMap_.find(send_event_info.src_node_name);
+      GE_ASSERT_TRUE(it_new != newNodeMap_.end(), "%s is not in map", send_event_info.src_node_name.c_str());
+      send_event_info.src_node = it_new->second;
+      // only inner sub node need to be update
+      if (super_nodes_set_.find(send_event_info.dst_node_name) != super_nodes_set_.end()) {
+        it_new = newNodeMap_.find(send_event_info.dst_node_name);
+        GE_ASSERT_TRUE(it_new != newNodeMap_.end(), "%s is not in map", send_event_info.dst_node_name.c_str());
+        send_event_info.dst_node = it_new->second;
+      }
+      NodePtr real_src_node = send_event_info.src_node;
+      bool is_last_send_node = send_event_info.src_node->GetName() == super_nodes_[super_nodes_.size() - 1]->GetName();
+      if (is_last_send_node) {
+        GELOGI("current node %s is sk last sub node, so sk parent node %s replace to send ",
+               send_event_info.src_node->GetNamePtr(), super_node_->GetNamePtr());
+        real_src_node = super_node_;
+      }
+      bool use_normal_event = is_last_send_node && (send_event_info.dst_node->GetOwnerComputeGraph() == origin_graph_) &&
+                          !reuse_event_id_set_.empty();
+
+      auto it_pair = has_insert_send_rcv_nodes_set[real_src_node->GetName()].
+                     insert(send_event_info.dst_node->GetName());
+      GELOGI("process %s event link src %s, dst %s, is_first_insert %d, reuse_event_id_set_ size %zu",
+             sub_info.second.cur_node->GetNamePtr(), real_src_node->GetNamePtr(),
+             send_event_info.dst_node->GetNamePtr(), it_pair.second, reuse_event_id_set_.size());
+      if (it_pair.second) {
+        send_event_info.event_id = event_begin_id_ + event_num_;
+        if (use_normal_event) {
+          send_event_info.event_id = *reuse_event_id_set_.begin();
+          reuse_event_id_set_.erase(reuse_event_id_set_.begin());
+          GELOGI("process %s event link src %s, dst %s, event_id %u, reuse_event_id_set_ size %zu, send stream id %ld",
+                 sub_info.second.cur_node->GetNamePtr(), real_src_node->GetNamePtr(),
+                 send_event_info.dst_node->GetNamePtr(), send_event_info.event_id, reuse_event_id_set_.size(),
+                 send_event_info.send_stream_id);
+        }
+
+        GE_ASSERT_SUCCESS(RefreshSendList(send_event_info.src_node, 0, true));
+        GE_ASSERT_SUCCESS(InsertSrcNode2SendMem(real_src_node, send_event_info.event_id,
+                                                scope_stream_id_, !use_normal_event));
+        GE_ASSERT_SUCCESS(InsertRecvMem2DstNode(send_event_info.dst_node, send_event_info.event_id,
+                                                send_event_info.rcv_stream_id, !use_normal_event));
+        ++event_num_;
+      }
+    }
+    for (auto &rcv_event_info : sub_info.second.rcv_nodes_info) {
+      GELOGI("start to process %s rcv link, origin event_id is %u",
+             sub_info.second.cur_node->GetNamePtr(), rcv_event_info.event_id);
+      rcv_event_info.send_node = nullptr;
+      rcv_event_info.rcv_node = nullptr;
+
+      auto it_new = newNodeMap_.find(rcv_event_info.dst_node_name);
+      GE_ASSERT_TRUE(it_new != newNodeMap_.end(), "%s is not in map", rcv_event_info.dst_node_name.c_str());
+      rcv_event_info.dst_node = it_new->second;
+      // only inner sub node need to be update
+      if (super_nodes_set_.find(rcv_event_info.src_node_name) != super_nodes_set_.end()) {
+        it_new = newNodeMap_.find(rcv_event_info.src_node_name);
+        GE_ASSERT_TRUE(it_new != newNodeMap_.end(), "%s is not in map", rcv_event_info.src_node_name.c_str());
+        rcv_event_info.src_node = it_new->second;
+      }
+
+      NodePtr real_dst_node = rcv_event_info.dst_node;
+      // special process
+      bool is_support = false;
+      gert::DataDependentInterpreter ddi(real_dst_node,
+                                         gert::DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry());
+      (void)ddi.IsSupportTilingDependPlacement(static_cast<uint32_t>(gert::TilingPlacement::TILING_ON_AICPU),
+                                               is_support);
+      const bool is_tiling_stream = (rcv_event_info.rcv_stream_id != real_dst_node->GetOpDesc()->GetStreamId()) && is_support;
+      bool is_first_rcv_node = rcv_event_info.dst_node->GetName() == super_nodes_[0]->GetName();
+      auto it = first_other_stm_sub_nodes_.find(rcv_event_info.dst_node->GetName());
+      if (it != first_other_stm_sub_nodes_.end() &&
+          super_nodes_set_.find(rcv_event_info.src_node->GetName()) == super_nodes_set_.end() &&
+          ((rcv_event_info.rcv_stream_id == scope_stream_id_) ||
+           (rcv_event_info.rcv_stream_id == rcv_event_info.dst_node->GetOpDesc()->GetStreamId()))) {
+        is_first_rcv_node = true;
+        GELOGI("current rcv pair if first rcv node, src %s, dst %s, send stream id %ld, rcv stream id %ld",
+               rcv_event_info.src_node->GetNamePtr(), rcv_event_info.dst_node->GetNamePtr(),
+               rcv_event_info.send_stream_id, rcv_event_info.rcv_stream_id);
+      }
+      if (is_first_rcv_node || is_tiling_stream) {
+        GEEVENT("current node %s is sk first sub node, or tiling stream %d, so sk parent node %s replace to receive ",
+               real_dst_node->GetNamePtr(), is_tiling_stream, super_node_->GetNamePtr());
+        real_dst_node = super_node_;
+      }
+      bool use_normal_event = (is_first_rcv_node || is_tiling_stream) &&
+                              (rcv_event_info.src_node->GetOwnerComputeGraph() == origin_graph_) &&
+                              !reuse_event_id_set_.empty();
+      auto it_pair = has_insert_send_rcv_nodes_set[rcv_event_info.src_node->GetName()].
+                     insert(real_dst_node->GetName());
+      GELOGI("process %s event link src %s, dst %s, is_first_insert %d, reuse_event_id_set_ size %zu",
+             sub_info.second.cur_node->GetNamePtr(), rcv_event_info.src_node->GetNamePtr(),
+             real_dst_node->GetNamePtr(), it_pair.second, reuse_event_id_set_.size());
+      if (it_pair.second) {
+        rcv_event_info.event_id = event_begin_id_ + event_num_;
+        if (use_normal_event) {
+          rcv_event_info.event_id = *reuse_event_id_set_.begin();
+          reuse_event_id_set_.erase(reuse_event_id_set_.begin());
+          GELOGI("process %s event link src %s, dst %s, event_id %u, reuse_event_id_set_ size %zu, rcv stream id is %ld",
+                 sub_info.second.cur_node->GetNamePtr(), rcv_event_info.src_node->GetNamePtr(),
+                 real_dst_node->GetNamePtr(), rcv_event_info.event_id, reuse_event_id_set_.size(),
+                 rcv_event_info.rcv_stream_id);
+        }
+        GE_ASSERT_SUCCESS(InsertSrcNode2SendMem(rcv_event_info.src_node, rcv_event_info.event_id,
+                                                rcv_event_info.send_stream_id, !use_normal_event));
+        GE_ASSERT_SUCCESS(RefreshRcvList(rcv_event_info.dst_node, 0, true));
+        int64_t last_rcv_stream_id = is_tiling_stream ? rcv_event_info.rcv_stream_id : scope_stream_id_;
+        GE_ASSERT_SUCCESS(InsertRecvMem2DstNode(real_dst_node, rcv_event_info.event_id,
+                                                last_rcv_stream_id, !use_normal_event));
+        ++event_num_;
+      }
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelScope::LinkInnerNodes(NodePtr &inner_netoutput_node) {
   for (auto &super_node_info_it : super_nodes_info_) {
     auto it = newNodeMap_.find(super_node_info_it.second.node_name);
     GE_ASSERT_TRUE(it != newNodeMap_.end());
@@ -348,6 +876,95 @@ NodePtr SuperKernelScope::ConstructInnerOutputNode() {
   return sub_graph_->AddNode(netoutput_op_desc);
 }
 
+Status SuperKernelScope::UnlinkSrcSendLink(const NodePtr send_node) {
+  auto in_ctrl_anchor = send_node->GetInControlAnchor();
+  GE_ASSERT_NOTNULL(in_ctrl_anchor);
+  auto out_ctrl_anchors = in_ctrl_anchor->GetPeerOutControlAnchors();
+  GELOGI("UnlinkSrcSendLink %s, out_ctrl_anchors size is %zu", send_node->GetNamePtr(), out_ctrl_anchors.size());
+  for (auto &out_ctrl_anchor : out_ctrl_anchors) {
+    if (out_ctrl_anchor != nullptr) {
+      GELOGI("unlink src_node %s, dst_node %s ctrl edge",
+             out_ctrl_anchor->GetOwnerNode()->GetNamePtr(), send_node->GetNamePtr());
+      (void)GraphUtils::RemoveEdge(out_ctrl_anchor, in_ctrl_anchor);
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelScope::UnlinkRcvDstLink(const NodePtr rcv_node) {
+  auto out_ctrl_anchor = rcv_node->GetOutControlAnchor();
+  GE_ASSERT_NOTNULL(out_ctrl_anchor);
+  auto in_control_anchors = out_ctrl_anchor->GetPeerInControlAnchors();
+  GELOGI("UnlinkRcvDstLink %s, in_control_anchors size is %zu", rcv_node->GetNamePtr(), in_control_anchors.size());
+  for (auto &in_ctrl_anchor : in_control_anchors) {
+    if (in_ctrl_anchor != nullptr) {
+      GELOGI("unlink src_node %s, dst_node %s ctrl edge",
+             rcv_node->GetNamePtr(), in_ctrl_anchor->GetOwnerNode()->GetNamePtr());
+      (void)GraphUtils::RemoveEdge(out_ctrl_anchor, in_ctrl_anchor);
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelScope::UnlinkSyncLink(EventNodeInfo &event_node_info) {
+  GELOGI("src_node %s, unlink send_node %s, rcv_node %s, dst_node %s, unlink event_id %u",
+         event_node_info.src_node_name.c_str(), event_node_info.send_node_name.c_str(),
+         event_node_info.rcv_node_name.c_str(), event_node_info.dst_node_name.c_str(), event_node_info.event_id);
+  // unlink src->send rcv->dst ctrl edge
+  delete_event_id_set_.insert(event_node_info.event_id);
+  if (event_node_info.send_node->GetType() == SEND) {
+    reuse_event_id_set_.insert(event_node_info.event_id);
+  }
+  GE_ASSERT_SUCCESS(UnlinkSrcSendLink(event_node_info.send_node));
+  GraphUtils::RemoveNodeWithoutRelink(event_node_info.send_node->GetOwnerComputeGraph(), event_node_info.send_node);
+  GE_ASSERT_SUCCESS(UnlinkRcvDstLink(event_node_info.rcv_node));
+  GraphUtils::RemoveNodeWithoutRelink(event_node_info.rcv_node->GetOwnerComputeGraph(), event_node_info.rcv_node);
+
+  // unlink src and dst node ctrl edge
+  auto &dst_node = event_node_info.dst_node;
+  GE_ASSERT_NOTNULL(dst_node);
+  auto in_ctrl_anchor = dst_node->GetInControlAnchor();
+  GE_ASSERT_NOTNULL(in_ctrl_anchor);
+  auto out_ctrl_anchors = in_ctrl_anchor->GetPeerOutControlAnchors();
+  for (auto &out_ctrl_anchor : out_ctrl_anchors) {
+    if ((out_ctrl_anchor != nullptr) && (out_ctrl_anchor->GetOwnerNode() == event_node_info.src_node)) {
+      GELOGI("unlink src_node %s, dst_node %s ctrl edge",
+             event_node_info.src_node->GetNamePtr(), event_node_info.dst_node->GetNamePtr());
+      (void)GraphUtils::RemoveEdge(out_ctrl_anchor, in_ctrl_anchor);
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelScope::UnlinkSkNodes() {
+  for (const auto &super_sub_node : super_nodes_) {
+    GELOGI("start to process sub_node link %s", super_sub_node->GetNamePtr());
+    // unlink send rcv nodes, if not in sub nodes, delete edge and node.
+    for (auto &send_event_info : super_nodes_info_[super_sub_node->GetName()].send_nodes_info) {
+      bool no_send_rcv_node = ((send_event_info.send_node == nullptr) || (send_event_info.rcv_node == nullptr));
+      if (no_send_rcv_node) {
+        continue;
+      }
+      GE_ASSERT_SUCCESS(UnlinkSyncLink(send_event_info));
+    }
+    for (auto &rcv_event_info : super_nodes_info_[super_sub_node->GetName()].rcv_nodes_info) {
+      bool no_send_rcv_node = ((rcv_event_info.send_node == nullptr) || (rcv_event_info.rcv_node == nullptr));
+      if (no_send_rcv_node) {
+        continue;
+      }
+      GE_ASSERT_SUCCESS(UnlinkSyncLink(rcv_event_info));
+    }
+    NodeUtils::UnlinkAll(*super_sub_node);
+    GraphUtils::RemoveNodeWithoutRelink(super_sub_node->GetOwnerComputeGraph(), super_sub_node);
+    GELOGI("unlink super_sub_node %s", super_sub_node->GetNamePtr());
+    auto inner_super_node = sub_graph_->AddNode(super_sub_node->GetOpDesc());
+    GE_ASSERT_TRUE(AttrUtils::SetStr(super_sub_node->GetOpDesc(), "sk_parent_node_name", super_node_->GetName()));
+    GE_ASSERT_NOTNULL(inner_super_node);
+    newNodeMap_[inner_super_node->GetName()] = inner_super_node;
+  }
+  return SUCCESS;
+}
+
 Status SuperKernelScope::MergeSuperKernelsToSubgraph() {
   // 得到所有节点的输入输出连边关系
   GE_ASSERT_SUCCESS(GetSuperNodesIoInfo());
@@ -361,30 +978,21 @@ Status SuperKernelScope::MergeSuperKernelsToSubgraph() {
   GE_ASSERT_SUCCESS(ConstructSubgraph());
 
   // 主图断边并生成子图内节点
-  for (const auto &super_sub_node : super_nodes_) {
-    NodeUtils::UnlinkAll(*super_sub_node);
-    GraphUtils::RemoveNodeWithoutRelink(origin_graph_, super_sub_node);
-    auto inner_super_node = sub_graph_->AddNode(super_sub_node->GetOpDesc());
-    GE_ASSERT_NOTNULL(inner_super_node);
-    newNodeMap_[inner_super_node->GetName()] = inner_super_node;
-  }
+  GE_ASSERT_SUCCESS(UnlinkSkNodes());
 
   GE_ASSERT_SUCCESS(LinkSkInputNode());
   auto inner_netoutput_node = ConstructInnerOutputNode();
   GE_ASSERT_NOTNULL(inner_netoutput_node);
   GE_ASSERT_SUCCESS(LinkSkOutputNode(inner_netoutput_node));
   GE_ASSERT_SUCCESS(LinkInnerNodes(inner_netoutput_node));
-  //  不对子图做拓扑排序，仅仅更新id，防止与原图id重复
-  for (auto &sub_node : sub_graph_->GetAllNodesPtr()) {
-    sub_node->GetOpDescBarePtr()->SetId(topo_begin_id_);
-    ++topo_begin_id_;
-  }
+  GE_ASSERT_SUCCESS(LinkEventNode());
+
   GE_DUMP(sub_graph_, sub_graph_->GetName());
   super_node_->GetOpDesc()->SetExtAttr("_sk_sub_graph", sub_graph_);
   return SUCCESS;
 }
 
-size_t SuperKernelScope::GetScopeNodeSize() {
-  return (sub_graph_ != nullptr) ? sub_graph_->GetDirectNodesSize() : 0;
+size_t SuperKernelScope::GetScopeEventSize() {
+  return event_num_;
 }
 }  // namespace ge

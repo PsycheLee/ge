@@ -115,9 +115,11 @@ struct TransferCacheConfig {
   std::vector<uintptr_t> dst_addrs;
   uint64_t cluster_id = 0U;
   uint64_t model_id_or_cache_id = 0U;
+  int64_t dst_cache_id = 0U;
   uint64_t dst_batch_index = 0U;
   uint64_t type = 0U;
   uint64_t dst_layer_index = 0U;
+  uint64_t tensor_num_per_layer = 0U;
 };
 
 struct TransferBlockConfig {
@@ -204,6 +206,10 @@ struct TransferKvReqInfo {
   uint64_t block_len = 0UL;
   uint32_t block_count = 0U;
   uint32_t prompt_block_count = 0U;
+  int64_t dst_cache_id = -1;
+  uint64_t dst_batch_index = 0U;
+  uint64_t dst_layer_index = 0U;
+  uint64_t tensor_num_per_layer = 0U;
   uint64_t block_indices[];
 };
 

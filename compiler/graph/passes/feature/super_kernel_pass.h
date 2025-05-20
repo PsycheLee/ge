@@ -13,7 +13,6 @@
 #include "inc/graph_pass.h"
 
 namespace ge {
-
 struct InputNodeInfo {
   std::string node_name;
   NodePtr cur_node;
@@ -28,11 +27,27 @@ struct OutputNodeInfo {
   size_t out_data_anchor_id; // 本节点的输出anchor id
 };
 
+struct EventNodeInfo {
+  NodePtr src_node;
+  std::string src_node_name;
+  NodePtr send_node;
+  std::string send_node_name;
+  NodePtr dst_node;
+  std::string dst_node_name;
+  NodePtr rcv_node;
+  std::string rcv_node_name;
+  uint32_t event_id;
+  int64_t send_stream_id;
+  int64_t rcv_stream_id;
+};
+
 struct NodeIoInfo {
   std::string node_name;
   NodePtr cur_node;
   std::vector<InputNodeInfo> input_nodes_info;
   std::vector<std::vector<OutputNodeInfo>> output_nodes_info;
+  std::vector<EventNodeInfo> send_nodes_info;
+  std::vector<EventNodeInfo> rcv_nodes_info;
 };
 
 class SuperKernelPass : public GraphPass {
@@ -44,9 +59,13 @@ class SuperKernelPass : public GraphPass {
   Status Run(ge::ComputeGraphPtr graph) override;
 
  private:
-  Status SelectFusionScope(const ComputeGraph::Vistor<NodePtr> &all_nodes,
-                           std::unordered_map<std::string, std::vector<NodePtr>> &super_nodes_,
-                           std::unordered_map<std::string, std::vector<size_t>> &super_nodes_id);
+  Status SelectFusionScope();
+
+  Status RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph);
+
+  std::map<std::string, std::vector<NodePtr>> ori_super_nodes_;
+  std::map<std::string, std::map<int64_t, std::vector<size_t>>> ori_super_nodes_id_;
+  std::map<int64_t, std::vector<NodePtr>> ori_stream_ordered_nodes_;
 };
 
 class SuperKernelScope {
@@ -54,16 +73,26 @@ public:
   SuperKernelScope() {}
   virtual ~SuperKernelScope() {}
   
-  Status Init(const std::string &name, const std::vector<NodePtr> &sk_nodes, size_t topo_begin_index);
+  Status Init(const std::string &name, const std::vector<NodePtr> &sk_nodes, uint32_t event_begin_id);
   
   Status MergeSuperKernelsToSubgraph();
 
-  size_t GetScopeNodeSize();
+  size_t GetScopeEventSize();
   
 private:
+  Status RecordSendInfo(const NodePtr &send_node);
+
+  Status RecordRcvInfo(const NodePtr &rcv_node);
+
+  Status UpdateWholeSendRcvMap(const std::vector<NodePtr> &send_rcv_nodes);
+
   Status GetSuperNodesIoInfo();
 
   Status GetSkNodeLinkInfo();
+
+  Status GetSuperNodesEventInfo(const NodePtr &cur_node, NodeIoInfo &cur_node_info);
+
+  Status GetSkBoundaryEventInfo();
 
   NodePtr ConstructSkNode();
   
@@ -71,24 +100,56 @@ private:
 
   Status LinkSkInputNode();
 
-  Status LinkSkOutputNode(NodePtr inner_netoutput_node);
+  Status LinkSkOutputNode(NodePtr &inner_netoutput_node);
 
-  Status LinkInnerNodes(NodePtr inner_netoutput_node);
+  Status LinkInnerNodes(NodePtr &inner_netoutput_node);
 
   NodePtr ConstructInnerOutputNode();
 
+  Status LinkEventNode();
+
+  Status InsertRecvMem2DstNode(const NodePtr &dst_node, const uint32_t event_id, const int64_t rcv_stream_id,
+                               const bool is_mem_event);
+
+  Status InsertSrcNode2SendMem(const NodePtr &src_node, const uint32_t event_id, const int64_t send_stream_id,
+                               const bool is_mem_event);
+
+  Status UnlinkSkNodes();
+
+  Status UnlinkSrcSendLink(const NodePtr send_node);
+
+  Status UnlinkRcvDstLink(const NodePtr send_node);
+
+  Status UnlinkSyncLink(EventNodeInfo &event_node_info);
+
+  Status RefreshSendList(const NodePtr src_node, const uint32_t event_id, const bool just_refresh);
+
+  Status RefreshRcvList(const NodePtr dst_node, const uint32_t event_id, const bool just_refresh);
+
   std::vector<NodePtr> super_nodes_;
   std::set<std::string> super_nodes_set_;
-  std::unordered_map<std::string, NodeIoInfo> super_nodes_info_;
+  std::map<std::string, NodeIoInfo> super_nodes_info_;
   std::string super_scope_name_;
   NodePtr super_node_;
   std::vector<std::pair<NodePtr, size_t>> merge_node_input_vec_;
   std::vector<std::vector<std::pair<NodePtr, size_t>>> merge_node_output_vec_;
   std::map<std::string, std::vector<std::pair<size_t, size_t>>> out_nodes_order_;
   std::map<std::string, NodePtr> newNodeMap_;
+  std::map<NodePtr, std::vector<std::pair<NodePtr, uint32_t>>> send_nodes_map_;
+  std::map<NodePtr, std::vector<std::pair<NodePtr, uint32_t>>> rcv_nodes_map_;
+  std::map<uint32_t, EventNodeInfo> event_nodes_list_;
+  std::set<uint32_t> delete_event_id_set_;
+  std::set<uint32_t> reuse_event_id_set_;
+  std::map<int64_t, std::vector<size_t>> super_nodes_id_;
+  std::map<int64_t, std::vector<NodePtr>> stream_ordered_nodes_;
+
+  std::set<std::string> first_other_stm_sub_nodes_;
+
   ComputeGraphPtr origin_graph_;
   ComputeGraphPtr sub_graph_;
-  size_t topo_begin_id_;
+  int64_t scope_stream_id_;
+  uint32_t event_begin_id_;
+  uint32_t event_num_ = 0;
 };
 
 }  // namespace ge

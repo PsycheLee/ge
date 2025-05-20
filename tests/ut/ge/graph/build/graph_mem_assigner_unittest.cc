@@ -551,10 +551,10 @@ TEST_F(UtestGraphMemAssigner, CheckOffset) {
   vec2.push_back(-1);
   node2->GetOpDesc()->SetInputOffset(vec1);
   node2->GetOpDesc()->SetOutputOffset(vec2);
-  EXPECT_EQ(graph_mem_assigner2.CheckOffset(), FAILED);
+  EXPECT_NE(graph_mem_assigner2.CheckOffset(), SUCCESS);
   vec1.push_back(-1);
   node2->GetOpDesc()->SetInputOffset(vec1);
-  EXPECT_EQ(graph_mem_assigner2.CheckOffset(), FAILED);
+  EXPECT_NE(graph_mem_assigner2.CheckOffset(), SUCCESS);
   vec1.clear();
   vec2.clear();
   vec1.push_back(1);
@@ -613,7 +613,7 @@ TEST_F(UtestGraphMemAssigner, CheckOffset_Workspace) {
   node->GetOpDesc()->SetInputOffset(vec1);
   node->GetOpDesc()->SetOutputOffset(vec2);
   node->GetOpDesc()->SetWorkspace(vec3);
-  EXPECT_EQ(graph_mem_assigner.CheckOffset(), FAILED);
+  EXPECT_NE(graph_mem_assigner.CheckOffset(), SUCCESS);
 }
 
 TEST_F(UtestGraphMemAssigner, AssignContinuousOutputMemory) {
@@ -868,7 +868,6 @@ TEST_F(UtestGraphMemAssigner, AppendMultiAtomicCleanAttr) {
  */
 TEST_F(UtestGraphMemAssigner, AtomicNodeConnectReShapeConnectNetoutput_CheckMemSetAddr) {
   auto root_graph = block_mem_ut::AtomicNodeConnectReShapeConnectNetoutput();
-
   MemoryAssigner mem_assigner(root_graph);
   std::map<uint64_t, size_t> mem_offsets;
   size_t zero_copy_mem_size;
@@ -883,6 +882,7 @@ TEST_F(UtestGraphMemAssigner, AtomicNodeConnectReShapeConnectNetoutput_CheckMemS
 
   // check atomic clean addrs
   EXPECT_EQ(clean_addrs[0], offsets[0]);
+  GELOGI("clean_addrs[0]: %lld, offsets[0]: %lld, ", clean_addrs[0], offsets[0]);
 
   // 这种场景目前还不支持零拷贝
 }
@@ -1886,6 +1886,7 @@ TEST_F(UtestGraphMemAssigner, large_static_sub_graph_split) {
   std::map<std::string, int> stream_max_parallel_num;
   ge::ModelBuilder builder(0, graph, subgraphs, stream_max_parallel_num, false);
   MemoryAssigner mem_assigner(graph);
+
   EXPECT_EQ(mem_assigner.AssignMemory(builder.mem_type_to_mem_offset_, builder.zero_copy_mem_size_), SUCCESS);
   builder.sub_mem_offsets_ = mem_assigner.GetSubMemOffsets();
   ge::Model model;

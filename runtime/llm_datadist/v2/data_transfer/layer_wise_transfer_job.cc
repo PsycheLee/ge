@@ -176,9 +176,11 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_
   return ge::SUCCESS;
 }
 
-ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(TransferCacheConfig &transfer_config,
+ge::Status LayerWiseTransferJob::FillRemoteLayerAddrs(int32_t timeout_in_ms,
+                                                      TransferCacheConfig &transfer_config,
                                                       const TransferBlockConfig &transfer_block_config) {
   TransferCacheReq request{};
+  request.timeout_in_ms = timeout_in_ms;
   if (transfer_config.type == kBlocksCacheKey) {
     request.req_id = UINT64_MAX;
     request.model_id = transfer_config.model_id_or_cache_id;
@@ -238,7 +240,7 @@ ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
   if (access_remote_cache) {
     GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                            "src cache is not remote accessible.");
-    GE_CHK_STATUS_RET(FillRemoteLayerAddrs(transfer_config, transfer_block_config), "Fill remote addrs failed.");
+    GE_CHK_STATUS_RET(FillRemoteLayerAddrs(timeout_in_ms, transfer_config, transfer_block_config), "Fill remote addrs failed.");
   }
   GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");
   GE_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");

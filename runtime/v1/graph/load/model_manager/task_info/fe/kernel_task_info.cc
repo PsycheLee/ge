@@ -355,7 +355,7 @@ Status KernelTaskInfo::InitKernel(const domi::TaskDef &task_def, const PisToArgs
   const domi::KernelDef &kernel_def = task_def.kernel();
   const domi::KernelContext &context = kernel_def.context();
   op_index_ = context.op_index();
-  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
+  op_desc_ = (op_desc_ != nullptr) ? op_desc_ : davinci_model_->GetOpByIndex(op_index_);
   GE_CHECK_NOTNULL(op_desc_);
   (void)AttrUtils::GetBool(op_desc_, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op_);
   (void)AttrUtils::GetInt(op_desc_, kLocalMemorySize, local_memory_size_);
@@ -394,7 +394,7 @@ Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const
   const domi::KernelDefWithHandle &kernel_def = task_def.kernel_with_handle();
   const domi::KernelContext &context = kernel_def.context();
   op_index_ = context.op_index();
-  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
+  op_desc_ = (op_desc_ != nullptr) ? op_desc_ : davinci_model_->GetOpByIndex(op_index_);
   GE_CHECK_NOTNULL(op_desc_);
   (void)AttrUtils::GetBool(op_desc_, ge::ATTR_NAME_STATIC_TO_DYNAMIC_SOFT_SYNC_OP, is_soft_sync_op_);
   (void)AttrUtils::GetInt(op_desc_, kLocalMemorySize, local_memory_size_);
@@ -422,7 +422,7 @@ Status KernelTaskInfo::InitKernelWithHandle(const domi::TaskDef &task_def, const
 
 Status KernelTaskInfo::InitKernelByContext(const domi::TaskDef &task_def, const domi::KernelContext &context,
                                            const PisToArgs &args) {
-  operator_ = davinci_model_->GetOperatorByIndex(context.op_index());
+  operator_ = (sk_sub_operator_ != nullptr) ? sk_sub_operator_ : davinci_model_->GetOperatorByIndex(context.op_index());
   GE_CHECK_NOTNULL(operator_);
 
   if (context.origin_op_index_size() > CC_FUSION_OP_MAX) {
@@ -1411,6 +1411,11 @@ Status KernelTaskInfo::AssembleIoByArgsFormat() {
         AppendIoAddr(mode_addr, kAbsoluteMemType);
         break;
       }
+      case (AddrType::EVENT_ADDR): {
+        const uint32_t mem_event_id = static_cast<uint32_t>(arg_format.ir_idx);
+        AppendIoAddr(reinterpret_cast<uint64_t>(davinci_model_->GetMemEventIdAddr(mem_event_id)), kAbsoluteMemType);
+        break;
+      }
       default:
         break;
     }
@@ -1749,6 +1754,52 @@ Status KernelTaskInfo::CopyTilingDataIfNeeded() {
   return SUCCESS;
 }
 
+Status FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) {
+  GE_ASSERT_NOTNULL(sk_op);
+  ComputeGraphPtr sub_graph = nullptr;
+  sub_graph = sk_op->TryGetExtAttr("_sk_sub_graph", sub_graph);
+  GE_ASSERT_NOTNULL(sub_graph);
+  for (const auto &node : sub_graph->GetDirectNode()) {
+    GE_ASSERT_NOTNULL(node);
+    if (node->GetOpDesc()->GetId() == static_cast<int64_t>(id)) {
+      sub_node = node;
+      GELOGI("find %d sub node %s from sk node %s", id, node->GetNamePtr(), sk_op->GetNamePtr());
+      return SUCCESS;
+    }
+  }
+  GELOGE(FAILED, "can not find %d sub node from sk node %s", id, sk_op->GetNamePtr());
+  return FAILED;
+}
+
+Status KernelTaskInfo::PreprocessForSkNode() {
+  if (super_kernel_op_desc_ == nullptr) {
+    return SUCCESS;
+  }
+  std::vector<ArgDesc> sub_arg_descs;
+  auto &arg_descs = args_format_holder_.arg_descs;
+  int32_t sub_node_id = -1;
+  for (const auto &arg_format : arg_descs) {
+    ArgDesc tmp_arg_desc = arg_format;
+    if (arg_format.addr_type == AddrType::SUPER_KERNEL_SUB_NODE) {
+      const SkArgDesc *sk_args_desc = reinterpret_cast<const SkArgDesc *>(&arg_format);
+      tmp_arg_desc.addr_type = sk_args_desc->sub_addr_type;
+      tmp_arg_desc.ir_idx = sk_args_desc->sub_idx;
+      tmp_arg_desc.folded = sk_args_desc->folded;
+      sub_node_id = sk_args_desc->ir_idx;
+    }
+    sub_arg_descs.emplace_back(tmp_arg_desc);
+  }
+  GE_ASSERT_TRUE(sub_node_id != -1);
+  NodePtr sub_node;
+  GE_ASSERT_SUCCESS(FindSkSubNode(super_kernel_op_desc_, sub_node_id, sub_node));
+  sk_sub_operator_ = MakeShared<Operator>(OpDescUtils::CreateOperatorFromNode(sub_node));
+  op_desc_ = sub_node->GetOpDesc();
+  args_format_holder_.arg_descs = sub_arg_descs;
+  GELOGI("current sk node %s, inner op_desc replace to %s",
+         super_kernel_op_desc_->GetNamePtr(), op_desc_->GetNamePtr());
+  return SUCCESS;
+}
+
 Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
                                          TaskRunParam &task_run_param) {
   task_type_ = static_cast<rtModelTaskType_t>(task_def.type());
@@ -1774,12 +1825,16 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   }
 
   // Called before Init. Assign necessary vaiables.
-  op_desc_ = davinci_model->GetOpByIndex(context.op_index());
+  op_desc_ = (op_desc_ != nullptr) ? op_desc_ : davinci_model->GetOpByIndex(context.op_index());
   GE_CHECK_NOTNULL(op_desc_);
-
+  super_kernel_op_desc_ = (op_desc_->GetType() == "SuperKernel") ? op_desc_ : nullptr;
+  if (super_kernel_op_desc_ != nullptr) {
+    GE_ASSERT_TRUE(!context.args_format().empty());
+  }
   if (!context.args_format().empty()) {
     GE_ASSERT_SUCCESS(ArgsFormatDesc::Parse(op_desc_, context.args_format(), args_format_holder_.arg_descs),
                       "Formatted args [%s] parsed failed.", context.args_format().c_str());
+    GE_ASSERT_SUCCESS(PreprocessForSkNode());
     GE_ASSERT_SUCCESS(ParseArgsFormat(), "ParseArgsFormat failed, op:[%s].", op_desc_->GetNamePtr());
     const size_t format_args_size = GetArgsSizeByFormat() + extra_name_size;
     args_size_ = std::max(args_size_, static_cast<uint32_t>(format_args_size));

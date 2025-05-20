@@ -484,7 +484,6 @@ std::vector<uint64_t> ModelUtils::GetInputDataAddrsValue(const RuntimeParam &mod
 std::vector<uint64_t> ModelUtils::GetInputDataAddrsValue(const RuntimeParam &model_param,
                                                          const ConstOpDescPtr &op_desc,
                                                          std::vector<uint64_t> &mem_type) {
-  GELOGD("Start GetInputDataAddrsValue: op_name[%s].", op_desc->GetName().c_str());
   return VPtrToValue(GetInputDataAddrs(model_param, op_desc, mem_type));
 }
 

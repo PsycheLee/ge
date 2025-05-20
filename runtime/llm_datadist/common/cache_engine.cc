@@ -97,10 +97,12 @@ ge::Status CacheEngine::PullCache(int64_t cache_id, const CacheKey &cache_key, c
 
 ge::Status CacheEngine::TransferCache(uint64_t task_id, const TransferCacheConfig &transfer_cache_config,
                                       const TransferBlockConfig &transfer_block_config) {
-  GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_addrs.size() == kValidCacheSizePerLayer, ge::PARAM_INVALID,
-                         "[cache_id:%ld][Transfer] failed, addr size is not valid:%zu, expected:%zu.",
-                         transfer_cache_config.src_cache_id, transfer_cache_config.dst_addrs.size(),
-                         kValidCacheSizePerLayer);
+  if (transfer_cache_config.type == 0U) {
+    GE_CHK_BOOL_RET_STATUS(transfer_cache_config.dst_addrs.size() == kValidCacheSizePerLayer, ge::PARAM_INVALID,
+                           "[cache_id:%ld][Transfer] failed, addr size is not valid:%zu, expected:%zu.",
+                           transfer_cache_config.src_cache_id, transfer_cache_config.dst_addrs.size(),
+                           kValidCacheSizePerLayer);
+  }
   GE_CHK_BOOL_RET_STATUS(transfer_block_config.src_blocks.size() == transfer_block_config.dst_blocks.size(),
                          ge::LLM_PARAM_INVALID, "Param src_blocks and dst_blocks size should be same.");
   {

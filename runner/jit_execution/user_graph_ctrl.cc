@@ -74,7 +74,7 @@ bool JitExecutorPool::IsGraphNeedRebuild() {
 }
 
 Status UserGraphControl::Finalize() {
-  GELOGI("Start to finalize user graph ctrol");
+  GELOGD("Start to finalize user graph ctrl");
   std::unique_lock<std::mutex> lock(add_execution_mutex_);
   while (!jit_futures_.empty()) {
     try {
@@ -83,7 +83,6 @@ Status UserGraphControl::Finalize() {
       if (ret_status != SUCCESS) {
         REPORT_CALL_ERROR("E19999", "UserGraph %u run failed", user_graph_id_);
         GELOGE(ret_status, "[UserGraphCtrl][RunGraphAsync] UserGraph %u run failed", user_graph_id_);
-        return ret_status;
       }
     } catch (std::runtime_error &e) {
       GELOGE(INTERNAL_ERROR, "Got an exception, reason[%s].", e.what());

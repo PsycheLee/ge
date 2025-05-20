@@ -103,7 +103,7 @@ Graph BuildV1ControlFlowGraph() {
   auto graph = ToGeGraph(g1);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto mul = compute_graph->FindNode("mul");
-  mul->GetOpDesc()->SetAttr("atomic_input_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({123, 456}));
+  mul->GetOpDesc()->SetAttr("atomic_output_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({0}));
   return graph;
 }
 struct DynamicAtomicAddrCleanCompileInfo : public optiling::CompileInfoBase {
@@ -270,7 +270,7 @@ TEST_F(FrameworkTest, test_framework_add_fail) {
   auto graph = ToGeGraph(g1);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto add_1 = compute_graph->FindNode("add_1");
-  add_1->GetOpDesc()->SetAttr("atomic_input_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({123, 456}));
+  add_1->GetOpDesc()->SetAttr("atomic_output_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({0}));
   OpDescPtr op_desc = add_1->GetOpDesc();
   ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
   

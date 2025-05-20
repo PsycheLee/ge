@@ -140,6 +140,7 @@ set(COMPILER_SRC_LIST
     "graph/build/memory/checker/node_checker_register.cc"
     "graph/build/memory/checker/node_checker_utils.cc"
     "graph/build/memory/checker/special_node_checker.cc"
+    "graph/build/memory/checker/atomic_clean_checker.cc"
     "graph/build/memory/checker/node_checker/continuous_input_node_checker.cc"
     "graph/build/memory/checker/node_checker/nopadding_continuous_input_node_checker.cc"
     "graph/build/memory/checker/node_checker/continuous_output_node_checker.cc"

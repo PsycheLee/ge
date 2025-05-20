@@ -34,6 +34,7 @@
 #include "graph/op_desc.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/args_format_desc_utils.h"
 #include "proto/task.pb.h"
 #include "graph/load/model_manager/task_info/task_info_factory.h"
 #include "common/context/local_context.h"
@@ -344,7 +345,7 @@ class DavinciModel {
   uint32_t GetNoFrozenInputAllocationBaseId() {
     return no_frozen_input_allocation_base_id_;
   }
-  
+
   void SetNoFrozenInputIndexes(std::unordered_set<uint32_t> frozen_input_indexes) {
     frozen_input_indexes_ = frozen_input_indexes;
   }
@@ -420,6 +421,8 @@ class DavinciModel {
     }
     return it->second;
   }
+
+  void *GetMemEventIdAddr(const uint32_t mem_event_id);
 
   // get Operator
   std::shared_ptr<Operator> GetOperatorByIndex(const uint32_t op_index) const {
@@ -1668,6 +1671,7 @@ class DavinciModel {
     uint64_t shared_size;
   };
 
+  std::map<uint32_t, void *> mem_event_id_mem_map_;
   ModelDevMemStatistic dev_mem_statistic_{};
   bool support_extend_memory_full_{false};
   std::chrono::time_point<std::chrono::system_clock> davinci_model_stage_time_[kStageEnd]{};
