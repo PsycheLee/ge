@@ -939,7 +939,11 @@ Status Kernel::OutputTensorIsUbScalar(const ascir::NodeView &node, bool &is_ub_s
 }
 
 Status Kernel::ParseOptimizeInfo(const ascir::NodeView &node, ascir::TensorId id) {
+  // 如果是reduce节点，强制设置是非ub_scalar场景
+  std::set<std::string> force_non_ub_scalar =
+    {Max::Type, Sum::Type, Min::Type, Mean::Type, Prod::Type, Any::Type, All::Type};
   auto &t = this->tpipe.GetTensor(id);
+  t.is_ub_scalar = (force_non_ub_scalar.count(node->GetType()) > 0U) ? false : t.is_ub_scalar;
   // 遍历下游节点不是白名单, 则返回, 下游节点是白名单
   GELOGD("node:%s, tensor_id:%d, is_ub_scalar:%d", node->GetNamePtr(), 
           static_cast<int32_t>(id), static_cast<int32_t>(t.is_ub_scalar));
