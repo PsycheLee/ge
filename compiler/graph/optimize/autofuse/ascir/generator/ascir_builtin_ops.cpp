@@ -187,7 +187,7 @@ REG_ASC_IR(BitwiseAnd).Input("x1", "T").Input("x2", "T").Output("y", "T").CalcTm
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_INT64, DT_UINT8});
 
 REG_ASC_IR(Gather).Input("x1", "T1").Input("x2", "T2").Output("y", "T1").CalcTmpBufSize("CalcGatherTmpSize")
-    .DataType("T1", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT})
+    .DataType("T1", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32,  DT_FLOAT16,  DT_BF16, DT_FLOAT})
     .DataType("T2", TensorType{DT_INT32, DT_INT64})
     .Attr<int64_t>("axis");
 
