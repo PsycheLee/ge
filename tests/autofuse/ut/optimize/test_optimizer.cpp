@@ -4847,3 +4847,50 @@ TEST_F(TestOptimizer, TransposeLongTailWithoutUB) {
     EXPECT_EQ((*load_op1.y.repeats)[i], (*store_op.y.repeats)[i]);
   }
 }
+
+TEST_F(TestOptimizer, AllReduce) {
+  ge::AscGraph graph("all_reduce");
+
+  auto s0 = graph.CreateSizeVar(128);
+  auto s1 = graph.CreateSizeVar(64);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s0);
+
+  Data data("data", graph);
+  data.y.dtype = ge::DT_FLOAT;
+  data.ir_attr.SetIndex(0);
+
+  Load load("load");
+  load.attr.sched.axis = {z0.id, z1.id};
+  load.x = data.y;
+  *load.y.axis = {z0.id, z1.id};
+  load.y.dtype = ge::DT_FLOAT;
+  *load.y.strides = {s1 ,ge::ops::One};
+  *load.y.repeats = {s1, s0};
+
+  Sum sum("sum");
+  sum.attr.sched.axis = {z0.id, z1.id};
+  sum.x = load.y;
+  *sum.y.axis = {z0.id, z1.id};
+  sum.y.dtype = ge::DT_FLOAT;
+  *sum.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *sum.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Store store_op1("store1");
+  store_op1.attr.sched.axis = {z0.id, z1.id};
+  store_op1.x = sum.y;
+  *store_op1.y.axis = {z0.id, z1.id};
+  store_op1.y.dtype = ge::DT_FLOAT;
+  *store_op1.y.axis = {z0.id,z1.id};
+  *store_op1.y.strides = {ge::ops::Zero, ge::ops::Zero};
+  *store_op1.y.repeats = {ge::ops::One, ge::ops::One};
+
+  Output output_op("output");
+  output_op.x = store_op1.y;
+  output_op.y.dtype = ge::DT_FLOAT;
+  output_op.ir_attr.SetIndex(0);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  int res = optimizer.Optimize(graph, schedule_results);
+  EXPECT_EQ(res, 0);
+}

@@ -1428,7 +1428,7 @@ TEST_F(OptimizerSt, TestPackGraph_OptimizeFailedWithReduce) {
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_NE(optimizer.Optimize(compute_graph, schedule_results), 0);
+  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
 }
 
 TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {

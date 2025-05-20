@@ -431,6 +431,82 @@ Status ScalarBroadcastOptimization(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
+bool IsNodeNeedAxis(const ge::AscNode &node) {
+  const static std::set<ge::ComputeType> no_axis_types{ ge::ComputeType::kComputeInvalid };
+  return no_axis_types.count(node.attr.api.compute_type) == 0;
+}
+
+bool IsAllReduce(ge::AscNode &node) {
+  std::vector<ascir::AxisId> axes;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
+  std::vector<ascir::SizeExpr> src_strides;
+  std::vector<ascir::SizeExpr> dst_strides = node.outputs[0].attr.strides;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetReduceInputStrides(node, src_strides), "Get loop strides failed.");
+  GE_ASSERT_TRUE((src_strides.size() == node.outputs[0].attr.strides.size()),
+                 "The output dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", dst_strides.size(),
+                 src_strides.size());
+  GE_ASSERT_TRUE((src_strides.size() == axes.size()),
+                 "The input dim cnt [%zu] of reduce mismatch with input dim cnt [%zu].", src_strides.size(),
+                 axes.size());
+  std::vector<ascir::AxisId> reduce_axes;
+  for (size_t i = 0; i < src_strides.size(); ++i) {
+    if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
+      reduce_axes.push_back(axes[i]);
+    }
+  }
+  return reduce_axes.size() == axes.size();
+}
+
+Status ExpandDimsForAllReduce(ascir::ImplGraph &owner_graph) {
+  std::vector<ascir::AxisId> old_axis_ids;
+  std::vector<ascir::AxisId> new_axis_ids;
+  for (auto node : owner_graph.GetAllNodes()) {
+    if (node->attr.api.compute_type == ge::ComputeType::kComputeReduce) {
+      if (!IsAllReduce(*node)) {
+        continue;
+      }
+      // 新增轴的名字怎么保证不重复
+      Axis const_axis = owner_graph.CreateAxis("axis_1d", ge::ops::One);
+      old_axis_ids = node->attr.sched.axis;
+      new_axis_ids.push_back(const_axis.id);
+      new_axis_ids.insert(new_axis_ids.end(), old_axis_ids.begin(), old_axis_ids.end());
+      break;
+    }
+  }
+  if (new_axis_ids.empty()) {
+    return ge::SUCCESS;
+  }
+  GELOGD("Expand dims dor all reduce graph:%s", owner_graph.GetName().c_str());
+  for (auto node : owner_graph.GetAllNodes()) {
+    if (!IsNodeNeedAxis(*node)) {
+      continue;
+    }
+    auto cur_axis_ids = node->attr.sched.axis;
+    GE_ASSERT_TRUE(!cur_axis_ids.empty() && cur_axis_ids == old_axis_ids,
+      "Expand dims for all reduce failed node:%s, Axis id mismatches with reduce, cannot be modified.",
+      node->GetName().c_str());
+    node->attr.sched.axis = new_axis_ids;
+    for (const auto output_attr : node->outputs()) {
+      output_attr->attr.axis = new_axis_ids;
+      GE_ASSERT_TRUE(output_attr->attr.strides.size() == old_axis_ids.size(),
+        "Expand dims for all reduce failed node:%s, Strides mismatches with reduce, cannot be modified.",
+        node->GetName().c_str());
+      GE_ASSERT_TRUE(output_attr->attr.repeats.size() == old_axis_ids.size(),
+        "Expand dims for all reduce failed node:%s, Repeats mismatches with reduce, cannot be modified.",
+        node->GetName().c_str());
+      if (output_attr->attr.strides[0UL] == 0) {
+        output_attr->attr.strides.insert(output_attr->attr.strides.begin(), ge::ops::One);
+      }
+      else {
+        output_attr->attr.strides.insert(output_attr->attr.strides.begin(),
+          ge::sym::Mul(output_attr->attr.repeats[0UL], output_attr->attr.strides[0UL]));
+      }
+      output_attr->attr.repeats.insert(output_attr->attr.repeats.begin(), ge::ops::One);
+    }
+  }
+  return ge::SUCCESS;
+}
+
 using PassFunc = std::function<int32_t(ascir::ImplGraph &owner_graph)>;
 
 template <typename func = PassFunc, typename... PassFuncs>
@@ -714,7 +790,7 @@ Status Optimizer::BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::
 
 Status Optimizer::GraphPass(ascir::ImplGraph &impl_graph) const {
   return RunPass(impl_graph, StoreLoadCancellation, BroadcastConstToStore, ScalarTo1DTensor, SetAxisInfoForScalar,
-                 ScalarBroadcastOptimization);
+                 ScalarBroadcastOptimization, ExpandDimsForAllReduce);
 }
 
 Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
