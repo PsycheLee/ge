@@ -42,12 +42,10 @@ inline bool IsTorchDataType(const NodePtr &node) {
 }
 
 inline bool IsGatherDataType(const NodePtr &node) {
-  printf("=== IsGatherDataType ===\n");
   return node->GetType() == kGatherType;
 }
 
 inline bool IsGatherNode(const NodePtr &node) {
-  printf("=== IsGatherNode ===\n");
   const auto out_anchor = node->GetOutDataAnchor(0);
   GE_ASSERT_NOTNULL(out_anchor);
   for (const auto &peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
@@ -55,11 +53,9 @@ inline bool IsGatherNode(const NodePtr &node) {
     const auto peer_in_node = peer_in_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(peer_in_node);
     if (IsGatherDataType(peer_in_node)) {
-      printf("=== IsGatherNode 58 ===\n");
       return true;
     }
   }
-  printf("=== IsGatherNode 62 ===\n");
   return false;
 }
 
