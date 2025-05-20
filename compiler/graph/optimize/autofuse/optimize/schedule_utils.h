@@ -255,6 +255,9 @@ class ScheduleUtils {
 
   static bool NotNeedAlignVectorStride(const ge::AscGraph &graph);
 
+  static bool IsIntervalBroadcast(const std::vector<ge::Expression> &in_repeats,
+                                  const std::vector<ge::Expression> &out_repeats);
+
   static bool IsComputeNodes(const ascir::NodeView &node) {
     for (auto &out_node : node->GetOutDataNodes()) {
       auto cur_node = std::dynamic_pointer_cast<ge::AscNode>(out_node);

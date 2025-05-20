@@ -135,6 +135,38 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
   return true;
 }
 
+/**
+ * 判断两个级联的broadcast节点，是否是ABAB或BABA这种场景
+ */
+bool ScheduleUtils::IsIntervalBroadcast(const std::vector<ge::Expression> &in_repeats,
+                                        const std::vector<ge::Expression> &out_repeats) {
+  if (in_repeats.size() != out_repeats.size()) {
+    return false;
+  }
+  constexpr int64_t api_support_brc_axes_cnt = 2L; // 目前api只支持同时广播两根轴
+  constexpr int64_t api_support_vec_axes_cnt = 4L; // 目前api只支持ABAB、BABA、BAB 三种场景，最多支持4根向量化轴
+  int64_t brc_cnt = 0L;
+  int64_t pre_brc_index = -1L;
+
+  for (size_t i = 0UL; i < in_repeats.size(); ++i) {
+    if (in_repeats[i] == out_repeats[i]) {
+      continue;
+    }
+    brc_cnt++;
+    if (brc_cnt == 1L) {
+      pre_brc_index = static_cast<int64_t>(i);
+    } else if (brc_cnt == api_support_brc_axes_cnt) {
+      if (static_cast<int64_t>(i) - pre_brc_index != api_support_brc_axes_cnt) {
+        return false;
+      }
+    } else {
+      return false;
+    }
+  }
+
+  return brc_cnt == api_support_brc_axes_cnt && in_repeats.size() <= api_support_vec_axes_cnt;
+}
+
 std::vector<NodePtr> FindNodeSequence(NodePtr start_node) {
   std::vector<NodePtr> sequence;
   if (start_node == nullptr) {

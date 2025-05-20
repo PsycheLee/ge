@@ -3063,6 +3063,102 @@ TEST_F(OptimizerSt, RemovePad_not_align_broadcast) {
   EXPECT_EQ(impl1_remove_pad2_out_strides, "(s1 * s2), 1, ");
 }
 
+/**
+ *                 store
+ *                 |
+ *               brc1 (s0, s1, s2)
+ *                |
+ *              brc0 (1, s1, s2)
+ *               |
+ *             load0 (1, s1, 1)
+ *              |
+ *            data0 (1, s1, 1)
+ */
+TEST_F(OptimizerSt, RemoveContinuesBroadcast_BAB) {
+  ge::AscGraph graph("RemoveContinuesBroadcast_BAB");
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  ge::ascir_op::Data data0("data0", graph);
+  data0.ir_attr.SetIndex(0);
+  data0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  data0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  data0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  data0.y.dtype = ge::DT_FLOAT16;
+  *data0.y.axis = {z0.id, z1.id, z2.id};
+  *data0.y.repeats = {One, s1, One};
+  *data0.y.strides = {Zero, One, Zero};
+
+  ge::ascir_op::Load load0("load0");
+  graph.AddNode(load0);
+  load0.x = data0.y;
+  load0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.y.dtype = ge::DT_FLOAT16;
+  *load0.y.axis = {z0.id, z1.id, z2.id};
+  *load0.y.repeats = {One, s1, One};
+  *load0.y.strides = {Zero, One, Zero};
+
+  ge::ascir_op::Broadcast brc0("brc0");
+  graph.AddNode(brc0);
+  brc0.x = load0.y;
+  brc0.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc0.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc0.y.dtype = ge::DT_FLOAT16;
+  *brc0.y.axis = {z0.id, z1.id, z2.id};
+  *brc0.y.repeats = {One, s1, s2};
+  *brc0.y.strides = {Zero, s2, One};
+
+  ge::ascir_op::Broadcast brc1("brc1");
+  graph.AddNode(brc1);
+  brc1.x = brc0.y;
+  brc1.attr.sched.axis = {z0.id, z1.id, z2.id};
+  brc1.attr.api.compute_type = ComputeType::kComputeBroadcast;
+  brc1.y.dtype = ge::DT_FLOAT16;
+  *brc1.y.axis = {z0.id, z1.id, z2.id};
+  *brc1.y.repeats = {s0, s1, s2};
+  *brc1.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Store store("store");
+  graph.AddNode(store);
+  store.x = brc1.y;
+  store.attr.sched.axis = {z0.id, z1.id, z2.id};
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.y.dtype = ge::DT_FLOAT16;
+  *store.y.axis = {z0.id, z1.id, z2.id};
+  *store.y.repeats = {s0, s1, s2};
+  *store.y.strides = {s1 * s2, s2, One};
+
+  ge::ascir_op::Output y("y");
+  y.ir_attr.SetIndex(0);
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, z1.id, z2.id};
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.y.dtype = ge::DT_FLOAT16;
+  *y.y.axis = {z0.id, z1.id, z2.id};
+  *y.y.repeats = {s0, s1, s2};
+  *y.y.strides = {s1 * s2, s2, One};
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  Status res = optimizer.Optimize(graph, schedule_results);
+  EXPECT_EQ(res, ge::SUCCESS);
+  EXPECT_EQ(schedule_results.size(), 1UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  auto impl_graphs = schedule_results[0].schedule_groups[0].impl_graphs;
+  EXPECT_EQ(impl_graphs.size(), 6);
+  EXPECT_EQ(impl_graphs[0].FindNode("brc0"), nullptr);
+  EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
+  auto impl_grp_0_brc1 = impl_graphs[0].FindNode("brc1");
+  auto brc1_input_repeats = ExpressToStr(impl_grp_0_brc1->inputs[0].attr.repeats);
+  EXPECT_EQ(brc1_input_repeats, "1, 1, 1, s1, 1, ");
+}
+
 TEST_F(OptimizerSt, concat_last1dim) {
   ge::AscGraph graph("LoadAbsStore");
   auto s0 = graph.CreateSizeVar("s0");
@@ -3543,21 +3639,20 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
     *load_op.y.axis = {z0.id, z1.id};
     load_op.y.dtype = ge::DT_FLOAT16;
     *load_op.y.repeats = {s0, s1, s2};
-    *load_op.y.strides = {s1*s2, s2, ge::ops::One};
+    *load_op.y.strides = {s1 * s2, s2, ge::ops::One};
   }
   load_op1.attr.sched.axis = {z1.id, z0.id, z2.id};
   *load_op1.y.axis = {z1.id, z0.id, z2.id};
   *load_op1.y.repeats = {s1, s0, s2};
-  *load_op1.y.strides = {s0*s2, s2, ge::ops::One};
+  *load_op1.y.strides = {s0 * s2, s2, ge::ops::One};
 
   ascir_op::Transpose transpose_op("transpose");
   transpose_op.attr.sched.axis = {z0.id, z1.id, z2.id};
   transpose_op.x = load_op1.y;
   transpose_op.y.dtype = ge::DT_FLOAT16;
   *transpose_op.y.axis = {z0.id, z1.id, z2.id};
-  *transpose_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *transpose_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *transpose_op.y.repeats = {s0, s1, s2};
-
 
   ascir_op::Add add_op("add");
   add_op.attr.sched.axis = {z0.id, z1.id, z2.id};
@@ -3565,7 +3660,7 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
   add_op.x2 = load_op3.y;
   add_op.y.dtype = ge::DT_FLOAT16;
   *add_op.y.axis = {z0.id, z1.id, z2.id};
-  *add_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *add_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *add_op.y.repeats = {s0, s1, s2};
 
   ascir_op::Mul mul_op("mul");
@@ -3574,7 +3669,7 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
   mul_op.x2 = add_op.y;
   mul_op.y.dtype = ge::DT_FLOAT16;
   *mul_op.y.axis = {z0.id, z1.id, z2.id};
-  *mul_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *mul_op.y.strides = {s1 * s2, s2, ge::ops::One};
   *mul_op.y.repeats = {s0, s1, s2};
 
   Store store_op("store");
@@ -3584,7 +3679,7 @@ TEST_F(OptimizerSt, TransposeLongTailWithoutUB) {
   store_op.y.dtype = ge::DT_FLOAT16;
   *store_op.y.axis = {z0.id, z1.id, z2.id};
   *store_op.y.repeats = {s0, s1, s2};
-  *store_op.y.strides = {s1*s2, s2, ge::ops::One};
+  *store_op.y.strides = {s1 * s2, s2, ge::ops::One};
   store_op.ir_attr.SetOffset(Symbol(0));
 
   Output y_op("y");

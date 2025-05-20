@@ -75,12 +75,18 @@ bool IsContinuesBroadcast(const ascir::ImplGraph &impl_graph, const ge::AscNodeP
     return false;
   }
 
-  bool is_continues = optimize::ScheduleUtils::IsContinuesBroadcast(in_vec_repeats, out_vec_repeats);
-  if (is_continues) {
+  if (optimize::ScheduleUtils::IsContinuesBroadcast(in_vec_repeats, out_vec_repeats)) {
     GELOGD("Graph [%s], [%s] and [%s], find continues broadcast", impl_graph.GetName().c_str(), brc_node->GetNamePtr(),
            pre_node->GetNamePtr());
+    return true;
   }
-  return is_continues;
+
+  if (optimize::ScheduleUtils::IsIntervalBroadcast(in_vec_repeats, out_vec_repeats)) {
+    GELOGD("Graph [%s], [%s] and [%s], find interval broadcast(ABAB/BABA)", impl_graph.GetName().c_str(),
+           brc_node->GetNamePtr(), pre_node->GetNamePtr());
+    return true;
+  }
+  return false;
 }
 
 Status RemoveNode(const ascir::ImplGraph &impl_graph, const ge::AscNodePtr &node,
