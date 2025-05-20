@@ -112,8 +112,7 @@ ge::Status ProfilingInit::InitProfOptions(const std::map<std::string, std::strin
       GE_ASSERT_EQ(strncpy_s(prof_conf.options, MSPROF_OPTIONS_DEF_LEN_MAX, prof_conf_options,
                              MSPROF_OPTIONS_DEF_LEN_MAX - 1U), EN_OK);
     }
-    GELOGI("The profiling in env, profiling_mode:[%s], prof_conf.options:[%s].",
-           env_profiling_mode, prof_conf.options);
+    GELOGI("The profiling in env, prof_conf.options:[%s].", prof_conf.options);
      // set default value
     if (strcmp(prof_conf.options, "\0") == 0) {
       const char* default_options = "{\"output\":\"./\",\"training_trace\":\"on\",\"task_trace\":\"on\","\
