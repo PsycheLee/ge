@@ -652,7 +652,9 @@ Status ModifyTensorDescStorageFormatAndShape(const OpDescPtr &op_desc, Idx2Tenso
     ge::TensorUtils::SetSize(*idx_2_tensor_desc.second, size);
     // this attr means its heavy op, its stroage format will be spread to other op by fe.
     if (storage_shape_dims.empty()) {
-      AttrUtils::SetBool(op_desc, ATTR_NAME_IS_HEAVY_OP, true);
+      bool enable_storage_format_spread = true;
+      AttrUtils::GetBool(op_desc, "_enable_storage_format_spread", enable_storage_format_spread);
+      GE_ASSERT_TRUE(AttrUtils::SetBool(op_desc, ATTR_NAME_IS_HEAVY_OP, enable_storage_format_spread));
     }
   }
   return SUCCESS;

@@ -1466,7 +1466,7 @@ TEST_F(UtestGraphPreproces, PrepareRunningFormatRefiner_input_output_storage_for
 
   auto target_output = graph_prepare.compute_graph_->FindNode("netoutput");
   bool is_out_heavy_op = false;
-  AttrUtils::GetBool(target_data->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_out_heavy_op);
+  AttrUtils::GetBool(target_output->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_out_heavy_op);
   EXPECT_FALSE(is_out_heavy_op);
   // check storage shape
   auto target_tensor_desc = target_data->GetOpDesc()->GetInputDescPtr(0);
@@ -1517,6 +1517,50 @@ TEST_F(UtestGraphPreproces, PrepareRunningFormatRefiner_input_output_storage_for
   EXPECT_TRUE(is_out_heavy_op);
 }
 
+/**
+ *     data
+ *      |
+ *    netoutput
+ *
+ *    origin format: NCHW
+ *    origin shape: [3,8,8]
+ *    storage format:FORMAT_FRACTAL_Z
+ *    storage shape:[64,1,16,16]
+ */
+TEST_F(UtestGraphPreproces, PrepareRunningFormatRefiner_input_storage_format_without_spread) {
+  // build test graph
+  auto builder = ut::GraphBuilder("graph1");
+  auto data = builder.AddNode("data", DATA, 1, 1, ge::FORMAT_NCHW, DT_FLOAT16, {3,8,8});
+  AttrUtils::SetBool(data->GetOpDesc(), "_enable_storage_format_spread", false);
+  auto tensor_desc = data->GetOpDesc()->MutableInputDesc(0U);
+  SetStorageFormatAndShape(tensor_desc, ge::FORMAT_FRACTAL_Z, {}, "1000");
+
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 1, ge::FORMAT_NCHW, DT_FLOAT16, {3,8,8});
+  auto out_tensor_desc = netoutput->GetOpDesc()->MutableInputDesc(0U);
+  SetStorageFormatAndShape(out_tensor_desc, ge::FORMAT_FRACTAL_Z, {}, "1000");
+  builder.AddDataEdge(data, 0, netoutput, 0);
+
+  // test PrepareRunningFormatRefiner
+  ge::GraphPrepare graph_prepare;
+  graph_prepare.compute_graph_ = builder.GetGraph();
+  EXPECT_EQ(graph_prepare.PrepareRunningFormatRefiner(), GRAPH_SUCCESS);
+
+  // check heavy op attr
+  auto target_data = graph_prepare.compute_graph_->FindNode("data");
+  bool is_data_heavy_op= true;
+  EXPECT_TRUE(AttrUtils::GetBool(target_data->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_data_heavy_op));
+  EXPECT_FALSE(is_data_heavy_op);
+  // check storage shape / storage format on tensor
+  auto input_desc = target_data->GetOpDesc()->GetInputDescPtr(0);
+  auto output_desc = target_data->GetOpDesc()->GetOutputDescPtr(0);
+
+  CheckStorageFormatAndShape(input_desc, FORMAT_FRACTAL_Z, {64,1,16,16}, "CHW");
+
+  auto target_output = graph_prepare.compute_graph_->FindNode("netoutput");
+  bool is_out_heavy_op = false;
+  AttrUtils::GetBool(target_output->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_out_heavy_op);
+  EXPECT_TRUE(is_out_heavy_op);
+}
 /*
  *  refdata   data
  *      \     /
