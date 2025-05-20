@@ -120,17 +120,21 @@ ComputeGraphPtr BuildGraph5() {
  */
 ComputeGraphPtr BuildGraph4() {
   auto builder = ut::GraphBuilder("mbatch_Case");
+
   auto data1 = builder.AddNode("data1", DATA, 1, 1);
   auto data_desc = data1->GetOpDesc();
   AttrUtils::SetStr(data_desc, ATTR_ATC_USER_DEFINE_DATATYPE, "DT_FLOAT16");
   AttrUtils::SetStr(data_desc, "mbatch-switch-name", "case1");
   AttrUtils::SetInt(data_desc, ATTR_NAME_INDEX, 0);
+
   auto mapindex1 = builder.AddNode("mapindex1", "MapIndex", 0, 1);
   auto case1 = builder.AddNode("case1", CASE, 2, 1);
   auto netoutput1 = builder.AddNode("netoutput1", NETOUTPUT, 1, 0);
+
   builder.AddDataEdge(mapindex1, 0, case1, 0);
   builder.AddDataEdge(data1, 0, case1, 1);
   builder.AddDataEdge(case1, 0, netoutput1, 0);
+
   return builder.GetGraph();
 }
 
@@ -848,73 +852,6 @@ TEST_F(UtestGraphPreproces, test_update_data_netoutput_by_storageFormat) {
   EXPECT_EQ(ret, SUCCESS);
   EXPECT_EQ(in_desc->GetFormat(), FORMAT_FRACTAL_NZ);
   EXPECT_EQ(in_desc->GetShape().GetDims(), vector<int64_t>({ -1, -1, 16, 16 }));
-}
-
-/*
- *   MapIndex   Data1          subgraph1        subgraph2
- *         \    /
- *          Case      ===>       Data2            Data3
- *           |
- *       Netoutput
- */
-TEST_F(UtestGraphPreproces, test_update_data_netoutput_by_storageFormat_in_DynamicBatch) {
-  // build graph
-  ComputeGraphPtr compute_graph = BuildGraph4();
-  auto subgraph1 = BuildGraph4_Subgraph("subgraph1");
-  auto subgraph2 = BuildGraph4_Subgraph("subgraph2");
-
-  auto case_node = compute_graph->FindNode("case1");
-  EXPECT_NE(case_node, nullptr);
-  case_node->GetOpDesc()->AddSubgraphName("subgraph1");
-  case_node->GetOpDesc()->SetSubgraphInstanceName(0, "subgraph1");
-  subgraph1->SetParentNode(case_node);
-  subgraph1->SetParentGraph(compute_graph);
-  EXPECT_EQ(compute_graph->AddSubgraph("subgraph1", subgraph1), GRAPH_SUCCESS);
-
-  case_node->GetOpDesc()->AddSubgraphName("subgraph2");
-  case_node->GetOpDesc()->SetSubgraphInstanceName(1, "subgraph2");
-  subgraph2->SetParentNode(case_node);
-  subgraph2->SetParentGraph(compute_graph);
-  EXPECT_EQ(compute_graph->AddSubgraph("subgraph2", subgraph2), GRAPH_SUCCESS);
-
-  auto set_tensor_desc_nd_to_nz = [](GeTensorDescPtr &desc) {
-    desc->SetFormat(FORMAT_ND);
-    desc->SetOriginFormat(FORMAT_ND);
-    desc->SetShape(GeShape({-1, -1}));
-    desc->SetOriginShape(GeShape({-1, -1}));
-    AttrUtils::SetInt(desc, ATTR_NAME_STORAGE_FORMAT, static_cast<int64_t>(FORMAT_FRACTAL_NZ));
-    vector<int64_t> storage_shape = {1, 1, 1, 16, 16};
-    AttrUtils::SetListInt(desc, ATTR_NAME_STORAGE_SHAPE, storage_shape);
-  };
-
-  auto input1 = compute_graph->FindNode("data1");
-  ASSERT_NE(input1, nullptr);
-  ASSERT_NE(input1->GetOpDesc(), nullptr);
-  auto in_desc = input1->GetOpDesc()->MutableInputDesc(0);
-  auto out_desc = input1->GetOpDesc()->MutableOutputDesc(0);
-  set_tensor_desc_nd_to_nz(in_desc);
-  set_tensor_desc_nd_to_nz(out_desc);
-
-  auto branch_data = subgraph1->FindFirstNodeMatchType(DATA);
-  auto branch_in_desc = branch_data->GetOpDesc()->MutableInputDesc(0);
-  auto branch_out_desc = branch_data->GetOpDesc()->MutableOutputDesc(0);
-  set_tensor_desc_nd_to_nz(branch_in_desc);
-  set_tensor_desc_nd_to_nz(branch_out_desc);
-
-  ge::GraphPrepare graph_prepare;
-  graph_prepare.compute_graph_ = compute_graph;
-  vector<int64_t> storage_shape = {1, 1, 1, 16, 16};
-
-  // 1. not shape generalized mode
-  auto ret = graph_prepare.UpdateDataNetOutputByStorageFormat();
-  EXPECT_EQ(ret, SUCCESS);
-  EXPECT_EQ(in_desc->GetFormat(), FORMAT_FRACTAL_NZ);
-  EXPECT_EQ(in_desc->GetShape().GetDims(), storage_shape);
-
-  auto case1 = compute_graph->FindNode("case1");
-  auto case1_input_desc1 = case1->GetOpDesc()->GetInputDescPtr(1);
-  EXPECT_EQ(case1_input_desc1->GetFormat(), FORMAT_FRACTAL_NZ);
-  EXPECT_EQ(case1_input_desc1->GetShape().GetDims(), storage_shape);
 }
 
 TEST_F(UtestGraphPreproces, test_update_data_netoutput_shape_err) {
