@@ -80,6 +80,9 @@ graphStatus InferShape4ConcatV2Common(gert::InferSymbolShapeContext *context, in
         continue;
       }
       ASSERT_SYMBOL_EQ(input_i_shape->GetDim(check_dim), out_shape->GetDim(check_dim));
+      if (!out_shape->GetDim(check_dim).IsConstExpr() && input_i_shape->GetDim(check_dim).IsConstExpr()) {
+        out_shape->MutableDims()[check_dim] = input_i_shape->GetDim(check_dim);
+      }
     }
 
     // 满足上述约束后，则累加拼接轴的维数

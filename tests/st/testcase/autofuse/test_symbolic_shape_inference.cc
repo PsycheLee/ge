@@ -2424,6 +2424,128 @@ TEST_F(SymbolicShapeInferenceST, test_guard_check_graph2) {
   }
 }
 
+/*   [-1, 29, 39]
+     Data0      Data1[41, 29, 39]
+      |        /
+       |      /             Data2[41, 29, 39]
+       ConcatV2               /
+          \     \            /
+            \      Sigmoid  /
+             \      |     /
+                ConcatV2 [82, 87, 39]
+                    |
+                 Output
+*/
+TEST_F(SymbolicShapeInferenceST, test_ConcatV2_const_shape_replace) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
+  auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);
+  auto data2 = EsCreateGraphInputWithDetails(graph_, 2, "data2", nullptr);
+  ASSERT_NE(data0, nullptr);
+  ASSERT_NE(data1, nullptr);
+  ASSERT_NE(data2, nullptr);
+
+  std::vector<EsbTensor *> inputs = {data0, data1};
+  auto concat = EsConcatV2D(inputs.data(), 2, 0, 1);
+  auto sigmod = EsSigmoid(concat);
+  std::vector<EsbTensor *> inputs2 = {concat, sigmod, data2};
+  auto concat2 = EsConcatV2D(inputs2.data(), 3, 1, 1);
+
+  ASSERT_EQ(EsSetGraphOutput(concat2, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+  auto data_node0 = cg->FindNode("data0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, 29, 39}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, 29, 39}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT32);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, 29, 39}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, 29, 39}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT32);
+
+  auto data_node1 = cg->FindNode("data1");
+  ASSERT_NE(data_node1, nullptr);
+  auto data_op_desc1 = data_node1->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc1, "index", 1);
+  data_op_desc1->MutableInputDesc(0)->SetShape(GeShape({41, 29, 39}));
+  data_op_desc1->MutableInputDesc(0)->SetOriginShape(GeShape({41, 29, 39}));
+  data_op_desc1->MutableInputDesc(0)->SetDataType(DT_INT32);
+  data_op_desc1->MutableOutputDesc(0)->SetShape(GeShape({41, 29, 39}));
+  data_op_desc1->MutableOutputDesc(0)->SetOriginShape(GeShape({41, 29, 39}));
+  data_op_desc1->MutableOutputDesc(0)->SetDataType(DT_INT32);
+
+  auto data_node2 = cg->FindNode("data2");
+  ASSERT_NE(data_node2, nullptr);
+  auto data_op_desc2 = data_node2->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc2, "index", 2);
+  data_op_desc2->MutableInputDesc(0)->SetShape(GeShape({82, 29, 39}));
+  data_op_desc2->MutableInputDesc(0)->SetOriginShape(GeShape({82, 29, 39}));
+  data_op_desc2->MutableInputDesc(0)->SetDataType(DT_INT32);
+  data_op_desc2->MutableOutputDesc(0)->SetShape(GeShape({82, 29, 39}));
+  data_op_desc2->MutableOutputDesc(0)->SetOriginShape(GeShape({82, 29, 39}));
+  data_op_desc2->MutableOutputDesc(0)->SetDataType(DT_INT32);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {41, 29, 39};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT32};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  std::vector<int64_t> dims_vec1 = {41, 29, 39};
+  ge::Shape shape1({dims_vec1});
+  ge::TensorDesc td1{shape1, ge::FORMAT_ND, DT_INT32};
+  td1.SetOriginShape(shape1);
+  ge::Tensor tensor1{td1};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor1));
+
+  std::vector<int64_t> dims_vec2 = {82, 29, 39};
+  ge::Shape shape2({dims_vec2});
+  ge::TensorDesc td2{shape2, ge::FORMAT_ND, DT_INT32};
+  td2.SetOriginShape(shape2);
+  ge::Tensor tensor2{td2};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor2));
+
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+
+  auto data_symbol_attr0 = data_op_desc0->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr0, nullptr);
+  auto symbol_shape0 = data_symbol_attr0->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape0.GetDimNum(), 3);
+  EXPECT_EQ(std::string(symbol_shape0.GetDim(0).Serialize().get()), "s0");
+
+  auto data_symbol_attr1 = data_op_desc1->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr1, nullptr);
+  auto symbol_shape1 = data_symbol_attr1->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape1.GetDimNum(), 3);
+  EXPECT_EQ(std::string(symbol_shape1.GetDim(0).Serialize().get()), "41");
+
+  auto data_symbol_attr2 = data_op_desc2->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(data_symbol_attr2, nullptr);
+  auto symbol_shape2 = data_symbol_attr2->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(symbol_shape2.GetDimNum(), 3);
+  EXPECT_EQ(std::string(symbol_shape2.GetDim(0).Serialize().get()), "82");
+
+  ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
+  auto concatv2d_node = cg->FindNode("ConcatV2D_2");
+  ASSERT_NE(concatv2d_node, nullptr);
+  auto concatv2d_op_desc = concatv2d_node->GetOpDesc();
+  ASSERT_NE(concatv2d_op_desc, nullptr);
+  auto concatv2d_attr = concatv2d_op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
+  ASSERT_NE(concatv2d_attr, nullptr);
+  auto concatv2d_symbol_shape = concatv2d_attr->symbolic_tensor.GetOriginSymbolShape();
+  ASSERT_EQ(concatv2d_symbol_shape.GetDimNum(), 3);
+  EXPECT_EQ(std::string(concatv2d_symbol_shape.GetDim(0).Serialize().get()), "82");
+  EXPECT_EQ(std::string(concatv2d_symbol_shape.GetDim(1).Serialize().get()), "87");
+  EXPECT_EQ(std::string(concatv2d_symbol_shape.GetDim(2).Serialize().get()), "39");
+}
+
 TEST_F(SymbolicShapeInferenceST, InferShapeForElu) {
   auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data0", nullptr);
   auto data1 = EsCreateGraphInputWithDetails(graph_, 1, "data1", nullptr);

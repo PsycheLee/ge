@@ -1190,7 +1190,7 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForConcatV2DWithGuard) {
   ASSERT_EQ(guard_infos.size(), 6);
   const std::set<std::string> expect_guard =
       {"ExpectEq(2, s7)", "ExpectEq(3, s1)", "ExpectEq(s0, s2)", "ExpectEq(2, s3)",
-       "ExpectEq(s1, s5)", "ExpectEq(s0, s4)"};
+       "ExpectEq(s1, s5)", "ExpectEq(s0, s4)", "ExpectEq(3, s5)"};
   for (auto &iter : guard_infos) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
