@@ -201,6 +201,20 @@ graphStatus InferShape4LayerNormV3(gert::InferSymbolShapeContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+graphStatus InferShapeForBNTrainingUpdateGrad(gert::InferSymbolShapeContext *context) {
+  const auto input_batch_mean_shape = context->GetInputSymbolShape(2);
+  GE_ASSERT_NOTNULL(input_batch_mean_shape);
+  auto output_diff_scale_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(output_diff_scale_shape);
+  auto output_diff_offset_shape = context->GetOutputSymbolShape(1);
+  GE_ASSERT_NOTNULL(output_diff_offset_shape);
+  *output_diff_scale_shape = *input_batch_mean_shape;
+  *output_diff_offset_shape = *input_batch_mean_shape;
+  return ge::GRAPH_SUCCESS;
+}
+
+IMPL_OP_INFER_SYMBOL_SHAPE(BNTrainingUpdateGrad).InferSymbolShape(InferShapeForBNTrainingUpdateGrad);
+
 IMPL_OP_INFER_SYMBOL_SHAPE(ReduceSum).InferSymbolShape(InferShape4ReduceCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMax).InferSymbolShape(InferShape4ReduceCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(ReduceMin).InferSymbolShape(InferShape4ReduceCommon);
