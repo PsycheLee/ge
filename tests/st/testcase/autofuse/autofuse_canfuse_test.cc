@@ -477,7 +477,7 @@ TEST_F(TestCanfusePass, test_canfuse_bro_and_red_horizontal_fusion_1) {
   const auto &fused_graph = AscGraphUtils::GetComputeGraph(*attr->GetAscGraph());
   std::map<std::string, size_t> node_types_to_count;
   node_types_to_count.emplace("Data", 2);
-  node_types_to_count.emplace("Load", 2);
+  node_types_to_count.emplace("Load", 3);
   node_types_to_count.emplace("Broadcast", 2);
   node_types_to_count.emplace("Add", 2);
   node_types_to_count.emplace("Sum", 1);
@@ -637,7 +637,7 @@ TEST_F(TestCanfusePass, test_canfuse_red_and_bro_vertical_fusion) {
   const auto &fused_graph = AscGraphUtils::GetComputeGraph(*attr->GetAscGraph());
   std::map<std::string, size_t> node_types_to_count;
   node_types_to_count.emplace("Data", 2);
-  node_types_to_count.emplace("Load", 2);
+  node_types_to_count.emplace("Load", 3);
   node_types_to_count.emplace("Broadcast", 1);
   node_types_to_count.emplace("Max", 1);
   node_types_to_count.emplace("Add", 1);

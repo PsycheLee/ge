@@ -335,11 +335,9 @@ Status SuperKernelV2TaskInfo::ParseArgsFormat(const std::vector<ArgDesc> &args_d
           sub_node_args_format_holder.arg_descs.emplace_back(sub_node_args_desc);
           continue;
         }
-        const SkArgDesc *sk_args_desc = reinterpret_cast<const SkArgDesc *>(&sub_node_args_desc);
         ArgDesc args_desc_convert = {};
-        args_desc_convert.addr_type = sk_args_desc->sub_addr_type;
-        args_desc_convert.ir_idx = sk_args_desc->sub_idx;
-        args_desc_convert.folded = sk_args_desc->folded;
+        int32_t sub_id = 0;
+        GE_ASSERT_SUCCESS(ArgsFormatDesc::ConvertArgDescSkToNormal(sub_node_args_desc, args_desc_convert, sub_id));
         sub_node_args_format_holder.arg_descs.emplace_back(args_desc_convert);
         GELOGI("super kernel[%s] has sub node op index[%d], after convert addr type[%d], ir idx[%d]",
           op_desc_->GetNamePtr(), sub_op_id,
@@ -773,12 +771,13 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
           break;
         }
         case AddrType::HIDDEN_INPUT: {
+          const HiddenInputsType hi_type = *reinterpret_cast<const HiddenInputsType *>(arg_format.reserved);
           if (HcomOmeUtil::IsHCOMOp(sub_node_op_desc_list_[node_idx]->GetType())) {
             GE_ASSERT_SUCCESS(SetHcomAttr(node_idx));
           }
           std::vector<void *> context_addrs;
-          GE_ASSERT_SUCCESS(
-              ArgsFormatUtils::GetHcomHiddenInputs(sub_node_op_desc_list_[node_idx], *davinci_model_, context_addrs));
+          GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(sub_node_op_desc_list_[node_idx],
+                                                                 *davinci_model_, context_addrs, hi_type));
           const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
           GE_ASSERT_TRUE(ir_idx < context_addrs.size());
           l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位

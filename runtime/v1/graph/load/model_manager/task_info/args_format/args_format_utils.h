@@ -33,7 +33,8 @@ struct TilingContextAddr {
 class ArgsFormatUtils {
  public:
   static Status GetHcomHiddenInputs(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
-                                    std::vector<void *> &hidden_addrs);
+                                    std::vector<void *> &hidden_addrs,
+                                    const HiddenInputsType hi_type = HiddenInputsType::HCOM);
   static Status SinkTilingContext(const NodePtr &node, DavinciModel &davinci_model,
                                   std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor,
                                   void *platform_infos_addr);
