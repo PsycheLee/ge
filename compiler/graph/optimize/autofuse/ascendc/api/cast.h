@@ -117,16 +117,24 @@ inline __aicore__ void CastExtendWithMaskMode(const AscendC::LocalTensor<OutT> &
   uint16_t src_block_stride = 1;
   uint8_t dst_repeat_stride = output_last_dim_stride * sizeof(OutT) / ONE_BLK_SIZE;
   uint8_t src_repeat_stride = input_last_dim_stride * sizeof(InT) / ONE_BLK_SIZE;
+  AscendC::SetMaskNorm();
+  if (sizeof(InT) > sizeof(OutT)) {
+    AscendC::SetVectorMask<InT, MaskMode::NORMAL>(last_dim);
+  } else {
+    AscendC::SetVectorMask<OutT, MaskMode::NORMAL>(last_dim);
+  }
   for (uint32_t inner_for = 0; inner_for < repeat_throw_for_extent; inner_for++) {
-    AscendC::Cast(dst[inner_for * MAX_REPEAT_TIMES * output_last_dim_stride],
-                  src[inner_for * MAX_REPEAT_TIMES * input_last_dim_stride], GetRoundMode<InT, OutT>(), last_dim,
-                  MAX_REPEAT_TIMES, {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
+    AscendC::Cast<OutT, InT, false>(dst[inner_for * MAX_REPEAT_TIMES * output_last_dim_stride],
+                                    src[inner_for * MAX_REPEAT_TIMES * input_last_dim_stride],
+                                    GetRoundMode<InT, OutT>(), last_dim, MAX_REPEAT_TIMES,
+                                    {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
   }
   if (repeat_reminder != 0) {
     uint32_t dst_offset = repeat_throw_for_extent * MAX_REPEAT_TIMES * output_last_dim_stride;
     uint32_t src_offset = repeat_throw_for_extent * MAX_REPEAT_TIMES * input_last_dim_stride;
-    AscendC::Cast(dst[dst_offset], src[src_offset], GetRoundMode<InT, OutT>(), last_dim, repeat_reminder,
-                  {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
+    AscendC::Cast<OutT, InT, false>(dst[dst_offset], src[src_offset], GetRoundMode<InT, OutT>(), last_dim,
+                                    repeat_reminder,
+                                    {dst_block_stride, src_block_stride, dst_repeat_stride, src_repeat_stride});
   }
 }
 
@@ -137,6 +145,10 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
                                   const uint32_t input_last_dim_stride, const uint32_t output_last_dim_stride,
                                   const uint32_t dtype_size, LocalTensor<uint8_t> &tmp_buf) {
   if constexpr (AscendC::SupportType<InT, half, float>() && AscendC::SupportType<OutT, half, float>()) {
+    if (input_last_dim_stride == output_last_dim_stride) {
+      AscendC::Cast(dst, src, GetRoundMode<InT, OutT>(), output_last_dim_stride * first_dim);
+      return;
+    }
     uint32_t elem_in_one_repeat = ONE_REPEAT_BYTE_SIZE / dtype_size;
     uint32_t repeat_times = first_dim;
     if (last_dim <= elem_in_one_repeat) {
