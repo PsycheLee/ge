@@ -364,7 +364,6 @@ target_link_libraries(graphengine PUBLIC
     ${STUB_LIBS}
     metadef_graph
     crypto_static
-    aihac_codegen_stub
     aihacb_autofusion_stub
 )
 
