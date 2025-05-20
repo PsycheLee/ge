@@ -1,14 +1,13 @@
 #include "gtest/gtest.h"
 #include "ascir_ops.h"
 #include "codegen_kernel.h"
+#include "pow_api_call.h"
 
 using namespace ge::ops;
 using namespace codegen;
 using namespace ge::ascir_op;
 using namespace testing;
 
-extern Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result);
 class PowApiCallTest : public ::testing::Test {
 protected:
     void SetUp() override {}
@@ -78,6 +77,9 @@ TEST_F(PowApiCallTest, PowApiCall_ShouldReturnSuccess_WhenBothInputsAreNotConsta
     Tensor output_tensor(tensor, dtype_name);;
     outputs.push_back(std::ref(output_tensor));
 
-    Status status = PowApiCall(binaryname, tpipe, current_axis, inputs, outputs, api_attr, result);
+    codegen::PowApiCall call("Pow");
+    EXPECT_EQ(call.Init(node), 0);
+
+    Status status = call.Generate(tpipe, current_axis, inputs, outputs, result);
     EXPECT_EQ(status, ge::SUCCESS);
 }

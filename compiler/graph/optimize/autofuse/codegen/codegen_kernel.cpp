@@ -3042,43 +3042,6 @@ Status ZerosLikeApicall(std::string binaryname, const TPipe &tpipe, const std::v
   return ge::SUCCESS;
 }
 
-Status PowApiCall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  (void)binaryname;
-  (void)api_attr;
-  const auto& x1 = inputs[0].get();
-  const auto& x2 = inputs[1].get();
-  const auto& y = outputs[0].get();
-  stringstream ss;
-
-  if (!x1.is_constant && !x2.is_constant) {
-    ss << "Pow("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (!x1.is_constant && x2.is_constant) {
-    ss << "Pow("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << ", "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (x1.is_constant && !x2.is_constant) {
-    ss << "Pow("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << ", "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  }
-
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status ApiCall::PreProcess(const TPipe &tpipe, 
                            const std::vector<ascir::AxisId> &current_axis,
                            const std::vector<std::reference_wrapper<const Tensor>> &outputs, 
@@ -3167,7 +3130,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {LogicalOr::Type, {"LogicalOr", BinaryTmpApicall}},
       {LogicalAnd::Type, {"LogicalAnd", BinaryTmpApicall}},
       {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
-      {Pow::Type, {"Pow", PowApiCall}},
 
       {Max::Type, {"Max", NonDichotomyReduceApicall}},
       {Sum::Type, {"Sum", NonDichotomyReduceApicall}},
@@ -5194,7 +5156,6 @@ REGISTER_API_CALL_INFO(Maximum, ApiCall, AscendC::Max);
 REGISTER_API_CALL_INFO(LogicalOr, ApiCall, LogicalOr);
 REGISTER_API_CALL_INFO(LogicalAnd, ApiCall, LogicalAnd);
 REGISTER_API_CALL_INFO(LogicalNot, ApiCall, LogicalNot);
-REGISTER_API_CALL_INFO(Pow, ApiCall, Pow);
 REGISTER_API_CALL_INFO(Max, ApiCall, Max);
 REGISTER_API_CALL_INFO(Sum, ApiCall, Sum);
 REGISTER_API_CALL_INFO(Min, ApiCall, Min);
