@@ -75,7 +75,6 @@ class GraphPrepare {
   Status VerifyConstOp(const NodePtr &node) const;
   Status CheckUserInput(const std::vector<GeTensor> &user_input);
   Status UpdateDataNetOutputByStorageFormat() const;
-  Status UpdateDataByStorageFormat(const NodePtr &data_node) const;
   Status UpdateConstPlaceHolderByStorageFormat(const NodePtr &node) const;
   Status PrepareOptimize();
   Status TryDoAipp();
