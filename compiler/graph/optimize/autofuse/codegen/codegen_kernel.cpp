@@ -20,6 +20,8 @@ using namespace ascgen_utils;
 namespace {
 constexpr size_t kSingleAxisSize = 1U;
 constexpr size_t kDoubleAxisSize = 2U;
+constexpr size_t kAxisSizeThree = 3U;
+constexpr size_t kAxisSizeFour = 4U;
 constexpr size_t kAxisIndex0 = 0U;
 constexpr size_t kAxisIndex1 = 1U;
 constexpr size_t kAxisIndex2 = 2U;
@@ -2795,10 +2797,15 @@ void BroadcastOneAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &curr
 void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis, const Tensor &input, 
                       const Tensor &output, const std::vector<std::pair<bool, std::vector<uint32_t>>> &merge_groups, 
                       std::string &result) {
-  std::vector<std::string> src_size = {"0", "0", "0", "0"};
-  std::vector<std::string> dst_size = {"0", "0", "0", "0"};
+  const auto vectorize_axis_size = merge_groups.size();
+  std::vector<std::string> src_size(vectorize_axis_size, "0");
+  std::vector<std::string> dst_size(vectorize_axis_size, "0");
   GetBroadcastSizeParameters(tpipe, output, merge_groups, true, src_size);
   GetBroadcastSizeParameters(tpipe, output, merge_groups, false, dst_size);
+  if (vectorize_axis_size == kAxisSizeThree) {
+    src_size.insert(src_size.begin(), "1");
+    dst_size.insert(dst_size.begin(), "1");
+  }
   std::stringstream ss;
   ss << "Broadcast(" << output << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, output) << "], " <<
     input << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, input) << "], " << src_size[kAxisIndex0] << ", " <<
@@ -2843,13 +2850,21 @@ Status BroadcastApiCall(const std::string& api_name, const TPipe &tpipe, const s
     return ge::SUCCESS;
   } 
 
-  constexpr size_t axis_size_four = 4U;
-  if (broadcast_num == kDoubleAxisSize && x.vectorized_axis.size() == axis_size_four) {
+  if (broadcast_num == kDoubleAxisSize &&
+    (merge_groups.size() == kAxisSizeThree || merge_groups.size() == kAxisSizeFour)) {
     BroadcastTwoAxis(tpipe, current_axis, x, y, merge_groups, result);
     return ge::SUCCESS;
   }
 
   GELOGE(ge::FAILED, "BroadcastApiCall don't support multi discontinuous broadcast axis.");
+  GELOGE(ge::FAILED, "x_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s",
+    x.name.c_str(), VectorToStr(x.axis).c_str(), VectorToStr(x.axis_size).c_str(), VectorToStr(x.axis_strides).c_str(),
+    VectorToStr(x.vectorized_axis).c_str(), VectorToStr(x.vectorized_axis_pos).c_str(),
+    VectorToStr(x.vectorized_strides).c_str());
+  GELOGE(ge::FAILED, "y_t_name:%s, axis_id:%s, size:%s, strides:%s, v_axis_id:%s, v_axis_pos:%s, v_strides:%s",
+    y.name.c_str(), VectorToStr(y.axis).c_str(), VectorToStr(y.axis_size).c_str(), VectorToStr(y.axis_strides).c_str(),
+    VectorToStr(y.vectorized_axis).c_str(), VectorToStr(y.vectorized_axis_pos).c_str(),
+    VectorToStr(y.vectorized_strides).c_str());
   return ge::FAILED;
 }
 
