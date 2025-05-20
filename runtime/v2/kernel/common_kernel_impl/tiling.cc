@@ -489,6 +489,7 @@ ge::graphStatus AddTilingCache(KernelContext *context, const TilingCacheKey &key
   new_cache.launch_arg_holder = launch_arg->MakeCopy();
   GE_ASSERT_NOTNULL(new_cache.launch_arg_holder);
   TilingCache *tiling_cache_ptr = tiling_cache_mgr.AddNewCache(key, std::move(new_cache));
+  GE_ASSERT_NOTNULL(tiling_cache_ptr);
   const auto cached_launch_args = static_cast<RtKernelLaunchArgsEx *>(tiling_cache_ptr->GetLaunchArgPtr());
   GE_ASSERT(cached_launch_args);
   cached_launch_args->SetTilingCache(tiling_cache_ptr);
