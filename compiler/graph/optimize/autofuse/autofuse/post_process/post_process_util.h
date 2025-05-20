@@ -76,6 +76,10 @@ inline Status ProcessAscBackendNodes(const ComputeGraphPtr &ge_or_fused_asc_back
       GE_ASSERT_NOTNULL(op_desc);
       const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
       GE_ASSERT_NOTNULL(attr);
+      if (attr->HasFuseType(loop::FuseType::kConcat)){
+        GELOGI("node %s(Concat) don't post process.", node->GetNamePtr());
+        continue;
+      }
       GE_ASSERT_NOTNULL(attr->GetAscGraph());
       const auto fused_graph = AscGraphUtils::GetComputeGraph(*(attr->GetAscGraph()));
       GE_ASSERT_SUCCESS(BackendUtils::AddInputOutputNodesForAscGraph(fused_graph));

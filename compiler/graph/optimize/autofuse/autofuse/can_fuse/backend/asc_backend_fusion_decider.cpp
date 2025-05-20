@@ -248,7 +248,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
     auto data1 = subgraph1_input_nodes.at(same_input.first);
     auto data2 = subgraph2_input_nodes.at(same_input.second);
     // 完全相同的data或者只有一个是view才能合并，包括repeat和strides也要相同，如果不同需要回退接口融合的map信息，保证每个data都有正确的输入
-    if (BackendUtils::TryAscDataNodeMerge(data1, data2)) {
+    if (BackendUtils::TryAscDataNodeMerge(node1, node2, data1, data2)) {
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(data1, data2, {}, {0}));
       del_data_nodes.push_back(data2);
     } else {
@@ -258,8 +258,9 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
     }
   }
   // 处理node1的输出链接node2
-  GE_ASSERT_GRAPH_SUCCESS(LinkAscSubGraphNode(subgraph1_output_nodes, subgraph2_input_nodes, node_fuse_info,
-                                              del_data_nodes, del_output_and_store_nodes, subgraph1_is_reduction));
+  GE_ASSERT_GRAPH_SUCCESS(LinkAscSubGraphNode(node1, node2, subgraph1_output_nodes, subgraph2_input_nodes,
+                                              node_fuse_info, del_data_nodes, del_output_and_store_nodes,
+                                              subgraph1_is_reduction));
 
   // 更新新子图输出
   GE_ASSERT_SUCCESS(
@@ -423,7 +424,7 @@ Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const N
   return SUCCESS;
 }
 
-Status AscBackendFusionDecider::LinkAscSubGraphNode(
+Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const NodePtr &node2,
     std::vector<ge::NodePtr> &outputs, const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
     std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
   for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
@@ -455,7 +456,7 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(
       del_output_and_store_nodes.push_back(output_node);
     }
     // 删除无效的load节点
-    GE_ASSERT_SUCCESS(BackendUtils::DeleteInvalidLoad(store_peer_node, in_anchor_peer, data_node,
+    GE_ASSERT_SUCCESS(BackendUtils::DeleteInvalidLoad(node1, node2, store_peer_node, in_anchor_peer, data_node,
                                                       del_output_and_store_nodes, is_reduction));
   }
   return SUCCESS;

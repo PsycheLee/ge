@@ -6571,7 +6571,7 @@ TEST_F(AscBackendPostProcessorTest, ConcatDontImproveprecision) {
   attr1->SetAscGraph(CreatConcatAscGraphForNoImprovePrecision(add_graph1), loop::FuseType::kConcat);
 
   AscBackendPostProcessor post_processor;
-  EXPECT_NE(post_processor.Do(compute_graph), SUCCESS);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
 
   for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
     printf("ConcatDontImproveprecision node %s %s\n.", node->GetName().c_str(), node->GetType().c_str());

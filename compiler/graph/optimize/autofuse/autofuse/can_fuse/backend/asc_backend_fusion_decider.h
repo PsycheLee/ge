@@ -208,6 +208,8 @@ class AscBackendFusionDecider : public FusionDecider {
   /**
    * 该函数根据子图链接映射关系，将子图的输出节点（store_node）与输入节点（data_node）进行链接，并记录需要删除的节点
    *
+   * @param node1 ascbackend
+   * @param node2 ascbackend
    * @param outputs 子图的输出节点集合
    * @param inputs 子图的输入节点集合
    * @param subgraph_link_map 子图节点链接映射关系，包含输出节点和输入节点的索引对
@@ -215,9 +217,10 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param del_output_and_store_nodes 存储需要删除的store、output节点的向量
    * @return 如果成功链接子图节点，返回SUCCESS；否则返回相应的错误码
    */
-  Status LinkAscSubGraphNode(std::vector<NodePtr> &outputs, const ComputeGraph::Vistor<NodePtr> &inputs,
-                             const NodeFuseInfo &node_fuse_info, std::vector<NodePtr> &del_data_nodes,
-                             std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction);
+  Status LinkAscSubGraphNode(const NodePtr &node1, const NodePtr &node2, std::vector<NodePtr> &outputs,
+                             const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
+                             std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes,
+                             bool is_reduction);
 
   /**
    * 该函数用于将节点输出链接到data节点的输出节点上

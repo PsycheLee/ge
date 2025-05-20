@@ -154,7 +154,7 @@ Status BackendUtils::SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>
 }
 
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
-bool BackendUtils::IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_node) {
+bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node, const NodePtr &data_node) {
   // 如果load后有broadcast或者transpose说明是有view算子的
   NodePtr finded_node = nullptr;
   GE_ASSERT_SUCCESS(BackendUtils::GetViewOpNextNodeByLoad(load_node, finded_node));
@@ -691,8 +691,8 @@ Status BackendUtils::FindPrefaceLoadNodes(const OutDataAnchorPtr &o_anchor, std:
   return SUCCESS;
 }
 
-Status BackendUtils::ProcessViewOps(const NodePtr &store_peer_node, const NodePtr &data_node,
-                                    const NodePtr &load_node) {
+Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
+                                    const NodePtr &data_node, const NodePtr &load_node) {
   std::vector<NodePtr> load_nodes;
   GE_ASSERT_SUCCESS(FindPrefaceLoadNodes(store_peer_node->GetOutDataAnchor(0), load_nodes));
   for (const auto &pre_load_node : load_nodes) {
@@ -702,7 +702,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &store_peer_node, const NodePt
     GE_ASSERT_NOTNULL(node_out_anchor);
     const auto pre_data_node = node_out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(pre_data_node);
-    if (IsSimplestLoad(pre_load_node, pre_data_node)) {
+    if (IsSimplestLoad(node1, pre_load_node, pre_data_node)) {
       // 如果前序的load是不包含view操作，直接更新data output tensor
       GELOGD(
           "data node: %s(%s) is view , pre graph not reduction, and pre data node: %s(%s) is no view, transfer "
@@ -728,9 +728,9 @@ Status BackendUtils::ProcessViewOps(const NodePtr &store_peer_node, const NodePt
   return SUCCESS;
 }
 
-Status BackendUtils::DeleteInvalidLoad(const NodePtr &store_peer_node, const OutDataAnchorPtr &in_anchor_peer,
-                                       const NodePtr &data_node, std::vector<NodePtr> &del_output_and_store_nodes,
-                                       bool is_reduction) {
+Status BackendUtils::DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
+                                       const OutDataAnchorPtr &in_anchor_peer, const NodePtr &data_node,
+                                       std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
   const auto size = store_peer_node->GetAllOutDataAnchors().size();
   GE_ASSERT_TRUE(size > 0U);
   std::vector<int32_t> node_output_map(size, -1);
@@ -747,7 +747,7 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &store_peer_node, const Out
       continue;
     }
     // 如果load包含了view操作，我们不能删除load节点
-    if (!IsSimplestLoad(load_node, data_node)) {
+    if (!IsSimplestLoad(node2, load_node, data_node)) {
       if (is_reduction) {
         GELOGD(
             "data node: %s(%s) is view and pre graph have view node, transfer data output tensor to store peer node.",
@@ -760,7 +760,7 @@ Status BackendUtils::DeleteInvalidLoad(const NodePtr &store_peer_node, const Out
         if (!is_replaced) {
           is_replaced = true;
           // 如果是非reduction场景的话需要把这个data信息更新到前序子图的data上
-          GE_ASSERT_SUCCESS(ProcessViewOps(store_peer_node, data_node, load_node));
+          GE_ASSERT_SUCCESS(ProcessViewOps(node1, node2, store_peer_node, data_node, load_node));
         }
       }
     }
@@ -1324,11 +1324,11 @@ bool BackendUtils::CheckAxisSubsetRelation(const std::vector<int64_t> &axis1, co
   return false;
 }
 
-bool BackendUtils::ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &load_node1,
-                               const NodePtr &load_node2) {
-  if (IsSimplestLoad(load_node1, node1) && !IsSimplestLoad(load_node2, node2)) {
-    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(node2, node1));
-    const auto data1_out_anchor = node1->GetOutDataAnchor(0);
+bool BackendUtils::ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &data_node1,
+                               const NodePtr &data_node2, const NodePtr &load_node1, const NodePtr &load_node2) {
+  if (IsSimplestLoad(node1, load_node1, data_node1) && !IsSimplestLoad(node2, load_node2, data_node2)) {
+    GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node2, data_node1));
+    const auto data1_out_anchor = data_node1->GetOutDataAnchor(0);
     for (const auto &node_peer_anchor : data1_out_anchor->GetPeerInDataAnchors()) {
       GE_ASSERT_NOTNULL(node_peer_anchor);
       const auto load_node = node_peer_anchor->GetOwnerNode();
@@ -1337,62 +1337,63 @@ bool BackendUtils::ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const
       GE_ASSERT_SUCCESS(FusedBackSteppingViewOp(load_node2, attr_info));
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node, attr_info.broadcast_info));
     }
-    GELOGD("data node: %s(%s) is no view and data node: %s(%s) is view, data node can fuse.", node1->GetNamePtr(),
-           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    GELOGD("data node: %s(%s) is no view and data node: %s(%s) is view, data node can fuse.", data_node1->GetNamePtr(),
+           data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
     return true;
-  } else if (!IsSimplestLoad(load_node1, node1) && IsSimplestLoad(load_node2, node2)) {
-    GELOGD("data node: %s(%s) is view and data node: %s(%s) is no view, data node can fuse.", node1->GetNamePtr(),
-           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+  } else if (!IsSimplestLoad(node1, load_node1, data_node1) && IsSimplestLoad(node2, load_node2, data_node2)) {
+    GELOGD("data node: %s(%s) is view and data node: %s(%s) is no view, data node can fuse.", data_node1->GetNamePtr(),
+           data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
     GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node1, load_node2));
     return true;
   }
   return false;
 }
 
-bool BackendUtils::TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node2) {
-  auto asc_node_op_desc1 = node1->GetOpDesc();
+bool BackendUtils::TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &data_node1,
+                                       const NodePtr &data_node2) {
+  auto asc_node_op_desc1 = data_node1->GetOpDesc();
   GE_ASSERT_NOTNULL(asc_node_op_desc1);
   auto asc_node_output_desc1 = asc_node_op_desc1->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(asc_node_output_desc1);
   auto asc_node_output_tensor_attr1 = asc_node_output_desc1->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(asc_node_output_tensor_attr1);
-  const auto load_node1 = GetDataNextNode(node1);
+  const auto load_node1 = GetDataNextNode(data_node1);
   GE_ASSERT_NOTNULL(load_node1);
 
-  auto asc_node_op_desc2 = node2->GetOpDesc();
+  auto asc_node_op_desc2 = data_node2->GetOpDesc();
   GE_ASSERT_NOTNULL(asc_node_op_desc2);
   auto asc_node_output_desc2 = asc_node_op_desc2->MutableOutputDesc(0);
   GE_ASSERT_NOTNULL(asc_node_output_desc2);
   auto asc_node_output_tensor_attr2 = asc_node_output_desc2->GetAttrsGroup<AscTensorAttr>();
   GE_ASSERT_NOTNULL(asc_node_output_tensor_attr2);
-  const auto load_node2 = GetDataNextNode(node2);
+  const auto load_node2 = GetDataNextNode(data_node2);
   GE_ASSERT_NOTNULL(load_node2);
   if ((asc_node_output_tensor_attr1->repeats == asc_node_output_tensor_attr2->repeats) &&
       (asc_node_output_tensor_attr1->axis == asc_node_output_tensor_attr2->axis) &&
       (asc_node_output_tensor_attr1->strides == asc_node_output_tensor_attr2->strides)) {
-    GELOGD("data node: %s(%s) and data node: %s(%s) same, data node can fuse.", node1->GetNamePtr(),
-           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    GELOGD("data node: %s(%s) and data node: %s(%s) same, data node can fuse.", data_node1->GetNamePtr(),
+           data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
     return true;
   }
 
-  if (ViewOpMerge(node1, node2, load_node1, load_node2)) {
+  if (ViewOpMerge(node1, node2, data_node1, data_node2, load_node1, load_node2)) {
     return true;
   }
   // 非view算子具备子集关系的可以merge
   if (BackendUtils::CheckAxisSubsetRelation(asc_node_output_tensor_attr1->axis, asc_node_output_tensor_attr2->axis)) {
-    const auto data1_out_anchor = node1->GetOutDataAnchor(0);
+    const auto data1_out_anchor = data_node1->GetOutDataAnchor(0);
     for (const auto &node_peer_anchor : data1_out_anchor->GetPeerInDataAnchors()) {
       GE_ASSERT_NOTNULL(node_peer_anchor);
       const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node));
     }
-    GELOGD("data node: %s(%s) and data node: %s(%s) is subset relation, data node can fuse.", node1->GetNamePtr(),
-           node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+    GELOGD("data node: %s(%s) and data node: %s(%s) is subset relation, data node can fuse.", data_node1->GetNamePtr(),
+           data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
     return true;
   }
-  GELOGD("data node: %s(%s) and data node: %s(%s) mismatch, data node can't fuse.", node1->GetNamePtr(),
-         node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());
+  GELOGD("data node: %s(%s) and data node: %s(%s) mismatch, data node can't fuse.", data_node1->GetNamePtr(),
+         data_node1->GetType().c_str(), data_node2->GetNamePtr(), data_node2->GetType().c_str());
   return false;
 }
 

@@ -307,7 +307,7 @@ bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, c
     GE_ASSERT_NOTNULL(node_out_anchor);
     const auto pre_data_node = node_out_anchor->GetOwnerNode();
     GE_ASSERT_NOTNULL(pre_data_node);
-    if (!BackendUtils::IsSimplestLoad(pre_load_node, pre_data_node)) {
+    if (!BackendUtils::IsSimplestLoad(peer_node, pre_load_node, pre_data_node)) {
       GELOGD("cur node %s(%s) ascgraph date node %s(%s) have view op.", peer_node->GetNamePtr(),
              peer_node->GetType().c_str(), pre_data_node->GetNamePtr(), pre_data_node->GetType().c_str());
       return false;
@@ -450,7 +450,7 @@ bool AscGraphAxisMapping::CurNodeInputIsSimplestLoad(const NodePtr &node, const 
     for (const auto &node_peer_anchor : data_out_anchor->GetPeerInDataAnchors()) {
       const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
-      if (!BackendUtils::IsSimplestLoad(load_node, data_node)) {
+      if (!BackendUtils::IsSimplestLoad(node, load_node, data_node)) {
         GELOGD("cur node %s(%s) ascgraph data node %s(%s) have view op.", node->GetNamePtr(), node->GetType().c_str(),
                data_node->GetNamePtr(), data_node->GetType().c_str());
         return false;
@@ -968,8 +968,8 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
     } else {
       if (!CanLoopMerge(node1, node2)) {
         // 不能循环合并时，如果输入node单引用输出、前序子图没有view、后续子图有view可以融合
-        if (!(!CurNodeInputIsSimplestLoad(node2, subgraph_link.second) &&
-              PreNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.HasMulReference() &&
+        if (!(PreNodeInputIsSimplestLoad(node2, subgraph_link.second) &&
+              !CurNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.HasMulReference() &&
               (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
           GELOGD(
               "pre node not single reference or pre node is no simplest load or cur node is simplest load, can't "

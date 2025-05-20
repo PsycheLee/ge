@@ -79,11 +79,12 @@ class BackendUtils {
    * 该函数用于判断两个节点是否是没有view的操作节点。
    * 最简单的load是它们的输入和输出的 repeats 和 strides 完全一致。
    *
+   * @param node ascbackend node。
    * @param data_node 数据节点指针，表示一个操作节点。
    * @param load_node 加载节点指针，表示另一个操作节点。
    * @return 如果两个节点是最简单的操作节点，则返回 true；否则返回 false。
    */
-  static bool IsSimplestLoad(const NodePtr &load_node, const NodePtr &data_node);
+  static bool IsSimplestLoad(const NodePtr &node, const NodePtr &load_node, const NodePtr &data_node);
 
   /**
    * 该函数用于查找指定输出锚点的前置 Load 节点。
@@ -110,9 +111,9 @@ class BackendUtils {
    * @param is_reduction 标识当前节点是否为 Reduction 输出。
    * @return 返回 Status 类型的操作结果，SUCCESS 表示操作成功，其他值表示操作失败。
    */
-  static Status DeleteInvalidLoad(const NodePtr &store_peer_node, const OutDataAnchorPtr &in_anchor_peer,
-                                  const NodePtr &data_node, std::vector<NodePtr> &del_output_and_store_nodes,
-                                  bool is_reduction);
+  static Status DeleteInvalidLoad(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
+                                  const OutDataAnchorPtr &in_anchor_peer, const NodePtr &data_node,
+                                  std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction);
 
   /**
    * 该函数为子图（sub_graph）创建输入数据节点，并将这些数据节点与指定的节点（node）连接。
@@ -388,11 +389,14 @@ class BackendUtils {
    *    4.1 如果一个节点是 view 节点，另一个不是，则返回 true。
    *    4.2 如果两个节点不匹配，则返回 false。
    *
-   * @param node1 第一个数据节点指针
-   * @param node2 第二个数据节点指针
+   * @param node1 第一个ascbackend节点指针
+   * @param node2 第二个ascbackend节点指针
+   * @param data_node1 第一个数据节点指针
+   * @param data_node2 第二个数据节点指针
    * @return 返回 true 表示两个节点可以合并，否则返回 false
    */
-  static bool TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node2);
+  static bool TryAscDataNodeMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &data_node1,
+                                  const NodePtr &data_node2);
 
   /**
    * 该函数用于根据轴映射关系转换轴集合。
@@ -474,12 +478,15 @@ class BackendUtils {
    * 该函数处理View 操作的情况，主要逻辑是根据前序 Load 节点是否包含 View 操作，决定是否需要反推 View 操作并应用到 Data
    * 节点上。
    *
+   * @param node1 前序ascbackend节点。
+   * @param node2 后序ascbackend节点。
    * @param store_peer_node 存储节点的指针，表示前序节点。
    * @param data_node 当前 Data 节点的指针，表示需要处理的节点。
    * @param load_node 当前 Load 节点的指针，表示需要处理的节点。
    * @return 返回 SUCCESS 表示处理成功，否则返回错误状态。
    */
-  static Status ProcessViewOps(const NodePtr &store_peer_node, const NodePtr &data_node, const NodePtr &load_node);
+  static Status ProcessViewOps(const NodePtr &node1, const NodePtr &node2, const NodePtr &store_peer_node,
+                               const NodePtr &data_node, const NodePtr &load_node);
 
   /**
    * 添加ascgraph的输入输出nodes
@@ -620,8 +627,8 @@ class BackendUtils {
   static Status PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
                                              ViewOpAttrInfo &attr_info, bool is_back_broadcast,
                                              const std::string &cur_node_type);
-  static bool ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &load_node1,
-                          const NodePtr &load_node2);
+  static bool ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const NodePtr &data_node1,
+                          const NodePtr &data_node2, const NodePtr &load_node1, const NodePtr &load_node2);
   static Status GetPreStoreNode(const NodePtr &node, const int32_t index, NodePtr &store_node);
   static Status ApplyTransposeOp(const ComputeGraphPtr &graph,
                                  const std::vector<std::pair<int64_t, int64_t>> &transpose_info);
