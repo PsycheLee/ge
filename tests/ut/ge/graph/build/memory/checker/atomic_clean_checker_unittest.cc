@@ -252,10 +252,79 @@ TEST_F(UtestAtomicCleanChecker, AtomicCleanWorkspaceCheckFailed) {
   EXPECT_NE(ret, SUCCESS);
   scatter_nd->GetOpDescBarePtr()->SetWorkspaceBytes(origin_w_size);
 
+  // workspace中offset较多，超过日志长度，分多行打印
+  std::vector<int64_t> long_workspace;
+  std::vector<int64_t> long_workspace_bytes;
+  for (int64_t i = 0; i < 1000; ++i) {
+    long_workspace.emplace_back(i);
+    long_workspace_bytes.emplace_back(1);
+  }
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(long_workspace);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(long_workspace_bytes);
+  AtomicCleanChecker checker6(mem_assigner.GetGraphMemoryAssigner().get());
+  ret = checker6.Check(root_graph);
+  EXPECT_NE(ret, SUCCESS);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(memset_origin_workspace);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(memset_origin_size);
+
   // 找不到memset节点
   mem_set_node->GetOpDescBarePtr()->SetType("Unknow");
   AtomicCleanChecker checker5(mem_assigner.GetGraphMemoryAssigner().get());
   ret = checker5.Check(root_graph);
   EXPECT_NE(ret, SUCCESS);
+}
+
+/*
+ *         data       mem_set
+ *          |        /  /(ctrl)
+ *     a  scatter_nd   /
+ *      \  /          /
+ *      Reshape+-----+
+ *        |
+ *     netoutput
+ */
+TEST_F(UtestAtomicCleanChecker, AtomicCleanOutput_MemsetOffsetOverlap) {
+  auto root_graph = block_mem_ut::AtomicNodeConnectReShapeConnectNetoutput();
+
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+
+  // 构造memset的workspace中的offset，size有包含关系的场景
+  auto mem_set_node = root_graph->FindNode("mem_set");
+  ASSERT_NE(mem_set_node, nullptr);
+  const auto memset_origin_workspace = mem_set_node->GetOpDescBarePtr()->GetWorkspace();
+  std::vector<int64_t> fake_workspace;
+  fake_workspace.emplace_back(memset_origin_workspace.back() - 2);
+  fake_workspace.emplace_back(memset_origin_workspace.back() - 1);
+  fake_workspace.emplace_back(memset_origin_workspace.back() + 1);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(fake_workspace);
+
+  const auto memset_origin_workspace_sizes = mem_set_node->GetOpDescBarePtr()->GetWorkspaceBytes();
+  std::vector<int64_t> fake_sizes;
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() + 10);
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes);
+
+  AtomicCleanChecker checker1(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret = checker1.Check(root_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 构造memset中的workspace offset有重叠的场景
+  auto fake_workspace2 = memset_origin_workspace;
+  fake_workspace2.emplace_back(memset_origin_workspace.back());
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(fake_workspace2);
+
+  auto fake_sizes2 = memset_origin_workspace_sizes;
+  fake_sizes2.emplace_back(memset_origin_workspace_sizes.back() / 2);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes2);
+
+  AtomicCleanChecker checker2(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret2 = checker2.Check(root_graph);
+  EXPECT_EQ(ret2, SUCCESS);
+
+
 }
 } // namespace ge

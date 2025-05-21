@@ -2034,7 +2034,7 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
         "[IMAS]Atomic output : Set %s name[%s] optype[%s] output[%ld] offset to [%zu] stream_id[%ld] memtype[%u] "
         "size[%ld] real_size[%ld] batch[%s].",
         compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(),
-        output_index, iter->second.mem_offset_, op_desc->GetStreamId(), RT_MEMORY_HBM,
+        output_index, output_list[output_index], op_desc->GetStreamId(), RT_MEMORY_HBM,
         (iter->second.mem_offset_ - output_list[output_index]), size, batch_label.c_str());
     CANN_PROFILING_REPORT_STATIC_OP_MEM_INFO(compute_graph_, op_desc, size, kMinLifeTime, kMaxLifeTime);
   }
