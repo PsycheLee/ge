@@ -453,6 +453,10 @@ Status GenerateTaskForSinkOp(const gert::ExeResGenerationContext* context, const
   auto op_name = context->GetNodeName();
   auto op_type = context->GetNodeType();
   bool is_spk_scene = false;
+#ifndef ONLY_COMPILE_BLUE
+  int64_t spk_cnt = -1;
+  is_spk_scene = context->GetIntAttrVal("_ascendc_sp_cnt", spk_cnt);
+#endif
   FE_LOGI("Node[%s, %s]Start to generate task for tiling sink., sk_flag[%d].", op_name, op_type, is_spk_scene);
   if (is_spk_scene) {
     GenerateTaskSuperKernel(context, tasks, param);
