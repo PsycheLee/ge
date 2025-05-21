@@ -259,13 +259,7 @@ Status HcomOmeUtil::GetHcomCount(const ge::ConstOpDescPtr &op_desc, const HcclDa
                         "[Check][Param] input_size:%ld and align_size:%ld beyond INT64_MAX after add.", input_size,
                         align_size);
       if (op_desc->GetType() == HCOMALLTOALL) {
-        int32_t rank_size = 0;
-        GE_CHK_BOOL_RET_STATUS(ge::AttrUtils::GetInt(op_desc, HCOM_ATTR_RANK_SIZE, rank_size), PARAM_INVALID,
-                               "[Get][Attr] %s in op:%s(%s) failed",
-                               HCOM_ATTR_RANK_SIZE.c_str(),
-                               op_desc->GetName().c_str(), op_desc->GetType().c_str());
-        GE_CHK_BOOL_RET_STATUS(rank_size > 0, PARAM_INVALID, "Invalid rank size = %d", rank_size);
-        block_size = shape_size * size / rank_size;
+        block_size = shape_size * size ;
         GELOGI("[%s] block size = %ld", op_desc->GetName().c_str(), block_size);
       } else if (is_allgather) {
         block_size = is_continuous_input ? GetAlignedSize(input_size) : (shape_size * size);
