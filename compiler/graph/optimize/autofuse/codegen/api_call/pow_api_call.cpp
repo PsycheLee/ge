@@ -40,6 +40,8 @@ Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId>
     stringstream ss;
     const bool x1_is_scalar_scene = (x1.is_constant) || (x1.is_ub_scalar && x1.need_gen_get_value_of_ub_scalar);
     const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
+    GE_CHK_BOOL_RET_STATUS(!(x1_is_scalar_scene && x2_is_scalar_scene), ge::FAILED,
+      "Current api name %s not support all inputs are scalar inputs.", this->api_name_.c_str());
     // api层面x1 x2 dtype类型一样
     std::string x1_dtype_name;
     std::string x2_dtype_name;

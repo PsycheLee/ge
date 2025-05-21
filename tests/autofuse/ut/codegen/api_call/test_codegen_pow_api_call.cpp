@@ -418,3 +418,71 @@ TEST(CodegenKernel, PowWithAllInputIsTensor) {
       "Pow(local_2[0], local_0[0], local_0[0], local_0_actual_size, tmp_buf);\n"
   });
 }
+
+TEST(CodegenKernel, PowWithAllInputIsScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  ge::ascir_op::Pow pow_op("pow");
+  Scalar constant1_op("constant1");
+  constant1_op.ir_attr.SetValue("1.0");
+  Scalar constant2_op("constant2");
+  constant2_op.ir_attr.SetValue("2.0");
+  graph.AddNode(constant1_op);
+  graph.AddNode(constant2_op);
+  graph.AddNode(pow_op);
+
+  pow_op.x1 = constant1_op.y;
+  pow_op.x2 = constant2_op.y;
+
+  auto constant1_node = graph.FindNode("constant1");
+  constant1_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeInvalid;
+  constant1_node->outputs[0].attr.mem.tensor_id = 0;
+  constant1_node->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
+  constant1_node->outputs[0].attr.dtype = ge::DT_FLOAT16;
+
+  auto constant2_node = graph.FindNode("constant2");
+  constant2_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeInvalid;
+  constant2_node->outputs[0].attr.mem.tensor_id = 1;
+  constant2_node->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
+  constant2_node->outputs[0].attr.dtype = ge::DT_FLOAT16;
+
+  auto pow = graph.FindNode("pow");
+  pow->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  pow->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  pow->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  pow->outputs[0].attr.mem.tensor_id = 2;
+  pow->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  pow->outputs[0].attr.que.id = 2;
+  pow->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor("1.0", constant1_node->outputs[0], "const_1");
+  tpipe.AddTensor("2.0", constant2_node->outputs[0], "const_2");
+  tpipe.AddTensor(pow->outputs[0]);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = constant1_node->outputs[0].attr.mem.tensor_id;
+  x2.id = constant2_node->outputs[0].attr.mem.tensor_id;
+
+  codegen::PowApiCall call("Pow");
+  EXPECT_EQ(call.Init(pow), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), ge::FAILED);
+  EXPECT_EQ(result, std::string{""});
+}
