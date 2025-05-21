@@ -60,7 +60,7 @@ int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) 
 int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, int64_t &cur_id, const bool reusable) {
   int64_t reuse_id;
   if (reusable && (free_budget.size() >= kVecOutReuseThreshold ||
-                   (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold))) {
+    (!free_budget.empty() && occupied_size >= kVecOutReuseThreshold))) {
     reuse_id = free_budget.front();
     free_budget.pop();
     return reuse_id;
@@ -171,28 +171,18 @@ static void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id,
   }
 }
 
-Status BufQueAllocator::AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph) {
-  size_t total_vecin_nums{0UL};
-  AllocateWithinGroup(impl_graph, total_vecin_nums);
-  if (total_vecin_nums > kMaxVecInQueNum) {
-    GELOGD("Graph [%s] occupies [%zu] vecin ques, will try to shorten the lifetime for load.",
-           impl_graph.GetName().c_str(), total_vecin_nums);
-    GE_CHK_STATUS_RET(ShortenLoadLifetime(impl_graph), "Failed to shorten load life time for graph[%s].",
-                      impl_graph.GetName().c_str());
-    AllocateWithinGroup(impl_graph, total_vecin_nums);
-  }
-  return ge::SUCCESS;
-}
-
-Status BufQueAllocator::AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result) {
-  GE_CHK_STATUS_RET(AllocateForIoNodes(fused_scheduled_result), "AllocateForIoNodes failed");
-  for (auto &scheduled_results : fused_scheduled_result.node_idx_to_scheduled_results) {
-    for (auto &scheduled_result : scheduled_results) {
-      for (auto &schedule_group : scheduled_result.schedule_groups) {
-        for (auto &impl_graph : schedule_group.impl_graphs) {
-          GE_ASSERT_SUCCESS(AllocBufQueForSingleImplGraph(impl_graph), "Failed to allocate buf que for graph [%s].",
-                            impl_graph.GetName().c_str());
-        }
+Status BufQueAllocator::AllocBufQue(::ascir::ScheduleResult &schedule_result) {
+  GE_CHK_STATUS_RET(AllocateForIoNodes(schedule_result), "AllocateForIoNodes failed");
+  for (auto &schedule_group : schedule_result.schedule_groups) {
+    for (auto &impl_graph : schedule_group.impl_graphs) {
+      size_t total_vecin_nums{0UL};
+      AllocateWithinGroup(impl_graph, total_vecin_nums);
+      if (total_vecin_nums > kMaxVecInQueNum) {
+        GELOGD("Graph [%s] occupies [%zu] vecin ques, will try to shorten the lifetime for load.",
+               impl_graph.GetName().c_str(), total_vecin_nums);
+        GE_CHK_STATUS_RET(ShortenLoadLifetime(impl_graph), "Failed to shorten load life time for graph[%s].",
+                          impl_graph.GetName().c_str());
+        AllocateWithinGroup(impl_graph, total_vecin_nums);
       }
     }
   }
@@ -252,25 +242,21 @@ Status BufQueAllocator::AllocateForIoNodes(const ge::AscGraph &impl_graph) {
   return ge::GRAPH_SUCCESS;
 }
 
-Status BufQueAllocator::AllocateForIoNodes(::ascir::FusedScheduledResult &fused_scheduled_result) {
-  for (auto &scheduled_results : fused_scheduled_result.node_idx_to_scheduled_results) {
-    for (auto &result : scheduled_results) {
-      for (auto &schedule_group : result.schedule_groups) {
-        for (auto &impl_graph : schedule_group.impl_graphs) {
-          GE_CHK_STATUS_RET(AllocateForIoNodes(impl_graph), "AllocateForIoNodes failed, graph = %s",
-                            impl_graph.GetName().c_str());
-        }
-      }
+Status BufQueAllocator::AllocateForIoNodes(::ascir::ScheduleResult &schedule_result) {
+  for (auto &schedule_group : schedule_result.schedule_groups) {
+    for (auto &impl_graph : schedule_group.impl_graphs) {
+      GE_CHK_STATUS_RET(AllocateForIoNodes(impl_graph), "AllocateForIoNodes failed, graph = %s",
+                        impl_graph.GetName().c_str());
     }
   }
   for (const auto &index_and_node : node_type_to_index_to_node_[Data::Type]) {
-    fused_scheduled_result.input_nodes.emplace_back(index_and_node.second);
+    schedule_result.input_nodes.emplace_back(index_and_node.second);
   }
   for (const auto &index_and_node : node_type_to_index_to_node_[Output::Type]) {
-    fused_scheduled_result.output_nodes.emplace_back(index_and_node.second);
+    schedule_result.output_nodes.emplace_back(index_and_node.second);
   }
   for (const auto &index_and_node : node_type_to_index_to_node_[Workspace::Type]) {
-    fused_scheduled_result.workspace_nodes.emplace_back(index_and_node.second);
+    schedule_result.workspace_nodes.emplace_back(index_and_node.second);
   }
   return ge::GRAPH_SUCCESS;
 }
@@ -460,7 +446,7 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
     return;
   }
 
-  if (ScheduleUtils::IsBroadcast(node)) {  // TTODO 不应该判断brc,而是brc输入链路
+  if (ScheduleUtils::IsBroadcast(node)) { // TTODO 不应该判断brc,而是brc输入链路
     bool mem_unique = ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids);
     bool is_compute = ScheduleUtils::IsComputeNodes(node);
     if (mem_unique && is_compute) {

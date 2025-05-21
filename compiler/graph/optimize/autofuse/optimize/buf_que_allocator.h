@@ -24,11 +24,10 @@ struct MemReuseAttr {
 };
 class BufQueAllocator {
  public:
-  Status AllocBufQue(::ascir::FusedScheduledResult &fused_scheduled_result);
+  Status AllocBufQue(::ascir::ScheduleResult &schedule_result);
 
  private:
-  Status AllocBufQueForSingleImplGraph(ge::AscGraph &impl_graph);
-  Status AllocateForIoNodes(::ascir::FusedScheduledResult &fused_scheduled_result);
+  Status AllocateForIoNodes(::ascir::ScheduleResult &schedule_result);
   Status AllocateForIoNodes(const ge::AscGraph &impl_graph);
   Status SetOutputTensorAttr(const ge::AscGraph &impl_graph) const;
   static void SetGlobalMemInfo(const ge::AscTensor &tensor, int64_t tensor_id);
