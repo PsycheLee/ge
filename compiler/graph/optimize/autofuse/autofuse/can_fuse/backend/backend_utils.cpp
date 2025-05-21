@@ -430,12 +430,7 @@ Status BackendUtils::PostProBackSteppingViewOp(AscGraph &asc_graph, const NodePt
   // 将原始的 axis保存到临时变量, 每一次反推后修改temp_data_attr后，把temp_data_attr给下一次反推用
   TensorAttrInfo temp_graph_attr;
   TensorAttrInfo temp_cur_attr;
-  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr);
-  for (const auto &axis_info : graph_attr->axis) {
-    temp_graph_attr.axis.push_back(axis_info->id);
-    temp_graph_attr.repeats.push_back(axis_info->size);
-  }
+  GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, temp_graph_attr));
   // 调用对应的处理函数前,需要把load或者store的轴补齐
   cur_node_attr->sched.axis = temp_graph_attr.axis;
   GE_ASSERT_SUCCESS(
@@ -1909,18 +1904,26 @@ Status BackendUtils::ProcessAscgraphAfterMerge(const NodePtr &new_node) {
 Status BackendUtils::GetGraphAttrInfo(const AscGraph &asc_graph, TensorAttrInfo &current_node_attr) {
   const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
   GE_ASSERT_NOTNULL(graph_attr);
-  auto tmp_stride = kSymbolOne;
   for (const auto &axis_info : graph_attr->axis) {
     current_node_attr.axis.push_back(axis_info->id);
     current_node_attr.repeats.push_back(axis_info->size);
     current_node_attr.sched_axis.push_back(axis_info->id);
-    if (axis_info->size == kSymbolOne) {
-      current_node_attr.strides.push_back(kSymbolZero);
-    } else {
-      current_node_attr.strides.push_back(tmp_stride);
-    }
-    tmp_stride = tmp_stride * axis_info->size;
   }
+  GE_ASSERT_TRUE(current_node_attr.axis.size() == current_node_attr.repeats.size());
+  ge::Expression tmpe_stride = kSymbolOne;
+  for (size_t i = current_node_attr.axis.size(); i > 0U; --i) {
+    if (current_node_attr.repeats[i - 1U] == kSymbolOne) {
+      current_node_attr.strides.insert(current_node_attr.strides.begin(), kSymbolZero);
+    } else {
+      current_node_attr.strides.insert(current_node_attr.strides.begin(), tmpe_stride);
+      tmpe_stride = current_node_attr.repeats[i - 1U] * tmpe_stride;
+    }
+  }
+  GELOGI("asc_graph %s, get tensor info: axis:%s, repeats:%s, strides:%s, sched_axis:%s.", asc_graph.GetName().c_str(),
+         AutofuseUtils::VectorToStr(current_node_attr.axis).c_str(),
+         AutofuseUtils::VectorToStr(current_node_attr.repeats).c_str(),
+         AutofuseUtils::VectorToStr(current_node_attr.strides).c_str(),
+         AutofuseUtils::VectorToStr(current_node_attr.sched_axis).c_str());
   return SUCCESS;
 }
 }  // namespace ge

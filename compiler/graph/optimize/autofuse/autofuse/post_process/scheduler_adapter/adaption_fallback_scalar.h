@@ -52,23 +52,6 @@ inline Status FallbackScalar(AscGraph &asc_graph, [[maybe_unused]] const NodePtr
   return SUCCESS;
 }
 
-inline Status GetTensorInfoFromAscgraph(asc_adapt::TensorInfo &tensor_info, const AscGraph &asc_graph) {
-  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr);
-  tensor_info.axis.clear();
-  tensor_info.repeats.clear();
-  tensor_info.strides.clear();
-  for (const auto &axis_info : graph_attr->axis) {
-    tensor_info.axis.push_back(axis_info->id);
-    tensor_info.repeats.push_back(axis_info->size);
-  }
-  tensor_info.strides.insert(tensor_info.strides.begin(), kSymbolOne);
-  for (size_t i = tensor_info.axis.size(); i > 1U; --i) {
-    tensor_info.strides.insert(tensor_info.strides.begin(), tensor_info.repeats[i - 1U] * tensor_info.strides[0]);
-  }
-  return SUCCESS;
-}
-
 // 默认都插broadcast,scheduler会判断并删除多余的broadcast
 // scalar后面插的broadcast的轴信息来自graph
 inline Status FallbackScalarWithoutCheckType(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc_node) {

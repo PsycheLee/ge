@@ -142,18 +142,10 @@ Status InsertBroadcastNode(AscGraph &graph, std::set<int64_t> &broadcast_axis) {
     // store前插入broadcast 需要使用ascgraph上的repeats
     tensor_info.strides.clear();
     tensor_info.repeats.clear();
-    const auto graph_attr = AscGraphUtils::GetComputeGraph(graph)->GetAttrsGroup<AscGraphAttr>();
-    GE_ASSERT_NOTNULL(graph_attr);
-    auto tmp_stride = kSymbolOne;
-    for (const auto &axis_info : graph_attr->axis) {
-      tensor_info.repeats.push_back(axis_info->size);
-      if (axis_info->size == kSymbolOne) {
-        tensor_info.strides.push_back(kSymbolZero);
-      } else {
-        tensor_info.strides.push_back(tmp_stride);
-      }
-      tmp_stride = tmp_stride * axis_info->size;
-    }
+    asc_adapt::TensorInfo graph_tensor_info;
+    GE_ASSERT_SUCCESS(asc_adapt::GetTensorInfoFromAscgraph(graph_tensor_info, graph));
+    tensor_info.strides = graph_tensor_info.strides;
+    tensor_info.repeats = graph_tensor_info.repeats;
     const auto peer_node_opdesc = peer_node->GetOpDesc();
     GE_ASSERT_NOTNULL(peer_node_opdesc);
     GE_ASSERT_SUCCESS(asc_adapt::UpdateTopoId(graph, peer_node, broadcast_info.size()));

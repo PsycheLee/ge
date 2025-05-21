@@ -28,15 +28,11 @@ inline Status DelAllTrnasposeNode(AscGraph &asc_graph) {
 }
 
 inline Status PreCompleteAttrs(AscGraph &asc_graph, std::vector<int64_t> &graph_axis) {
-  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr);
-  std::vector<ge::Expression> graph_axis_size;
-  for (const auto &axis_info : graph_attr->axis) {
-    graph_axis.push_back(axis_info->id);
-    graph_axis_size.push_back(axis_info->size);
-  }
-  const string s_axis = AutofuseUtils::VectorToStr(graph_axis);
-  GELOGI("graph axis: %s in graph %s.", s_axis.c_str(), asc_graph.GetName().c_str());
+  TensorAttrInfo graph_attr;
+  GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, graph_attr));
+  graph_axis = graph_attr.axis;
+  GELOGI("graph axis: %s in graph %s.", AutofuseUtils::VectorToStr(graph_attr.axis).c_str(),
+         asc_graph.GetName().c_str());
   for (const auto &node : asc_graph.GetAllNodes()) {
     if (CheckNodeType(node, kOutputType) || CheckNodeType(node, kScalarType) || CheckNodeType(node, kDataType)) {
       continue;
@@ -52,7 +48,7 @@ inline Status PreCompleteAttrs(AscGraph &asc_graph, std::vector<int64_t> &graph_
       continue;
     }
     // 非空轴信息节点需要预补轴之后再做transpose优化
-    GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(node, graph_axis, graph_axis_size, output_attr));
+    GE_ASSERT_SUCCESS(asc_adapt::UpdateTensorAttrsIfNotEmpty(node, graph_attr.axis, graph_attr.repeats, output_attr));
   }
   return SUCCESS;
 }

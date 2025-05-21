@@ -18,16 +18,6 @@
 
 namespace ge {
 namespace asc_adapt {
-struct TensorInfo {
-  std::vector<int64_t> axis;
-  std::vector<ge::Expression> repeats;
-  std::vector<ge::Expression> strides;
-  std::vector<int64_t> broadcast_info;
-  unsigned long current_topo_id;
-  DataType store_dtype;
-  std::vector<int64_t> sched_axis;
-};
-
 inline Status UpdateLoadNodeOutput(const NodePtr &data_node, AscTensorAttr *load_output_attr) {
   const auto data_node_opdesc = data_node->GetOpDesc();
   GE_ASSERT_NOTNULL(data_node_opdesc);
@@ -180,18 +170,13 @@ inline Status GetNodeFallbackInfo(AscGraph &asc_graph, const NodePtr &node, Tens
     current_node_attr.strides = output_attr->strides;
     return SUCCESS;
   }
-  // if is store,从graph获取axis和repeats,  strides是无效的,后面会刷新
+  // if is store,从graph获取axis和repeats
   TensorAttrInfo temp_graph_attr;
-  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
-  GE_ASSERT_NOTNULL(graph_attr);
-  for (const auto &axis_info : graph_attr->axis) {
-    temp_graph_attr.axis.push_back(axis_info->id);
-    temp_graph_attr.repeats.push_back(axis_info->size);
-  }
-  current_node_attr.sched_axis = temp_graph_attr.axis;
+  GE_ASSERT_SUCCESS(BackendUtils::GetGraphAttrInfo(asc_graph, temp_graph_attr));
+  current_node_attr.sched_axis = temp_graph_attr.sched_axis;
   current_node_attr.axis = temp_graph_attr.axis;
   current_node_attr.repeats = temp_graph_attr.repeats;
-  current_node_attr.strides = temp_graph_attr.repeats;  // 这里的strides是无效的,后面会刷新
+  current_node_attr.strides = temp_graph_attr.repeats;
   return SUCCESS;
 }
 
@@ -393,15 +378,15 @@ inline Status CreateAndUpdateBroadcastNodeInfo(AscGraph &asc_graph, const NodePt
                                                NodePtr &connect_node, TensorInfo &tensor_info) {
   const std::vector<int64_t> &broadcast_info = tensor_info.broadcast_info;
   GE_ASSERT_TRUE(broadcast_info.size() > 0U);
-  for (auto index = broadcast_info.size(); index > 0U; index--) {
-    const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index - 1U);
+  for (auto index = 0U; index < broadcast_info.size(); index++) {
+    const auto b_node = asc_adapt::CreateBroadcastNode(asc_graph, node, broadcast_info, index);
     GE_ASSERT_NOTNULL(b_node);
     GE_ASSERT_SUCCESS(asc_adapt::ConnectNodeBeforeStore(connect_node, b_node));
     GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeAttrs(b_node, tensor_info.axis, tensor_info.repeats,
-                                                          tensor_info.strides, broadcast_info[index - 1U]));
+                                                          tensor_info.strides, broadcast_info[index]));
     GE_ASSERT_SUCCESS(asc_adapt::UpdateBroadcastNodeSchedInfo(b_node, tensor_info.sched_axis));
     GE_ASSERT_SUCCESS(asc_adapt::UpdateNodeTopoInfo(b_node, tensor_info.current_topo_id));
-    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, tensor_info.store_dtype));
+    GE_ASSERT_SUCCESS(asc_adapt::FromDtypeToOtherDtype(b_node, DT_FLOAT, tensor_info.dtype));
     tensor_info.current_topo_id--;
     connect_node = b_node;
   }
@@ -423,7 +408,7 @@ inline Status GetTensorInfo(const NodePtr &node, asc_adapt::TensorInfo &tensor_i
   tensor_info.axis = store_output_attr->axis;
   tensor_info.repeats = store_output_attr->repeats;
   tensor_info.strides = store_output_attr->strides;
-  tensor_info.store_dtype = store_output_tensor_desc->GetDataType();
+  tensor_info.dtype = store_output_tensor_desc->GetDataType();
   return SUCCESS;
 }
 }  // namespace asc_adapt

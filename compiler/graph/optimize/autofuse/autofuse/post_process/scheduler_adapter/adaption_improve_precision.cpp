@@ -20,6 +20,12 @@ namespace {
 static const std::unordered_map<std::string, std::string> kTypeToGroup = {
     {kCastType, kCastType}, {kLoadType, kLoadType}, {kScalarType, kScalarType}, {kStoreType, kStoreType}};
 
+static const std::unordered_map<std::string, std::string> kBlackList1 = {
+    {kDataType, kDataType},           {kLoadType, kLoadType},     {kScalarType, kScalarType},
+    {kStoreType, kStoreType},         {kOutputType, kOutputType}, {kBroadcastType, kBroadcastType},
+    {kTransposeType, kTransposeType}, {kConcatType, kConcatType}, {kGatherType, kGatherType},
+    {kSliceType, kSliceType}};
+
 bool IsUltraLowPrecisionDataType(DataType dtype) {
   return dtype == DT_INT4 || dtype == DT_INT8 || dtype == DT_UINT8;
 }
@@ -406,6 +412,24 @@ Status CastNodeProc(AscGraph &asc_graph, const NodePtr &node) {
   return SUCCESS;
 }
 
+// 临时接口，使用node type来判断是否非ComputeElewise类型,ascir支持构建node的时候配置node_attr->api.compute_type后改用compute_type
+bool IsInBlackList1(const NodePtr &node) {
+  auto node_type = node->GetType();
+  auto it = kBlackList1.find(node_type);
+  return (it != kBlackList1.end()) ? true : false;
+}
+
+// 内部代码写死的升精度黑名单，没有ComputeElewise节点不需要升精度
+Status IsAllNodesInBlacklist1(AscGraph &asc_graph) {
+  for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
+    if (!IsInBlackList1(node)) {
+      GELOGI("graph %s has ComputeElewise node.", asc_graph.GetName().c_str());
+      return false;
+    }
+  }
+  return true;
+}
+
 Status GetTypeToNodesFromGraph(AscGraph &asc_graph,
                                std::unordered_map<std::string, std::vector<NodePtr>> &type_to_nodes) {
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
@@ -434,6 +458,10 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   GE_ASSERT_NOTNULL(asc_node_attr);
   if (asc_node_attr->HasFuseType(loop::FuseType::kConcat)) {
     GELOGI("graph %s fuse type is concat, don't improve precision.", asc_graph.GetName().c_str());
+    return SUCCESS;
+  }
+  if(IsAllNodesInBlacklist1(asc_graph)) {
+    GELOGI("graph %s has no compute elewise node, don't improve precision.", asc_graph.GetName().c_str());
     return SUCCESS;
   }
 

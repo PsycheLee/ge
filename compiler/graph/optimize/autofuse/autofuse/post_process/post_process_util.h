@@ -22,6 +22,15 @@
 
 namespace ge {
 namespace asc_adapt {
+struct TensorInfo {
+  std::vector<int64_t> axis;
+  std::vector<ge::Expression> repeats;
+  std::vector<ge::Expression> strides;
+  std::vector<int64_t> broadcast_info;
+  unsigned long current_topo_id;
+  DataType dtype;
+  std::vector<int64_t> sched_axis;
+};
 
 using AdapterFunc = std::function<Status(AscGraph &, const NodePtr &)>;
 
@@ -291,6 +300,32 @@ inline bool CheckCastDtype(DataType input_dtype, DataType output_dtype) {
   return ascir_op::Cast::InferDataType(input_dtypes, expect_output_dtypes) == SUCCESS ? true : false;
 }
 
+inline Status GetTensorInfoFromAscgraph(TensorInfo &tensor_info, const AscGraph &asc_graph) {
+  const auto graph_attr = AscGraphUtils::GetComputeGraph(asc_graph)->GetAttrsGroup<AscGraphAttr>();
+  GE_ASSERT_NOTNULL(graph_attr);
+  tensor_info.axis.clear();
+  tensor_info.repeats.clear();
+  tensor_info.strides.clear();
+  for (const auto &axis_info : graph_attr->axis) {
+    tensor_info.axis.push_back(axis_info->id);
+    tensor_info.repeats.push_back(axis_info->size);
+  }
+  GE_ASSERT_TRUE(tensor_info.axis.size() == tensor_info.repeats.size());
+  ge::Expression tmpe_stride = kSymbolOne;
+  for (size_t i = tensor_info.axis.size(); i > 0U; --i) {
+    if (tensor_info.repeats[i - 1U] == kSymbolOne) {
+      tensor_info.strides.insert(tensor_info.strides.begin(), kSymbolZero);
+    } else {
+      tensor_info.strides.insert(tensor_info.strides.begin(), tmpe_stride);
+      tmpe_stride = tensor_info.repeats[i - 1U] * tmpe_stride;
+    }
+  }
+  GELOGI("asc_graph %s, get tensor info: axis:%s, repeats:%s, strides:%s.", asc_graph.GetName().c_str(),
+         AutofuseUtils::VectorToStr(tensor_info.axis).c_str(),
+         AutofuseUtils::VectorToStr(tensor_info.repeats).c_str(),
+         AutofuseUtils::VectorToStr(tensor_info.strides).c_str());
+  return SUCCESS;
+}
 }  // namespace asc_adapt
 }  // namespace ge
 #endif  // AUTOFUSE_POST_PROCESS_UTIL_H
