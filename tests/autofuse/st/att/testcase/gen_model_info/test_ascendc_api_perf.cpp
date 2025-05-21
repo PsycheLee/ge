@@ -7382,3 +7382,153 @@ TEST_F(TestAscendcApiPerf, TestBrcbEmptyInputShapes) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   EXPECT_NE(result, ge::SUCCESS);
 }
+
+// 测试 GatherAPI - float16类型
+TEST_F(TestAscendcApiPerf, TestGatherFloat16) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input1;
+  input1.data_type = "float16";
+  input1.dims = {CreateExpr(64), CreateExpr(128)};
+  att::TensorShapeInfo input2;
+  input2.data_type = "int64_t";
+  input2.dims = {CreateExpr(128)};
+  input_shapes.push_back(input1);
+  input_shapes.push_back(input2);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(128)};
+  output_shapes.push_back(output);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Gather";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res1 = pipe_res[PipeType::AIV_VEC];
+  Expr res2 = pipe_res[PipeType::AIV_MTE2];
+  EXPECT_EQ(result, ge::SUCCESS);
+  std::cout << Str(res1) << std::endl;
+  std::cout << Str(res2) << std::endl;
+  EXPECT_EQ(Str(res1), "65.0085982084274");
+  EXPECT_EQ(Str(res2), "((32768 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 54.0200004577637)");
+}
+
+// 测试 GatherAPI - float32类型
+TEST_F(TestAscendcApiPerf, TestGather32) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input1;
+  input1.data_type = "float32";
+  input1.dims = {CreateExpr(64), CreateExpr(128)};
+  att::TensorShapeInfo input2;
+  input2.data_type = "int64_t";
+  input2.dims = {CreateExpr(32)};
+  input_shapes.push_back(input1);
+  input_shapes.push_back(input2);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float32";
+  output.dims = {CreateExpr(32)};
+  output_shapes.push_back(output);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Gather";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res1 = pipe_res[PipeType::AIV_VEC];
+  Expr res2 = pipe_res[PipeType::AIV_MTE2];
+  EXPECT_EQ(result, ge::SUCCESS);
+  std::cout << Str(res1) << std::endl;
+  std::cout << Str(res2) << std::endl;
+  EXPECT_EQ(Str(res1), "44.3277992904186");
+  EXPECT_EQ(Str(res2), "((65536 / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 54.0200004577637)");
+}
+
+// 测试输入形状为空的边界情况
+TEST_F(TestAscendcApiPerf, TestGatherEmptyInputShapes) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  
+  output_shapes[0].data_type = "float32";
+  output_shapes[0].dims = {CreateExpr(10)};
+  
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Gather";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  EXPECT_NE(result, ge::SUCCESS);
+}
+
+// 测试 RemovePadAPI - float16类型
+TEST_F(TestAscendcApiPerf, TestRemovePadFloat16) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(64), CreateExpr(32)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {CreateExpr(64), CreateExpr(31)};
+  output_shapes.push_back(output);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "RemovePad";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res = pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "44.9745995998383");
+}
+
+// 测试 RemovePadAPI - float32类型
+TEST_F(TestAscendcApiPerf, TestRemovePad32) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float32";
+  input.dims = {CreateExpr(64), CreateExpr(32), CreateExpr(128)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "float32";
+  output.dims = {CreateExpr(64), CreateExpr(32), CreateExpr(120)};
+  output_shapes.push_back(output);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "RemovePad";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res = pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "7706.30890846252");
+}
+
+// 测试输入形状为空的边界情况
+TEST_F(TestAscendcApiPerf, TestRemovePadEmptyInputShapes) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  
+  output_shapes[0].data_type = "float32";
+  output_shapes[0].dims = {CreateExpr(10)};
+  
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "RemovePad";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  EXPECT_NE(result, ge::SUCCESS);
+}

@@ -58,6 +58,8 @@ static const std::string kExp = "Exp";
 static const std::string kLogicalAnd = "LogicalAnd";
 static const std::string kLogicalOr = "LogicalOr";
 static const std::string kLogicalNot = "LogicalNot";
+static const std::string kGather = "Gather";
+static const std::string kGatherMask = "GatherMask";
 static const std::string kMaximum = "Maximum";
 static const std::string kMaxs = "Maxs";
 static const std::string kMax = "Max";
@@ -77,6 +79,7 @@ static const std::string kReduceMean = "ReduceMean";
 static const std::string kReduceMin = "ReduceMin";
 static const std::string kReduceSum = "ReduceSum";
 static const std::string kReduceProd = "ReduceProd";
+static const std::string kRemovePad = "RemovePad";
 static const std::string kRsqrt = "Rsqrt";
 static const std::string kSelect = "Select";
 static const std::string kSetVectorMask = "SetVectorMask";
@@ -407,10 +410,9 @@ ge::Status MatmulCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
   return ge::SUCCESS;
 }
 
-ge::Status GetDatasize(const std::vector<TensorShapeInfo> &shapes, 
+ge::Status GetDatasize(const TensorShapeInfo &shape, 
                   Expr &dim_product) {
-  GE_ASSERT_TRUE(!shapes.empty());
-  auto dims = shapes[0].dims;
+  auto dims = shape.dims;
   GE_ASSERT_TRUE(!dims.empty());
   dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
   return ge::SUCCESS;
@@ -425,7 +427,8 @@ ge::Status DropoutCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &in
   Expr t = CreateExpr(50.05f);
   Expr c = CreateExpr(0.99f);
   Expr h = CreateExpr(74.52f);
-  GE_ASSERT_SUCCESS(GetDatasize(input_shapes, dim_product));
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  GE_ASSERT_SUCCESS(GetDatasize(input_shapes[0], dim_product));
   auto cycles = Div(dim_product, t);
   cycles = Mul(cycles, c);
   pipe_res[PipeType::AIV_VEC] = Add(cycles, h);
@@ -442,7 +445,7 @@ ge::Status SoftmaxFlashV2([[maybe_unused]]const std::vector<TensorShapeInfo> &in
   Expr b = CreateExpr(-5.60f);
   Expr c = CreateExpr(0.06f);
   Expr h = CreateExpr(44.39f);
-  GE_ASSERT_TRUE(!input_shapes.empty());
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   auto dims = input_shapes[0].dims;
   GE_ASSERT_TRUE(!dims.empty());
   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
@@ -781,6 +784,38 @@ ge::Status ExpApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shap
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   Expr res;
   GE_ASSERT_SUCCESS(GetPerf(kExp, input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, res));
+  pipe_res[PipeType::AIV_VEC] = res;
+  return ge::SUCCESS;
+}
+
+/*
+Gatherapi的性能公式：
+  float16: (0.1873 * data_size + 17.0248) * 调用次数 + 37.37(PIPE头开销)
+  float32: (0.1875 * data_size + 15.0000) * 调用次数 + 37.37(PIPE头开销)
+*/
+ge::Status GatherPerf(const std::vector<TensorShapeInfo> &input_shapes,
+              const std::vector<TensorShapeInfo> &output_shapes,
+              [[maybe_unused]]const ge::AscNodePtr &node,
+              std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  Expr res;
+  GE_ASSERT_SUCCESS(GetPerf(kGather, input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, res));
+  pipe_res[PipeType::AIV_VEC] = res;
+  return ge::SUCCESS;
+}
+
+/*
+Gathermaskapi的性能公式：
+  float16: (0.0156 * data_size + 14.0242) * 调用次数 + 37.37(PIPE头开销)
+  float32: (0.0313 * data_size + 14.0207) * 调用次数 + 37.37(PIPE头开销)
+*/
+ge::Status GatherMaskApi(const std::vector<TensorShapeInfo> &input_shapes,
+              const std::vector<TensorShapeInfo> &output_shapes,
+              [[maybe_unused]]const ge::AscNodePtr &node,
+              std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  Expr res;
+  GE_ASSERT_SUCCESS(GetPerf(kGatherMask, input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, res));
   pipe_res[PipeType::AIV_VEC] = res;
   return ge::SUCCESS;
 }
@@ -1405,7 +1440,7 @@ ge::Status LogicalAndApi([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
   GE_ASSERT_TRUE(!input_shapes.empty());
   Expr data_size;
   Expr max_repeat_size = ge::sym::Min(kTempBufSize / kSymPowerofEight, kMaxRepeatTime) * kSymPowerofSeven;
-  GE_ASSERT_SUCCESS(GetDatasize(output_shapes, data_size));
+  GE_ASSERT_SUCCESS(GetDatasize(output_shapes[0], data_size));
   std::map<PipeType, Expr> cast_perf1;
   std::map<PipeType, Expr> cast_perf2;
   std::map<PipeType, Expr> cast_perf3;
@@ -1437,7 +1472,7 @@ ge::Status LogicalOrApi([[maybe_unused]]const std::vector<TensorShapeInfo> &inpu
   GE_ASSERT_TRUE(!input_shapes.empty());
   Expr data_size;
   Expr max_repeat_size = ge::sym::Min(kTempBufSize / kSymPowerofEight, kMaxRepeatTime) * kSymPowerofSeven;
-  GE_ASSERT_SUCCESS(GetDatasize(output_shapes, data_size));
+  GE_ASSERT_SUCCESS(GetDatasize(output_shapes[0], data_size));
   std::map<PipeType, Expr> cast_perf1;
   std::map<PipeType, Expr> cast_perf2;
   std::map<PipeType, Expr> cast_perf3;
@@ -1468,7 +1503,7 @@ ge::Status LogicalNotApi([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
   GE_ASSERT_TRUE(!input_shapes.empty());
   Expr data_size;
   Expr max_repeat_size = ge::sym::Min((CreateExpr(8160)) / kSymPowerofEight, kMaxRepeatTime) * kSymPowerofSeven;
-  GE_ASSERT_SUCCESS(GetDatasize(output_shapes, data_size));
+  GE_ASSERT_SUCCESS(GetDatasize(output_shapes[0], data_size));
   GE_ASSERT_TRUE(output_shapes[0].data_type != "float32");
   std::map<PipeType, Expr> duplicate_perf;
   std::map<PipeType, Expr> abs_perf1;
@@ -1695,6 +1730,53 @@ ge::Status ReduceMeanApi([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
   return ge::SUCCESS;
 }
 
+/*
+Gatherapi的性能公式：
+  DataCopy一次：处理src1的shape(gm->ub)
+  DataCopy一次：处理src0的shape(gm->ub)
+  Cast一次：处理src1的shape(int64_t->int32_t)
+  Muls一次：处理src1的shape(int32_t)
+  Gather一次：处理src1的shape
+*/
+ge::Status GatherApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+              [[maybe_unused]]const ge::AscNodePtr &node,
+              std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  Expr data_size0;
+  Expr data_size1;
+  std::map<PipeType, Expr> load_perf0;
+  std::map<PipeType, Expr> load_perf1;
+  std::map<PipeType, Expr> cast_perf;
+  std::map<PipeType, Expr> muls_perf;
+  std::map<PipeType, Expr> gather_perf;
+  GE_ASSERT_SUCCESS(GetDatasize(input_shapes[0], data_size0));
+  GE_ASSERT_SUCCESS(GetDatasize(input_shapes[1], data_size1));
+  GE_ASSERT_SUCCESS(UtilSinPerf(input_shapes[0].data_type, input_shapes[0].data_type, {data_size0}, LoadApi, load_perf0), "Gen LoadApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(input_shapes[1].data_type, input_shapes[1].data_type, {data_size1}, LoadApi, load_perf1), "Gen LoadApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(input_shapes[1].data_type, "int32_t", {data_size0}, CastApi, cast_perf), "Gen Cast perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf("int32_t", "int32_t", {data_size1}, MulsApi, muls_perf), "Gen Muls perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(input_shapes[0].data_type, input_shapes[0].data_type, {data_size1}, GatherPerf, gather_perf), "Gen Gather perf Failed.");
+  pipe_res[PipeType::AIV_MTE2] = GetPipeCost(load_perf0, PipeType::AIV_MTE2) + GetPipeCost(load_perf0, PipeType::AIV_MTE2);
+  pipe_res[PipeType::AIV_VEC] = GetPipeCost(cast_perf, PipeType::AIV_VEC) + GetPipeCost(muls_perf, PipeType::AIV_VEC) + GetPipeCost(gather_perf, PipeType::AIV_VEC);
+  return ge::SUCCESS;
+}
+
+/*
+RemovePad的性能公式：
+  执行gathermask操作，重复mergeaxis次
+*/
+ge::Status RemovePadApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+              [[maybe_unused]]const ge::AscNodePtr &node,
+              std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  std::map<PipeType, Expr> gather_perf;
+  GE_ASSERT_SUCCESS(UtilSinPerf(input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, GatherMaskApi, gather_perf));
+  pipe_res[PipeType::AIV_VEC] = GetPipeCost(gather_perf, PipeType::AIV_VEC);
+  return ge::SUCCESS;
+}
+
 ge::Status DefaultMTE1Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
               [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
@@ -1774,6 +1856,8 @@ REGISTER_EVAL_FUNC(kDiv, DivApi);
 REGISTER_EVAL_FUNC(kDuplicate, DuplicateApi);
 REGISTER_EVAL_FUNC(kErf, ErfApi);
 REGISTER_EVAL_FUNC(kExp, ExpApi);
+REGISTER_EVAL_FUNC(kGather, GatherApi);
+REGISTER_EVAL_FUNC(kGatherMask, GatherMaskApi);
 REGISTER_EVAL_FUNC(kLogicalAnd, LogicalAndApi);
 REGISTER_EVAL_FUNC(kLogicalOr, LogicalOrApi);
 REGISTER_EVAL_FUNC(kLogicalNot, LogicalNotApi);
@@ -1796,6 +1880,7 @@ REGISTER_EVAL_FUNC(kReduceMean, ReduceMeanApi);
 REGISTER_EVAL_FUNC(kReduceMin, ReduceMinApi);
 REGISTER_EVAL_FUNC(kReduceSum, ReduceSumApi);
 REGISTER_EVAL_FUNC(kReduceProd, ReduceProdApi);
+REGISTER_EVAL_FUNC(kRemovePad, RemovePadApi);
 REGISTER_EVAL_FUNC(kRsqrt, RsqrtApi);
 REGISTER_EVAL_FUNC(kSetVectorMask, SetVectorMaskApi);
 REGISTER_EVAL_FUNC(kSelect, SelectApi);

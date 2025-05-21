@@ -71,7 +71,8 @@ static std::string kparams_info = R"(
             "float32tofloat32": {"k": 0, "b": 0},
             "float16tofloat32": {"k": 0.0147, "b": 20.1204},
             "float32tofloat16": {"k": 0.0087, "b": 20.4393},
-            "float16touint8": {"k": 0.0083, "b": 19.9408}
+            "float16touint8": {"k": 0.0083, "b": 19.9408},
+            "int64toint32": {"k": 0.0332, "b": 18.8690}
         }
     },
     "CopyUbtoUb": {
@@ -144,6 +145,20 @@ static std::string kparams_info = R"(
             "float32tofloat32": {"k": 0.0307, "b": 28.0376}
         }
     },
+    "Gather": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.1873, "b": 17.0248},
+            "float32tofloat32": {"k": 0.1875, "b": 15.0000}
+        }
+    },
+    "GatherMask": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0156, "b": 14.0242},
+            "float32tofloat32": {"k": 0.0313, "b": 14.0207}
+        }
+    },
     "Maxs": {
         "model_type": "SimpleLinear",
         "model_params": {
@@ -176,7 +191,8 @@ static std::string kparams_info = R"(
         "model_type": "SimpleLinear",
         "model_params": {
             "float16tofloat16": {"k": 0.0071, "b": 23.1006},
-            "float32tofloat32": {"k": 0.0142, "b": 23.0966}
+            "float32tofloat32": {"k": 0.0142, "b": 23.0966},
+            "int32toint32": {"k": 0.0180, "b": 20.7457}
         }
     },
     "Mul": {
