@@ -62,7 +62,7 @@ class ExtraInfoGenerator {
   ge::Status GenWorkSpacePass(const ModelInfo &model_info, std::string &impl_code);
  
   ge::Status WriteInputNumParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
-  ge::Status WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func);
+  ge::Status WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
   ge::Status WriteInputFormatParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
   ge::Status WriteInputShapeDimParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const;
   ge::Status WriteInputAttrParam(const std::map<uint32_t, std::string> &dtype_info, const ArgsManager &args_manager, std::vector<std::string> &def_func) const;

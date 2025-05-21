@@ -19,82 +19,112 @@
 #include <string>
 
 namespace att {
-static std::string GetTilingDataBase() {
-  std::stringstream ss;
-  ss << "#ifndef ATT_TILING_DATA_STUB_H_\n";
-  ss << "#define ATT_TILING_DATA_STUB_H_\n";
-  ss << "#include <memory>\n";
-  ss << "#include <map>\n";
-  ss << "#include <cstring>\n";
-  ss << "\n";
-  ss << "#define BEGIN_TILING_DATA_DEF(struct_name)         \\\n";
-  ss << "class struct_name : public TilingDef {\n";
-  ss << "\n";
-  ss << "#define TILING_DATA_FIELD_DEF(type, field_name)    \\\n";
-  ss << " public:                                           \\\n";
-  ss << "  void set_##field_name(type field_name) {         \\\n";
-  ss << "    this->field_name##_ = field_name;              \\\n";
-  ss << "  }                                                \\\n";
-  ss << "  type get_##field_name() const {                  \\\n";
-  ss << "    return this->field_name##_;                    \\\n";
-  ss << "  }                                                \\\n";
-  ss << "  type field_name##_ = 0;\n";
-  ss << "\n";
-  ss << "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, field_name)  \\\n";
-  ss << "  void set_##field_name(struct_type field_name) {         \\\n";
-  ss << "    this->field_name##_ = field_name;              \\\n";
-  ss << "  }                                                \\\n";
-  ss << "  struct_type get_##field_name() const {                  \\\n";
-  ss << "    return this->field_name##_;                    \\\n";
-  ss << "  }                                                \\\n";
-  ss << "  struct_type field_name##_;\n";
-  ss << "\n";
-  ss << "#define END_TILING_DATA_DEF };\n";
-  ss << "\n";
-  ss << "struct CharPtrCmp {\n";
-  ss << "  bool operator()(const char *strLeft, const char *strRight) const\n";
-  ss << "  {\n";
-  ss << "    return strcmp(strLeft, strRight) < 0;\n";
-  ss << "  }\n";
-  ss << "};\n";
-  ss << "\n";
-  ss << "class TilingDef {};\n";
-  ss << "\n";
-  ss << "using TilingDataConstructor = std::shared_ptr<TilingDef> (*)();\n";
-  ss << "\n";
-  ss << "class CTilingDataClassFactory {\n";
-  ss << "public:\n";
-  ss << "  static CTilingDataClassFactory &GetInstance();\n";
-  ss << "  void RegisterTilingData(const char *op_type, const TilingDataConstructor constructor);\n";
-  ss << "  std::shared_ptr<TilingDef> CreateTilingDataInstance(const char *op_type);\n";
-  ss << "\n";
-  ss << "private:\n";
-  ss << "  CTilingDataClassFactory() { };\n";
-  ss << "  ~CTilingDataClassFactory() { };\n";
-  ss << "  CTilingDataClassFactory(const CTilingDataClassFactory &);\n";
-  ss << "  CTilingDataClassFactory &operator=(const CTilingDataClassFactory &);\n";
-  ss << "  std::map<const char *, TilingDataConstructor, CharPtrCmp> instance_;\n";
-  ss << "};\n";
-  ss << "\n";
-  ss << "#define REGISTER_TILING_DATA_CLASS(op_type, class_name)                                                       "
-        "         \\\n";
-  ss << "  class op_type##class_name##Helper {                                                                         "
-        "         \\\n";
-  ss << "   public:                                                                                                    "
-        "         \\\n";
-  ss << "    op_type##class_name##Helper() {}                                                                          "
-        "                                        \\\n";
-  ss << "    static std::shared_ptr<TilingDef> CreateTilingDataInstance() { return std::make_shared<class_name>(); }   "
-        "         \\\n";
-  ss << "  };                                                                                                          "
-        "         \\\n";
-  ss << "  static class_name g_##op_type##class_name##init;                                                            "
-        "         \\\n";
-  ss << "  static op_type##class_name##Helper g_tilingdata_##op_type##class_name##helper;\n";
-  ss << "\n";
-  ss << "#endif             \n";
-  return ss.str();
+inline std::string GenBeginDef() {
+  std::string strs = "";
+  strs += "#define BEGIN_TILING_DATA_DEF(struct_name)         \\\n";
+  strs += "class struct_name : public TilingDef {\n";
+  strs += "\n";
+  return strs;
 }
-static const std::string TILING_DATA_BASE = GetTilingDataBase();
+
+inline std::string GenFieldDef() {
+  std::string strs = "";
+  strs += "#define TILING_DATA_FIELD_DEF(type, field_name)    \\\n";
+  strs += " public:                                           \\\n";
+  strs += "  void set_##field_name(type field_name) {         \\\n";
+  strs += "    this->field_name##_ = field_name;              \\\n";
+  strs += "  }                                                \\\n";
+  strs += "  type get_##field_name() const {                  \\\n";
+  strs += "    return this->field_name##_;                    \\\n";
+  strs += "  }                                                \\\n";
+  strs += "  type field_name##_ = 0;\n";
+  strs += "\n";
+  return strs;
+}
+
+inline std::string GenStructDef() {
+  std::string strs = "";
+  strs += "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, field_name)  \\\n";
+  strs += "  void set_##field_name(struct_type field_name) {         \\\n";
+  strs += "    this->field_name##_ = field_name;              \\\n";
+  strs += "  }                                                \\\n";
+  strs += "  struct_type get_##field_name() const {                  \\\n";
+  strs += "    return this->field_name##_;                    \\\n";
+  strs += "  }                                                \\\n";
+  strs += "  struct_type field_name##_;\n";
+  strs += "\n";
+  return strs;
+}
+
+inline std::string GenCharPtrCmp() {
+  std::string strs = "";
+  strs += "struct CharPtrCmp {\n";
+  strs += "  bool operator()(const char *strLeft, const char *strRight) const\n";
+  strs += "  {\n";
+  strs += "    return strcmp(strLeft, strRight) < 0;\n";
+  strs += "  }\n";
+  strs += "};\n";
+  strs += "\n";
+  return strs;
+}
+
+inline std::string GenTilingDef() {
+  std::string strs = "";
+  strs += "class TilingDef {};\n";
+  strs += "\n";
+  strs += "using TilingDataConstructor = std::shared_ptr<TilingDef> (*)();\n";
+  strs += "\n";
+  strs += "class CTilingDataClassFactory {\n";
+  strs += "public:\n";
+  strs += "  static CTilingDataClassFactory &GetInstance();\n";
+  strs += "  void RegisterTilingData(const char *op_type, const TilingDataConstructor constructor);\n";
+  strs += "  std::shared_ptr<TilingDef> CreateTilingDataInstance(const char *op_type);\n";
+  strs += "\n";
+  strs += "private:\n";
+  strs += "  CTilingDataClassFactory() { };\n";
+  strs += "  ~CTilingDataClassFactory() { };\n";
+  strs += "  CTilingDataClassFactory(const CTilingDataClassFactory &);\n";
+  strs += "  CTilingDataClassFactory &operator=(const CTilingDataClassFactory &);\n";
+  strs += "  std::map<const char *, TilingDataConstructor, CharPtrCmp> instance_;\n";
+  strs += "};\n";
+  strs += "\n";
+  return strs;
+}
+
+inline std::string GetTilingDataBase() {
+  std::string strs = "";
+  strs += "#ifndef ATT_TILING_DATA_STUB_H_\n";
+  strs += "#define ATT_TILING_DATA_STUB_H_\n";
+  strs += "#include <memory>\n";
+  strs += "#include <map>\n";
+  strs += "#include <cstring>\n";
+  strs += "\n";
+  strs += GenBeginDef();
+  strs += GenFieldDef();
+  strs += GenStructDef();
+  strs += "#define END_TILING_DATA_DEF };\n";
+  strs += "\n";
+  strs += GenCharPtrCmp();
+  strs += GenTilingDef();
+  strs +=  "#define REGISTER_TILING_DATA_CLASS(op_type, class_name)                                                       "
+        "         \\\n";
+  strs +=  "  class op_type##class_name##Helper {                                                                         "
+        "         \\\n";
+  strs +=  "   public:                                                                                                    "
+        "         \\\n";
+  strs +=  "    op_type##class_name##Helper() {}                                                                          "
+        "                                        \\\n";
+  strs +=  "    static std::shared_ptr<TilingDef> CreateTilingDataInstance() { return std::make_shared<class_name>(); }   "
+        "         \\\n";
+  strs +=  "  };                                                                                                          "
+        "         \\\n";
+  strs +=  "  static class_name g_##op_type##class_name##init;                                                            "
+        "         \\\n";
+  strs +=  "  static op_type##class_name##Helper g_tilingdata_##op_type##class_name##helper;\n";
+  strs +=  "\n";
+  strs +=  "#endif             \n";
+  return strs;
+}
+inline const std::string TILING_DATA_BASE = GetTilingDataBase();
 }  // namespace att
 #endif

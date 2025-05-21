@@ -397,7 +397,10 @@ ge::Status DecisionTreeGenerator::StartTrainingProcess() {
   GE_ASSERT_TRUE(ret != -1);
   void *handle = nullptr;
   std::string tiling_func_so_path = tiling_func_path_ + kTilingFuncSo;
-  handle = dlopen(tiling_func_so_path.c_str(), RTLD_LAZY);
+  char realpath_file[PATH_MAX] = {0x00};
+  auto file_ret = realpath(tiling_func_so_path.c_str(), realpath_file);
+  GE_ASSERT_NOTNULL(file_ret);
+  handle = dlopen(realpath_file, RTLD_LAZY);
   GE_ASSERT_NOTNULL(handle);
   GE_MAKE_GUARD(close_handle, [handle]() {
     if (handle != nullptr) {

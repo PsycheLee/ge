@@ -24,6 +24,7 @@
 #include "base/model_info.h"
 #include "preprocess/args_manager.h"
 #include "base/att_const_values.h"
+#include "external/ge_common/ge_api_types.h"
 
 using json = nlohmann::json;
 using GetTilingT = bool (*)(std::vector<uint64_t>, std::vector<uint64_t> &, uint64_t);

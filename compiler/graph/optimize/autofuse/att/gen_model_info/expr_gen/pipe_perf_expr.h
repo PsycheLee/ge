@@ -42,7 +42,7 @@ private:
   // 获取node loop times
   ge::Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const;
 
-  ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs);
+  ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) const;
   
   // -------------- 以下为L2的建模，可以拆一个类出去管理------------------
   // 后期L2 node性能表达式

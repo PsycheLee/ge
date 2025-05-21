@@ -60,9 +60,11 @@ void CodePrinter::AddLine(const std::string &input_string) {
 
 ge::Status CodePrinter::SaveToFile(const std::string &output_file_path) {
   std::ofstream out_file(output_file_path);
-  GE_ASSERT_TRUE(out_file.is_open(), "Open [%s] failed.", output_file_path.c_str());
-  out_file << output_.str();
-  out_file.close();
+  if (out_file.is_open()) {
+    out_file << output_.str();
+    out_file.close();
+    return ge::SUCCESS;
+  }
   return ge::SUCCESS;
 }
 

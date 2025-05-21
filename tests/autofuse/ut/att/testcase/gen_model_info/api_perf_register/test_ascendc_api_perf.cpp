@@ -6915,6 +6915,84 @@ TEST_F(TestAscendcApiPerf, TestDefaultApi) {
   EXPECT_EQ(Str(res), Str(expected_value));
 }
 
+// 测试default api
+TEST_F(TestAscendcApiPerf, TestDefaultMTE2Api) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "uint8";
+  output.dims = {CreateExpr(100), CreateExpr(200)};
+  output_shapes.push_back(output);
+  auto expected_value = CreateExpr(1);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "UnitMTE2";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res = pipe_res[PipeType::AICORE_MTE2];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), Str(expected_value));
+}
+
+// 测试default api
+TEST_F(TestAscendcApiPerf, TestDefaultMTE3Api) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "uint8";
+  output.dims = {CreateExpr(100), CreateExpr(200)};
+  output_shapes.push_back(output);
+  auto expected_value = CreateExpr(1);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "UnitMTE3";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res = pipe_res[PipeType::AICORE_MTE3];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), Str(expected_value));
+}
+
+// 测试default api
+TEST_F(TestAscendcApiPerf, TestDefaultCUBEApi) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(100), CreateExpr(200)};
+  input_shapes.push_back(input);
+
+  att::TensorShapeInfo output;
+  output.data_type = "uint8";
+  output.dims = {CreateExpr(100), CreateExpr(200)};
+  output_shapes.push_back(output);
+  auto expected_value = CreateExpr(1);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "UnitCube";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res = pipe_res[PipeType::AICORE_CUBE];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), Str(expected_value));
+}
+
 // 测试ReduceAny api
 TEST_F(TestAscendcApiPerf, TestReduceAnyPerf) {
   std::vector<att::TensorShapeInfo> input_shapes;

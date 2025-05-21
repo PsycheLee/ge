@@ -222,7 +222,7 @@ struct Container {
   }
   virtual int64_t GetBufferNum() const = 0;
   std::string name;
-  int32_t container_id;
+  int32_t container_id{0};
   Expr align;
   std::vector<TensorPtr> allocated_tensors; // queue或者buf分配了哪些tensor
   std::vector<HardwareDef> buf_location; // queue或者buf涉及哪些硬件

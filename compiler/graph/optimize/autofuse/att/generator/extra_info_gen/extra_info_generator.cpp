@@ -225,7 +225,7 @@ ge::Status ExtraInfoGenerator::WriteInputNumParam(const ArgsManager &args_manage
   return ge::SUCCESS;
 }
 
-ge::Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) {
+ge::Status ExtraInfoGenerator::WriteInputDtypeParam(const ArgsManager &args_manager, std::vector<std::string> &def_func) const {
   const auto &input_atts = args_manager.GetInputAtts();
   std::string input_dtype;
   for (const auto &input_att : input_atts) {

@@ -73,7 +73,7 @@ class TilingCodeGenImpl {
       const std::map<size_t, std::map<size_t, std::pair<std::string, std::string>>> &namespace_map);
   ge::Status GenCastReuseTilingDataCode(const ReuseScheduleGroupInfo &reuse_info, const ReuseScheduleGroupInfo &info);
   // -----------------------小shape优化相关---------------------------
-  bool HitSmallShapePattern(ArgsManager &args_manager);
+  bool HitSmallShapePattern(ArgsManager &args_manager) const;
   // 生成TilingCaseNum获取接口函数
   ge::Status GenGetTilingOptionRange();
   // 生成GetTiling的PGO接口函数

@@ -100,7 +100,7 @@ std::string GenRelatedVars(uint32_t cons_idx, const std::vector<Expr> &rel_tilin
   return strs;
 }
 
-std::string AxesReorderSolverGen::SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons) {
+std::string AxesReorderSolverGen::SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons) const {
   std::string strs;
   auto related_cons = GetArgRelateCons(arg, all_cons);
   if (!related_cons.empty()) {
@@ -566,7 +566,7 @@ std::string AxesReorderSolverGen::SetInputVars(InputType input_type) {
   return strs;
 }
 
-std::string AxesReorderSolverGen::SetInputCons(std::vector<Expr> cons) {
+std::string AxesReorderSolverGen::SetInputCons(std::vector<Expr> cons) const {
   std::string strs;
   if (!cons.empty()) {
     strs += "    Constraint* all_cons[" + std::to_string(cons.size()) + "] = {";

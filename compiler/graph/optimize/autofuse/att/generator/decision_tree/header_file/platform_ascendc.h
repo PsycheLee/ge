@@ -19,196 +19,256 @@
 #include <string>
 
 namespace att {
-static std::string GetPlatform() {
-  std::stringstream ss;
-  ss << "/**\n";
-  ss << " * Copyright (c) Huawei Technologies Co., Ltd. 2023. All rights reserved.\n";
-  ss << " *\n";
-  ss << " * Licensed under the Apache License, Version 2.0 (the \"License\");\n";
-  ss << " * you may not use this file except in compliance with the License.\n";
-  ss << " * You may obtain a copy of the License at\n";
-  ss << " *\n";
-  ss << " * http://www.apache.org/licenses/LICENSE-2.0\n";
-  ss << " *\n";
-  ss << " * Unless required by applicable law or agreed to in writing, software\n";
-  ss << " * distributed under the License is distributed on an \"AS IS\" BASIS,\n";
-  ss << " * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n";
-  ss << " * See the License for the specific language governing permissions and\n";
-  ss << " * limitations under the License.\n";
-  ss << " */\n";
-  ss << "\n";
-  ss << "/*!\n";
-  ss << " * \file platform_ascendc.h\n";
-  ss << " * \brief\n";
-  ss << " */\n";
-  ss << "\n";
-  ss << "#ifndef PLATFORM_ASCENDC_H\n";
-  ss << "#define PLATFORM_ASCENDC_H\n";
-  ss << "\n";
-  ss << "#include <cstdint>\n";
-  ss << "#include <mutex>\n";
-  ss << "\n";
-  ss << "namespace fe {\n";
-  ss << "class PlatFormInfos;\n";
-  ss << "}\n";
-  ss << "\n";
-  ss << "namespace platform_ascendc {\n";
-  ss << "enum class CoreMemType {\n";
-  ss << "    L0_A = 0,\n";
-  ss << "    L0_B = 1,\n";
-  ss << "    L0_C = 2,\n";
-  ss << "    L1 = 3,\n";
-  ss << "    L2 = 4,\n";
-  ss << "    UB = 5,\n";
-  ss << "    HBM = 6,\n";
-  ss << "    RESERVED\n";
-  ss << "};\n";
-  ss << "\n";
-  ss << "enum class SocVersion {\n";
-  ss << "    ASCEND910 = 0,  // Ascend910A, Ascend910B\n";
-  ss << "    ASCEND910B,    // Ascend910B1~4, Ascend910B2C, Ascend910C1~4\n";
-  ss << "    ASCEND310P,    // Ascend310P1, Ascend310P3\n";
-  ss << "    ASCEND310B,    // Ascend310B1, Ascend310B2, Ascend310B3, Ascend310B4\n";
-  ss << "    RESERVED_VERSION = 99999\n";
-  ss << "};\n";
-  ss << "\n";
-  ss << "class PlatformAscendC {\n";
-  ss << "public:\n";
-  ss << "    PlatformAscendC() = delete;\n";
-  ss << "    ~PlatformAscendC() = default;\n";
-  ss << "    explicit PlatformAscendC(fe::PlatFormInfos *platformInfo): platformInfo_(platformInfo) {}\n";
-  ss << "    /**\n";
-  ss << "     * Get Core Number\n";
-  ss << "     * On Ascend910B MIX model, return AICore number\n";
-  ss << "     * @return core number by core type\n";
-  ss << "     */\n";
-  ss << "    uint32_t GetCoreNum(void) const {\n";
-  ss << "        return 48u;\n";
-  ss << "    }\n";
-  ss << "    /**\n";
-  ss << "     * Get Core Number AiCore\n";
-  ss << "     * @return ai_core_num\n";
-  ss << "     */\n";
-  ss << "    uint32_t GetCoreNumAic(void) const {\n";
-  ss << "        return 24u;\n";
-  ss << "    }\n";
-  ss << "    /**\n";
-  ss << "     * Get Core Number VectorCore\n";
-  ss << "     * @return vector_core_num\n";
-  ss << "     */\n";
-  ss << "    uint32_t GetCoreNumAiv(void) const {\n";
-  ss << "        return 48u;\n";
-  ss << "    }\n";
-  ss << "    /**\n";
-  ss << "     * Get Core Number VectorCore for m200\n";
-  ss << "     * @return vector_core_num if m200, otherwise 0\n";
-  ss << "     */\n";
-  ss << "    uint32_t GetCoreNumVector(void) const {\n";
-  ss << "        return 40u;\n";
-  ss << "    }\n";
-  ss << "    /**\n";
-  ss << "     * Calc task schedule block dim\n";
-  ss << "    * @sliceNum number slice of data division\n";
-  ss << "     * @aicCoreNum value of GetCoreNumAic() if used cube API, otherwise 0\n";
-  ss << "     * @aivCoreNum value of GetCoreNumAiv() if used vector API, otherwise 0\n";
-  ss << "     * @return task schedule block dim\n";
-  ss << "     */\n";
-  ss << "    uint32_t CalcTschBlockDim(uint32_t sliceNum, uint32_t aicCoreNum, uint32_t aivCoreNum) const;\n";
-  ss << "    /**\n";
-  ss << "     * Get Work Space Size\n";
-  ss << "     * @return work sapce size by chip type\n";
-  ss << "     */\n";
-  ss << "    uint32_t GetLibApiWorkSpaceSize(void) const {\n";
-  ss << "        return 0u;\n";
-  ss << "    }\n";
-  ss << "    uint32_t GetResCubeGroupWorkSpaceSize(void) const {\n";
-  ss << "        return 0u;\n";
-  ss << "    }\n";
-  ss << "    uint32_t GetResGroupBarrierWorkSpaceSize(void) const {\n";
-  ss << "        return 0u;\n";
-  ss << "    }\n";
-  ss << "    void GetCoreMemSize(const CoreMemType &memType, uint64_t &size) const {\n";
-  ss << "        if (memType == CoreMemType::L0_A) {\n";
-  ss << "            size = 64 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        if (memType == CoreMemType::L0_B) {\n";
-  ss << "            size = 64 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        if (memType == CoreMemType::L0_C) {\n";
-  ss << "            size = 128 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        if (memType == CoreMemType::L1) {\n";
-  ss << "            size = 512 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        if (memType == CoreMemType::L2) {\n";
-  ss << "            size = 192 * 1024 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        if (memType == CoreMemType::UB) {\n";
-  ss << "            size = 192 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        if (memType == CoreMemType::HBM) {\n";
-  ss << "            size = 10 * 1024 * 1024;\n";
-  ss << "            return ;\n";
-  ss << "        }\n";
-  ss << "        return;\n";
-  ss << "    }\n";
-  ss << "    void GetCoreMemBw(const CoreMemType &memType, uint64_t &bwSize) const {\n";
-  ss << "        bwSize = 64u;\n";
-  ss << "    }\n";
-  ss << "    /**\n";
-  ss << "     * Get Soc Version Enum\n";
-  ss << "     * @return Enum SocVersion\n";
-  ss << "     */\n";
-  ss << "    SocVersion GetSocVersion(void) const {\n";
-  ss << "        return SocVersion::ASCEND910B;\n";
-  ss << "    }\n";
-  ss << "\n";
-  ss << "private:\n";
-  ss << "    fe::PlatFormInfos *platformInfo_;\n";
-  ss << "};\n";
-  ss << "class PlatformAscendCManager {\n";
-  ss << "public:\n";
-  ss << "    static PlatformAscendC* GetInstance()\n";
-  ss << "    {\n";
-  ss << "        const std::lock_guard<std::mutex> lock(platformInitMtx);\n";
-  ss << "        if (platformInfo == nullptr) {\n";
-  ss << "            PlatformAscendCManagerInit(nullptr);\n";
-  ss << "            if (platformInfo == nullptr) {\n";
-  ss << "                return nullptr;\n";
-  ss << "            }\n";
-  ss << "        }\n";
-  ss << "        return platformInfo;\n";
-  ss << "    }\n";
-  ss << "    static PlatformAscendC* GetInstance(const char *customSocVersion)\n";
-  ss << "    {\n";
-  ss << "        const std::lock_guard<std::mutex> lock(platformInitMtx);\n";
-  ss << "        if (platformInfo == nullptr) {\n";
-  ss << "            PlatformAscendCManagerInit(customSocVersion);\n";
-  ss << "            if (platformInfo == nullptr) {\n";
-  ss << "                return nullptr;\n";
-  ss << "            }\n";
-  ss << "        }\n";
-  ss << "        return platformInfo;\n";
-  ss << "    }\n";
-  ss << "private:\n";
-  ss << "    static PlatformAscendC *platformInfo;\n";
-  ss << "    static std::mutex platformInitMtx;\n";
-  ss << "    static PlatformAscendC* PlatformAscendCManagerInit(const char *customSocVersion);\n";
-  ss << "    static SocVersion SocVersionMap(const char *socVersionStr);\n";
-  ss << "    static fe::PlatFormInfos* PlatformAscendCInit(const char *customSocVersion);\n";
-  ss << "    PlatformAscendCManager();\n";
-  ss << "    ~PlatformAscendCManager() = default;\n";
-  ss << "};\n";
-  ss << "}\n";
-  ss << "#endif\n";
-  return ss.str();
+inline std::string GenAdditional() {
+  std::string strs = "";
+  strs += "/*!\n";
+  strs += " * \file platform_ascendc.h\n";
+  strs += " * \brief\n";
+  strs += " */\n";
+  strs += "\n";
+  return strs;
 }
-static const std::string PLATFORM = GetPlatform();
+
+inline std::string GenCoreMemType() {
+  std::string strs = "";
+  strs += "namespace platform_ascendc {\n";
+  strs += "enum class CoreMemType {\n";
+  strs += "    L0_A = 0,\n";
+  strs += "    L0_B = 1,\n";
+  strs += "    L0_C = 2,\n";
+  strs += "    L1 = 3,\n";
+  strs += "    L2 = 4,\n";
+  strs += "    UB = 5,\n";
+  strs += "    HBM = 6,\n";
+  strs += "    RESERVED\n";
+  strs += "};\n";
+  strs += "\n";
+  return strs;
+}
+
+inline std::string GenSocVersion() {
+  std::string strs = "";
+  strs += "enum class SocVersion {\n";
+  strs += "    ASCEND910 = 0,  // Ascend910A, Ascend910B\n";
+  strs += "    ASCEND910B,    // Ascend910B1~4, Ascend910B2C, Ascend910C1~4\n";
+  strs += "    ASCEND310P,    // Ascend310P1, Ascend310P3\n";
+  strs += "    ASCEND310B,    // Ascend310B1, Ascend310B2, Ascend310B3, Ascend310B4\n";
+  strs += "    RESERVED_VERSION = 99999\n";
+  strs += "};\n";
+  strs += "\n";
+  return strs;
+}
+
+inline std::string GenGetCoreNum() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Get Core Number\n";
+  strs += "     * On Ascend910B MIX model, return AICore number\n";
+  strs += "     * @return core number by core type\n";
+  strs += "     */\n";
+  strs += "    uint32_t GetCoreNum(void) const {\n";
+  strs += "        return 48u;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenGetCoreNumAic() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Get Core Number AiCore\n";
+  strs += "     * @return ai_core_num\n";
+  strs += "     */\n";
+  strs += "    uint32_t GetCoreNumAic(void) const {\n";
+  strs += "        return 24u;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenGetCoreNumAiv() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Get Core Number VectorCore\n";
+  strs += "     * @return vector_core_num\n";
+  strs += "     */\n";
+  strs += "    uint32_t GetCoreNumAiv(void) const {\n";
+  strs += "        return 48u;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenGetCoreNumVector() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Get Core Number VectorCore for m200\n";
+  strs += "     * @return vector_core_num if m200, otherwise 0\n";
+  strs += "     */\n";
+  strs += "    uint32_t GetCoreNumVector(void) const {\n";
+  strs += "        return 40u;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenCalcTschBlockDim() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Calc task schedule block dim\n";
+  strs += "    * @sliceNum number slice of data division\n";
+  strs += "     * @aicCoreNum value of GetCoreNumAic() if used cube API, otherwise 0\n";
+  strs += "     * @aivCoreNum value of GetCoreNumAiv() if used vector API, otherwise 0\n";
+  strs += "     * @return task schedule block dim\n";
+  strs += "     */\n";
+  strs += "    uint32_t CalcTschBlockDim(uint32_t sliceNum, uint32_t aicCoreNum, uint32_t aivCoreNum) const;\n";
+  return strs;
+}
+
+inline std::string GenGetLibApiWorkSpaceSize() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Get Work Space Size\n";
+  strs += "     * @return work sapce size by chip type\n";
+  strs += "     */\n";
+  strs += "    uint32_t GetLibApiWorkSpaceSize(void) const {\n";
+  strs += "        return 0u;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenGetCoreMemSize() {
+  std::string strs = "";
+  strs += "    void GetCoreMemSize(const CoreMemType &memType, uint64_t &size) const {\n";
+  strs += "        if (memType == CoreMemType::L0_A) {\n";
+  strs += "            size = 64 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        if (memType == CoreMemType::L0_B) {\n";
+  strs += "            size = 64 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        if (memType == CoreMemType::L0_C) {\n";
+  strs += "            size = 128 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        if (memType == CoreMemType::L1) {\n";
+  strs += "            size = 512 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        if (memType == CoreMemType::L2) {\n";
+  strs += "            size = 192 * 1024 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        if (memType == CoreMemType::UB) {\n";
+  strs += "            size = 192 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        if (memType == CoreMemType::HBM) {\n";
+  strs += "            size = 10 * 1024 * 1024;\n";
+  strs += "            return ;\n";
+  strs += "        }\n";
+  strs += "        return;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenGetSocVersion() {
+  std::string strs = "";
+  strs += "    /**\n";
+  strs += "     * Get Soc Version Enum\n";
+  strs += "     * @return Enum SocVersion\n";
+  strs += "     */\n";
+  strs += "    SocVersion GetSocVersion(void) const {\n";
+  strs += "        return SocVersion::ASCEND910B;\n";
+  strs += "    }\n";
+  return strs;
+}
+
+inline std::string GenPlatformAscendC() {
+  std::string strs = "";
+  strs += "class PlatformAscendC {\n";
+  strs += "public:\n";
+  strs += "    PlatformAscendC() = delete;\n";
+  strs += "    ~PlatformAscendC() = default;\n";
+  strs += "    explicit PlatformAscendC(fe::PlatFormInfos *platformInfo): platformInfo_(platformInfo) {}\n";
+  strs += GenGetCoreNum();
+  strs += GenGetCoreNumAic();
+  strs += GenGetCoreNumAiv();
+  strs += GenGetCoreNumVector();
+  strs += GenCalcTschBlockDim();
+  strs += GenGetLibApiWorkSpaceSize();
+  strs += "    uint32_t GetResCubeGroupWorkSpaceSize(void) const {\n";
+  strs += "        return 0u;\n";
+  strs += "    }\n";
+  strs += "    uint32_t GetResGroupBarrierWorkSpaceSize(void) const {\n";
+  strs += "        return 0u;\n";
+  strs += "    }\n";
+  strs += GenGetCoreMemSize();
+  strs += "    void GetCoreMemBw(const CoreMemType &memType, uint64_t &bwSize) const {\n";
+  strs += "        bwSize = 64u;\n";
+  strs += "    }\n";
+  strs += GenGetSocVersion();
+  strs += "\n";
+  strs += "private:\n";
+  strs += "    fe::PlatFormInfos *platformInfo_;\n";
+  strs += "};\n";
+  return strs;
+}
+
+inline std::string GenPlatformAscendCManager() {
+  std::string strs = "";
+  strs += "class PlatformAscendCManager {\n";
+  strs += "public:\n";
+  strs += "    static PlatformAscendC* GetInstance()\n";
+  strs += "    {\n";
+  strs += "        const std::lock_guard<std::mutex> lock(platformInitMtx);\n";
+  strs += "        if (platformInfo == nullptr) {\n";
+  strs += "            PlatformAscendCManagerInit(nullptr);\n";
+  strs += "            if (platformInfo == nullptr) {\n";
+  strs += "                return nullptr;\n";
+  strs += "            }\n";
+  strs += "        }\n";
+  strs += "        return platformInfo;\n";
+  strs += "    }\n";
+  strs += "    static PlatformAscendC* GetInstance(const char *customSocVersion)\n";
+  strs += "    {\n";
+  strs += "        const std::lock_guard<std::mutex> lock(platformInitMtx);\n";
+  strs += "        if (platformInfo == nullptr) {\n";
+  strs += "            PlatformAscendCManagerInit(customSocVersion);\n";
+  strs += "            if (platformInfo == nullptr) {\n";
+  strs += "                return nullptr;\n";
+  strs += "            }\n";
+  strs += "        }\n";
+  strs += "        return platformInfo;\n";
+  strs += "    }\n";
+  strs += "private:\n";
+  strs += "    static PlatformAscendC *platformInfo;\n";
+  strs += "    static std::mutex platformInitMtx;\n";
+  strs += "    static PlatformAscendC* PlatformAscendCManagerInit(const char *customSocVersion);\n";
+  strs += "    static SocVersion SocVersionMap(const char *socVersionStr);\n";
+  strs += "    static fe::PlatFormInfos* PlatformAscendCInit(const char *customSocVersion);\n";
+  strs += "    PlatformAscendCManager();\n";
+  strs += "    ~PlatformAscendCManager() = default;\n";
+  strs += "};\n";
+  return strs;
+}
+
+inline std::string GetPlatform() {
+  std::string strs = "";
+  strs += GenAdditional();
+  strs += "#ifndef PLATFORM_ASCENDC_H\n";
+  strs += "#define PLATFORM_ASCENDC_H\n";
+  strs += "#include <cstdint>\n";
+  strs += "#include <mutex>\n";
+  strs += "namespace fe {\n";
+  strs += "class PlatFormInfos;\n";
+  strs += "}\n";
+  strs += "\n";
+  strs += GenCoreMemType();
+  strs += GenSocVersion();
+  strs += GenPlatformAscendC();
+  strs += GenPlatformAscendCManager();
+  strs += "}\n";
+  strs += "#endif\n";
+  return strs;
+}
+inline const std::string PLATFORM = GetPlatform();
 }  // namespace att
 #endif

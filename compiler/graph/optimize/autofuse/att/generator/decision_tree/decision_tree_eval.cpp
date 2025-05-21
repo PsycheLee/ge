@@ -57,7 +57,10 @@ ge::Status DecisionTreeEvaluator::Evaluate() {
   ss << DoEvaluating(train_shapes_map_, train_tiling_map_);
   ss << "start evaluating test set\n";
   ss << DoEvaluating(test_shapes_map_, test_tiling_map_);
-  std::ofstream out_file(tiling_func_path_ + kLogFileName);
+  char realpath_file[PATH_MAX] = {0x00};
+  auto ret = realpath((tiling_func_path_ + kLogFileName).c_str(), realpath_file);
+  GE_ASSERT_NOTNULL(ret);
+  std::ofstream out_file(realpath_file);
   GE_ASSERT_TRUE(!out_file.is_open(), "failed to open file");
   out_file << ss.str();
   out_file.close();

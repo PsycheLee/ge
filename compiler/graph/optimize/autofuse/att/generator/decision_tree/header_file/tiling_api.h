@@ -19,22 +19,22 @@
 #include <string>
 
 namespace att {
-static std::string GetTilingApi() {
-  std::stringstream ss;
-  ss << "#ifndef ATT_TILING_API_STUB_H_\n";
-  ss << "#define ATT_TILING_API_STUB_H_\n";
-  ss << "#include \"register/tilingdata_base.h\"\n";
-  ss << "#include \"tiling_context.h\"\n";
-  ss << "#include \"platform_ascendc.h\"\n";
-  ss << "namespace  optiling {\n";
-  ss << "BEGIN_TILING_DATA_DEF(TCubeTiling)\n";
-  ss << "END_TILING_DATA_DEF;\n";
-  ss << "\n";
-  ss << "BEGIN_TILING_DATA_DEF(SoftMaxTiling)\n";
-  ss << "END_TILING_DATA_DEF;\n";
-  ss << "}  // namespace optiling\n";
-  ss << "#endif\n";
-  return ss.str();
+inline std::string GetTilingApi() {
+  std::string strs = "";
+  strs +=  "#ifndef ATT_TILING_API_STUB_H_\n";
+  strs +=  "#define ATT_TILING_API_STUB_H_\n";
+  strs +=  "#include \"register/tilingdata_base.h\"\n";
+  strs +=  "#include \"tiling_context.h\"\n";
+  strs +=  "#include \"platform_ascendc.h\"\n";
+  strs +=  "namespace  optiling {\n";
+  strs +=  "BEGIN_TILING_DATA_DEF(TCubeTiling)\n";
+  strs +=  "END_TILING_DATA_DEF;\n";
+  strs +=  "\n";
+  strs +=  "BEGIN_TILING_DATA_DEF(SoftMaxTiling)\n";
+  strs +=  "END_TILING_DATA_DEF;\n";
+  strs +=  "}  // namespace optiling\n";
+  strs +=  "#endif\n";
+  return strs;
 }
 static const std::string TILING_API = GetTilingApi();
 }  // namespace att

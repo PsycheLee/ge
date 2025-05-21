@@ -98,8 +98,8 @@ namespace att
     bool training_{false};
     bool enable_multicore_ub_tradeoff_{false};
     bool do_variable_replace_{false};
-    double ub_threshold_;
-    double corenum_threshold_;
+    double ub_threshold_{0.5};
+    double corenum_threshold_{0.4};
   };
 } // namespace att
 #endif

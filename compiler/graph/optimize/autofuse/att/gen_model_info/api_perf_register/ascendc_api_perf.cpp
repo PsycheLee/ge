@@ -157,10 +157,15 @@ const auto kInitB = CreateExpr(1U);
 const auto kTempBufSize = CreateExpr(8192U);
 const auto kBrcbSize = CreateExpr(8U);
 const auto kMaxRepeatTime = CreateExpr(255U);
+const auto kSymTwo = CreateExpr(2U);
+const auto kSymFifteen = CreateExpr(15U);
+const auto kSymSixteen = CreateExpr(16U);
+const auto kSymPowerofSeven = CreateExpr(128U);
+const auto kSymPowerofEight = CreateExpr(256U);
 
 #ifndef FORMULAS_PERF
-std::string GetPerfFuncKey(const std::string &op_type, const std::vector<TensorShapeInfo> &input_shapes,
-                          const std::vector<TensorShapeInfo> &output_shapes) {
+std::string GetPerfFuncKey(const std::string &op_type, [[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                          [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes) {
   std::stringstream ss;
   ss << op_type << "_";
   for (const auto &input : input_shapes) {
@@ -202,13 +207,13 @@ ge::Status CopyPerf(const std::string &op_type, uint32_t data_type_size, const s
   if (dens == 0) {
     dens = CreateExpr(1);
   }
-  auto weight = Div(CreateExpr(256), dens);
+  auto weight = Div(kSymPowerofEight, dens);
   res = Mul(cycles, weight);
   return ge::SUCCESS;
 }
 
-ge::Status MoveL2ToL1Api(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MoveL2ToL1Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -220,8 +225,8 @@ ge::Status MoveL2ToL1Api(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status MoveL0cToL2Api(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MoveL0cToL2Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -233,8 +238,8 @@ ge::Status MoveL0cToL2Api(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status MoveL0cToGmApi(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MoveL0cToGmApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -247,8 +252,8 @@ ge::Status MoveL0cToGmApi(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status MoveGmtoL1Api(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MoveGmtoL1Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -263,7 +268,7 @@ ge::Status MoveGmtoL1Api(const std::vector<TensorShapeInfo> &input_shapes,
   if (dens == 0) {
     dens = CreateExpr(1);
   }
-  auto weight = Div(CreateExpr(256), dens);
+  auto weight = Div(kSymPowerofEight, dens);
   pipe_res[PipeType::AICORE_MTE2] = Mul(cycles, weight);
   return ge::SUCCESS;
 }
@@ -278,13 +283,13 @@ ge::Status MovefromL1Perf(const std::string &op_type, uint32_t data_type_size, c
   if (dens == 0) {
     dens = CreateExpr(1);
   }
-  auto weight = Div(CreateExpr(256), dens);
+  auto weight = Div(kSymPowerofEight, dens);
   res = Mul(cycles, weight);
   return ge::SUCCESS;
 }
 
-ge::Status MoveL1toL0aApi(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MoveL1toL0aApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -294,8 +299,8 @@ ge::Status MoveL1toL0aApi(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status MoveL1toL0bApi(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MoveL1toL0bApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -305,8 +310,8 @@ ge::Status MoveL1toL0bApi(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status CubeCompute(const std::vector<TensorShapeInfo> &input_shapes,
-                  const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CubeCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                  [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                   [[maybe_unused]]const ge::AscNodePtr &node,
                   std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(input_shapes.size() >= 2U && !output_shapes.empty());
@@ -317,19 +322,19 @@ ge::Status CubeCompute(const std::vector<TensorShapeInfo> &input_shapes,
   if (a_shape.size() >= 2U) {
     for (uint32_t i = 0U; i < a_shape.size(); i++) {
       auto length = input_shapes[0].dims[i];
-      res = Mul(res, Div(Add(length, CreateExpr(15)), CreateExpr(16)));
+      res = Mul(res, Div(Add(length, kSymFifteen), kSymSixteen));
     }
     for (uint32_t i = 1U; i < b_shape.size(); i++) {
       auto length = input_shapes[1].dims[i];
-      res = Mul(res, Div(Add(length, CreateExpr(15)), CreateExpr(16)));
+      res = Mul(res, Div(Add(length, kSymFifteen), kSymSixteen));
     }
   }
   pipe_res[PipeType::AICORE_CUBE] = res;
   return ge::SUCCESS;
 }
 
-ge::Status VectorCompute(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status VectorCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -340,19 +345,19 @@ ge::Status VectorCompute(const std::vector<TensorShapeInfo> &input_shapes,
   GE_ASSERT_TRUE(!dims.empty());
   Expr dim_product = accumulate(dims.begin(), dims.end(), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
   Expr data_size = Mul(dim_product, CreateExpr(data_type_size));
-  auto cycles = Div(data_size, CreateExpr(128));
+  auto cycles = Div(data_size, kSymPowerofSeven);
   Expr dens = Sub(Mul(dims.back(), kInitA), kInitB);
   if (dens == 0) {
     dens = CreateExpr(1);
   }
-  auto weight = Div(CreateExpr(256), dens);
+  auto weight = Div(kSymPowerofEight, dens);
   cycles = Mul(cycles, weight);
   pipe_res[PipeType::AIV_VEC] = Add(cycles, kHeadCost);
   return ge::SUCCESS;
 }
 
-ge::Status MatmulCompute(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MatmulCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
 #ifdef FORMULAS_PERF
@@ -366,9 +371,9 @@ ge::Status MatmulCompute(const std::vector<TensorShapeInfo> &input_shapes,
   auto m = c_shape[output_size - 2U];
   auto k = a_shape[input_size - 1U];
   auto n = c_shape[output_size - 1U];
-  m = Div(m, CreateExpr(16));
-  k = Div(k, CreateExpr(16));
-  n = Div(n, CreateExpr(16));
+  m = Div(m, kSymSixteen);
+  k = Div(k, kSymSixteen);
+  n = Div(n, kSymSixteen);
   auto bw_gm = CreateExpr(4.7087f);
   auto bw_l2 = CreateExpr(62.2890f);
   auto alpha_a = CreateExpr(0.9504f);
@@ -377,10 +382,8 @@ ge::Status MatmulCompute(const std::vector<TensorShapeInfo> &input_shapes,
   auto alpha_b = CreateExpr(0.8999f);
   auto beta_b = CreateExpr(0.3985f);
   auto gamma_b = CreateExpr(0.9217f);
-  auto eps_a = CreateExpr(0.0000000014f);
-  auto eps_b = CreateExpr(0.0000000026f);
-  auto factor_a = Add(Mul(k, gamma_a), eps_a);
-  auto factor_b = Add(Mul(n, gamma_b), eps_b);
+  auto factor_a = Add(Mul(k, gamma_a), CreateExpr(0.0000000014f));
+  auto factor_b = Add(Mul(n, gamma_b), CreateExpr(0.0000000026f));
   auto repeat_a = Add(Mul(n, alpha_a), beta_a);
   auto repeat_b = Add(Mul(m, alpha_b), beta_b);
   auto load_a_gm = Div(Mul(m, k), bw_gm);
@@ -388,26 +391,18 @@ ge::Status MatmulCompute(const std::vector<TensorShapeInfo> &input_shapes,
   auto load_b_gm = Div(Mul(k, n), bw_gm);
   auto load_b_l2 = Mul(Div(Mul(k, n), bw_l2), repeat_b);
   auto mte2_cycle = Add(Mul(Add(load_a_gm, load_a_l2), factor_a), Mul(Add(load_b_gm, load_b_l2), factor_b));
-  auto factor1 = CreateExpr(0.005784f);
-  auto factor2 = CreateExpr(0.003456f);
-  auto factor3 = CreateExpr(0.009211f);
-  auto ratio_m = Mul(m, factor1);
-  auto ratio_n = Mul(n, factor2);
-  auto ratio_k = Mul(k, factor3);
-  auto factor4 = CreateExpr(37316800400.0f);
-  auto factor5 = CreateExpr(172892216000.0f);
-  auto factor6 = CreateExpr(87941155700.0f);
-  auto ratio_a = Div(Mul(m, k), factor4);
-  auto ratio_b = Div(Mul(n, k), factor6);
-  auto ratio_c = Div(Mul(m, n), factor5);
+  auto ratio_m = Mul(m, CreateExpr(0.005784f));
+  auto ratio_n = Mul(n, CreateExpr(0.003456f));
+  auto ratio_k = Mul(k, CreateExpr(0.009211f));
+  auto ratio_a = Div(Mul(m, k), CreateExpr(37316800400.0f));
+  auto ratio_b = Div(Mul(n, k), CreateExpr(172892216000.0f));
+  auto ratio_c = Div(Mul(m, n), CreateExpr(87941155700.0f));
   auto ratio = Add(Add(ratio_a, ratio_b), ratio_c);
   ratio = Add(ratio, Add(Add(ratio_m, ratio_n), ratio_k));
-  mte2_cycle = Div(mte2_cycle, ratio);
-  pipe_res[PipeType::AIC_MTE2] = mte2_cycle;
+  pipe_res[PipeType::AIC_MTE2] = Div(mte2_cycle, ratio);
 #else
-  auto func_key = GetPerfFuncKey(kMatlMul, input_shapes, output_shapes);
-  auto func_key_expr = CreateExpr(func_key);
-  pipe_res[PipeType::AIC_MTE2] = func_key_expr;
+  auto func_key = GetPerfFuncKey(kMatMul, input_shapes, output_shapes);
+  pipe_res[PipeType::AIC_MTE2] = CreateExpr(func_key);
 #endif
   return ge::SUCCESS;
 }
@@ -421,10 +416,11 @@ ge::Status GetDatasize(const std::vector<TensorShapeInfo> &shapes,
   return ge::SUCCESS;
 }
 
-ge::Status DropoutCompute(const std::vector<TensorShapeInfo> &input_shapes,
-                    const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DropoutCompute([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                    [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                     [[maybe_unused]]const ge::AscNodePtr &node,
                     std::map<PipeType, Expr> &pipe_res) {
+  (void)output_shapes;
   Expr dim_product;
   Expr t = CreateExpr(50.05f);
   Expr c = CreateExpr(0.99f);
@@ -436,10 +432,11 @@ ge::Status DropoutCompute(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status SoftmaxFlashV2(const std::vector<TensorShapeInfo> &input_shapes,
-                      const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SoftmaxFlashV2([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                      [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                       [[maybe_unused]]const ge::AscNodePtr &node,
                       std::map<PipeType, Expr> &pipe_res) {
+  (void)output_shapes;
   Expr t = CreateExpr(0.89f);
   Expr a = CreateExpr(6.14f);
   Expr b = CreateExpr(-5.60f);
@@ -466,8 +463,8 @@ Loadapi(DataCopy from GM to UB)的性能公式：
   6. mte2 = S/T + h
   7. overall_mte2 = mte2 * mte2_count + H
 */
-ge::Status LoadApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status LoadApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -487,8 +484,8 @@ StoreApi(DataCopy from UB to GM)的性能公式：
   6. mte3 = S/T + h
   7. overall_mte3 = mte3 * mte3_count + H
 */
-ge::Status StoreApi(const std::vector<TensorShapeInfo> &input_shapes,
-                const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status StoreApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                 [[maybe_unused]]const ge::AscNodePtr &node,
                 std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -503,8 +500,8 @@ Absapi的性能公式：
   float16: (0.0077 * data_size + 20.0153) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0147 * data_size + 20.0592) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status AbsApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status AbsApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -519,8 +516,8 @@ Addsapi的性能公式：
   float16: (0.0071 * data_size + 22.0938) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0141 * data_size + 22.0936) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status AddsApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status AddsApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -535,8 +532,8 @@ Addapi的性能公式：
   float16: (0.0103 * data_size + 22.2173) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0206 * data_size + 23.2225) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status AddApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status AddApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -551,8 +548,8 @@ Andapi的性能公式：
   float16: (0.0107 * data_size + 17.1393) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0112 * data_size + 17.5611) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status AndApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status AndApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -567,8 +564,8 @@ BlockReduceMaxapi的性能公式：
   float16: (0.0547 * data_size + 18.0042) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0198 * data_size + 16.7401) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status BlockReduceMaxApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status BlockReduceMaxApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -583,8 +580,8 @@ BlockReduceMinapi的性能公式：
   float16: (0.0547 * data_size + 18.0092) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0198 * data_size + 16.7413) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status BlockReduceMinApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status BlockReduceMinApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -599,8 +596,8 @@ Brcbapi的性能公式：
   float16: (0.0074 * data_size + 13.0572) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0146 * data_size + 13.0732) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status BrcbApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status BrcbApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -616,8 +613,8 @@ Castapi的性能公式：
   fp16tofp32: (0.0147 * data_size + 20.1204) * 调用次数 + 37.37(PIPE头开销)
   fp32tofp16: (0.0087 * data_size + 20.4393) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CastApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CastApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -632,8 +629,8 @@ CopyUbtoUbapi的性能公式：
   fp16: (0.0076 * data_size + 11.6372) * 调用次数 + 37.37(PIPE头开销)
   fp32: (0.0152 * data_size + 11.6372) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CopyUbtoUbApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CopyUbtoUbApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -648,8 +645,8 @@ CompareScalarEQapi的性能公式：
   float16: (0.0084 * data_size + 21.9204) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0160 * data_size + 21.9749) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CompareScalarEQApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CompareScalarEQApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -664,8 +661,8 @@ CompareScalarGEapi的性能公式：
   float16: (0.0086 * data_size + 21.9025) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0161 * data_size + 21.9643) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CompareScalarGEApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CompareScalarGEApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -680,8 +677,8 @@ CompareScalarGTapi的性能公式：
   float16: (0.0084 * data_size + 21.9200) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0160 * data_size + 21.9712) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CompareScalarGTApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CompareScalarGTApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -696,8 +693,8 @@ CompareScalarLEapi的性能公式：
   float16: (0.0084 * data_size + 21.9210) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0161 * data_size + 21.9722) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CompareScalarLEApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CompareScalarLEApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -712,8 +709,8 @@ CompareScalarNEapi的性能公式：
   float16: (0.0084 * data_size + 21.9114) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0161 * data_size + 22.9690) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CompareScalarNEApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status CompareScalarNEApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -728,8 +725,8 @@ Divapi的性能公式：
   float16: (0.0460 * data_size + 29.1233) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0454 * data_size + 29.0892) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status DivApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DivApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -744,8 +741,8 @@ Duplicateapi的性能公式：
   float16: (0.0078 * data_size + 16.9993) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0156 * data_size + 16.9965) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status DuplicateApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DuplicateApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -761,8 +758,8 @@ Erfapi的性能公式：
   float16: (0.6996 * data_size + 478.4175) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.6038 * data_size + 458.2933) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status ErfApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ErfApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -777,8 +774,8 @@ Expapi的性能公式：
   float16: (0.0311 * data_size + 28.0144) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0307 * data_size + 28.0376) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status ExpApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ExpApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -793,8 +790,8 @@ Maxsapi的性能公式：
   float16: (0.0071 * data_size + 20.0912) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0141 * data_size + 20.0887) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status MaxsApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MaxsApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -809,8 +806,8 @@ Maxapi的性能公式：
   float16: (0.0111 * data_size + 20.1200) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0215 * data_size + 20.1333) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status MaxApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MaxApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -825,8 +822,8 @@ Minsapi的性能公式：
   float16: (0.0071 * data_size + 20.0896) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0142 * data_size + 20.0876) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status MinsApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MinsApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -841,8 +838,8 @@ Minapi的性能公式：
   float16: (0.0111 * data_size + 20.1104) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0215 * data_size + 20.1271) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status MinApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MinApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -857,8 +854,8 @@ Mulsapi的性能公式：
   float16: (0.0071 * data_size + 23.1006) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0142 * data_size + 23.0966) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status MulsApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MulsApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -873,8 +870,8 @@ Mulapi的性能公式：
   float16: (0.0110 * data_size + 23.1243) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0206 * data_size + 23.2291) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status MulApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status MulApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -888,8 +885,8 @@ ge::Status MulApi(const std::vector<TensorShapeInfo> &input_shapes,
 Orapi的性能公式：
   uint16: (0.0132 * data_size + 12.4018) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status OrApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status OrApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -904,8 +901,8 @@ Reciprocalapi的性能公式：
   float16: (0.0078 * data_size + 21.0076) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0146 * data_size + 21.0639) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status ReciprocalApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReciprocalApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -920,8 +917,8 @@ Reluapi的性能公式：
   float16: (0.0077 * data_size + 20.0173) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0154 * data_size + 20.0189) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status ReluApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReluApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -936,8 +933,8 @@ Rsqrtapi的性能公式：
   float16: (0.0071 * data_size + 21.0970) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0143 * data_size + 21.0979) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status RsqrtApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status RsqrtApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -952,8 +949,8 @@ Selectapi的性能公式：
   float16: (0.0118 * data_size + 45.9656) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0229 * data_size + 43.9906) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status SelectApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SelectApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -966,8 +963,8 @@ ge::Status SelectApi(const std::vector<TensorShapeInfo> &input_shapes,
 /*
 SetVectorMaskApi与shape无关，性能为0
 */
-ge::Status SetVectorMaskApi(const std::vector<TensorShapeInfo> &input_shapes,
-                        const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SetVectorMaskApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+                        [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
                         [[maybe_unused]]const ge::AscNodePtr &node,
                         std::map<PipeType, Expr> &pipe_res) {
   (void)input_shapes;
@@ -982,8 +979,8 @@ Sigmoidapi的性能公式：
   float16: (0.1011 * data_size + 116.0436) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.1256 * data_size + 115.9747) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status SigmoidApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SigmoidApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -999,8 +996,8 @@ Signapi的性能公式：
   float16: (0.0855 * data_size + 119.0821) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.1701 * data_size + 119.0656) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status SignApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SignApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1015,8 +1012,8 @@ Sqrtapi的性能公式：
   float16: (0.0312 * data_size + 29.0056) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0313 * data_size + 28.9961) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status SqrtApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SqrtApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1031,8 +1028,8 @@ Subapi的性能公式：
   float16: (0.0107 * data_size + 22.1226) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0213 * data_size + 22.1254) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status SubApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status SubApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1048,8 +1045,8 @@ Tanhapi的性能公式：
   float16: (0.1976 * data_size + 181.6919) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.1570 * data_size + 153.9298) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status TanhApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status TanhApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1064,8 +1061,8 @@ WholeReduceMaxapi的性能公式：
   float16: (0.0547 * data_size + 21.0027) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.1094 * data_size + 20.0051) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status WholeReduceMaxApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status WholeReduceMaxApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1080,8 +1077,8 @@ WholeReduceMinapi的性能公式：
   float16: (0.0547 * data_size + 21.0056) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.1094 * data_size + 20.0068) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status WholeReduceMinApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status WholeReduceMinApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1096,8 +1093,8 @@ WholeReduceSumapi的性能公式：
   float16: (0.0547 * data_size + 35.0021) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.1094 * data_size + 32.0029) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status WholeReduceSumApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status WholeReduceSumApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
@@ -1120,6 +1117,7 @@ ge::Status BroadcastOuter(const std::string &data_type, const std::vector<Expr> 
 
 ge::Status BrcbToOneBlockPerf(const std::string &data_type, Expr first_dim,
                         Expr last_dim, std::map<PipeType, Expr> &pipe_res) {
+  (void)last_dim;
   auto iter1 = kBlkEleMap.find(data_type);
   auto iter2 = kBrcbRepeatMap.find(data_type);
   GE_ASSERT_TRUE((iter1 != kBlkEleMap.end() && iter2 != kBrcbRepeatMap.end()), "Data type [%s] unsatisfied.", data_type.c_str());
@@ -1202,7 +1200,7 @@ ge::Status TwoDimBroadCastDimAlignPerf(const std::string &data_type, Expr first_
   std::map<PipeType, Expr> or_tail_perf;
   Expr blk_ele_num = it->second;
   Expr blk_ele_num_uint16 = kBlkEleMap.at("uint16");
-  Expr repeat_ele_num_uint16 = CreateExpr(128U);
+  Expr repeat_ele_num_uint16 = kSymPowerofSeven;
   Expr or_cnt = first_dim / kBrcbSize;
   Expr or_tail = first_dim - or_cnt * kBrcbSize;
   Expr repeat_times = last_dim / blk_ele_num;
@@ -1369,8 +1367,8 @@ Broadcastapi的性能公式：
     (A, 1, 1) -> (A, B, C)
     A * DuplicateApi(B * C)
 */
-ge::Status BroadcastApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status BroadcastApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1400,13 +1398,13 @@ LogicalAndapi的性能公式：
   float16：1个Cast(halftouint8_t)搭配1个Mul
   float32: 1个Cast(halftouint8_t)搭配1个Mul搭配2个Cast(fp32tofp16)
 */
-ge::Status LogicalAndApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status LogicalAndApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty());
   Expr data_size;
-  Expr max_repeat_size = ge::sym::Min(kTempBufSize / CreateExpr(256), kMaxRepeatTime) * CreateExpr(128);
+  Expr max_repeat_size = ge::sym::Min(kTempBufSize / kSymPowerofEight, kMaxRepeatTime) * kSymPowerofSeven;
   GE_ASSERT_SUCCESS(GetDatasize(output_shapes, data_size));
   std::map<PipeType, Expr> cast_perf1;
   std::map<PipeType, Expr> cast_perf2;
@@ -1421,9 +1419,9 @@ ge::Status LogicalAndApi(const std::vector<TensorShapeInfo> &input_shapes,
   GE_ASSERT_SUCCESS(UtilSinPerf("float16", "uint8", {data_size - cycle_num * max_repeat_size}, CastApi, cast_perf4));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {max_repeat_size}, MulApi, mul_perf1));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {data_size - cycle_num * max_repeat_size}, MulApi, mul_perf2));
-  pipe_res[PipeType::AIV_VEC] = CreateExpr(2) * cycle_num * cast_perf1[PipeType::AIV_VEC] +
+  pipe_res[PipeType::AIV_VEC] = kSymTwo * cycle_num * cast_perf1[PipeType::AIV_VEC] +
         cycle_num * mul_perf1[PipeType::AIV_VEC] + cycle_num * cast_perf2[PipeType::AIV_VEC] +
-        CreateExpr(2) * cast_perf3[PipeType::AIV_VEC] + mul_perf2[PipeType::AIV_VEC] + cast_perf4[PipeType::AIV_VEC];
+        kSymTwo * cast_perf3[PipeType::AIV_VEC] + mul_perf2[PipeType::AIV_VEC] + cast_perf4[PipeType::AIV_VEC];
   return ge::SUCCESS;
 }
 
@@ -1432,13 +1430,13 @@ LogicalOrapi的性能公式：
   float16：1个Cast(halftouint8_t)搭配1个Max
   float32: 1个Cast(halftouint8_t)搭配1个Max搭配2个Cast(fp32tofp16)
 */
-ge::Status LogicalOrApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status LogicalOrApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty());
   Expr data_size;
-  Expr max_repeat_size = ge::sym::Min(kTempBufSize / CreateExpr(256), kMaxRepeatTime) * CreateExpr(128);
+  Expr max_repeat_size = ge::sym::Min(kTempBufSize / kSymPowerofEight, kMaxRepeatTime) * kSymPowerofSeven;
   GE_ASSERT_SUCCESS(GetDatasize(output_shapes, data_size));
   std::map<PipeType, Expr> cast_perf1;
   std::map<PipeType, Expr> cast_perf2;
@@ -1453,9 +1451,9 @@ ge::Status LogicalOrApi(const std::vector<TensorShapeInfo> &input_shapes,
   GE_ASSERT_SUCCESS(UtilSinPerf("float16", "uint8", {data_size - cycle_num * max_repeat_size}, CastApi, cast_perf4));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {max_repeat_size}, MaxApi, max_perf1));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {data_size - cycle_num * max_repeat_size}, MaxApi, max_perf2));
-  pipe_res[PipeType::AIV_VEC] = CreateExpr(2) * cycle_num * cast_perf1[PipeType::AIV_VEC] +
+  pipe_res[PipeType::AIV_VEC] = kSymTwo * cycle_num * cast_perf1[PipeType::AIV_VEC] +
         cycle_num * max_perf1[PipeType::AIV_VEC] + cycle_num * cast_perf2[PipeType::AIV_VEC] +
-        CreateExpr(2) * cast_perf3[PipeType::AIV_VEC] + max_perf2[PipeType::AIV_VEC] + cast_perf4[PipeType::AIV_VEC];
+        kSymTwo * cast_perf3[PipeType::AIV_VEC] + max_perf2[PipeType::AIV_VEC] + cast_perf4[PipeType::AIV_VEC];
   return ge::SUCCESS;
 }
 
@@ -1463,13 +1461,13 @@ ge::Status LogicalOrApi(const std::vector<TensorShapeInfo> &input_shapes,
 LogicalNotapi的性能公式：
   比较复杂，按顺序执行Abs、Min、Sub、Abs算子
 */
-ge::Status LogicalNotApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status LogicalNotApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty());
   Expr data_size;
-  Expr max_repeat_size = ge::sym::Min((CreateExpr(8160)) / CreateExpr(256), kMaxRepeatTime) * CreateExpr(128);
+  Expr max_repeat_size = ge::sym::Min((CreateExpr(8160)) / kSymPowerofEight, kMaxRepeatTime) * kSymPowerofSeven;
   GE_ASSERT_SUCCESS(GetDatasize(output_shapes, data_size));
   GE_ASSERT_TRUE(output_shapes[0].data_type != "float32");
   std::map<PipeType, Expr> duplicate_perf;
@@ -1480,16 +1478,16 @@ ge::Status LogicalNotApi(const std::vector<TensorShapeInfo> &input_shapes,
   std::map<PipeType, Expr> min_perf2;
   std::map<PipeType, Expr> sub_perf2;
   Expr cycle_num = data_size / max_repeat_size;
-  GE_ASSERT_SUCCESS(UtilSinPerf("float16", "float16", {CreateExpr(16)}, DuplicateApi, duplicate_perf));
+  GE_ASSERT_SUCCESS(UtilSinPerf("float16", "float16", {kSymSixteen}, DuplicateApi, duplicate_perf));
   GE_ASSERT_SUCCESS(UtilSinPerf("float16", "float16", {max_repeat_size}, AbsApi, abs_perf1));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {max_repeat_size}, MinApi, min_perf1));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {max_repeat_size}, SubApi, sub_perf1));
   GE_ASSERT_SUCCESS(UtilSinPerf("float16", "float16", {data_size - cycle_num * max_repeat_size}, AbsApi, abs_perf2));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {data_size - cycle_num * max_repeat_size}, MinApi, min_perf2));
   GE_ASSERT_SUCCESS(UtilBiPerf("float16", "float16", {data_size - cycle_num * max_repeat_size}, SubApi, sub_perf2));
-  pipe_res[PipeType::AIV_VEC] = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) + CreateExpr(2) * cycle_num * GetPipeCost(abs_perf1, PipeType::AIV_VEC) +
+  pipe_res[PipeType::AIV_VEC] = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) + kSymTwo * cycle_num * GetPipeCost(abs_perf1, PipeType::AIV_VEC) +
         cycle_num * GetPipeCost(min_perf1, PipeType::AIV_VEC) + cycle_num * GetPipeCost(sub_perf1, PipeType::AIV_VEC) +
-        CreateExpr(2) * GetPipeCost(abs_perf2, PipeType::AIV_VEC) + GetPipeCost(min_perf2, PipeType::AIV_VEC) + GetPipeCost(sub_perf2, PipeType::AIV_VEC);
+        kSymTwo * GetPipeCost(abs_perf2, PipeType::AIV_VEC) + GetPipeCost(min_perf2, PipeType::AIV_VEC) + GetPipeCost(sub_perf2, PipeType::AIV_VEC);
   return ge::SUCCESS;
 }
 
@@ -1498,7 +1496,7 @@ ReduceMaxapi的性能公式：
   比较复杂，目前先实现AR形式且isReuseSource=false的场景
   建模时根据尾轴>32B且<256B的分支建模
 */
-ge::Status ReduceMaxPerf(const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
+ge::Status ReduceMaxPerf([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
   std::string data_type = input_shapes[0].data_type;
   auto dims = input_shapes[0].dims;
   GE_ASSERT_TRUE(dims.size() == 2U);
@@ -1528,8 +1526,8 @@ ge::Status ReduceMaxPerf(const std::vector<TensorShapeInfo> &input_shapes, std::
   return ge::SUCCESS;
 }
 
-ge::Status ReduceMaxApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceMaxApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1541,7 +1539,7 @@ ReduceMinapi的性能公式：
   比较复杂，目前先实现AR形式且isReuseSource=false的场景
   建模时根据尾轴>32B且<256B的分支建模
 */
-ge::Status ReduceMinPerf(const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
+ge::Status ReduceMinPerf([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
   std::string data_type = input_shapes[0].data_type;
   auto dims = input_shapes[0].dims;
   GE_ASSERT_TRUE(dims.size() == 2U);
@@ -1570,8 +1568,8 @@ ge::Status ReduceMinPerf(const std::vector<TensorShapeInfo> &input_shapes, std::
   return ge::SUCCESS;
 }
 
-ge::Status ReduceMinApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceMinApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1581,8 +1579,8 @@ ge::Status ReduceMinApi(const std::vector<TensorShapeInfo> &input_shapes,
 /*
   ReduceAllapi的性能公式：
 */
-ge::Status ReduceAllApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceAllApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1593,8 +1591,8 @@ ge::Status ReduceAllApi(const std::vector<TensorShapeInfo> &input_shapes,
 /*
   ReduceAnyapi的性能公式：
 */
-ge::Status ReduceAnyApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceAnyApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1608,7 +1606,7 @@ ReduceSumapi的性能公式：
   ReduceSum在计算时会触发log2(first)次Add操作，由于目前symengine不支持，因此不建模
   这会导致计算出的cycle数偏小(差不多少log2(first/2)*40cycle)
 */
-ge::Status ReduceSumPerf(const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
+ge::Status ReduceSumPerf([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
   std::string data_type = input_shapes[0].data_type;
   auto dims = input_shapes[0].dims;
   GE_ASSERT_TRUE(dims.size() == 2U);
@@ -1620,22 +1618,22 @@ ge::Status ReduceSumPerf(const std::vector<TensorShapeInfo> &input_shapes, std::
   std::map<PipeType, Expr> add_perf2;
   Expr first = dims[0];
   Expr last = dims[1];
-  Expr split_k = (first / CreateExpr(2)) * CreateExpr(2);
+  Expr split_k = (first / kSymTwo) * kSymTwo;
   Expr tail = first - split_k;
   Expr ele_per_blk = it->second;
   Expr tail_pad = ge::sym::Ceiling(tail / (tail + CreateExpr(1)));
   Expr pad_last = ge::sym::Ceiling(last / ele_per_blk) * ele_per_blk;
   GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {split_k * pad_last}, AddsApi, adds_perf1));
   GE_ASSERT_SUCCESS(UtilBiPerf(data_type, data_type, {tail * pad_last}, AddApi, add_perf1));
-  GE_ASSERT_SUCCESS(UtilBiPerf(data_type, data_type, {(CreateExpr(2) * split_k - CreateExpr(2)) * pad_last}, AddApi, add_perf2));
+  GE_ASSERT_SUCCESS(UtilBiPerf(data_type, data_type, {(kSymTwo * split_k - kSymTwo) * pad_last}, AddApi, add_perf2));
   GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {last}, AddsApi, adds_perf2));
   pipe_res[PipeType::AIV_VEC] = tail_pad * adds_perf1[PipeType::AIV_VEC] + tail_pad * add_perf1[PipeType::AIV_VEC] +
         add_perf2[PipeType::AIV_VEC] + adds_perf2[PipeType::AIV_VEC];
   return ge::SUCCESS;
 }
 
-ge::Status ReduceSumApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceSumApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1648,7 +1646,7 @@ ReduceProdapi的性能公式：
   ReduceProd在计算时会触发log2(first)次Mul操作，由于目前symengine不支持，因此不建模
   这会导致计算出的cycle数偏小(差不多少log2(first/2)*40cycle)
 */
-ge::Status ReduceProdPerf(const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
+ge::Status ReduceProdPerf([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes, std::map<PipeType, Expr> &pipe_res) {
   std::string data_type = input_shapes[0].data_type;
   auto dims = input_shapes[0].dims;
   GE_ASSERT_TRUE(dims.size() == 2U);
@@ -1660,30 +1658,30 @@ ge::Status ReduceProdPerf(const std::vector<TensorShapeInfo> &input_shapes, std:
   std::map<PipeType, Expr> mul_perf2;
   Expr first = dims[0];
   Expr last = dims[1];
-  Expr split_k = (first / CreateExpr(2)) * CreateExpr(2);
+  Expr split_k = (first / kSymTwo) * kSymTwo;
   Expr remain = first - split_k;
   Expr remain_pad = ge::sym::Ceiling(remain / (remain + CreateExpr(1)));
   Expr ele_per_blk = it->second;
   Expr pad_last = ge::sym::Ceiling(last / ele_per_blk) * ele_per_blk;
   GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {pad_last * split_k}, AddsApi, adds_perf1));
   GE_ASSERT_SUCCESS(UtilBiPerf(data_type, data_type, {pad_last * remain}, MulApi, mul_perf1));
-  GE_ASSERT_SUCCESS(UtilBiPerf(data_type, data_type, {(CreateExpr(2) * split_k - CreateExpr(2)) * pad_last}, MulApi, mul_perf2));
+  GE_ASSERT_SUCCESS(UtilBiPerf(data_type, data_type, {(kSymTwo * split_k - kSymTwo) * pad_last}, MulApi, mul_perf2));
   GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {last}, AddsApi, adds_perf2));
   pipe_res[PipeType::AIV_VEC] = remain_pad * adds_perf1[PipeType::AIV_VEC] + remain_pad * mul_perf1[PipeType::AIV_VEC] +
         mul_perf2[PipeType::AIV_VEC] + adds_perf2[PipeType::AIV_VEC];
   return ge::SUCCESS;
 }
 
-ge::Status ReduceProdApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceProdApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
   return ReduceProdPerf(input_shapes, pipe_res);
 }
 
-ge::Status ReduceMeanApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status ReduceMeanApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!output_shapes.empty() && !input_shapes.empty());
@@ -1697,42 +1695,47 @@ ge::Status ReduceMeanApi(const std::vector<TensorShapeInfo> &input_shapes,
   return ge::SUCCESS;
 }
 
-ge::Status DefaultMTE1Api(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DefaultMTE1Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   pipe_res[PipeType::AICORE_MTE1] = ge::sym::kSymbolOne;
   return ge::SUCCESS;
 }
 
-ge::Status DefaultMTE2Api(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DefaultMTE2Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   pipe_res[PipeType::AICORE_MTE2] = ge::sym::kSymbolOne;
   return ge::SUCCESS;
 }
 
-ge::Status DefaultMTE3Api(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DefaultMTE3Api([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   pipe_res[PipeType::AICORE_MTE3] = ge::sym::kSymbolOne;
   return ge::SUCCESS;
 }
 
-ge::Status DefaultVECApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DefaultVECApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   pipe_res[PipeType::AIV_VEC] = ge::sym::kSymbolOne;
   return ge::SUCCESS;
 }
 
-ge::Status DefaultCUBEApi(const std::vector<TensorShapeInfo> &input_shapes,
-              const std::vector<TensorShapeInfo> &output_shapes,
+ge::Status DefaultCUBEApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
               [[maybe_unused]]const ge::AscNodePtr &node,
               std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   pipe_res[PipeType::AICORE_CUBE] = ge::sym::kSymbolOne;
   return ge::SUCCESS;
 }

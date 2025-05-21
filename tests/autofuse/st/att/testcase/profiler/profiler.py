@@ -67,13 +67,13 @@ def GetGraph(op_name, infos):
     res = dict()
     pattern_getgraph = r"\[DEBUG\][^\n]*\[{}\]\[PROF\]Calculating the tiling data for tilingCaseId (\d*?)\.(.*?)\[DEBUG\][^\n]*\[{}\]\[PROF\]Finish calculating the tiling data for tilingCaseId (\d*?)\.".format(op_name, op_name)
     matches = re.findall(pattern_getgraph, infos, re.DOTALL)
-    res_getgraph = r"\[INFO\][^\n]*\[{}\]\[PROF\]Among the templates, tiling case (\d*?) is the best choice\.".format(op_name)
+    res_getgraph = r"\[INFO\][^\n]*\[{}\]\[PROF\]Among the templates, tiling case (\d*?) of (.*?) is the best choice\.".format(op_name)
     result = re.findall(res_getgraph, infos, re.DOTALL)
     for match in matches:
         if (match[0] == match[2]):
             case_id = int(match[0])
             if case_id not in res:
-                res[case_id] = [case_id == int(result[0]), match[1]]
+                res[case_id] = [case_id == int(result[0][0]), match[1]]
     return res
 
 def PassValidCheck(op_name, infos):

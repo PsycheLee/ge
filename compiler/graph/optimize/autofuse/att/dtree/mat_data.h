@@ -142,7 +142,7 @@ class MatData {
   }
 
   // 获取连续行子矩阵
-  ge::Status Rows(const size_t row1, const size_t row2, MatData &mat) {
+  ge::Status Rows(const size_t row1, const size_t row2, MatData &mat) const {
     mat.rows_ = 0U;
     mat.cols_ = 0U;
     mat.real_data_ = nullptr;
@@ -167,7 +167,7 @@ class MatData {
     return ge::SUCCESS;
   }
 
-  ge::Status Col(const size_t col, std::vector<T> &col_data) {
+  ge::Status Col(const size_t col, std::vector<T> &col_data) const {
     if (col >= cols_) {
       GELOGE(ge::PARAM_INVALID, "Invalid col indices = %zu.", col);
       return ge::FAILED;

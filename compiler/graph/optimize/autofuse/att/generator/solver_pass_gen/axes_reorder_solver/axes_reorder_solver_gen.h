@@ -112,11 +112,11 @@ namespace att {
     std::string InitiateBufferConsArgs(uint32_t cons_idx, HardwareDef hardware, const Expr &cons);
     std::string InitiateCutConsArgs(uint32_t cons_idx, const Expr &cons, bool &is_mc_mixed);
     std::string GenConsFunc(uint32_t cons_idx, ConsType cons_type, const Expr &cons, const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars) const;
-    std::string SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons);
+    std::string SetVarCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::string GenUpperBoundFunc(const Expr &var);
     std::string GenUpperBoundInfo(const Expr &var);
     std::string SetInputVars(InputType input_type);
-    std::string SetInputCons(std::vector<Expr> cons);
+    std::string SetInputCons(std::vector<Expr> cons) const;
     std::string SetTilingVars(VarsType var_type);
     std::string GenInputInfo(std::vector<Expr> &all_cons, std::vector<Expr> &local_buffer_cons, std::vector<Expr> &mc_mixed_cons);
     std::string GenInput(std::vector<Expr> &all_cons);

@@ -140,7 +140,7 @@ void PipePerfExpr::TensorRangePrint(TensorRange &tensor_range, const string &nam
   GELOGD("%s", ss.str().c_str());
 }
 
-ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) {
+ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) const {
   Expr pipe_cost;
   for (const auto &pair : node_perf) {
     GELOGD("Get perf times [%s] at [%s]", pair.second.Str().get(), PipeType2Str.at(pair.first).c_str());

@@ -9,7 +9,6 @@
 
 #include "code_printer.h"
 #include <fstream>
-#include <vector>
 #include "ascgen_log.h"
 
 namespace ge {
@@ -51,29 +50,27 @@ void CodePrinter::DefineFuncEnd() {
     output_ << "}" << std::endl;
 }
 
-void CodePrinter::AddLine(const std::string& input_string) {
-  output_ << input_string << std::endl;
-}
-
-graphStatus CodePrinter::SaveToFile(const std::string& output_file_path) {
-  std::ofstream out_file(output_file_path);
-  if (out_file.is_open()) {
-    out_file << output_.str();
-    out_file.close();
-    return ge::GRAPH_SUCCESS;
-  }
-  ERROR_PRINT("Open [%s] failed.", output_file_path.c_str());
-  return GRAPH_FAILED;
-}
-
-
 std::string CodePrinter::GetOutputStr() const {
   return output_.str();
+}
+
+void CodePrinter::AddLine(const std::string& input_string) {
+  output_ << input_string << std::endl;
 }
 
 void CodePrinter::Reset() {
   std::stringstream new_output;
   output_.swap(new_output);
+}
+
+ge::Status CodePrinter::SaveToFile(const std::string& output_file_path) {
+  char realpath_file[PATH_MAX] = {0x00};
+  auto ret = realpath(output_file_path.c_str(), realpath_file);
+  std::ofstream out_file(realpath_file);
+  GE_ASSERT_TRUE(out_file.is_open(), "Open [%s] failed.", output_file_path.c_str());
+  out_file << output_.str();
+  out_file.close();
+  return ge::SUCCESS;
 }
 } //namespace att
 
