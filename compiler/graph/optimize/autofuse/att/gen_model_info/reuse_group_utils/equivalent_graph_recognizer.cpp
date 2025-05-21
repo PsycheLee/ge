@@ -16,6 +16,8 @@
 #include "equivalent_graph_recognizer.h"
 #include "graph/ascendc_ir/utils/asc_tensor_utils.h"
 #include "common/ge_common/util.h"
+#include "graph/symbolizer/symbolic_utils.h"
+
 namespace att {
 namespace {
 std::vector<ge::AscNodePtr> GetAllNodes(const ge::AscGraph &graph) {
@@ -65,9 +67,9 @@ std::vector<ge::AxisPtr> GetCompareAxes(const std::vector<ge::AxisPtr> &graph1_a
 
 bool EquivalentGraphRecognizer::IsInputVar(const Expr &expr1, const Expr &expr2) const {
   const bool is_expr1_input_var = (expr1.GetExprType() == ge::ExprType::kExprVariable) &&
-                                  (input_axes_name_to_.find(expr1.ToString()) != input_axes_name_to_.end());
+                                  (input_axes_name_to_.find(ge::SymbolicUtils::ToString(expr1)) != input_axes_name_to_.end());
   const bool is_expr2_input_var = (expr2.GetExprType() == ge::ExprType::kExprVariable) &&
-                                  (input_axes_name_from_.find(expr2.ToString()) != input_axes_name_from_.end());
+                                  (input_axes_name_from_.find(ge::SymbolicUtils::ToString(expr2)) != input_axes_name_from_.end());
   return is_expr1_input_var && is_expr2_input_var;
 }
 
@@ -139,24 +141,27 @@ bool EquivalentGraphRecognizer::CanExprEquivalentAfterReplace(const ge::Expressi
     std::vector<std::pair<Expr, Expr>> var_replacement;
     var_replacement.emplace_back(std::make_pair(ge::Symbol(input_var.c_str()), reuse_expr));
     auto replace_expr2 = replace_expr.Replace(var_replacement);
-    const auto &replace_expr3 = ReplaceSearchVarStr(replace_expr2.ToString());
-    const auto &reuse_expr3 = ReplaceSearchVarStr(reuse_expr.ToString());
+    const auto &replace_expr3 = ReplaceSearchVarStr(ge::SymbolicUtils::ToString(replace_expr2));
+    const auto &reuse_expr3 = ReplaceSearchVarStr(ge::SymbolicUtils::ToString(reuse_expr));
     GELOGD("After replace input var[%s] is %s, reuse expr %s, replace org expr %s, replace reuse_expr %s",
-           input_var.c_str(), replace_expr2.ToString().c_str(), reuse_expr.ToString().c_str(), replace_expr3.c_str(),
+           input_var.c_str(), ge::SymbolicUtils::ToString(replace_expr2).c_str(),
+           ge::SymbolicUtils::ToString(reuse_expr).c_str(), replace_expr3.c_str(),
            reuse_expr3.c_str());
     if (replace_expr3 == reuse_expr3) {
-      const auto &iter = mapped_input_axes_names_.find(reuse_expr.ToString());
+      const auto &iter = mapped_input_axes_names_.find(ge::SymbolicUtils::ToString(reuse_expr));
       if (iter == mapped_input_axes_names_.end()) {
-        GELOGD("Update map input axes %s->%s of graph %s->%s", reuse_expr.ToString().c_str(), input_var.c_str(),
-               graph_from_.GetName().c_str(), graph_to_.GetName().c_str());
-        mapped_input_axes_names_[reuse_expr.ToString()] = input_var;
+        GELOGD("Update map input axes %s->%s of graph %s->%s", ge::SymbolicUtils::ToString(reuse_expr).c_str(),
+            input_var.c_str(), graph_from_.GetName().c_str(), graph_to_.GetName().c_str());
+        mapped_input_axes_names_[ge::SymbolicUtils::ToString(reuse_expr)] = input_var;
         return true;
       }
       // 当前输入轴已经被映射过，但是映射的结果不一致，认为不一致
       if (iter->second != input_var) {
-        GELOGD("Current map is %s->%s, but already has map %s->%s of graph %s->%s", reuse_expr.ToString().c_str(),
-               input_var.c_str(), reuse_expr.ToString().c_str(), iter->second.c_str(), graph_from_.GetName().c_str(),
-               graph_to_.GetName().c_str());
+        GELOGD("Current map is %s->%s, but already has map %s->%s of graph %s->%s",
+            ge::SymbolicUtils::ToString(reuse_expr).c_str(),
+            input_var.c_str(), ge::SymbolicUtils::ToString(reuse_expr).c_str(),
+            iter->second.c_str(), graph_from_.GetName().c_str(),
+            graph_to_.GetName().c_str());
         return false;
       }
       return true;
@@ -170,8 +175,9 @@ bool EquivalentGraphRecognizer::CanExprEquivalentAfterReplace(const ge::Expressi
 
 bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, const ge::Expression &expr2) {
   if (expr1.GetExprType() != expr2.GetExprType()) {
-    GELOGD("Expression: [%s] and Expression: [%s] has different type [%d vs %d]", expr1.ToString().c_str(),
-           expr2.ToString().c_str(), expr1.GetExprType(), expr2.GetExprType());
+    GELOGD("Expression: [%s] and Expression: [%s] has different type [%d vs %d]",
+        ge::SymbolicUtils::ToString(expr1).c_str(), ge::SymbolicUtils::ToString(expr2).c_str(),
+        static_cast<int32_t>(expr1.GetExprType()), static_cast<int32_t>(expr2.GetExprType()));
     return false;
   }
   if (expr1.IsConstExpr() && expr2.IsConstExpr()) {
@@ -187,7 +193,8 @@ bool EquivalentGraphRecognizer::CompareExpression(const ge::Expression &expr1, c
   const auto &free_sym2 = expr2.FreeSymbols();
   if (free_sym1.size() != free_sym2.size()) {
     GELOGD("Expression: [%s] and Expression: [%s] has different free symbols size [%zu vs %zu]",
-           expr1.ToString().c_str(), expr2.ToString().c_str(), free_sym1.size(), free_sym2.size());
+        ge::SymbolicUtils::ToString(expr1).c_str(), ge::SymbolicUtils::ToString(expr2).c_str(),
+        free_sym1.size(), free_sym2.size());
     return false;
   }
   for (size_t i = 0UL; i < free_sym1.size(); i++) {
