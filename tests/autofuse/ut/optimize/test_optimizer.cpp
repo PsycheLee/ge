@@ -1264,8 +1264,8 @@ TEST_F(TestOptimizer, optimize_with_fused_ascbacked) {
   std::vector<::ascir::ScheduleResult> schedule_results;
 
   ASSERT_EQ(opt.Optimize(fused_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 3UL);
+  ASSERT_EQ(schedule_results.size(), 3UL);
+  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   EXPECT_EQ(schedule_results[0].fused_graph_name.GetString(), fused_graph->GetName());
   ASSERT_EQ(schedule_results[0].origin_vars.size(), 2UL);
   EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");

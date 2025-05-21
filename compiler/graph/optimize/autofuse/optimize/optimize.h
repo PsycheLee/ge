@@ -29,12 +29,22 @@ struct OptimizerOptions {
 class Optimizer {
  public:
   explicit Optimizer(const OptimizerOptions &options);
+
   /***
    *对fused_graph做前处理、auto schedule、内存分配
    */
-  Status Optimize(const ge::ComputeGraphPtr &fused_graph, std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph, ascir::FusedScheduledResult &fused_scheduled_results);
   /***
    *对hint_graph做前处理、auto schedule、内存分配
+   */
+  Status Optimize(ge::AscGraph &hint_graph, ascir::FusedScheduledResult &fused_scheduled_results);
+
+  /***
+   *废弃接口，待各组件代码合入后删除
+   */
+  Status Optimize(const ge::ComputeGraphPtr &fused_graph, std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+  /***
+   *废弃接口，待各组件代码合入后删除
    */
   Status Optimize(ge::AscGraph &hint_graph, std::vector<::ascir::ScheduleResult> &schedule_results);
 
@@ -46,29 +56,33 @@ class Optimizer {
   Status Optimize(const ge::ComputeGraphPtr &fused_graph, ge::AscGraph &hint_graph,
                   std::vector<::ascir::ScheduleResult> &schedule_results);
 
+  void SetOptimizerOptions(const OptimizerOptions &options) {
+    options_ = options;
+  };
+
  private:
   /**
    * 对单张图做优化以及schedule
    * @param hint_graph ascgraph
-   * @param schedule_results schedule返回值
+   * @param scheduled_results 单张ascgraph的schedule返回值
    * @return
    */
-  Status OptimizeForHintGraph(ge::AscGraph &hint_graph, std::vector<ascir::ScheduleResult> &schedule_results);
+  Status OptimizeForHintGraph(ge::AscGraph &hint_graph, std::vector<ascir::ScheduledResult> &scheduled_results);
   /**
    * 对单张图做优化以及schedule
    * @param fused_graph 带ascgraph或者ascbackend节点的计算图
-   * @param fused_schedule_results fusedgraph的schedule返回值
+   * @param fused_scheduled_result fusedgraph的schedule返回值
    * @return
    */
   Status OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph,
-                                 std::vector<::ascir::ScheduleResult> &fused_schedule_results);
+                                 ascir::FusedScheduledResult &fused_scheduled_result);
 
   Status SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
 
   /**
    * Buf/Que 分配
    * @param [in] graph 原始图
-   * @param [in,out] impl_graphs schduler后的图，同时也将内存分配设置到这些图上
+   * @param [in,out] impl_graphs schedule后的图，同时也将内存分配设置到这些图上
    */
   Status BufQueAlloc(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const;
   Status BufQueAlloc(const ascir::HintGraph &graph, ascir::ImplGraph &impl_graph) const;
@@ -79,7 +93,7 @@ class Optimizer {
   static Status GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_graph,
                                                       std::set<std::pair<int64_t, int64_t>> &non_continuous_pair);
   Status AutoScheduler(ascir::HintGraph &hint_graph, ScheduleTask &schedule_task,
-                       ::ascir::ScheduleResult &schedule_result) const;
+                       ::ascir::ScheduledResult &schedule_result) const;
   OptimizerOptions options_;
 };
 }  // namespace optimize
