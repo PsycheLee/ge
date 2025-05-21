@@ -321,8 +321,7 @@ bool ReadConfigFile(const string &file_path, std::vector<string> &result);
 template <typename _Tp, typename... _Args>
 static inline std::shared_ptr<_Tp> MakeShared(_Args &&... args) {
   using TpNc = typename std::remove_const<_Tp>::type;
-  const std::shared_ptr<_Tp> ret(new (std::nothrow) TpNc(std::forward<_Args>(args)...));
-  return ret;
+  return std::make_shared<TpNc>(std::forward<_Args>(args)...);
 }
 }  // namespace aicpu
 
