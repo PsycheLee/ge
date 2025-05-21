@@ -31,6 +31,8 @@ struct AutofuseInnerAttrs {
   optimize::autoschedule::AxisGroup axis_group;     // 记录一个子图融合产生的axis group信息
   uint64_t fuse_type;                               // 融合后的type，同步bit位记录融合后的ascgraph类型
   size_t fusion_nodes_size_;                        // 被融合的节点数
+  std::vector<std::pair<std::string, int32_t>> origin_output_names_;  // 融合节点与原始ge节点的输出映射关系
+  std::vector<std::pair<std::string, int32_t>> origin_input_names_;   // 融合节点与原始ge节点的输入映射关系
 
   bool IsReduction() const {
     return HasFuseType(loop::FuseType::kReduction);
@@ -122,6 +124,33 @@ class AutoFuseAttrs : public ge::AttrGroupsBase {
 
   void SetFusionNodesSize(const uint64_t fusion_nodes_size) {
     inner_attrs_.fusion_nodes_size_ = fusion_nodes_size;
+  }
+
+  void SetAndPrintOriginNames(const std::string &graph_name, vector<const OutDataAnchor *> &origin_inputs,
+                              ge::OutDataAnchor *anchor) {
+    vector<std::pair<std::string, int32_t>> origin_output_names;
+    vector<std::pair<std::string, int32_t>> origin_input_names;
+    origin_input_names.reserve(origin_inputs.size());
+    for (auto &origin_input : origin_inputs) {
+      origin_input_names.emplace_back(origin_input->GetOwnerNode()->GetName(), origin_input->GetIdx());
+    }
+    origin_output_names.emplace_back(anchor->GetOwnerNode()->GetName(), anchor->GetIdx());
+    inner_attrs_.origin_output_names_ = origin_output_names;
+    inner_attrs_.origin_input_names_ = origin_input_names;
+    // input
+    uint32_t index = 0U;
+    for (const auto &origin_input : origin_input_names) {
+      GELOGD("ascbc_dfx_log(lowering), %s, input_idx: %u, origin_ge_node: %s, input_idx: %d", graph_name.c_str(), index,
+             origin_input.first.c_str(), origin_input.second);
+      ++index;
+    }
+    // output
+    index = 0U;
+    for (const auto &origin_output : origin_output_names) {
+      GELOGD("ascbc_dfx_log(lowering), %s, input_idx: %u, origin_ge_node: %s, input_idx: %d", graph_name.c_str(), index,
+             origin_output.first.c_str(), origin_output.second);
+      ++index;
+    }
   }
 
  private:

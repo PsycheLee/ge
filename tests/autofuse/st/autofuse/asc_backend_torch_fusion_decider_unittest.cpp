@@ -1603,6 +1603,19 @@ Status CompleteAutoFuseAttr(const NodePtr &node) {
       GE_ASSERT_SUCCESS(FindReduceType(node, asc_node, graph, output_desc_tensor_attr, attr));
     }
   }
+  // 给节点添加origin_input_names和origin_output_names
+  if (node->GetType() == kAscBackendType) {
+    std::vector<std::pair<std::string, int32_t>> origin_input_names;
+    for (uint32_t i = 0; i < node->GetAllInDataAnchorsSize(); ++i) {
+      origin_input_names.emplace_back("origin_input" + std::to_string(i), i);
+    }
+    std::vector<std::pair<std::string, int32_t>> origin_output_names;
+    for (auto i = 0; i < node->GetAllOutDataAnchorsSize(); ++i) {
+      origin_output_names.emplace_back("origin_output" + std::to_string(i), i);
+    }
+    GetInterAttrs(GetOrCreateAutoFuseAttrs(node->GetOpDesc())).origin_input_names_ = origin_input_names;
+    GetInterAttrs(GetOrCreateAutoFuseAttrs(node->GetOpDesc())).origin_output_names_ = origin_output_names;
+  }
 
   return SUCCESS;
 }

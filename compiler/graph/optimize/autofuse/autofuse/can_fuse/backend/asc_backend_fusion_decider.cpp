@@ -431,6 +431,8 @@ NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const Co
                                                              node_fuse_info.GetNode1OutputMap()));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(new_node, node2, node_fuse_info.GetNode2InputMap(),
                                                              node_fuse_info.GetNode2OutputMap()));
+  GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeOutputMappingRelation(new_node, node1, node2, node_fuse_info));
+  GE_ASSERT_SUCCESS(UpdateNewNodeAndGENodeInputMappingRelation(new_node, node1, node2, node_fuse_info));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node1, node2));
   GE_ASSERT_SUCCESS(BackendUtils::TryRemoveNodesCtrEdges(node2, node1));
   GE_ASSERT_GRAPH_SUCCESS(GraphUtils::MoveInCtrlEdges(node1, new_node));
@@ -988,6 +990,67 @@ Status AscBackendFusionDecider::GetPossibleFuseNodePairFromSubgraph(
   GE_ASSERT_NOTNULL(attr);
   fuse_possibility_map.insert(GetInterAttrs(attr).possible_fusion_nodes.begin(),
                               GetInterAttrs(attr).possible_fusion_nodes.end());
+  return SUCCESS;
+}
+
+Status AscBackendFusionDecider::UpdateNewNodeAndGENodeOutputMappingRelation(const NodePtr &new_node,
+                                                                            const NodePtr &node1, const NodePtr &node2,
+                                                                            const NodeFuseInfo &node_fuse_info) {
+  std::vector<std::pair<std::string, int32_t>> new_output_names;
+  // node1
+  GE_ASSERT_SUCCESS(AscBackendFusionDecider::GetNodeOriginInfo(node1, new_node->GetAllOutDataAnchorsSize(),
+                                                               node_fuse_info.GetNode1OutputMap(),
+                                                               new_output_names, true));
+  // node2
+  GE_ASSERT_SUCCESS(AscBackendFusionDecider::GetNodeOriginInfo(node2, new_node->GetAllOutDataAnchorsSize(),
+                                                               node_fuse_info.GetNode2OutputMap(),
+                                                               new_output_names, true));
+  GetInterAttrs(GetOrCreateAutoFuseAttrs(new_node->GetOpDesc())).origin_output_names_ = new_output_names;
+  return SUCCESS;
+}
+
+Status AscBackendFusionDecider::UpdateNewNodeAndGENodeInputMappingRelation(const NodePtr &new_node,
+                                                                           const NodePtr &node1, const NodePtr &node2,
+                                                                           const NodeFuseInfo &node_fuse_info) {
+  std::vector<std::pair<std::string, int32_t>> new_input_names;
+  // node1
+  GE_ASSERT_SUCCESS(AscBackendFusionDecider::GetNodeOriginInfo(node1, new_node->GetAllInDataAnchorsSize(),
+                                                               node_fuse_info.GetNode1InputMap(),
+                                                               new_input_names, false));
+  // node2
+  GE_ASSERT_SUCCESS(AscBackendFusionDecider::GetNodeOriginInfo(node2, new_node->GetAllInDataAnchorsSize(),
+                                                               node_fuse_info.GetNode2InputMap(),
+                                                               new_input_names, false));
+  GetInterAttrs(GetOrCreateAutoFuseAttrs(new_node->GetOpDesc())).origin_input_names_ = new_input_names;
+  return SUCCESS;
+}
+
+Status AscBackendFusionDecider::GetNodeOriginInfo(const NodePtr &node,
+                                                  const uint32_t &new_node_in_or_out_data_anchor_size,
+                                                  const vector<int32_t> &node_input_or_output_map,
+                                                  std::vector<std::pair<std::string, int32_t>> &new_output_names,
+                                                  bool is_output) {
+  const auto op_desc = node->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc);
+  const auto attr = op_desc->GetAttrsGroup<AutoFuseAttrs>();
+  GE_ASSERT_NOTNULL(attr);
+  auto node_origin_info = GetInterAttrs(attr).origin_input_names_;
+  if (is_output) {
+    node_origin_info = GetInterAttrs(attr).origin_output_names_;
+  }
+  for (uint32_t i = 0U; i < new_node_in_or_out_data_anchor_size; ++i) {
+    if (i >= node_input_or_output_map.size()) {
+      break;
+    }
+    const auto old_index = node_input_or_output_map.at(i);
+    if (old_index < 0) {
+      continue;
+    }
+    GE_ASSERT_TRUE(static_cast<size_t>(old_index) < node_origin_info.size(), "size %d VS size %zu", old_index,
+                   node_origin_info.size());
+    auto origin_output_name = node_origin_info.at(old_index);
+    new_output_names.emplace_back(origin_output_name.first, origin_output_name.second);
+  }
   return SUCCESS;
 }
 

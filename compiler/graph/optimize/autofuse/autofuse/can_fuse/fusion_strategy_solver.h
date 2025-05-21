@@ -225,6 +225,14 @@ class FusionStrategySolver {
     }
     return SUCCESS;
   }
+  /*
+   * 遍历graph中所有节点，打印并设置其中AscendBackend和FusedAscendBackend节点的输出与对应GE节点的输出的对应关系，并将这个对应关系设置到对应的
+   * 属性中
+   *
+   * @param graph CanFuse融合后的计算图
+   * @return 如果设置成功，返回SUCCESS；否则返回相应的错误码
+   */
+  Status PrintAndSetOriginInputAndOutput(const ComputeGraphPtr &graph) const;
 };
 }  // namespace ge
 

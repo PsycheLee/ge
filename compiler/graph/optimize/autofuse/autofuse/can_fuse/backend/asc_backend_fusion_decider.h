@@ -161,6 +161,44 @@ class AscBackendFusionDecider : public FusionDecider {
 
   Status UpdateFusedAscGraphAxisGroup(const NodePtr &node, const AxisPairSet &axis_map) const;
 
+  /**
+   * 设置can_fuse融合后的节点的输出与对应原图上节点的输出映射关系
+   * 1.遍历融合后节点的所有输出
+   * 2.通过node1/2_output_map找到对应AscNode的输出，比如:node1的node1_output_map是[1]，node2的node2_output_map是[-1, 0, 1]，这样
+   * 表示融合后的节点的第0个输出对应node1的第1个输出；融合后的节点的第1个输出对应node2的第0个输出；融合后的节点的第2个输出对应node2的第1个输出
+   * 3.通过AscNode的输出以及lowering阶段记录的AscNode的输出与原图节点的映射关系origin_output_names拿到对应原图节点的名字以及输出id
+   * 4.设置can_fuse中的融合节点输出与原图中对应节点的输出对应关系
+   *
+   * @param new_node can_fuse融合后的节点
+   * @param node1 需要合并的AscNode
+   * @param node2 需要合并的AscNode
+   * @param node_fuse_info 节点融合信息
+   * @return 如果设置成功，返回SUCCESS；否则返回相应的错误码
+   */
+  static Status UpdateNewNodeAndGENodeOutputMappingRelation(const NodePtr &new_node, const NodePtr &node1,
+                                                            const NodePtr &node2, const NodeFuseInfo &node_fuse_info);
+
+  /**
+   * 设置can_fuse融合后的节点的输入与对应原图上节点的输入映射关系
+   * 1.遍历融合后节点的所有输入
+   * 2.通过node1/2_input_map找到对应AscNode的输入，比如:node1的node1_input_map是[1]，node2的node2_input_map是[-1, 0, 1]，这样
+   * 表示融合后的节点的第0个输入对应node1的第1个输入；融合后的节点的第1个输入对应node2的第0个输入；融合后的节点的第2个输入对应node2的第1个输入
+   * 3.通过AscNode的输入以及lowering阶段记录的AscNode的输入与原图节点的映射关系origin_input_names拿到对应原图节点的名字以及输入id
+   * 4.设置can_fuse中的融合节点输入与原图中对应节点的输入对应关系
+   *
+   * @param new_node can_fuse融合后的节点
+   * @param node1 需要合并的AscNode
+   * @param node2 需要合并的AscNode
+   * @param node_fuse_info 节点融合信息
+   * @return 如果设置成功，返回SUCCESS；否则返回相应的错误码
+   */
+  static Status UpdateNewNodeAndGENodeInputMappingRelation(const NodePtr &new_node, const NodePtr &node1,
+                                                           const NodePtr &node2, const NodeFuseInfo &node_fuse_info);
+
+  static Status GetNodeOriginInfo(const NodePtr &node, const uint32_t &new_node_in_or_out_data_anchor_size,
+                                  const vector<int32_t> &node_input_or_output_map,
+                                  std::vector<std::pair<std::string, int32_t>> &new_output_names, bool is_output);
+
  private:
   /**
    * 判断两个节点是否可以融合
