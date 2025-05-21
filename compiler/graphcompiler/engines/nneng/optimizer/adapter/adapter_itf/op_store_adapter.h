@@ -251,6 +251,10 @@ class OpStoreAdapter {
     (void)compile_ret_map;
     return SUCCESS;
   }
+
+  virtual std::string GetCurKernelMetaDir() const {
+    return "";
+  }
 };
 using OpStoreAdapterPtr = std::shared_ptr<OpStoreAdapter>;
 }  // namespace fe

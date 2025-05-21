@@ -2806,6 +2806,8 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_judge_c04_succe
   fe_graph_optimizer_ptr->op_setter_ptr_ = std::make_shared<OpSetter>(AI_CORE_NAME);
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::CubeHighPrecison)] = 1;
   Status status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*(graph.get()));
+  EXPECT_EQ(fe::SUCCESS, status);
+  status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*(graph.get()));
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::CubeHighPrecison)] = 0;
   EXPECT_EQ(fe::SUCCESS, status);
 }
@@ -2837,6 +2839,8 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_graph_judge_ins
   fe_graph_optimizer_ptr->op_setter_ptr_ = std::make_shared<OpSetter>(AI_CORE_NAME);
   Status status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*(graph.get()));
   EXPECT_EQ(fe::SUCCESS, status);
+  status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*(graph.get()));
+  EXPECT_EQ(fe::SUCCESS, status);
 }
 
 TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_graph_judge_insert_success1)
@@ -2861,6 +2865,8 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_graph_judge_ins
     fe_graph_optimizer_ptr->space_size_calculator_ptr_ = std::make_shared<SpaceSizeCalculator>();
     fe_graph_optimizer_ptr->op_setter_ptr_ = std::make_shared<OpSetter>(AI_CORE_NAME);
     Status status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*(graph.get()));
+    EXPECT_EQ(fe::SUCCESS, status);
+    status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*(graph.get()));
     EXPECT_EQ(fe::SUCCESS, status);
 }
 
@@ -3728,6 +3734,8 @@ TEST_F(UTEST_fusion_engine_fe_graph_optimizer, optimize_original_blocked_some_pr
   fe_graph_optimizer_ptr->fusion_priority_mgr_ptr_->Initialize();
 
   Status status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeInsert(*(graph.get()));
+  EXPECT_EQ(fe::SUCCESS, status);
+  status = fe_graph_optimizer_ptr->OptimizeOriginalGraphJudgeFormatInsert(*(graph.get()));
   EXPECT_EQ(fe::SUCCESS, status);
   for (auto &node : graph->GetDirectNode()) {
     auto op_desc = node->GetOpDesc();

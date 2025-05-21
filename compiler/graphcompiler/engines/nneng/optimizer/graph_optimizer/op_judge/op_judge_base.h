@@ -29,6 +29,7 @@ class OpJudgeBase {
    * @return SUCCESS or FAILED
    */
   virtual Status Judge(ge::ComputeGraph &graph) = 0;
+  virtual Status SetFormat(ge::ComputeGraph &graph) = 0;
 
  protected:
   std::string engine_name_;

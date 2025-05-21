@@ -2663,7 +2663,7 @@ TEST_F(STEST_FE_TBE_COMPILER, case_fusion_compile_check_fail) {
 
 TEST_F(STEST_FE_TBE_COMPILER, test_set_opdesc_custom_op_fail) {
   TbeOpStoreAdapter compile_tbe_op(AI_CORE_NAME);
-  ge::OpDescPtr op_desc;
+  ge::OpDescPtr op_desc = std::make_shared<OpDesc>("Test", "Test");
   compile_tbe_op.SetOpDescCustomOp(op_desc);
 }
 }
