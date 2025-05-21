@@ -212,6 +212,7 @@ Status SuperKernelV2TaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_
   GE_ASSERT_NOTNULL(sk_op);
   if (sk_op->GetId() == static_cast<int64_t>(id)) {
     sub_node = NodeUtils::CreatNodeWithoutGraph(sk_op);
+    GE_ASSERT_NOTNULL(sub_node);
     GELOGI("current id %d is sk node %s", id, sk_op->GetNamePtr());
     return SUCCESS;
   }
