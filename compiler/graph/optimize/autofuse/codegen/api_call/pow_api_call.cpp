@@ -24,38 +24,50 @@ using namespace ge::ascir_op;
 using namespace ascgen_utils;
 
 Status PowApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
-  const auto& x1 = inputs[0].get();
-  const auto& x2 = inputs[1].get();
-  const auto& y = outputs[0].get();
-  stringstream ss;
+  const std::vector<std::reference_wrapper<const Tensor>> &inputs,
+  const std::vector<std::reference_wrapper<const Tensor>> &outputs, std::string &result) const {
+    const auto& x1 = inputs[0].get();
+    const auto& x2 = inputs[1].get();
+    const auto& y = outputs[0].get();
+    GELOGD("x1, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+           static_cast<int32_t>(x1.is_constant),
+           static_cast<int32_t>(x1.is_ub_scalar),
+           static_cast<int32_t>(x1.need_gen_get_value_of_ub_scalar));
+    GELOGD("x2, is_constant:%d, is_ub_scalar:%d, need_gen_get_value_of_ub_scalar:%d",
+           static_cast<int32_t>(x2.is_constant),
+           static_cast<int32_t>(x2.is_ub_scalar),
+           static_cast<int32_t>(x2.need_gen_get_value_of_ub_scalar));
+    stringstream ss;
+    const bool x1_is_scalar_scene = (x1.is_constant) || (x1.is_ub_scalar && x1.need_gen_get_value_of_ub_scalar);
+    const bool x2_is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
+    // api层面x1 x2 dtype类型一样
+    std::string x1_dtype_name;
+    std::string x2_dtype_name;
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, x1_dtype_name),
+                      "Codegen get data type:%d failed", static_cast<int32_t>(x1.dtype));
+    GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, x2_dtype_name),
+                      "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
+    GE_ASSERT_TRUE(x1_dtype_name == x2_dtype_name, "x1_dtype_name:%s, x2_dtype_name:%s",
+                   x1_dtype_name.c_str(), x2_dtype_name.c_str());
 
-  if (!x1.is_constant && !x2.is_constant) {
-    ss << this->api_name_ << "("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (!x1.is_constant && x2.is_constant) {
-    ss << this->api_name_ << "("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << ", "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  } else if (x1.is_constant && !x2.is_constant) {
-    ss << this->api_name_ << "("
-        << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << ", "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x1.actual_size << ", "
-        << tpipe.tmp_buf << ");" << std::endl;
-  }
+    std::string x1_scalar = x1.need_gen_get_value_of_ub_scalar ? ("(" + x1_dtype_name + ")" + x1.ub_scalar_name) : x1.Str();
+    std::string x2_scalar = x2.need_gen_get_value_of_ub_scalar ? ("(" + x2_dtype_name + ")" + x2.ub_scalar_name) : x2.Str();
 
-  result = ss.str();
-  return ge::SUCCESS;
+    ss << this->api_name_ << "("
+       << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "; // 输出
+    if (x1_is_scalar_scene) {
+      ss << x1_scalar << ", ";  // 输入1
+    } else {
+      ss << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";  // 输入1
+    }
+    if (x2_is_scalar_scene) {
+      ss << x2_scalar << ", ";  // 输入2
+    } else {
+      ss << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], ";  // 输入2
+    }
+    ss << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
+    result = ss.str();
+    return ge::SUCCESS;
 }
 
 
