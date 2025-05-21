@@ -127,6 +127,7 @@ execute_process(COMMAND grep -Po "^\\d+\\.\\d+" ${TOP_DIR}/build/product/onetrac
 message(STATUS "SYS_VERSION=${SYS_VERSION}")
 
 target_compile_definitions(ffts_st PRIVATE
+        $<$<STREQUAL:${BUILD_OPEN_PROJECT},True>:ONLY_COMPILE_BLUE>
         OPP_PKG_VERSION=\"${SYS_VERSION}\"
         )
 
