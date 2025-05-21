@@ -707,6 +707,22 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
   TestForElementWise("sqrt", "Sqrt");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftplus) {
+  TestForElementWise("softplus", "Softplus");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEluGrad) {
+  TestForBroadCast("eluGrad", "EluGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGrad) {
+  TestForBroadCast("softmaxGrad", "SoftmaxGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTanhGrad) {
+  TestForBroadCast("tanhGrad", "TanhGrad");
+}
+
 static void TestForReduce(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
@@ -4951,5 +4967,359 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForL2Loss) {
   auto out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 0);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelectV2) {
+  auto func = GetInferFunc("SelectV2");
+  ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+
+  auto condition = gert::SymbolShape({s0, s1});
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
+  InferSymbolShapeContextTestBuilder builder("SelectV2", "selectv2");
+  {
+    // 全相等
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量为1且等于输入的第0维度
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto condition = gert::SymbolShape({s0});
+    auto input_shape0 = gert::SymbolShape({s0, s1, s2});
+    auto input_shape1 = gert::SymbolShape({s1, s2});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量为0
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto condition = gert::SymbolShape({});
+    auto input_shape0 = gert::SymbolShape({s0, s1});
+    auto input_shape1 = gert::SymbolShape({s2, s3});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量不为0或1且维度数量不等于后面的输入
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 7));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3, s4});
+    auto input_shape1 = gert::SymbolShape({s5, s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量大于后面的输入可以进行广播
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 7));
+    auto condition = gert::SymbolShape({s0, s1, s2, s3});
+    auto input_shape0 = gert::SymbolShape({s4, s5});
+    auto input_shape1 = gert::SymbolShape({s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0, s1, s4, s5}).GetDims());
+  }
+  {
+    // condition和输入的维度不同且无法广播
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 7));
+    auto condition = gert::SymbolShape({s0, s1, s2, s3});
+    auto input_shape0 = gert::SymbolShape({s4, s5});
+    auto input_shape1 = gert::SymbolShape({s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_NE(func.first(infer_context), ge::GRAPH_SUCCESS);
+  }
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBNTrainingUpdateGrad) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+
+  InferSymbolShapeContextTestBuilder builder("BNTrainingUpdateGrad", "BNTrainingUpdateGrad");
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto batch_variance = gert::SymbolShape({s3});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                           .AppendInputSymbolTensor(x_shape)
+                           .AppendInputSymbolTensor(batch_variance)
+                           .AppendInputSymbolTensor(batch_variance)
+                           .OutputNum(2)
+                           .Build();
+
+  const auto func = GetInferFunc("BNTrainingUpdateGrad");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s3});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDiagPartD) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+
+  InferSymbolShapeContextTestBuilder builder("DiagPartD", "diagpartd");
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto assist = gert::SymbolShape({s0, s1, s2, s3});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                           .AppendInputSymbolTensor(assist)
+                           .OutputNum(1)
+                           .Build();
+
+  const auto func = GetInferFunc("DiagPartD");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
+  const auto func = GetInferFunc("PadV3");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("PadV3", "padv3");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  // 正常场景1： paddings 的shape是[n,2] n-input 的 dim number
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto paddings_shape = gert::SymbolShape({ge::Symbol(3), ge::Symbol(2)});
+  auto paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1), Symbol(3), Symbol(3)};
+  string mode = "reflect";
+  bool paddings_contiguous = true;
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  op_descPtr->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_descPtr, "mode", mode);
+  op_descPtr->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_descPtr, "paddings_contiguous", paddings_contiguous);
+
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                           .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                           .OutputNum(1)
+                           .Build();
+
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+
+  auto expect_shape =
+      gert::SymbolShape({s0 + ge::Symbol(1) + ge::Symbol(2), s1 + ge::Symbol(2) + ge::Symbol(1),
+                         s2 + ge::Symbol(3) + ge::Symbol(3)});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 正常场景2：paddings_contiguous为false
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
+  mode = "edge";
+  paddings_contiguous = false;
+  op_descPtr = builder.GetOrCreateOpDescPtr();
+  op_descPtr->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_descPtr, "mode", mode);
+  op_descPtr->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_descPtr, "paddings_contiguous", paddings_contiguous);
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  expect_shape =
+      gert::SymbolShape({s0 + ge::Symbol(1) + ge::Symbol(1), s1 + ge::Symbol(2) + ge::Symbol(3),
+                         s2 + ge::Symbol(2) + ge::Symbol(3)});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 异常场景1：the paddings type is not int32 or int64
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT8));
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // 异常场景2：the paddings num is not twice of the input rank
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  paddings_shape = gert::SymbolShape({ge::Symbol(2), ge::Symbol(2)});
+  paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnsortedSegmentMin) {
+  const auto func = GetInferFunc("UnsortedSegmentMin");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("UnsortedSegmentMin", "unsortedsegmentmin");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto segment_ids = gert::SymbolShape({s0});
+  auto segment_num = gert::SymbolShape({Symbol(1)});
+  auto segment_val = std::vector<Expression>{Symbol(5)};
+
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                           .AppendInputSymbolTensor(segment_ids)
+                           .AppendInputSymbolTensor(segment_num, true, &segment_val)
+                           .OutputNum(1)
+                           .Build();
+
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({Symbol(5), s1, s2}).GetDims());
+
+  // 异常场景1：segment_num 维度size不为1
+  builder.Destroy();
+  segment_num = gert::SymbolShape({s0, s1});
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(segment_ids)
+                      .AppendInputSymbolTensor(segment_num)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // 异常场景2：segment_num 维度size为1, value size不为1
+  builder.Destroy();
+  segment_num = gert::SymbolShape({Symbol(2)});
+  segment_val = std::vector<Expression>{Symbol(2), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(segment_ids)
+                      .AppendInputSymbolTensor(segment_num, true, &segment_val)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSparseSoftmaxCrossEntropyWithLogits) {
+  const auto func = GetInferFunc("SparseSoftmaxCrossEntropyWithLogits");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("SparseSoftmaxCrossEntropyWithLogits", "sparsesoftmaxcrossentropywithlogits");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+
+  auto input_shape = gert::SymbolShape({s0, s1});
+  auto label = gert::SymbolShape({s0});
+
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                           .AppendInputSymbolTensor(label)
+                           .OutputNum(2)
+                           .Build();
+
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0}).GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1}).GetDims());
 }
 } // namespace ge

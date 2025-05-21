@@ -8,6 +8,7 @@
  * ===================================================================================================================*/
 
 #include <fstream>
+#include <regex>
 #include <securec.h>
 #include <unordered_set>
 #include <sys/syscall.h>
@@ -31,6 +32,7 @@ const std::string k2Space = "  ";
 constexpr uint32_t kMaxFileNameLen = 128U;
 constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
 constexpr size_t kConstLogHeaderLen = 100U;
+const std::regex kSafePathRegex(R"(^(?!.*\.{2})[A-Za-z0-9./+\-_]+$)"); // 允许字母、数字、_ / . -, 但禁止..
 
 Status GenCheckInfos(CodePrinter &printer, const std::vector<SymbolCheckInfo> &symbol_check_infos) {
   for (const auto &iter : symbol_check_infos) {
@@ -187,6 +189,12 @@ void DebugCodeGenResult(const CodePrinter &printer) {
   GELOGI("Guard Func End");
 }
 
+bool CheckPathInCmdIsValid(const std::string &so_path, const std::string &file_path,
+                           const std::string &ascend_include_path) {
+  return std::regex_match(so_path, kSafePathRegex) && std::regex_match(file_path, kSafePathRegex) &&
+         std::regex_match(ascend_include_path, kSafePathRegex);
+}
+
 graphStatus CompileGuardCheckFunc(const CodePrinter &printer, const ComputeGraphPtr &graph) {
   // codegen
   // 1. dump code to file
@@ -205,11 +213,19 @@ graphStatus CompileGuardCheckFunc(const CodePrinter &printer, const ComputeGraph
 
   std::string opp_path;
   GE_ASSERT_SUCCESS(GetOppPath(opp_path), "Failed to get environment variable ASCEND_OPP_PATH, please set it.");
-  std::string ascend_include = opp_path + "/../include/";
 
-  std::string command = "g++ -shared -fPIC -o " + std::string(so_path) + " -I " + ascend_include + " -L c_sec" +
-                        " -x c++ " + std::string(file_path);
+  std::string ascend_include = RealPath((opp_path + "/../include/").c_str());
+  GE_ASSERT_TRUE(!ascend_include.empty(), "[Call][RealPath] ascend include path %s is invalid.",
+                 ascend_include.c_str());
+  const std::string so_path_dir(so_path);
+  const std::string file_path_dir(file_path);
+  std::string command = "g++ -O2 -fstack-protector-all -shared -fPIC -Wl,-z,now -Wl,-z,noexecstack -s -o " +
+                        so_path_dir + " -I " + ascend_include + " -L c_sec" + " -x c++ " + file_path_dir;
   GELOGI("To compile guard_check.so, command: %s", command.c_str());
+
+  GE_ASSERT_TRUE(CheckPathInCmdIsValid(so_path_dir, file_path_dir, ascend_include),
+                 "CheckPathInCmdIsValid failed, so_path_dir = %s, file_path_dir = %s, ascend_include = %s.",
+                 so_path_dir.c_str(), file_path_dir.c_str(), ascend_include.c_str());
   GE_ASSERT_TRUE(system(command.c_str()) == 0, "Failed to compile guard_check.so");
 
   // 3. read so to graph

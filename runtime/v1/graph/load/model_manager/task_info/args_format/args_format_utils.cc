@@ -28,7 +28,7 @@ enum StreamType : int64_t {
 };
 
 Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
-                                            std::vector<void *> &hidden_addrs) {
+                                            std::vector<void *> &hidden_addrs, const HiddenInputsType hi_type) {
   GE_ASSERT_NOTNULL(op_desc);
   shared_ptr<std::vector<void *>> rt_resource_list = MakeShared<std::vector<void *>>();
   GE_CHECK_NOTNULL(rt_resource_list);
@@ -54,7 +54,7 @@ Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const Davi
            op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
   }
   GELOGI("start to to call op %s %s hidden func", op_desc->GetNamePtr(), op_desc->GetTypePtr());
-  const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(HiddenInputsType::HCOM);
+  const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(hi_type);
   GE_ASSERT_NOTNULL(hiddens_func, "Hidden func for type HCOM is not found, op:[%s].", op_desc->GetNamePtr());
   return hiddens_func(op_desc, hidden_addrs);
 }

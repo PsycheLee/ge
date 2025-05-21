@@ -407,11 +407,8 @@ bool NeedSymbolicShapeInfer(const ge::NodePtr &node) {
     const auto in_data_anchor_idx = in_anchor->GetIdx();
     const auto input_desc = node->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(in_data_anchor_idx));
     if (input_desc != nullptr && input_desc->GetAttrsGroup<SymbolicDescAttr>() == nullptr) {
-      auto peer_anchor = in_anchor->GetPeerOutAnchor();
-      GE_ASSERT_NOTNULL(peer_anchor);
-      GELOGI("No symbolic desc attr for input of node %s(%s), idx %d, input node: %s(%s)", node->GetNamePtr(),
-             node->GetTypePtr(), in_data_anchor_idx, peer_anchor->GetOwnerNode()->GetName().c_str(),
-             peer_anchor->GetOwnerNode()->GetType().c_str());
+      GELOGI("No symbolic desc attr for input of node %s(%s), idx %d", node->GetNamePtr(), node->GetTypePtr(),
+             in_data_anchor_idx);
       return false;
     }
   }

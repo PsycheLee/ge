@@ -1,0 +1,77 @@
+/* Copyright (c) 2025 Huawei Technologies Co., Ltd.
+ * This file is a part of the CANN Open Software.
+ * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
+ * Please refer to the License for details. You may not use this file except in compliance with the License.
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
+ * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
+ * See LICENSE in the root of the software repository for the full text of the License.
+ * ===================================================================================================================*/
+
+#include "common/checker.h"
+#include "register/op_impl_register_v2_impl.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_infer_util.h"
+
+namespace ge {
+namespace {
+constexpr size_t PAIR = 2UL;
+constexpr size_t kPadDimNum = 2U;
+
+graphStatus PadV3InferShape(const gert::InferSymbolShapeContext* context, const gert::SymbolShape* x_shape,
+                            const gert::SymbolTensor* paddings_tensor, gert::SymbolShape* y_shape) {
+  const auto paddings_value = paddings_tensor->GetSymbolicValue();
+  GE_ASSERT_NOTNULL(paddings_value);
+  const auto attrs = context->GetAttrs();
+  GE_ASSERT_NOTNULL(attrs);
+  const auto paddings_contiguous = attrs->GetAttrPointer<bool>(1);
+  GE_ASSERT_NOTNULL(paddings_contiguous);
+  // input shape check
+  const size_t input_dim_size = x_shape->GetDimNum();
+  GE_ASSERT(input_dim_size != 0UL, "input shape cannot empty");
+  const auto paddings_size = paddings_tensor->GetSymbolicValue()->size();
+  GE_ASSERT(paddings_size > 0UL, "Invalid paddings, must be non-empty!");
+
+  // paddings的shape必须是[inShapeDimNum,2]
+  const auto& paddings_shape = paddings_tensor->GetOriginSymbolShape();
+  GE_ASSERT(paddings_shape.GetDim(0).IsConstExpr());
+  int64_t paddings_dim_0 = -1L;
+  paddings_shape.GetDim(0).GetConstValue(paddings_dim_0);
+  GE_ASSERT(paddings_dim_0 == static_cast<int64_t>(x_shape->GetDimNum()),
+            "Paddings failed, as paddings dim0 %ld not equals to in shape dim num %u", paddings_dim_0,
+            x_shape->GetDimNum());
+
+  GE_ASSERT(paddings_shape.GetDim(1).IsConstExpr());
+  int64_t paddings_dim_1 = -1L;
+  paddings_shape.GetDim(1).GetConstValue(paddings_dim_1);
+  GE_ASSERT(paddings_dim_1 == kPadDimNum, "Padding failed, as paddings dim1 %ld not equals to 2", paddings_dim_1);
+  // infer by paddings_contiguous
+  size_t index_cof = 1UL;
+  size_t index_offset = input_dim_size;
+  if (*paddings_contiguous) {
+    index_cof = PAIR;
+    index_offset = 1UL;
+  }
+  for (size_t i = 0UL; i < input_dim_size; ++i) {
+    auto pad_front = paddings_value->at(index_cof * i);
+    auto pad_end = paddings_value->at(index_cof * i + index_offset);
+    y_shape->AppendDim(x_shape->GetDim(i) + pad_front + pad_end);
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus InferShape4PadV3(gert::InferSymbolShapeContext* context) {
+  const auto x_shape = context->GetInputSymbolShape(0);
+  GE_ASSERT_NOTNULL(x_shape);
+  auto y_shape = context->GetOutputSymbolShape(0);
+  GE_ASSERT_NOTNULL(y_shape);
+  const auto paddings_tensor = context->GetInputSymbolTensor(1);
+  GE_ASSERT_NOTNULL(paddings_tensor);
+  const auto paddings_desc = context->GetInputDesc(1);
+  GE_ASSERT_NOTNULL(paddings_desc);
+  const auto paddings_dtype = paddings_desc->GetDataType();
+  GE_ASSERT(paddings_dtype == DT_INT32 || paddings_dtype == DT_INT64, "paddings data type must is int32 or int64, it is %d", paddings_dtype);
+  return PadV3InferShape(context, x_shape, paddings_tensor, y_shape);;
+}
+
+IMPL_OP_INFER_SYMBOL_SHAPE(PadV3).InferSymbolShape(InferShape4PadV3);
+}  // namespace
+}  // namespace ge

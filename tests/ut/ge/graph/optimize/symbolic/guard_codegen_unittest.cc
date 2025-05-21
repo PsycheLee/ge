@@ -27,6 +27,7 @@
 #include "graph/optimize/symbolic/shape_env_guarder.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "compiler/graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
+#include "depends/mmpa/src/mmpa_stub.h"
 
 namespace ge {
 class GuardCodeGenUT : public testing::Test {
@@ -118,7 +119,6 @@ TEST_F(GuardCodeGenUT, GenGuardCodeAndSimpleTest) {
 }
 
 TEST_F(GuardCodeGenUT, GenGuardCodeWithValue) {
-  // dlog_setlevel(0, 1, 0);
   GuardCodegen codegen;
   auto compute_graph = graph_->BuildComputeGraph();
   auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
@@ -242,5 +242,64 @@ TEST_F(GuardCodeGenUT, GenGuardCodeFloat) {
   EXPECT_EQ(ret, true);
   close(so_fd);
   dlclose(handle);
+}
+
+TEST_F(GuardCodeGenUT, GenGuardCodeWithInvalidIncludePath) {
+  GuardCodegen codegen;
+  auto compute_graph = graph_->BuildComputeGraph();
+  auto attr = compute_graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  EXPECT_NE(attr, nullptr);
+  ShapeEnvGuarder guard(attr);
+
+  class MockMmpaRealPath : public ge::MmpaStubApiGe {
+  public:
+    int32_t RealPath(const CHAR *path, CHAR *realPath, INT32 realPathLen) override {
+      // 1. 检查输入参数合法性
+      if (path == nullptr || realPath == nullptr || realPathLen <= 0) {
+        return EN_INVALID_PARAM; // 假设 EN_INVALID_PARAM 是预定义错误码
+      }
+
+      // 2. 计算 path 的长度（不含终止符）
+      size_t path_len = strlen(path);
+
+      // 3. 检查目标缓冲区是否足够容纳路径（含终止符）
+      if (static_cast<size_t>(realPathLen) < path_len + 1) {
+        return EN_ERROR; // 缓冲区不足
+      }
+
+      // 4. 直接拷贝 path 到 realPath
+      strncpy(realPath, path, realPathLen);
+      realPath[realPathLen - 1] = '\0'; // 确保终止符
+
+      return EN_OK;
+    };
+  };
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaRealPath>());
+  // 根据guard生成代码
+  setenv("ASCEND_OPP_PATH", ";", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  setenv("ASCEND_OPP_PATH", "rm -rf ./;", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  setenv("ASCEND_OPP_PATH", "$", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  setenv("ASCEND_OPP_PATH", "bash;", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  setenv("ASCEND_OPP_PATH", "\\", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  setenv("ASCEND_OPP_PATH", "/usr/local/../sal/da/", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 默认会带有../include，此时由于RealPath打桩了，不会实际调用realpath，路径中包含.. ，所以也是非法的
+  setenv("ASCEND_OPP_PATH", "/usr/local/./sal/da/", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  setenv("ASCEND_OPP_PATH", "/usr/local//sal/da/", 1);
+  EXPECT_NE(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+
+  // 切换回RealPath实际实现，就不会有..，所以路径是合法的
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MmpaStubApiGe>());
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  EXPECT_EQ(codegen.GuardFuncCodegenAndCompile(compute_graph), ge::GRAPH_SUCCESS);
+  unsetenv("ASCEND_OPP_PATH");
 }
 }
