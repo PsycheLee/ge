@@ -851,7 +851,7 @@ bool IsSkipLifting(const NodePtr &node, size_t min_compute_nodes) {
 
   static constexpr size_t kMinOneNodeInData = 64U;
   if (fuse_attrs->GetOriginNodes().size() == 1U && node->GetAllInDataAnchorsSize() >= kMinOneNodeInData) {
-    GELOGD("Skip lifting node %s as it Only one node But Input Size %s", node->GetName().c_str(),
+    GELOGI("Skip lifting node %s as it Only one node But Input Size %u", node->GetName().c_str(),
            node->GetAllInDataAnchorsSize());
     return true;
   }
