@@ -38,6 +38,31 @@ struct H2DCopyHelper {
   size_t left_size;
 };
 
+struct BatchMemcpyInput {
+  int32_t device_id;
+  const DataBuffer &data_buf;
+  uint64_t data_size;
+  void *mem_addr;
+};
+
+struct BatchMemcpyArgs {
+  std::vector<void *> dsts;
+  std::vector<void *> srcs;
+  std::vector<size_t> sizes;
+  std::vector<size_t> attr_idxs;
+  std::vector<rtMemcpyBatchAttr> attrs;
+  std::vector<DataCopyInfo> fallback_copy_infos;
+
+  void Clear() {
+    dsts.clear();
+    srcs.clear();
+    sizes.clear();
+    attr_idxs.clear();
+    attrs.clear();
+    fallback_copy_infos.clear();
+  }
+};
+
 struct SharedConstantCopyHelper {
   SharedConstantCopyHelper(const int64_t out_size, const uint8_t *out_addr, const ConstGeTensorPtr &out_weight,
                            const OpDescPtr &out_desc)
@@ -150,6 +175,9 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   Status InitCtx();
   Status AllocatorRecycle(const rtStream_t stream) const;
   Status RecycleOutputs(HybridModelExecutor::ExecuteArgs &args, const rtStream_t stream) const;
+  void PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx);
+  Status TryBatchMemcpy(BatchMemcpyArgs &args);
+
   class RunCtx {
     friend class HybridModelRtV2Executor;
 
@@ -169,6 +197,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
     // rts resource finalize need follow event, stream, context, rtDeviceReset
     // unload graph will call rtDeviceReset, so resource allocator need finalize before
     DevResourceAllocator dev_resource_allocator_;
+    bool enable_input_batch_cpy_;
   };
 
   struct GuardCheckInfo {
@@ -200,6 +229,7 @@ class HybridModelRtV2Executor : public HybridModelExecutor {
   GEThreadLocalContext ge_context_;
   uint8_t logLevel_ = DLOG_DEBUG;
   GuardCheckInfo guard_check_info_;
+  BatchMemcpyArgs batch_memcpy_args_;
 };
 }  // namespace hybrid
 }  // namespace ge
