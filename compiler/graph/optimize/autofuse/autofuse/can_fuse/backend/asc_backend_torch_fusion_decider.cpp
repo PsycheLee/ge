@@ -523,7 +523,7 @@ bool AscBackendTorchFusionDecider::CanFuse(const NodePtr &node1, const NodePtr &
   return true;
 }
 
-NodePtr AscBackendTorchFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2) {
+NodePtr AscBackendTorchFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   NodeFuseInfo node_fuse_info;
@@ -548,7 +548,7 @@ NodePtr AscBackendTorchFusionDecider::Fuse(const NodePtr &node1, const NodePtr &
   BackendUtils::DumpAscGraph(node2);
   const auto merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
   GE_ASSERT_NOTNULL(merged_graph);
-  auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info);
+  auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info, counter);
   GE_ASSERT_NOTNULL(new_node);
   GELOGI("AscBackendGraphFuse: merged asc graph: %s, parent node: %s(%s).", merged_graph->GetName().c_str(),
          new_node->GetNamePtr(), new_node->GetType().c_str());

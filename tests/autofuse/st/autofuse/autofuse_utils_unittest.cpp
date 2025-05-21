@@ -369,7 +369,7 @@ TEST_F(AutofuseUtilsTest, ConvertAscBackendNodeToAscGraphNode_ok2) {
   ASSERT_NE(node2, nullptr);
 
   AscBackendFusionDecider decider;
-  auto fused_node = decider.Fuse(node1, node2);
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
   ASSERT_EQ(fused_node->GetType(), kFusedAscBackendType);
 
   auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();

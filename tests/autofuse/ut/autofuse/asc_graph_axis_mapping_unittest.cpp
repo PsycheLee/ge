@@ -1436,7 +1436,7 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_fa
   attr2->SetAscGraph(CreatBroadcastAddAscGraph(concat_graph2), loop::FuseType::kConcat);
 
   AscBackendFusionDecider decider;
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_EQ(fused_node->GetType(), kFusedAscBackendType);
 
   AscGraphAxisMapping asc_graph_axis_map;
@@ -1478,7 +1478,7 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_CreateSubGraphAxisMapInfo_fa
   attr2->SetAscGraph(CreatBroadcastAddAscGraph2(broadcast_graph2));
 
   AscBackendFusionDecider decider;
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_EQ(fused_node, nullptr);
 }
 
@@ -1513,9 +1513,9 @@ TEST_F(AscGraphAxisMappingTest, AscGraphAxisMapping_Node1ToNode2LinkMap) {
   attr3->SetAscGraph(CreatAbsAscGraph(broadcast_graph3));
 
   AscBackendFusionDecider decider;
-  auto fused_node0 = decider.Fuse(abs, addn1);
+  auto fused_node0 = decider.Fuse(abs, addn1, nullptr);
   ASSERT_NE(fused_node0, nullptr);
-  auto fused_node1 = decider.Fuse(fused_node0, shape1);
+  auto fused_node1 = decider.Fuse(fused_node0, shape1, nullptr);
   ASSERT_NE(fused_node1, nullptr);
 
   auto fused_desc1 = fused_node1->GetOpDescBarePtr();

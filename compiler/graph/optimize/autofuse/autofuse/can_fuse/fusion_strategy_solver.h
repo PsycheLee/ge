@@ -14,6 +14,7 @@
 #include "exe_graph/runtime/symbolic_tensor.h"
 #include "can_fuse/backend/fusion_decider.h"
 #include "graph/utils/cycle_detector.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 class FusingNode;
@@ -184,11 +185,12 @@ class ScoreFusion {
  */
 class FusionStrategySolver {
  public:
-  FusionStrategySolver() = default;
+  explicit FusionStrategySolver(CounterPtr counter = nullptr) : counter_(counter) {}
   ~FusionStrategySolver() = default;
   Status Fuse(const ComputeGraphPtr &graph) const;
 
  private:
+  CounterPtr counter_ = nullptr;
   Status FuseGraph(const ComputeGraphPtr &graph, const uint32_t max_fuse_rounds, const std::string &suffix) const;
   Status FuseNodesOnce(const uint32_t round, const ComputeGraphPtr &graph, const CycleDetectorSharedPtr &cycle_detector,
                        std::vector<FusingNodePtr> &nodes,

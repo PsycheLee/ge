@@ -396,7 +396,7 @@ class UtestFusionStrategySolver : public testing::Test {
       }
       return true;
     }
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
       auto op_desc = node1->GetOpDescBarePtr();
       GE_ASSERT_NOTNULL(op_desc);
       GetOrCreateAutoFuseAttrs(op_desc);
@@ -405,7 +405,7 @@ class UtestFusionStrategySolver : public testing::Test {
       GetOrCreateAutoFuseAttrs(op_desc);
       NodeFuseInfo node_fuse_info;
       GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
-      auto new_node = FuseNode(node1, node2, nullptr, node_fuse_info);
+      auto new_node = FuseNode(node1, node2, nullptr, node_fuse_info, counter);
       GE_ASSERT_NOTNULL(new_node);
       if (new_node != nullptr) {
         SetAttrsGroup(new_node);
@@ -752,7 +752,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_increase_peak_emory) {
 
 TEST_F(UtestFusionStrategySolver, Fuse_fail) {
   class FailMockFusionDecider : public MockFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
       return nullptr;
     }
   };
@@ -807,8 +807,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_graph_has_group_attr) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_concat) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -877,8 +877,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_concat_and_other) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -941,8 +941,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_and_other) {
  */
 TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_concat) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1000,8 +1000,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_concat) {
  */
 TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_reduce) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1049,8 +1049,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_concat_and_reduce) {
  */
 TEST_F(UtestFusionStrategySolver, Not_Fuse_reduce_and_concat) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1100,8 +1100,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_reduce_and_concat) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_concat_no_limit) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1164,8 +1164,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_concat_no_limit) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_change_order) {
   class ConcatFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
   auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
@@ -1269,8 +1269,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_OutputAnchorNoPeerIn) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_slice_split) {
   class SliceSplitFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1311,8 +1311,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_slice_split) {
  */
 TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_concat) {
   class GatherFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1366,8 +1366,8 @@ TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_concat) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_gather_and_other) {
   class GatherFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1421,8 +1421,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_other) {
  */
 TEST_F(UtestFusionStrategySolver, Fuse_gather_and_gather) {
   class GatherFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1482,8 +1482,8 @@ TEST_F(UtestFusionStrategySolver, Fuse_gather_and_gather) {
  */
 TEST_F(UtestFusionStrategySolver, Not_Fuse_gather_and_reduce) {
   class GatherFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 
@@ -1589,8 +1589,8 @@ TEST_F(UtestFusionStrategySolver, FuseTorch) {
 
 TEST_F(UtestFusionStrategySolver, Fuse_slice_split_2) {
   class SliceSplitFusionDecider : public AscBackendFusionDecider {
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
-      return AscBackendFusionDecider::Fuse(node1, node2);
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
     }
   };
 

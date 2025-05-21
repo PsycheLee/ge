@@ -42,9 +42,10 @@ class AscBackendFusionDecider : public FusionDecider {
    *
    * @param node1 第一个节点指针
    * @param node2 第二个节点指针
+   * @param counter 融合节点名命名计数指针
    * @return 融合后的节点指针，如果融合失败，则返回 nullptr
    */
-  NodePtr Fuse(const NodePtr &node1, const NodePtr &node2);
+  NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter);
 
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2);
@@ -69,10 +70,11 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param node1 第一个节点指针
    * @param node2 第二个节点指针
    * @param merged_graph 子图融合后的图
+   * @param counter 融合节点名命名计数指针
    * @return 如果融合成功，返回新节点的指针；否则返回 nullptr
    */
   NodePtr FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_graph,
-                   const NodeFuseInfo &node_fuse_info);
+                   const NodeFuseInfo &node_fuse_info, const CounterPtr &counter);
 
   /**
    * 该函数将两个子图（subgraph1 和 subgraph2）根据循环进行合并, 合并后的子图将包含两个子图的所有节点和边
@@ -303,7 +305,7 @@ class AscBackendSubGraphFusionDecider : public AscBackendFusionDecider {
   }
 
   // 融合两个节点
-  NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) override;
+  NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) override;
 
   // 获取融合对的优先级
   uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override {

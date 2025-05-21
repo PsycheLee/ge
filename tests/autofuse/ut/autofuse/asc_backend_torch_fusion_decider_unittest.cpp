@@ -1732,7 +1732,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge1_
   CompleteAutoFuseAttr(add1);
   CompleteAutoFuseAttr(assign1);
   ASSERT_EQ(decider.CanFuseVertical(add1, assign1), true);
-  auto fused_node = decider.Fuse(add1, assign1);
+  auto fused_node = decider.Fuse(add1, assign1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 
   auto fused_desc = fused_node->GetOpDescBarePtr();
@@ -1786,7 +1786,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge2_
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
@@ -1819,7 +1819,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge3_
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
@@ -1852,7 +1852,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge4_
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
   ASSERT_EQ(fused_node->GetInDataNodes().size(), 2);
   ASSERT_EQ(fused_node->GetOutDataNodes().size(), 1);
@@ -1892,8 +1892,8 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_FuseLoopMerge5_
   CompleteAutoFuseAttr(add1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(huber_loss1, add1), true);
-  auto fused_node = decider.Fuse(huber_loss1, add1);
-  fused_node = decider.Fuse(fused_node, shape1);
+  auto fused_node = decider.Fuse(huber_loss1, add1, nullptr);
+  fused_node = decider.Fuse(fused_node, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 }
 
@@ -1922,7 +1922,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose_Ok) {
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 }
 
@@ -1951,7 +1951,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_Transpose1_Ok) 
   CompleteAutoFuseAttr(add1);
   CompleteAutoFuseAttr(assign1);
   ASSERT_EQ(decider.CanFuseVertical(add1, assign1), true);
-  auto fused_node = decider.Fuse(add1, assign1);
+  auto fused_node = decider.Fuse(add1, assign1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 }
 
@@ -1981,7 +1981,7 @@ TEST_F(AscBackendTorchFusionDeciderTest, AscBackendFusionDecider_AxisMerge_Ok) {
   CompleteAutoFuseAttr(addn1);
   CompleteAutoFuseAttr(shape1);
   ASSERT_EQ(decider.CanFuseVertical(addn1, shape1), true);
-  auto fused_node = decider.Fuse(addn1, shape1);
+  auto fused_node = decider.Fuse(addn1, shape1, nullptr);
   ASSERT_NE(fused_node, nullptr);
 }
 

@@ -98,7 +98,7 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
           std::chrono::duration_cast<std::chrono::microseconds>(end_lowering - start_lowering).count());
   GE_DUMP(graph, "AutoFuser_AfterLowering");
 
-  ge::FusionStrategySolver fusion_strategy_solver;
+  ge::FusionStrategySolver fusion_strategy_solver(counter_);
   // fuse前做反推，保证反推后的ascgraph跟torch一致，参照torch实现反推transpose和broadcast
   GE_ASSERT_SUCCESS(asc_adapt::GeFallback(graph));
   GE_ASSERT_SUCCESS(fusion_strategy_solver.Fuse(graph));

@@ -110,7 +110,7 @@ TEST_F(UtestFusionStrategySolverManual, Fuse_all) {
       return CanFuseVertical(node1, node2);
     }
 
-    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
       auto op_desc = node1->GetOpDescBarePtr();
       GE_ASSERT_NOTNULL(op_desc);
       GetOrCreateAutoFuseAttrs(op_desc);
@@ -119,7 +119,7 @@ TEST_F(UtestFusionStrategySolverManual, Fuse_all) {
       GetOrCreateAutoFuseAttrs(op_desc);
       NodeFuseInfo node_fuse_info;
       GE_ASSERT_SUCCESS(node_fuse_info.UpdateNodeFuseInfo(node1, node2));
-      auto new_node = FuseNode(node1, node2, nullptr, node_fuse_info);
+      auto new_node = FuseNode(node1, node2, nullptr, node_fuse_info, counter);
       GE_ASSERT_NOTNULL(new_node);
       if (new_node != nullptr) {
         SetAttrsGroup(new_node);

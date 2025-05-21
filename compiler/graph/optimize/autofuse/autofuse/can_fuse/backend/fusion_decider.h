@@ -11,6 +11,7 @@
 #define AUTOFUSE_CAN_FUSE_BACKEND_FUSION_DECIDER_H_
 #include "ge_common/ge_api_types.h"
 #include "graph/compute_graph.h"
+#include "autofuse_frame/autofuse_frames.h"
 
 namespace ge {
 constexpr uint32_t kHighFusionPriority = 0U;
@@ -35,7 +36,7 @@ class FusionDecider {
   virtual uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) = 0;
 
   // todo: 融合两个节点, 有没有必要用户写，后续流程串起来再看
-  virtual NodePtr Fuse(const NodePtr &node1, const NodePtr &node2) {
+  virtual NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
     (void)node1;
     (void)node2;
     return nullptr;

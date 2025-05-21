@@ -71,7 +71,7 @@ bool AscBackendSubGraphFusionDecider::CanFuse(const NodePtr &node1, const NodePt
   return true;
 }
 
-NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2) {
+NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   NodeFuseInfo node_fuse_info;
@@ -91,7 +91,7 @@ NodePtr AscBackendSubGraphFusionDecider::Fuse(const NodePtr &node1, const NodePt
   GE_ASSERT_SUCCESS(BackendUtils::TuningSubgraphBeforeMerge(node1, node2, graph1, graph2, node_fuse_info));
   const auto merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
   GE_ASSERT_NOTNULL(merged_graph);
-  auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info);
+  auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info, counter);
   GE_ASSERT_NOTNULL(new_node);
   GELOGI("AscBackendGraphFuse: merged asc graph: %s, parent node: %s(%s).", merged_graph->GetName().c_str(),
          new_node->GetNamePtr(), new_node->GetType().c_str());
@@ -331,15 +331,74 @@ Status AscBackendFusionDecider::UpdateNewNodeAttr(const OpDescPtr op, const Node
   return SUCCESS;
 }
 
+std::string ExtractNameFromAscBackend(const std::string &input) {
+  /**
+   * lowering命名规则：autofuse_<pattern_name>_<unique_number>_[<ordered_node_type>...]
+   */
+  size_t count = 0U;
+  size_t pos = 0U;
+  size_t match_num = 3U;
+
+  while (count < match_num && pos < input.length()) {
+    pos = input.find('_', pos);
+    if (pos != std::string::npos) {
+      count++;
+      if (count == match_num) {
+        break;
+      }
+      pos++;
+    } else {
+      break;  // 如果没有找到三次，返回npos
+    }
+  }
+  return (pos != std::string::npos) && (pos != input.size()) ? input.substr(pos + 1) : "";
+}
+
+std::string CreateFuseNodeName(const NodePtr &node1, const NodePtr &node2, const std::string &node_type,
+                               const CounterPtr &counter) {
+  if (counter == nullptr) {
+    return "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
+  }
+  // pattern_name暂时不命名，后续定位需要补充
+  std::stringstream ss;
+  std::string ordered_node_type;
+
+  // 判断topo id 融合命名时将id小的排在前面
+  const auto &op_desc1 = node1->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc1);
+  auto node1_id = op_desc1->GetId();
+  const auto &op_desc2 = node2->GetOpDesc();
+  GE_ASSERT_NOTNULL(op_desc2);
+  auto node2_id = op_desc2->GetId();
+  auto node1_ordered_type = ExtractNameFromAscBackend(node1->GetName());
+  auto node2_ordered_type = ExtractNameFromAscBackend(node2->GetName());
+  if (node1_id < node2_id) {
+    ordered_node_type = node1_ordered_type + (node1_ordered_type.size() == 0U ? "" : "_") + node2_ordered_type;
+  } else {
+    ordered_node_type = node2_ordered_type + (node2_ordered_type.size() == 0U ? "" : "_") + node1_ordered_type;
+  }
+  if (node_type == kAscBackendType) {
+    ss << "autofuse_" << counter->NextId() << "_" << ordered_node_type;
+  } else if (node_type == kFusedAscBackendType) {
+    ss << "autofuse_fused_" << counter->NextId() << "_" << ordered_node_type;
+  }
+  std::string node_name = ss.str();
+  if (node_name.size() > AutoFuseConfig::FusionStrategySolverConfig().max_op_name_len) {
+    // 判断超长截断
+    node_name = node_name.substr(0, AutoFuseConfig::FusionStrategySolverConfig().max_op_name_len);
+  }
+  return node_name;
+}
+
 NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_graph,
-                                          const NodeFuseInfo &node_fuse_info) {
+                                          const NodeFuseInfo &node_fuse_info, const CounterPtr &counter) {
   auto graph = node1->GetOwnerComputeGraph();
   GE_ASSERT_EQ(graph, node2->GetOwnerComputeGraph());
 
   // 创建一个融合node
-  auto node_name = "fused_graph_" + std::to_string(AutofuseUtils::GenUniqueNumber());
-  auto asc_op = OperatorFactory::CreateOperator(
-      node_name.c_str(), ((merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType).c_str());
+  std::string node_type = (merged_graph == nullptr) ? kFusedAscBackendType : kAscBackendType;
+  auto node_name = CreateFuseNodeName(node1, node2, node_type, counter);
+  auto asc_op = OperatorFactory::CreateOperator(node_name.c_str(), node_type.c_str());
   asc_op.BreakConnect();
   asc_op.DynamicInputRegister("inputs", node_fuse_info.GetNode2InputMap().size());
   asc_op.DynamicOutputRegister("outputs", node_fuse_info.GetNode2OutputMap().size());
@@ -765,7 +824,7 @@ Status AscBackendFusionDecider::UpdateAxisGroupInfo(const NodePtr &node1, const 
   return SUCCESS;
 }
 
-NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2) {
+NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
   ComputeGraphPtr graph1;
   ComputeGraphPtr graph2;
   NodeFuseInfo node_fuse_info;
@@ -793,7 +852,7 @@ NodePtr AscBackendFusionDecider::Fuse(const NodePtr &node1, const NodePtr &node2
       merged_graph = MergeAscGraphByLoop(graph1, graph2, node1, node2, node_fuse_info);
     }
   }
-  const auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info);
+  const auto new_node = FuseNode(node1, node2, merged_graph, node_fuse_info, counter);
   GE_ASSERT_NOTNULL(new_node);
   // 如果不能循环合并，创建一个FusedAscBackend node子图
   if (merged_graph == nullptr) {

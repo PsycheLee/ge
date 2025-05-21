@@ -605,7 +605,7 @@ bool FusionStrategySolver::WillFusionCreateCycle(const CycleDetectorSharedPtr &c
 
 FusingNodePtr FusionStrategySolver::FuseNode(const ComputeGraphPtr &graph, const FusingNodePtr &node1,
     const FusingNodePtr &node2, FusingNodes &fusing_nodes) const {
-  const auto fused_node = GetBackEnd(graph)->Fuse(node1->GetOrgNode(), node2->GetOrgNode());
+  const auto fused_node = GetBackEnd(graph)->Fuse(node1->GetOrgNode(), node2->GetOrgNode(), counter_);
   if (fused_node != nullptr) {
     GE_ASSERT_SUCCESS(CheckCycle(fused_node));
     const auto snode = CreateFusingNode(fused_node);
