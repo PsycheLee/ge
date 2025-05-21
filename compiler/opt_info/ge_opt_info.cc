@@ -16,11 +16,12 @@
 #include "common/debug/ge_log.h"
 #include "exec_runtime/execution_runtime.h"
 #include "register/optimization_option_registry.h"
+#include <common/option_supportion_checker.h>
 
 namespace ge {
 Status GeOptInfo::SetOptInfo() {
   GE_ASSERT_GRAPH_SUCCESS(GetThreadLocalContext().GetOo().Initialize(
-      GetThreadLocalContext().GetAllOptions(), OptionRegistry::GetInstance().GetRegisteredOptTable()));
+      GetThreadLocalContext().GetAllOptions(), OptionRegistry::GetInstance().GetRegisteredOptTable(), GetAllGeOptionNames()));
 
   if (ExecutionRuntime::IsHeterogeneousHost()) {
     return SUCCESS;
