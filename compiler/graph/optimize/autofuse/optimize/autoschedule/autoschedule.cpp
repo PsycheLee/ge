@@ -436,6 +436,21 @@ Status Scheduler::UnAlignTilingCase(ascir::ImplGraph &impl_graph) {
   return ge::SUCCESS;
 }
 
+// 最后一个有效轴原始stride如果不为1，vectorized strides 需要对齐到一个block
+// 当前只对reduce场景生效，后续可以评估其他场景，放开限制
+static bool IsLastAxisNeedAlign(const ge::AscTensorAttr &attr) {
+  for (auto id = attr.vectorized_axis.rbegin(); id != attr.vectorized_axis.rend(); ++id) {
+    auto iter = std::find(attr.axis.begin(), attr.axis.end(), *id);
+    GE_ASSERT_TRUE(iter != attr.axis.end(), "Can not find vectorized axis [%ld], axis attr may be invalid.", *id);
+    size_t index = std::distance(attr.axis.begin(), iter);
+    if (attr.strides[index] == 0) {
+      continue;
+    }
+    return attr.strides[index] != 1;
+  }
+  return false;
+}
+
 Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_reduce, bool is_reduce_after) const {
   // 由于codegen需要，将store的vetorized_stride刷成与输入保持一致, 表示输入在ub的stride
   if (ScheduleUtils::IsStore(node)) {
@@ -450,6 +465,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
     bool last_vec_axis_size = true;
     bool has_non_zero_stride = false;
     bool last_brc_before_reduce = false;
+    bool is_last_axis_need_align = has_reduce && IsLastAxisNeedAlign(output_attr);
     bool is_concat_small_tail_kernel = (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) &&
         ascir::utils::UseSmallTailConcatApi(*node);
     GE_LOGI_IF(is_concat_small_tail_kernel, "[%s] will use small tail kernel impl", node->GetNamePtr());
@@ -477,7 +493,7 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
         auto axis = graph_.FindAxis(*axis_id);
         GE_ASSERT_NOTNULL(axis, "Axis id [%ld] not found.", *axis_id);
         has_non_zero_stride = true;
-        if (last_brc_before_reduce) {
+        if (last_brc_before_reduce && (*axis_id != output_attr.vectorized_axis.front() || is_last_axis_need_align)) {
           auto size = ge::GetSizeByDataType(output_attr.dtype);
           size_product = ge::sym::Align(ge::sym::kSymbolOne, kAlignWidth / size);
           vectorized_strides.emplace_back(size_product);
