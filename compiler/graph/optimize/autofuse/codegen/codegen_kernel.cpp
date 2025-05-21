@@ -1885,58 +1885,6 @@ Status NegApicall(std::string binaryname, const TPipe &tpipe, const std::vector<
   return ge::SUCCESS;
 }
 
-Status BinaryApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-    (void)api_attr;
-    size_t x1_idx = 0;
-    size_t x2_idx = 1;
-    bool switch_scalar = false;
-    if (inputs[0].get().is_constant) {
-      x1_idx = 1;
-      x2_idx = 0;
-      switch_scalar = true;
-    }
-    const auto& x1 = inputs[x1_idx].get();
-    const auto& x2 = inputs[x2_idx].get();
-
-    const bool is_scalar = (x2.is_constant);
-    const auto& y = outputs[0].get();
-    stringstream ss;
-    std::string dtype_name;
-    GE_CHK_STATUS_RET(Tensor::DtypeName(x1.dtype, dtype_name), "Codegen get data type:%d failed",
-      static_cast<int32_t>(x1.dtype));
-    if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
-      ss << binaryname << "s(";
-      ss << y << "[";
-      ss << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], ";
-      ss << x1 << "[";
-      ss << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], ";
-      ss << "(" << dtype_name << ")" << x2.ub_scalar_name << ", ";
-      ss << x1.actual_size << ");" << std::endl;
-    } else if (is_scalar) {
-      std::string is_scalar_latter = switch_scalar ? "false" : "true";
-      if (binaryname == "Div" || binaryname == "Sub") {
-        ss << binaryname << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
-          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-          << "(" << dtype_name << ")" << x2 << ", " << x1.actual_size << ", " << tpipe.tmp_buf << ");" << std::endl;
-      } else {
-        ss << binaryname << "s(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-          << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-          << "(" << dtype_name << ")" << x2 << ", "
-          << x1.actual_size << ");" << std::endl;
-      }
-    } else {
-      ss << binaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-        << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-        << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-        << x1.actual_size << ");" << std::endl;
-    }
-    result = ss.str();
-    return ge::SUCCESS;
-}
-
 Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                          const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                          const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -3135,13 +3083,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Tanh::Type, {"Tanh", UnaryApiTmpV2Call}},
       {Isnan::Type, {"IsnanExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
       {IsFinite::Type, {"IsFiniteExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
-      {Div::Type, {"Div", BinaryApicall}},
-      {Sub::Type, {"Sub", BinaryApicall}},
-      {Add::Type, {"Add", BinaryApicall}},
-      {Mul::Type, {"Mul", BinaryApicall}},
-      {TrueDiv::Type, {"Div", BinaryApicall}},
-      {Minimum::Type, {"AscendC::Min", BinaryApicall}},
-      {Maximum::Type, {"AscendC::Max", BinaryApicall}},
       {LogicalOr::Type, {"LogicalOr", BinaryTmpApicall}},
       {LogicalAnd::Type, {"LogicalAnd", BinaryTmpApicall}},
       {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
@@ -5161,13 +5102,6 @@ REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
 REGISTER_API_CALL_INFO(Tanh, ApiCall, Tanh);
 REGISTER_API_CALL_INFO(Isnan, ApiCall, IsnanExtend);
 REGISTER_API_CALL_INFO(IsFinite, ApiCall, IsFiniteExtend);
-REGISTER_API_CALL_INFO(Div, ApiCall, Div);
-REGISTER_API_CALL_INFO(Sub, ApiCall, Sub);
-REGISTER_API_CALL_INFO(Add, ApiCall, Add);
-REGISTER_API_CALL_INFO(Mul, ApiCall, Mul);
-REGISTER_API_CALL_INFO(TrueDiv, ApiCall, Div);
-REGISTER_API_CALL_INFO(Minimum, ApiCall, AscendC::Min);
-REGISTER_API_CALL_INFO(Maximum, ApiCall, AscendC::Max);
 REGISTER_API_CALL_INFO(LogicalOr, ApiCall, LogicalOr);
 REGISTER_API_CALL_INFO(LogicalAnd, ApiCall, LogicalAnd);
 REGISTER_API_CALL_INFO(LogicalNot, ApiCall, LogicalNot);

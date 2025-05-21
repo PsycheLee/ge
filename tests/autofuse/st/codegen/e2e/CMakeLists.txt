@@ -8,6 +8,7 @@ add_library(e2e_com SHARED
     ./e2e_load_cast_store.cpp
     ./e2e_load_leakyrelu_store.cpp
     ./e2e_load_ub_scalar_add_store.cpp
+    ./e2e_load_ub_scalar_div_store.cpp
     ./e2e_load_sub_store.cpp
     ./e2e_discrete_load.cpp
     # ./e2e_softmax.cpp
@@ -60,6 +61,7 @@ add_subdirectory(load_cast_store_expect_code)
 add_subdirectory(load_leakyrelu_store_expect_code)
 add_subdirectory(load_ub2ub_abs_store_expect_code)
 add_subdirectory(load_ub_scalar_add_store_expect_code)
+add_subdirectory(load_ub_scalar_div_store_expect_code)
 add_subdirectory(load_rprod_store)
 add_subdirectory(clip_by_value_float)
 add_subdirectory(pow_int32)
