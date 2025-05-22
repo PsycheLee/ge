@@ -75,7 +75,7 @@ struct NodeLifecycle {
   ge::AscNodePtr node;
   int64_t start;
   int64_t end;
-  uint32_t seen_nums;
+  mutable uint32_t seen_nums;
 };
 
 struct LifecycleComparator {
@@ -88,12 +88,11 @@ using LifecycleSet = std::set<NodeLifecycle, LifecycleComparator>;
 
 static bool GetOverlapWithSetFlag(NodeLifecycle &node, LifecycleSet &set) {
   bool overlap = false;
-  for (const auto &it : set) {
-    auto &other = const_cast<NodeLifecycle &>(it);
-    if (!(node.end < other.start || other.end < node.start)) {
+  for (auto &it : set) {
+    if (!(node.end < it.start || it.end < node.start)) {
       overlap = true;
       node.seen_nums++;
-      other.seen_nums++;
+      it.seen_nums++;
     }
   }
   return overlap;

@@ -243,16 +243,21 @@ Status AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(const ge::AscGraph &
       GE_ASSERT_TRUE(strides.size() == repeats.size());
 
       ascir::SizeExpr size_product = ge::sym::kSymbolOne;
+      const auto node_iter = node_to_zero_stride_axis_ids.find(node.get());
+      const bool has_zero_stride_axes = (node_iter != node_to_zero_stride_axis_ids.end());
       for (auto i = static_cast<int64_t>(axis.size() - 1); i >= 0; --i) {
         if (strides[i] != ge::sym::kSymbolZero) {
-          size_product = size_product * strides[i] * repeats[i];
+          size_product = size_product * repeats[i];
           continue;
         }
-        auto iter = node_to_zero_stride_axis_ids.find(node.get());
-        if (iter != node_to_zero_stride_axis_ids.end() && iter->second.count(axis[i]) != 0UL) {
-          continue;
+        bool should_update_stride = true;
+        if (has_zero_stride_axes) {
+          should_update_stride = (node_iter->second.count(axis[i]) == 0UL);
         }
-        strides[i] = size_product;
+        if (should_update_stride) {
+          strides[i] = size_product;
+        }
+        size_product = size_product * repeats[i];
       }
     }
   }

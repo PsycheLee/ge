@@ -218,64 +218,6 @@ Status SetAxisInfoForScalar(ascir::ImplGraph &owner_graph) {
   return ge::SUCCESS;
 }
 
-Status GetContinuousZeroStrideAxes(ge::AscGraph &impl_graph, std::set<int64_t> &all_zero_strides_ids) {
-  std::set<int64_t> real_non_continuous_ids;
-  for (const auto &node : impl_graph.GetAllNodes()) {
-    if (ScheduleUtils::IsBuffer(node)) {
-      continue;
-    }
-    if (ScheduleUtils::IsReduce(node)) {
-      const std::vector<ge::Expression> &src_strides = node->inputs[0].attr.strides;
-      const std::vector<ge::Expression> &dst_strides = node->outputs[0].attr.strides;
-      auto &axis = node->outputs[0].attr.axis;
-      GE_ASSERT_TRUE(src_strides.size() == axis.size(),
-                     "Node [%s]'s input strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     src_strides.size(), axis.size());
-      GE_ASSERT_TRUE(dst_strides.size() == axis.size(),
-                     "Node [%s]'s output strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     dst_strides.size(), axis.size());
-      for (size_t i = 0UL; i < src_strides.size(); ++i) {
-        if (src_strides[i] != dst_strides[i] && dst_strides[i] == 0) {
-          real_non_continuous_ids.insert(axis[i]);
-        }
-      }
-      continue;
-    }
-    if (ScheduleUtils::IsBroadcast(node)) {
-      const std::vector<ge::Expression> &src_strides = node->inputs[0].attr.strides;
-      const std::vector<ge::Expression> &dst_strides = node->outputs[0].attr.strides;
-      auto &axis = node->outputs[0].attr.axis;
-      GE_ASSERT_TRUE(src_strides.size() == axis.size(),
-                     "Node [%s]'s input strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     src_strides.size(), axis.size());
-      GE_ASSERT_TRUE(dst_strides.size() == axis.size(),
-                     "Node [%s]'s output strides size [%zu] mismatch with axis size:[%zu].", node->GetNamePtr(),
-                     dst_strides.size(), axis.size());
-      for (size_t i = 0UL; i < src_strides.size(); ++i) {
-        if (src_strides[i] != dst_strides[i] && src_strides[i] == 0) {
-          real_non_continuous_ids.insert(axis[i]);
-        }
-      }
-      continue;
-    }
-    for (const auto &output : node->outputs()) {
-      const auto &axis = output->attr.axis;
-      const auto &strides = output->attr.strides;
-      GE_ASSERT_TRUE(axis.size() == strides.size());
-      for (size_t i = 0UL; i < axis.size(); ++i) {
-        if (strides[i] == ge::sym::kSymbolZero) {
-          all_zero_strides_ids.emplace(axis[i]);
-        }
-      }
-    }
-  }
-
-  for (int64_t real_non_continuous_id : real_non_continuous_ids) {
-    all_zero_strides_ids.erase(real_non_continuous_id);
-  }
-  return ge::SUCCESS;
-}
-
 /**
  *  brc_node(Broadcast)   input.repeats=(1,1,1), output.repeats=(1,1,3)
  *    |
@@ -667,7 +609,7 @@ Status Optimizer::OptimizeFusedAscBackend(const ge::ComputeGraphPtr &fused_graph
       GE_ASSERT_TRUE(it != asc_backend_to_ascgraph.end());
       std::vector<::ascir::ScheduleResult> sub_results;
       GE_ASSERT_SUCCESS(OptimizeForHintGraph(it->second, sub_results), "optimize failed, graph:[%s].",
-                        it->second.GetName());
+                        it->second.GetName().c_str());
       GE_ASSERT_TRUE(sub_results.size() == 1UL, "Currently, ascbackend only supports generating one schedule result.");
       fused_schedule_results[0UL].schedule_groups.insert(fused_schedule_results[0UL].schedule_groups.end(),
                                                          sub_results[0UL].schedule_groups.begin(),
@@ -727,18 +669,18 @@ void FindNotLoopAxis(const ascir::NodeView& node, ascir::ImplGraph& impl_graph,
 Status Optimizer::SelectLoopAxis(const ascir::HintGraph &graph, std::vector<ascir::ImplGraph> &impl_graphs) const {
   (void)graph;
   for (auto &impl_graph : impl_graphs) {
-    bool hasReduce = false;
+    bool has_reduce = false;
     for (auto node : impl_graph.GetAllNodes()) {
       node->attr.sched.loop_axis = ge::kIdNone;
       if (node->attr.api.type != ge::ApiType::kAPITypeCompute) {
         continue;
       }
       if (ScheduleUtils::IsReduce(node)) {
-        hasReduce = true;
+        has_reduce = true;
       }
       auto axis = node->attr.sched.axis;
       std::vector<int64_t> not_loop_axis;
-      FindNotLoopAxis(node, impl_graph, not_loop_axis, hasReduce);
+      FindNotLoopAxis(node, impl_graph, not_loop_axis, has_reduce);
       for (auto& s : axis) {
         if (auto it = std::find(not_loop_axis.begin(), not_loop_axis.end(), s); it != not_loop_axis.end()) {
           s = ge::kIdNone;

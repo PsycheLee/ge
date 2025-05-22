@@ -1,7 +1,6 @@
 #ifndef __ASCIR_H__
 #define __ASCIR_H__
 
-#include <vector>
 #include "graph/graph.h"
 
 #include "compute_graph.h"

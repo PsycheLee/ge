@@ -21,7 +21,7 @@ struct OutAnchorAttr {
 };
 
 struct ProcessNodesContext {
-  std::map<ge::Node *, std::map<int64_t, OutAnchorAttr>> &nodes_to_out_anchor_idx_to_attr;
+  std::map<const ge::Node *, std::map<int64_t, OutAnchorAttr>> &nodes_to_out_anchor_idx_to_attr;
   std::set<int64_t> &free_workspace_id;
   std::set<int64_t> &data_used_ids;
 };
@@ -36,12 +36,12 @@ class FusedGraphModifier {
  private:
   static Status InitAscbcOutAnchorAttr(
       const ge::ComputeGraphPtr &fused_graph,
-      std::map<ge::Node *, std::map<int64_t, OutAnchorAttr>> &nodes_to_out_anchor_idx_to_attr);
+      std::map<const ge::Node *, std::map<int64_t, OutAnchorAttr>> &nodes_to_out_anchor_idx_to_attr);
 
-  static Status ProcessOutputNodes(const ge::AscNodePtr &sub_out_node, ge::Node *ascbc_node, ge::AscGraph &asc_graph,
-                                   ProcessNodesContext &context, int64_t &max_workspace_num);
+  static Status ProcessOutputNodes(const ge::AscNodePtr &sub_out_node, const ge::Node *const ascbc_node,
+                                   ge::AscGraph &asc_graph, ProcessNodesContext &context, int64_t &max_workspace_num);
 
-  static Status ProcessDataNodes(const ge::AscNodePtr &sub_data_node, ge::Node *const ascbc_node,
+  static Status ProcessDataNodes(const ge::AscNodePtr &sub_data_node, const ge::Node *const ascbc_node,
                                  ge::AscGraph &asc_graph, ProcessNodesContext &context);
   static int64_t ReuseWorkspaceId(std::set<int64_t> &free_ws_ids, const std::set<int64_t> &data_used_ids,
                                   int64_t &max_workspace_num);

@@ -23,7 +23,7 @@
 #include "graph_dump_utils.h"
 #include "schedule_utils.h"
 #include "ascir_utils.h"
-#include "graph/debug/ge_attr_define.h"
+#include "ascgraph_info_complete.h"
 
 namespace optimize {
 Status FusedGraphUnfolder::RemoveUnusedNode(const ge::ComputeGraphPtr &graph, const ge::NodePtr &node,
@@ -439,6 +439,9 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   GE_CHECK_NOTNULL(graph_attr);
   graph_attr->axis = new_loop_axes;
   unfolded_asc_graph = ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph);
+  // concat场景需要把stride=0的轴的改为连续
+  GE_ASSERT_SUCCESS(AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(unfolded_asc_graph),
+                    "Failed to change zero stride for graph:[%s].", unfolded_asc_graph.GetName().c_str());
 
   return ge::SUCCESS;
 }

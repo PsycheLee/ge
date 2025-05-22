@@ -3308,7 +3308,7 @@ TEST_F(OptimizerSt, concat_last1dim) {
   load.y.dtype = ge::DT_INT64;
   *load.y.axis = {z0.id, z1.id};
   *load.y.repeats = {s0, One};
-  *load.y.strides = {One, Zero};
+  *load.y.strides = {One, One};
 
   ge::ascir_op::Data x1("x1", graph);
   x1.attr.sched.axis = {z0.id, z1.id};
@@ -3321,7 +3321,7 @@ TEST_F(OptimizerSt, concat_last1dim) {
   load1.y.dtype = ge::DT_INT64;
   *load1.y.axis = {z0.id, z1.id};
   *load1.y.repeats = {s0, One};
-  *load1.y.strides = {One, Zero};
+  *load1.y.strides = {One, One};
 
   ge::ascir_op::Concat concat("concat");
   concat.x = {load.y, load1.y};
@@ -3417,7 +3417,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   load.y.dtype = ge::DT_FLOAT16;
   *load.y.axis = {z0.id, z1.id};
   *load.y.repeats = {s0, One};
-  *load.y.strides = {One, Zero};
+  *load.y.strides = {One, One};
 
   ge::ascir_op::Data x1("x1", graph);
   x1.attr.sched.axis = {z0.id, z1.id};
@@ -3430,7 +3430,7 @@ TEST_F(OptimizerSt, concat_last1dim_small_tail_api) {
   load1.y.dtype = ge::DT_FLOAT16;
   *load1.y.axis = {z0.id, z1.id};
   *load1.y.repeats = {s0, One};
-  *load1.y.strides = {One, Zero};
+  *load1.y.strides = {One, One};
 
   ge::ascir_op::Concat concat("concat");
   concat.x = {load.y, load1.y};

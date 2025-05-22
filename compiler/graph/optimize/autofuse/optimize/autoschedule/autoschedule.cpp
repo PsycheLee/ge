@@ -257,19 +257,23 @@ void Scheduler::ReorderAndAppendVectorizedAxes(const ascir::NodeView &node,
   }
 }
 
-void Scheduler::ApplyTilingOneNode(ascir::NodeView &node) {
+Status Scheduler::ApplyTilingOneNode(ascir::NodeView &node) {
   ApplyTiling(node, tiling_case_.ub_tiling_id_x, tiling_case_.ub_tiling_x);
   ApplyTiling(node, tiling_case_.ub_tiling_id_y, tiling_case_.ub_tiling_y);
   ApplyTiling(node, tiling_case_.ub_tiling_id_r, tiling_case_.ub_tiling_r);
   auto graph_axis = graph_.GetAllAxis();
-  if (graph_axis[tiling_case_.block_tiling_id]->type == ascir::Axis::Type::kAxisTypeMerged) {
+  auto tile_block_axis = graph_.FindAxis(tiling_case_.block_tiling_id);
+  GE_ASSERT_NOTNULL(tile_block_axis, "Cannot find block out axis with id:[%ld].", tiling_case_.block_tiling_id);
+  if (tile_block_axis->type == ascir::Axis::Type::kAxisTypeMerged) {
     graph_.ApplySchedAxisMerge(node, tiling_case_.block_tiling_id);
   }
-  if (tiling_case_.reduce_outer_id > 0 &&
-      graph_axis[tiling_case_.reduce_outer_id]->type == ascir::Axis::Type::kAxisTypeMerged) {
+
+  auto reduce_out_axis = graph_.FindAxis(tiling_case_.reduce_outer_id);
+  if (reduce_out_axis != nullptr && reduce_out_axis->type == ascir::Axis::Type::kAxisTypeMerged) {
     graph_.ApplySchedAxisMerge(node, tiling_case_.reduce_outer_id);
   }
   ApplyTiling(node, tiling_case_.block_tiling_id, tiling_case_.block_tling);
+  return ge::SUCCESS;
 }
 
 static void FindInnerAxes(vector<ascir::AxisId> &vectorize_axis, const std::vector<ascir::AxisId> &axis_group,
@@ -614,7 +618,7 @@ Status Scheduler::ApplyTiling(const std::vector<ascir::AxisId> &new_sched_axes,
     }
     std::vector<ascir::AxisId> node_new_sched_axes = new_sched_axes;
     ReorderAndAppendVectorizedAxes(node, vectorized_axes, vectorized_axes_order, node_new_sched_axes);
-    ApplyTilingOneNode(node);
+    GE_ASSERT_SUCCESS(ApplyTilingOneNode(node));
     graph_.ApplySchedAxisReorder(node, node_new_sched_axes);
     ReorderVectorizeAxes(node, has_reduce);
 
@@ -775,7 +779,8 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
     }
   };
 
-  auto append_reduce_case = [&](const TilingCase &base_case, auto reduce_id, bool is_reduce_output = false) {
+  auto append_reduce_case = [&tiling_cases](const TilingCase &base_case, auto reduce_id,
+                                            bool is_reduce_output = false) {
     if (is_reduce_output && reduce_id != kDefaultAxisId) {
       auto reduce_case = base_case;
       reduce_case.block_tiling_id = 1;

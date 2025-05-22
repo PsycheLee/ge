@@ -17,7 +17,7 @@
 #include "ascgen_log.h"
 
 namespace optimize::autoschedule {
-constexpr int32_t kDefaultAxisId = -1;
+constexpr int64_t kDefaultAxisId = -1;
 
 enum class SchedulePattern : char {
   SCHEDULE_GENERAL,     // 通用模板
@@ -63,7 +63,7 @@ class Scheduler {
   void AssignGroupId();
   void SetGroupId(const ascir::NodeView &node, int32_t group_id);
   void HasAllMark(const ascir::NodeView &node, bool &has_mark_group_id);
-  void ApplyTilingOneNode(ascir::NodeView &node);
+  Status ApplyTilingOneNode(ascir::NodeView &node);
   void ReorderAndAppendVectorizedAxes(const ascir::NodeView &node, const std::vector<ascir::AxisId> &vectorized_axes,
                                       const std::vector<size_t> &vectorized_axes_order,
                                       std::vector<ascir::AxisId> &node_new_sched_axes) const;

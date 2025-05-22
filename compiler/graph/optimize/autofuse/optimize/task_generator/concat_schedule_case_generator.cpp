@@ -15,7 +15,6 @@
 #include "ascir_ops_utils.h"
 #include "ascir_ops.h"
 #include "schedule_utils.h"
-#include "ascgraph_info_complete.h"
 
 namespace optimize {
 namespace {
@@ -53,9 +52,6 @@ Status ConcatFusionCaseGenerator::Generate(ascir::HintGraph &graph,
                       "Failed to generate score func");
     GE_CHK_STATUS_RET(ConvertConcatToStores(optimized_graph, concat_node, concat_dim), "ConvertConcatToStores failed");
     GE_CHK_STATUS_RET(SplitConcatAxis(graph), "Run SplitConcatAxis failed, graph = %s", graph.GetName().c_str());
-    // concat场景需要把stride=0的轴的改为连续
-    GE_ASSERT_SUCCESS(AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(graph),
-                      "Failed to change zero stride for graph:[%s].", graph.GetName().c_str());
     graphs.emplace_back(graph);
     graphs.emplace_back(optimized_graph);
     GELOGI("Concat on non-first dim, 2 templates generated");

@@ -22,7 +22,7 @@ const char *const kWorkspacePrefix = "fused_workspace";
 namespace optimize {
 Status FusedGraphModifier::InitAscbcOutAnchorAttr(
     const ge::ComputeGraphPtr &fused_graph,
-    std::map<ge::Node *, std::map<int64_t, OutAnchorAttr>> &nodes_to_out_anchor_idx_to_attr) {
+    std::map<const ge::Node *, std::map<int64_t, OutAnchorAttr>> &nodes_to_out_anchor_idx_to_attr) {
   for (auto &node : fused_graph->GetDirectNodePtr()) {
     if (node->GetType() != kAscBackendType) {
       continue;
@@ -63,7 +63,7 @@ int64_t FusedGraphModifier::ReuseWorkspaceId(std::set<int64_t> &free_ws_ids, con
   return max_workspace_num++;
 }
 
-Status FusedGraphModifier::ProcessOutputNodes(const ge::AscNodePtr &sub_out_node, ge::Node *ascbc_node,
+Status FusedGraphModifier::ProcessOutputNodes(const ge::AscNodePtr &sub_out_node, const ge::Node *const ascbc_node,
                                               ge::AscGraph &asc_graph, ProcessNodesContext &context,
                                               int64_t &max_workspace_num) {
   int64_t ir_index = -1;
@@ -87,15 +87,14 @@ Status FusedGraphModifier::ProcessOutputNodes(const ge::AscNodePtr &sub_out_node
   ws_node->outputs[0].attr = sub_out_node->outputs[0].attr;
   auto sub_in_anchor = sub_out_node->GetInDataAnchor(0);
   GE_ASSERT_NOTNULL(sub_in_anchor);
-  GE_ASSERT_SUCCESS(
-      ge::GraphUtils::AddEdge(sub_in_anchor->GetPeerOutAnchor(), ws_node->GetInDataAnchor(0)));
+  GE_ASSERT_SUCCESS(ge::GraphUtils::AddEdge(sub_in_anchor->GetPeerOutAnchor(), ws_node->GetInDataAnchor(0)));
   ge::NodeUtils::UnlinkAll(*sub_out_node);
   auto compute_graph = ge::AscGraphUtils::GetComputeGraph(asc_graph);
   ge::GraphUtils::RemoveNodeWithoutRelink(compute_graph, sub_out_node);
   return ge::SUCCESS;
 }
 
-Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node, ge::Node *const ascbc_node,
+Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node, const ge::Node *const ascbc_node,
                                             ge::AscGraph &asc_graph, ProcessNodesContext &context) {
   int64_t index = -1;
   (void)ScheduleUtils::GetNodeIrAttrIndex(sub_data_node, index);
@@ -152,7 +151,7 @@ Status FusedGraphModifier::ProcessDataNodes(const ge::AscNodePtr &sub_data_node,
 
 Status FusedGraphModifier::SubgraphConnectionsToWorkspace(const ge::ComputeGraphPtr &fused_graph,
                                                           std::map<ge::Node *, ge::AscGraph> &asc_backend_to_ascgraph) {
-  std::map<ge::Node *, std::map<int64_t, OutAnchorAttr>> nodes_to_out_anchor_idx_to_attr;
+  std::map<const ge::Node *, std::map<int64_t, OutAnchorAttr>> nodes_to_out_anchor_idx_to_attr;
   GE_ASSERT_SUCCESS(InitAscbcOutAnchorAttr(fused_graph, nodes_to_out_anchor_idx_to_attr));
 
   int64_t max_workspace_num = 0;

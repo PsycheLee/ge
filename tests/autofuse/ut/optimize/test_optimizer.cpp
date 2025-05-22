@@ -1344,11 +1344,10 @@ TEST_F(TestOptimizer, concat_tail_dim1_scene) {
   std::vector<std::string> score_functions;
   EXPECT_EQ(generator.Generate(graph, generated_graphs, score_functions), ge::SUCCESS);
   EXPECT_EQ(generated_graphs.size(), 2UL);
-  ::ascir::utils::DumpGraph(generated_graphs[0], "XXAfterGenerate");
   std::string load0_repeats = RepeatsToStr(generated_graphs[0], "load0");
   EXPECT_EQ(load0_repeats, "s0, 1, s2, 1, ");
   std::string load0_strides = StridesToStr(generated_graphs[0], "load0");
-  EXPECT_EQ(load0_strides, "s2, s2, 1, 1, ");
+  EXPECT_EQ(load0_strides, "s2, 0, 1, 0, ");
 }
 
 TEST_F(TestOptimizer, StoreLoadCancellation) {
@@ -2410,7 +2409,7 @@ TEST_F(TestOptimizer, MakeNonReduceOrBrcStrideContinuous) {
   auto z0 = graph.CreateAxis("z0", s0);
   auto z1 = graph.CreateAxis("z1", ONE);
   auto z2 = graph.CreateAxis("z2", s2);
-  auto z3 = graph.CreateAxis("z4", s3);
+  auto z3 = graph.CreateAxis("z3", s3);
   auto z4 = graph.CreateAxis("z4", s4);
 
   Data data("data", graph);
@@ -2474,7 +2473,7 @@ TEST_F(TestOptimizer, MakeNonReduceOrBrcStrideContinuous) {
   EXPECT_EQ(load_op->outputs[0].attr.strides, golden_load);
   auto max_op = graph.FindNode("max");
   ASSERT_NE(max_op, nullptr);
-  std::vector<ge::Expression> golden_max{s4, ONE, ZERO, ZERO, ONE};
+  std::vector<ge::Expression> golden_max{s4, s4, ZERO, ZERO, ONE};
   EXPECT_EQ(max_op->outputs[0].attr.strides, golden_max);
   auto abs_op = graph.FindNode("abs");
   ASSERT_NE(abs_op, nullptr);
@@ -2486,6 +2485,7 @@ TEST_F(TestOptimizer, MakeNonReduceOrBrcStrideContinuous) {
   auto store_op = graph.FindNode("store");
   ASSERT_NE(store_op, nullptr);
   EXPECT_EQ(store_op->outputs[0].attr.strides, golden_brc);
+
 }
 
 TEST_F(TestOptimizer, ScalarBroadcastOptimization_Size_Not_Equal_Failed) {
