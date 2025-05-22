@@ -43,13 +43,22 @@
 
 namespace {
 using json = nlohmann::json;
-
+bool IsCaffeUnsupportedVersion(const std::string &version) {
+  static const std::set<std::string> kUnsupportedVersion = {"Ascend910B1", "Ascend910B2",   "Ascend910B3",
+                                                            "Ascend910B4", "Ascend910B4-1", "Ascend910B2C"};
+  static const std::set<std::string> kUnsupportedShortVersion = {"Ascend910_93", "Ascend910_95"};
+  if (kUnsupportedVersion.find(version) != kUnsupportedVersion.end()) {
+    return true;
+  }
+  constexpr size_t kShortVersionLen = 12UL;
+  const std::string kShortVersionPrefix = "Ascend910_";
+  if (version.find(kShortVersionPrefix, 0) == 0 && version.length() >= kShortVersionLen) {
+    const std::string short_version = version.substr(0, kShortVersionLen);
+    return kUnsupportedShortVersion.find(short_version) != kUnsupportedShortVersion.end();
+  }
+  return false;
+}
 static bool is_dynamic_input = false;
-const std::set<std::string> kUnsupportedVersion = {
-    "Ascend910B1",    "Ascend910B2",    "Ascend910B3",    "Ascend910B4",    "Ascend910B4-1",
-    "Ascend910B2C",   "Ascend910_9391", "Ascend910_9381", "Ascend910_9372", "Ascend910_9362",
-    "Ascend910_9392", "Ascend910_9382", "Ascend910_9589", "Ascend910_9599",
-};
 const char *const kModeSupport = "only support 0(model to framework model), "
                                  "1(framework model to json), 3(only pre-check), "
                                  "5(pbtxt to json), 6(display model info),"
@@ -666,7 +675,7 @@ class GFlagUtils {
                 support.c_str());
       return false;
     } else if (FLAGS_framework == static_cast<int32_t>(domi::CAFFE)) {
-      if (kUnsupportedVersion.count(FLAGS_soc_version) > 0U) {
+      if (IsCaffeUnsupportedVersion(FLAGS_soc_version)) {
         ErrorManager::GetInstance().ATCReportErrMessage(
             "E10001", {"parameter", "value", "reason"},
             {"--framework", std::to_string(FLAGS_framework), kCaffeSupport});
