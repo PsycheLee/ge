@@ -11,7 +11,7 @@
 #include "graph/debug/ge_log.h"
 #include "common/checker.h"
 
-using namespace ge;
+namespace ge {
 BinaryGraphBuilder BinaryPartitioner::graph_builder_;
 
 Status BinaryPartitioner::Partition(const ComputeGraphPtr &graph, 
@@ -53,7 +53,7 @@ Status BinaryPartitioner::Partition(const ComputeGraphPtr &graph,
   GE_ASSERT_SUCCESS(graph_builder_.GetIOMapping(io_link));
   GE_ASSERT_SUCCESS(graph_builder_.ReplaceInputNode(io_link));
   GE_ASSERT_SUCCESS(graph_builder_.MergeSameInputNode(io_link));
-  auto ret = graph_builder_.SetInputNodeDesc(io_link);
+  const auto ret = graph_builder_.SetInputNodeDesc(io_link);
   p_ret.out_idx_2_in_idxs = io_link.out_idx_2_in_idxs;
   return ret;
 }
@@ -62,8 +62,8 @@ std::vector<NodePtr> BinaryPartitioner::GetRemainingNodes(const ComputeGraphPtr 
                                                           const std::vector<NodePtr> &infered_nodes) {
   std::vector<NodePtr> uninfer_nodes;
   for (const auto &node : graph->GetDirectNode()) {
-    auto num = std::count(infered_nodes.begin(), infered_nodes.end(), node);
-    if (num == 0UL) {
+    const auto num = std::count(infered_nodes.begin(), infered_nodes.end(), node);
+    if (num == 0) {
       uninfer_nodes.push_back(node);
       GELOGD("uninfer node:%s", node->GetName().c_str());
     }
@@ -77,14 +77,14 @@ bool BinaryPartitioner::CheckNodesContainsCycle(const std::vector<NodePtr> &infe
   for (const auto &node : infered_nodes) {
     GELOGD("infered node:%s", node->GetName().c_str());
     for (auto &out_data_node : node->GetInDataNodes()) {
-      if (std::count(uninfer_nodes.begin(), uninfer_nodes.end(), out_data_node) != 0UL) {
+      if (std::count(uninfer_nodes.begin(), uninfer_nodes.end(), out_data_node) != 0) {
         GELOGE(ge::FAILED, "CheckNodesContainsCycle node:%s is uninfered, but it is infered node:%s input",
                out_data_node->GetName().c_str(), node->GetName().c_str());
         return true;
       }
     }
     for (auto &out_control_node : node->GetInControlNodes()) {
-      if (std::count(uninfer_nodes.begin(), uninfer_nodes.end(), out_control_node) != 0UL) {
+      if (std::count(uninfer_nodes.begin(), uninfer_nodes.end(), out_control_node) != 0) {
         GELOGE(ge::FAILED, "CheckNodesContainsCycle node:%s is uninfered, but it is infered node:%s input",
                out_control_node->GetName().c_str(), node->GetName().c_str());
         return true;
@@ -93,3 +93,4 @@ bool BinaryPartitioner::CheckNodesContainsCycle(const std::vector<NodePtr> &infe
   }
   return false;
 }
+}  // namespace ge
