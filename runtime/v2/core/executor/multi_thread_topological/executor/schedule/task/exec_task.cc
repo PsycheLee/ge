@@ -11,11 +11,14 @@
 #include "exe_graph/runtime/extended_kernel_context.h"
 #include "common/checker.h"
 #include "core/executor_error_code.h"
-
+#include "core/priority_queue.h"
 namespace gert {
+namespace {
+}
 ExecTask::ExecTask(size_t task_id, ExecTaskType type, Node *kernel) : task_id_(task_id), type_(type) {
   task_node_list_.reserve(10U);
   task_node_list_.emplace_back(kernel);
+  indegree_ = 0;
 }
 
 void ExecTask::Dump() const {
@@ -32,9 +35,52 @@ ge::graphStatus ExecTask::GetKernelRet() const {
   return kernel_ret_;
 }
 
+void ExecTask::SetIsGenWatcher(bool flag) {
+  GELOGD("node %s set is gen watcher %zu", reinterpret_cast<const ExtendedKernelContext *>(&task_node_list_[0]->context)->GetKernelName(), flag);
+  is_gen_watcher_ = flag;
+}
+
+void ExecTask::SetIsGenWatcherBackup(bool flag) {
+  GELOGD("node %s set is gen watcher backup %zu", reinterpret_cast<const ExtendedKernelContext *>(&task_node_list_[0]->context)->GetKernelName(), flag);
+  is_gen_watcher_ = flag;
+  is_gen_watcher_backup_ = flag;
+}
+
+void ExecTask::SubIndegree() {
+  while (true) {
+    int64_t current = indegree_.load(std::memory_order_relaxed);
+    if (current <= 0) {
+      break;
+    }
+    if (indegree_.compare_exchange_weak(current, current - 1, std::memory_order_relaxed)) {
+      GELOGD("task %zu %s indegree %lld has -1", task_id_, reinterpret_cast<const ExtendedKernelContext *>(&task_node_list_[0]->context)->GetKernelName(), current);
+      break;
+    }
+  }
+}
+
+bool ExecTask::IsReady() {
+  auto current = indegree_.load(std::memory_order_relaxed);
+  return current == 0U;
+}
+
 ge::Status ExecTask::Execute() {
   for (auto &node : task_node_list_) {
+    while (true) {
+      if ((force_quit_ != nullptr) && *force_quit_) {
+        GELOGE(ge::FAILED, "kernel %s is forced quit",
+               reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName());
+        return ge::FAILED;
+      }
+      if (IsReady()) {
+        break;
+      }
+    }
     kernel_ret_ = node->func(&node->context);
+    for (auto watcher_task: watcher_tasks_) {
+      watcher_task->SubIndegree();
+    }
+    indegree_.store(indegree_backup_);
     if ((kernel_ret_ != kStatusSuccess) && (kernel_ret_ != ge::END_OF_SEQUENCE)) {
       GELOGE(ge::FAILED, "kernel exec failed, kernel name: %s, kernel type: %s",
              reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
@@ -47,9 +93,23 @@ ge::Status ExecTask::Execute() {
 
 ge::Status ExecTask::Execute(int sub_graph_type, ExecutorSubscriber *es) {
   for (auto &node : task_node_list_) {
+    while (true) {
+      if ((force_quit_ != nullptr) && *force_quit_) {
+        GELOGE(ge::FAILED, "kernel %s is forced quit",
+               reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName());
+        return ge::FAILED;
+      }
+      if (IsReady()) {
+        break;
+      }
+    }
     es->callback(sub_graph_type, es->arg, kExecuteStart, node, kStatusSuccess);
     kernel_ret_ = node->func(&node->context);
     es->callback(sub_graph_type, es->arg, kExecuteEnd, node, kernel_ret_);
+    for (auto watcher_task: watcher_tasks_) {
+      watcher_task->SubIndegree();
+    }
+    indegree_.store(indegree_backup_);
     if ((kernel_ret_ != kStatusSuccess) && (kernel_ret_ != ge::END_OF_SEQUENCE)) {
       GELOGE(ge::FAILED, "kernel exec failed, kernel name: %s, kernel type: %s",
              reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelName(),
@@ -62,6 +122,7 @@ ge::Status ExecTask::Execute(int sub_graph_type, ExecutorSubscriber *es) {
 
 void ExecTask::AddKernel(Node *kernel) {
   task_node_list_.emplace_back(kernel);
+  priority_ = reinterpret_cast<PriorityQueueElementHead *>(kernel)->priority;
 }
 
 ExecTask::~ExecTask() {}

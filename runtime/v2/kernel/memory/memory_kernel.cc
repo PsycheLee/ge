@@ -34,6 +34,9 @@
 
 namespace gert {
 namespace kernel {
+namespace {
+constexpr int64_t kMaxWorkspaceCount = 16;
+}
 /**
  * 创建Allocator
  * kernel输入
@@ -411,6 +414,18 @@ ge::graphStatus FreeHbmMem(KernelContext *context) {
   }
   return ge::GRAPH_SUCCESS;
 }
+ge::graphStatus FreeHbmMemHoldAddr(KernelContext *context) {
+  for (size_t i = 0U; i < context->GetInputNum(); i++) {
+    auto gert_tensor_data = context->GetInputValue<GertTensorData *>(i);
+    if (gert_tensor_data != nullptr) {
+      KERNEL_TRACE_FREE_MEM(gert_tensor_data->GetStreamId(), gert_tensor_data->GetAddr());
+      gert_tensor_data->FreeHoldAddr();
+    } else {
+      return ge::GRAPH_FAILED;
+    }
+  }
+  return ge::GRAPH_SUCCESS;
+}
 
 ge::graphStatus FreeMemory(KernelContext *context) {
   auto gert_tensor_data = context->MutableInputPointer<GertTensorData>(0);
@@ -419,6 +434,15 @@ ge::graphStatus FreeMemory(KernelContext *context) {
   }
   KERNEL_TRACE_FREE_MEM(gert_tensor_data->GetStreamId(), gert_tensor_data->GetAddr());
   return gert_tensor_data->Free();
+}
+
+ge::graphStatus FreeMemoryHoldAddr(KernelContext *context) {
+  auto gert_tensor_data = context->MutableInputPointer<GertTensorData>(0);
+  if (gert_tensor_data == nullptr) {
+    return ge::GRAPH_FAILED;
+  }
+  KERNEL_TRACE_FREE_MEM(gert_tensor_data->GetStreamId(), gert_tensor_data->GetAddr());
+  return gert_tensor_data->FreeHoldAddr();
 }
 
 ge::graphStatus FreeTensorMemory(KernelContext *context) {
@@ -430,20 +454,20 @@ ge::graphStatus FreeTensorMemory(KernelContext *context) {
   return tensor->MutableTensorData().Free();
 }
 
-static void FreeBatchHbm(TypedContinuousVector<memory::MultiStreamMemBlock *> *addrs) {
-  auto addrs_data = addrs->GetData();
+static void FreeBatchHbm(TypedContinuousVector<GertTensorData *> *addrs) {
+  auto addrs_data = addrs->MutableData();
   for (size_t i = 0U; i < addrs->GetSize(); ++i) {
     if (addrs_data[i] != nullptr) {
-      addrs_data[i]->Free(addrs_data[i]->GetBirthStreamId());
+      addrs_data[i]->Free();
     }
   }
-  addrs->SetSize(0U);
+  addrs->SetSize(0);
 }
 ge::graphStatus AllocBatchHbm(KernelContext *context) {
   auto gert_allocator = context->GetInputValue<GertAllocator *>(0);
   GE_ASSERT_NOTNULL(gert_allocator);
   auto sizes = context->GetInputPointer<TypedContinuousVector<size_t>>(1);
-  auto addrs = context->GetOutputPointer<TypedContinuousVector<memory::MultiStreamMemBlock *>>(0);
+  auto addrs = context->GetOutputPointer<TypedContinuousVector<GertTensorData *>>(0);
   KERNEL_CHECK_NOTNULL(sizes);
   KERNEL_CHECK_NOTNULL(addrs);
   if (sizes->GetSize() > addrs->GetCapacity()) {
@@ -454,60 +478,79 @@ ge::graphStatus AllocBatchHbm(KernelContext *context) {
   FreeBatchHbm(addrs);
 
   auto sizes_data = sizes->GetData();
-  auto addrs_data = addrs->MutableData();
+  auto addrs_data = static_cast<GertTensorData**>(addrs->MutableData());
   KERNEL_CHECK_NOTNULL(sizes_data);
   KERNEL_CHECK_NOTNULL(addrs_data);
   addrs->SetSize(sizes->GetSize());
   for (size_t i = 0; i < sizes->GetSize(); ++i) {
-    auto alloc_addr = gert_allocator->Malloc(sizes_data[i]);
-    if (alloc_addr == nullptr) {
+    auto mem_block = reinterpret_cast<memory::MultiStreamMemBlock *>(gert_allocator->Malloc(sizes_data[i]));
+    if (mem_block == nullptr) {
       addrs->SetSize(i);
-      GELOGE(ge::GRAPH_FAILED, "Get nullptr %s", alloc_addr);
+      GELOGE(ge::GRAPH_FAILED, "Get nullptr %s", mem_block);
       return ge::GRAPH_FAILED;
     }
-    KERNEL_CHECK(alloc_addr->GetAddr() != nullptr, "malloc failed, tensor size=%zu, index=%zu", sizes_data[i], i);
-    addrs_data[i] = reinterpret_cast<memory::MultiStreamMemBlock *>(alloc_addr);
-    KERNEL_TRACE(TRACE_STR_ALLOC_MEM ", index %zu", gert_allocator->GetStreamId(), alloc_addr, addrs_data[i]->GetAddr(),
+    KERNEL_CHECK(mem_block->GetAddr() != nullptr, "malloc failed, tensor size=%zu, index=%zu", sizes_data[i], i);
+    const int64_t stream_id = gert_allocator->GetStreamId();
+    const auto placement = gert_allocator->GetPlacement();
+    *(addrs_data[i]) = TensorUtils::ToGertTensorData(mem_block, placement, stream_id);
+    KERNEL_TRACE(TRACE_STR_ALLOC_MEM ", index %zu", gert_allocator->GetStreamId(), mem_block, addrs_data[i]->GetAddr(),
                  sizes_data[i], i);
   }
   return ge::GRAPH_SUCCESS;
 }
-// todo : 多流释放要传stream_id
+
 static void BatchHbmDeleter(void *memories) {
-  FreeBatchHbm(static_cast<TypedContinuousVector<memory::MultiStreamMemBlock *> *>(memories));
+  auto tensor_data_vec = static_cast<TypedContinuousVector<GertTensorData *> *>(memories);
+  FreeBatchHbm(tensor_data_vec);
+  for (size_t i = 0U; i < static_cast<size_t>(kMaxWorkspaceCount); i++) {
+    delete tensor_data_vec->MutableData()[i];
+  }
   delete[] static_cast<uint8_t *>(memories);
 }
 ge::graphStatus CreateAllocBatchHbmOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
-  constexpr int64_t kMaxWorkspaceCount = 16;
-  auto addrs_av = context->GetOutput(0);
-  if (addrs_av == nullptr) {
-    return ge::GRAPH_FAILED;
+  auto chain = context->GetOutput(0);
+  GE_ASSERT_NOTNULL(chain);
+  auto addrs = ContinuousVector::Create<GertTensorData *>(kMaxWorkspaceCount);
+  GE_ASSERT_NOTNULL(addrs);
+  auto tensor_data_vec = reinterpret_cast<ContinuousVector*>(addrs.get());
+  tensor_data_vec->SetSize(kMaxWorkspaceCount);
+  auto tensor_data_addr = static_cast<GertTensorData**>(tensor_data_vec->MutableData());
+  for (size_t i = 0; i < static_cast<size_t>(kMaxWorkspaceCount); i++) {
+    tensor_data_addr[i] = new (std::nothrow) GertTensorData();
+    GE_ASSERT_NOTNULL(tensor_data_addr[i]);
   }
-  auto addrs = ContinuousVector::Create<TensorAddress>(kMaxWorkspaceCount);
-  if (addrs == nullptr) {
-    return ge::GRAPH_FAILED;
-  }
-  addrs_av->Set(addrs.release(), BatchHbmDeleter);
+  chain->Set(addrs.release(), BatchHbmDeleter);
   return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus FreeBatchHbm(KernelContext *context) {
-  auto addrs = context->MutableInputPointer<TypedContinuousVector<memory::MultiStreamMemBlock *const>>(0);
+  auto addrs = context->MutableInputPointer<TypedContinuousVector<GertTensorData *>>(0);
   if (addrs == nullptr) {
     GELOGE(ge::GRAPH_FAILED, "[FreeBatchHbm] input addrs para error");
     return ge::GRAPH_FAILED;
   }
-  auto addrs_data = addrs->GetData();
+  auto addrs_data = addrs->MutableData();
   KERNEL_CHECK_NOTNULL(addrs_data);
   for (size_t i = 0U; i < addrs->GetSize(); ++i) {
-    if (addrs_data[i] != nullptr) {
-      KERNEL_TRACE(TRACE_STR_FREE_MEM ", index %zu, block %p", addrs_data[i]->GetBirthStreamId(),
-                   addrs_data[i]->GetAddr(), i, addrs_data[i]);
-      addrs_data[i]->Free(addrs_data[i]->GetBirthStreamId());
-    }
+    KERNEL_TRACE(TRACE_STR_FREE_MEM ", index %zu", addrs_data[i]->GetStreamId(), addrs_data[i]->GetAddr(), i);
+    addrs_data[i]->Free();
   }
-  addrs->SetSize(0U);
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus FreeBatchHbmHoldAddr(KernelContext *context) {
+  auto addrs = context->MutableInputPointer<TypedContinuousVector<GertTensorData *>>(0);
+  if (addrs == nullptr) {
+    GELOGE(ge::GRAPH_FAILED, "[FreeBatchHbm] input addrs para error");
+    return ge::GRAPH_FAILED;
+  }
+  auto addrs_data = addrs->MutableData();
+  KERNEL_CHECK_NOTNULL(addrs_data);
+  for (size_t i = 0U; i < addrs->GetSize(); ++i) {
+    KERNEL_TRACE(TRACE_STR_FREE_MEM ", index %zu", addrs_data[i]->GetStreamId(), addrs_data[i]->GetAddr(), i);
+    addrs_data[i]->FreeHoldAddr();
+  }
   return ge::GRAPH_SUCCESS;
 }
 
@@ -648,13 +691,16 @@ REGISTER_KERNEL(AllocBatchHbm)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
 
 REGISTER_KERNEL(FreeMemHbm).RunFunc(FreeHbmMem).ConcurrentCriticalSectionKey(kKernelUseMemory);
+REGISTER_KERNEL(FreeMemHbmHoldAddr).RunFunc(FreeHbmMemHoldAddr).ConcurrentCriticalSectionKey(kKernelUseMemory);
 REGISTER_KERNEL(FreeBatchHbm).RunFunc(FreeBatchHbm).ConcurrentCriticalSectionKey(kKernelUseMemory);
+REGISTER_KERNEL(FreeBatchHbmHoldAddr).RunFunc(FreeBatchHbmHoldAddr).ConcurrentCriticalSectionKey(kKernelUseMemory);
 
 REGISTER_KERNEL(AllocMemory)
     .RunFunc(AllocHbmMem)
     .OutputsCreator(AllocOutputTensorData)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
 REGISTER_KERNEL(FreeMemory).RunFunc(FreeMemory).ConcurrentCriticalSectionKey(kKernelUseMemory);
+REGISTER_KERNEL(FreeMemoryHoldAddr).RunFunc(FreeMemoryHoldAddr).ConcurrentCriticalSectionKey(kKernelUseMemory);
 REGISTER_KERNEL(FreeTensorMemory).RunFunc(FreeTensorMemory).ConcurrentCriticalSectionKey(kKernelUseMemory);
 
 ge::graphStatus AccessMemCrossStream(KernelContext *context) {

@@ -21,7 +21,12 @@ enum class AllocHbmMemInputs {
 constexpr ge::char_t const *kAllocHbmMemory = "AllocMemHbm";
 constexpr ge::char_t const *kAllocMemory = "AllocMemory";
 constexpr ge::char_t const *kAllocHostMemory = "AllocMemHost";
-constexpr ge::char_t const *kFreeMemory = "FreeMemory";
+const std::string kFreeMemory = "FreeMemory";
+const std::string kFreeMemoryHoldAddr = "FreeMemoryHoldAddr";
+const std::string kFreeMemHbm = "FreeMemHbm";
+const std::string kFreeMemHbmHoldAddr = "FreeMemHbmHoldAddr";
+const std::string kFreeBatchHbm = "FreeBatchHbm";
+const std::string kFreeBatchHbmHoldAddr = "FreeBatchHbmHoldAddr";
 
 enum class MemoryType {
   kNodeOutput,

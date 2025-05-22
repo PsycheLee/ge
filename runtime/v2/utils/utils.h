@@ -18,6 +18,8 @@ namespace gert {
 ge::Status DoRtStreamSyncWithTimeout(rtStream_t stream);
 
 ge::Status GetKernelStream(const Node *node, rtStream_t &stream);
+
+bool IsEnableMultiThreadExecute();
 }  // namespace gert
 
 #endif  // AIR_CXX_RUNTIME_V2_UTILS_H

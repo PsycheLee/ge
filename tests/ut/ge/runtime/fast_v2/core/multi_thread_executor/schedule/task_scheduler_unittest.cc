@@ -74,6 +74,7 @@ TEST_F(TaskSchedulerUnitTest, should_schedule_chain_task_in_single_worker) {
 TEST_F(TaskSchedulerUnitTest, schedule_kernel_task_end_of_squence) {
   TaskSchedulerConfig cfg;
   cfg.producer_cfg.type = TaskProducerType::KERNEL;
+  cfg.producer_cfg.thread_num = 3;
   cfg.worker_cfgs.resize(1);
 
   FakeExecutionData executionData(10);

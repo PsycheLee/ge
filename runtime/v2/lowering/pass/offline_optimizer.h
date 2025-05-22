@@ -16,8 +16,10 @@
 #include "constant_expression_motion.h"
 #include "copy_flow_launch_fuse.h"
 #include "engine/aicpu/pass/aicpu_host_inputs_fuse_pass.h"
+#include "remove_launch_free_edge.h"
 #include "trust_out_tensor.h"
 #include "graph/fast_graph/execute_graph.h"
+#include "utils/utils.h"
 namespace gert {
 namespace bg {
 class OfflineOptimizer {
@@ -30,6 +32,9 @@ class OfflineOptimizer {
     AddPass("TrustOutTensor", ge::MakeUnique<TrustOutTensor>());
     // todo 这里不应该调用引擎的头文件，整改掉
     AddPass("AicpuFuseHostInputs", ge::MakeUnique<AicpuHostInputsFusePass>());
+    if (IsEnableMultiThreadExecute()) {
+      AddOncePass("RemoveLaunchFreeEdge", ge::MakeUnique<RemoveLaunchFreeEdge>());
+    }
   }
 
   ge::graphStatus Run(ge::ExecuteGraph *graph) {
@@ -45,6 +50,15 @@ class OfflineOptimizer {
     }
     pass->SetLoweringOption(optimize_option_);
     optimizer_.AddPass(name, std::move(pass));
+  }
+
+  void AddOncePass(const char *name, std::unique_ptr<Pass> pass) {
+    if (pass == nullptr) {
+      GELOGW("The pass %s initialized failed, skip it", name);
+      return;
+    }
+    pass->SetLoweringOption(optimize_option_);
+    optimizer_.AddOncePass(name, std::move(pass));
   }
 
  private:

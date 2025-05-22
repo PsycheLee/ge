@@ -21,6 +21,7 @@ struct TaskSchedulerConfig {
     workerCfg.bind_task_type = type;
     workerCfg.thread_mode = mode;
     workerCfg.thread_count = threadCount;
+    producer_cfg.thread_num += threadCount;
 
     for (size_t i = 0U; i < workerCount; i++) {
       worker_cfgs.emplace_back(workerCfg);

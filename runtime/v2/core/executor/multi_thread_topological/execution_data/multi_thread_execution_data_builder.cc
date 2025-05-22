@@ -51,12 +51,17 @@ ResourceGuardPtr MultiThreadExecutionDataBuilder::Build(GraphNode &graph_nodes) 
       reinterpret_cast<MultiThreadExecutorOption *>(GetExecutorBuilder().GetExecutorOption());
   auto thread_num = multi_thread_executor_option->GetThreadNum();
   GE_ASSERT_TRUE(thread_num >= kLeastThreadNumber, "new thread num is less than least %u", kLeastThreadNumber);
+  GELOGD("multi thread executor will create %zu threads", thread_num);
 
   TaskSchedulerConfig cfg;
   cfg.producer_cfg.type = TaskProducerFactory::GetInstance().GetProducerType();
   cfg.AddWorkers(1, ExecTaskType::MEMORY, TaskThreadMode::URGENT, 1);
+  if (thread_num > kLeastThreadNumber) {
+    cfg.AddWorkers(1, ExecTaskType::LAUNCH, TaskThreadMode::URGENT, 1);
+    thread_num--;
+  }
   cfg.AddWorkers(1, ExecTaskType::NORMAL, TaskThreadMode::URGENT, thread_num - 1); // one for memory worker
-  GELOGD("multi thread executor will create %zu threads", thread_num);
+
   execution_data->scheduler = resource_guard->ResetTaskScheduler(
       std::unique_ptr<TaskScheduler>(TaskSchedulerFactory::GetInstance().Create(cfg)));
   GE_ASSERT_SUCCESS(execution_data->scheduler->Prepare(TaskScheduler::ScheduleData(&(execution_data->topo_ed))));

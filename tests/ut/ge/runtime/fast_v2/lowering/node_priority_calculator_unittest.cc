@@ -481,10 +481,27 @@ TEST_F(NodePriorityCalculatorUT, CalcPriority_CtrlNodesPriorityCorrect_If) {
             ge::GRAPH_SUCCESS);
   auto if_node = ge::ExecuteGraphUtils::FindFirstNodeMatchType(graph.get(), "If");
   auto if_priority = GetPriority(if_node);
-  auto ctrl_graph = ge::FastNodeUtils::GetSubgraphFromNode(if_node, 0);
-  for (const auto node : ctrl_graph->GetAllNodes()) {
-    EXPECT_EQ(GetPriority(node), if_priority);
+  int64_t max_priority = if_priority;
+  const auto &sub_graph_indexes = if_node->GetOpDescBarePtr()->GetSubgraphNameIndexes();
+  for (const auto &index: sub_graph_indexes) {
+    const auto &sub_graph = ge::FastNodeUtils::GetSubgraphFromNode(if_node, index.second);
+    for (const auto node : sub_graph->GetAllNodes()) {
+      auto cur_priority = GetPriority(node);
+      if (cur_priority > max_priority) {
+        max_priority = cur_priority;
+      }
+    }
   }
+  auto ctrl_graph = ge::FastNodeUtils::GetSubgraphFromNode(if_node, 0);
+  for (const auto node : ctrl_graph->GetAllNodes()){
+    const auto &node_type = node->GetTypePtr();
+    if (IsSwitchNotifyNode(node_type) || IsBranchPivot(node_type)) {
+      ASSERT_EQ(if_priority, GetPriority(node));
+    } else if (IsBranchDone(node_type) || IsWaitAnyone(node_type)) {
+      ASSERT_EQ(max_priority, GetPriority(node));
+    }
+  }
+
   CheckNoAllocAdvanced(graph.get());
   CheckNoFreeLaggingBehind(graph.get());
   CheckFreeNodeLowestPriority(graph.get());

@@ -12,32 +12,52 @@
 #include "exe_graph/runtime/extended_kernel_context.h"
 #include "register/kernel_registry.h"
 #include "critical_section_config.h"
+#include "core/builder/node_types.h"
 
 namespace gert {
 namespace {
 const std::map<const std::string, ExecTaskType> critical_to_types = {
     {kKernelUseMemory, ExecTaskType::MEMORY}
 };
+// 内存线程->普通线程断流水场景：
+// 1. AllocHostCpuOutputMemory -> PackHostKernel
+// 2. PackHostKernel ->IdentityAddr -> BuildTensor -> InferShape
+// 3. SplitDataTensor -> BuildTensor
+// 4. MakeSureTensorAtHost - > BuildTensor
+bool IsBrokenNormalToMemoryWaterFlowNode(const char *const node_type) {
+  return IsAllocHostNode(node_type) || IsSplitDataTensorNode(node_type) || IsBuildTensorNode(node_type) ||
+         IsIdentityNode(node_type);
+}
 }
 
-void KernelTags::Reset(size_t node_num) {
-  nodeTags_.resize(node_num + 1, ExecTaskType::MAX);
+void KernelTags::Reset(size_t node_num, size_t thread_num) {
+  thread_num_ = thread_num;
+  node_tags_.resize(node_num + 1, ExecTaskType::MAX);
 }
 
 ExecTaskType KernelTags::UpdateTag(const Node *kernel) {
-  nodeTags_[kernel->node_id] = ExecTaskType::NORMAL;
+  node_tags_[kernel->node_id] = ExecTaskType::NORMAL;
   const auto extend_context = reinterpret_cast<const ExtendedKernelContext *>(&kernel->context);
-  if (extend_context->GetKernelType() == nullptr) {
+  const auto &node_type = extend_context->GetKernelType();
+  if (node_type == nullptr) {
     return ExecTaskType::NORMAL;
   }
-  const auto kernel_info = KernelRegistry::GetInstance().FindKernelInfo(extend_context->GetKernelType());
+
+  const auto kernel_info = KernelRegistry::GetInstance().FindKernelInfo(node_type);
   if (kernel_info == nullptr) {
     return ExecTaskType::NORMAL;
   }
+  if (IsLaunchNode(node_type)) {
+    node_tags_[kernel->node_id] = ExecTaskType::LAUNCH;
+  }
   const auto iter = critical_to_types.find(kernel_info->critical_section);
   if (iter != critical_to_types.cend()) {
-    nodeTags_[kernel->node_id] = iter->second;
+    node_tags_[kernel->node_id] = iter->second;
   }
-  return nodeTags_[kernel->node_id];
+  // 断流水的内存线程上的kernel只能在线程数为3时放到普通线程上
+  if (IsBrokenNormalToMemoryWaterFlowNode(node_type) && (thread_num_ == 3U)) {
+    node_tags_[kernel->node_id] = ExecTaskType::NORMAL;
+  }
+  return node_tags_[kernel->node_id];
 }
 }  // namespace gert

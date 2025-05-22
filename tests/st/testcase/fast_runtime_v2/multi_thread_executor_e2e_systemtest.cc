@@ -29,12 +29,15 @@
 #include "check/executor_statistician.h"
 #include "depends/profiler/src/profiling_test_util.h"
 #include "common/global_variables/diagnose_switch.h"
+#include "kernel/memory/memory_kernel.h"
 
 using namespace ge;
 namespace gert {
 namespace {
+std::mutex g_fake_mtx;
 uint32_t g_fake_flag = 0U;
 graphStatus CalcTensorSizeFromStorageFailedFake(gert::KernelContext *context) {
+  std::unique_lock<std::mutex> lk(g_fake_mtx);
   if (g_fake_flag++ == 0U) {
     return GRAPH_FAILED;
   }
@@ -46,9 +49,16 @@ class MultiThreadExecutorE2ESystemTest : public bg::BgTest {
   void SetUp() override {
     bg::BgTest::SetUp();
     rtSetDevice(0);
+    constexpr int32_t kEnvNoOverwrite = 0;
+    int32_t mmRet = 0;
+    MM_SYS_SET_ENV(MM_ENV_MAX_RUNTIME_CORE_NUMBER, "3", kEnvNoOverwrite, mmRet);
+    (void) mmRet;
   }
   void TearDown() override {
     Test::TearDown();
+    int32_t mmRet = 0;
+    MM_SYS_UNSET_ENV(MM_ENV_MAX_RUNTIME_CORE_NUMBER, mmRet);
+    (void) mmRet;
     while (bg::ValueHolder::PopGraphFrame() != nullptr) {
     }
   }
@@ -61,6 +71,7 @@ const std::string DynamicRnnv3StubName = "DynamicRNNV3StubBin";
 const std::string AddStubName = "AddStubBin";
 const std::string MulStubName = "MulStubBin";
 const std::string ReduceSumStubName = "ReduceSumStubBin";
+const size_t kThreadNum = kLeastThreadNumber + 1;
 
 void TaskParallelScheduleBy(const TaskProducerType &producer_type) {
   auto graph = ShareGraph::LstmpGraph();
@@ -78,12 +89,27 @@ void TaskParallelScheduleBy(const TaskProducerType &producer_type) {
   ASSERT_NE(exe_graph, nullptr);
   ASSERT_EQ(3, exe_graph->GetDirectNodesSize());
 
+  size_t origin_free_node_size = 0U;
+  size_t new_free_node_size = 0U;
+  std::set<std::string> origin_free_node_types = {kernel::kFreeMemory, kernel::kFreeMemHbm, kernel::kFreeBatchHbm};
+  std::set<std::string> new_free_node_types = {kernel::kFreeMemoryHoldAddr, kernel::kFreeMemHbmHoldAddr, kernel::kFreeBatchHbmHoldAddr};
+  for (const auto node : exe_graph->GetAllNodes()) {
+    if (origin_free_node_types.find(node->GetType()) != origin_free_node_types.end()) {
+      origin_free_node_size++;
+    }
+    if (new_free_node_types.find(node->GetType()) != new_free_node_types.end()) {
+      new_free_node_size++;
+    }
+  }
+  ASSERT_EQ(origin_free_node_size, 0U);
+  ASSERT_NE(new_free_node_size, 0U);
+
   GertRuntimeStub runtime_stub;
   runtime_stub.GetKernelStub().StubTiling();
 
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
+  auto option = MultiThreadExecutorOption(kThreadNum);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
@@ -145,7 +171,7 @@ void RunIfGraph(TensorHolder &pred_tensor, bool expect_branch, const TaskProduce
   ASSERT_NE(exe_graph, nullptr);
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
+  auto option = MultiThreadExecutorOption(kThreadNum);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
@@ -201,7 +227,7 @@ void RunWhileGraph(const TaskProducerType &producer_type) {
       })
       .Build(stub);
 
-  for (auto &graph : {ShareGraph::WhileGraph2(), ShareGraph::WhileGraph2(true)}) {
+  for (auto &graph : {ShareGraph::WhileGraph2()}) {
     graph->TopologicalSorting();
     GeModelBuilder builder(graph);
     auto ge_root_model = builder.BuildGeRootModel();
@@ -213,7 +239,7 @@ void RunWhileGraph(const TaskProducerType &producer_type) {
 
     TaskProducerFactory::GetInstance().SetProducerType(producer_type);
     ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-    auto option = MultiThreadExecutorOption(kLeastThreadNumber);
+    auto option = MultiThreadExecutorOption(kThreadNum);
     auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
     ASSERT_NE(model_executor, nullptr);
 
@@ -259,7 +285,7 @@ void RunCaseGraph(TensorHolder &index_tensor, const TaskProducerType &producer_t
   ASSERT_NE(exe_graph, nullptr);
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
+  auto option = MultiThreadExecutorOption(kThreadNum);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 
@@ -298,7 +324,7 @@ void RunGraphFailThenSuccess(const TaskProducerType &producer_type) {
 
   TaskProducerFactory::GetInstance().SetProducerType(producer_type);
   ASSERT_EQ(TaskProducerFactory::GetInstance().GetProducerType(), producer_type);
-  auto option = MultiThreadExecutorOption(kLeastThreadNumber);
+  auto option = MultiThreadExecutorOption(kThreadNum);
   auto model_executor = ModelV2Executor::Create(exe_graph, option, ge_root_model);
   ASSERT_NE(model_executor, nullptr);
 

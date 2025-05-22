@@ -74,12 +74,13 @@ TEST_F(MixL2KernelTestUT, test_mixl2_update_args) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
-  auto work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(3);
+  GertTensorData workspace_gtd = GertTensorData(ms_block.GetAddr(), ms_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
+  auto work_space = ContinuousVector::Create<GertTensorData *>(3);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
   work_space_vector->SetSize(3);
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &workspace_gtd;
   }
 
   auto io_addr = ContinuousVector::Create<uintptr_t>(3);
@@ -151,12 +152,13 @@ TEST_F(MixL2KernelTestUT, test_mixl2_dyn_update_args) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
-  auto work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(3);
+  GertTensorData workspace_gtd = GertTensorData(ms_block.GetAddr(), ms_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
+  auto work_space = ContinuousVector::Create<GertTensorData *>(3);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
   work_space_vector->SetSize(3);
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &workspace_gtd;
   }
 
   auto io_addr = ContinuousVector::Create<uintptr_t>(3);
@@ -241,12 +243,13 @@ TEST_F(MixL2KernelTestUT, test_mixl2_dyn_update_args_align) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
-  auto work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(3);
+  GertTensorData workspace_gtd = GertTensorData(ms_block.GetAddr(), ms_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
+  auto work_space = ContinuousVector::Create<GertTensorData *>(3);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
   work_space_vector->SetSize(3);
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-  work_space_ptr[i] = &ms_block;
+  work_space_ptr[i] = &workspace_gtd;
   }
 
   auto io_addr = ContinuousVector::Create<uintptr_t>(3);
@@ -761,18 +764,19 @@ TEST_F(MixL2KernelTestUT, test_MixL2UpdateGeDataDumpInfo) {
 TEST_F(MixL2KernelTestUT, test_MixL2UpdateGeExceptionDumpInfo) {
   auto context = BuildKernelRunContext(static_cast<size_t>(MixL2ExceptionDumpKey::RESERVED), 0);
   size_t ws_size = 2;
-  auto work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(ws_size);
+  auto work_space = ContinuousVector::Create<GertTensorData *>(ws_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
   work_space_vector->SetSize(ws_size);
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   constexpr uint64_t stub_mem_hbm_addr = 0x22;
   memory::CachingMemAllocator stub_allocator{0, 1};
   ge::MemBlock mem_block(stub_allocator, reinterpret_cast<void *>(stub_mem_hbm_addr), 100);
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+  GertTensorData workspace_gtd = GertTensorData(ms_block.GetAddr(), ms_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &workspace_gtd;
   }
   context.value_holder[static_cast<size_t>(MixL2ExceptionDumpKey::WORKSPACE)].Set(work_space_vector, nullptr);
 

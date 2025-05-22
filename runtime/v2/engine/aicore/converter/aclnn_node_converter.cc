@@ -41,7 +41,8 @@ const OpImplKernelRegistry::OpImplFunctions *GetOpImplFunctions(const LowerInput
 
 bool BuildOpInputTensors(const ge::NodePtr &node, const LowerInput &lower_input,
                          const OpImplKernelRegistry::OpImplFunctions *functions,
-                         std::vector<bg::ValueHolderPtr> &op_exe_tensors) {
+                         std::vector<bg::ValueHolderPtr> &op_exe_tensors,
+                         std::vector<bg::ValueHolderPtr> &op_exe_input_output_addrs) {
   const ge::OpDescPtr op_desc = node->GetOpDesc();
   size_t index = 0UL;
   for (const ge::InDataAnchorPtr &in_data_anchor : node->GetAllInDataAnchors()) {
@@ -78,6 +79,7 @@ bool BuildOpInputTensors(const ge::NodePtr &node, const LowerInput &lower_input,
       return false;
     }
     op_exe_tensors.emplace_back(result->shape);
+    op_exe_input_output_addrs.emplace_back(result->address);
     index++;
   }
   if (lower_input.input_shapes.size() != op_exe_tensors.size()) {
@@ -90,17 +92,19 @@ bool BuildOpInputTensors(const ge::NodePtr &node, const LowerInput &lower_input,
 
 bool BuildOpOutputTensors(const ge::NodePtr &node, const std::vector<bg::ValueHolderPtr> &output_shapes,
                           const std::vector<bg::DevMemValueHolderPtr> &output_addrs,
-                          std::vector<bg::ValueHolderPtr> &op_exe_tensors) {
+                          std::vector<bg::ValueHolderPtr> &op_exe_tensors,
+                          std::vector<bg::ValueHolderPtr> &op_exe_input_output_addrs) {
   // BuildOutputTensor
   for (size_t i = 0UL; i < output_shapes.size(); ++i) {
-    auto output_tensor = bg::BuildTensor(node, static_cast<int32_t>(i),
-                                         static_cast<TensorPlacement>(output_addrs[i]->GetPlacement()),
-                                         output_shapes[i], output_addrs[i]);
+    auto output_tensor = bg::BuildRefTensor(node, static_cast<int32_t>(i),
+                                                 static_cast<TensorPlacement>(output_addrs[i]->GetPlacement()),
+                                                 output_shapes[i], output_addrs[i]);
     if (output_tensor == nullptr) {
       GELOGE(ge::FAILED, "Output tensor[%zu] is null.", i);
       return false;
     }
     op_exe_tensors.emplace_back(output_tensor);
+    op_exe_input_output_addrs.emplace_back(output_addrs[i]);
   }
   return true;
 }
@@ -197,11 +201,12 @@ LowerResult LoweringAclnnNode(const ge::NodePtr &node, const LowerInput &lower_i
 
   // op tensors
   std::vector<bg::ValueHolderPtr> op_exe_tensors;
-  if (!BuildOpInputTensors(node, lower_input, functions, op_exe_tensors)) {
+  std::vector<bg::ValueHolderPtr> op_exe_input_output_addrs;
+  if (!BuildOpInputTensors(node, lower_input, functions, op_exe_tensors, op_exe_input_output_addrs)) {
     GELOGE(ge::FAILED, "Failed to build input tensors for node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Failed to build op input tensor.")), {}, {}, {}};
   }
-  if (!BuildOpOutputTensors(node, output_shapes, output_addrs, op_exe_tensors)) {
+  if (!BuildOpOutputTensors(node, output_shapes, output_addrs, op_exe_tensors, op_exe_input_output_addrs)) {
     GELOGE(ge::FAILED, "Failed to build output tensors for node[%s, %s].", node->GetNamePtr(), node->GetTypePtr());
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Failed to build op output tensor.")), {}, {}, {}};
   }
@@ -211,8 +216,15 @@ LowerResult LoweringAclnnNode(const ge::NodePtr &node, const LowerInput &lower_i
   if (block_mem_holder == nullptr) {
     return {HyperStatus::ErrorStatus(static_cast<const char *>("Failed to execute op.")), {}, {}, {}};
   }
+  // 待两阶段上库后需要将ExecuteOpLaunch连给输入输出的guarder
   for (size_t i = 0; i < lower_input.input_addrs.size(); ++i) {
     auto guarder = lower_input.input_addrs[i]->GetGuarder();
+    if (guarder != nullptr) {
+      GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(block_mem_holder, guarder));
+    }
+  }
+  for (auto &addr : op_exe_input_output_addrs) {
+    auto guarder = addr->GetGuarder();
     if (guarder != nullptr) {
       GE_ASSERT_HYPER_SUCCESS(bg::ValueHolder::AddDependency(block_mem_holder, guarder));
     }
