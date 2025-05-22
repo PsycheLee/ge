@@ -488,6 +488,7 @@ NodePtr AippOp::FindDataByIndex(const ComputeGraphPtr &graph, int32_t rank) cons
       std::vector<std::shared_ptr<Anchor>> target_in_data_anchors;
       auto ret = FindInSubGraph(node, target_in_data_anchors);
       if (ret == SUCCESS && !target_in_data_anchors.empty()) {
+        GE_ASSERT_NOTNULL(target_in_data_anchors.front()->GetFirstPeerAnchor());
         return target_in_data_anchors.front()->GetFirstPeerAnchor()->GetOwnerNode();
       }
     }
