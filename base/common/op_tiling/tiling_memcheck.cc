@@ -26,7 +26,6 @@ constexpr ge::char_t const *kMaxTilingSize = "op_para_size";
 
 ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
                                                std::vector<int64_t> &tiling_vec) {
-  auto input_descs = op_desc->GetAllInputsDescPtr();
   size_t index = 0UL;
   for (const auto &tensor : op_desc->GetAllInputsDescPtr()) {
     GE_ASSERT_NOTNULL(tensor);
