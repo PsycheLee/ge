@@ -383,7 +383,9 @@ Status Scheduler::DoScheduler() {
 
 Status Scheduler::ReverseDfsUnAlignNode(ascir::ImplGraph &impl_graph, const ge::NodePtr &ge_node,
                                         std::set<ge::NodePtr> &visited_nodes) {
-  if (ge::ops::IsOps<ge::ascir_op::Data>(ge_node) || ge::ops::IsOps<ge::ascir_op::RemovePad>(ge_node)) {
+  // 这些节点不需要对齐
+  if (ge::ops::IsOps<ge::ascir_op::Data>(ge_node) || ge::ops::IsOps<ge::ascir_op::RemovePad>(ge_node) ||
+      ge::ops::IsOps<ge::ascir_op::Scalar>(ge_node)) {
     return ge::SUCCESS;
   }
   const auto &node = std::dynamic_pointer_cast<ge::AscNode>(ge_node);

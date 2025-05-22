@@ -3508,6 +3508,54 @@ bool IsLinkToBrdcst(const ascir::NodeView &node)
   return false;
 }
 
+bool IsRemovePadLinkBroadcast(const ascir::NodeView &node) {
+  return IsOps<RemovePad>(node) && node->GetInDataNodesSize() == 1UL && IsOps<Broadcast>(node->GetInDataNodes().at(0));
+}
+
+bool IsLoadNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &enable_cache_with_condition, bool is_ar,
+                      bool is_link_to_brc) {
+  auto out = node->outputs[0];
+  bool split_b = false;
+  std::ostringstream ss;
+  int32_t matching_counts = 0;
+  int32_t matching_success_counts = 0;
+  int32_t matching_success_current = 0;
+  for (auto axis : out.attr.vectorized_axis) {
+    if (axis == ge::kIdNone || tiler.GetAxis(axis).type != ascir::Axis::Type::kAxisTypeTileInner) {
+      continue;
+    }
+    auto axis_iter = std::find(out.attr.axis.begin(), out.attr.axis.end(), axis);
+    if (axis_iter != out.attr.axis.end()) {
+      matching_counts++;
+      bool res = (out.attr.strides.at(axis_iter - out.attr.axis.begin()) == 0);
+      if (res) {
+        matching_success_current = matching_counts;
+        matching_success_counts++;
+      }
+      split_b = split_b || res;
+    }
+  }
+
+  if (matching_success_counts > 1) {
+    ss << kEnCacheR;
+  } else if (matching_success_counts == 1) {
+    const bool enableCacheA = (matching_success_current == 1 && is_ar) || (matching_success_current != 1 && !is_ar);
+
+    ss << (enableCacheA ? kEnCacheA : kEnCacheR);
+    if (enableCacheA) {
+      ss << " || control_dis_enable_cache_a";
+    }
+  }
+
+  enable_cache_with_condition = ss.str();
+
+  if (is_link_to_brc) {
+    return split_b;
+  } else {
+    return split_b && IsLinkToBrdcst(node);
+  }
+}
+
 bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &enable_cache_with_condition, bool is_ar,
                   bool is_link_to_brc = false) {
   if (IsOps<Data>(node) || node->GetInDataNodesSize() == 0U) {
@@ -3515,49 +3563,12 @@ bool IsNodeSplitB(const ascir::NodeView &node, const Tiler &tiler, std::string &
   }
 
   if (IsOps<Load>(node)) {
-    auto out = node->outputs[0];
-    bool split_b = false;
-    std::ostringstream ss;
-    int32_t matching_counts = 0;
-    int32_t matching_success_counts = 0;
-    int32_t matching_success_current = 0;
-    for (auto axis : out.attr.vectorized_axis) {
-      if (axis == ge::kIdNone || tiler.GetAxis(axis).type != ascir::Axis::Type::kAxisTypeTileInner) {
-        continue;
-      }
-      auto axis_iter = std::find(out.attr.axis.begin(), out.attr.axis.end(), axis);
-      if (axis_iter != out.attr.axis.end()) {
-        matching_counts++;
-        bool res = (out.attr.strides.at(axis_iter - out.attr.axis.begin()) == 0);
-        if (res) {
-          matching_success_current = matching_counts;
-          matching_success_counts++;
-        }
-        split_b = split_b || res;
-      }
-    }
-
-    if (matching_success_counts > 1) {
-      ss << kEnCacheR;
-    } else if (matching_success_counts == 1) {
-      const bool enableCacheA = (matching_success_current == 1 && is_ar) || (matching_success_current != 1 && !is_ar);
-
-      ss << (enableCacheA ? kEnCacheA : kEnCacheR);
-      if (enableCacheA) {
-        ss << " || control_dis_enable_cache_a";
-      }
-    }
-
-    enable_cache_with_condition = ss.str();
-
-    if (is_link_to_brc) {
-      return split_b;
-    } else {
-      return split_b && IsLinkToBrdcst(node);
-    }
+    return IsLoadNodeSplitB(node, tiler, enable_cache_with_condition, is_ar, is_link_to_brc);
   }
+
   bool node_link_to_brc = IsLinkToBrdcst(std::dynamic_pointer_cast<ge::AscNode>(node));
-  if (!node_link_to_brc) {
+  bool remove_pad_link_brc = IsRemovePadLinkBroadcast(std::dynamic_pointer_cast<ge::AscNode>(node));
+  if (!node_link_to_brc && !remove_pad_link_brc) {
     return false;
   }
   for (auto &in : node->inputs()) {

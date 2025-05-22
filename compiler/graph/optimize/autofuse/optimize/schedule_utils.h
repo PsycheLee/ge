@@ -250,6 +250,8 @@ class ScheduleUtils {
     return false;
   }
 
+  static bool IsNextNodeRemovePad(const ascir::NodeView &node);
+
   static bool IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
                                    const std::vector<ge::Expression> &out_repeats);
 

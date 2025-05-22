@@ -449,7 +449,17 @@ static void MarkUnReusableTensor(const ascir::NodeView &node, const std::vector<
   if (ScheduleUtils::IsBroadcast(node)) { // TTODO 不应该判断brc,而是brc输入链路
     bool mem_unique = ScheduleUtils::IsBroadcastNeedMemUnique(node, axis_ids);
     bool is_compute = ScheduleUtils::IsComputeNodes(node);
-    if (mem_unique && is_compute) {
+    // 若Brc+RemovePad场景，缓存的是RemovePad结果，所以Brc的空间可以被复用(reusable=true)
+    bool out_nodes_are_remove_pad = ScheduleUtils::IsNextNodeRemovePad(node);
+    if (mem_unique && is_compute && !out_nodes_are_remove_pad) {
+      tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
+    }
+  }
+
+  if (IsOps<RemovePad>(node)) {
+    // 如果是Brc + RemovePad场景，且Broadcast支持缓存，则RemovePad也支持缓存。
+    const auto &pre_node = std::dynamic_pointer_cast<ge::AscNode>(node->GetInDataNodes().at(0U));
+    if (ScheduleUtils::IsBroadcastNeedMemUnique(pre_node, axis_ids)) {
       tensor_attr_to_sch_attr[&node->outputs[0].attr].reusable = false;
     }
   }

@@ -70,6 +70,13 @@ bool IsMulConsumerStruct(const NodePtr &node) {
   return false;
 }
 
+bool ScheduleUtils::IsNextNodeRemovePad(const ascir::NodeView &node) {
+  // 如果当前节点是单输出多引用，则后继节点中只会有1个RemovePad，不会每个引用都单独去Pad。
+  const auto &out_nodes = node->GetOutDataNodes();
+  return out_nodes.size() == 1UL && ge::ops::IsOps<ge::ascir_op::RemovePad>(out_nodes.at(0));
+}
+
+
 bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
                                          const std::vector<ge::Expression> &out_repeats) {
   // 输入和输出size不同，认为不是连续的广播轴
@@ -100,6 +107,7 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
                                              IsBroadcast,
                                              IsLoad,
                                              IsStore,
+                                             ge::ops::IsOps<ge::ascir_op::Scalar>,
                                              ge::ops::IsOps<ge::ascir_op::Data>,
                                              ge::ops::IsOps<ge::ascir_op::Output>};
   for (const auto &node : graph.GetAllNodes()) {
