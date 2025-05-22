@@ -47,6 +47,7 @@ constexpr uint32_t kMaxThreadNum = 16U;
 constexpr uint64_t kMaxStringSize = 1024U;
 const std::string kGuardCheckSoName = "libguard_check.so";
 constexpr char_t const *kGuardCheckSoDataResult = "_guard_check_so_data";
+constexpr uint64_t kMemAlignSize = 32U;
 
 struct VarMgrNodes {
   std::vector<ge::NodePtr> variables;
@@ -698,8 +699,13 @@ Status HybridModelRtV2Executor::RunCtx::Init(HybridModel *model) {
   auto loop_config = strtol(iterations_per_loop.c_str(), nullptr, kDecimalBase);
   iterations_per_loop_ = static_cast<size_t>(std::max<int64_t>(loop_config, kOneStep));
   host_exec_flag_ = ge::GetContext().GetHostExecFlag();
-  GELOGI("Get npu iterations per loop %s and will loop %zu for graph %s", iterations_per_loop.c_str(),
-         iterations_per_loop_, graph_name_.c_str());
+
+  string enable_input_batch_cpy_str;
+  (void)GetThreadLocalContext().GetOption(configure_option::INPUT_BATCH_CPY, enable_input_batch_cpy_str);
+  enable_input_batch_cpy_ = (enable_input_batch_cpy_str == "1");
+
+  GELOGI("Get npu iterations per loop %s and will loop %zu for graph %s, input_batch_cpy_:%d.", iterations_per_loop.c_str(),
+         iterations_per_loop_, graph_name_.c_str(), static_cast<int32_t>(enable_input_batch_cpy_));
   GE_TIMESTAMP_EVENT_END(RunCtxInit, "RunCtxInit::ALL");
   return ge::SUCCESS;
 }
@@ -870,7 +876,9 @@ Status HybridModelRtV2Executor::ExecuteOnlineModel(const InputData &input_data, 
                                                    std::shared_ptr<ModelListener> listener) {
   GELOGI("HybridModel will execute in rt2.0 mode");
   HybridModelExecutor::ExecuteArgs args;
+  GE_TIMESTAMP_START(Execute);
   auto execute_status = Execute(input_data, args);
+  GE_TIMESTAMP_END(Execute, "HybridModelRtV2Executor::Execute");
   iterator_count_++;
   GELOGI("run iterator count is %lu, model_id: %u", iterator_count_, model_->GetModelId());
   ge::ScopeGuard guarder([this]() { StepDone(); });
@@ -1193,6 +1201,61 @@ Status HybridModelRtV2Executor::Execute(ExecuteArgs &args) {
   return Execute(input_data, args);
 }
 
+void HybridModelRtV2Executor::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
+  output.dsts.emplace_back(input.mem_addr);
+  output.srcs.emplace_back(input.data_buf.data);
+  output.sizes.emplace_back(input.data_buf.length);
+  output.attr_idxs.emplace_back(idx);
+
+  rtMemcpyBatchAttr attr;
+  attr.srcLoc.type = RT_MEMORY_LOC_HOST;
+
+  attr.dstLoc.type = RT_MEMORY_LOC_DEVICE;
+  attr.dstLoc.id = input.device_id;
+  output.attrs.emplace_back(attr);
+
+  output.fallback_copy_infos.push_back({input.mem_addr, input.data_buf.data, input.data_buf.length, input.data_buf.placement, input.data_size});
+  idx++;
+}
+
+Status HybridModelRtV2Executor::TryBatchMemcpy(BatchMemcpyArgs &args) {
+  if (args.dsts.size() == 1) {
+    auto &data_buf = args.fallback_copy_infos[0];
+    GELOGW("The switch of input_batch_cpy is open but only one h2d input exists, fallback individual memcpy");
+    rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.dst_length, data_buf.src, data_buf.src_length, RT_MEMCPY_HOST_TO_DEVICE);
+    if (single_ret != RT_ERROR_NONE) {
+      GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
+      return RT_FAILED;
+    }
+    return SUCCESS;
+  }
+  size_t fail_idx = -1;
+  rtError_t ret =
+      rtsMemcpyBatch(const_cast<void **>(args.dsts.data()), const_cast<void **>(args.srcs.data()),
+                     const_cast<size_t *>(args.sizes.data()), args.dsts.size(), const_cast<rtMemcpyBatchAttr *>(args.attrs.data()),
+                     const_cast<size_t *>(args.attr_idxs.data()), args.attrs.size(), &fail_idx);
+  if (ret == ACL_ERROR_RT_FEATURE_NOT_SUPPORT) {
+    GELOGW("Batch memcpy not supported, ret=%d, fallback to individual memcpy.", ret);
+    for (const auto &data_buf : args.fallback_copy_infos) {
+      rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, RT_MEMCPY_HOST_TO_DEVICE);
+      if (single_ret != RT_ERROR_NONE) {
+        GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
+        return RT_FAILED;
+      }
+    }
+    GELOGD("Fallback individual memcpy completed successfully for %zu items", args.fallback_copy_infos.size());
+    return SUCCESS;
+  }
+
+  if (ret != RT_ERROR_NONE) {
+    GELOGE(RT_FAILED, "Batch memcpy failed, ret=%d, failed index=%zu", ret, fail_idx);
+    return RT_FAILED;
+  }
+
+  GELOGD("Batch memcpy success for %zu items", args.dsts.size());
+  return SUCCESS;
+}
+
 Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs &args) {
   gert::ModelExecuteArg model_args;
   model_args.stream = args.stream != nullptr ? args.stream : stream_;
@@ -1211,10 +1274,18 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
   };
   GE_MAKE_GUARD(free_mem, free_mem_block_callback);
   GE_CHECK_LE(num_inputs_, input_data.shapes.size());
+
+  int32_t cur_device_id = -1;
+  if (run_ctx_.enable_input_batch_cpy_) {
+    batch_memcpy_args_.Clear();
+    GE_CHK_RT_RET(rtGetDevice(&cur_device_id));
+  }
+  size_t idx = 0;
   for (size_t i = 0U; i < num_inputs_; ++i) {
     auto &input = rt_inputs_[i];
     DimsAsShape(input_data.shapes[i], input->MutableOriginShape());
     DimsAsShape(input_data.shapes[i], input->MutableStorageShape());
+
     if (run_ctx_.host_exec_flag_) {
       input->SetData(gert::TensorData(input_data.blobs[i].data, nullptr, input_data.blobs[i].length, gert::kOnHost));
     } else if (input_data.blobs[i].placement == static_cast<uint32_t>(Placement::kPlacementDevice)) {
@@ -1224,12 +1295,30 @@ Status HybridModelRtV2Executor::Execute(const InputData &input_data, ExecuteArgs
           gert::TensorData(input_data.blobs[i].data, nullptr, input_data.blobs[i].length, gert::kOnDeviceHbm));
     } else {
       MemBlock *mem_block_to_keep = nullptr;
-      GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(allocator, input_data.blobs[i].data,
+      if (run_ctx_.enable_input_batch_cpy_) {
+        GELOGD("Prepare data for batch memcpy, idx: %zu", idx);
+        const auto data_size = ((input_data.blobs[i].length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
+        auto mem_block = allocator->Malloc(data_size);
+        GE_ASSERT_NOTNULL(mem_block);
+        GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", data_size);
+        mem_block_to_keep = mem_block;
+        input->SetData(gert::TensorData{mem_block->GetAddr(), nullptr, mem_block->GetSize(), gert::kOnDeviceHbm});
+
+        BatchMemcpyInput batch_memcpy_input{ .device_id = cur_device_id, .data_buf = input_data.blobs[i], .data_size = data_size, .mem_addr = input->GetAddr()};
+        PrepareDataToBatchMemcpy(batch_memcpy_input, batch_memcpy_args_, idx);
+      } else {
+        GE_ASSERT_SUCCESS(TensorTransUtils::HostTensorToDeviceGertTensor(allocator, input_data.blobs[i].data,
                                                                        input_data.blobs[i].length, *input, mem_block_to_keep));
-      GE_ASSERT_NOTNULL(mem_block_to_keep);
+        GE_ASSERT_NOTNULL(mem_block_to_keep);
+      }
+
       input_mem_block.emplace_back(mem_block_to_keep);
     }
     GELOGI("  Input %zu %s", i, DebugString(*input).c_str());
+  }
+
+  if (run_ctx_.enable_input_batch_cpy_ && !batch_memcpy_args_.dsts.empty()) {
+    GE_ASSERT_SUCCESS(TryBatchMemcpy(batch_memcpy_args_));
   }
 
   if (!args.outputs.empty()) {

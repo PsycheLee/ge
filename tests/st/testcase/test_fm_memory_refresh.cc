@@ -185,6 +185,28 @@ Status GenerateTaskForHcomAllReduce(const Node &node, RunContext &run_context, s
   return SUCCESS;
 }
 
+Status GenerateTaskForHcomAllToAll(const Node &node, RunContext &run_context, std::vector<domi::TaskDef> &tasks) {
+  std::cout << "======node.GetType():" << node.GetType()  << std::endl;
+  if (node.GetType() != "HcomAllToAll") {
+      std::cout << "*****return***"<< std::endl;
+      return SUCCESS;
+  }
+
+  domi::TaskDef task_def;
+  task_def.set_type(RT_MODEL_TASK_HCCL);
+  task_def.set_stream_id(0);
+  const auto op_desc = node.GetOpDesc();
+  OpsKernelInfoStore *ptr = &g_fake_ops_kernel_info_store;
+  op_desc->SetExtAttr("OpsKernelInfoStorePtr", ptr);
+  int32_t root_id = 0;
+  (void)ge::AttrUtils::SetInt(op_desc, HCOM_ATTR_ROOT_RANK, root_id);
+  auto &kernel_hccl_def = *task_def.mutable_kernel_hccl();
+  kernel_hccl_def.set_op_index(op_desc->GetId());
+  kernel_hccl_def.set_hccl_type("HcomAllToAll");
+  tasks.emplace_back(task_def);
+  return SUCCESS;
+}
+
 void SetSubGraph(ComputeGraphPtr &parent_graph, NodePtr &parent_node, ComputeGraphPtr &sub_graph) {
   parent_node->GetOpDesc()->RegisterSubgraphIrName("f", SubgraphType::kStatic);
 
@@ -5146,6 +5168,51 @@ Graph BuildHcomGraph1() {
 }
 
 /*
+                        g1
+
+                               (1,1)
+                      ┌───────────────────┐
+                      │                   ∨
+┌────────┐  (0,0)   ┌────────┐  (0,0)   ┌──────────┐
+│ data_1 │ ───────> │ hcom_1 │ ───────> │ output_1 │
+└────────┘          └────────┘          └──────────┘
+                      ∧
+                      │ (0,1)
+                      │
+                    ┌────────┐
+                    │ data_2 │
+                    └────────┘
+
+*/
+Graph BuildHcomAllToAllGraph() {
+  std::vector<int64_t> memtype_list = {RT_MEMORY_HBM, RT_MEMORY_HBM};
+  std::vector<int64_t> shape{1, 2, 3, 4};
+  auto data_1 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW, DT_INT32, shape).InCnt(1).OutCnt(1).Build("data_1");
+  auto data_2 = OP_CFG(DATA).TensorDesc(FORMAT_NCHW,  DT_BOOL, {1}).InCnt(1).OutCnt(1).Build("data_2");
+  auto hcom_1 = OP_CFG(HCOMALLTOALL)
+                    .TensorDesc(FORMAT_NCHW, DT_INT32, shape)
+                    .InCnt(2)
+                    .OutCnt(2)
+                    .Attr(ATTR_NAME_INPUT_MEM_TYPE_LIST, memtype_list)
+                    .Attr(ATTR_NAME_OUTPUT_MEM_TYPE_LIST, memtype_list)
+                    .Build("hcom_1");
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data_1)->EDGE(0, 0)->NODE(hcom_1)->EDGE(0, 0)->NODE("output_1", "NetOutput"));
+    CHAIN(NODE(data_2)->EDGE(0, 1)->NODE(hcom_1)->EDGE(1, 1)->NODE("output_1", "NetOutput"));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("hcom_1");
+  auto op_desc = node->GetOpDesc();
+  op_desc->SetOpKernelLibName("ops_kernel_info_hccl");
+  op_desc->SetWorkspace({0, 0});
+  op_desc->SetWorkspaceBytes({32, 32});
+  return graph;
+}
+
+/*
  * set fixed fm_memory_static
  */
 TEST_F(FmMemoryRefreshTest, set_fixed_fm_memory_static_0001) {
@@ -8184,4 +8251,77 @@ TEST_F(FmMemoryRefreshTest, memcpy_async_addr_david_update_io) {
 
   EXPECT_CheckMemcpyAddrAsync(true);
 }
+
+
+TEST_F(FmMemoryRefreshTest, hcom_all_to_all_test) {
+  // MockIoMemReuse  mock hccl task;
+  MockForGenerateTask("ops_kernel_info_hccl", GenerateTaskForHcomAllToAll);
+  std::map<AscendString, AscendString> options;
+  options.emplace(ge::OPTION_FEATURE_BASE_REFRESHABLE, "1");
+  options.emplace(ge::OPTION_CONST_LIFECYCLE, "graph");
+  options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
+  Session session(options);
+
+  auto graph = BuildHcomAllToAllGraph();
+  uint32_t graph_id = 1;
+  session.AddGraph(graph_id, graph);
+
+  const auto infer_shape_func = [](gert::InferShapeContext *context) -> graphStatus {
+    const auto input_shape = context->GetInputShape(0U);
+    auto output = context->GetOutputShape(0);
+    for (size_t dim = 0UL; dim < input_shape->GetDimNum(); dim++) {
+      output->AppendDim(input_shape->GetDim(dim));
+    }
+    output->SetDimNum(input_shape->GetDimNum());
+    return GRAPH_SUCCESS;
+  };
+  const auto infer_data_type_func = [](gert::InferDataTypeContext *context) -> graphStatus {
+    const auto date_type = context->GetInputDataType(0U);
+    EXPECT_EQ(context->SetOutputDataType(0, date_type), SUCCESS);
+    return GRAPH_SUCCESS;
+  };
+  const auto infer_shape_range_func = [](gert::InferShapeRangeContext *context) -> graphStatus {
+    auto input_shape_range = context->GetInputShapeRange(0U);
+    auto output_shape_range = context->GetOutputShapeRange(0U);
+    output_shape_range->SetMin(const_cast<gert::Shape *>(input_shape_range->GetMin()));
+    output_shape_range->SetMax(const_cast<gert::Shape *>(input_shape_range->GetMax()));
+    return GRAPH_SUCCESS;
+  };
+  IMPL_OP(HcomAllToAll).InferShape(infer_shape_func)
+      .InferDataType(infer_data_type_func)
+      .InferShapeRange(infer_shape_range_func);
+
+  auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
+  auto registry_holder = std::make_shared<gert::OpImplRegistryHolder>();
+  gert::OpImplKernelRegistry::OpImplFunctions op_impl_func;
+  op_impl_func.infer_shape = infer_shape_func;
+  op_impl_func.infer_datatype = infer_data_type_func;
+  op_impl_func.infer_shape_range = infer_shape_range_func;
+  registry_holder->AddTypesToImpl("HcomAllToAll", op_impl_func);
+  space_registry->AddRegistry(registry_holder);
+  auto default_space_registry = DefaultOpImplSpaceRegistry::GetInstance().GetDefaultSpaceRegistry();
+  DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+
+  auto ret = session.CompileGraph(graph_id);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // get graph summary
+  const CompiledGraphSummaryPtr summary = session.GetCompiledGraphSummary(graph_id);
+  EXPECT_NE(summary, nullptr);
+  size_t fix_feature_size = 0U;
+  EXPECT_EQ(SUCCESS, summary->GetFixedFeatureMemorySize(fix_feature_size));
+  std::vector<uint8_t> fixed_feature_mem(fix_feature_size, 0);
+  EXPECT_EQ(SUCCESS, session.SetGraphFixedFeatureMemoryBase(graph_id, fixed_feature_mem.data(), fix_feature_size));
+
+  std::vector<ge::Tensor> inputs;
+  std::vector<ge::Tensor> outputs;
+  ConstructInputOutputTensor(inputs, outputs, 2);
+  TensorDesc output_desc(Shape({1, 2, 3, 4}));
+
+  EXPECT_EQ(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
+
+  OpsKernelBuilderRegistry::GetInstance().Unregister("ops_kernel_info_hccl");
+  gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(default_space_registry);
+}
+
 }  // namespace ge

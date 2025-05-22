@@ -685,6 +685,20 @@ TEST_F(UtestHcclTaskInfo, RemoteLookup_GetCount_Success) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+TEST_F(UtestHcclTaskInfo, AllToAll_GetCount_Success) {
+  auto op_desc = std::make_shared<OpDesc>("hcom_alltoall", HCOMALLTOALL);
+  GeTensorDesc desc;
+  op_desc->AddInputDesc(desc);
+  op_desc->AddInputDesc(desc);
+  op_desc->AddOutputDesc(desc);
+  std::vector<GETaskKernelHcclInfo> kernel_hccl_infos;
+  GETaskKernelHcclInfo kernel_hccl_info;
+  kernel_hccl_infos.emplace_back(kernel_hccl_info);
+  kernel_hccl_infos[0U].dataType = 1;
+  auto ret = HcomOmeUtil::GetHcclCount(op_desc, kernel_hccl_infos);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
 TEST_F(UtestHcclTaskInfo, InitZeroCopyInfos_Success) {
   auto op_desc = std::make_shared<OpDesc>("hcom_remotelookup", HCOMREMOTELOOKUP);
   GeTensorDesc desc;

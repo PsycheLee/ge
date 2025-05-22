@@ -65,6 +65,7 @@
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "common/env_path.h"
+#include "graph/build/memory/checker/atomic_clean_checker.h"
 
 using namespace std;
 using namespace ge;
@@ -3548,6 +3549,121 @@ TEST_F(GraphCompilerTest, test_build_memory_atomic_connect_netoutput) {
   EXPECT_EQ(ret, SUCCESS);
 }
 
+/*
+ *         data       mem_set
+ *          |        /  /(ctrl)
+ *     a  scatter_nd   /
+ *      \  /          /
+ *      Reshape+-----+
+ *        |
+ *     netoutput
+ */
+TEST_F(GraphCompilerTest, AtomicCleanOutput_MemsetOffsetOverlap) {
+  DEF_GRAPH(graph) {
+    auto atomic_memset = OP_CFG(MEMSET)
+                             .InCnt(0)
+                             .OutCnt(0);
+
+    auto scatter_nd = OP_CFG("AtomicNode")
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {16, 448});
+
+    auto reshape = OP_CFG(RESHAPE)
+                       .InCnt(2)
+                       .OutCnt(1)
+                       .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+                          .InCnt(1)
+                          .OutCnt(0)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+    CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("scatter_nd", scatter_nd)->NODE("reshape", reshape)->NODE("netoutput", net_output));
+    CHAIN(NODE("a", RELU)->NODE("reshape", reshape));
+    CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("reshape", reshape));
+  };
+  auto root_graph = ToComputeGraph(graph);
+
+  auto atomic_node = root_graph->FindNode("scatter_nd");
+  std::vector<int32_t> data_list = {ge::DataType::DT_INT16};
+  std::vector<int32_t> int_list = {0x1};
+  std::vector<float32_t> float_list = {};
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_dtypes", data_list);
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_int64_values", int_list);
+  (void) AttrUtils::SetListFloat(atomic_node->GetOpDesc(), "tbe_op_atomic_float_values", float_list);
+
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, {0}), true);
+  for (auto &node : root_graph->GetAllNodes()) {
+    for (auto &input_name : node->GetOpDesc()->GetAllInputNames()) {
+      auto input = node->GetOpDesc()->MutableInputDesc(input_name);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*input, tensor_size);
+    }
+    auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    for (int32_t id = 0; id < static_cast<int32_t>(out_size); id++) {
+      auto output = node->GetOpDesc()->MutableOutputDesc(id);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*output, tensor_size);
+    }
+  }
+  root_graph->TopologicalSorting();
+
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+
+  // 构造memset的workspace中的offset，size有包含关系的场景
+  auto mem_set_node = root_graph->FindNode("mem_set");
+  ASSERT_NE(mem_set_node, nullptr);
+  const auto memset_origin_workspace = mem_set_node->GetOpDescBarePtr()->GetWorkspace();
+  std::vector<int64_t> fake_workspace;
+  fake_workspace.emplace_back(memset_origin_workspace.back() - 2);
+  fake_workspace.emplace_back(memset_origin_workspace.back() - 1);
+  fake_workspace.emplace_back(memset_origin_workspace.back() + 1);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(fake_workspace);
+
+  const auto memset_origin_workspace_sizes = mem_set_node->GetOpDescBarePtr()->GetWorkspaceBytes();
+  std::vector<int64_t> fake_sizes;
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() + 10);
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes);
+
+  AtomicCleanChecker checker1(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret = checker1.Check(root_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 构造memset中的workspace offset有重叠的场景
+  auto fake_workspace2 = memset_origin_workspace;
+  fake_workspace2.emplace_back(memset_origin_workspace.back());
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(fake_workspace2);
+
+  auto fake_sizes2 = memset_origin_workspace_sizes;
+  fake_sizes2.emplace_back(memset_origin_workspace_sizes.back() / 2);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes2);
+
+  AtomicCleanChecker checker2(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret2 = checker2.Check(root_graph);
+  EXPECT_EQ(ret2, SUCCESS);
+
+  // workspace中offset较多，超过日志长度，分多行打印
+  std::vector<int64_t> long_workspace;
+  std::vector<int64_t> long_workspace_bytes;
+  for (int64_t i = 0; i < 1000; ++i) {
+    long_workspace.emplace_back(i);
+    long_workspace_bytes.emplace_back(1);
+  }
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(long_workspace);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(long_workspace_bytes);
+  AtomicCleanChecker checker6(mem_assigner.GetGraphMemoryAssigner().get());
+  ret = checker6.Check(root_graph);
+  EXPECT_NE(ret, SUCCESS);
+}
 /**
  *      data_1  data_2
  *        \   /
@@ -3567,6 +3683,7 @@ TEST_F(GraphCompilerTest, AtomicCleanCheckFailed_BecauseIllegalScene) {
     CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
     CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("out_1", netout));
+    CHAIN(NODE("fake_memset", MEMSET));
   };
 
   auto graph = ToGeGraph(g1);
@@ -3575,6 +3692,19 @@ TEST_F(GraphCompilerTest, AtomicCleanCheckFailed_BecauseIllegalScene) {
   auto op_desc = node->GetOpDesc();
   std::vector<int64_t> atomic_output_index = {0};
   (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  auto fake_memset = compute_graph->FindNode("fake_memset");
+  ASSERT_NE(fake_memset, nullptr);
+  // workspace中offset较多，超过日志长度，分多行打印
+  std::vector<int64_t> long_workspace;
+  std::vector<int64_t> long_workspace_bytes;
+  for (int64_t i = 0; i < 1000; ++i) {
+    long_workspace.emplace_back(i);
+    long_workspace_bytes.emplace_back(1);
+  }
+  // 构造workspace offset重复
+  long_workspace.emplace_back(long_workspace.back());
+  long_workspace_bytes.emplace_back(2);
 
   map<AscendString, AscendString> options;
   Session session(options);

@@ -24,6 +24,7 @@ namespace ge {
 namespace {
 constexpr const char *kCleanSeparately = "1";
 constexpr int64_t kAllInputAddrIsAtomic = -1;
+constexpr size_t kMaxLogCharNum = 1200U;
 
 bool NeedAtomicCleanConcentratively(const Node *const node) {
   const auto op_desc = node->GetOpDescBarePtr();
@@ -196,9 +197,14 @@ Status AtomicCleanChecker::GetMemSetAddrs(const Node *const node) {
   auto &iter = memset_to_offset_to_clean_addr_info_[node];
   for (size_t i = 0U; i < mem_start_vector.size(); ++i) {
     const uint32_t memory_type = mem_type_list.empty() ? RT_MEMORY_HBM : mem_type_list.at(i);
-    // 此处iow_type index无用
-    iter[mem_start_vector.at(i)] = CleanAddrSizeType{kWorkspace, 0, mem_size_vector.at(i),
-                                                     mem_start_vector.at(i), memory_type};
+    const auto &offset_iter = iter.find(mem_start_vector.at(i));
+    if (offset_iter == iter.end()) {
+      // 此处iow_type index无用
+      iter[mem_start_vector.at(i)] = CleanAddrSizeType{kWorkspace, 0, mem_size_vector.at(i),
+                                                       mem_start_vector.at(i), memory_type};
+    } else {
+      offset_iter->second.size = std::max(offset_iter->second.size, mem_size_vector.at(i));
+    }
   }
   return SUCCESS;
 }
@@ -293,10 +299,11 @@ bool AtomicCleanChecker::FindInMemSetOffsets(const CleanAddrSizeType &addr_size_
     if ((offset_iter != iter.second.end()) && (Contain(offset_iter->second, addr_size_type))) {
       return true;
     }
-    if (offset_iter != iter.second.begin()) {
+    // memset中存在范围重叠的情况 [offset: 1798833152, size: 24079872] [offset: 1811417600, size: 3104]
+    while (offset_iter != iter.second.begin()) {
       --offset_iter;
       if (Contain(offset_iter->second, addr_size_type)) {
-          return true;
+        return true;
       }
     }
   }
@@ -310,6 +317,11 @@ void AtomicCleanChecker::PrintMemSet() const {
     for (const auto &offset_size_type : iter.second) {
       ss << " [offset: " << offset_size_type.second.offset << ", size: " << offset_size_type.second.size
          << ", type: " << offset_size_type.second.type << "]";
+      if (ss.str().length() > kMaxLogCharNum) {
+        GELOGE(FAILED, "%s", ss.str().c_str());
+        ss.str("");
+        ss.clear();
+      }
     }
     GELOGE(FAILED, "%s", ss.str().c_str());
   }

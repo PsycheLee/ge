@@ -111,6 +111,7 @@ std::vector<FakeOp> fake_ops = {
     FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("ops_kernel_info_hccl"),
     FakeOp(HCOMBROADCAST).InfoStoreAndBuilder("ops_kernel_info_hccl"),
     FakeOp(HVDCALLBACKBROADCAST).InfoStoreAndBuilder("ops_kernel_info_hccl"),
+    FakeOp(HCOMALLTOALL).InfoStoreAndBuilder("ops_kernel_info_hccl"),
     FakeOp(REALDIV).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(FILECONSTANT).InfoStoreAndBuilder("AiCoreLib"),
     FakeOp(RESHAPE).InfoStoreAndBuilder("AiCoreLib"),
