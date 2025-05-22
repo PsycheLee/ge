@@ -155,6 +155,12 @@ Status BackendUtils::SwapGraphAxis(const std::vector<std::pair<int64_t, int64_t>
 
 // 用data和load的输出tensor信息判断是否是单纯不包括view操作的load
 bool BackendUtils::IsSimplestLoad(const NodePtr &node, const NodePtr &load_node, const NodePtr &data_node) {
+  const auto attr = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(attr);
+  if (attr->HasFuseType(loop::FuseType::kConcat)){
+    GELOGD("node %s(Concat) is simplest op.", node->GetNamePtr());
+    return true;
+  }
   // 如果load后有broadcast或者transpose说明是有view算子的
   NodePtr finded_node = nullptr;
   GE_ASSERT_SUCCESS(BackendUtils::GetViewOpNextNodeByLoad(load_node, finded_node));
@@ -1745,17 +1751,16 @@ Status BackendUtils::GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &
 Status BackendUtils::ApplyTransposeOp(const ComputeGraphPtr &graph,
                                       const std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
   for (auto &asc_node : graph->GetAllNodes()) {
-    if ((asc_node->GetType() == kLoadType) || (asc_node->GetType() == kStoreType) ||
-        (asc_node->GetType() == kOutputType)) {
-      continue;
-    }
-
     GE_ASSERT_NOTNULL(asc_node);
     auto asc_node_op_desc = asc_node->GetOpDesc();
     GE_ASSERT_NOTNULL(asc_node_op_desc);
     AscNodeAttr *asc_node_attr = asc_node_op_desc->GetAttrsGroup<AscNodeAttr>();
     GE_ASSERT_NOTNULL(asc_node_attr);
     GE_ASSERT_SUCCESS(SwapSchedAxis(transpose_info, asc_node_attr->sched.axis));
+    if ((asc_node->GetType() == kLoadType) || (asc_node->GetType() == kStoreType) ||
+        (asc_node->GetType() == kOutputType)) {
+      continue;
+    }
     for (auto &output_desc : asc_node_op_desc->GetAllOutputsDescPtr()) {
       GE_ASSERT_NOTNULL(output_desc);
       auto output_desc_tensor_attr = output_desc->GetAttrsGroup<AscTensorAttr>();
