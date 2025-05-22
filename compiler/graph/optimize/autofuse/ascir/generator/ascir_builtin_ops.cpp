@@ -192,8 +192,8 @@ REG_ASC_IR(Gather).Input("x1", "T1").Input("x2", "T2").Output("y", "T1").CalcTmp
     .Attr<int64_t>("axis");
 
 REG_ASC_IR(Transpose).Input("x", "T").Output("y", "T")
-    .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});
-
+    .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
+    .ApiTilingDataType("ConfusionTransposeTiling");
 // todo:目前前端dt构图用到了FlashSoftmax，暂时无法删除
 REG_ASC_IR(FlashSoftmax)
     .Inputs({"x1", "x2", "x3"})

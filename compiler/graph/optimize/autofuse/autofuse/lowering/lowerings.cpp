@@ -1300,6 +1300,45 @@ graphStatus LowerGather(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+graphStatus LowerTranspose(const NodePtr &node) {
+  //暂时添加环境变量控制是否启用
+  if (!std::getenv("ENABLE_LOWER_TRANSPOSE")) {
+    return GRAPH_FAILED;
+  }
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  std::vector<int64_t> perm;
+  if (!AttrUtils::GetListInt(node->GetOpDesc(), "perm", perm)) {
+    const auto op = ge::OpDescUtils::CreateOperatorFromNode(node);
+    ge::Tensor perm_tensor;
+    GE_WARN_ASSERT(op.GetInputConstData("perm", perm_tensor) == ge::SUCCESS,
+                   "Skip lowering node %s %s as failed to get perm dim", node->GetNamePtr(), node->GetTypePtr());
+
+    const std::vector<int64_t> dims = perm_tensor.GetTensorDesc().GetShape().GetDims();
+    GE_WARN_ASSERT(dims.size() == 1U, "Node %s perm dims(%u) is not 1.", node->GetNamePtr(), dims.size());
+    GE_WARN_ASSERT(perm_tensor.GetData() != nullptr);
+
+    const ge::DataType tensor_dtype = perm_tensor.GetTensorDesc().GetDataType();
+    for (int64_t i = 0L; i < dims[0]; ++i) {
+      if (tensor_dtype == ge::DT_INT32) {
+        int32_t axis = *reinterpret_cast<const int32_t *>(perm_tensor.GetData() + i * sizeof(int32_t));
+        perm.emplace_back(axis);
+      } else if (tensor_dtype == ge::DT_INT64) {
+        int64_t axis = *reinterpret_cast<const int64_t *>(perm_tensor.GetData() + i * sizeof(int64_t));
+        perm.emplace_back(axis);
+      } else {
+        GE_WARN_ASSERT(false, "%s multiples must be int32 or int64", node->GetNamePtr());
+      }
+    }
+  }
+  std::vector<size_t> perm_tmp;
+  for (size_t i = 0U; i < perm.size(); i++) {
+    perm_tmp.emplace_back((size_t)perm[i]);
+  }
+  x = loop::Permute(x, perm_tmp);
+  loop::Store(node->GetOutDataAnchor(0), x);
+  return GRAPH_SUCCESS;
+}
+
 REGISTER_POINTWISE_LOWER(Abs, loop::Abs);
 REGISTER_POINTWISE_LOWER(Add, loop::Add);
 REGISTER_POINTWISE_LOWER(AddV2, loop::Add);
@@ -1363,6 +1402,8 @@ REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(Transpose, LowerTranspose);
+REGISTER_LOWERING_WITH_EXISTED(TransposeD, LowerTranspose);
 
 REGISTER_LOWERING(BiasAdd) {
   std::vector<Expression> dims;

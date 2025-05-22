@@ -206,21 +206,6 @@ Status BackendUtils::BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr,
   }
   GELOGD("back stepping view op broadcast axis id:%s.",
          AutofuseUtils::VectorToStr(attr_info.broadcast_info).c_str());
-
-  // 2.根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
-  GELOGD("before apply, temp data attr repeats:%s strides:%s.",
-         AutofuseUtils::VectorToStr(temp_data_attr.repeats).c_str(),
-         AutofuseUtils::VectorToStr(temp_data_attr.strides).c_str());
-  for (const auto broadcast_axis : broadcast_info) {
-    auto it = std::find(data_axis.begin(), data_axis.end(), broadcast_axis);
-    GE_ASSERT_TRUE(it != data_axis.end());
-    int32_t index = std::distance(data_axis.begin(), it);
-    data_repeats[index] = load_repeats[index];
-    data_strides[index] = load_rstrides[index];
-  }
-  GELOGD("after apply, temp data attr repeats:%s strides:%s.",
-         AutofuseUtils::VectorToStr(temp_data_attr.repeats).c_str(),
-         AutofuseUtils::VectorToStr(temp_data_attr.strides).c_str());
   return SUCCESS;
 }
 
@@ -352,9 +337,53 @@ Status BackendUtils::PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_gra
   return SUCCESS;
 }
 
-// Todo, Ge流程的Transpose 反推处理函数
-Status BackendUtils::BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                                 const ViewOpAttrInfo &attr_info) {
+// 从无序的数组中获取交换轴信息（最少次数交换）
+Status BackendUtils:: MinSwapsToSortDesc(const vector<int64_t> &arr, std::vector<std::pair<int64_t, int64_t>> &swaps) {
+  vector<int64_t> non_zero_values;
+  vector<int64_t> non_zero_indices;
+  // 存在0的时候
+  for (size_t i = 0U; i < arr.size(); ++i) {
+    if (arr[i] != 0) {
+      non_zero_values.push_back(arr[i]);
+      non_zero_indices.push_back(i);
+    }
+  }
+
+  // 对非零元素进行降序排序，记录交换的索引对
+  for (size_t i = 0U; i < non_zero_values.size(); ++i) {
+    size_t max_index = i;
+    for (size_t j = i + 1U; j < non_zero_values.size(); ++j) {
+      if (non_zero_values[j] > non_zero_values[max_index]) {
+        max_index = j;
+      }
+    }
+    if (max_index != i) {
+      // 记录交换的原始索引
+      swaps.emplace_back(non_zero_indices[i], non_zero_indices[max_index]);
+      // 交换非零值及其对应的索引
+      std::swap(non_zero_values[i], non_zero_values[max_index]);
+      std::swap(non_zero_indices[i], non_zero_indices[max_index]);
+    }
+  }
+  return SUCCESS;
+}
+
+// Ge流程的Transpose 反推处理函数
+Status BackendUtils::BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, ViewOpAttrInfo &attr_info) {
+  auto &transpose_info = attr_info.transpose_info;
+  auto &data_strides = temp_data_attr.strides;
+  GELOGD("before apply, temp data attr axis:%s repeats:%s strides:%s.",
+         AutofuseUtils::VectorToStr(temp_data_attr.axis).c_str(),
+         AutofuseUtils::VectorToStr(temp_data_attr.repeats).c_str(),
+         AutofuseUtils::VectorToStr(temp_data_attr.strides).c_str());
+  vector<int64_t> data_strides_hint(data_strides.size(), 0);
+  for (size_t i = 0U; i < data_strides.size(); ++i) {
+    data_strides[i].GetHint(data_strides_hint[i]);
+  }
+  // 获取交换轴信息
+  GE_ASSERT_SUCCESS(MinSwapsToSortDesc(data_strides_hint, transpose_info));
+  GELOGD("Ge back stepping view op transpose axis id:%s.",
+         AutofuseUtils::VectorPairToStr(attr_info.transpose_info).c_str());
   return SUCCESS;
 }
 
@@ -398,7 +427,7 @@ Status BackendUtils::BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, Tenso
                                            ViewOpAttrInfo &attr_info, bool just_broadcast) {
   GE_ASSERT_SUCCESS(BackSteppingViewOpBroadcast(temp_data_attr, temp_load_attr, attr_info));
   if (!just_broadcast) {
-    GE_ASSERT_SUCCESS(BackSteppingViewOpTranspose(temp_data_attr, temp_load_attr, attr_info));
+    GE_ASSERT_SUCCESS(BackSteppingViewOpTranspose(temp_data_attr, attr_info));
   }
   return SUCCESS;
 }

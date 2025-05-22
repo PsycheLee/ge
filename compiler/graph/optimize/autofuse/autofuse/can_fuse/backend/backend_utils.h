@@ -575,6 +575,7 @@ class BackendUtils {
 
   static Status MinSwapCount(const std::vector<int64_t> &in_axis, const std::vector<int64_t> &out_axis,
                              int64_t &swap_count, std::vector<std::pair<int64_t, int64_t>> &swaps);
+  static Status MinSwapsToSortDesc(const vector<int64_t>& arr, std::vector<std::pair<int64_t, int64_t>> &swaps);
   static Status ApplySwaps(std::vector<int64_t> &axis, std::vector<ge::Expression> &repeats,
                            std::vector<ge::Expression> &strides, std::vector<int64_t> &sched_axis,
                            const std::vector<std::pair<int64_t, int64_t>> &swaps);
@@ -606,8 +607,7 @@ class BackendUtils {
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
-  static Status BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                            const ViewOpAttrInfo &attr_info);
+  static Status BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, ViewOpAttrInfo &attr_info);
   static Status FusedBackSteppingViewOpSlice(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                              ViewOpAttrInfo &attr_info);
   static Status FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,

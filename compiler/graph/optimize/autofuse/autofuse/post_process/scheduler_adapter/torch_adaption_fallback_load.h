@@ -21,7 +21,7 @@ namespace asc_adapt {
 // 根据反推结果进行节点插入是按照info元素反向的顺序进行的，即每一次插入节点都插入在load节点后面，预期靠后的节点先插入
 inline Status InsertViewOpNodes(AscGraph &asc_graph, const NodePtr &node, ViewOpAttrInfo &attr_info) {
   GE_ASSERT_SUCCESS(asc_adapt::InsertViewOpBroadcast(asc_graph, nullptr, node, attr_info));
-  GE_ASSERT_SUCCESS(asc_adapt::InsertViewOpTranspose(asc_graph, node, attr_info));
+  GE_ASSERT_SUCCESS(asc_adapt::InsertViewOpTranspose(asc_graph, nullptr, node, attr_info));
   return SUCCESS;
 }
 

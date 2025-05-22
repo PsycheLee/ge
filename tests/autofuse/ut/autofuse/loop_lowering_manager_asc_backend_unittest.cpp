@@ -21,7 +21,12 @@
 #include "utils/autofuse_attrs.h"
 #include "utils/auto_fuse_config.h"
 #include "compliant_op_desc_builder.h"
+#include "inc/graph/attribute_group/attr_group_shape_env.h"
+#include "inc/common/util/mem_utils.h"
+#include "post_process/scheduler_adapter/torch_adaption_fallback_load.h"
+#include "tests/ut/expression/testcase/source_stub.h"
 
+#include <regex>
 #include <gtest/gtest.h>
 
 using namespace std;
@@ -2533,7 +2538,7 @@ TEST_F(LoopLoweringToAscBackendUT, LoweringDim0Gather) {
 
   auto asc_node = cg->FindFirstNodeMatchType("AscBackend");
   ASSERT_NE(asc_node, nullptr);
-  
+
   ge::AttrUtils::SetInt(asc_node->GetOpDesc(), "_op_impl_mode_enum", 0x4);
 
   int64_t op_impl_mode = -1;
@@ -2556,5 +2561,119 @@ tmp3 = ascir.Store(Store_0, [tmp2])
 tmp3.attr = {axis = [0, 1, 2, 3], repeats = [s3, s4, s1, s2], strides = [(s1 * s2 * s4), (s1 * s2), s2, 1]}
 tmp4 = ascir.Output(Output_0, [tmp3])
 )");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK) {
+  [this]() {
+    auto data = es_graph_->CreateInput(0, "data0", nullptr);
+    data.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
+    auto transpose = es::Transpose(data, perms);
+    transpose.SetSymbolShape({"s2", "s1", "s0"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting());
+  SetCurShapeEnvContext(&shape_env);
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s3 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  NodePtr asc_node = nullptr;
+  for (const auto &node : cg->GetAllNodes()) {
+    if(node->GetType() == "AscBackend") {
+      asc_node = node;
+    }
+  }
+  ASSERT_NE(asc_node, nullptr);
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  // 获取实际生成的图描述字符串
+  std::string actual = ReadableAscGraph(*fused_attrs->GetAscGraph());
+  // 使用正则表达式替换Transpose节点中动态生成的编号为固定值（11）
+  cout << actual << endl;
+  std::regex load_transpose_regex(R"(Load_(\d+)_(\d+))");
+  // 替换为 Load_X_11
+  std::string sanitized_actual = std::regex_replace(actual, load_transpose_regex, "Load_$1_11");
+  EXPECT_EQ(sanitized_actual,
+    "AscGraph(Transpose_1_out0_graph, axis=[0:s2, 1:s1, 2:s0])\n"
+    "tmp0 = ascir.Data(Data_0, [])\n"
+    "tmp0.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n"
+    "tmp1 = ascir.Load(Load_0, [tmp0])\n"
+    "tmp1.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}\n"
+    "tmp2 = ascir.Transpose(Load_0_11, [tmp1])\n"
+    "tmp2.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}\n"
+    "tmp3 = ascir.Store(Store_0, [tmp2])\n"
+    "tmp3.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}\n"
+    "tmp4 = ascir.Output(Output_0, [tmp3])\n");
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK1) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{2, 1, 0});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s2", "s1", "s0"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto shape_env = ShapeEnvAttr(ShapeEnvSetting());
+  SetCurShapeEnvContext(&shape_env);
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<GraphInputShapeSourceStub>(0, 0));
+  auto s2 = shape_env.CreateSymbol(3, MakeShared<GraphInputShapeSourceStub>(0, 1));
+  auto s3 = shape_env.CreateSymbol(4, MakeShared<GraphInputShapeSourceStub>(0, 2));
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  NodePtr asc_node = nullptr;
+  for (const auto &node : cg->GetAllNodes()) {
+    if(node->GetType() == "AscBackend") {
+      asc_node = node;
+    }
+  }
+  ASSERT_NE(asc_node, nullptr);
+  auto fused_attrs = asc_node->GetOpDesc()->GetAttrsGroup<AutoFuseAttrs>();
+  ASSERT_NE(fused_attrs, nullptr);
+  ASSERT_NE(fused_attrs->GetAscGraph(), nullptr);
+  ASSERT_EQ(asc_adapt::GeFallback(cg), GRAPH_SUCCESS);
+  // 获取实际生成的图描述字符串
+  std::string actual = ReadableAscGraph(*fused_attrs->GetAscGraph());
+  // 使用正则表达式替换Transpose节点中动态生成的编号为固定值（11）
+  std::regex load_transpose_regex(R"(Load_(\d+)_(\d+))");
+  // 替换为 Load_X_11
+  std::string sanitized_actual = std::regex_replace(actual, load_transpose_regex, "Load_$1_11");
+  EXPECT_EQ(sanitized_actual, R"(AscGraph(Transpose_2_out0_graph, axis=[0:s2, 1:s1, 2:s0])
+tmp0 = ascir.Data(Data_0, [])
+tmp0.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp1 = ascir.Load(Load_0, [tmp0])
+tmp1.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp2 = ascir.Transpose(Load_0_11, [tmp1])
+tmp2.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp3 = ascir.Data(Data_1, [])
+tmp3.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp4 = ascir.Load(Load_1, [tmp3])
+tmp4.attr = {axis = [2, 1, 0], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp5 = ascir.Transpose(Load_1_11, [tmp4])
+tmp5.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp6 = ascir.Add(Add_0, [tmp2, tmp5])
+tmp7 = ascir.Store(Store_0, [tmp6])
+tmp7.attr = {axis = [0, 1, 2], repeats = [s2, s1, s0], strides = [(s0 * s1), s0, 1]}
+tmp8 = ascir.Output(Output_0, [tmp7])
+)");
+  SetCurShapeEnvContext(nullptr);
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 }  // namespace ge

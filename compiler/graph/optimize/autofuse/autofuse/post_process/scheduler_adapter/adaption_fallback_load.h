@@ -31,6 +31,41 @@ inline Status UpdateLoadNodeOutput(const NodePtr &data_node, AscTensorAttr *load
   return SUCCESS;
 }
 
+inline Status UpdateDataAndLoadNodeOutput(const NodePtr &data_node, const NodePtr &load_node,
+                            const std::vector<std::pair<int64_t, int64_t>> &transpose_info) {
+  if (transpose_info.empty()) {
+    return SUCCESS;
+  }
+  const auto data_node_opdesc = data_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(data_node_opdesc);
+  const auto data_output_tensor_desc = data_node_opdesc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(data_output_tensor_desc);
+  auto data_output_attr = data_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(data_output_attr);
+  const auto load_node_opdesc = load_node->GetOpDesc();
+  GE_ASSERT_NOTNULL(load_node_opdesc);
+  const auto load_output_tensor_desc = load_node_opdesc->MutableOutputDesc(0);
+  GE_ASSERT_NOTNULL(load_output_tensor_desc);
+  auto load_output_attr = load_output_tensor_desc->GetAttrsGroup<AscTensorAttr>();
+  GE_ASSERT_NOTNULL(load_output_attr);
+  const auto load_node_attr = load_node_opdesc->GetAttrsGroup<AscNodeAttr>();
+  GE_ASSERT_NOTNULL(load_node_attr);
+  auto &load_sched_axis = load_node_attr->sched.axis;
+  for (auto index = 0U; index < transpose_info.size(); index++) {
+    std::swap(data_output_attr->axis[transpose_info[index].first], data_output_attr->axis[transpose_info[index].second]);
+    std::swap(data_output_attr->repeats[transpose_info[index].first], data_output_attr->repeats[transpose_info[index].second]);
+    std::swap(data_output_attr->strides[transpose_info[index].first], data_output_attr->strides[transpose_info[index].second]);
+    std::swap(load_sched_axis[transpose_info[index].first], load_sched_axis[transpose_info[index].second]);
+  }
+  load_output_attr->axis = data_output_attr->axis;
+  load_output_attr->repeats = data_output_attr->repeats;
+  load_output_attr->strides = data_output_attr->strides;
+  GELOGD("after apply, data attr axis:%s repeats:%s strides:%s.",
+         AutofuseUtils::VectorToStr(data_output_attr->axis).c_str(),
+         AutofuseUtils::VectorToStr(data_output_attr->repeats).c_str(),
+         AutofuseUtils::VectorToStr(data_output_attr->strides).c_str());
+  return SUCCESS;
+}
 inline NodePtr CreateTransposeNode(AscGraph &asc_graph, const NodePtr &load_node, const size_t index) {
   OpDescBuilder transpose_op_desc_builder("Transpose_" + std::to_string(index) + "_" +
                                               load_node->GetName() + "_" +
@@ -276,13 +311,17 @@ inline Status UpdateTransposeNodeAttrs(const NodePtr &t_node, TensorAttrInfo &cu
   return SUCCESS;
 }
 
-inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &node,
+inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &data_node, const NodePtr &node,
                                     ViewOpAttrInfo &attr_info) {
   auto &transpose_info = attr_info.transpose_info;
   if (transpose_info.empty()) {
     GELOGI("node %s %s dont't need to add transpose node in graph %s.", node->GetName().c_str(),
            node->GetType().c_str(), asc_graph.GetName().c_str());
     return SUCCESS;
+  }
+  // 根据transpose轴对信息更新data与load节点的信息
+  if (data_node != nullptr) {
+    GE_ASSERT_SUCCESS(UpdateDataAndLoadNodeOutput(data_node, node, transpose_info));
   }
   GELOGI("node %s %s need to add transpose node with axis id %s in graph %s.", node->GetName().c_str(),
          node->GetType().c_str(), AutofuseUtils::VectorPairToStr(transpose_info).c_str(), asc_graph.GetName().c_str());
@@ -320,7 +359,7 @@ inline Status InsertViewOpNodes(AscGraph &asc_graph, const NodePtr &data_node, c
                                 ViewOpAttrInfo &attr_info) {
   // TF插入transpose的流程还没有验证InsertViewOpTranspose暂时删除,后面验证时候再加回来
   GE_ASSERT_SUCCESS(InsertViewOpBroadcast(asc_graph, data_node, load_node, attr_info));
-  GE_ASSERT_SUCCESS(InsertViewOpTranspose(asc_graph, load_node, attr_info));
+  GE_ASSERT_SUCCESS(InsertViewOpTranspose(asc_graph, data_node, load_node, attr_info));
   return SUCCESS;
 }
 

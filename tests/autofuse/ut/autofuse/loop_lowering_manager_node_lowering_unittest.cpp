@@ -1953,6 +1953,114 @@ TEST_F(LoopNodeLoweringUT, SimpleLoweringName) {
   delete counter;
 }
 
+TEST_F(LoopNodeLoweringUT, TransposeLoweringByPass) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{1, 0, 2});
+    auto transpose = es::Transpose(x, perms);
+    transpose.SetSymbolShape({"s1", "s0", "s2"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto transpose = cg->FindNode("Transpose_1");
+  ASSERT_NE(transpose, nullptr);
+
+  ASSERT_NE(LoweringManager::Lowering(transpose), GRAPH_SUCCESS);
+}
+
+TEST_F(LoopNodeLoweringUT, TransposeLowering1) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT32, {3}, std::vector<int32_t>{1, 0, 2});
+    auto transpose = es::Transpose(x, perms);
+    transpose.SetSymbolShape({"s1", "s0", "s2"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto transpose = cg->FindNode("Transpose_1");
+  ASSERT_NE(transpose, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(transpose), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"x:0\")\n"
+            "tmp1 = ops.Permute(tmp0, \"[d0, d1, d2]->[d1, d0, d2]\")\n"
+            "tmp2 = ops.Store(\"Transpose_1:0\", tmp1)\n");
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoopNodeLoweringUT, TransposeLowering2) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "1"});
+    data1.SetSymbolShape({"s0", "s1", "s2"});
+    auto add = es::Add(data0, data1);
+    add.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{0, 2, 1});
+    auto transpose = es::Transpose(add, perms);
+    transpose.SetSymbolShape({"s0", "s2", "s1"});
+    es_graph_->SetOutput(transpose, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto transpose = cg->FindNode("Transpose_2");
+  ASSERT_NE(transpose, nullptr);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(transpose->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Broadcast(tmp0, \"[d0, d1, 1]->[d0, d1, d2]\")\n"
+            "tmp2 = ops.Load(\"data1:0\")\n"
+            "tmp3 = ops.Add(tmp1, tmp2)\n"
+            "tmp4 = ops.Store(\"Add_0:0\", tmp3)\n"
+            "tmp5 = ops.Permute(tmp4, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
+            "tmp6 = ops.Store(\"Transpose_2:0\", tmp5)\n");
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
+TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1", "s2"});
+    auto abs0 = es::Abs(data0);
+    abs0.SetSymbolShape({"s0", "s1", "s2"});
+    auto perms = CreateConst(*es_graph_, ge::DT_INT64, {3}, std::vector<int64_t>{0, 2, 1});
+    auto transpose = es::Transpose(abs0, perms);
+    transpose.SetSymbolShape({"s0", "s2", "s1"});
+    auto abs1 = es::Abs(transpose);
+    abs1.SetSymbolShape({"s0", "s2", "s1"});
+    es_graph_->SetOutput(abs1, 0);
+  }();
+  setenv("ENABLE_LOWER_TRANSPOSE", "true", 1);
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto abs = cg->FindNode("Abs_3");
+  ASSERT_NE(abs, nullptr);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  auto kernel = ge::loop::GetKernelBox(abs->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Abs(tmp0)\n"
+            "tmp2 = ops.Store(\"Abs_0:0\", tmp1)\n"
+            "tmp3 = ops.Permute(tmp2, \"[d0, d1, d2]->[d0, d2, d1]\")\n"
+            "tmp4 = ops.Store(\"Transpose_2:0\", tmp3)\n"
+            "tmp5 = ops.Abs(tmp4)\n"
+            "tmp6 = ops.Store(\"Abs_3:0\", tmp5)\n");
+  unsetenv("ENABLE_LOWER_TRANSPOSE");
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \
