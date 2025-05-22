@@ -823,7 +823,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForNeg) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForNPow) {
-  TestForElementWise("pow", "Pow");
+  TestForBroadCast("pow", "Pow");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLogicalNot) {

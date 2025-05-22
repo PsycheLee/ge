@@ -40,7 +40,6 @@ IMPL_OP_INFER_SYMBOL_SHAPE(LogicalNot).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Neg).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Sqrt).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Rsqrt).InferSymbolShape(InferShape4ElementWise);
-IMPL_OP_INFER_SYMBOL_SHAPE(Pow).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(ZerosLike).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(Sigmoid).InferSymbolShape(InferShape4ElementWise);
 IMPL_OP_INFER_SYMBOL_SHAPE(BiasAdd).InferSymbolShape(InferShape4ElementWise);
