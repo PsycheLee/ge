@@ -470,26 +470,6 @@ ComputeGraphPtr BuildGraphVarPartitionedCallWithSubgraph(bool main_graph_dynamic
 
   return main_graph;
 }
-
-void ConstructInputOutputTensor(std::vector<ge::Tensor> &inputs, std::vector<ge::Tensor> &outputs,
-                                size_t output_num = 1U) {
-  std::vector<int32_t> input_data_1(1, 0);
-  std::vector<int64_t> scaler_shape = {};
-  TensorDesc desc_1(Shape(scaler_shape), FORMAT_ND);
-  ge::Tensor input_tensor_1(desc_1);
-  input_tensor_1.SetData(reinterpret_cast<uint8_t *>(input_data_1.data()), input_data_1.size() * sizeof(int32_t));
-  inputs.emplace_back(input_tensor_1);
-  input_tensor_1.SetPlacement(kPlacementDevice);
-
-  for (size_t i = 0; i < output_num; ++i) {
-    std::vector<uint8_t> output_data_1(96, 0xff);
-    TensorDesc output_desc_1(Shape({1, 2, 3, 4}));
-    ge::Tensor output_tensor_1{output_desc_1};
-    output_tensor_1.SetData(output_data_1.data(), output_data_1.size());
-    outputs.emplace_back(output_tensor_1);
-  }
-  return;
-}
 }  // namespace
 class RefDataSt : public testing::Test {
  protected:
@@ -1050,9 +1030,9 @@ TEST_F(RefDataSt, refdata_connect_unknownshape_parittion_skip_split) {
       netoutput              |         |          |
                              |      netoutput     |
                              +--------------------+
-测试场景：refdata直连静态子图场景，静态子图中的cast输入地址预期与根图中一致
+测试场景：携带私有格式的refdata直连静态子图场景，静态子图中的refdata预期也是私有格式
 */
-TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
+TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion_with_storage_format) {
   auto ge_env = GeRunningEnvFaker();
   gert::GertRuntimeStub runtime_stub;
   auto ops_kernel_builder = MakeShared<FakeAicoreLibOpsKernelBuilder>("AiCoreLib");
@@ -1078,10 +1058,31 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
   Session session(options);
 
   // 1.预置校验
-  DUMP_GRAPH_WHEN("Build");
+  DUMP_GRAPH_WHEN("PrepareAfterUpdateInputOutputByUserOptions");
   // 2.构图
   std::vector<int64_t> shape = {1, 2, 3, 4};  // HWCN
   auto compute_graph = BuildGraphVarPartitionedCallWithSubgraph(true, false, shape);
+  auto refdata1_node = compute_graph->FindNode("variable");
+  auto refdata1_op_desc = refdata1_node->GetOpDesc();
+  refdata1_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+  (void)AttrUtils::SetBool(refdata1_op_desc->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+  refdata1_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  refdata1_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_FRACTAL_Z);
+  refdata1_op_desc->MutableInputDesc(0)->SetShape(GeShape());
+  refdata1_op_desc->UpdateOutputDesc(0, refdata1_op_desc->GetInputDesc(0));
+
+  auto partitioned_call_node = compute_graph->FindNode("partitioncall");
+  EXPECT_EQ(compute_graph->GetAllSubgraphs().size(), 1);
+  auto subgraph = compute_graph->GetAllSubgraphs().at(0);
+  auto data_in_subgraph = subgraph->FindNode("data");
+  auto data_in_subgraph_op_desc = data_in_subgraph->GetOpDesc();
+  data_in_subgraph_op_desc->MutableInputDesc(0)->SetOriginFormat(FORMAT_NCHW);
+  (void)AttrUtils::SetBool(data_in_subgraph_op_desc->MutableInputDesc(0), ATTR_NAME_ORIGIN_FORMAT_IS_SET, true);
+  data_in_subgraph_op_desc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  data_in_subgraph_op_desc->MutableInputDesc(0)->SetFormat(FORMAT_FRACTAL_Z);
+  data_in_subgraph_op_desc->MutableInputDesc(0)->SetShape(GeShape());
+  data_in_subgraph_op_desc->UpdateOutputDesc(0, data_in_subgraph_op_desc->GetInputDesc(0));
+
   EXPECT_EQ(compute_graph->GetAllNodesSize(), 10);
   auto train_graph = GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph);
 
@@ -1094,16 +1095,9 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
   ret = session.CompileGraph(graph_id); // dont care about result
   EXPECT_EQ(ret, SUCCESS);
 
-  // 5.run graph
-  std::vector<ge::Tensor> inputs;
-  std::vector<ge::Tensor> outputs;
-  ConstructInputOutputTensor(inputs, outputs);
-  ret = session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
-  EXPECT_EQ(ret, SUCCESS);
-
   // 6.校验结果
   // 6.1 check offset
-  CHECK_GRAPH(Build) {
+  CHECK_GRAPH(PrepareAfterUpdateInputOutputByUserOptions) {
     EXPECT_EQ(graph->GetGraphUnknownFlag(), true);
     // check attrs on node of graph
     auto ref_data_main = graph->FindNode("variable");
@@ -1112,42 +1106,9 @@ TEST_F(RefDataSt, refdata_in_dynamic_graph_connect_knownshape_parittion) {
     EXPECT_NE(subgraph, nullptr);
     EXPECT_EQ(subgraph->GetGraphUnknownFlag(), false);
 
-    auto partition_node = graph->FindNode("partitioncall");
+    auto partition_node = graph->FindFirstNodeMatchType(PARTITIONEDCALL);
     auto ref_data_sub = subgraph->FindNode("variable");
     EXPECT_NE(ref_data_sub, nullptr);
-
-    auto inner_data_sub = subgraph->FindNode("data");
-    EXPECT_NE(inner_data_sub, nullptr);
-
-    auto innerdata_output_offsets = inner_data_sub->GetOpDesc()->GetOutputOffset();
-    auto ref_data_offsets = ref_data_sub->GetOpDesc()->GetOutputOffset();
-    EXPECT_EQ(innerdata_output_offsets.size(), ref_data_offsets.size());
-    EXPECT_EQ(innerdata_output_offsets.size(), 1);
-    EXPECT_EQ(innerdata_output_offsets[0], ref_data_offsets[0]);
+    EXPECT_EQ(ref_data_sub->GetOpDesc()->GetOutputDescPtr(0)->GetFormat(), FORMAT_FRACTAL_Z);
   };
-
-  // 6.2 check addr refresh
-  std::cout << "======GetRtMemcpyRecords size:"
-    << runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords().size() << std::endl;
-  std::vector<uint64_t>  task_io_addr;
-  for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
-    cout << "=== host args ===" << endl;
-    uint64_t *host_args_base = (uint64_t *)args.src_address;
-    for (size_t i = 0U; i < (args.copy_len / sizeof(uint64_t)); i++) {
-      uint64_t io_addr = host_args_base[i];
-      if (io_addr != 0U) {
-        task_io_addr.emplace_back(io_addr);
-        std::printf("===index:%zu===io_addr:%p \n", i, ValueToPtr(io_addr));
-      }
-    }
-  }
-
-  auto refdata_addr = inputs[0].GetData();
-  std::printf("======refdata_addr:%p \n", refdata_addr);
-  auto args1 = runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()[0];
-  uint64_t *host_args_base = (uint64_t *)args1.src_address;
-  auto input_addr_of_cast1 = host_args_base[0];
-  auto input_addr_of_cast2 = host_args_base[4];
-  EXPECT_EQ(PtrToValue(refdata_addr), input_addr_of_cast1);
-  EXPECT_EQ(PtrToValue(refdata_addr), input_addr_of_cast2);
 }
