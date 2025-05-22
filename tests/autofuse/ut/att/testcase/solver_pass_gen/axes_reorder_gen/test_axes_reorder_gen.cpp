@@ -216,7 +216,7 @@ TEST_F(TestAxesReorderSolverGen, HandlesBothVars) {
     std::vector<Expr> tiling_vars = {CreateExpr("t_var1"), CreateExpr("t_var2")};
     std::vector<Expr> cons_vars = {CreateExpr("c_var1"), CreateExpr("c_var2")};
     AxesReorderSolverGen solver("case_test", "TilingData");
-    Expr cons;
+    Expr cons = CreateExpr("c_var1 * c_var2");
     std::string result = solver.GenConsFunc(0, ConsType::BUFFER, cons, tiling_vars, cons_vars);
     EXPECT_NE(result, "");
 }

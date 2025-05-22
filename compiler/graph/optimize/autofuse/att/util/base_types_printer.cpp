@@ -91,4 +91,40 @@ const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprM
   }
   return ret;
 }
+
+const std::string GenBufRelatedVars(const Expr &func, const ExprExprMap &container_expr) {
+  std::string ret;
+  std::set<std::string> arg_names;
+  ExprExprMap params_map;
+  for (const auto &arg : func.FreeSymbols()) {
+    AnalysisArg(arg, container_expr, arg_names, params_map);
+  }
+  for (const auto &arg_name : arg_names) {
+    ret += "    double " + arg_name + " = tiling_data.get_" + arg_name + "();\n";
+  }
+  
+  std::map<std::string, ASTNode> ast_expr_map;
+  Optimizer ast_optimizer;
+  for (const auto &pair : params_map) {
+    Parser parser(Str(pair.second)); 
+    ASTPtr ast = parser.Parse();
+    ast_optimizer.Optimize(ast);
+    ast_expr_map.emplace(Str(pair.first), *ast.get());
+  }
+  std::string tmp_vars = ast_optimizer.GenerateCode();
+  ret += tmp_vars;
+  for (const auto &pair : ast_expr_map) {
+    auto &ast = pair.second;
+    std::string return_expr = ast_optimizer.RebuildExpr(ast, 1);
+    ret += "    double " + pair.first + " = " + return_expr + ";\n";
+  }
+  Parser parser(Str(func));
+  ASTPtr ast = parser.Parse();
+  ast_optimizer.Optimize(ast);
+  std::string func_tmp_vars = ast_optimizer.GenerateCode();
+  ret += func_tmp_vars;
+  std::string func_return_expr = ast_optimizer.RebuildExpr(*ast.get(), 1);
+  ret += "    return " + func_return_expr + ";\n";
+  return ret;
+}
 }  // namespace att

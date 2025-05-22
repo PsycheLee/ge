@@ -232,7 +232,6 @@ void AxesReorderSolverGen::Arrange() {
   ReorderVars();
 }
 
-
 std::string AxesReorderSolverGen::GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const {
   std::string res;
   ExprExprMap container_args;
@@ -247,6 +246,37 @@ std::string AxesReorderSolverGen::GenOriginExpr(const std::vector<Expr> &exprs, 
   for (const auto &pair : container_args) {
     res += indent + "double " + Str(pair.first) + " = " + Str(pair.second) + ";\n";
   }
+  return res;
+}
+
+std::string AxesReorderSolverGen::GenOriginBufExpr(const Expr &expr, const std::string &indent) const {
+  std::string res;
+  ExprExprMap container_args;
+  Optimizer ast_optimizer;
+  std::map<std::string, ASTNode> ast_expr_map;
+  for (const auto &arg : expr.FreeSymbols()) {
+    auto it = container_expr_.find(arg);
+    if (it != container_expr_.end()) {
+      Parser parser(Str(it->second)); 
+      ASTPtr ast = parser.Parse();
+      ast_optimizer.Optimize(ast);
+      container_args[arg] = it->second;
+      ast_expr_map.emplace(Str(arg), *ast.get());
+    }
+  }
+  std::string tmp_vars = ast_optimizer.GenerateCode();
+  res += tmp_vars;
+  for (const auto &pair : ast_expr_map) {
+    std::string return_expr = ast_optimizer.RebuildExpr(pair.second, 1);
+    res += indent + "double " + pair.first + " = " + return_expr + ";\n";
+  }
+  Parser parser(Str(expr));
+  ASTPtr ast = parser.Parse();
+  ast_optimizer.Optimize(ast);
+  std::string func_tmp_vars = ast_optimizer.GenerateCode();
+  res += func_tmp_vars;
+  std::string func_return_expr = ast_optimizer.RebuildExpr(*ast.get(), 1);
+  res += "      int64_t value = " + func_return_expr + " - rel_hw_spec;\n"; 
   return res;
 }
 
@@ -431,10 +461,11 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
   strs += "    auto cons" + std::to_string(cons_idx) + "Eval = [](TilingVariable **rel_tiling_vars, "
         "Variable **rel_in_shapes, int32_t rel_hw_spec) {\n";
   strs += SetRelatedVars(rel_tiling_vars, rel_cons_vars);
-  strs += GenOriginExpr({cons}, "      ");
+  
   if (cons_type == ConsType::BUFFER) {
-    strs += "      int64_t value = " + Str(cons) + " - rel_hw_spec;\n"; 
+    strs += GenOriginBufExpr(cons, "      ");
   } else if (cons_type == ConsType::CUT) {
+    strs += GenOriginExpr({cons}, "      ");
     strs += "      int64_t value = " + Str(cons) + ";\n"; 
   }
   strs += "      return value;\n";  

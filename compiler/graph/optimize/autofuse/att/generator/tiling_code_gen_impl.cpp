@@ -1031,8 +1031,7 @@
        continue;
      }
      tiling_func_.AddLine("  int Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
-     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap()));
-     tiling_func_.AddLine("    return " + Str(pair.second) + ";");
+     tiling_func_.AddLine(GenBufRelatedVars(pair.second, args_manager.GetContainerMap()));
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
    }

@@ -122,6 +122,7 @@ namespace att {
     std::string GenInput(std::vector<Expr> &all_cons);
     std::string GenSetTiling();
     std::string GenOriginExpr(const std::vector<Expr> &exprs, const std::string &indent) const;
+    std::string GenOriginBufExpr(const Expr &expr, const std::string &indent) const;
     std::vector<uint32_t> GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const;
     std::vector<Expr> mc_args_;
     std::vector<Expr> input_args_;
