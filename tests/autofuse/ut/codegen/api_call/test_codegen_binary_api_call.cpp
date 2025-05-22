@@ -743,8 +743,8 @@ TEST(CodegenKernel, MaxApicallWithSecondInputIsUbScalar) {
   load_op2.x = x_op.y;
   load_op2.attr.sched.axis = {z0.id, z1.id};
   *load_op2.y.axis = {z0.id, z1.id};
-  *load_op2.y.repeats = {s0, s1};
-  *load_op2.y.strides = {s1, One};
+  *load_op2.y.repeats = {One, One};
+  *load_op2.y.strides = {One, One};
 
   max_op.x1 = load_op.y;
   max_op.x2 = load_op2.y;
@@ -818,6 +818,288 @@ TEST(CodegenKernel, MaxApicallWithSecondInputIsUbScalar) {
   call.inputs.push_back(&x2);
 
   std::string result;
-  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), ge::FAILED);
-  EXPECT_EQ(result, std::string{""});
+  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
+  EXPECT_EQ(result, std::string{
+      "AscendC::Maxs(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size);\n"
+  });
+}
+
+TEST(CodegenKernel, MaxWithSecondInputIsScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Maximum max_op("max");
+  Scalar constant_op("constant");
+  constant_op.ir_attr.SetValue("1.0");
+  graph.AddNode(load_op);
+  graph.AddNode(max_op);
+  graph.AddNode(constant_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+  max_op.x2 = load_op.y;
+  max_op.x1 = constant_op.y;
+
+  //graph.SetInputs({x_op});
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+
+  auto constant_node = graph.FindNode("constant");
+  constant_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeInvalid;
+  constant_node->outputs[0].attr.mem.tensor_id = 1;
+  constant_node->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
+
+
+  auto max = graph.FindNode("max");
+  max->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  max->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  max->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  max->outputs[0].attr.mem.tensor_id = 2;
+  max->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  max->outputs[0].attr.que.id = 2;
+  max->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(max->outputs[0]);
+  tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x2.id = load->outputs[0].attr.mem.tensor_id;
+
+  codegen::BinaryApicall call("AscendC::Max");;
+  EXPECT_EQ(call.Init(max), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result, std::string{
+      "AscendC::Maxs(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size);\n"
+  });
+}
+
+TEST(CodegenKernel, MinApicallWithSecondInputIsUbScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  Load load_op2("load2");
+  ge::ascir_op::Minimum min_op("min");
+  Scalar constant_op("constant");
+  constant_op.ir_attr.SetValue("1.2");
+  graph.AddNode(load_op);
+  graph.AddNode(load_op2);
+  graph.AddNode(min_op);
+  graph.AddNode(constant_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+
+  load_op2.x = x_op.y;
+  load_op2.attr.sched.axis = {z0.id, z1.id};
+  *load_op2.y.axis = {z0.id, z1.id};
+  *load_op2.y.repeats = {One, One};
+  *load_op2.y.strides = {One, One};
+
+  min_op.x1 = load_op.y;
+  min_op.x2 = load_op2.y;
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto load2 = graph.FindNode("load2");
+  load2->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load2->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load2->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load2->attr.sched.loop_axis = z0.id;
+  load2->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load2->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.tensor_id = 2;
+  load2->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load2->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load2->outputs[0].attr.que.id = 2;
+  load2->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  auto min = graph.FindNode("min");
+  min->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  min->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  min->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  min->outputs[0].attr.mem.tensor_id = 3;
+  min->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  min->outputs[0].attr.que.id = 3;
+  min->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  // min load1 tensor
+  EXPECT_EQ(tpipe.AddTensor(load->outputs[0]), 0);
+
+  // min load2 tensor // 构造load2是ub scalar的输入
+  std::string dtype_name;
+  codegen::Tensor::DtypeName(load2->outputs[0].attr.dtype, dtype_name);
+  codegen::Tensor t(load2->outputs[0], dtype_name, "t");
+  EXPECT_EQ(t.Init(), 0);
+  t.need_gen_get_value_of_ub_scalar = true;
+  t.is_ub_scalar = true;
+  EXPECT_EQ(tpipe.AddTensor(t), 0);
+
+  // add min tensor
+  EXPECT_EQ(tpipe.AddTensor(min->outputs[0]), 0);
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = load->outputs[0].attr.mem.tensor_id;
+  x2.id = load2->outputs[0].attr.mem.tensor_id;
+
+  codegen::BinaryApicall call("AscendC::Min");
+  EXPECT_EQ(call.Init(min), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  EXPECT_EQ(call.Generate(tpipe, vector<ge::AxisId>{}, result), 0);
+  EXPECT_EQ(result, std::string{
+      "AscendC::Mins(local_3[0], local_0[0], (half)local_2_ub_scalar, local_0_actual_size);\n"
+  });
+}
+
+TEST(CodegenKernel, MinWithSecondInputIsScalar) {
+  ge::AscGraph graph("test_graph");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  Data x_op("x", graph);
+  Load load_op("load");
+  ge::ascir_op::Minimum min_op("min");
+  Scalar constant_op("constant");
+  constant_op.ir_attr.SetValue("1.0");
+  graph.AddNode(load_op);
+  graph.AddNode(min_op);
+  graph.AddNode(constant_op);
+
+  load_op.x = x_op.y;
+  load_op.attr.sched.axis = {z0.id, z1.id};
+  *load_op.y.axis = {z0.id, z1.id};
+  *load_op.y.repeats = {s0, s1};
+  *load_op.y.strides = {s1, One};
+  min_op.x2 = load_op.y;
+  min_op.x1 = constant_op.y;
+
+  //graph.SetInputs({x_op});
+
+  auto load = graph.FindNode("load");
+  load->attr.api.compute_type = ge::ComputeType::kComputeLoad;
+  load->attr.api.type = ge::ApiType::kAPITypeCompute;
+  load->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
+  load->attr.sched.loop_axis = z0.id;
+  load->outputs[0].attr.vectorized_axis = {z0.id, z1.id};
+  load->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.tensor_id = 0;
+  load->outputs[0].attr.mem.position = ge::Position::kPositionVecIn;
+  load->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  load->outputs[0].attr.que.id = 1;
+  load->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+
+  auto constant_node = graph.FindNode("constant");
+  constant_node->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeInvalid;
+  constant_node->outputs[0].attr.mem.tensor_id = 1;
+  constant_node->outputs[0].attr.mem.position = ge::Position::kPositionInvalid;
+
+
+  auto min = graph.FindNode("min");
+  min->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  min->outputs[0].attr.dtype = ge::DT_FLOAT16;
+  min->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+  min->outputs[0].attr.mem.tensor_id = 2;
+  min->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+  min->outputs[0].attr.que.id = 2;
+  min->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+  codegen::Tiler tiler;
+  codegen::TPipe tpipe("tpipe", tiler);
+  tpipe.AddTensor(load->outputs[0]);
+  tpipe.AddTensor(min->outputs[0]);
+  tpipe.AddTensor("1.0", constant_node->outputs[0], "const_y");
+
+  tiler.AddAxis(z0);
+  tiler.AddAxis(z1);
+  tiler.AddSizeVar(ge::SizeVar(s0));
+  tiler.AddSizeVar(ge::SizeVar(s1));
+
+  codegen::ApiTensor x1, x2;
+  x1.id = constant_node->outputs[0].attr.mem.tensor_id;
+  x2.id = load->outputs[0].attr.mem.tensor_id;
+
+  codegen::BinaryApicall call("AscendC::Min");;
+  EXPECT_EQ(call.Init(min), 0);
+  call.inputs.push_back(&x1);
+  call.inputs.push_back(&x2);
+
+  std::string result;
+  call.Generate(tpipe, vector<ge::AxisId>{}, result);
+  EXPECT_EQ(result, std::string{
+      "AscendC::Mins(local_2[0], local_0[0], (half)scalar_1, local_0_actual_size);\n"
+  });
 }

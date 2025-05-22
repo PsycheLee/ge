@@ -50,8 +50,6 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
     static_cast<int32_t>(x1.dtype));
   const std::string is_scalar_latter = switch_scalar ? "false" : "true";
   if (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar) {
-    GE_CHK_BOOL_RET_STATUS(this->api_name_ != "AscendC::Min" && this->api_name_ != "AscendC::Max", ge::FAILED,
-      "Current api name %s not support ub scalar input.", this->api_name_.c_str());
     if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
       ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
          << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
@@ -68,8 +66,6 @@ Status BinaryApicall::Generate(const TPipe &tpipe, const std::vector<ascir::Axis
       ss << x1.actual_size << ");" << std::endl;
     }
   } else if (is_scalar) {
-    GE_CHK_BOOL_RET_STATUS(this->api_name_ != "AscendC::Min" && this->api_name_ != "AscendC::Max", ge::FAILED,
-      "Current api name %s not support scalar input.", this->api_name_.c_str());
     if (this->api_name_ == "Div" || this->api_name_ == "Sub") {
       ss << this->api_name_ << "s<" << dtype_name << ", " << is_scalar_latter << ">" << "("
         << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
