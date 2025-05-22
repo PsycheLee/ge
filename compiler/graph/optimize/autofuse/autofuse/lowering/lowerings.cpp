@@ -1448,7 +1448,7 @@ REGISTER_LOWERING(AddN) {
   std::vector<loop::Index> indices;
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     auto src = in_anchor->GetPeerOutAnchor();
-    GE_ASSERT_NOTNULL(src);
+    GE_WARN_ASSERT(src != nullptr);
     auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
     GE_ASSERT_NOTNULL(desc);
     auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
