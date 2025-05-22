@@ -3768,6 +3768,7 @@ Status GraphManager::GenCheckPointGraph(const std::map<std::string, GeTensorDesc
     GE_CHK_GRAPH_STATUS_RET(var_desc->AddOutputDesc(iter->second));
     NodePtr var_node = compute_graph->AddNode(var_desc);
     GE_ASSERT_NOTNULL(var_node);
+    GE_ASSERT_NOTNULL(save_node);
     GE_CHK_STATUS(GraphUtils::AddEdge(var_node->GetOutDataAnchor(0), save_node->GetInDataAnchor(index)),
                   "[Add][Edge][%s->%s] fail.", var_node->GetName().c_str(), save_node->GetName().c_str());
     index++;
