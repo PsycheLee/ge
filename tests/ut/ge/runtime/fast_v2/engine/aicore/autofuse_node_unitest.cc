@@ -268,7 +268,7 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   auto autofuse_tiling_context_holder = gert::KernelRunContextBuilder()
       .Inputs(autofuse_tiling_inputs)
       .Outputs({nullptr, nullptr, nullptr, nullptr,
-                static_cast<void *>(workspace_size_t.get()), nullptr, nullptr, nullptr, nullptr})
+                static_cast<void *>(workspace_size_t.get()), nullptr, nullptr, nullptr, nullptr, nullptr})
       .Build(op_desc);
 
   auto autofuse_tiling_context = autofuse_tiling_context_holder.GetKernelContext();
@@ -311,7 +311,7 @@ TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   auto cacheable_tiling_context_holder = gert::KernelRunContextBuilder()
       .Inputs({&shape0, &shape1, all_sym_num_vector, tiling_fwk_data, &platform_infos})
       .Outputs({nullptr, nullptr, nullptr, nullptr,
-                static_cast<void *>(cacheable_workspace_size_t.get()), nullptr, nullptr, nullptr, nullptr})
+                static_cast<void *>(cacheable_workspace_size_t.get()), nullptr, nullptr, nullptr, nullptr, nullptr})
       .Build(op_desc);
   auto cacheable_tiling_cxt = cacheable_tiling_context_holder.GetKernelContext();
   // add cache
