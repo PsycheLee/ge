@@ -329,11 +329,11 @@ Status BackendUtils::ApplySwaps(TensorAttrInfo &temp_data_attr, const std::vecto
 }
 
 // Transpose 反推处理函数
-Status BackendUtils::PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_cur_attr,
+Status BackendUtils::PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
                                                         ViewOpAttrInfo &attr_info, const std::string &cur_node_type) {
   auto &transpose_info = attr_info.transpose_info;
   const auto &graph_axis = temp_graph_attr.axis;
-  auto &cur_axis = temp_cur_attr.axis;
+  auto &cur_axis = temp_load_attr.axis;
   // 反推出 transpose_info 并 根据反推结果还原临时 attr_info ，为下一次反推处理准备attr_info
   int64_t swap_count = 0;
   if (cur_node_type == kLoadType) {
@@ -347,13 +347,13 @@ Status BackendUtils::PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_gra
 }
 
 // Todo, Ge流程的Transpose 反推处理函数
-Status BackendUtils::BackSteppingViewOpTranspose(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                                 ViewOpAttrInfo &attr_info) {
+Status BackendUtils::BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                                 const ViewOpAttrInfo &attr_info) {
   return SUCCESS;
 }
 
 // Slice 融合过程中的反推处理函数
-Status BackendUtils::FusedBackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+Status BackendUtils::FusedBackSteppingViewOpSlice(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                                   ViewOpAttrInfo &attr_info) {
   // 1.反推出slice_info
   (void)temp_data_attr;
@@ -378,7 +378,7 @@ Status BackendUtils::FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, Asc
 }
 
 // 融合过程中Slice apply处理函数,只用load做推导
-Status BackendUtils::FusedApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+Status BackendUtils::FusedApplyViewOpSlice(const AscNodeAttr *node_attr, const AscTensorAttr *output_attr,
                                            const ViewOpAttrInfo &attr_info) {
   // 方案待开发
   (void)node_attr;
@@ -405,13 +405,13 @@ Status BackendUtils::FusedApplyViewOpPro(const AscNodeAttr *node_attr, AscTensor
 }
 
 // 融合后的还原
-Status BackendUtils::PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_cur_attr,
+Status BackendUtils::PostProBackSteppingViewOpPro(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
                                                   ViewOpAttrInfo &attr_info, bool is_back_broadcast,
                                                   const std::string &cur_node_type) {
   if (is_back_broadcast) {
-    GE_ASSERT_SUCCESS(FusedBackSteppingViewOpBroadcast(temp_graph_attr, temp_cur_attr, attr_info));
+    GE_ASSERT_SUCCESS(FusedBackSteppingViewOpBroadcast(temp_graph_attr, temp_load_attr, attr_info));
   }
-  GE_ASSERT_SUCCESS(PostProBackSteppingViewOpTranspose(temp_graph_attr, temp_cur_attr, attr_info, cur_node_type));
+  GE_ASSERT_SUCCESS(PostProBackSteppingViewOpTranspose(temp_graph_attr, temp_load_attr, attr_info, cur_node_type));
   return SUCCESS;
 }
 
@@ -605,8 +605,7 @@ Status BackendUtils::FusedBackSteppingViewOp(const NodePtr &load_node, ViewOpAtt
   return SUCCESS;
 }
 
-Status BackendUtils::FusedApplyViewOp(const NodePtr &store_node, const NodePtr &load_node,
-                                      ViewOpAttrInfo &attr_info) {
+Status BackendUtils::FusedApplyViewOp(const NodePtr &load_node, ViewOpAttrInfo &attr_info) {
   auto op_desc = load_node->GetOpDesc();
   AscNodeAttr *node_attr = op_desc->GetAttrsGroup<AscNodeAttr>();
   GE_ASSERT_NOTNULL(node_attr);
@@ -715,7 +714,7 @@ Status BackendUtils::ProcessViewOps(const NodePtr &node1, const NodePtr &node2, 
           pre_data_node->GetType().c_str());
       ViewOpAttrInfo attr_info;
       GE_ASSERT_SUCCESS(FusedBackSteppingViewOp(pre_load_node, attr_info));
-      GE_ASSERT_SUCCESS(FusedApplyViewOp(store_peer_node, load_node, attr_info));
+      GE_ASSERT_SUCCESS(FusedApplyViewOp(load_node, attr_info));
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node, pre_data_node));
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node, pre_load_node));
     }
@@ -1324,6 +1323,7 @@ bool BackendUtils::ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const
   if (IsSimplestLoad(node1, load_node1, data_node1) && !IsSimplestLoad(node2, load_node2, data_node2)) {
     GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(data_node2, data_node1));
     const auto data1_out_anchor = data_node1->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(data1_out_anchor);
     for (const auto &node_peer_anchor : data1_out_anchor->GetPeerInDataAnchors()) {
       GE_ASSERT_NOTNULL(node_peer_anchor);
       const auto load_node = node_peer_anchor->GetOwnerNode();
@@ -1800,10 +1800,15 @@ Status BackendUtils::RemoveTransposeOp(const ComputeGraphPtr &graph) {
     }
   }
   for (const auto &node : del_nodes) {
-    const auto src_anchor = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, node->GetInDataAnchor(0)));
-    for (const auto &dst_anchor : node->GetOutDataAnchor(0)->GetPeerInDataAnchors()) {
-      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(node->GetOutDataAnchor(0), dst_anchor));
+    const auto in_anchor = node->GetInDataAnchor(0);
+    GE_ASSERT_NOTNULL(in_anchor);
+    const auto src_anchor = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(src_anchor);
+    GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(src_anchor, in_anchor));
+    const auto out_anchor = node->GetOutDataAnchor(0);
+    GE_ASSERT_NOTNULL(out_anchor);
+    for (const auto &dst_anchor : out_anchor->GetPeerInDataAnchors()) {
+      GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::RemoveEdge(out_anchor, dst_anchor));
       GE_ASSERT_GRAPH_SUCCESS(ge::GraphUtils::AddEdge(src_anchor, dst_anchor));
     }
 
@@ -1865,12 +1870,14 @@ Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodeP
       GE_ASSERT_SUCCESS(ApplyTransposeOp(graph1, transpose_info));
       GE_ASSERT_SUCCESS(RemoveTransposeOp(graph1));
       GE_ASSERT_SUCCESS(RemoveTransposeOp(graph2));
+      // 只做一次变换
       break;
     }
   } else {
     // 水平融合是两个图都需要变换
     for (const auto &same_input : fuse_info.GetSameInputMap()) {
-      auto process_transpose = [&](const ComputeGraphPtr &graph, const int32_t input_index) -> Status {
+      auto process_transpose = [&load_node, &transpose_info](const ComputeGraphPtr &graph,
+                                                             const int32_t input_index) -> Status {
         transpose_info.clear();
         GE_ASSERT_SUCCESS(GetCurAscLoadNode(graph, input_index, load_node));
         GE_ASSERT_SUCCESS(GetTransposeInfo(load_node, transpose_info));
@@ -1884,6 +1891,7 @@ Status BackendUtils::TuningSubgraphBeforeMerge(const NodePtr &node1, const NodeP
       };
       GE_ASSERT_SUCCESS(process_transpose(graph1, same_input.first));
       GE_ASSERT_SUCCESS(process_transpose(graph2, same_input.second));
+      // 只做一次变换
       break;
     }
   }

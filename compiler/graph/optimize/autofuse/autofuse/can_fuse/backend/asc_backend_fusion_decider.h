@@ -27,12 +27,12 @@ class AscBackendFusionDecider : public FusionDecider {
   AscBackendFusionDecider &operator=(const AscBackendFusionDecider &) = delete;
 
   // 检查两个节点是否可以垂直融合
-  bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) {
+  bool CanFuseVertical(const NodePtr &node1, const NodePtr &node2) override {
     return CanFuse(node1, node2);
   }
 
   // 检查两个节点是否可以水平融合
-  bool CanFuseHorizontal(const NodePtr &node1, const NodePtr &node2) {
+  bool CanFuseHorizontal(const NodePtr &node1, const NodePtr &node2) override {
     return CanFuse(node1, node2);
   }
 
@@ -45,10 +45,10 @@ class AscBackendFusionDecider : public FusionDecider {
    * @param counter 融合节点名命名计数指针
    * @return 融合后的节点指针，如果融合失败，则返回 nullptr
    */
-  NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter);
+  NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) override;
 
   // 获取融合对的优先级
-  uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2);
+  uint32_t GetFusionPairPriority(const NodePtr &node1, const NodePtr &node2) override;
 
  protected:
   /**
@@ -74,7 +74,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 如果融合成功，返回新节点的指针；否则返回 nullptr
    */
   NodePtr FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_graph,
-                   const NodeFuseInfo &node_fuse_info, const CounterPtr &counter);
+                   const NodeFuseInfo &node_fuse_info, const CounterPtr &counter) const;
 
   /**
    * 该函数将两个子图（subgraph1 和 subgraph2）根据循环进行合并, 合并后的子图将包含两个子图的所有节点和边
@@ -98,7 +98,7 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   Status GetAllFusePossibilityNodes(const ComputeGraphPtr &subgraph1, const ComputeGraphPtr &subgraph2,
                                     std::set<std::pair<NodePtr, NodePtr>> &fuse_possibility_map,
-                                    const NodeFuseInfo &node_fuse_info);
+                                    const NodeFuseInfo &node_fuse_info) const;
 
   /**
    * 该函数用于统一两个子图节点的轴信息，并判断它们是否可以融合。
@@ -118,7 +118,7 @@ class AscBackendFusionDecider : public FusionDecider {
    * @return 返回 SUCCESS 表示轴信息统一成功且可以融合，否则返回 FAILED
    */
   Status UnifySubgraphAxis(const NodePtr &node1, const NodePtr &node2, const NodeFuseInfo &fuse_info,
-                           AscGraphAxisMapping &graph_axis_map, bool need_flash = true);
+                           AscGraphAxisMapping &graph_axis_map, bool need_flash = true) const;
 
   /**
    * 该函数用于更新融合后的子图节点的轴属性。
@@ -243,7 +243,7 @@ class AscBackendFusionDecider : public FusionDecider {
    */
   Status LinkSubGraphNode(const NodePtr &subgraph_netoutput, const ComputeGraph::Vistor<NodePtr> &inputs,
                           const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map,
-                          std::vector<NodePtr> &del_data_nodes);
+                          std::vector<NodePtr> &del_data_nodes) const;
 
   /**
    * 该函数根据子图链接映射关系，将子图的输出节点（store_node）与输入节点（data_node）进行链接，并记录需要删除的节点
@@ -260,7 +260,7 @@ class AscBackendFusionDecider : public FusionDecider {
   Status LinkAscSubGraphNode(const NodePtr &node1, const NodePtr &node2, std::vector<NodePtr> &outputs,
                              const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
                              std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes,
-                             bool is_reduction);
+                             bool is_reduction) const;
 
   /**
    * 该函数用于将节点输出链接到data节点的输出节点上

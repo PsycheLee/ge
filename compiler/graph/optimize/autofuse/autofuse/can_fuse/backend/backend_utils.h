@@ -443,15 +443,13 @@ class BackendUtils {
    * 该函数用于把一个load的反推结果应用到另一个load上。
    * 它会根据 broadcast_info 和 transpose_info 修改节点的输出属性。
    *
-   * @param store_node 前序ascgraph的输出node。
    * @param load_node 当前ascgraph的输入load。
    * @param attr_info.broadcast_info 用于存储需要广播的轴信息的向量。
    * @param attr_info.transpose_info 用于存储需要转置的轴对信息的向量。
    * @param attr_info.slice_info 待扩展。
    * @return 如果操作成功，返回 SUCCESS；否则返回错误状态。
    */
-  static Status FusedApplyViewOp(const NodePtr &store_node, const NodePtr &load_node,
-                                 ViewOpAttrInfo &attr_info);
+  static Status FusedApplyViewOp(const NodePtr &load_node, ViewOpAttrInfo &attr_info);
 
   /**
    * 该函数用于将一个节点的输出 Tensor 信息转移到另一个节点。
@@ -608,13 +606,13 @@ class BackendUtils {
  private:
   static Status BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                             ViewOpAttrInfo &attr_info);
-  static Status BackSteppingViewOpTranspose(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                            ViewOpAttrInfo &attr_info);
-  static Status FusedBackSteppingViewOpSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+  static Status BackSteppingViewOpTranspose(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
+                                            const ViewOpAttrInfo &attr_info);
+  static Status FusedBackSteppingViewOpSlice(const TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                              ViewOpAttrInfo &attr_info);
   static Status FusedApplyViewOpBroadcast(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
                                           const ViewOpAttrInfo &attr_info);
-  static Status FusedApplyViewOpSlice(const AscNodeAttr *node_attr, AscTensorAttr *output_attr,
+  static Status FusedApplyViewOpSlice(const AscNodeAttr *node_attr, const AscTensorAttr *output_attr,
                                       const ViewOpAttrInfo &attr_info);
   static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
                                       ViewOpAttrInfo &attr_info, bool just_broadcast = false);

@@ -31,9 +31,7 @@ inline Status UpdateLoadNodeOutput(const NodePtr &data_node, AscTensorAttr *load
   return SUCCESS;
 }
 
-inline NodePtr CreateTransposeNode(AscGraph &asc_graph, const NodePtr &load_node,
-                                   const std::vector<std::pair<int64_t, int64_t>> &transpose_info, const size_t index) {
-  // OpDescBuilder transpose_op_desc_builder("Transpose_" + std::to_string(transpose_info.size() - 1 - index) + "_" +
+inline NodePtr CreateTransposeNode(AscGraph &asc_graph, const NodePtr &load_node, const size_t index) {
   OpDescBuilder transpose_op_desc_builder("Transpose_" + std::to_string(index) + "_" +
                                               load_node->GetName() + "_" +
                                               std::to_string(AutofuseUtils::GenUniqueNumber()),
@@ -305,7 +303,7 @@ inline Status InsertViewOpTranspose(AscGraph &asc_graph, const NodePtr &node,
   // 插入的transpose在load后面或着store前面均从上到下依次插入
   auto connect_node = static_cast<NodePtr>(node);
   for (auto index = 0U; index < transpose_info.size(); index++) {
-    const auto t_node = CreateTransposeNode(asc_graph, node, transpose_info, index);
+    const auto t_node = CreateTransposeNode(asc_graph, node, index);
     GE_ASSERT_NOTNULL(t_node);
     GE_ASSERT_SUCCESS(ConnectNodeWithLoadOrStore(connect_node, t_node));
     GE_ASSERT_SUCCESS(UpdateTransposeNodeAttrs(t_node, current_node_attr, transpose_info[index]));

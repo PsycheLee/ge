@@ -391,7 +391,7 @@ std::string CreateFuseNodeName(const NodePtr &node1, const NodePtr &node2, const
 }
 
 NodePtr AscBackendFusionDecider::FuseNode(NodePtr node1, NodePtr node2, const ComputeGraphPtr merged_graph,
-                                          const NodeFuseInfo &node_fuse_info, const CounterPtr &counter) {
+                                          const NodeFuseInfo &node_fuse_info, const CounterPtr &counter) const {
   auto graph = node1->GetOwnerComputeGraph();
   GE_ASSERT_EQ(graph, node2->GetOwnerComputeGraph());
 
@@ -487,7 +487,7 @@ Status AscBackendFusionDecider::LinkDataNode(InDataAnchorPtr &in_anchor, const N
 
 Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const NodePtr &node2,
     std::vector<ge::NodePtr> &outputs, const ComputeGraph::Vistor<NodePtr> &inputs, const NodeFuseInfo &node_fuse_info,
-    std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) {
+    std::vector<NodePtr> &del_data_nodes, std::vector<NodePtr> &del_output_and_store_nodes, bool is_reduction) const {
   for (const auto &subgraph_link : node_fuse_info.GetNode1ToNode2LinkMap()) {
     // 把data的输出achor和netoutput的peer out anchor replace
     GE_ASSERT_TRUE(static_cast<size_t>(subgraph_link.first) < outputs.size(), " size %zu VS size %zu.",
@@ -526,7 +526,7 @@ Status AscBackendFusionDecider::LinkAscSubGraphNode(const NodePtr &node1, const 
 Status AscBackendFusionDecider::LinkSubGraphNode(const NodePtr &subgraph_netoutput,
                                                  const ComputeGraph::Vistor<NodePtr> &inputs,
                                                  const std::vector<std::pair<int32_t, int32_t>> &subgraph_link_map,
-                                                 std::vector<NodePtr> &del_data_nodes) {
+                                                 std::vector<NodePtr> &del_data_nodes) const {
   for (const auto &subgraph_link : subgraph_link_map) {
     // 把data的输出achor和netoutput的peer out anchor replace
     auto netoutput_in_anchor = subgraph_netoutput->GetInDataAnchor(subgraph_link.first);
@@ -649,7 +649,7 @@ Status AscBackendFusionDecider::GetFusePossibilityLinkNodes(
 Status AscBackendFusionDecider::GetAllFusePossibilityNodes(const ComputeGraphPtr &subgraph1,
                                                            const ComputeGraphPtr &subgraph2,
                                                            std::set<std::pair<NodePtr, NodePtr>> &fuse_possibility_map,
-                                                           const NodeFuseInfo &node_fuse_info) {
+                                                           const NodeFuseInfo &node_fuse_info) const {
   const auto subgraph1_input_nodes = subgraph1->GetInputNodes();
   GE_ASSERT_EQ(subgraph1_input_nodes.size(), static_cast<size_t>(node_fuse_info.GetNode1InDataSize()));
   const auto subgraph2_input_nodes = subgraph2->GetInputNodes();
@@ -764,7 +764,7 @@ ComputeGraphPtr AscBackendFusionDecider::MergeGraphToFusedAscBackendNode(const C
 
 Status AscBackendFusionDecider::UnifySubgraphAxis(const NodePtr &node1, const NodePtr &node2,
                                                   const NodeFuseInfo &fuse_info, AscGraphAxisMapping &graph_axis_map,
-                                                  bool need_flash) {
+                                                  bool need_flash) const {
   if (graph_axis_map.CreateSubGraphAxisMapInfo(node1, node2, fuse_info) != SUCCESS) {
     GELOGD("node %s(%s) and node %s(%s) can't align axis info, can fuse false.", node1->GetNamePtr(),
            node1->GetType().c_str(), node2->GetNamePtr(), node2->GetType().c_str());

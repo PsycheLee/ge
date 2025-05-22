@@ -150,7 +150,8 @@ Status NodeFuseInfo::GetFuseNodeInput(const NodePtr &node1, const NodePtr &node2
 }
 
 Status NodeFuseInfo::GetFuseNodeOutput(const NodePtr &node1, const NodePtr &node2,
-                                       std::vector<int32_t> &node1_output_map, std::vector<int32_t> &node2_output_map) {
+                                       std::vector<int32_t> &node1_output_map,
+                                       std::vector<int32_t> &node2_output_map) const {
   std::vector<int32_t> node1_map(node1_out_data_size_, 0);
   std::vector<int32_t> node2_map(node2_out_data_size_, 0);
   GE_ASSERT_SUCCESS(GetNodeOutputMap(node1, node2, node1_map));
@@ -291,7 +292,7 @@ Status AscGraphAxisMapping::GetCurAscNodeAttrs(const NodePtr &parent_node, const
   return SUCCESS;
 }
 
-bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const InDataAnchorPtr &in_anchor) {
+bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const InDataAnchorPtr &in_anchor) const {
   ComputeGraphPtr graph;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
   GE_ASSERT_SUCCESS(BackendUtils::UpdateSubgraphOutputAttr(graph, peer_node));
@@ -322,7 +323,7 @@ bool AscGraphAxisMapping::AscNodeInputIsSimplestLoad(const NodePtr &peer_node, c
 
 Status AscGraphAxisMapping::GetPreAscBackendNodeAndAnchor(const NodePtr &node, const NodePtr &peer_node,
                                                           const InDataAnchorPtr &fused_in_anchor, NodePtr &asc_node,
-                                                          InDataAnchorPtr &netoutput_in_anchor) {
+                                                          InDataAnchorPtr &netoutput_in_anchor) const {
   ComputeGraphPtr graph;
   GE_ASSERT_SUCCESS(BackendUtils::GetNodeFusedGraph(peer_node, graph));
   auto anchor_index = 0U;
@@ -427,7 +428,7 @@ Status AscGraphAxisMapping::GetPreNodeAscGraphAttrs(const NodePtr &node, const i
 }
 
 Status AscGraphAxisMapping::GetCurNodeAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
-                                            std::vector<ge::Expression> &repeats) {
+                                            std::vector<ge::Expression> &repeats) const {
   if (node->GetType() == kAscBackendType) {
     GE_ASSERT_SUCCESS(GetCurAscNodeAttrs(node, index, axis, repeats));
   } else if (node->GetType() == kFusedAscBackendType) {
@@ -551,7 +552,7 @@ Status AscGraphAxisMapping::FindAxisIndex(std::vector<ge::Expression> &node_repe
 bool AscGraphAxisMapping::CanAxisMap(std::vector<int64_t> &node1_axis, std::vector<ge::Expression> &node1_repeats,
                                      std::vector<int64_t> &node2_axis, std::vector<ge::Expression> &node2_repeats,
                                      AxisPairSet &node1_map, AxisPairSet &node2_map, AxisPairSet &temp_node1_map,
-                                     AxisPairSet &temp_node2_map) {
+                                     AxisPairSet &temp_node2_map) const {
   temp_node1_map.clear();
   temp_node2_map.clear();
   if (node1_repeats.size() >= node2_repeats.size()) {
@@ -704,7 +705,7 @@ Status AscGraphAxisMapping::CheckSubGraphtVerticalAxisMapping(const NodePtr &nod
 }
 
 Status AscGraphAxisMapping::CheckAndFillAxisMap(AxisPairSet &node1_map, AxisPairSet &node2_map,
-                                                AxisPairSet &temp_node1_map, AxisPairSet &temp_node2_map) {
+                                                AxisPairSet &temp_node1_map, AxisPairSet &temp_node2_map) const {
   if (node1_map.empty()) {
     node1_map = temp_node1_map;
     node2_map = temp_node2_map;

@@ -162,7 +162,7 @@ struct NodeFuseInfo {
    * @return 如果成功生成输出映射关系，返回SUCCESS；否则返回相应的错误码
    */
   Status GetFuseNodeOutput(const NodePtr &node1, const NodePtr &node2, std::vector<int32_t> &node1_output_map,
-                           std::vector<int32_t> &node2_output_map);
+                           std::vector<int32_t> &node2_output_map) const;
 
   /**
    * 该函数用于获取两个节点之间的输出映射关系。
@@ -302,7 +302,7 @@ class AscGraphAxisMapping {
    * @return 返回SUCCESS表示获取成功，返回FAILED表示获取失败
    */
   Status GetCurNodeAttrs(const NodePtr &node, const int32_t index, std::vector<int64_t> &axis,
-                         std::vector<ge::Expression> &repeats);
+                         std::vector<ge::Expression> &repeats) const;
 
   /**
    * 该函数用于找到节点（node_repeats）在基准信息（base_repeats）中的索引。
@@ -397,7 +397,7 @@ class AscGraphAxisMapping {
    */
   bool CanAxisMap(std::vector<int64_t> &node1_axis, std::vector<ge::Expression> &node1_repeats,
                   std::vector<int64_t> &node2_axis, std::vector<ge::Expression> &node2_repeats, AxisPairSet &node1_map,
-                  AxisPairSet &node2_map, AxisPairSet &temp_node1_map, AxisPairSet &temp_node2_map);
+                  AxisPairSet &node2_map, AxisPairSet &temp_node1_map, AxisPairSet &temp_node2_map) const;
 
   /**
    * 该函数用于获取指定节点的前置节点的子图属性信息，包括轴和尺寸信息。
@@ -439,7 +439,7 @@ class AscGraphAxisMapping {
    * @param in_anchor 输入节点的输入数据锚点指针（输入参数），表示需要检查的输入端。
    * @return 如果输入节点的输入是最简单的 Load 操作，则返回 true；否则返回 false。
    */
-  bool AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const InDataAnchorPtr &in_anchor);
+  bool AscNodeInputIsSimplestLoad(const NodePtr &peer_node, const InDataAnchorPtr &in_anchor) const;
 
   /**
    * 该函数用于判断指定节点的前置节点的输入是否为纯粹的load操作。
@@ -488,7 +488,7 @@ class AscGraphAxisMapping {
    */
   Status GetPreAscBackendNodeAndAnchor(const NodePtr &node, const NodePtr &peer_node,
                                        const InDataAnchorPtr &fused_in_anchor, NodePtr &asc_node,
-                                       InDataAnchorPtr &netoutput_in_anchor);
+                                       InDataAnchorPtr &netoutput_in_anchor) const;
 
   /**
    * 该函数用于检查两个子图的水平轴映射关系，确保它们的节点轴和调度轴能够正确映射。
@@ -528,7 +528,7 @@ class AscGraphAxisMapping {
    * @return 表示映射检查成功，返回 FAILED 表示映射失败，无法进行后续融合操作。
    */
   Status CheckAndFillAxisMap(AxisPairSet &node1_map, AxisPairSet &node2_map, AxisPairSet &temp_node1_map,
-                             AxisPairSet &temp_node2_map);
+                             AxisPairSet &temp_node2_map) const;
 
  private:
   AxisPairSet node1_map_;
