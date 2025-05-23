@@ -463,7 +463,7 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
     LocalTensor<T> inter_buf = tmp_buf.template ReinterpretCast<T>();
     inter_buf.SetSize(offset * dst_z);
     LocalTensor<uint8_t> left_buf = tmp_buf[offset * dst_z * sizeof(T)];
-    Broadcast(inter_buf, src, offset, 1, 0, offset, dst_z, 0, left_buf); // (A1A, 1) -> (A1A, B)
+    Broadcast(inter_buf, src, offset, 1, 0, offset, dst_z, 0, left_buf, last_dim_stride); // (A1A, 1) -> (A1A, B)
     AscendC::PipeBarrier<PIPE_V>();
     // (A, 1, AB) -> (A, B, AB)
     Broadcast(dst, inter_buf, src_m, 1, dst_k * dst_z, dst_m, dst_n, dst_k * dst_z, left_buf);

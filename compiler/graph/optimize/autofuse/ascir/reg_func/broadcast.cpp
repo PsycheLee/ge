@@ -17,13 +17,46 @@
 
 namespace ge {
 namespace ascir {
-bool NeedExtraTmpBuf(const ge::AscNode &node)
+std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &node)
 {
-  constexpr size_t dim_four = 4U;
   AscNodeOutputs node_outputs = node.outputs;
   AscNodeInputs node_inputs = node.inputs;
-  if (node_outputs[0].attr.vectorized_axis.size() != dim_four ||
-    node_inputs[0].attr.vectorized_axis.size() != dim_four) {
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf;
+  GELOGD("Node %s[%s] input[%u] need extra buffer size.", node.GetTypePtr(), node.GetNamePtr());
+  Expression total_size = ge::Symbol(8192);
+  GE_CHECK_NOTNULL_EXEC(node.GetOwnerComputeGraph(), return tmp_buf;);
+  auto attr = node.GetOwnerComputeGraph()->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GE_CHECK_NOTNULL_EXEC(attr, return tmp_buf;);
+  ge::Expression a_axis_size = ge::Symbol(1);
+  ge::Expression b_axis_size = ge::Symbol(1);
+  for (size_t i = 0; i < node_outputs[0].attr.vectorized_strides.size(); i++) {
+    uint64_t vectorized_axis_id = node_outputs[0].attr.vectorized_axis[i];
+    ge::Expression size_exp = attr->axis[vectorized_axis_id]->size;
+    if (i == node_outputs[0].attr.vectorized_strides.size() - 1) {
+      constexpr int32_t align_size = 8;
+      size_exp = sym::Align(size_exp, align_size);
+    }
+
+    if (node_outputs[0].attr.vectorized_strides[i] == ge::Symbol(0) &&
+        node_inputs[0].attr.vectorized_strides[i] != ge::Symbol(0)) {
+      a_axis_size = sym::Mul(a_axis_size, size_exp);
+    } else {
+      b_axis_size = sym::Mul(b_axis_size, size_exp);
+    }
+  }
+  total_size = sym::Mul(sym::Mul(a_axis_size, b_axis_size),
+    ge::Symbol(ge::GetSizeByDataType(node_outputs[0].attr.dtype))) + total_size;
+  return GetTmpBuffer(total_size);
+}
+
+bool NeedExtraTmpBuf(const ge::AscNode &node)
+{
+  constexpr size_t dim_three = 3U;
+  AscNodeOutputs node_outputs = node.outputs;
+  AscNodeInputs node_inputs = node.inputs;
+  if (!(node_outputs[0].attr.vectorized_axis.size() >= dim_three &&
+    node_outputs[0].attr.vectorized_axis.size() == node_inputs[0].attr.vectorized_axis.size()) ||
+    node_inputs[0].attr.vectorized_strides.back() != 0) {
     return false;
   }
   bool prev_status = false;
@@ -43,7 +76,7 @@ bool NeedExtraTmpBuf(const ge::AscNode &node)
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBroadCastTmpSize(const ge::AscNode &node)
 {
   if (NeedExtraTmpBuf(node)) {
-    return GetInputDataSizeTmpBuffer(node);
+    return GetExtraTmpBuf(node);
   } else {
     return CalcDefaultTmpSize(node);
   }

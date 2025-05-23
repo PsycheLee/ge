@@ -2783,6 +2783,7 @@ void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &curr
   std::vector<std::string> dst_size(vectorize_axis_size, "0");
   GetBroadcastSizeParameters(tpipe, output, merge_groups, true, src_size);
   GetBroadcastSizeParameters(tpipe, output, merge_groups, false, dst_size);
+  std::string last_dim_stride = BroadcastGetLastDimStride(tpipe, input, merge_groups);
   if (vectorize_axis_size == kAxisSizeThree) {
     src_size.insert(src_size.begin(), "1");
     dst_size.insert(dst_size.begin(), "1");
@@ -2792,7 +2793,7 @@ void BroadcastTwoAxis(const TPipe &tpipe, const std::vector<ascir::AxisId> &curr
     input << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, input) << "], " << src_size[kAxisIndex0] << ", " <<
     src_size[kAxisIndex1] << ", " << src_size[kAxisIndex2] << ", " << src_size[kAxisIndex3] << ", " <<
     dst_size[kAxisIndex0] << ", " << dst_size[kAxisIndex1] << ", " << dst_size[kAxisIndex2] << ", " <<
-    dst_size[kAxisIndex3] << ", " <<tpipe.tmp_buf << ");" << std::endl;
+    dst_size[kAxisIndex3] << ", " <<tpipe.tmp_buf << ", " << last_dim_stride << ");" << std::endl;
   result = ss.str();
 }
 
