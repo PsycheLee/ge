@@ -92,6 +92,8 @@ class AtomicAddrCleanPass : public GraphPass {
 
   bool IsConnectNoTaskNode(const NodePtr &node) const;
 
+  bool RefVariable(const NodePtr &node) const;
+
   bool IsOutputIndexPeerInputAtomic(const NodePtr &node, int64_t output_index);
 
   bool CheckSkipInsertInLoopGraph(const NodePtr &node);
@@ -106,7 +108,7 @@ class AtomicAddrCleanPass : public GraphPass {
 
   std::vector<NodePtr> hcom_node_vec_;
   bool is_loop_graph_ = false;
-  std::vector<NodePtr> connect_notask_node_;
+  std::vector<NodePtr> need_gentask_atomic_node_;
 };
 }  // namespace ge
 
