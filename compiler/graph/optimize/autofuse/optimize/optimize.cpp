@@ -401,7 +401,6 @@ bool IsAllReduce(ge::AscNode &node) {
 }
 
 Status ExpandDimsAtFirst(ascir::ImplGraph &owner_graph, const std::string &name, const ge::Expression &size) {
-  GELOGD("Expand dims at first for graph %s, axis name:%s, axis size:%s", owner_graph.GetName().c_str(), name.c_str(), size.ToString());
   const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(owner_graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
   GELOGD("before: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
   const auto src_axes = graph_attr->axis; // copy
