@@ -823,7 +823,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForNeg) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForNPow) {
-  TestForElementWise("pow", "Pow");
+  TestForBroadCast("pow", "Pow");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLogicalNot) {
@@ -4321,8 +4321,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 7);
@@ -4339,10 +4339,10 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectEq(0, Mod(s7, (s3 / (s6))))",
-                                                "ExpectLe(0, (s1 - (-1 + s4)))",
+                                                "ExpectLe(0, Floor((s1 - (-1 + s4))))",
                                                 "ExpectLe(0, s7)",
                                                 "ExpectLe(0, s0)",
-                                                "ExpectLe(0, (s2 - (-1 + s5)))"};
+                                                "ExpectLe(0, Floor((s2 - (-1 + s5))))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4370,8 +4370,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     // NCHW
     builder.Destroy();
@@ -4383,8 +4383,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
     ASSERT_EQ(out_shape->GetDim(1), s7);
-    ASSERT_EQ(out_shape->GetDim(2), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(3), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
     // NCHW NHWC
     builder.Destroy();
     BuildConv2DInferContext(builder, {s0, s3, s1, s2}, {s7, s4, s5, s6}, input_list0, input_list1, input_list2, 1,
@@ -4395,8 +4395,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
     ASSERT_EQ(out_shape->GetDim(1), s7);
-    ASSERT_EQ(out_shape->GetDim(2), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(3), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
     // 分组卷积
     builder.Destroy();
     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
@@ -4415,8 +4415,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
 
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4475,8 +4475,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
 
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(4)+s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(4)+s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(4)+s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(4)+s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4525,8 +4525,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1 - (s4 - Symbol(1)) * Symbol(2));
-    ASSERT_EQ(out_shape->GetDim(2), s2 - (s5 - Symbol(1)) * Symbol(2));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1 - (s4 - Symbol(1)) * Symbol(2)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2 - (s5 - Symbol(1)) * Symbol(2)));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4614,8 +4614,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(1) + s1 - (s4 - Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(1) + s2 - (s5 - Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(1) + s1 - (s4 - Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(1) + s2 - (s5 - Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4674,11 +4674,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     // 48
     ASSERT_EQ(out_shape->GetDim(0), s0);
     // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), (Symbol(2) * sym::Floor((s4 - Symbol(2)) / Symbol(2))
-      - Symbol(1) + sym::Mod(s4 - Symbol(2), Symbol(2)) + s1 - (s4 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s4 - Symbol(2)) / Symbol(2))
+      - Symbol(1) + sym::Mod(s4 - Symbol(2), Symbol(2)) + s1 - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), (Symbol(2) * sym::Floor((s5 - Symbol(2)) / Symbol(2))
-      - Symbol(1) + sym::Mod(s5 - Symbol(2), Symbol(2)) + s2 - (s5 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s5 - Symbol(2)) / Symbol(2))
+      - Symbol(1) + sym::Mod(s5 - Symbol(2), Symbol(2)) + s2 - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 64
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
@@ -4748,9 +4748,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     // 48
     ASSERT_EQ(out_shape->GetDim(0), s0);
     // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), (s1 - Symbol(1) - (s4 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((s1 - Symbol(1) - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), (s2 - Symbol(1) - (s5 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((s2 - Symbol(1) - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 64
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();

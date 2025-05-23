@@ -446,11 +446,11 @@ TEST_F(CacheableTilingUt, TilingAppendDfxInfo_Ok_ArgsExceptionWithTilingCacheEna
   EXPECT_EQ(dump_data[7], 256);    // input_1 dim[2]
   EXPECT_EQ(dump_data[8], 0);      // output_1 shape, use 0 as default placeholder
   // 校验DfxInfo的缓存
-  ASSERT_EQ(tiling_cache.GetTilingCacheValue().dfx_dump_data_num, 4);
+  ASSERT_EQ(tiling_cache.GetTilingCacheValue().dfx_dump_data_num, 6);
   auto cached_dump_data = tiling_cache.GetTilingCacheValue().dfx_dump_data_holder.get();
   std::vector<uint64_t> dump_data_vec(cached_dump_data,
                                       cached_dump_data + tiling_cache.GetTilingCacheValue().dfx_dump_data_num);
-  std::vector<uint64_t> expected_dump_data_vec{8224, 8224, 1, 2};
+  std::vector<uint64_t> expected_dump_data_vec{8224, 8224, 1, 2, 0, 0};
   ASSERT_NE(cached_dump_data, nullptr);
   EXPECT_EQ(dump_data_vec, expected_dump_data_vec);
   ge::DumpStub::GetInstance().Clear();
@@ -461,11 +461,13 @@ TEST_F(CacheableTilingUt, TilingAppendDfxInfo_Ok_ArgsExceptionWithTilingCacheEna
   dfx_info_kernel_run();
   ASSERT_EQ(ge::DumpStub::GetInstance().GetDynamicUnits().size(), 1);
   dump_data = ge::DumpStub::GetInstance().GetDynamicUnits()[0];
-  ASSERT_EQ(dump_data.size(), 4);  // 第二次命中缓存, 只包含size
+  ASSERT_EQ(dump_data.size(), 6);  // 第二次命中缓存, 只包含size, shape部分dim_num填写0
   EXPECT_EQ(dump_data[0], 8224);   // input_1 size
   EXPECT_EQ(dump_data[1], 8224);   // output_1 size
   EXPECT_EQ(dump_data[2], 1);      // workspace_size_1
   EXPECT_EQ(dump_data[3], 2);      // workspace_size_2
+  EXPECT_EQ(dump_data[4], 0);      // input_1 dim_num
+  EXPECT_EQ(dump_data[5], 0);      // output_1 dim_num
   ge::DumpStub::GetInstance().Clear();
 }
 }  // namespace kernel

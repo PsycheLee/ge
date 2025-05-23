@@ -18,6 +18,10 @@ ValueHolderPtr CreateBuildTensorAttr(const ge::NodePtr &node, int32_t index, Ten
 ValueHolderPtr BuildTensor(const ge::NodePtr &node, int32_t index, TensorPlacement placement,
                            const ValueHolderPtr &storage_shape, const ValueHolderPtr &addr);
 
+// RefTensor只保存地址，不管理生命周期
+ValueHolderPtr BuildRefTensor(const ge::NodePtr &node, int32_t index, TensorPlacement placement,
+                                   const ValueHolderPtr &storage_shape, const ValueHolderPtr &addr);
+
 ValueHolderPtr BuildTensorWithoutGuarder(const ge::NodePtr &node, int32_t index, TensorPlacement placement,
                                          const ValueHolderPtr &storage_shape, const ValueHolderPtr &addr);
 

@@ -215,7 +215,7 @@ ge::graphStatus SaveMixL0ExceptionDump(KernelContext *context, RtFFTSKernelLaunc
   }
   size_t work_size = workspace->GetSize();
   GELOGD("need_assert:%u, work_size:%zu.", need_assert, work_size);
-  auto work_addrs = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+  auto work_addrs = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   FE_ASSERT_NOTNULL(work_addrs);
   for (size_t i = 0; i < work_size; i++) {
     uint64_t w_size = work_addrs[i]->GetSize();
@@ -303,7 +303,7 @@ ge::graphStatus FFTSUpdateMixL2Args(KernelContext *context) {
     InitMixL2Addrs(arg_index++, shape_buffer->GetAddr(), args_host_data);
   }
   FE_ASSERT_GRAPH_SUCCESS(SaveMixL0ExceptionDump(context, rt_args, io_addr_num, workspace, shape_buffer));
-  auto work_addr = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+  auto work_addr = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   for (size_t i = 0; i < work_size; ++i) {
     InitMixL2Addrs(arg_index++, work_addr[i]->GetAddr(), args_host_data);
   }
@@ -359,7 +359,7 @@ ge::graphStatus MixL2UpdateGeExceptionDumpInfo(const KernelContext *context, ger
   FE_ASSERT_NOTNULL(workspace);
   // workspace
   size_t work_size = workspace->GetSize();
-  auto workspace_addrs_data = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+  auto workspace_addrs_data = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   for (size_t i = 0U; i < work_size; ++i) {
     FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = static_cast<uintptr_t>(ge::PtrToValue(workspace_addrs_data[i]->GetAddr()));

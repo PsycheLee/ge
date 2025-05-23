@@ -163,11 +163,12 @@ struct AiKernelLaunchContext {
           io_arg->is_input, false, io_arg->folded_first, io_arg->dyn_desc, io_arg->data_size};
       io_args_info.SetIoArgByIndex(1, tmp_io_arg);
     }
-    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
-    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    work_space = ContinuousVector::Create<GertTensorData *>(0);
+    clean_work_space = ContinuousVector::Create<GertTensorData *>(0);
     store_shape.MutableStorageShape() = shape;
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
     mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+    work_space_gtd = GertTensorData(mem_block.GetAddr(), mem_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
   }
 
   AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape,
@@ -194,11 +195,12 @@ struct AiKernelLaunchContext {
     auto args_info_desc_holder = CreateDefaultArgsInfoDesc(input_num, output_num);
     auto args_info_desc = reinterpret_cast<ArgsInfosDesc *>(args_info_desc_holder.get());
     launch_args = RtKernelLaunchArgsEx::Create(node_desc, *args_info_desc);
-    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
-    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    work_space = ContinuousVector::Create<GertTensorData *>(0);
+    clean_work_space = ContinuousVector::Create<GertTensorData *>(0);
     store_shape.MutableStorageShape() = shape;
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
     mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+    work_space_gtd = GertTensorData(mem_block.GetAddr(), mem_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
   }
   AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape, bool need_overflow,
                         TensorAddress overflow_addr, bool is_mix = false)
@@ -226,11 +228,12 @@ struct AiKernelLaunchContext {
     launch_args = RtKernelLaunchArgsEx::Create(node_desc, *args_info_desc);
     auto launch_args_ex = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_args.get());
     *launch_args_ex->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kOverflowAddr) = overflow_addr;
-    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
-    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    work_space = ContinuousVector::Create<GertTensorData *>(0);
+    clean_work_space = ContinuousVector::Create<GertTensorData *>(0);
     store_shape.MutableStorageShape() = shape;
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
     mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+    work_space_gtd = GertTensorData(mem_block.GetAddr(), mem_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
   }
 
   AiKernelLaunchContext(size_t input_num, size_t output_num, uint64_t io_addr, const Shape &shape, bool need_overflow,
@@ -261,11 +264,12 @@ struct AiKernelLaunchContext {
     auto launch_args_ex = reinterpret_cast<RtKernelLaunchArgsEx *>(launch_args.get());
     *launch_args_ex->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kOverflowAddr) = overflow_addr;
     *launch_args_ex->GetArgsPointer<TensorAddress>(RtKernelLaunchArgsEx::ArgsType::kShapeBufferAddr) = shape_buffer_addr;
-    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
-    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(0);
+    work_space = ContinuousVector::Create<GertTensorData *>(0);
+    clean_work_space = ContinuousVector::Create<GertTensorData *>(0);
     store_shape.MutableStorageShape() = shape;
     memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
     mem_block.ReInit(&single_stream_l2_allocator, &block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+    work_space_gtd = GertTensorData(mem_block.GetAddr(), mem_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
   }
 
   KernelContext *WithFlag(uint64_t block_dim = 1) {
@@ -299,23 +303,23 @@ struct AiKernelLaunchContext {
   }
 
   AiKernelLaunchContext &WorkSpace(size_t size) {
-    work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(size);
+    work_space = ContinuousVector::Create<GertTensorData *>(size);
     auto work_space_vector = reinterpret_cast<ContinuousVector *>(work_space.get());
     work_space_vector->SetSize(size);
-    auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+    auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
     for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-      work_space_ptr[i] = &mem_block;
+      work_space_ptr[i] = &work_space_gtd;
     }
     return *this;
   }
 
   AiKernelLaunchContext &CleanWorkSpace(size_t size) {
-    clean_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(size);
+    clean_work_space = ContinuousVector::Create<GertTensorData *>(size);
     auto work_space_vector = reinterpret_cast<ContinuousVector *>(clean_work_space.get());
     work_space_vector->SetSize(size);
-    auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+    auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
     for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-      work_space_ptr[i] = &mem_block;
+      work_space_ptr[i] = &work_space_gtd;
     }
     return *this;
   }
@@ -414,6 +418,7 @@ struct AiKernelLaunchContext {
   GertTensorData tensor_datas[10];
   WorkerSpace worker_space;
   memory::MultiStreamMemBlock mem_block;
+  GertTensorData work_space_gtd;
   ge::MemBlock block;
   void *tensor_addr;
   bool is_mix_vec;

@@ -50,7 +50,7 @@ TEST_F(FFTSAtomicKernelTestUT, test_ffts_atomic_update_args) {
     work_space_ptr[i] = level_2_allocator->Malloc(2);
   }
 
-  auto l1_work_space = ContinuousVector::Create<memory::MultiStreamMemBlock *>(4);
+  auto l1_work_space = ContinuousVector::Create<GertTensorData *>(4);
   auto l1_work_space_vector = reinterpret_cast<ContinuousVector *>(l1_work_space.get());
   l1_work_space_vector->SetSize(4);
   constexpr uint64_t stub_mem_hbm_addr = 0x22;
@@ -59,9 +59,10 @@ TEST_F(FFTSAtomicKernelTestUT, test_ffts_atomic_update_args) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
-  auto l1_work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(l1_work_space_vector->MutableData());
+  GertTensorData workspace_gtd = GertTensorData(ms_block.GetAddr(), ms_block.GetSize(), TensorPlacement::kOnDeviceHbm, 0);
+  auto l1_work_space_ptr = reinterpret_cast<GertTensorData **>(l1_work_space_vector->MutableData());
   for (size_t i = 0; i < l1_work_space_vector->GetSize(); i++) {
-    l1_work_space_ptr[i] = &ms_block;
+    l1_work_space_ptr[i] = &workspace_gtd;
   }
 
   AICoreThreadParam thread_param{0};

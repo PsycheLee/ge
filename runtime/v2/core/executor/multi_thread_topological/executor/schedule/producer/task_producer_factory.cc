@@ -24,7 +24,7 @@ TaskProducer *TaskProducerFactory::Create(const TaskProducerConfig &cfg) const {
       break;
 
     case TaskProducerType::KERNEL:
-      producer = new (std::nothrow) KernelTaskProducer(cfg.prepared_task_count);
+      producer = new (std::nothrow) KernelTaskProducer(cfg.prepared_task_count, cfg.thread_num);
       break;
 
     case TaskProducerType::OP:

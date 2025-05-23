@@ -23,6 +23,8 @@ enum class BuildTensorInputs {
 constexpr const ge::char_t *kBuildTensor = "BuildTensor";
 ge::graphStatus BuildTensor(KernelContext *context);
 
+ge::graphStatus BuildRefTensor(KernelContext *context);
+
 constexpr const ge::char_t *kSplitTensorForOutputData = "SplitTensorForOutputData";
 ge::graphStatus SplitTensorForOutputData(KernelContext *context);
 

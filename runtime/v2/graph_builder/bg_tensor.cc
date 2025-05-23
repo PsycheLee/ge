@@ -41,6 +41,15 @@ ValueHolderPtr BuildTensor(const ge::NodePtr &node, int32_t index, TensorPlaceme
   return tensor;
 }
 
+ValueHolderPtr BuildRefTensor(const ge::NodePtr &node, int32_t index, TensorPlacement placement,
+                                         const ValueHolderPtr &storage_shape, const ValueHolderPtr &addr) {
+  DevMemValueHolderPtr tensor = nullptr;
+  auto tensor_attr = CreateBuildTensorAttr(node, index, placement);
+  tensor = DevMemValueHolder::CreateSingleDataOutput("BuildRefTensor", {storage_shape, addr, tensor_attr},
+                                                     node->GetOpDescBarePtr()->GetStreamId());
+  return tensor;
+}
+
 ValueHolderPtr CopyD2H(const ge::NodePtr &node, int32_t out_index, const ValueHolderPtr &storage_shape,
                        const ValueHolderPtr &addr) {
   if (node->GetAllOutDataAnchorsSize() <= static_cast<size_t>(out_index)) {

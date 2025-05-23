@@ -16,6 +16,7 @@ namespace gert {
 struct TaskProducerConfig {
   TaskProducerType type{kTaskProducerTypeDefault};
   size_t prepared_task_count{kTaskProducerPreparedTaskDefault};
+  size_t thread_num{0U};
 };
 }  // namespace gert
 

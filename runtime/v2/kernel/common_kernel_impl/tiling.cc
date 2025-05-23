@@ -62,8 +62,7 @@ std::vector<std::string> TilingAppendWorkSpaceTracer(const KernelContext *contex
 
 size_t DfxCalcShapeSizeNum(const KernelContext *context,
                            const TypedContinuousVector<optiling::ArgsIndexToIoIndex> &args_idx_to_io_idx) {
-  // 计算shape_size_num
-  size_t shape_size_num = 0UL;
+  size_t shape_size_num = 0UL; // dim_num和dim_value的总个数
   const auto args_idx_to_io_idx_vec = args_idx_to_io_idx.GetData();
   for (size_t i = 0UL; i < args_idx_to_io_idx.GetSize(); i++) {
     const auto io_index = args_idx_to_io_idx_vec[i].io_index;
@@ -139,14 +138,19 @@ ge::graphStatus DfxGetDumpDataFromCache(const TilingCache *const tiling_cache, u
 }
 
 ge::graphStatus DfxAddDumpDataToCache(TilingCache *const tiling_cache, const uint64_t *const dump_addr,
-                                      const size_t dump_data_num) {
+                                      const size_t size_info_num, const size_t shape_info_num) {
   auto &cache_value = tiling_cache->GetTilingCacheValue();
-  cache_value.dfx_dump_data_num = dump_data_num;
-  cache_value.dfx_dump_data_holder.reset(new (std::nothrow) uint64_t[dump_data_num]);
+  cache_value.dfx_dump_data_num = size_info_num + shape_info_num;
+  cache_value.dfx_dump_data_holder.reset(new (std::nothrow) uint64_t[cache_value.dfx_dump_data_num]());
   GE_ASSERT_NOTNULL(cache_value.dfx_dump_data_holder);
-  errno_t ret = memcpy_s(cache_value.dfx_dump_data_holder.get(), cache_value.dfx_dump_data_num * sizeof(uint64_t),
-                         dump_addr, dump_data_num * sizeof(uint64_t));
+  errno_t ret = memcpy_s(cache_value.dfx_dump_data_holder.get(), size_info_num * sizeof(uint64_t), dump_addr,
+                         size_info_num * sizeof(uint64_t));
   GE_ASSERT_EOK(ret, "[TilingAppendDfxInfo] copy args size to cache failed ret[%d]", ret);
+  // 后续命中缓存不上报shape信息, 尾部输入输出个数的dim_num表示0
+  uint64_t *shape_addr = cache_value.dfx_dump_data_holder.get() + size_info_num;
+  for (size_t i = 0UL; i < shape_info_num; i++) {
+    *shape_addr++ = 0UL;
+  }
   return ge::GRAPH_SUCCESS;
 }
 
@@ -653,6 +657,9 @@ ge::graphStatus FormatArgsException(KernelContext *context, const size_t fixed_i
   GE_ASSERT_SUCCESS(DfxUpdateTensorSizeAndShape(context, dump_addr, args_size_num, workspace_num, *args_idx_to_io_idx));
 
   if (IsLogEnable(GE_MODULE_NAME, DLOG_INFO)) {
+    const auto &tiling_data = launch_arg->GetTilingData();
+    GELOGI("[TilingAppendDfxInfo] capacity: %zu, data size: %zu, args size: %zu, workspace size: %zu, shape size: %zu",
+           tiling_data.GetCapacity(), tiling_data.GetDataSize(), args_size_num, workspace_num, shape_size_num);
     for (size_t i = 0U; i < (args_size_num + workspace_num); i++) {
       GELOGI("[TilingAppendDfxInfo] size idx[%zu], val[%llu], atomic index[%llu]", i, *(dump_addr + i), atomic_index);
     }
@@ -665,7 +672,7 @@ ge::graphStatus FormatArgsException(KernelContext *context, const size_t fixed_i
     GE_ASSERT_NOTNULL(arg_cache_info.tiling_cache);
     // 为优化性能, 算子第二次执行(即命中缓存), 不再上报Shape信息, 因此dump_data_num只包含arg和workspace
     GE_ASSERT_SUCCESS(DfxAddDumpDataToCache(static_cast<TilingCache *>(arg_cache_info.tiling_cache), dump_addr,
-                                            args_size_num + workspace_num));
+                                            args_size_num + workspace_num, args_idx_to_io_idx->GetSize()));
   }
 
   return ge::GRAPH_SUCCESS;

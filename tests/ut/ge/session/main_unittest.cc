@@ -841,6 +841,17 @@ TEST_F(UtestMain, GeFlags_framework_0_version_error) {
   EXPECT_NE(ret, 0);
 }
 
+TEST_F(UtestMain, GeFlagsFramework0_Fail_UnsupportedVersion) {
+  std::string weight = AtcFileFactory::Generatefile1("--weight=", "add.pb");
+  char *argv[] = {"atc",
+                  "--mode=0",
+                  "--framework=0",
+                  const_cast<char *>(weight.c_str()),
+                  "--soc_version=Ascend910_9391"};
+  int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
+  EXPECT_NE(ret, 0);
+}
+
 TEST_F(UtestMain, GeFlags_framework_0_weight_error) {
   char *argv[] = {"atc",
                   "--mode=0",

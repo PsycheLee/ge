@@ -14,12 +14,10 @@
 #include "formats/format_transfers/format_transfer_fractal_nz.h"
 #include "formats/format_transfers/format_transfer_nchw_nc1hwc0.h"
 #include "formats/format_transfers/format_transfer_nhwc_nc1hwc0.h"
-#include "formats/format_transfers/format_transfer_transpose.h"
 #include "formats/utils/formats_trans_utils.h"
 #include "framework/common/helper/model_helper.h"
 #include "common/math/math_util.h"
 #include "common/file_constant_utils.h"
-#include "framework/common/op/ge_op_utils.h"
 #include "ir_build/option_utils.h"
 #include "common/ge_call_wrapper.h"
 #include "common/context/local_context.h"
@@ -30,7 +28,6 @@
 #include "graph/manager/graph_var_manager.h"
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/optimize/graph_optimize.h"
-#include "graph/passes/standard_optimize/addn_pass.h"
 #include "graph/passes/standard_optimize/remove_unsupported_op/assert_pass.h"
 #include "graph/passes/standard_optimize/common_subexpression_elimination_pass.h"
 #include "graph/passes/control_flow_and_stream/cond_pass.h"
@@ -1840,39 +1837,77 @@ Status GraphPrepare::UpdateConstPlaceHolderByStorageFormat(const NodePtr &node) 
   return SUCCESS;
 }
 
+Status GraphPrepare::UpdateDataByStorageFormat(const NodePtr &data_node) const {
+  uint32_t index = 0;
+  auto op_desc = data_node->GetOpDesc();
+  GE_CHECK_NOTNULL(op_desc);
+  const GeTensorDescPtr input = op_desc->MutableInputDesc(index);
+  GE_CHECK_NOTNULL(input);
+  Format storage_format = FORMAT_RESERVED;
+  std::vector<int64_t> dst_shape_dims;
+  if (GetStorageFormatAndShape(op_desc, input, storage_format, dst_shape_dims) != SUCCESS) {
+    GELOGE(INTERNAL_ERROR, "[Get][StorageFormatAndShape] for input failed, op:%s, index:0",
+           op_desc->GetName().c_str());
+    return FAILED;
+  }
+
+  if (storage_format == FORMAT_RESERVED) {
+    return SUCCESS;
+  }
+  enum class IO { kInput = 0, kOutput };
+  struct ToUpdateTensorDesc {
+    OpDescPtr op_desc;
+    IO io_type;
+    uint32_t index;
+    GeTensorDescPtr tensor_desc;
+  };
+  GeTensorDescPtr output = op_desc->MutableOutputDesc(index);
+  GE_CHECK_NOTNULL(output);
+  std::vector<ToUpdateTensorDesc> data_io_tensor_dsec = {{op_desc, IO::kInput, index, input},
+                                                         {op_desc, IO::kOutput, index, output}};
+  GE_ASSERT_NOTNULL(data_node->GetOwnerComputeGraphBarePtr());
+  const auto parent_node = data_node->GetOwnerComputeGraphBarePtr()->GetParentNode();
+  if ((parent_node != nullptr) && OpTypeUtils::IsSubgraphInnerData(op_desc)) {
+    uint32_t parent_node_index = UINT32_MAX;
+    GE_ASSERT_TRUE(AttrUtils::GetInt(op_desc, ATTR_NAME_PARENT_NODE_INDEX, parent_node_index));
+    GE_ASSERT_TRUE(parent_node_index != UINT32_MAX);
+    GeTensorDescPtr parent_input = parent_node->GetOpDesc()->MutableInputDesc(parent_node_index);
+    ToUpdateTensorDesc to_update_parent_tensor_desc = {parent_node->GetOpDesc(), IO::kInput, parent_node_index,
+                                                       parent_input};
+    data_io_tensor_dsec.emplace_back(std::move(to_update_parent_tensor_desc));
+  }
+
+  Format origin_format = input->GetFormat();
+  GeShape origin_shape = input->GetShape();
+  for (auto &to_update_tensor_desc : data_io_tensor_dsec) {
+    Idx2TensorDesc idx_2_tensor_desc = std::make_pair(to_update_tensor_desc.index, to_update_tensor_desc.tensor_desc);
+    GE_ASSERT_SUCCESS(ModifyTensorDescStorageFormatAndShape(to_update_tensor_desc.op_desc, idx_2_tensor_desc,
+                                                            storage_format, dst_shape_dims),
+                      "[Modify][DataNetOutputFormatAndShape] for input failed, op:%s",
+                      to_update_tensor_desc.op_desc->GetName().c_str());
+
+    const std::string io_type = (to_update_tensor_desc.io_type == IO::kInput) ? "input" : "output";
+    GELOGI("[UpdateStorageFormat]Modify node %s[%s] %s %u %s[%s] -> %s[%s] success",
+           to_update_tensor_desc.op_desc->GetName().c_str(), to_update_tensor_desc.op_desc->GetType().c_str(),
+           io_type.c_str(), to_update_tensor_desc.index, ge::TypeUtils::FormatToSerialString(origin_format).c_str(),
+           origin_shape.ToString().c_str(), ge::TypeUtils::FormatToSerialString(storage_format).c_str(),
+           output->GetShape().ToString().c_str());
+  }
+  return SUCCESS;
+}
 Status GraphPrepare::UpdateDataNetOutputByStorageFormat() const {
   for (auto &node_ptr : compute_graph_->GetAllNodes()) {
     GE_CHECK_NOTNULL(node_ptr);
+    // todo: 临时方案
+    // 正式方案：通过根图中携带私有格式信息的data的format刷新为私有格式，若该data直连控制节点（if/case），需要将子图中data及if/case的对应输入
+    //      格式都刷新，并且需要考虑子图嵌套场景。从而避免插入冗余transdata。
+    // 现状：当前实现依赖根图与子图data都携带私有格式信息。
+    //      ms场景根图与直连的子图data都携带私有格式信息，因此外层循环为GetAllNodes，UpdateDataByStorageFormat可将根图与子图data都刷新。
+    //      同时UpdateDataByStorageFormat判断若data为子图输入，会将父节点对应输入刷新。
+    //      ms场景支持直连模型输入的条件分支算子刷新，pt场景不存在条件分支算子，支持分档。
+    // todo：（1）while不支持刷新子图内data
     if (OpTypeUtils::IsDataNode(node_ptr->GetType())) {
-      uint32_t index = 0;
-      auto op_desc = node_ptr->GetOpDesc();
-      GE_CHECK_NOTNULL(op_desc);
-      const GeTensorDescPtr input = op_desc->MutableInputDesc(index);
-      Format storage_format = FORMAT_RESERVED;
-      std::vector<int64_t> dst_shape_dims;
-      if (GetStorageFormatAndShape(op_desc, input, storage_format, dst_shape_dims) != SUCCESS) {
-        GELOGE(INTERNAL_ERROR, "[Get][StorageFormatAndShape] for input failed, op:%s, index:0",
-               op_desc->GetName().c_str());
-        return FAILED;
-      }
-
-      if (storage_format == FORMAT_RESERVED) {
-        continue;
-      }
-      Format origin_format = input->GetFormat();
-      GeShape origin_shape = input->GetShape();
-      GeTensorDescPtr output = op_desc->MutableOutputDesc(index);
-      GE_CHECK_NOTNULL(output);
-      std::vector<GeTensorDescPtr> data_io_tensor_dsec = {input, output};
-      for (size_t i = 0U; i < data_io_tensor_dsec.size(); ++i) {
-        Idx2TensorDesc idx_2_tensor_desc = std::make_pair(index, data_io_tensor_dsec[i]);
-        GE_ASSERT_SUCCESS(
-            ModifyTensorDescStorageFormatAndShape(op_desc, idx_2_tensor_desc, storage_format, dst_shape_dims),
-            "[Modify][DataNetOutputFormatAndShape] for input failed, op:%s", op_desc->GetName().c_str());
-      }
-      GELOGI("Modify Input node %s input/output %u %s[%s] -> %s[%s] success", op_desc->GetName().c_str(), 0U,
-             ge::TypeUtils::FormatToSerialString(origin_format).c_str(), origin_shape.ToString().c_str(),
-             ge::TypeUtils::FormatToSerialString(storage_format).c_str(), output->GetShape().ToString().c_str());
+      GE_ASSERT_SUCCESS(UpdateDataByStorageFormat(node_ptr));
     }
 
     if (node_ptr->GetType() == ge::NETOUTPUT) {
@@ -1899,8 +1934,8 @@ Status GraphPrepare::UpdateDataNetOutputByStorageFormat() const {
                  op_desc->GetName().c_str(), index);
           return FAILED;
         }
-        GELOGI("Modify netoutput node %s input %u %s[%s] -> %s[%s] success", op_desc->GetName().c_str(),
-               index, ge::TypeUtils::FormatToSerialString(origin_format).c_str(),
+        GELOGI("[UpdateStorageFormat]Modify netoutput node %s input %u %s[%s] -> %s[%s] success",
+               op_desc->GetName().c_str(), index, ge::TypeUtils::FormatToSerialString(origin_format).c_str(),
                origin_shape.ToString().c_str(), ge::TypeUtils::FormatToSerialString(storage_format).c_str(),
                input->GetShape().ToString().c_str());
       }

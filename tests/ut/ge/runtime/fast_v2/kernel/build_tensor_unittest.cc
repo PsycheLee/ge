@@ -47,6 +47,27 @@ TEST_F(BuildTensorUT, test_build_tensor_storage_success) {
   run_context.FreeValue(3);
 }
 
+TEST_F(BuildTensorUT, test_build_ref_tensor_storage_success) {
+  kernel::BuildTensorAttr attr{kOnDeviceHbm, ge::DT_FLOAT16};
+  auto block = gert_allocator.Malloc(1024U);
+  GertTensorData tensor_data = {1024U, kOnHost, 0, block};
+  StorageShape storage_shape{{4}, {4}};
+
+  auto run_context = BuildKernelRunContext(3, 1);
+  run_context.value_holder[0].Set(&storage_shape, nullptr);
+  run_context.value_holder[1].Set(&tensor_data, nullptr);
+  run_context.value_holder[2].Set(&attr, nullptr);
+  auto funcs = registry.FindKernelFuncs("BuildRefTensor");
+  ASSERT_NE(funcs, nullptr);
+  ASSERT_EQ(funcs->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(kernel::BuildRefTensor(run_context), ge::GRAPH_SUCCESS);
+  auto ref_tensor = run_context.GetContext<KernelContext>()->GetOutputPointer<Tensor>(0U);
+  auto addr = block->GetAddr();
+  ASSERT_EQ(ref_tensor->MutableTensorData().Free(), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(ref_tensor->GetAddr(), addr);
+  run_context.FreeValue(3);
+}
+
 TEST_F(BuildTensorUT, BuildTensor_NullInput) {
   auto run_context = BuildKernelRunContext(3, 1);
   auto funcs = registry.FindKernelFuncs("BuildTensorPureShape");

@@ -14,6 +14,7 @@ namespace gert {
 enum class ExecTaskType {
   NORMAL,
   MEMORY,
+  LAUNCH,
   MAX,
 };
 

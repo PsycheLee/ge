@@ -185,7 +185,7 @@ ge::graphStatus FFTSUpdateStaAICoreArgs(KernelContext *context) {
     arg_index++;
   }
   // workspace
-  auto work_addr = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+  auto work_addr = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   for (size_t i = 0U; i < work_size; ++i) {
     InitCtxWorkAddrs(arg_index, work_addr[i]->GetAddr(), args_host_data);
     arg_index++;
@@ -255,7 +255,7 @@ ge::graphStatus StaticManualUpdateGeExceptionDumpInfo(const KernelContext *conte
   FE_ASSERT_NOTNULL(workspace);
   // workspace
   size_t work_size = workspace->GetSize();
-  auto workspace_addrs_data = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+  auto workspace_addrs_data = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   for (size_t i = 0U; i < work_size; ++i) {
     FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = static_cast<uintptr_t>(ge::PtrToValue(workspace_addrs_data[i]->GetAddr()));

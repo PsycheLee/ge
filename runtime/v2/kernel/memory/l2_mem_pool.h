@@ -13,6 +13,7 @@
 #include "ge/ge_allocator.h"
 #include "kernel/memory/allocator/scalable_allocator.h"
 #include "caching_mem_allocator.h"
+#include "utils/utils.h"
 
 namespace gert {
 namespace memory {
@@ -21,7 +22,14 @@ class MultiStreamL1Allocator : public DeviceMemAllocator {
  public:
   MultiStreamL1Allocator(ge::Allocator *l1_allocator, rtStream_t l2_stream,
                          TypedContinuousVector<L2MemPool *> *all_l2_mem_pool = nullptr)
-      : l1_allocator_(l1_allocator), l2_stream_(l2_stream), all_l2_mem_pool_(all_l2_mem_pool) {}
+      : l1_allocator_(l1_allocator),
+        l2_stream_(l2_stream),
+        all_l2_mem_pool_(all_l2_mem_pool),
+        is_rt2_multi_thread_(false) {
+    if (IsEnableMultiThreadExecute()) {
+      is_rt2_multi_thread_ = true;
+    }
+  }
   BlockAddr Alloc(const MemSize size) override;
   bool Free(ge::MemBlock *const addr) override;
   DeviceId GetDeviceId() const override;
@@ -36,6 +44,7 @@ class MultiStreamL1Allocator : public DeviceMemAllocator {
   ge::Allocator *l1_allocator_;
   rtStream_t l2_stream_;
   TypedContinuousVector<L2MemPool *> *all_l2_mem_pool_;
+  bool is_rt2_multi_thread_;
 };
 class L2MemPool : public ge::Allocator, public MemSynchronizer {
  public:

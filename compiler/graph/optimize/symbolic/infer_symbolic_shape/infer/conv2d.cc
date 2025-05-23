@@ -425,8 +425,8 @@ graphStatus InferShape4Conv2D(gert::InferSymbolShapeContext *context) {
       x_shapes.ih + conv2d_attrs.padt + conv2d_attrs.padb - conv2d_attrs.dilh * (w_shapes.ih - kSymbolOne) - kSymbolOne;
   Expression iw_pad =
       x_shapes.iw + conv2d_attrs.padl + conv2d_attrs.padr - conv2d_attrs.dilw * (w_shapes.iw - kSymbolOne) - kSymbolOne;
-  Expression oh = ih_pad / conv2d_attrs.strh + kSymbolOne;
-  Expression ow = iw_pad / conv2d_attrs.strw + kSymbolOne;
+  Expression oh = sym::Floor(ih_pad / conv2d_attrs.strh) + kSymbolOne;
+  Expression ow = sym::Floor(iw_pad / conv2d_attrs.strw) + kSymbolOne;
   Conv2DOutputShape y_shape;
   y_shape.on = x_shapes.in;
   // zero tensor

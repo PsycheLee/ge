@@ -3830,8 +3830,8 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NHWC) {
   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "(s1 - (-1 + s4))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "(s2 - (-1 + s5))");
+  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
+  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "s7");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 10);
@@ -3929,8 +3929,8 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_NCHW) {
   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "s4");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "(s2 - (-1 + s6))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "(s3 - (-1 + s7))");
+  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s6)))");
+  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "Floor((s3 - (-1 + s7)))");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 10);
   const std::set<std::string> expect_guard = {"ExpectNe(0, s4)", "ExpectNe(0, s1)",
@@ -4025,8 +4025,8 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
   auto conv2d_symbol_shape = conv_attr->symbolic_tensor.GetOriginSymbolShape();
   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "0");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "(s1 - (-1 + s4))");
-  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "(s2 - (-1 + s5))");
+  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()), "Floor((s1 - (-1 + s4)))");
+  EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()), "Floor((s2 - (-1 + s5)))");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()), "s7");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
   ASSERT_EQ(guard_infos.size(), 7);
@@ -4044,8 +4044,8 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_zero) {
   ASSERT_EQ(assert_infos.size(), 7);
   const std::set<std::string> assert_guard = {"ExpectLe(0, s7)",
                                               "ExpectLe(0, s0)",
-                                              "ExpectLe(0, (s1 - (-1 + s4)))",
-                                              "ExpectLe(0, (s2 - (-1 + s5)))",
+                                              "ExpectLe(0, Floor((s1 - (-1 + s4))))",
+                                              "ExpectLe(0, Floor((s2 - (-1 + s5))))",
                                               "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                               "ExpectLt(0, s5)",
                                               "ExpectLt(0, s4)"};
@@ -4129,9 +4129,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_same) {
   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()),
-            "((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1)");
+            "(1 + Floor((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2))))");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()),
-            "((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1)");
+            "(1 + Floor((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2))))");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()),
             "s7");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
@@ -4243,9 +4243,9 @@ TEST_F(SymbolicShapeInferenceST, test_conv2d_padding_valid) {
   ASSERT_EQ(conv2d_symbol_shape.GetDimNum(), 4);
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(0).Serialize().get()), "s0");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(1).Serialize().get()),
-            "(((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1)");
+            "(1 + Floor(((-1 + s1 - (-1 + s4)) * Rational(1 , 2))))");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(2).Serialize().get()),
-            "(((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1)");
+            "(1 + Floor(((-1 + s2 - (-1 + s5)) * Rational(1 , 2))))");
   EXPECT_EQ(std::string(conv2d_symbol_shape.GetDim(3).Serialize().get()),
             "s7");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();

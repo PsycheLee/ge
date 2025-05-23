@@ -55,7 +55,7 @@ ge::graphStatus DfxPrintProc(KernelContext *context, rtStream_t stream) {
     if (workspace->GetSize() == 0) {
       return ge::GRAPH_SUCCESS;
     }
-    auto work_addr = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+    auto work_addr = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
     const auto compute_node_info = static_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend());
     FE_ASSERT_NOTNULL(compute_node_info);
     Adx::AdumpPrintWorkSpace(work_addr[0]->GetAddr(), exe_arg->buffer_size, stream, compute_node_info->GetNodeType());

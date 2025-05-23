@@ -10,6 +10,7 @@
 #define INC_4704E2C9273544F7B39C4485DFA055B0_H
 
 #include "core/execution_data.h"
+#include "core/priority_queue.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/task_package.h"
 #include "exe_graph/runtime/extended_kernel_context.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
@@ -47,8 +48,11 @@ struct KernelAttr {
 };
 
 struct FakeExecutionData {
-  FakeExecutionData(uint64_t size) : node_size(size) {
+  FakeExecutionData(uint64_t size, bool set_priority = false) : node_size(size) {
     Reset();
+    if (set_priority) {
+      SetPriorityById();
+    }
     executionData.base_ed.node_num = node_size;
     executionData.base_ed.nodes = kernel_ptrs.data();
     executionData.node_watchers = watchers_ptrs.data();
@@ -111,6 +115,12 @@ struct FakeExecutionData {
   }
 
  private:
+  void SetPriorityById() {
+    for (size_t i = 0; i < MAX_NODE_SIZE; i++) {
+      reinterpret_cast<PriorityQueueElementHead *>(kernel_ptrs[i])->priority = static_cast<long long>(i);
+    }
+  }
+
   void Reset() {
     for (size_t i = 0; i < MAX_NODE_SIZE; i++) {
       InitNode(kernel_nodes[i], i);
@@ -119,6 +129,7 @@ struct FakeExecutionData {
       node_indegrees_backup[i] = 0;
       kernel_ptrs[i] = &kernel_nodes[i];
       watchers_ptrs[i] = &watchers[i];
+      reinterpret_cast<PriorityQueueElementHead *>(kernel_ptrs[i])->priority = std::numeric_limits<int64_t>::max();
     }
   }
 

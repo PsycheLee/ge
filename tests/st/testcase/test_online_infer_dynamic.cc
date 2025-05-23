@@ -730,7 +730,41 @@ static Graph CreateDynamicDimsGraph() {
   };
   return ToGeGraph(test_graph);
 }
+static Graph CreateDynamicDimsGraph1() {
+  DEF_GRAPH(test_graph) {
+    const auto data0 = OP_CFG(DATA)
+                           .Attr(ATTR_NAME_INDEX, 0)
+                           .OutCnt(1)
+                           .TensorDesc(FORMAT_ND, DT_FLOAT, {10})
+                           .Build("data0");
+    const auto data1 = OP_CFG(DATA)
+                           .Attr(ATTR_NAME_INDEX, 1)
+                           .OutCnt(1)
+                           .TensorDesc(FORMAT_ND, DT_FLOAT, {10})
+                           .Build("data1");
+    auto add0 = OP_CFG(ADD)
+                    .InCnt(2)
+                    .OutCnt(1)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {10})
+                    .Build("add0");
+    auto mul1 = OP_CFG(MUL)
+                    .TensorDesc(FORMAT_ND, DT_FLOAT, {10})
+                    .InCnt(2).OutCnt(1).Build("mul1");
 
+    auto net_output = OP_CFG(NETOUTPUT)
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .Build("net_output");
+
+    CHAIN(NODE(data0)->EDGE(0, 0)->NODE(add0));
+    CHAIN(NODE(data1)->EDGE(0, 1)->NODE(add0));
+    CHAIN(NODE(add0)->EDGE(0, 0)->NODE(mul1));
+    CHAIN(NODE(data0)->EDGE(0, 1)->NODE(mul1));
+    CHAIN(NODE(mul1)->EDGE(0, 0)->NODE(net_output));
+    CHAIN(NODE(add0)->CTRL_EDGE()->NODE(net_output));
+  };
+  return ToGeGraph(test_graph);
+}
 static Graph CreateDynamicDimsGraphWithScalarInput() {
   DEF_GRAPH(test_graph) {
     const auto data0 = OP_CFG(DATA)
@@ -1196,8 +1230,6 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph) {
   const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto add0 = compute_graph->FindNode("add0");
   ASSERT_NE(add0, nullptr);
-  AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_SHAPE, "0:-1;1:-1");
-  AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_DIMS, "1,1;10,10;20,20");
   auto net_output = compute_graph->FindNode("net_output");
   auto input0 = net_output->GetOpDesc()->MutableInputDesc(0);
   std::vector<std::pair<int64_t, int64_t>> shape_range;
@@ -1234,7 +1266,88 @@ TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph) {
   ge_env.Reset();
   ge_env.InstallDefault();
 }
+TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_with_running_format) {
+  GeRunningEnvFaker ge_env;
+  auto multi_dims = MakeShared<FakeMultiDimsOptimizer>();
+  ge_env.Install(FakeEngine("AIcoreEngine").KernelInfoStore("AiCoreLib").GraphOptimizer("AIcoreEngine").Priority(PriorityEnum::COST_0));
+  ge_env.Install(FakeEngine("VectorEngine").KernelInfoStore("VectorLib").GraphOptimizer("VectorEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU").KernelInfoStore("AicpuLib").GraphOptimizer("aicpu_tf_optimizer").Priority(PriorityEnum::COST_3));
+  ge_env.Install(FakeEngine("DNN_VM_AICPU_ASCEND").KernelInfoStore("AicpuAscendLib").GraphOptimizer("aicpu_ascend_optimizer").Priority(PriorityEnum::COST_2));
+  ge_env.Install(FakeEngine("DNN_HCCL").KernelInfoStore("ops_kernel_info_hccl").GraphOptimizer("hccl_graph_optimizer").GraphOptimizer("hvd_graph_optimizer").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("RTSLib").GraphOptimizer("DNN_VM_RTS_GRAPH_OPTIMIZER_STORE").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("DNN_VM_GE_LOCAL").KernelInfoStore("DNN_VM_GE_LOCAL_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_9));
+  ge_env.Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE").GraphOptimizer("DNN_VM_HOST_CPU_OPTIMIZER").Priority(PriorityEnum::COST_10));
+  ge_env.Install(FakeEngine("DSAEngine").KernelInfoStore("DSAEngine").Priority(PriorityEnum::COST_1));
+  ge_env.Install(FakeEngine("AIcoreEngine").GraphOptimizer("MultiDims", multi_dims));
+  ge_env.Install(FakeOp(NETOUTPUT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CASE).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(STREAMACTIVE).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(EXIT).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SEND).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(SENDNOTIFY).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(RECV).InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("MapIndex").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("UpdateTensorDesc").InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("LabelSet").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelSwitchByIndex").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp("LabelGotoEx").InfoStoreAndBuilder("RTSLib"));
+  ge_env.Install(FakeOp(CONSTANTOP).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(CONSTANT).InfoStoreAndBuilder("AicpuLib"));
+  ge_env.Install(FakeOp(MUL).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(DATA).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(ADD).InferShape(StubInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(PARTITIONEDCALL).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("GetShape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp("Reshape").InferShape(GetShapeInferShape).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCAT).InfoStoreAndBuilder("AiCoreLib"));
+  ge_env.Install(FakeOp(CONCATV2).InfoStoreAndBuilder("AiCoreLib"));
+  Graph graph = CreateDynamicDimsGraph1();
+  const auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto data0 = compute_graph->FindNode("data0");
+  auto data0_input_desc = data0->GetOpDesc()->MutableInputDesc(0);
+  auto data0_output_desc = data0->GetOpDesc()->MutableOutputDesc(0);
+  ge::AttrUtils::SetInt(*data0_input_desc, ATTR_NAME_STORAGE_FORMAT, FORMAT_NC1HWC0);
+  ge::AttrUtils::SetListInt(*data0_input_desc, ATTR_NAME_STORAGE_SHAPE, {1,1,1,1});
+  ge::AttrUtils::SetInt(*data0_output_desc, ATTR_NAME_STORAGE_FORMAT, FORMAT_NC1HWC0);
+  ge::AttrUtils::SetListInt(*data0_output_desc, ATTR_NAME_STORAGE_SHAPE, {1,1,1,1});
 
+  auto add0 = compute_graph->FindNode("add0");
+  ASSERT_NE(add0, nullptr);
+  AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_SHAPE, "0:-1;1:-1");
+  AttrUtils::SetStr(add0->GetOpDesc(), ATTR_NAME_SUBGRAPH_MULTI_DIMS_INPUT_DIMS, "1,1;10,10;20,20");
+  auto net_output = compute_graph->FindNode("net_output");
+  auto input0 = net_output->GetOpDesc()->MutableInputDesc(0);
+  std::vector<std::pair<int64_t, int64_t>> shape_range;
+  shape_range.emplace_back(std::make_pair(1, 20));
+  input0->SetShapeRange(shape_range);
+  input0->GetOriginShapeRange(shape_range);
+  RuntimeStub::SetInstance(std::make_shared<RuntimeMock>());
+  DUMP_GRAPH_WHEN("PreRunAfterOptimize1");
+  // new session & add graph
+  map<AscendString, AscendString> options = {
+      {"ge.inputShape", "data0:-1;data1:-1"}, {"ge.dynamicDims", "1,1;10,10;20,20"}, {"ge.dynamicNodeType", "1"}};
+  Session session(options);
+  auto ret = session.AddGraph(10, graph, options);
+  EXPECT_EQ(ret, SUCCESS);
+  // build input tensor
+  std::vector<InputTensorInfo> inputs;
+  // build_graph through session
+  ret = session.BuildGraph(10, inputs);
+  // check result
+  CHECK_GRAPH(PreRunAfterOptimize1) {
+    EXPECT_EQ(graph->GetAllSubgraphs().size(), 4);
+    EXPECT_EQ(graph->GetDirectNodesSize(), 4);
+    for (const auto &node : graph->GetAllNodes()) {
+      if (node->GetType() == CASE) {
+        EXPECT_EQ(node->GetOpDesc()->GetInputDescPtr(1)->GetFormat(), FORMAT_NC1HWC0);
+      }
+    }
+  };
+
+  RuntimeStub::Reset();
+  ge_env.Reset();
+  ge_env.InstallDefault();
+}
 TEST_F(OnlineInferTest, online_infer_dynamic_dims_graph_with_scalar_input) {
   GeRunningEnvFaker ge_env;
   FakeMultiDimsEngine(ge_env);

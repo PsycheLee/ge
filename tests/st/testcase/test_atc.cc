@@ -2364,13 +2364,12 @@ TEST_F(AtcCommonSTest, GeFlags_mode_1_framework_error) {
   EXPECT_NE(ret, 0);
 }
 
-TEST_F(AtcCommonSTest, GeFlags_framework_0_version_error) {
-  std::string weight = "--weight=st_run_data/origin_model/add.pb";
+TEST_F(AtcCommonSTest, GeFlagsFrameworkCaffe_Fail_UnsupportedVersion) {
   char *argv[] = {"atc",
                   "--mode=0",
                   "--framework=0",
-                  const_cast<char *>(weight.c_str()),
-                  "--soc_version=Ascend910B1"};
+                  "--weight=st_run_data/origin_model/add.pb",
+                  "--soc_version=Ascend910_9391"};
   int32_t ret = main_impl(sizeof(argv) / sizeof(argv[0]), argv);
   EXPECT_NE(ret, 0);
 }

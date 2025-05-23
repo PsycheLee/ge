@@ -13,6 +13,7 @@
 #include <queue>
 #include "common/checker.h"
 #include "graph/utils/graph_utils.h"
+#include "graph/utils/fast_node_utils.h"
 #include "exe_graph/lowering/exe_graph_attrs.h"
 #include "exe_graph/runtime/continuous_buffer.h"
 #include "exe_graph/runtime/compute_node_info.h"
@@ -84,12 +85,12 @@ void MarkAncestorsPriorities(const ge::FastNode *const priority_node, int64_t pr
     PushQueueForAncestors(node, nodes, seen);
   }
 }
-void MarkFreeAndEventNodeAncestorsPriority(ge::FastNode *const priority_node, NodePriorities &node_ids_to_priority) {
+void MarkPriorityByPreNode(ge::FastNode *const priority_node, NodePriorities &node_ids_to_priority) {
   std::queue<ge::FastNode *> nodes;
   std::set<ge::FastNode *> seen;
   PushQueueForAncestors(priority_node, nodes, seen);
 
-  int64_t lowest_priority = 0;
+  int64_t lowest_priority = kInitPriority;
   std::map<int64_t, ge::FastNode *> unset_ancestors_to_node;
   unset_ancestors_to_node[priority_node->GetOpDescBarePtr()->GetId()] = priority_node;
   while (!nodes.empty()) {
@@ -98,7 +99,11 @@ void MarkFreeAndEventNodeAncestorsPriority(ge::FastNode *const priority_node, No
 
     const int64_t node_id = node->GetOpDescBarePtr()->GetId();
     if (node_ids_to_priority.HasSet(node_id)) {
-      lowest_priority = std::max(node_ids_to_priority.Get(node_id), lowest_priority);
+      if (lowest_priority == kInitPriority) {
+        lowest_priority = node_ids_to_priority.Get(node_id);
+      } else {
+        lowest_priority = std::max(node_ids_to_priority.Get(node_id), lowest_priority);
+      }
     } else {
       PushQueueForAncestors(node, nodes, seen);
       unset_ancestors_to_node[node_id] = node;
@@ -113,6 +118,55 @@ void MarkFreeAndEventNodeAncestorsPriority(ge::FastNode *const priority_node, No
     GELOGD("Set priority %" PRId64 " to node %s for priority node %s", priority, node_id_to_node.second->GetNamePtr(),
            priority_node->GetNamePtr());
     node_ids_to_priority.Set(node_id_to_node.first, priority);
+  }
+}
+void MarkIfSubGraphPriorities(const ge::FastNode *parent_node, NodePriorities &node_ids_to_priority) {
+  const auto op_desc = parent_node->GetOpDescBarePtr();
+  int64_t priority = node_ids_to_priority.Get(op_desc->GetId());
+  int64_t min_priority = priority;
+  int64_t max_priority = priority;
+  const auto &sub_graph_indexes = op_desc->GetSubgraphNameIndexes();
+  std::vector<const ge::FastNode *> before_branch_execute_nodes;
+  std::vector<const ge::FastNode *> after_branch_execute_nodes;
+  // 父节点也得标成子图里的最低优先级，这样子后续标Free的时候，其优先级才会比If子图的低
+  after_branch_execute_nodes.emplace_back(parent_node);
+  std::vector<ge::FastNode *> other_unset_nodes;
+  for (const auto &index: sub_graph_indexes) {
+    const auto &graph = ge::FastNodeUtils::GetSubgraphFromNode(parent_node, index.second);
+    for (const auto node : graph->GetAllNodes()) {
+      const auto &node_type = node->GetTypePtr();
+      auto current_priority = node_ids_to_priority.Get(node->GetOpDescBarePtr()->GetId());
+
+      if (IsBranchDone(node_type) || IsWaitAnyone(node_type)) {
+        after_branch_execute_nodes.push_back(node);
+      } else if (IsSwitchNotifyNode(node_type)) {
+        before_branch_execute_nodes.push_back(node);
+      } else {
+        if (current_priority == kInitPriority) {
+          other_unset_nodes.emplace_back(node);
+        }
+      }
+
+      if (current_priority != kInitPriority) {
+        if (current_priority > min_priority) {
+          min_priority = current_priority;
+        }
+        if (current_priority < max_priority) {
+          max_priority = current_priority;
+        }
+      }
+    }
+  }
+  for (const auto node : before_branch_execute_nodes) {
+    node_ids_to_priority.Set(node->GetOpDescBarePtr()->GetId(), max_priority);
+    GELOGD("control node %s set priority %lld", node->GetNamePtr(), max_priority);
+  }
+  for (const auto node : after_branch_execute_nodes) {
+    node_ids_to_priority.Set(node->GetOpDescBarePtr()->GetId(), min_priority);
+    GELOGD("control node %s set priority %lld", node->GetNamePtr(), min_priority);
+  }
+  for (const auto node : other_unset_nodes) {
+    MarkPriorityByPreNode(node, node_ids_to_priority);
   }
 }
 bool CheckNodeIdValid(ge::FastNode *const node, size_t count) {
@@ -164,11 +218,16 @@ ge::graphStatus NodePriorityCalculator::CalcNodeExecutionPriorities(const std::v
 
   NodePriorities node_ids_to_priority(root_all_nodes_cnt);
   vector<ge::FastNode *> pending_mark_nodes;
+  std::vector<ge::FastNode *> if_sub_graph_nodes;
   std::multimap<int64_t, ge::FastNode *> launch_priority_to_launch_node;
   int64_t launch_priority = 0;
   for (const auto node : main_graph_nodes) {
     GE_ASSERT_TRUE(CheckNodeIdValid(node, root_all_nodes_cnt));
     if (IsLaunchOrHasSubGraphNode(node)) {
+      // 只收集if case
+      if (IsIfOrCaseType(node->GetTypePtr())) {
+        if_sub_graph_nodes.push_back(node);
+      }
       int64_t compute_node_index = 0;
       // 获取launch节点对应计算节点的topo序，并计算优先级
       if (ge::AttrUtils::GetInt(node->GetOpDescBarePtr(), kComputeNodeIndex, compute_node_index)) {
@@ -191,8 +250,22 @@ ge::graphStatus NodePriorityCalculator::CalcNodeExecutionPriorities(const std::v
   for (const auto &node_info : launch_priority_to_launch_node) {
     MarkAncestorsPriorities(node_info.second, node_info.first, node_ids_to_priority);
   }
+  std::vector<int64_t> if_node_origin_priority;
+  if (if_sub_graph_nodes.size() > 0) {
+    for (auto node : if_sub_graph_nodes) {
+      if_node_origin_priority.emplace_back(node_ids_to_priority.Get(node->GetOpDescBarePtr()->GetId()));
+    }
+    for (auto node : if_sub_graph_nodes) {
+      MarkIfSubGraphPriorities(node, node_ids_to_priority);
+    }
+  }
   for (const auto node : pending_mark_nodes) {
-    MarkFreeAndEventNodeAncestorsPriority(node, node_ids_to_priority);
+    MarkPriorityByPreNode(node, node_ids_to_priority);
+  }
+  // if根节点的优先级会在标if子图里的优先级时标成子图最低优先级，这样方便上面Free标记时标的优先级比if子图里的低
+  // 这里给if根节点做恢复
+  for (size_t i = 0U; i < if_node_origin_priority.size(); i++) {
+    node_ids_to_priority.Set(if_sub_graph_nodes[i]->GetOpDescBarePtr()->GetId(), if_node_origin_priority[i]);
   }
 
   // when a subgraph has no target or free nodes, nodes in the subgraph should have the same priority with parent node

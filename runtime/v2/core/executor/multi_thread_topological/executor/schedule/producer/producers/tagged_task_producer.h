@@ -10,6 +10,7 @@
 #ifndef AIR_CXX_RUNTIME_V2_TAGGED_TASK_PRODUCER_H
 #define AIR_CXX_RUNTIME_V2_TAGGED_TASK_PRODUCER_H
 
+#include <queue>
 #include "core/executor/multi_thread_topological/executor/schedule/producer/task_producer.h"
 #include "core/executor/multi_thread_topological/executor/schedule/producer/producers/kernel_tags/kernel_tags.h"
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task.h"
@@ -19,12 +20,12 @@
 
 namespace gert {
 class TaggedTaskProducer : public TaskProducer {
- private:
-  TaskPackage Produce() override {
+ public:
+  virtual TaskPackage Produce() override {
     return std::move(tasks_);
   }
 
-  ge::Status Recycle(TaskPackage &package) override {
+  virtual ge::Status Recycle(TaskPackage &package) override {
     while (auto task = package.pop_front()) {
       if (task) {
         auto ret = DoRecycleTask(*task);
