@@ -1845,8 +1845,21 @@
  }
  
  ge::Status TilingCodeGenImpl::GenSelectBetterTilingBasedOnObjAndUbRatio() {
-   tiling_func_.AddLine("    if (cur_ub_ratio > " + std::to_string(config_.ub_ratio) + ") {");
-   tiling_func_.AddLine("      if (ub_ratio > " + std::to_string(config_.ub_ratio) + ") {");
+   tiling_func_.AddLine("    double ub_ratio_diff = cur_ub_ratio > ub_ratio ? (cur_ub_ratio - ub_ratio) : (ub_ratio - cur_ub_ratio);");
+   tiling_func_.AddLine("    if (ub_ratio_diff < " + std::to_string(config_.ub_ratio) + ") {");
+   tiling_func_.AddLine("      if (cur_obj < obj) {");
+   tiling_func_.AddLine("        UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
+   tiling_func_.AddLine("        obj = cur_obj;");
+   tiling_func_.AddLine("        ub_ratio = cur_ub_ratio;");
+   tiling_func_.AddLine("      } else {");
+   tiling_func_.AddLine("        tilingCaseImplPtr->GetTilingData(tmp_tiling, tiling_data);");
+   tiling_func_.AddLine("      }");
+   tiling_func_.AddLine("    } else {");
+   tiling_func_.AddLine("      uint32_t ref_corenum = tmp_tiling.get_block_dim();");
+   tiling_func_.AddLine("      uint32_t cur_corenum = tiling_data.get_block_dim();");
+   tiling_func_.AddLine("      double ref_workload_est = ub_ratio * ref_corenum;");
+   tiling_func_.AddLine("      double cur_workload_est = cur_ub_ratio * cur_corenum;");
+   tiling_func_.AddLine("      if ((cur_ub_ratio - ub_ratio) * (cur_workload_est - ref_workload_est) >= 0) {");
    tiling_func_.AddLine("        if (cur_obj < obj) {");
    tiling_func_.AddLine("          UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
    tiling_func_.AddLine("          obj = cur_obj;");
@@ -1854,14 +1867,6 @@
    tiling_func_.AddLine("        } else {");
    tiling_func_.AddLine("          tilingCaseImplPtr->GetTilingData(tmp_tiling, tiling_data);");
    tiling_func_.AddLine("        }");
-   tiling_func_.AddLine("      } else {");
-   tiling_func_.AddLine("        UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
-   tiling_func_.AddLine("        obj = cur_obj;");
-   tiling_func_.AddLine("        ub_ratio = cur_ub_ratio;");
-   tiling_func_.AddLine("      }");
-   tiling_func_.AddLine("    } else {");
-   tiling_func_.AddLine("      if (ub_ratio > " + std::to_string(config_.ub_ratio) + ") {");
-   tiling_func_.AddLine("        tilingCaseImplPtr->GetTilingData(tmp_tiling, tiling_data);");
    tiling_func_.AddLine("      } else {");
    tiling_func_.AddLine("        if (cur_ub_ratio > ub_ratio) {");
    tiling_func_.AddLine("          UpdateBetterTiling(tilingCaseImplPtr, tmp_tiling, tiling_data, tilingCaseId);");
