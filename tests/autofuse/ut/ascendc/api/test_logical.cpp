@@ -120,6 +120,78 @@ void TestLogicalCommon (const std::string &logical, uint32_t size) {
   EXPECT_EQ(diff_count, 0);
 }
 
+template<typename T>
+void InitParamsScalarExtend(LocalTensor<T> &l_x1, LocalTensor<uint8_t> &l_y,
+                LocalTensor<uint8_t> &l_tmp, uint32_t size) {
+  TPipe pipe;
+  TBuf<TPosition::VECCALC> x1_buf, y_buf, tmp_buf;
+  pipe.InitBuffer(x1_buf, sizeof(T) * size);
+  pipe.InitBuffer(y_buf, sizeof(uint8_t) * size);
+  constexpr int tmp_size = 8 * 1024;
+  pipe.InitBuffer(tmp_buf, tmp_size);
+
+  l_x1 = x1_buf.Get<T>();
+  l_y = y_buf.Get<uint8_t>();
+  l_tmp = tmp_buf.Get<uint8_t>();
+}
+
+template<typename T>
+void TestLogicalCommonScalarExtend (const std::string &logical, uint32_t size) {
+  ASSERT_TRUE(logical == "orScalarExtend" || logical == "andScalarExtend");
+
+  auto *x1 = static_cast<T*>(GmAlloc(sizeof(T) * size));
+  auto *y = static_cast<uint8_t*>(GmAlloc(sizeof(T) * size));
+
+  uint8_t expect[size];
+
+  T tmp2 = std::rand() % 2;
+  auto x2 = tmp2;
+  for (int i = 0; i < size; i++) {
+    T tmp1 = std::rand() % 2;
+    x1[i] = tmp1;
+
+    if (logical == "orScalarExtend") {
+      expect[i] = std::max(tmp1, tmp2);
+    } else {
+      expect[i] = tmp1 * tmp2;
+    }
+  }
+
+  auto kernel = [](uint32_t size, T *x1, T x2, uint8_t *y, const std::string &logical) {
+    LocalTensor<T> l_x1;
+    LocalTensor<uint8_t> l_y;
+    LocalTensor<uint8_t> l_tmp;
+    
+    InitParamsScalarExtend(l_x1, l_y, l_tmp, size);
+    
+    GmToUb(l_x1, x1, size);
+    GmToUb(l_y, y, size);
+    
+    T l_x2 = x2;
+    if (logical == "orScalarExtend") {
+      LogicalOrScalarExtend(l_y, l_x1, l_x2, size, l_tmp);
+    } else {
+      LogicalAndScalarExtend(l_y, l_x1, l_x2, size, l_tmp);
+    }
+
+    UbToGm(y, l_y, size);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, size, x1, x2, y, logical);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < size; i++) {
+    if (y[i] != expect[i]) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
 // todo int4b_t类型有问题后续补充
 TEST(TestApiLogical, Test_1_blk) {
   // 1 block
@@ -245,4 +317,132 @@ TEST(TestApiLogical, Test_mix) {
   TestLogicalCommon<uint8_t>("and", size);
   TestLogicalCommon<int8_t>("and", size);
   TestLogicalCommon<int16_t>("and", size);
+}
+
+/* --------------------- 输入是一个tensor和一个scalar相关的基础测试方法定于 -------------------------------*/
+// todo int4b_t类型有问题后续补充
+TEST(TestApiLogical, Test_1_blk_scalar_extend) {
+  // 1 block
+  uint32_t size = ONE_BLK_HALF_NUM;
+  TestLogicalCommonScalarExtend<float>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("orScalarExtend", size);
+
+
+  TestLogicalCommonScalarExtend<float>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("andScalarExtend", size);
+}
+
+TEST(TestApiLogical, Test_1_repeat_scalar_extend) {
+  // 1 repeat
+  uint32_t size = ONE_REPEAT_HALF_SIZE;
+  TestLogicalCommonScalarExtend<float>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("orScalarExtend", size);
+
+  TestLogicalCommonScalarExtend<float>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("andScalarExtend", size);
+}
+
+// todo float int32 int64会超出测试缓存区空间后续补充用例
+TEST(TestApiLogical, Test_max_repeat_scalar_extend) {
+  // max repeat
+  uint32_t size = MAX_REPEAT_TIMES * ONE_REPEAT_HALF_SIZE;
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
+}
+
+TEST(TestApiLogical, Test_less_1_blk_scalar_extend) {
+  // less than 1 block
+  uint32_t size = ONE_BLK_HALF_NUM - 1;
+  TestLogicalCommonScalarExtend<float>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("orScalarExtend", size);
+
+  TestLogicalCommonScalarExtend<float>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("andScalarExtend", size);
+}
+
+TEST(TestApiLogical, Test_less_1_repeat_scalar_extend) {
+  // less than 1 repeat
+  uint32_t size = ONE_REPEAT_HALF_SIZE - 1;
+  TestLogicalCommonScalarExtend<float>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("orScalarExtend", size);
+
+  TestLogicalCommonScalarExtend<float>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int32_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int64_t>("andScalarExtend", size);
+}
+
+// todo 同max repeat
+TEST(TestApiLogical, Test_less_max_repeat_scalar_extend) {
+  // less than max repeat
+  uint32_t size = (MAX_REPEAT_TIMES - 1) * ONE_REPEAT_HALF_SIZE;
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
+}
+
+// todo 同max repeat
+TEST(TestApiLogical, Test_mix_scalar_extend) {
+  // mix block, repeat, max repeat
+  uint32_t size = MAX_REPEAT_TIMES * ONE_REPEAT_HALF_SIZE + ONE_REPEAT_HALF_SIZE + ONE_BLK_HALF_NUM;
+  TestLogicalCommonScalarExtend<half>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("orScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("orScalarExtend", size);
+
+  TestLogicalCommonScalarExtend<half>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<uint8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int8_t>("andScalarExtend", size);
+  TestLogicalCommonScalarExtend<int16_t>("andScalarExtend", size);
 }
