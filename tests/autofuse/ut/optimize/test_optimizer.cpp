@@ -1739,7 +1739,8 @@ TEST_F(TestOptimizer, OptimizeWithFusedTailPack) {
   ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
   ASSERT_EQ(schedule_results.size(), 2UL);
   EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
+  // 1 aligned + 1 not aligned
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
   EXPECT_EQ(schedule_results[1].schedule_groups.size(), 2UL);
   EXPECT_EQ(schedule_results[1].schedule_groups[0].impl_graphs.size(), 1UL);
 

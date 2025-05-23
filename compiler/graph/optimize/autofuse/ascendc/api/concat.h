@@ -583,14 +583,12 @@ inline __aicore__ void ConcatExtend(const ConcatParams<T, dimSize> &dst, const C
 }
 
 template<typename T>
-inline __aicore__ void FillTransDataAddrList(uint64_t *dst_addr_list,
-                                             uint64_t *src_addr_list,
-                                             const LocalTensor<T> &dst,
-                                             const LocalTensor<T> &src,
+inline __aicore__ void FillTransDataAddrList(uint64_t (&dst_addr_list)[kAddrListSize],
+                                             uint64_t (&src_addr_list)[kAddrListSize],
+                                             T *dst_addr,
+                                             T *src_addr,
                                              uint64_t dst_stride,
                                              uint64_t src_stride) {
-  auto dst_addr = reinterpret_cast<T *>(dst.GetPhyAddr());
-  auto src_addr = reinterpret_cast<T *>(src.GetPhyAddr());
   for (uint32_t i = 0U; i < kAddrListSize; ++i) {
     dst_addr_list[i] = reinterpret_cast<uint64_t>(dst_addr);
     src_addr_list[i] = reinterpret_cast<uint64_t>(src_addr);
@@ -599,16 +597,79 @@ inline __aicore__ void FillTransDataAddrList(uint64_t *dst_addr_list,
   }
 }
 
-template<typename T, int DIM_SIZE, int INPUT_NUM>
+template<typename T>
+inline __aicore__ void FillTransDataAddrList(uint64_t (&dst_addr_list)[kAddrListSize],
+                                             uint64_t (&src_addr_list)[kAddrListSize],
+                                             const LocalTensor<T> &dst,
+                                             const LocalTensor<T> &src,
+                                             uint64_t dst_stride,
+                                             uint64_t src_stride) {
+  FillTransDataAddrList(dst_addr_list,
+                        src_addr_list,
+                        reinterpret_cast<T *>(dst.GetPhyAddr()),
+                        reinterpret_cast<T *>(src.GetPhyAddr()),
+                        dst_stride,
+                        src_stride);
+}
+
+struct ConcatInputLayoutDefault {
+};
+struct ConcatInputLayoutUnpaded {
+};
+
+template<typename T, int DIM_SIZE>
+inline __aicore__ T *ConcatPrepareInput(const ConcatParams<T, DIM_SIZE> &src,
+                                              uint32_t input_offset,
+                                              T *src_addr,
+                                              const LocalTensor<T> &tmp_buf,
+                                              uint16_t orig_row_num,
+                                              ConcatInputLayoutDefault input_layout) {
+  (void) input_layout;
+  if (((src.stride[DIM_SIZE - 2] == src.shape[DIM_SIZE - 1]))) {
+    return src_addr;
+  }
+  GatherMaskParams gather_mask_params
+      {1, orig_row_num, static_cast<uint16_t>(src.stride[DIM_SIZE - 2] * sizeof(T) / kDataBlockSize), 0};
+
+  uint64_t rsvd_cnt = 0;
+  constexpr uint8_t kSrcPattern = 7;
+  GatherMask(tmp_buf,
+             src.tensor[input_offset],
+             kSrcPattern,
+             true,
+             src.shape[DIM_SIZE - 1],
+             gather_mask_params,
+             rsvd_cnt);
+  return reinterpret_cast<T *>(tmp_buf.GetPhyAddr());
+}
+
+template<typename T, int DIM_SIZE>
+inline __aicore__ T *ConcatPrepareInput(const ConcatParams<T, DIM_SIZE> &src,
+                                              uint32_t input_offset,
+                                              T *src_addr,
+                                              const LocalTensor<T> &tmp_buf,
+                                              uint16_t orig_row_num,
+                                              ConcatInputLayoutUnpaded input_layout) {
+  (void) src;
+  (void) input_offset;
+  (void) tmp_buf;
+  (void) orig_row_num;
+  (void) input_layout;
+  return src_addr + input_offset;
+}
+
+template<typename ConcatInputLayout, typename T, int DIM_SIZE, int INPUT_NUM>
 inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &dst,
-                                             const ConcatParams<T, DIM_SIZE> srcs[INPUT_NUM],
+                                             const ConcatParams<T, DIM_SIZE> (&srcs)[INPUT_NUM],
                                              const uint32_t concat_dim,
                                              LocalTensor<uint8_t> &tmp_buf) {
+  (void) concat_dim;
   const uint32_t kScaleToB16 = sizeof(T) / sizeof(half);
   const auto dst_dim_size = dst.shape[DIM_SIZE - 1];
   const uint32_t dst_row_num_unit = dst_dim_size * kScaleToB16;
   const uint32_t kRowEltNum = kDataBlockSize / sizeof(T);
   const auto kRowNumPerTrans = kAddrListSize;
+  const auto kEltNumPerBlock = kRowNumPerTrans * kRowEltNum;
 
   uint32_t total_row_num = dst.shape[0];
   for (int i = 1; i < DIM_SIZE - 1; ++i) {
@@ -619,9 +680,8 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
   auto tmp_buf_low = tmp_buf.ReinterpretCast<T>();
   auto tmp_buf_high = tmp_buf_low[tmp_buffer_size / 2 / sizeof(T)];
   // tmp_buffer_size / 2 / (32 * 16) / dst_row_num_unit
-  auto max_repeat_times = (tmp_buffer_size >> 10) / dst_row_num_unit;
-  uint32_t max_row_num_unit = max_repeat_times * kRowNumPerTrans; // 非尾块, 每次loop时trans_data buffer的总行数
-  uint32_t max_element_num = max_row_num_unit * dst_dim_size * kRowEltNum; // 非尾块, 每次loop的结果元素个数
+  auto max_repeat_times = (tmp_buffer_size >> 10) / dst_dim_size;
+  uint32_t max_element_num = max_repeat_times * dst_dim_size * kEltNumPerBlock; // 非尾块, 每次loop的结果元素个数
   uint32_t max_orig_row_num = max_element_num / dst_dim_size; // 非尾块, 每次loop的原始行数
   uint32_t loop_times = total_element_num / max_element_num;
   uint32_t tail_element_num = total_element_num % max_element_num;
@@ -629,25 +689,24 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
     loop_times += 1;
   }
   // 提取, 避免重复计算
-  uint32_t src_row_num_units[INPUT_NUM];
+  uint32_t src_dim_sizes[INPUT_NUM];
   uint32_t src_buffer_offsets[INPUT_NUM];
   uint32_t src_strides[INPUT_NUM];
-  bool src_is_continuous[INPUT_NUM];
   uint32_t buffer_offset = 0;
+  T *src_tensor_base_addrs[INPUT_NUM];
   for (int index = 0; index < INPUT_NUM; ++index) {
     const auto &src = srcs[index];
+    src_tensor_base_addrs[index] = reinterpret_cast<T *>(src.tensor.GetPhyAddr());
     const auto dim_size = src.shape[DIM_SIZE - 1];
-    src_row_num_units[index] = dim_size * kScaleToB16;
+    src_dim_sizes[index] = dim_size;
     src_buffer_offsets[index] = buffer_offset;
-    buffer_offset += (max_row_num_unit * src_row_num_units[index] * kRowEltNum);
-    src_is_continuous[index] = (src.stride[DIM_SIZE - 2] == dim_size);
+    buffer_offset += (max_repeat_times * dim_size * kEltNumPerBlock);
     src_strides[index] = max_orig_row_num * src.stride[DIM_SIZE - 2];
   }
   TransDataTo5HDParams last_trans_params
-      {false, false, static_cast<uint8_t>(max_repeat_times * dst_row_num_unit), kRowNumPerTrans, kRowNumPerTrans};
-  DataCopyParams first_copy_params{static_cast<uint16_t>(max_repeat_times * kRowNumPerTrans), 0, 0, 0};
+      {false, false, static_cast<uint8_t>(max_repeat_times * dst_dim_size), kRowNumPerTrans, kRowNumPerTrans};
+  DataCopyParams first_copy_params{static_cast<uint16_t>(max_repeat_times * kRowNumPerTrans / kScaleToB16), 0, 0, 0};
   DataCopyParams last_copy_params{last_trans_params.repeatTimes, 1, kRowNumPerTrans - 1, 0};
-  GatherMaskParams gather_mask_params{1, static_cast<uint16_t>(max_orig_row_num), 0, 0};
 
   uint64_t last_trans_src_list[kAddrListSize];
   uint64_t last_trans_dst_list[kAddrListSize];
@@ -656,38 +715,38 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
   uint32_t dst_offset = 0;
   for (int k = 0; k < loop_times; ++k) {
     auto repeat_times = max_repeat_times;
+    auto orig_row_num = max_orig_row_num;
+    auto num_elements = max_element_num;
     if (tail_element_num != 0 && k == loop_times - 1) {  // tail
-      auto per_repeat_size = dst_dim_size * kRowEltNum * kRowNumPerTrans;
+      num_elements = tail_element_num;
+      auto per_repeat_size = dst_dim_size * kEltNumPerBlock;
       repeat_times = tail_element_num / per_repeat_size;
       if (repeat_times * per_repeat_size != tail_element_num) {
         repeat_times += 1;
       }
-      first_copy_params.blockCount = repeat_times * kRowNumPerTrans;
-      last_trans_params.repeatTimes = repeat_times * dst_row_num_unit;
+      first_copy_params.blockCount = repeat_times * kRowNumPerTrans / kScaleToB16;
+      last_trans_params.repeatTimes = repeat_times * dst_dim_size;
       last_copy_params.blockCount = last_trans_params.repeatTimes;
-      gather_mask_params.repeatTimes = total_row_num - max_orig_row_num * k;
+      orig_row_num = total_row_num - max_orig_row_num * k;
     }
     for (int index = 0; index < INPUT_NUM; ++index) {
-      const auto &src = srcs[index];
-      auto src_buffer = src.tensor[k * src_strides[index]];
-      if (!src_is_continuous[index]) {
-        uint64_t rsvd_cnt = 0;
-        constexpr uint8_t kSrcPattern = 7;
-        gather_mask_params.src0RepeatStride = src.stride[DIM_SIZE - 2] / kRowEltNum;
-        GatherMask(tmp_buf_high, src_buffer, kSrcPattern, true, src.shape[DIM_SIZE - 1], gather_mask_params, rsvd_cnt);
-        src_buffer = tmp_buf_high;
-      }
+      auto src_buffer = ConcatPrepareInput(srcs[index],
+                                           k * src_strides[index],
+                                           src_tensor_base_addrs[index],
+                                           tmp_buf_high,
+                                           orig_row_num,
+                                           ConcatInputLayout());
       uint64_t first_trans_src_list[kAddrListSize];
       uint64_t first_trans_dst_list[kAddrListSize];
       TransDataTo5HDParams first_trans_params
-          {false, false, static_cast<uint8_t>(repeat_times * src_row_num_units[index]), kRowNumPerTrans, 1};
+          {false, false, static_cast<uint8_t>(repeat_times * src_dim_sizes[index]), kRowNumPerTrans, 1};
       if (first_trans_params.repeatTimes == 1) {
         first_trans_params.srcRepStride = 0;
         first_trans_params.dstRepStride = 0;
       }
       FillTransDataAddrList(first_trans_dst_list,
                             first_trans_src_list,
-                            tmp_buf_low[src_buffer_offsets[index]],
+                            reinterpret_cast<T *>(tmp_buf_low[src_buffer_offsets[index]].GetPhyAddr()),
                             src_buffer,
                             kRowEltNum,
                             kRowEltNum * first_trans_params.repeatTimes);
@@ -695,7 +754,7 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
     }
     int dim_start = 0;
     for (int index = 0; index < INPUT_NUM; ++index) {
-      first_copy_params.blockLen = src_row_num_units[index];
+      first_copy_params.blockLen = src_dim_sizes[index] * kScaleToB16;
       first_copy_params.dstStride = dst_row_num_unit - first_copy_params.blockLen;
       DataCopy(tmp_buf_high[dim_start * kRowEltNum], tmp_buf_low[src_buffer_offsets[index]], first_copy_params);
       dim_start += first_copy_params.blockLen;
@@ -708,10 +767,19 @@ inline __aicore__ void ConcatExtendSmallTail(const ConcatParams<T, DIM_SIZE> &ds
     uint32_t src_elt_offset = 0;
     uint32_t dst_elt_offset = 0;
     uint32_t dst_elt_stride = kRowEltNum * last_copy_params.blockCount;
-    for (uint32_t i = 0; i < kRowNumPerTrans; ++i) {
-      DataCopy(dst.tensor[dst_offset + dst_elt_offset], tmp_buf_low[src_elt_offset], last_copy_params);
-      src_elt_offset += kRowEltNum;
-      dst_elt_offset += dst_elt_stride;
+    if (num_elements == max_element_num) { // not tail block
+      for (uint32_t i = 0; i < kRowNumPerTrans; ++i) {
+        DataCopy(dst.tensor[dst_offset + dst_elt_offset], tmp_buf_low[src_elt_offset], last_copy_params);
+        src_elt_offset += kRowEltNum;
+        dst_elt_offset += dst_elt_stride;
+      }
+    } else {  // tail block
+      for (uint32_t i = 0; i < kRowNumPerTrans; ++i) {
+        DataCopy(tmp_buf_high[dst_elt_offset], tmp_buf_low[src_elt_offset], last_copy_params);
+        src_elt_offset += kRowEltNum;
+        dst_elt_offset += dst_elt_stride;
+      }
+      DataCopy(dst.tensor[dst_offset], tmp_buf_high, KernelUtils::BlkAlign<T>(tail_element_num));
     }
     dst_offset += max_element_num;
   }

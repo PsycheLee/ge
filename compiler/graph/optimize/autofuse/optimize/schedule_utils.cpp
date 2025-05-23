@@ -15,6 +15,7 @@
 #include "graph/compute_graph.h"
 #include "util/mem_utils.h"
 #include "graph_utils.h"
+#include "ascir_utils.h"
 
 namespace optimize {
 using NodePtr = std::shared_ptr<ge::Node>;
@@ -107,6 +108,7 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
                                              IsBroadcast,
                                              IsLoad,
                                              IsStore,
+                                             IsConcat,
                                              ge::ops::IsOps<ge::ascir_op::Scalar>,
                                              ge::ops::IsOps<ge::ascir_op::Data>,
                                              ge::ops::IsOps<ge::ascir_op::Output>};
@@ -138,6 +140,12 @@ bool ScheduleUtils::NotNeedAlignVectorStride(const ge::AscGraph &graph) {
         }
         return false;
       }
+    } else if (IsConcat(node)) {
+      GE_CHK_BOOL_RET_SPECIAL_STATUS(!ascir::utils::UseSmallTailConcatApi(*node),
+                                     false,
+                                     "not small tail concat");
+    } else {
+      // do nothing
     }
   }
   return true;

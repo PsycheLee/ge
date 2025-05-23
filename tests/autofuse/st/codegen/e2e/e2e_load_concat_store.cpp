@@ -271,7 +271,13 @@ void LoadConcatStore_AfterGetApiInfo(ge::AscGraph &graph) {
     y->attr.api.unit = ComputeUnit::kUnitNone;
 }
 
-void LoadConcatStore_AfterScheduler(ge::AscGraph &graph) {
+void LoadConcatStore_AfterScheduler(ge::AscGraph &graph, int32_t alignment) {
+    int32_t input_alignment = 8;
+    int32_t output_alignment = 8;
+    if (alignment != -1) {  // 小尾轴场景
+      input_alignment = alignment;
+      output_alignment = 1;
+    }
     auto all_axis = graph.GetAllAxis();
     auto z0 = all_axis[0]->id;
     auto zo = all_axis[1]->id;
@@ -283,9 +289,9 @@ void LoadConcatStore_AfterScheduler(ge::AscGraph &graph) {
     vector<AxisId> vectorized_axis{z0t->id, zo};
     vector<ge::Expression> vectorized_strides{One, One};
     uint32_t align_size = 32 / sizeof(float);
-    vectorized_strides[0] = ge::sym::Align(graph.FindAxis(vectorized_axis[1])->size, 8);
-    vector<ge::Expression> vectorized_strides_x1{ge::sym::Align(graph.FindAxis(zo_s_0)->size, 8), One};
-    vector<ge::Expression> vectorized_strides_x2{ge::sym::Align(graph.FindAxis(zo_s_1)->size, 8), One};
+    vectorized_strides[0] = ge::sym::Align(graph.FindAxis(vectorized_axis[1])->size, output_alignment);
+    vector<ge::Expression> vectorized_strides_x1{ge::sym::Align(graph.FindAxis(zo_s_0)->size, input_alignment), One};
+    vector<ge::Expression> vectorized_strides_x2{ge::sym::Align(graph.FindAxis(zo_s_1)->size, input_alignment), One};
 
     // ApplySplit on x, load, abs, store
     auto x1 = graph.FindNode("x1");
@@ -1138,4 +1144,87 @@ void LoadConcatStore_AfterQueBufAlloc7Inputs(ge::AscGraph &graph) {
   store->outputs[0].attr.que.id = ge::kIdNone;
   store->outputs[0].attr.opt.ref_tensor = ge::kIdNone;
   store->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+}
+
+void LoadConcatStore_SmallTailBeforeAutofuse(AscGraph &graph) {
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar(1);
+  auto s2 = graph.CreateSizeVar(2);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto zo = graph.CreateAxis("zo", s1 + s2);
+  auto zo_s_0 = graph.CreateAxis("zo_s_0", Axis::Type::kAxisTypeOriginal, s1, {zo.id}, ge::kIdNone);
+  auto zo_s_1 = graph.CreateAxis("zo_s_1", Axis::Type::kAxisTypeOriginal, s2, {zo.id}, ge::kIdNone);
+
+  Data x1("x1", graph);
+  Data x2("x2", graph);
+  Load load1("load1");
+  Load load2("load2");
+  ge::ascir_op::Concat concat("concat");
+  Store store("store");
+  Output y("y");
+
+  x1.attr.sched.axis = {z0.id, zo_s_0.id};
+  x1.y.dtype = ge::DT_FLOAT;
+  *x1.y.axis = {z0.id, zo_s_0.id};
+  *x1.y.repeats = {s0, s1};
+  *x1.y.strides = {s1, One};
+
+  x2.attr.sched.axis = {z0.id, zo_s_1.id};
+  x2.y.dtype = ge::DT_FLOAT;
+  *x2.y.axis = {z0.id, zo_s_1.id};
+  *x2.y.repeats = {s0, s2};
+  *x2.y.strides = {s2, One};
+
+  load1.x = x1.y;
+  load1.attr.sched.axis = {z0.id, zo_s_0.id};
+  load1.y.dtype = ge::DT_FLOAT;
+  *load1.y.axis = {z0.id, zo_s_0.id};
+  *load1.y.repeats = {s0, s1};
+  *load1.y.strides = {s1, One};
+
+  load2.x = x2.y;
+  load2.attr.sched.axis = {z0.id, zo_s_1.id};
+  load2.y.dtype = ge::DT_FLOAT;
+  *load2.y.axis = {z0.id, zo_s_1.id};
+  *load2.y.repeats = {s0, s2};
+  *load2.y.strides = {s2, One};
+
+  concat.x = {load1.y, load2.y};
+  concat.attr.sched.axis = {z0.id, zo.id};
+  concat.y.dtype = ge::DT_FLOAT;
+  *concat.y.axis = {z0.id, zo.id};
+  *concat.y.repeats = {s0, s1 + s2};
+  *concat.y.strides = {s1+s2, One};
+  concat.attr.tmp_buffers = {{{ge::Symbol(8192), -1}, MemAttr()}};
+
+  store.x = concat.y;
+  store.attr.sched.axis = {z0.id, zo.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z0.id, zo.id};
+  *store.y.repeats = {s0, s1 + s2};
+  *store.y.strides = {s1+s2, One};
+
+  y.x = store.y;
+  y.attr.sched.axis = {z0.id, zo.id};
+  y.y.dtype = ge::DT_FLOAT;
+  *y.y.axis = {z0.id, zo.id};
+  *y.y.repeats = {s0, s1 + s2};
+  *y.y.strides = {s1 + s2, One};
+}
+
+void LoadConcatStore_SmallTailAfterInferOutput(AscGraph &graph) {
+  LoadConcatStore_AfterInferOutput(graph);
+}
+
+void LoadConcatStore_SmallTailAfterGetApiInfo(AscGraph &graph) {
+  LoadConcatStore_AfterGetApiInfo(graph);
+}
+
+void LoadConcatStore_SmallTailAfterScheduler(AscGraph &graph, int32_t alignment) {
+  LoadConcatStore_AfterScheduler(graph, alignment);
+}
+
+void LoadConcatStore_SmallTailAfterQueBufAlloc(AscGraph &graph) {
+  LoadConcatStore_AfterQueBufAlloc(graph);
 }
