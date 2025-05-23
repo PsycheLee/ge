@@ -396,7 +396,12 @@ ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const Transfer
   const auto entity = comm_entity_manager_->GetEntityByRemoteClusterId(transfer_cache_config.cluster_id);
   GE_CHK_BOOL_RET_STATUS(entity != nullptr, ge::LLM_NOT_YET_LINK,
                          "current cluster is not linked with remote cluster:%lu", transfer_cache_config.cluster_id);
-
+  std::lock_guard<std::mutex> pull_lock(entity->GetPullMutex());
+  // in case of entity is erased here, can not delete.
+  GE_CHK_BOOL_RET_STATUS((entity->GetCurState() != FsmState::FSM_DESTROYED_STATE), ge::LLM_NOT_YET_LINK,
+                         "current cluster is not linked with remote cluster:%lu", transfer_cache_config.cluster_id);
+  GE_CHK_BOOL_RET_STATUS(entity->CheckEntityInfo(), ge::LLM_NOT_YET_LINK,
+                         "transfer cache must wait until the query_register_mem_status return ok");
   TemporaryRtContext with_context(rt_context_);
   rtError_t ret = RT_ERROR_NONE;
   std::call_once(create_stream_once_flag_, [&ret, this]() {
@@ -405,11 +410,15 @@ ge::Status DataCacheEngine::TransferCache(const uint64_t task_id, const Transfer
   });
   GE_ASSERT_RT_OK(ret, "create transfer stream failed");
   GE_ASSERT_NOTNULL(transfer_stream_, "transfer stream is nullptr");
+  GE_DISMISSABLE_GUARD(abort_stream, [this]() -> void {
+    GE_CHK_RT(rtStreamAbort(transfer_stream_));
+  });
   LayerWiseTransferJob layer_wise_transfer_job(*entity, transfer_stream_);
   GE_CHK_STATUS_RET(layer_wise_transfer_job.TransferCache(cache_entry, transfer_cache_config, transfer_block_config,
                                                           sync_cache_timeout_, access_remote_cache_),
                     "task:%lu of cluster:%lu transfer cache of layer[%lu] failed", task_id,
                     transfer_cache_config.cluster_id, transfer_cache_config.layer_index);
+  GE_DISMISS_GUARD(abort_stream);
   return ge::SUCCESS;
 }
 }  // namespace llm

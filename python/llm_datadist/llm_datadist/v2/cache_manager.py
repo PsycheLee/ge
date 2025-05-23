@@ -464,8 +464,8 @@ class CacheManager(object):
         raise_if_false(size == -1,
                        '[push_cache] param check failed, size ({0}) is invalid, should be = -1.', size)
         log.info('[push_cache] start, cache_id = %d, src_batch_index = %d, dst_cache_key = %s, '
-                 'src_layer_range = %s, dst_layer_range = %s',
-                 src_cache.cache_id, src_batch_index, dst_cache_key, src_layer_range, dst_layer_range)
+                 'src_layer_range = %s, dst_layer_range = %s, size = %d.',
+                 src_cache.cache_id, src_batch_index, dst_cache_key, src_layer_range, dst_layer_range, size)
         for i, src_layer_index in enumerate(list(src_layer_range)):
             dst_layer_index = dst_layer_range[i]
             transfer_config = (src_cache.cache_id, src_batch_index, src_layer_index, [],
