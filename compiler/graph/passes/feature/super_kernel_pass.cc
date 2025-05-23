@@ -23,6 +23,7 @@
 #include "graph/utils/op_desc_utils.h"
 #include "runtime/mem.h"
 #include "graph/manager/graph_var_manager.h"
+#include "graph/passes/pass_utils.h"
 #include "graph/ge_context.h"
 #include "common/checker.h"
 #include "exe_graph/lowering/data_dependent_interpreter.h"
@@ -568,6 +569,9 @@ Status SuperKernelScope::ConstructSubgraph() {
 Status SuperKernelScope::LinkSkInputNode() {
   // 连接父节点输入并更新newNodeMap_
   auto super_op_desc = super_node_->GetOpDesc();
+  std::vector<int64_t> v_input_offset;
+  std::vector<bool> is_input_const;
+  std::vector<int64_t> v_memory_type;
   for (size_t id = 0; id < merge_node_input_vec_.size(); ++id) {
     auto in_node = merge_node_input_vec_[id].first;
     auto output_idx = merge_node_input_vec_[id].second;
@@ -585,12 +589,34 @@ Status SuperKernelScope::LinkSkInputNode() {
     auto inner_data_node = sub_graph_->AddNode(data_op_desc);
     GE_ASSERT_NOTNULL(inner_data_node);
     newNodeMap_[in_node->GetName()] = inner_data_node;
-    GELOGI("mapping origin node %s inner node %s", in_node->GetNamePtr(), inner_data_node->GetNamePtr());
+    bool is_const = PassUtils::IsConstant(in_node);
+    is_input_const.emplace_back(is_const);
+    const std::vector<int64_t> v_output_offset = in_node->GetOpDesc()->GetOutputOffset();
+    std::vector<int64_t> out_memory_type;
+    (void)AttrUtils::GetListInt(in_node->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, out_memory_type);
+    if (output_idx < v_output_offset.size()) {
+      v_input_offset.emplace_back(v_output_offset[output_idx]);
+    }
+    if (output_idx < out_memory_type.size()) {
+      v_memory_type.emplace_back(out_memory_type[output_idx]);
+    }
+    GELOGI("mapping origin node %s inner node %s, id %zu, output offset %zu, mem_type %zu",
+           in_node->GetNamePtr(), inner_data_node->GetNamePtr(), output_idx,
+           v_output_offset.size(), out_memory_type.size());
   }
+  super_op_desc->SetInputOffset(v_input_offset);
+  super_op_desc->SetIsInputConst(is_input_const);
+  if (!v_memory_type.empty()) {
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(super_op_desc, ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type));
+  }
+  GELOGI("sk %s has input offset %zu, mem_type_list %zu, is_input_const %zu", super_op_desc->GetNamePtr(),
+         v_input_offset.size(), v_memory_type.size(), is_input_const.size());
   return SUCCESS;
 }
 
 Status SuperKernelScope::LinkSkOutputNode(NodePtr &inner_netoutput_node) {
+  std::vector<int64_t> v_output_offset;
+  std::vector<int64_t> v_memory_type;
   for (size_t i = 0; i < merge_node_output_vec_.size(); ++i) {
     for (auto &out_lin_node_index : merge_node_output_vec_[i]) {
       auto dst_node = out_lin_node_index.first;
@@ -603,8 +629,33 @@ Status SuperKernelScope::LinkSkOutputNode(NodePtr &inner_netoutput_node) {
       inner_netoutput_node->GetOpDesc()->UpdateInputDesc(i, dst_node->GetOpDesc()->GetInputDesc(dst_in_data_anchor_id));
       newNodeMap_[dst_node->GetName()] = inner_netoutput_node;
       GELOGI("mapping origin node %s inner node %s", dst_node->GetNamePtr(), inner_netoutput_node->GetNamePtr());
+      const std::vector<int64_t> v_input_offset = dst_node->GetOpDesc()->GetInputOffset();
+      size_t real_input_cnt = 0UL;
+      std::vector<int64_t> in_memory_type;
+      (void)AttrUtils::GetListInt(dst_node->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, in_memory_type);
+      for (size_t j = 0U; j < dst_node->GetOpDesc()->GetAllInputsSize(); ++j) {
+        const GeTensorDescPtr tensor_desc = dst_node->GetOpDesc()->MutableInputDesc(static_cast<uint32_t>(j));
+        if (tensor_desc != nullptr) {
+          GELOGI("dst node %s input offset %zu, mem type %zu, id %zu, real_input_cnt %zu, anchor id %zu",
+                 dst_node->GetNamePtr(), v_input_offset.size(), in_memory_type.size(), j,
+                 real_input_cnt, dst_in_data_anchor_id);
+          if (real_input_cnt < v_input_offset.size() && (dst_in_data_anchor_id == j)) {
+            v_output_offset.emplace_back(v_input_offset[real_input_cnt]);
+          }
+          if (real_input_cnt < in_memory_type.size() && (dst_in_data_anchor_id == j)) {
+            v_memory_type.emplace_back(in_memory_type[real_input_cnt]);
+          }
+          real_input_cnt++;
+        }
+      }
     }
   }
+  super_node_->GetOpDesc()->SetOutputOffset(v_output_offset);
+  if (!v_memory_type.empty()) {
+    GE_ASSERT_TRUE(AttrUtils::SetListInt(super_node_->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type));
+  }
+  GELOGI("sk %s has output offset %zu, mem_type_list %zu", super_node_->GetNamePtr(),
+         v_output_offset.size(), v_memory_type.size());
   return SUCCESS;
 }
 

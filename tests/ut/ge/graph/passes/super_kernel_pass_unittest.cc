@@ -57,6 +57,26 @@ class SuperKernelPassTest : public testing::Test {
     builder.AddDataEdge(transdata1, 0, transdata2, 0);
     builder.AddDataEdge(transdata2, 0, netoutput, 0);
 
+    std::vector<int64_t> data_output_offset{100};
+    std::vector<int64_t> transdata1_input_offset{100};
+    std::vector<int64_t> transdata1_output_offset{200};
+    std::vector<int64_t> transdata2_input_offset{200};
+    std::vector<int64_t> transdata2_output_offset{300};
+    data->GetOpDesc()->SetOutputOffset(data_output_offset);
+    transdata1->GetOpDesc()->SetInputOffset(transdata1_input_offset);
+    transdata1->GetOpDesc()->SetOutputOffset(transdata1_output_offset);
+    transdata2->GetOpDesc()->SetInputOffset(transdata2_input_offset);
+    transdata2->GetOpDesc()->SetOutputOffset(transdata2_output_offset);
+    netoutput->GetOpDesc()->SetInputOffset(transdata2_output_offset);
+
+    std::vector<int64_t> v_memory_type{1};
+    AttrUtils::SetListInt(data->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
+    AttrUtils::SetListInt(transdata1->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
+    AttrUtils::SetListInt(transdata1->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
+    AttrUtils::SetListInt(transdata2->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
+    AttrUtils::SetListInt(transdata2->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, v_memory_type);
+    AttrUtils::SetListInt(netoutput->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, v_memory_type);
+
     AttrUtils::SetStr(transdata1->GetOpDesc(), super_scope_key, "scope_1");
     AttrUtils::SetStr(transdata2->GetOpDesc(), super_scope_key, "scope_1");
     return builder.GetGraph();
@@ -77,10 +97,22 @@ TEST_F(SuperKernelPassTest, super_kernel_pass_run_success) {
     }
   }
   EXPECT_NE(sk_node, nullptr);
+  std::vector<int64_t> data_output_offset{100};
+  std::vector<int64_t> transdata2_output_offset{300};
+  std::vector<int64_t> target_memory_type{1};
+  EXPECT_EQ(sk_node->GetOpDesc()->GetInputOffset(), data_output_offset);
+  EXPECT_EQ(sk_node->GetOpDesc()->GetOutputOffset(), transdata2_output_offset);
+  std::vector<int64_t> cur_memory_type;
+  EXPECT_TRUE(AttrUtils::GetListInt(sk_node->GetOpDesc(), ATTR_NAME_OUTPUT_MEM_TYPE_LIST, cur_memory_type));
+  EXPECT_EQ(cur_memory_type, target_memory_type);
+  EXPECT_TRUE(AttrUtils::GetListInt(sk_node->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, cur_memory_type));
+  EXPECT_EQ(cur_memory_type, target_memory_type);
+
   ComputeGraphPtr sub_graph;
   sub_graph = sk_node->GetOpDesc()->TryGetExtAttr("_sk_sub_graph", sub_graph);
   EXPECT_NE(sub_graph, nullptr);
   EXPECT_TRUE(sub_graph->GetDirectNodesSize() == 4);
+
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_pass_run_stream_id_not_equal) {
@@ -210,226 +242,6 @@ TEST_F(SuperKernelPassTest, super_kernel_cmo_scene) {
   EXPECT_TRUE(AttrUtils::GetInt(rcv_node->GetOpDesc(), SEND_ATTR_EVENT_ID, send_event_id));
   EXPECT_EQ(rcv_event_id, send_event_id);
   EXPECT_EQ(rcv_event_id, INT32_MAX / 2);
-}
-
-TEST_F(SuperKernelPassTest, super_kernel_tiling_scene) {
-  return;
-  DEF_GRAPH(g1) {
-      const auto BatchMatMul1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
-      const auto Dequantize1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-      const auto cast1= OP_CFG(CAST).Attr("_super_kernel_scope", "scope1");
-      const auto send1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
-      const auto rcv2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
-      CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("BatchMatMul1", BatchMatMul1)->EDGE(0, 0)->
-          EDGE(0, 0)->NODE("Dequantize1", Dequantize1)->EDGE(0, 0)->
-          NODE("cast1", cast1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
-      CHAIN(NODE("data1")->CTRL_EDGE()->NODE("send1", send1));
-      CHAIN(NODE("rcv2", rcv2)->CTRL_EDGE()->NODE("Dequantize1")); // tiling sink
-    };
-  auto compute_graph = ToComputeGraph(g1);
-  compute_graph->TopologicalSorting();
-  auto BatchMatMul1 = compute_graph->FindNode("BatchMatMul1");
-  auto Dequantize1 = compute_graph->FindNode("Dequantize1");
-  auto cast1 = compute_graph->FindNode("cast1");
-  auto send1 = compute_graph->FindNode("send1");
-  auto rcv2 = compute_graph->FindNode("rcv2");
-  BatchMatMul1->GetOpDesc()->SetStreamId(1);
-  Dequantize1->GetOpDesc()->SetStreamId(1);
-  cast1->GetOpDesc()->SetStreamId(1);
-  send1->GetOpDesc()->SetStreamId(1);
-
-  rcv2->GetOpDesc()->SetStreamId(2);
-  SuperKernelPass super_kernel_pass;
-  dlog_setlevel(0,0,0);
-  auto ret = super_kernel_pass.Run(compute_graph);
-  EXPECT_EQ(ret, SUCCESS);
-  NodePtr sk_node;
-  NodePtr rcv_node;
-  NodePtr send_node;
-  for (auto &node : compute_graph->GetDirectNode()) {
-    if (node->GetType() == "SuperKernel") {
-      sk_node = node;
-    }
-    if (node->GetType() == "Recv") {
-      rcv_node = node;
-    }
-    if (node->GetType() == "Send") {
-      send_node = node;
-    }
-  }
-  EXPECT_NE(sk_node, nullptr);
-  EXPECT_NE(rcv_node, nullptr);
-  EXPECT_EQ(rcv_node->GetOpDesc()->GetStreamId(), 2);
-  uint32_t rcv_event_id = 999;
-  EXPECT_TRUE(AttrUtils::GetInt(rcv_node->GetOpDesc(), RECV_ATTR_EVENT_ID, rcv_event_id));
-
-  EXPECT_NE(send_node, nullptr);
-  EXPECT_EQ(send_node->GetOpDesc()->GetStreamId(), 1);
-  uint32_t send_event_id = 99;
-  EXPECT_TRUE(AttrUtils::GetInt(rcv_node->GetOpDesc(), SEND_ATTR_EVENT_ID, send_event_id));
-  EXPECT_EQ(rcv_event_id, send_event_id);
-  EXPECT_EQ(rcv_event_id, 100);
-}
-
-TEST_F(SuperKernelPassTest, super_kernel_multi_stream) {
-  // todo
-  return;
-  DEF_GRAPH(g1) {
-      const auto ffn1_1 = OP_CFG("Ffn");
-      const auto hcom_all_gather1 = OP_CFG(HCOMALLGATHER).Attr("_super_kernel_scope", "scope1");
-      const auto attn1_1 = OP_CFG("Attn").Attr("_super_kernel_scope", "scope1");
-      const auto hcom_reduce_scatter1 = OP_CFG(HCOMREDUCESCATTER).Attr("_super_kernel_scope", "scope1");
-      const auto ffn1_2 = OP_CFG("Ffn").Attr("_super_kernel_scope", "scope1");
-      const auto attn1_2 = OP_CFG("Attn");
-
-      const auto attn2_1 = OP_CFG("Attn");
-      const auto ffn2_1 = OP_CFG("Ffn").Attr("_super_kernel_scope", "scope1");
-      const auto hcom_all_gather2 = OP_CFG(HCOMALLGATHER).Attr("_super_kernel_scope", "scope1");
-      const auto attn2_2 = OP_CFG("Attn").Attr("_super_kernel_scope", "scope1");
-      const auto hcom_reduce_scatter2 = OP_CFG(HCOMREDUCESCATTER).Attr("_super_kernel_scope", "scope1");
-      const auto ffn2_2 = OP_CFG("Ffn");
-
-      const auto send1_1 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 100);
-      const auto rcv2_1 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 100);
-
-      const auto send1_2 = OP_CFG(SEND).Attr(SEND_ATTR_EVENT_ID, 101);
-      const auto rcv2_2 = OP_CFG(RECV).Attr(RECV_ATTR_EVENT_ID, 101);
-
-      CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("ffn1_1", ffn1_1)->EDGE(0, 0)->
-            NODE("hcom_all_gather1", hcom_all_gather1)->EDGE(0, 0)->
-            NODE("attn1_1", attn1_1)->EDGE(0, 0)->NODE("hcom_reduce_scatter1", hcom_reduce_scatter1)->EDGE(0, 0)->
-            NODE("ffn1_2", ffn1_2)->EDGE(0, 0)->NODE("attn1_2", attn1_2)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
-
-      CHAIN(NODE("data2", DATA)->EDGE(0, 0)->NODE("attn2_1", attn2_1)->EDGE(0, 0)->NODE("ffn2_1", ffn2_1)->EDGE(0, 0)->
-            NODE("hcom_all_gather2", hcom_all_gather2)->EDGE(0, 0)->
-            NODE("attn2_2", attn2_2)->EDGE(0, 0)->NODE("hcom_reduce_scatter2", hcom_reduce_scatter2)->EDGE(0, 0)->
-            NODE("ffn2_2", ffn2_2)->EDGE(0, 1)->NODE("net_output", NETOUTPUT));
-
-      CHAIN(NODE("attn1_1")->CTRL_EDGE()->NODE("send1_1", send1_1));
-      CHAIN(NODE("rcv2_1", rcv2_1)->CTRL_EDGE()->NODE("attn2_2"));
-      CHAIN(NODE("ffn1_2")->CTRL_EDGE()->NODE("send1_2", send1_2));
-      CHAIN(NODE("rcv2_2", rcv2_2)->CTRL_EDGE()->NODE("ffn2_2"));
-  };
-  auto compute_graph = ToComputeGraph(g1);
-  compute_graph->TopologicalSorting();
-
-  auto ffn1_1 = compute_graph->FindNode("ffn1_1");
-  auto hcom_all_gather1 = compute_graph->FindNode("hcom_all_gather1");
-  auto attn1_1 = compute_graph->FindNode("attn1_1");
-  auto hcom_reduce_scatter1 = compute_graph->FindNode("hcom_reduce_scatter1");
-  auto ffn1_2 = compute_graph->FindNode("ffn1_2");
-  auto attn1_2 = compute_graph->FindNode("attn1_2");
-  auto send1_1 = compute_graph->FindNode("send1_1");
-  auto send1_2 = compute_graph->FindNode("send1_2");
-  ffn1_1->GetOpDesc()->SetStreamId(1);
-  hcom_all_gather1->GetOpDesc()->SetStreamId(1);
-  attn1_1->GetOpDesc()->SetStreamId(1);
-  hcom_reduce_scatter1->GetOpDesc()->SetStreamId(1);
-  ffn1_2->GetOpDesc()->SetStreamId(1);
-  attn1_2->GetOpDesc()->SetStreamId(1);
-  send1_1->GetOpDesc()->SetStreamId(1);
-  send1_2->GetOpDesc()->SetStreamId(1);
-
-  auto attn2_1 = compute_graph->FindNode("attn2_1");
-  auto ffn2_1 = compute_graph->FindNode("ffn2_1");
-  auto hcom_all_gather2 = compute_graph->FindNode("hcom_all_gather2");
-  auto attn2_2 = compute_graph->FindNode("attn2_2");
-  auto hcom_reduce_scatter2 = compute_graph->FindNode("hcom_reduce_scatter2");
-  auto ffn2_2 = compute_graph->FindNode("ffn2_2");
-  auto rcv2_1 = compute_graph->FindNode("rcv2_1");
-  auto rcv2_2 = compute_graph->FindNode("rcv2_2");
-  attn2_1->GetOpDesc()->SetStreamId(2);
-  ffn2_1->GetOpDesc()->SetStreamId(2);
-  hcom_all_gather2->GetOpDesc()->SetStreamId(2);
-  attn2_2->GetOpDesc()->SetStreamId(2);
-  hcom_reduce_scatter2->GetOpDesc()->SetStreamId(2);
-  ffn2_2->GetOpDesc()->SetStreamId(2);
-  rcv2_1->GetOpDesc()->SetStreamId(2);
-  rcv2_2->GetOpDesc()->SetStreamId(2);
-
-  SuperKernelPass super_kernel_pass;
-  dlog_setlevel(0,0,0);
-  auto ret = super_kernel_pass.Run(compute_graph);
-  EXPECT_EQ(ret, SUCCESS);
-
-  auto attn2_1_after = compute_graph->FindNode("attn2_1");
-  EXPECT_EQ(attn2_1_after, attn2_1);
-
-  auto ffn2_2_after = compute_graph->FindNode("ffn2_2");
-  EXPECT_EQ(ffn2_2_after, ffn2_2);
-
-  NodePtr sk_node, out_send_node, out_rcv_node;
-  size_t send_rcv_cnt = 0;
-  for (auto &node : compute_graph->GetDirectNode()) {
-    if (node->GetType() == "SuperKernel") {
-      sk_node = node;
-    }
-    if (node->GetType() == SEND) {
-      out_send_node = node;
-      ++send_rcv_cnt;
-    }
-    if (node->GetType() == RECV) {
-      out_rcv_node = node;
-      ++send_rcv_cnt;
-    }
-  }
-  EXPECT_NE(sk_node, nullptr);
-  EXPECT_NE(out_send_node, nullptr);
-  EXPECT_NE(out_send_node->GetInControlAnchor(), nullptr);
-  EXPECT_EQ(out_send_node->GetOpDesc()->GetStreamId(), 1);
-  EXPECT_EQ(out_send_node->GetInControlAnchor()->GetPeerOutControlAnchors().size(), 1);
-  EXPECT_EQ(out_send_node->GetInControlAnchor()->GetPeerOutControlAnchors().at(0)->GetOwnerNode(), sk_node);
-  EXPECT_NE(out_rcv_node, nullptr);
-  EXPECT_EQ(send_rcv_cnt, 2);
-
-
-  auto out_control_anchor = attn2_1_after->GetOutControlAnchor();
-  EXPECT_NE(out_control_anchor, nullptr);
-  auto in_control_anchors = out_control_anchor->GetPeerInControlAnchors();
-  EXPECT_EQ(in_control_anchors.size(), 1);
-  EXPECT_NE(in_control_anchors.at(0), nullptr);
-  auto send_node = in_control_anchors.at(0)->GetOwnerNode();
-  EXPECT_NE(send_node, nullptr);
-  EXPECT_EQ(send_node->GetOpDesc()->GetStreamId(), 2);
-
-  auto in_control_anchor = ffn2_2_after->GetInControlAnchor();
-  EXPECT_NE(in_control_anchor, nullptr);
-  auto out_control_anchors = in_control_anchor->GetPeerOutControlAnchors();
-  EXPECT_EQ(out_control_anchors.size(), 2);
-  EXPECT_NE(out_control_anchors.at(0), nullptr);
-  auto rcv_node = out_control_anchors.at(0)->GetOwnerNode();
-  EXPECT_NE(rcv_node, nullptr);
-  EXPECT_EQ(rcv_node->GetOpDesc()->GetStreamId(), 2);
-  EXPECT_EQ(rcv_node->GetType(), "RecvMem");
-
-  rcv_node = out_control_anchors.at(1)->GetOwnerNode();
-  EXPECT_NE(rcv_node, nullptr);
-  EXPECT_EQ(rcv_node->GetOpDesc()->GetStreamId(), 2);
-  EXPECT_EQ(rcv_node->GetType(), RECV);
-
-  EXPECT_EQ(rcv_node, out_rcv_node);
-
-  ComputeGraphPtr sub_graph;
-  sub_graph = sk_node->GetOpDesc()->TryGetExtAttr("_sk_sub_graph", sub_graph);
-  EXPECT_NE(sub_graph, nullptr);
-  auto attn1_1_after = sub_graph->FindNode("attn1_1");
-  EXPECT_NE(attn1_1_after, nullptr);
-  EXPECT_EQ(attn1_1_after->GetOutControlAnchor()->GetPeerInControlAnchors().size(), 1);
-  auto send_inner_1 = attn1_1_after->GetOutControlAnchor()->GetPeerInControlAnchors().at(0)->GetOwnerNode();
-  EXPECT_NE(send_inner_1, nullptr);
-  EXPECT_EQ(send_inner_1->GetType(), "SendMem");
-  uint32_t send_inner_1_event_id = 99;
-  EXPECT_TRUE(AttrUtils::GetInt(send_inner_1->GetOpDesc(), SEND_ATTR_EVENT_ID, send_inner_1_event_id));
-
-  auto attn2_2_after = sub_graph->FindNode("attn2_2");
-  EXPECT_NE(attn2_2_after, nullptr);
-  EXPECT_EQ(attn2_2_after->GetInControlAnchor()->GetPeerOutControlAnchors().size(), 1);
-  auto rcv_inner_1 = attn2_2_after->GetInControlAnchor()->GetPeerOutControlAnchors().at(0)->GetOwnerNode();
-  EXPECT_NE(rcv_inner_1, nullptr);
-  EXPECT_EQ(rcv_inner_1->GetType(), "RecvMem");
-  uint32_t rcv_inner_1_event_id = 999;
-  EXPECT_TRUE(AttrUtils::GetInt(rcv_inner_1->GetOpDesc(), RECV_ATTR_EVENT_ID, rcv_inner_1_event_id));
-  EXPECT_EQ(rcv_inner_1_event_id, send_inner_1_event_id);
 }
 
 TEST_F(SuperKernelPassTest, super_kernel_multi_stream_no_fusion) {

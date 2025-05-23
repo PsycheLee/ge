@@ -51,6 +51,14 @@ class SuperKernelV2TaskInfo : public TaskInfo {
 
   uint32_t GetStreamId() const override { return stream_id_; }
 
+  uintptr_t GetDumpArgs() const override {
+    return static_cast<uintptr_t>(PtrToValue(dump_args_));
+  }
+
+  std::map<uint64_t, uint64_t> GetCustToRelevantOffset() const override {
+    return cust_to_relevant_offset_;
+  }
+
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
 
   Status GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) override;
