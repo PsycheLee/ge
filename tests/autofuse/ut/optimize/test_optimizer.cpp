@@ -4866,7 +4866,7 @@ TEST_F(TestOptimizer, AllReduce) {
   *load.y.axis = {z0.id, z1.id};
   load.y.dtype = ge::DT_FLOAT;
   *load.y.strides = {s1 ,ge::ops::One};
-  *load.y.repeats = {s1, s0};
+  *load.y.repeats = {s0, s1};
 
   Sum sum("sum");
   sum.attr.sched.axis = {z0.id, z1.id};

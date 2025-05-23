@@ -28,6 +28,7 @@
 #include "schedule_utils.h"
 #include "common_utils.h"
 #include "node_utils.h"
+#include "util/mem_utils.h"
 
 using namespace ascir;
 using namespace optimize;
@@ -399,6 +400,33 @@ bool IsAllReduce(ge::AscNode &node) {
   return reduce_axes.size() == axes.size();
 }
 
+Status ExpandDimsAtFirst(ascir::ImplGraph &owner_graph, const std::string &name, const ge::Expression &size) {
+  GELOGD("Expand dims at first for graph %s, axis name:%s, axis size:%s", owner_graph.GetName().c_str(), name.c_str(), size.ToString());
+  const auto graph_attr = ge::AscGraphUtils::GetComputeGraph(owner_graph)->GetOrCreateAttrsGroup<ge::AscGraphAttr>();
+  GELOGD("before: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
+  const auto src_axes = graph_attr->axis; // copy
+  std::vector<ge::AxisPtr> new_axes;
+  std::shared_ptr<ge::Axis> const_axis = ge::MakeShared<ge::Axis>();
+  GE_CHECK_NOTNULL(const_axis, "create axis failed");
+  const_axis->id = 0;
+  const_axis->name = name;
+  const_axis->type = ge::Axis::kAxisTypeOriginal;
+  const_axis->size = size;
+  new_axes.push_back(std::move(const_axis));
+  for (const auto& src_axis : src_axes) {
+    std::shared_ptr<ge::Axis> new_axis = ge::MakeShared<ge::Axis>();
+    GE_CHECK_NOTNULL(new_axis, "create axis failed");
+    new_axis->id = src_axis->id + 1;
+    new_axis->name = src_axis->name;
+    new_axis->type = src_axis->type;
+    new_axis->size = src_axis->size;
+    new_axes.push_back(std::move(new_axis));
+  }
+  graph_attr->axis = std::move(new_axes);
+  GELOGD("after: axes = %s", ScheduleUtils::AxesToString(graph_attr->axis).c_str());
+  return ge::SUCCESS;
+}
+
 Status ExpandDimsForAllReduce(ascir::ImplGraph &owner_graph) {
   std::vector<ascir::AxisId> old_axis_ids;
   std::vector<ascir::AxisId> new_axis_ids;
@@ -407,18 +435,17 @@ Status ExpandDimsForAllReduce(ascir::ImplGraph &owner_graph) {
       if (!IsAllReduce(*node)) {
         continue;
       }
-      // 新增轴的名字怎么保证不重复
-      Axis const_axis = owner_graph.CreateAxis("axis_1d", ge::ops::One);
+      GE_CHK_STATUS_RET(ExpandDimsAtFirst(owner_graph, "axis_1d", ge::ops::One), "Expand dims at first failed");
       old_axis_ids = node->attr.sched.axis;
-      new_axis_ids.push_back(const_axis.id);
       new_axis_ids.insert(new_axis_ids.end(), old_axis_ids.begin(), old_axis_ids.end());
+      new_axis_ids.push_back(static_cast<int64_t>(new_axis_ids.size()));
       break;
     }
   }
   if (new_axis_ids.empty()) {
     return ge::SUCCESS;
   }
-  GELOGD("Expand dims dor all reduce graph:%s", owner_graph.GetName().c_str());
+  GELOGD("Expand dims for all reduce graph:%s", owner_graph.GetName().c_str());
   for (auto node : owner_graph.GetAllNodes()) {
     if (!IsNodeNeedAxis(*node)) {
       continue;
