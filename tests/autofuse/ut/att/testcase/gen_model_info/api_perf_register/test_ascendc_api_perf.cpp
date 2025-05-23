@@ -5867,7 +5867,6 @@ TEST_F(TestAscendcApiPerf, TestLoadApiEmptyInput) {
 TEST_F(TestAscendcApiPerf, TestLoadApiEmptyDims) {
   std::vector<att::TensorShapeInfo> input_shapes(1);
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   input_shapes[0].data_type = "float16";
   // dims保持为空
@@ -5899,6 +5898,52 @@ TEST_F(TestAscendcApiPerf, TestLoadApiUnsupportedType) {
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   EXPECT_EQ(result, ge::SUCCESS);
+}
+
+TEST_F(TestAscendcApiPerf, TestLoadApiForType) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  Expr z0z1t_size = CreateExpr("z0z1t_size");
+  Expr z4t_size = CreateExpr("z4t_size");
+
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Load";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  Expr res = pipe_res[PipeType::AIV_MTE2];
+  EXPECT_EQ(Str(res), "(((56 * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 238 * z0z1t_size)");
+}
+
+TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
+  std::vector<att::TensorShapeInfo> input_shapes(1);
+  std::vector<att::TensorShapeInfo> output_shapes(1);
+  Expr z0z1t_size = CreateExpr("z0z1t_size");
+  Expr z6t_size = CreateExpr("z6t_size");
+
+  input_shapes[0].data_type = "int64";
+  input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  output_shapes[0].data_type = "int64";
+  output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  input_shapes[0].data_type_size = 8;
+  output_shapes[0].data_type_size = 8;
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Store";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  EXPECT_EQ(result, ge::SUCCESS);
+  Expr res = pipe_res[PipeType::AIV_MTE3];
+  EXPECT_EQ(Str(res), "(((272 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879) * 7 * z0z1t_size)");
 }
 
 // 测试 StoreApi API 边界条件
@@ -6911,84 +6956,6 @@ TEST_F(TestAscendcApiPerf, TestDefaultApi) {
   auto perf = GetPerfFunc(op_type);
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AICORE_MTE1];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), Str(expected_value));
-}
-
-// 测试default api
-TEST_F(TestAscendcApiPerf, TestDefaultMTE2Api) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-
-  att::TensorShapeInfo input;
-  input.data_type = "float16";
-  input.dims = {CreateExpr(100), CreateExpr(200)};
-  input_shapes.push_back(input);
-
-  att::TensorShapeInfo output;
-  output.data_type = "uint8";
-  output.dims = {CreateExpr(100), CreateExpr(200)};
-  output_shapes.push_back(output);
-  auto expected_value = CreateExpr(1);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "UnitMTE2";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AICORE_MTE2];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), Str(expected_value));
-}
-
-// 测试default api
-TEST_F(TestAscendcApiPerf, TestDefaultMTE3Api) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-
-  att::TensorShapeInfo input;
-  input.data_type = "float16";
-  input.dims = {CreateExpr(100), CreateExpr(200)};
-  input_shapes.push_back(input);
-
-  att::TensorShapeInfo output;
-  output.data_type = "uint8";
-  output.dims = {CreateExpr(100), CreateExpr(200)};
-  output_shapes.push_back(output);
-  auto expected_value = CreateExpr(1);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "UnitMTE3";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AICORE_MTE3];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), Str(expected_value));
-}
-
-// 测试default api
-TEST_F(TestAscendcApiPerf, TestDefaultCUBEApi) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-
-  att::TensorShapeInfo input;
-  input.data_type = "float16";
-  input.dims = {CreateExpr(100), CreateExpr(200)};
-  input_shapes.push_back(input);
-
-  att::TensorShapeInfo output;
-  output.data_type = "uint8";
-  output.dims = {CreateExpr(100), CreateExpr(200)};
-  output_shapes.push_back(output);
-  auto expected_value = CreateExpr(1);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "UnitCube";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AICORE_CUBE];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
 }

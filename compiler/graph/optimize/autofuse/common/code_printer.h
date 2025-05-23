@@ -42,7 +42,7 @@ class CodePrinter {
   void AddStructBegin(const std::string& struct_name);
   void AddStructEnd();
   void DefineFuncBegin(const std::string& return_type, const std::string& func_name,
-                    const std::string& param_name);
+                               const std::string& param);
   void DefineFuncEnd();
 private:
   std::stringstream output_;

@@ -34,7 +34,7 @@ public:
 private:
   // 把tensor信息转换为tensor shape
   ge::Status GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
-                         std::vector<TensorShapeInfo> &output_dims);
+                         std::vector<TensorShapeInfo> &output_dims) const;
 
   // 获取node 性能计算表达式
   ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);

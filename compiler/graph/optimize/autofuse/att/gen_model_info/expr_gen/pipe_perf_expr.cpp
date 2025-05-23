@@ -48,7 +48,7 @@ ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_s
 }
 
 ge::Status PipePerfExpr::GetTensorShapes(const NodeInfo &node, std::vector<TensorShapeInfo> &input_dims,
-                                     std::vector<TensorShapeInfo> &output_dims) {
+                                     std::vector<TensorShapeInfo> &output_dims) const {
   for (const auto &tensor : node.inputs) {
     TensorShapeInfo tensor_shape_info;
     GE_ASSERT_SUCCESS(GetTensorShapeInfo(tensor, tensor_shape_info),

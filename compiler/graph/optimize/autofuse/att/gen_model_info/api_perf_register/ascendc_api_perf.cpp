@@ -152,6 +152,7 @@ const std::map<std::string, Expr> kBrcbRepeatMap = {
   {"int64", CreateExpr(255U)},
 };
 
+const uint64_t kDmaMaxLen = 2U;
 const auto kNd2NzStartCost = CreateExpr(210U);
 const auto kMte1StartCost = CreateExpr(26U);
 const auto kHeadCost = CreateExpr(4U);
@@ -456,6 +457,19 @@ ge::Status SoftmaxFlashV2([[maybe_unused]]const std::vector<TensorShapeInfo> &in
   return ge::SUCCESS;
 }
 
+ge::Status GetOuterParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims) {
+  GE_ASSERT_TRUE(dims.size() > 0);
+  if (dims.size() == 1) {
+    used_dims = {dims[0]};
+    outer_repeat = ge::sym::kSymbolOne;
+  } else {
+    size_t dim_size = dims.size(); 
+    used_dims = {dims[dim_size - kDmaMaxLen], dims[dim_size - 1]};
+    outer_repeat = accumulate(dims.begin(), (dims.end() - kDmaMaxLen), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+  }
+  return ge::SUCCESS;
+}
+
 /*
 Loadapi(DataCopy from GM to UB)的性能公式：
   1. 单次MTE2 = S(数据量Byte)/T + h(指令头开销)
@@ -465,6 +479,7 @@ Loadapi(DataCopy from GM to UB)的性能公式：
   5. T = 8.47 + 24.1/blockdim(单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值约为8.47)
   6. mte2 = S/T + h
   7. overall_mte2 = mte2 * mte2_count + H
+  8. 外抛for循环：最外侧两个维度丢到循环次数里面去
 */
 ge::Status LoadApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
               [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
@@ -472,8 +487,11 @@ ge::Status LoadApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_sha
               std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb, input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, res));
-  pipe_res[PipeType::AIV_MTE2] = res;
+  Expr outer_repeat;
+  vector<Expr> used_dims;
+  GE_ASSERT_SUCCESS(GetOuterParams(output_shapes[0].dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb, input_shapes[0].data_type, output_shapes[0].data_type, used_dims, res));
+  pipe_res[PipeType::AIV_MTE2] = outer_repeat * res;
   return ge::SUCCESS;
 }
 
@@ -486,6 +504,7 @@ StoreApi(DataCopy from UB to GM)的性能公式：
   5. T = 9.96 + 3.79/blockdim(单核的峰值带宽，核数越多，带宽抢占越严重，直到收敛到稳定值约为9.96)
   6. mte3 = S/T + h
   7. overall_mte3 = mte3 * mte3_count + H
+  8. 外抛for循环：最外侧两个维度丢到循环次数里面去
 */
 ge::Status StoreApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
                 [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
@@ -493,8 +512,11 @@ ge::Status StoreApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_sh
                 std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf(kMoveUbToGm, input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, res));
-  pipe_res[PipeType::AIV_MTE3] = res;
+  Expr outer_repeat;
+  vector<Expr> used_dims;
+  GE_ASSERT_SUCCESS(GetOuterParams(output_shapes[0].dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(GetPerf(kMoveUbToGm, input_shapes[0].data_type, output_shapes[0].data_type, used_dims, res));
+  pipe_res[PipeType::AIV_MTE3] = outer_repeat * res;
   return ge::SUCCESS;
 }
 
