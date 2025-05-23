@@ -34,7 +34,7 @@ constexpr size_t kArgsSizeListOffset = 5UL;
 constexpr size_t kArgsIndexToIoIndexOffset = 6UL;
 
 // 每个算子的最大缓存数和老化阈值
-constexpr size_t kTilingCacheSizePerOp = 24UL;
+constexpr size_t kTilingCacheSizePerOp = 120UL;
 constexpr size_t kTilingCacheEvictNum = 8UL;
 
 std::vector<std::string> TilingAppendWorkSpaceTracer(const KernelContext *context) {
@@ -798,7 +798,6 @@ ge::graphStatus BuildCacheableTilingFwkDataOutput(const ge::FastNode *node, Kern
   (void)node;
   auto fwk_data_av = context->GetOutput(0UL);
   GE_ASSERT_NOTNULL(fwk_data_av);
-
   std::unique_ptr<TilingCacheStrategy> tiling_cache_strategy(
       new (std::nothrow) TilingCacheLruStrategy(kTilingCacheSizePerOp, kTilingCacheEvictNum));
   GE_ASSERT_NOTNULL(tiling_cache_strategy);
