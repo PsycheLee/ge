@@ -59,6 +59,7 @@ class MemcpyAsyncTaskInfo : public TaskInfo {
   std::vector<uint64_t> io_addr_mem_types_;
   DavinciModel *davinci_model_{nullptr};
   uint32_t op_index_{0U};
+  OpDescPtr op_desc_{nullptr};
   uint32_t args_mem_type_{0U};
   uint32_t qosCfg_ = 0U;
   ArgsIoAddrsUpdater args_io_addrs_updater_;

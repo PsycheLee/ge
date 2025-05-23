@@ -89,7 +89,13 @@ rtError_t RuntimeStubImpl::rtKernelLaunchWithHandle(void *handle, uint64_t devFu
   const std::lock_guard<std::mutex> lk(mtx_);
   all_launch_args_.emplace_back(handle, devFunc, blockDim, args, smDesc, stream, kernelInfo, std::move(last_tag_));
   launch_with_handle_args_[handle].emplace_back(&all_launch_args_.back());
-  task_id_++;
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stream));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtKernelLaunchWithHandle, stream);
   return RT_ERROR_NONE;
 }
@@ -99,7 +105,13 @@ rtError_t RuntimeStubImpl::rtKernelLaunchWithFlag(const void *stubFunc, uint32_t
   const std::lock_guard<std::mutex> lk(mtx_);
   all_launch_args_.emplace_back(stubFunc, blockDim, argsInfo, smDesc, stream, flag, std::move(last_tag_));
   launch_with_handle_args_[stubFunc].emplace_back(&all_launch_args_.back());
-  task_id_++;
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stream));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtKernelLaunchWithFlag, stream);
   return RT_ERROR_NONE;
 }
@@ -110,7 +122,13 @@ rtError_t RuntimeStubImpl::rtKernelLaunchWithHandleV2(void *hdl, const uint64_t 
   const std::lock_guard<std::mutex> lk(mtx_);
   all_launch_args_.emplace_back(hdl, tilingKey, blockDim, argsInfo, smDesc, stm, cfgInfo, std::move(last_tag_));
   launch_with_handle_args_[hdl].emplace_back(&all_launch_args_.back());
-  task_id_++;
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stm));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtKernelLaunchWithHandleV2, stm);
   return RT_ERROR_NONE;
 }
@@ -121,7 +139,13 @@ rtError_t RuntimeStubImpl::rtKernelLaunchWithFlagV2(const void *stubFunc, uint32
   const std::lock_guard<std::mutex> lk(mtx_);
   all_launch_args_.emplace_back(stubFunc, blockDim, argsInfo, smDesc, stm, flags, std::move(last_tag_));
   launch_with_handle_args_[stubFunc].emplace_back(&all_launch_args_.back());
-  task_id_++;
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stm));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtKernelLaunchWithFlagV2, stm);
   return RT_ERROR_NONE;
 }
@@ -132,7 +156,13 @@ rtError_t RuntimeStubImpl::rtAicpuKernelLaunchWithFlag(const rtKernelLaunchNames
   const std::lock_guard<std::mutex> lk(mtx_);
   // todo : 当前只使用了args信息，其余参数未使用
   all_launch_args_.emplace_back(launch_names, blockDim, args, smDesc, stream, flags, std::move(last_tag_));
-  task_id_++;
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stream));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtAicpuKernelLaunchWithFlag, stream);
   return RT_ERROR_NONE;
 }
@@ -154,7 +184,13 @@ rtError_t RuntimeStubImpl::rtCpuKernelLaunchWithFlag(const void *so_name, const 
   all_launch_args_.emplace_back(kernel_name, block_dim, args->args, args->argsSize, stream, std::move(last_tag_));
   std::string kernel_name_str = reinterpret_cast<const char *>(kernel_name);
   cpu_launch_args_[kernel_name_str].emplace_back(&all_launch_args_.back());
-  task_id_++;
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stream));
+  if (stream_to_task_id_.find(last_stream_) != stream_to_task_id_.end()) {
+    stream_to_task_id_[last_stream_]++;
+  } else {
+    stream_to_task_id_[last_stream_] = 0;
+  }
+
   return RT_ERROR_NONE;
 }
 
@@ -162,7 +198,7 @@ rtError_t RuntimeStubImpl::rtGeneralCtrl(uintptr_t *ctrl, uint32_t num, uint32_t
   const std::lock_guard<std::mutex> lk(mtx_);
   all_launch_args_.emplace_back(ctrl, num, type, std::move(last_tag_));
   cpu_launch_args_["test_haha"].emplace_back(&all_launch_args_.back());
-  task_id_++;
+  // task_id_++;
   return RT_ERROR_NONE;
 }
 
@@ -279,15 +315,16 @@ rtError_t RuntimeStubImpl::rtModelCreate(rtModel_t *model, uint32_t flag) {
   const std::lock_guard<std::mutex> lk(mtx_);
 
   *model = new uint32_t;
-  task_id_ = 0; // 模型创建时，task id复位
+  stream_to_task_id_.clear();
+
   return RT_ERROR_NONE;
 }
 
 rtError_t RuntimeStubImpl::rtModelGetTaskId(void *handle, uint32_t *task_id, uint32_t *stream_id) {
   const std::lock_guard<std::mutex> lk(mtx_);
 
-  *task_id = task_id_;
-  *stream_id = 0;
+  *task_id = stream_to_task_id_[last_stream_];
+  *stream_id = static_cast<uint32_t>(last_stream_);
 
   // 更新最新的launch args的streamid 和taskid
   all_launch_args_.back().SetStreamId(*stream_id);
@@ -345,9 +382,15 @@ rtError_t RuntimeStubImpl::rtStreamDestroy(rtStream_t stream) {
 rtError_t RuntimeStubImpl::rtEventCreateWithFlag(rtEvent_t *event, uint32_t flag) {
   return RuntimeStub::rtEventCreateWithFlag(event, flag);
 }
+
 rtError_t RuntimeStubImpl::rtModelExecute(rtModel_t model, rtStream_t stream, uint32_t flag) {
   stream_stub_.LaunchTaskToStream(TaskTypeOnStream::rtModelExecute, stream);
   return RT_ERROR_NONE;
 }
 
+rtError_t RuntimeStubImpl::rtStreamTaskClean(rtStream_t stm) {
+  last_stream_ = static_cast<uint64_t>(reinterpret_cast<uintptr_t>(stm));
+  stream_to_task_id_.erase(last_stream_);
+  return RT_ERROR_NONE;
+}
 }

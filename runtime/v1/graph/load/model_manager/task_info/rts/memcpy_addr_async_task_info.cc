@@ -124,6 +124,10 @@ Status MemcpyAddrAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model->GetLogicalMemAllocation(), io_addrs,
                                                 io_addr_mem_types, {op_desc_->GetName(), op_desc_->GetType()}),
                     "args io addrs updater init failed.");
+
+  GELOGI("MemcpyAddrAsyncTaskInfo Init Success, node :%s, logic stream id: %u, stream: %p.",
+    op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
+
   return SUCCESS;
 }
 
@@ -133,6 +137,7 @@ Status MemcpyAddrAsyncTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefr
 }
 
 Status MemcpyAddrAsyncTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("MemcpyAddrAsyncTaskInfo Distribute Start, op %s, dst_max:%lu, count:%lu, kind:%u",
          op_desc_->GetName().c_str(), dst_max_, count_, kind_);
   SetTaskTag(op_desc_->GetName().c_str());
@@ -161,8 +166,11 @@ Status MemcpyAddrAsyncTaskInfo::Distribute() {
     GE_ASSERT_SUCCESS(ArgsFormatDesc::GetArgSize(op_desc_, iter, host_addr));
   }
 
-  GELOGD("MemcpyAddrAsyncTaskInfo Distribute Success, op %s, dst_max:%lu, count:%lu, kind:%u",
-         op_desc_->GetNamePtr(), dst_max_, count_, kind_);
+  GELOGI("MemcpyAddrAsyncTaskInfo Distribute Success, op %s, dst_max:%lu, count:%lu, kind:%us, stream: %p.",
+         op_desc_->GetNamePtr(), dst_max_, count_, kind_, stream_);
+
+  is_support_redistribute_ = true;
+
   return SUCCESS;
 }
 

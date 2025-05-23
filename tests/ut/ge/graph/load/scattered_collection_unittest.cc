@@ -24,6 +24,7 @@
 #include "graph/load/model_manager/task_info/rts/model_exit_task_info.h"
 #include "graph/load/model_manager/task_info/rts/stream_active_task_info.h"
 #include "graph/load/model_manager/task_info/task_info.h"
+#include "graph/load/model_manager/reusable_stream_allocator.h"
 #include "macro_utils/dt_public_unscope.h"
 
 using namespace std;
@@ -288,14 +289,34 @@ TEST_F(UtestScatteredCollection, FusionStartTaskInfo_Invalid) {
 
   auto ret = fstart.Init(task_def, davinci_model);
   EXPECT_NE(ret, SUCCESS);
-
+  domi::GetContext().is_online_model = true;
   ret = fstart.Distribute();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(fstart.IsSupportReDistribute());
+  EXPECT_EQ(fstart.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
+  delete davinci_model;
+}
+
+TEST_F(UtestScatteredCollection, FusionStartTaskInfo_Success) {
+  FusionStartTaskInfo fstart;
+
+  domi::TaskDef task_def;
+  task_def.set_stream_id(0);
+  auto davinci_model = new DavinciModel(0, nullptr);
+
+  rtStream_t stream = nullptr;
+  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model->reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  davinci_model->stream_list_ = { stream };
+
+  auto ret = fstart.Init(task_def, davinci_model);
   EXPECT_EQ(ret, SUCCESS);
   delete davinci_model;
 }
 
 // fusion_stop_task_info.cc
-TEST_F(UtestScatteredCollection, FusionStopTaskInfo_Invalid) {
+TEST_F(UtestScatteredCollection, FusionStopTaskInfo_Init_Invalid) {
   FusionStopTaskInfo fstop;
 
   domi::TaskDef task_def;
@@ -304,8 +325,28 @@ TEST_F(UtestScatteredCollection, FusionStopTaskInfo_Invalid) {
 
   auto ret = fstop.Init(task_def, davinci_model);
   EXPECT_NE(ret, SUCCESS);
-
+  domi::GetContext().is_online_model = true;
   ret = fstop.Distribute();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(fstop.IsSupportReDistribute());
+  EXPECT_EQ(fstop.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
+  delete davinci_model;
+}
+
+TEST_F(UtestScatteredCollection, FusionStopTaskInfo_Init_Success) {
+  FusionStopTaskInfo fstop;
+
+  domi::TaskDef task_def;
+  task_def.set_stream_id(0);
+  auto davinci_model = new DavinciModel(0, nullptr);
+
+  rtStream_t stream = nullptr;
+  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model->reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  davinci_model->stream_list_ = { stream };
+
+  auto ret = fstop.Init(task_def, davinci_model);
   EXPECT_EQ(ret, SUCCESS);
   delete davinci_model;
 }
@@ -346,6 +387,11 @@ TEST_F(UtestScatteredCollection, init_label_switch_by_index_task_info) {
   AttrUtils::SetListInt(op_desc, ATTR_NAME_LABEL_SWITCH_LIST, {0});
   EXPECT_EQ(task_info.Init(task_def, &model, args, persistent_workspace, iow_addrs), SUCCESS);
   EXPECT_EQ(PtrToValue(task_info.index_value_), 0x1a23);
+  domi::GetContext().is_online_model = true;
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 
   free((void *)(persistent_workspace[static_cast<uint32_t>(ArgsPlacement::kArgsPlacementTs)].dev_addr));
 }
@@ -462,6 +508,30 @@ TEST_F(UtestScatteredCollection, testModelExitTaskInfo) {
 
   ret = meti.Distribute();
   EXPECT_EQ(ret, SUCCESS);
+  domi::GetContext().is_online_model = true;
+  EXPECT_TRUE(meti.IsSupportReDistribute());
+  ret = meti.Distribute();
+  domi::GetContext().is_online_model = false;
+  EXPECT_EQ(ret, SUCCESS);
+
+  delete davinci_model;
+}
+
+TEST_F(UtestScatteredCollection, testModelExitTaskInfo_Init_Success) {
+  ModelExitTaskInfo meti;
+
+  domi::TaskDef task_def;
+  task_def.set_stream_id(0);
+  auto davinci_model = new DavinciModel(0, nullptr);
+
+  rtStream_t stream = nullptr;
+  davinci_model->reusable_stream_allocator_ = ReusableStreamAllocator::Create(false);
+  davinci_model->reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
+  davinci_model->stream_list_ = { stream };
+
+  auto ret = meti.Init(task_def, davinci_model);
+  EXPECT_EQ(ret, SUCCESS);
+
   delete davinci_model;
 }
 
@@ -481,8 +551,11 @@ TEST_F(UtestScatteredCollection, testStreamActiveTaskInfo) {
   StreamActiveTaskInfo sati;
   auto ret = sati.Init(task_def, &model);
   EXPECT_EQ(ret, INTERNAL_ERROR);
-
+  domi::GetContext().is_online_model = true;
   ret = sati.Distribute();
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(sati.IsSupportReDistribute());
+  EXPECT_EQ(sati.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 } // end of namespace ge

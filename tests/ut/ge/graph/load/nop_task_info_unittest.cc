@@ -34,6 +34,10 @@ TEST_F(UtestNopTaskInfo, init_and_distribute_nop_success) {
   task_def.set_stream_id(0U);
   EXPECT_EQ(task_info.Init(task_def, &davinci_model, args, persistant_workspace, iow_addrs), SUCCESS);
   // distribute
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 } // namespace ge

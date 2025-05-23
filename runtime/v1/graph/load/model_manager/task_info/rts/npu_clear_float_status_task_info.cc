@@ -26,14 +26,15 @@ Status NpuClearFloatStatusTaskInfo::Init(const domi::TaskDef &task_def, DavinciM
 
   const domi::NpuClearFloatStatusDef &npu_clear_float_status = task_def.npu_clear_float_status();
   mode_ = npu_clear_float_status.mode();
-
+  GELOGI("NpuClearFloatStatusTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status NpuClearFloatStatusTaskInfo::Distribute() {
   GELOGI("NpuClearFloatStatusTaskInfo Distribute Start.");
   GE_CHK_RT_RET(ge::rtNpuClearFloatStatus(mode_, stream_));
-  GELOGI("NpuClearFloatStatusTaskInfo Distribute Sucess.");
+  is_support_redistribute_ = true;
+  GELOGI("NpuClearFloatStatusTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

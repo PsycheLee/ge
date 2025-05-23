@@ -777,6 +777,34 @@ Status DavinciModel::DoTaskSink() {
   return SUCCESS;
 }
 
+Status DavinciModel::RecoverModel() {
+  uint32_t task_id = 0U;
+  for(const auto& pair : stream_to_task_index_list_) {
+    GELOGI("recover stream:%lu, task num:%zu", pair.first, pair.second.size());
+    // 从流清理
+    if (main_follow_stream_mapping_.find(pair.first) != main_follow_stream_mapping_.end()) {
+      for (auto &follow_stream : main_follow_stream_mapping_[pair.first]) {
+        GE_CHK_RT_RET(rtStreamTaskClean(follow_stream));
+      }
+    }
+
+    GE_CHK_RT_RET(rtStreamTaskClean(ge::ValueToPtr(pair.first)));
+    for (auto &task_index : pair.second) {
+      const auto &task_info = task_list_.at(static_cast<size_t>(task_index));
+      GE_ASSERT_NOTNULL(task_info);
+      task_id = task_info->GetTaskID();
+
+      GE_ASSERT_TRUE(task_info->IsSupportReDistribute(),
+        "task index: %zu, task id: %u no support redestribute", task_index, task_id);
+
+      GE_CHK_STATUS_RET(task_info->Distribute(), "[Call][Distribute] for Task[%d] fail", task_index);
+      GE_ASSERT_TRUE(task_id == task_info->GetTaskID(),
+        "raw task id %u, after redistribute task id %u", task_id, task_info->GetTaskID());
+    }
+  }
+  return SUCCESS;
+}
+
 void DavinciModel::CalculateMemAllocationsHitInfo() {
   for (const auto &it : logical_mem_allocations_) {
     if ((it.type == ge::MemAllocation::Type::INPUT) || (it.type == ge::MemAllocation::Type::OUTPUT)) {
@@ -5470,6 +5498,12 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     GetCurTimestamp(start_time);
     GE_CHK_STATUS_RET(task_info->Distribute(), "[Call][Distribute] for Task[%d] fail", task_index);
     GetCurTimestamp(end_time);
+
+    if (hccl_task_stream_set_.count(task_info->GetTaskStream()) > 0) {
+      stream_to_task_index_list_[task_info->GetTaskStream()].emplace_back(static_cast<size_t>(task_index));
+      GELOGI("logic task index: %d is On stream: %lu with hccl tasks", task_index, task_info->GetTaskStream());
+    }
+
     UpdateTaskTypeStat(static_cast<uint32_t>(task_def.type()), start_time, end_time);
 
     if (prof_mgr.ProfilingModelLoadOn()) {
@@ -5492,6 +5526,8 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     // for profiling and data dump
     task_info->PostProcess(task_def);
   }
+
+  hccl_task_stream_set_.clear();
 
   if (model_task_def.task_size() != 0) {
     args_manager_.GenModelArgsAaddrAfterDistributed();
@@ -7383,6 +7419,11 @@ uint32_t DavinciModel::GetFlowctrlIndex(const uint32_t op_index) {
 void DavinciModel::PushHcclStream(rtStream_t const hccl_stream) {
   const std::lock_guard<std::mutex> lk(all_hccl_stream_list_mutex_);
   all_hccl_stream_list_.push_back(hccl_stream);
+}
+
+void DavinciModel::SetHcclTaskStream(rtStream_t const hccl_stream) {
+  const std::lock_guard<std::mutex> lk(hccl_task_stream_set_mutex_);
+  (void) hccl_task_stream_set_.insert(ge::PtrToValue(hccl_stream));
 }
 
 void DavinciModel::SaveHcclFollowStream(const int64_t main_stream_id, rtStream_t stream) {

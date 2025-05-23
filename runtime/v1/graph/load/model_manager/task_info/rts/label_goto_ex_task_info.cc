@@ -61,7 +61,8 @@ Status LabelGotoExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
   constexpr uint64_t branch_index = 0U;
   GE_CHK_RT_RET(rtMemcpy(index_value_, sizeof(uint64_t), &branch_index, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
 
-  GELOGI("LabelGotoExTaskInfo %s init Success, label id:%u", op_desc->GetNamePtr(), label_index);
+  GELOGI("LabelGotoExTaskInfo %s Init Success, label id:%u, logic stream id: %u, stream: %p.",
+    op_desc->GetNamePtr(), label_index, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -82,8 +83,8 @@ Status LabelGotoExTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtLabelSwitchByIndex] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("LabelGotoExTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("LabelGotoExTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

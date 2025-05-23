@@ -576,7 +576,11 @@ TEST_F(UtestKernelExTaskInfo, blocking_aicpu_op) {
   DavinciModel davinci_model(0, nullptr);
   kernel_ex_task_info.davinci_model_ = &davinci_model;
   EXPECT_EQ(kernel_ex_task_info.InitTaskExtInfo(kernel_ex_def.kernel_ext_info(), op_desc), SUCCESS);
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(kernel_ex_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(kernel_ex_task_info.IsSupportReDistribute());
+  EXPECT_EQ(kernel_ex_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   kernel_ex_task_info.Release();
   kernel_ex_task_info.op_desc_ = op_desc;
   EXPECT_EQ(kernel_ex_task_info.InitTaskExtInfo(kernel_ex_def.kernel_ext_info(), op_desc), SUCCESS);

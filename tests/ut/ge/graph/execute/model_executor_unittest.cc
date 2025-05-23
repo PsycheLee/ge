@@ -28,6 +28,7 @@
 #include "base/common/model/external_allocator_manager.h"
 #include "graph/ge_context.h"
 #include "external/hcom/hcom_topo_info.h"
+#include "executor/ge_executor.h"
 
 using namespace std;
 
@@ -196,6 +197,44 @@ TEST_F(UtestModelExecutorTest, test_load_graph_async) {
   graph_node->SetAsync(true);
 
   EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+
+  EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
+
+  EXPECT_EQ(model_executor.Finalize(), SUCCESS);
+}
+
+TEST_F(UtestModelExecutorTest, test_recover_graph) {
+  ModelExecutor model_executor;
+  EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
+  model_executor.StartRunThread();
+
+  Graph graph("test_graph");
+  auto compute_graph = MakeShared<ComputeGraph>("test_graph");
+  GeRootModelPtr ge_root_model = MakeShared<GeRootModel>();
+  EXPECT_EQ(ge_root_model->Initialize(compute_graph), SUCCESS);
+  auto flow_root_compute_graph = MakeShared<ComputeGraph>("test_graph");
+  flow_root_compute_graph->SetAllSubgraphs({compute_graph});
+  auto flow_root_model = MakeShared<FlowModel>(flow_root_compute_graph);
+  flow_root_model->AddSubModel(ge_root_model, "pne_npu");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ge_model->SetGraph(compute_graph);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = std::make_shared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  ge_root_model->SetSubgraphInstanceNameToModel(compute_graph->GetName(), ge_model);
+
+  GraphId graph_id = 1001;
+  GraphNodePtr graph_node = MakeShared<ge::GraphNode>(graph_id);
+  graph_node->SetFlowModel(flow_root_model);
+  graph_node->SetLoadFlag(true);
+  graph_node->SetAsync(true);
+
+  EXPECT_EQ(model_executor.LoadGraph(flow_root_model, graph_node), SUCCESS);
+
+  GeExecutor ge_executor;
+  EXPECT_EQ(ge_executor.RecoverAllModel(0), SUCCESS);
 
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
 

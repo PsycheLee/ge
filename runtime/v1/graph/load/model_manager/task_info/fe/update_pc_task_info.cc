@@ -26,11 +26,12 @@ Status UpdatePCTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   op_desc_ = davinci_model->GetOpByIndex(task_def.update_pc_task().op_index());
   GE_ASSERT_NOTNULL(op_desc_);
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model->GetStreamList()));
-
+  GELOGI("UpdatePCTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status UpdatePCTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("UpdatePCTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
   std::shared_ptr<TilingSinkTaskInfo> default_ptr = nullptr;
   std::shared_ptr<TilingSinkTaskInfo> sink_task_info = op_desc_->TryGetExtAttr(kTilingSinkTaskInfo, default_ptr);
@@ -49,7 +50,10 @@ Status UpdatePCTaskInfo::Distribute() {
   update_info_.tilingKeyAddr = reinterpret_cast<uint64_t *>(tiling_context_addr->tiling_key_addr);
 
   GE_CHK_RT_RET(rtModelTaskUpdate(sink_task_info->stream, sink_task_info->task_id, stream_, &update_info_));
-  GELOGI("UpdatePCTaskInfo %s Distribute Success.", op_desc_->GetNamePtr());
+
+  is_support_redistribute_ = true;
+  GELOGI("UpdatePCTaskInfo %s Distribute Success, stream: %p.", op_desc_->GetNamePtr(), stream_);
+
   return SUCCESS;
 }
 

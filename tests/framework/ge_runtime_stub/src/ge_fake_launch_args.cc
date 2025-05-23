@@ -62,19 +62,21 @@ GeFakeLaunchArgs::GeFakeLaunchArgs(const void *handle, uint32_t blockDim, rtArgs
 GeFakeLaunchArgs::GeFakeLaunchArgs(const void *kernel_name, uint32_t block_dim, const void *args, uint32_t args_size,
                                    rtStream_t stream, std::unique_ptr<std::string> tag)
     : blockDim_(block_dim), stream_(stream), arg_size_(args_size), tag_name_(std::move(tag)) {
-  kernel_name_ = reinterpret_cast<const char *>(kernel_name);
-  size_t args_pos = 0UL;
-  args_pos += sizeof(aicpu::AicpuParamHead);
-  auto cpu_args1 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
-  args_pos += sizeof(uint64_t);
-  auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
-  auto mem = reinterpret_cast<void *>(cpu_args1);
-  auto mem_size = *reinterpret_cast<uint64_t *>(cpu_args2);
-  char serialize_dump_info[mem_size + 1];
-  serialize_dump_info[mem_size] = '\0';
-  (void)memcpy_s(serialize_dump_info, mem_size + 1, mem, mem_size);
-  std::string tmp(serialize_dump_info, mem_size);
-  serialize_dump_info_ = tmp;
+  if (args_size >= sizeof(aicpu::AicpuParamHead) + sizeof(uint64_t) * 2) {
+    kernel_name_ = reinterpret_cast<const char *>(kernel_name);
+    size_t args_pos = 0UL;
+    args_pos += sizeof(aicpu::AicpuParamHead);
+    auto cpu_args1 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
+    args_pos += sizeof(uint64_t);
+    auto cpu_args2 = *reinterpret_cast<const uint64_t *>(reinterpret_cast<const uint8_t *>(args) + args_pos);
+    auto mem = reinterpret_cast<void *>(cpu_args1);
+    auto mem_size = *reinterpret_cast<uint64_t *>(cpu_args2);
+    char serialize_dump_info[mem_size + 1];
+    serialize_dump_info[mem_size] = '\0';
+    (void)memcpy_s(serialize_dump_info, mem_size + 1, mem, mem_size);
+    std::string tmp(serialize_dump_info, mem_size);
+    serialize_dump_info_ = tmp;
+  }
 }
 
 GeFakeLaunchArgs::GeFakeLaunchArgs(uintptr_t *ctrl, uint32_t num, uint32_t type, std::unique_ptr<std::string> tag)

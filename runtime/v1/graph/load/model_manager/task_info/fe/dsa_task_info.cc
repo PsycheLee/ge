@@ -33,6 +33,7 @@ Status DSATaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
   op_index_ = dsa_task.op_index();
   const OpDescPtr op_desc = davinci_model->GetOpByIndex(op_index_);
   GE_CHECK_NOTNULL(op_desc);
+  op_desc_ = op_desc;
   InitDsaDumpInfo(op_desc);
   hbm_workspace_args_ = args[static_cast<size_t>(ArgsPlacement::kArgsPlacementHbm)].dev_addr;
 
@@ -69,7 +70,8 @@ Status DSATaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
         hbm_args_refresh_flags_, {op_desc->GetName(), op_desc->GetType()}));
   }
 
-  GELOGI("DSATaskInfo %s Init Success, hbm_workspace_args is 0x%llx.", op_desc->GetNamePtr(), hbm_workspace_args_);
+  GELOGI("DSATaskInfo %s Init Success, hbm_workspace_args is 0x%llx, logic stream id: %u, stream: %p.",
+    op_desc->GetNamePtr(), hbm_workspace_args_, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -294,17 +296,22 @@ Status DSATaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciMode
 }
 
 Status DSATaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("DSATaskInfo Distribute Start.");
-  const auto op_desc = davinci_model_->GetOpByIndex(op_index_);
-  GE_CHECK_NOTNULL(op_desc);
-  SetTaskTag(op_desc->GetName().c_str());
+  SetTaskTag(op_desc_->GetName().c_str());
 
   const TaskProfGuarder prof_guarder(this);
   GE_CHK_RT_RET(ge::rtStarsTaskLaunchWithFlag(&dsa_sqe_, static_cast<uint32_t>(sizeof(dsa_sqe_)), stream_, dump_flag_));
   GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
   GELOGI("DSATaskInfo %s Distribute TaskId[%u], stream id [%u], dumpflag [%u] Success.",
-         op_desc->GetNamePtr(), task_id_, stream_id_, dump_flag_);
+         op_desc_->GetNamePtr(), task_id_, stream_id_, dump_flag_);
 
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+
+  GELOGI("DSATaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

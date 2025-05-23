@@ -147,6 +147,9 @@ class RuntimeStubImpl : public ge::RuntimeStub {
     return stream_stub_.GetAllRtStreams();
   }
 
+  void LaunchTaskToStream(TaskTypeOnStream task_type, rtStream_t stream) {
+    stream_stub_.LaunchTaskToStream(task_type, stream);
+  }
  protected:
   rtError_t rtKernelLaunchWithHandle(void *handle, uint64_t devFunc, uint32_t blockDim, rtArgsEx_t *args,
                                      rtSmDesc_t *smDesc, rtStream_t stream, const void *kernelInfo) override;
@@ -200,6 +203,7 @@ class RuntimeStubImpl : public ge::RuntimeStub {
   rtError_t rtStreamDestroyForce(rtStream_t stream) override;
   rtError_t rtStreamDestroy(rtStream_t stream) override;
   rtError_t rtEventCreateWithFlag(rtEvent_t *event, uint32_t flag) override;
+  rtError_t rtStreamTaskClean(rtStream_t stm) override;
 
  public:
   rtError_t rtSetTaskTag(const char *taskTag) override;
@@ -236,7 +240,9 @@ class RuntimeStubImpl : public ge::RuntimeStub {
   std::list<ge::GeLaunchSqeUpdateTaskArgs> all_launch_sqe_update_records_;
   std::mutex mtx_;
   std::unique_ptr<std::string> last_tag_;
-  uint32_t task_id_{0}; // 同一个模型的task在一条流上分配，只用来区分不同task
+  // uint32_t task_id_{0}; // 同一个模型的task在一条流上分配，只用来区分不同task
+  uint64_t last_stream_;
+  std::map<uint64_t, uint32_t> stream_to_task_id_;
   std::vector<uintptr_t> lite_exception_args_;
   std::map<rtEvent_t, std::vector<rtStream_t>> events_to_record_records_;
   GertStreamStub stream_stub_;

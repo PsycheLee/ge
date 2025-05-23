@@ -69,8 +69,11 @@ TEST_F(UtestStreamSwitchTaskInfo, stream_switch_task_success) {
   EXPECT_EQ(task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
   EXPECT_EQ(PtrToValue(task_info.input_ptr_), 0x1a23);
   EXPECT_EQ(PtrToValue(task_info.value_ptr_), 0x311c);
-
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   task_def.clear_stream_switch();
 }
 
