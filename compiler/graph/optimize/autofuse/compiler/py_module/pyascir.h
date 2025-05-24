@@ -67,6 +67,7 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(Concat)           \
   OP(Where)            \
   OP(Gather)           \
+  OP(Transpose)        \
   OP(BitwiseAnd)       \
   OP(Ln)               \
   OP(Lt)               \

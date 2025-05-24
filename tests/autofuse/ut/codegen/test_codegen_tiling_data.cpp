@@ -1,6 +1,10 @@
 #include "gtest/gtest.h"
 
+#include "ascir_ops.h"
+#include "ascir_ops_utils.h"
+#include "codegen_kernel.h"
 #include "codegen_tiling_data.h"
+
 
 class TestCodegenTilingData : public testing::Test, public codegen::TilingData {
  protected:
@@ -47,13 +51,41 @@ TEST_F(TestCodegenTilingData, SingleGroupGenerateTilingData) {
     "#ifndef __TestKernel_Tiling_Data_H__\n"
     "#define __TestKernel_Tiling_Data_H__\n"
     "#include <stdint.h>\n"
+    "#ifndef AUTO_FUSE_HOST\n"
+    "#include \"kernel_operator.h\"\n"
+    "#endif\n"
     "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
-    "#define TILING_DATA_FIELD_DEF(type, name) \\\n  type name; \\\n"
+    "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
+    "  type name; \\\n"
     "  inline void set_##name(type value) { name = value; } \\\n"
     "  inline type get_##name() { return name; }\n"
     "#define END_TILING_DATA_DEF };\n"
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n"
+    "#ifdef AUTO_FUSE_HOST\n"
+    "namespace optiling {\n"
+    "struct ConfusionTransposeTiling {\n"
+    "uint32_t param0;\n"
+    "uint32_t param1;\n"
+    "uint32_t param2;\n"
+    "uint32_t param3;\n"
+    "uint32_t param4;\n"
+    "uint32_t param5;\n"
+    "uint32_t param6;\n"
+    "uint32_t param7;\n"
+    "uint32_t param8;\n"
+    "uint32_t param9;\n"
+    "uint32_t param10;\n"
+    "uint32_t param11;\n"
+    "uint32_t param12;\n"
+    "uint32_t param13;\n"
+    "uint32_t param14;\n"
+    "uint32_t param15;\n"
+    "uint32_t param16;\n"
+    "uint32_t param17;\n"
+    "};\n"
+    "};\n"
+    "#endif\n"
     "\n"
     "BEGIN_TILING_DATA_DEF(TestKernelTilingData)\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
@@ -130,6 +162,9 @@ TEST_F(TestCodegenTilingData, MultiGroupGenerateTilingData) {
     "#ifndef __TestKernel_Tiling_Data_H__\n"
     "#define __TestKernel_Tiling_Data_H__\n"
     "#include <stdint.h>\n"
+    "#ifndef AUTO_FUSE_HOST\n"
+    "#include \"kernel_operator.h\"\n"
+    "#endif\n"
     "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
     "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
     "  type name; \\\n"
@@ -137,7 +172,32 @@ TEST_F(TestCodegenTilingData, MultiGroupGenerateTilingData) {
     "  inline type get_##name() { return name; }\n"
     "#define END_TILING_DATA_DEF };\n"
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
-    "  struct_type filed_name;\n\n"
+    "  struct_type filed_name;\n"
+    "#ifdef AUTO_FUSE_HOST\n"
+    "namespace optiling {\n"
+    "struct ConfusionTransposeTiling {\n"
+    "uint32_t param0;\n"
+    "uint32_t param1;\n"
+    "uint32_t param2;\n"
+    "uint32_t param3;\n"
+    "uint32_t param4;\n"
+    "uint32_t param5;\n"
+    "uint32_t param6;\n"
+    "uint32_t param7;\n"
+    "uint32_t param8;\n"
+    "uint32_t param9;\n"
+    "uint32_t param10;\n"
+    "uint32_t param11;\n"
+    "uint32_t param12;\n"
+    "uint32_t param13;\n"
+    "uint32_t param14;\n"
+    "uint32_t param15;\n"
+    "uint32_t param16;\n"
+    "uint32_t param17;\n"
+    "};\n"
+    "};\n"
+    "#endif\n"
+    "\n"
     "BEGIN_TILING_DATA_DEF(ScheduleResult0G0TilingData)\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
@@ -180,4 +240,67 @@ TEST_F(TestCodegenTilingData, MultiGroupGenerateTilingData) {
     "END_TILING_DATA_DEF;\n\n"
     "#endif\n"
   });
+}
+
+
+TEST_F(TestCodegenTilingData, AddApiTilingData) {
+    ge::AscGraph graph("test_graph");
+
+    auto s0 = graph.CreateSizeVar("s0");
+    auto s1 = graph.CreateSizeVar("s1");
+    auto z0 = graph.CreateAxis("z0", s0);
+    auto z1 = graph.CreateAxis("z1", s1);
+
+    /* x是否需要指定位宽，调度API函数需要指定 */
+    ge::ascir_op::Transpose transpose_op("Transpose");
+    graph.AddNode(transpose_op);
+
+    /* TODO：perm成员赋值方式 */
+    //transpose_op.perm = std::vector<int32>{0, 2, 1};
+
+    *transpose_op.y.axis = {z1.id, z0.id};
+
+    auto transpose = graph.FindNode("Transpose");
+    transpose->attr.api.compute_type = ge::ComputeType::kComputeTranspose;
+    transpose->attr.api.type = ge::ApiType::kAPITypeCompute;
+    transpose->attr.api.unit = ge::ComputeUnit::kUnitVector;
+
+    /* TODO:不配置循环轴 */
+    transpose->attr.sched.loop_axis = z0.id;
+
+    /* TODO：新增perm节点 ？？ */
+    transpose->outputs[0].attr.vectorized_axis = {z1.id, z0.id};
+    transpose->outputs[0].attr.dtype = ge::DT_FLOAT;
+    transpose->outputs[0].attr.mem.position = ge::Position::kPositionVecOut;
+    transpose->outputs[0].attr.mem.tensor_id = 1;
+    transpose->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
+    transpose->outputs[0].attr.que.id = 2;
+    transpose->outputs[0].attr.opt.merge_scope = ge::kIdNone;
+
+    codegen::Tiler tiler;
+    codegen::TPipe tpipe("tpipe", tiler);
+
+    /*  TODO：AddTensor只需要add输出吗？ Perm是否需要体现 */
+    tpipe.AddTensor(transpose->outputs[0]);
+
+    tiler.AddAxis(z0);
+    tiler.AddAxis(z1);
+    tiler.AddSizeVar(ge::SizeVar(s0));
+    tiler.AddSizeVar(ge::SizeVar(s1));
+    tiler.SetTilingCaseId(0);
+    codegen::ApiTensor x;
+
+    std::stringstream ss;
+    uint32_t tiling_case_id = 0;
+    std::string tilingString;
+    codegen::TilingData::AddApiTilingData(graph, ss, tiling_case_id);
+    tilingString = ss.str();
+
+    EXPECT_EQ(tilingString, std::string{
+            "#ifdef AUTO_FUSE_HOST\n"
+            "TILING_DATA_FIELD_DEF_STRUCT(optiling::ConfusionTransposeTiling, Transpose_tilingData_0);\n"
+            "#else\n"
+            "TILING_DATA_FIELD_DEF_STRUCT(ConfusionTransposeTiling, Transpose_tilingData_0);\n"
+            "#endif\n"
+    });
 }

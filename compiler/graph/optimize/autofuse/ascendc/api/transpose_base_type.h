@@ -7,30 +7,16 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef TRANSPOSE_API_TILING_DATA_H
-#define TRANSPOSE_API_TILING_DATA_H
-
-enum class AutoFuseTransposeType : uint8_t {
-  // scene 7 shape[s0,s1] -> shape[s1,s0]
-  TRANSPOSE_ND2ND_ONLY,
-
-  // scene 8 shape[s0,s1,s2] -> shape[s1,s0,s2]
-  TRANSPOSE_ND2ND_102,
-
-  // scene9 shape[s0,s1,s2,s3]-> shape[s0,s2,s1,s3]
-  TRANSPOSE_ND2ND_0213,
-
-  // scene10 shape[s0,s1,s2,s3]->shape[s2,s1,s0,s3]
-  TRANSPOSE_ND2ND_2103,
-
-  // scene11 shape[s0,s1,s2]->shape[s0,s2,s1]
-  TRANSPOSE_ND2ND_021,
-
-  // scene12 shape[s0,s1,s2]->shape[s2,s1,s0]
-  TRANSPOSE_ND2ND_210,
-
-  // scene13 shape[s0, s1, s2, s3]->shape[s0, s3, s2, s1]
-  TRANSPOSE_ND2ND_0321
+#ifndef __TRANSPOSE_BASE_TYPE_H
+#define __TRANSPOSE_BASE_TYPE_H
+enum class AutoFuseTransposeType: uint8_t {
+  TRANSPOSE_ND2ND_ONLY = 0,
+  TRANSPOSE_ND2ND_102 = 1,
+  TRANSPOSE_ND2ND_0213 = 2,
+  TRANSPOSE_ND2ND_2103 = 3,
+  TRANSPOSE_ND2ND_021 = 4,
+  TRANSPOSE_ND2ND_210 = 5,
+  TRANSPOSE_ND2ND_0321 = 6,
+  TRANSPOSE_INVALID = 7
 };
-
-#endif  // COMMON_CODE_PRINTER_H_
+#endif

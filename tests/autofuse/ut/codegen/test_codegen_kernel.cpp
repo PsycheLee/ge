@@ -6045,6 +6045,7 @@ TEST(CodegenKernel, CalculateWorkspaceSize_Test2) {
   }
 }
 
+
 TEST(CodegenKernel, CalculateWorkspaceSize_WarnTest) {
   ge::AscGraph graph("test_graph");
   Workspace workspace_op1("workspace1");

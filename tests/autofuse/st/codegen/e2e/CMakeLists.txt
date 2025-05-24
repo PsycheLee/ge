@@ -7,6 +7,7 @@ add_library(e2e_com SHARED
     ./e2e_load_abs_store.cpp
     ./e2e_load_cast_store.cpp
     ./e2e_load_leakyrelu_store.cpp
+    ./e2e_load_transpose_store.cpp
     ./e2e_load_ub_scalar_add_store.cpp
     ./e2e_load_ub_scalar_div_store.cpp
     ./e2e_load_sub_store.cpp
@@ -59,6 +60,7 @@ target_include_directories(e2e_com PUBLIC
 add_subdirectory(tail_process_z0_split_t_b)
 add_subdirectory(load_cast_store_expect_code)
 add_subdirectory(load_leakyrelu_store_expect_code)
+add_subdirectory(load_transpose_store_expect_code)
 add_subdirectory(load_ub2ub_abs_store_expect_code)
 add_subdirectory(load_ub_scalar_add_store_expect_code)
 add_subdirectory(load_ub_scalar_div_store_expect_code)

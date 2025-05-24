@@ -8,8 +8,38 @@ using namespace ascgen_utils;
 codegen::TilingData::TilingData(const std::string &kernel, const std::string &name_class)
     : class_name(name_class), kernel_name(kernel){}
 
+std::string codegen::TilingData::transposeApiTilingData = {
+        "#ifdef AUTO_FUSE_HOST\n"
+        "namespace optiling {\n"
+        "struct ConfusionTransposeTiling {\n"
+        "uint32_t param0;\n"
+        "uint32_t param1;\n"
+        "uint32_t param2;\n"
+        "uint32_t param3;\n"
+        "uint32_t param4;\n"
+        "uint32_t param5;\n"
+        "uint32_t param6;\n"
+        "uint32_t param7;\n"
+        "uint32_t param8;\n"
+        "uint32_t param9;\n"
+        "uint32_t param10;\n"
+        "uint32_t param11;\n"
+        "uint32_t param12;\n"
+        "uint32_t param13;\n"
+        "uint32_t param14;\n"
+        "uint32_t param15;\n"
+        "uint32_t param16;\n"
+        "uint32_t param17;\n"
+        "};\n"
+        "};\n"
+        "#endif\n"
+};
+
 std::string codegen::TilingData::macros_and_includes = {
     "#include <stdint.h>\n"
+    "#ifndef AUTO_FUSE_HOST\n"
+    "#include \"kernel_operator.h\"\n"
+    "#endif\n"
     "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
     "#define TILING_DATA_FIELD_DEF(type, name) \\\n"
     "  type name; \\\n"
@@ -34,6 +64,7 @@ std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResul
   ss << "#ifndef __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << "#define __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << macros_and_includes;
+  ss << transposeApiTilingData;
   ss << std::endl;
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
@@ -44,8 +75,10 @@ std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResul
     uint64_t group_size = schedule_results[i].schedule_groups.size();
     if (results_size == 1 && group_size == 1) {
       this->ProcessSingleGroup(schedule_results[i].schedule_groups[0], ss1);
+      GELOGI("TilingCaseId:ProcessSingleGroup\n");
     } else {
       this->ProcessMultiGroup(i, schedule_results[i].schedule_groups, ss1, ss2);
+      GELOGI("TilingCaseId:ProcessMultiGroup\n");
     }
   }
   ss1 << this->ClassEnd() << std::endl;
@@ -91,9 +124,28 @@ std::string codegen::TilingData::ClassRegister() {
   return ss.str();
 }
 
-void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) const{
+void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::stringstream &ss, uint32_t tiling_case_id)
+{
+  for (const auto &node : graph.GetAllNodes()) {
+    std::string device_type_name;
+    std::string host_type_name;
+    std::string field_name;
+    if (ge::SUCCESS == GetApiTilingTypeName(node, device_type_name) && (ge::SUCCESS == GetApiTilingFieldName(node, field_name))) {
+      host_type_name = "optiling::" + device_type_name;
+      field_name = field_name + "_" + std::to_string(tiling_case_id);
+      ss << "#ifdef AUTO_FUSE_HOST" << std::endl;
+      ss << this->StructDataFiledDefine(host_type_name, field_name) << std::endl;
+      ss << "#else" << std::endl;
+      ss << this->StructDataFiledDefine(device_type_name, field_name) << std::endl;
+      ss << "#endif" << std::endl;
+    }
+  }
+}
+
+void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedule_group, std::stringstream &ss) {
   std::unordered_set<std::string> size_var_names;
-  for (auto graph : schedule_group.impl_graphs) {
+  for (int i = 0; i < schedule_group.impl_graphs.size(); i++) {
+    auto &graph = schedule_group.impl_graphs[i];
     for (auto size : graph.GetAllSizeVar()) {
       if (size->expr.IsConstExpr()) {
         continue;
@@ -103,6 +155,8 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
         size_var_names.emplace(std::string(size->expr.Str().get()));
       }
     }
+    AddApiTilingData(graph, ss, i);
+    GELOGI("TilingCaseId:ProcessSingleGroup, tilingcaseNum:%d\n", schedule_group.impl_graphs.size());
   }
   return;
 }
@@ -117,7 +171,8 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
     std::unordered_set<std::string> size_var_names;
     ss2 << this->ClassBegin(struct_name.str(), this->class_name) << std::endl;
     ss2 << common_tiling_filed << std::endl;
-    for (auto graph : schedule_groups[i].impl_graphs) {
+    for (uint32_t j = 0; j <  schedule_groups[i].impl_graphs.size(); j++) {
+      auto &graph =  schedule_groups[i].impl_graphs[j];
       for (auto size : graph.GetAllSizeVar()) {
         if (size->expr.IsConstExpr()) {
           continue;
@@ -127,6 +182,8 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
           size_var_names.emplace(std::string(size->expr.Str().get()));
         }
       }
+      AddApiTilingData(graph, ss2 , j);
+      GELOGI("TilingCaseId:ProcessMultiGroup, i_%d, i_num:%d, j_%d, j_num:%d\n", i, schedule_groups.size(), j, schedule_groups[i].impl_graphs.size());
     }
     ss2 << this->ClassEnd() << std::endl;
     ss2 << std::endl;

@@ -91,6 +91,7 @@ target_include_directories(att PRIVATE
          ${TOP_DIR}/base/metadef
         ${ASCEND_INSTALL_PATH}/include
         ${CMAKE_BINARY_DIR}/proto/metadef_protos
+        ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
         )
 
 add_definitions(-DFORMULAS_PERF)
@@ -122,6 +123,7 @@ target_link_libraries(att PRIVATE
         error_manager
         ascend_protobuf
         ge_log_utils
+        ascir_builtin_ops
 )
 
 add_subdirectory(depends/ascir)
@@ -150,6 +152,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/gather_api_call.cpp
     ${CODEGEN_DIR}/api_call/pow_api_call.cpp
     ${CODEGEN_DIR}/api_call/binary_api_call.cpp
+    ${CODEGEN_DIR}/api_call/transpose_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")
@@ -195,6 +198,11 @@ add_library(ascgen_common SHARED
     ${CODEGEN_COMMON_SRCS}
 )
 
+target_include_directories(ascgen_common PUBLIC
+    ${COMMON_DIR}
+    ${CMAKE_BINARY_DIR}/tests/depends/ascir_builtin_ops
+    )
+
 if (ENABLE_OPEN_SRC)
     target_link_libraries(ascgen_common PUBLIC
         -lgcov
@@ -204,6 +212,8 @@ if (ENABLE_OPEN_SRC)
         mmpa
         c_sec
         slog
+        ascend_protobuf
+        aihac_ir_register
         )
 else ()
     target_link_libraries(ascgen_common PUBLIC
@@ -217,6 +227,7 @@ else ()
         graph
         json
         ascend_protobuf
+        aihac_ir_register
     )
 endif ()
 

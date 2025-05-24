@@ -11,9 +11,8 @@
 #define __ASCEND_API_TRANSPOSE_H__
 
 #include "kernel_operator.h"
-#include "transpose_api_tiling_data.h"
 
-namespace autofusetranspose {
+namespace codegen {
 
 struct ConfusionTranspose3DTiling {
   uint32_t height;

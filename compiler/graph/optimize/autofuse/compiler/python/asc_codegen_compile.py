@@ -53,7 +53,10 @@ def generate_cmake_lists(asc_graph_name, kernel_name, host_build_dir):
     source += f"    {ASCEND_PATH}/include\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
+    source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api\n"
     source += "    )\n\n"
+
+    source += f"target_compile_definitions({kernel_name} PUBLIC AUTO_FUSE_HOST=1)\n"
 
     with open(host_build_dir + "/CMakeLists.txt", "w") as cmake_file:
         cmake_file.write(source)

@@ -36,6 +36,7 @@
 #include <vector>
 #include <regex>
 #include <climits>
+#include "ascir_register.h"
 #include "common/ge_common/debug/log.h"
 #include "graph/symbolizer/symbolic_utils.h"
 
@@ -85,6 +86,29 @@ bool GetRealPath(const std::string& file_path, std::string& real_file_path)
   }
   real_file_path = buf;
   return true;
+}
+const std::string TRANSPOSE_STR = "Transpose";
+ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name)
+{
+  if (node->GetType() != TRANSPOSE_STR) {
+    return ge::FAILED;
+  }
+  auto ir_defs = ge::ascir::AscirRegistry::GetInstance().GetAll();
+  const auto& ir_def = ir_defs.find(TRANSPOSE_STR);
+  if (ir_def == ir_defs.cend()) {
+    return ge::FAILED;;
+  }
+  type_name = ir_def->second.tiling_data_name;
+  return ge::SUCCESS;
+}
+
+ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name)
+{
+  if (node->GetType() != TRANSPOSE_STR) {
+      return ge::FAILED;
+  }
+  field_name = GenValidName(node->GetName() + "_tilingData");
+  return ge::SUCCESS;
 }
 
 ge::Expression GetTensorSize(const ge::AscTensor &tensor) {

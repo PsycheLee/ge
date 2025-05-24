@@ -21,6 +21,7 @@
 #include "graph/symbolizer/symbolic.h"
 #include "external/ge_common/ge_api_types.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "ascir.h"
 
 namespace ascgen_utils {
   std::string CamelToLowerSneak(const std::string& str);
@@ -47,6 +48,9 @@ namespace ascgen_utils {
   ge::Expression GetTensorSize(const ge::AscTensor &tensor);
   ge::Expression CalculateOneWorkspaceSize(const ge::AscNodePtr &workspace_nodes);
   ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspace_node);
+
+  ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
+  ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
 };
 
 #endif

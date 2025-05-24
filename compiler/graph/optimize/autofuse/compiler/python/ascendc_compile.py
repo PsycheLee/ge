@@ -90,7 +90,9 @@ def generate_cmake_lists(args: argparse.Namespace):
 
     if args.compile_options is not None:
         source += f"  {args.compile_options}\n"
-    source += ")"
+
+    source += ")\n\n"
+    source += f"target_compile_definitions({base_file} PUBLIC AUTO_FUSE_HOST=1)\n"
 
     # 返回source
     return source

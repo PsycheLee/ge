@@ -67,7 +67,7 @@ Status BuildTransposeAscendGraph(ge::AscGraph &graph) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
       auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
-      auto transpose = Transpose("transpose", broadcast, load2_perm).TQue(Position::kPositionVecOut, 1, 2);
+      auto transpose = Transpose("transpose", broadcast).TQue(Position::kPositionVecOut, 1, 2);
       auto store1 = Store("store1", transpose);
       auto output1 = Output("output1", store1);
       auto add = Add("add", broadcast, load2_perm).TQue(Position::kPositionVecOut, 1, 2);

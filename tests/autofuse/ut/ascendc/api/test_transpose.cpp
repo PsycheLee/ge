@@ -4,10 +4,10 @@
 using namespace AscendC;
 #include "utils.h"
 #include "test_api_utils.h"
+#include "transpose_base_type.h"
 #include "transpose.h"
-#include "transpose_api_tiling_data.h"
 
-using namespace autofusetranspose;
+using namespace codegen;
 
 struct ConfusionTransposeApiTestParams {
   uint32_t dimNum;
@@ -246,9 +246,9 @@ static auto CreateTransposeKernel() {
     GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, sizeof(T), (uint32_t)transposetypeIn, tiling);
 
     if constexpr (std::is_same_v<T, half>) {
-      autofusetranspose::ConfusionTranspose<half>(outPutTensor, inPutTensor, transposetypeIn, tiling);
+        codegen::ConfusionTranspose<half>(outPutTensor, inPutTensor, transposetypeIn, tiling);
     } else if constexpr (std::is_same_v<T, float>) {
-      autofusetranspose::ConfusionTranspose<float>(outPutTensor, inPutTensor, transposetypeIn, tiling);
+        codegen::ConfusionTranspose<float>(outPutTensor, inPutTensor, transposetypeIn, tiling);
     }
 
     UbToGm(y, outPutTensor, shapeSize);

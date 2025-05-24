@@ -22,6 +22,8 @@ set(ascendc_api_extend_src
     reduce_init.h
     cast.h
     reciprocal.h
+    transpose_base_type.h
+    transpose.h
     bitwise_and.h
     gather.h
     subs.h

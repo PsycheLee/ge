@@ -106,9 +106,9 @@ REG_ASC_IR(VFCalcYWelford).Inputs({"x1", "x2", "x3"}).Outputs({"y1"}).UseSecondI
 REG_ASC_IR(CalcY).Inputs({"x1", "x2", "x3", "x4"}).Outputs({"y1"}).UseSecondInputDataType().UseFirstInputView();
 REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T").CalcTmpBufSize("CalcConcatTmpSize")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_INT64, DT_UINT64, DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Transpose).Input("x", "T1").Input("perm", "T2").Output("y", "T1")
-    .DataType("T1", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_INT64, DT_FLOAT16, DT_FLOAT})
-    .DataType("T2", TensorType{DT_INT32, DT_INT64}).CalcTmpBufSize("CalcTransposeTmpBufSize")
+
+REG_ASC_IR(Transpose).Input("x", "T").Output("y", "T")
+    .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
     .ApiTilingDataType("ConfusionTransposeTiling");
 }  // namespace ascir
 }

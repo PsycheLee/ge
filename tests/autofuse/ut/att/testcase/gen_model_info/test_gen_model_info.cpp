@@ -78,17 +78,17 @@ Status BuildTransposeAscendGraph(ge::AscGraph &graph) {
   LOOP(*ndB) {
     LOOP(*ndbT) {
       auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
-      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
       auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
-      auto transpose = Transpose("transpose", broadcast, load2_perm).TQue(Position::kPositionVecOut, 1, 2);
+      auto transpose = Transpose("transpose", broadcast).TQue(Position::kPositionVecOut, 1, 2);
       auto store1 = Store("store1", transpose);
       auto output1 = Output("output1", store1);
-      auto add = Add("add", broadcast, load2_perm).TQue(Position::kPositionVecOut, 1, 2);
+      auto add = Add("add", broadcast, load2).TQue(Position::kPositionVecOut, 1, 2);
       auto store2 = Store("store2", add);
       auto output2 = Output("output2", store2);
       load1.mem->reuse_id = 0;
       transpose.mem->reuse_id = 1;
-      load2_perm.mem->reuse_id = 2;
+      load2.mem->reuse_id = 2;
       add.mem->reuse_id = 3;
     }
   }

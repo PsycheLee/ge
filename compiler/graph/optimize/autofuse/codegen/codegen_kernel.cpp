@@ -474,6 +474,14 @@ void codegen::Tiler::AddSizeVar(ascir::SizeVar size) {
   }
 }
 
+uint32_t codegen::Tiler::GetTilingCaseId() const{
+    return this->tiling_case_id;
+}
+
+void codegen::Tiler::SetTilingCaseId(uint32_t tilingCaseId) {
+  this->tiling_case_id = tilingCaseId;
+}
+
 Status codegen::Tiler::AddAxis(const ascir::Axis &axis) {
   auto [new_axis, insert_success] = this->axis_map.emplace(axis.id, codegen::Axis(axis));
   (void)new_axis;
@@ -4813,6 +4821,7 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
       kernel_graph.CopyFrom(schedule_graphs[i]);
       Kernel kernel(kernel_graph.GetName());
       kernel.SetUseListTensor(use_list_tensor);
+      kernel.tiler.SetTilingCaseId(i);
       GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[0], kernel),
         "Codegen parse graph failed");
       GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
@@ -4837,6 +4846,7 @@ Status Kernel::GenKernelFuncByTilingKey(const std::vector<ascir::ScheduleResult>
           kernel_graph.CopyFrom(schedule_graphs[k]);
           Kernel kernel(kernel_graph.GetName());
           kernel.SetUseListTensor(use_list_tensor);
+          kernel.tiler.SetTilingCaseId(k);
           GE_CHK_STATUS_RET(Kernel::ParseGraph(kernel_graph, schedule_results[i], kernel),
             "Codegen parse graph failed");
           GE_CHK_STATUS_RET(kernel.GenerateKernelByNode(ss, kernel_file_ptr));
@@ -5059,9 +5069,19 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   const string kAscendcGatherStr = {
     #include "gather_str.h"
   };
+
   const string kAscendcSubsStr = {
     #include "subs_str.h"
   };
+
+    const string kAscendcTranposeBaseTypeStr = {
+    #include "transpose_base_type_str.h"
+    };
+
+  const string kAscendcTranposeStr = {
+    #include "transpose_str.h"
+  };
+
   std::unordered_map<std::string, std::vector<std::reference_wrapper<const std::string>>> call2file{
     {BitwiseAnd::Type, {kAscendcBitwise_andStr}},
     {Broadcast::Type, {kAscendcDuplicateStr, kAscendcBroadcastStr}},
@@ -5097,6 +5117,7 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {Sigmoid::Type, {kAscendcSigmoidStr}},
     {Sign::Type, {kAscendcSignStr}},
     {Gather::Type, {kAscendcGatherStr}},
+    {Transpose::Type, {kAscendcTranposeBaseTypeStr, kAscendcTranposeStr}},
     {Where::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
     {Select::Type, {kAscendcDuplicateStr, kAscendcWhereStr}}
   };

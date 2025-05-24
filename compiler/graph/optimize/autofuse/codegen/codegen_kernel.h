@@ -210,6 +210,10 @@ class Tiler : public Code {
   const bool IsFrom(ascir::AxisId src, ascir::AxisId dst) const;
   void AddAxisSplitBAttr();
 
+  /* TilingCaseId读取 */
+  uint32_t GetTilingCaseId() const;
+  void SetTilingCaseId(uint32_t tilingCaseId);
+
   // generate
   std::string Str() const override;
   std::string Size(const ascir::SizeExpr& size, bool using_int_tiling_data=false) const;
@@ -242,6 +246,9 @@ class Tiler : public Code {
   std::string GenInnerLoopSizeAndActualSize(const ascir::AxisId id, const ascir::AxisId loop_axis,
                                             bool is_need_divide_sum, bool is_define = true) const;
   std::string CalcFromAxis(const ascir::AxisId id, bool is_define = true) const;
+
+ private:
+  uint32_t tiling_case_id;
 };
 
 class TPipe : public Variable {
