@@ -351,9 +351,10 @@ TEST_P(TestApiTranspose102, Test_transpose_102) {
   EXPECT_EQ(diff_count, 0);
 }
 
-INSTANTIATE_TEST_SUITE_P(CalcWithDifferentShape, TestApiTranspose102,
-                         ::testing::Values(std::vector<int>{3, 2, 4, 16, 1,
-                                                            (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102}));
+INSTANTIATE_TEST_SUITE_P(
+    CalcWithDifferentShape, TestApiTranspose102,
+    ::testing::Values(std::vector<int>{3, 2, 4, 16, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102},
+                      std::vector<int>{3, 2, 16, 1536, 1, (int)AutoFuseTransposeType::TRANSPOSE_ND2ND_102}));
 
 class TestApiTranspose0213 : public testing::Test, public testing::WithParamInterface<std::vector<int>> {};
 

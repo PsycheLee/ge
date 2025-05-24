@@ -46,9 +46,9 @@ ge::Status CreateFaAscGraphWithAllModelInfos(const ge::char_t *tiling_data_name,
   return GetModelInfoMap(schedule_results1, options, all_model_infos);
 }
 
-std::vector<ascir::ScheduleResult> CreateScheduleResultWithSingleAscGraph(const std::vector<size_t> &schedule_results_group_num,
-                                                        const ge::AscGraph &graph,
-                                                        const size_t sub_impl_graph_in_group = 1UL) {
+std::vector<ascir::ScheduleResult> CreateScheduleResultWithSingleAscGraph(
+    const std::vector<size_t> &schedule_results_group_num, const ge::AscGraph &graph,
+    const size_t sub_impl_graph_in_group = 1UL) {
   std::vector<ascir::ScheduleResult> schedule_results;
   for (size_t i = 0UL; i < schedule_results_group_num.size(); i++) {
     ascir::ScheduleResult schedule_result;
@@ -63,38 +63,262 @@ std::vector<ascir::ScheduleResult> CreateScheduleResultWithSingleAscGraph(const 
   }
   return schedule_results;
 }
-}
+}  // namespace
 
 namespace ge {
 namespace ascir {
 namespace cg {
-Status BuildTransposeAscendGraph(ge::AscGraph &graph) {
-  auto ND = ge::Symbol("ND");
-  auto nd = graph.CreateAxis("nd", ND);
-  auto [ndB, ndb] = graph.BlockSplit(nd.id);
-  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
-  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
-  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
-  LOOP(*ndB) {
-    LOOP(*ndbT) {
-      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+
+// 辅助函数：验证排列有效性
+bool IsValidPermutation(const std::vector<int64_t>& perm) {
+  std::set<int64_t> unique(perm.begin(), perm.end());
+  if (unique.size() != perm.size()) return false;
+  for (auto idx : perm) {
+    if (idx < 0 || idx >= static_cast<int64_t>(perm.size())) return false;
+  }
+  return true;
+}
+
+static ge::Expression One = ge::Symbol(1);
+Status Build2DTransposeAscendGraph(
+    ge::AscGraph &graph,
+    const std::vector<int64_t>& perm = {1, 0}
+) {
+  // 参数校验
+  if (perm.size() != 2 || !IsValidPermutation(perm)) {
+    return ge::FAILED; // 仅支持3D转置
+  }
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+
+  // 轴集合便于按perm访问
+  std::vector<ge::Axis> axes = {z0, z1};
+  std::vector<ge::Expression> dims = {s0, s1};
+
+  // 分块逻辑保持不变
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+
+  // 动态计算连续轴信息
+  std::vector<std::vector<int64_t>> axisContinuousInfo;
+  for (size_t i = 0; i < perm.size(); ++i) {
+    axisContinuousInfo.push_back({static_cast<int64_t>(i)});
+  }
+
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1}, axisContinuousInfo, FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1}, axisContinuousInfo, FORMAT_ND);
+
+  // 根据原始维度设置repeats和strides
+  *data1.repeats = {s0, s1};
+  *data2.repeats = {s0, s1};
+  *data1.strides = {s1, One};
+  *data2.strides = {s1, One};
+
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
       auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
-      auto broadcast = Broadcast("broadcast", load1).TBuf(Position::kPositionVecOut);
-      auto transpose = Transpose("transpose", broadcast).TQue(Position::kPositionVecOut, 1, 2);
-      auto store1 = Store("store1", transpose);
-      auto output1 = Output("output1", store1);
-      auto add = Add("add", broadcast, load2).TQue(Position::kPositionVecOut, 1, 2);
-      auto store2 = Store("store2", add);
-      auto output2 = Output("output2", store2);
+
+      auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
+
+      // 根据perm动态设置转置属性
+      *(add.vectorized_axis) = {z0.id, z1.id};
+      *(add.axis) = {z0.id, z1.id};
+      *(add.repeats) = {s0, s1};
+      *(add.strides) = {s1, One};
+
+      auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
+
+      // 关键修改点：根据perm参数动态设置
+      *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id};
+      *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id};
+
+      // 动态计算转置后的repeats和strides
+      *(transpose.repeats) = {dims[perm[0]], dims[perm[1]]};
+
+      // 计算转置后的strides
+      auto stride = dims[perm[1]];
+      *(transpose.strides) = {stride, One};
+
+      auto store = Store("store", transpose);
+      auto output = Output("output", store);
+
+      // 内存重用ID分配
       load1.mem->reuse_id = 0;
-      transpose.mem->reuse_id = 1;
-      load2.mem->reuse_id = 2;
+      load2.mem->reuse_id = 1;
+      transpose.mem->reuse_id = 2;
       add.mem->reuse_id = 3;
     }
   }
-  auto transpose = graph.FindNode("transpose");
-  GE_ASSERT_NOTNULL(transpose);
-  transpose->attr.api.unit = ComputeUnit::kUnitVector;
+
+  auto transpose_node = graph.FindNode("transpose");
+  GE_ASSERT_NOTNULL(transpose_node);
+  transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
+Status BuildTransposeAscendGraph(
+    ge::AscGraph &graph,
+    const std::vector<int64_t>& perm = {0, 2, 1} /* 默认021转置 */
+) {
+  // 参数校验
+  if (perm.size() != 3 || !IsValidPermutation(perm)) {
+    return ge::FAILED; // 仅支持3D转置
+  }
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  // 轴集合便于按perm访问
+  std::vector<ge::Axis> axes = {z0, z1, z2};
+  std::vector<ge::Expression> dims = {s0, s1, s2};
+
+  // 分块逻辑保持不变
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+
+  // 动态计算连续轴信息
+  std::vector<std::vector<int64_t>> axisContinuousInfo;
+  for (size_t i = 0; i < perm.size(); ++i) {
+    axisContinuousInfo.push_back({static_cast<int64_t>(i)});
+  }
+
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
+
+  // 根据原始维度设置repeats和strides
+  *data1.repeats = {s0, s1, s2};
+  *data2.repeats = {s0, s1, s2};
+  *data1.strides = {s1 * s2, s2, One};
+  *data2.strides = {s1 * s2, s2, One};
+
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+
+      auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
+
+      // 根据perm动态设置转置属性
+      *(add.vectorized_axis) = {z0.id, z1.id, z2.id};
+      *(add.axis) = {z0.id, z1.id, z2.id};
+      *(add.repeats) = {s0, s1, s2};
+      *(add.strides) = {s1 * s2, s2, One};
+
+      auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
+
+      // 关键修改点：根据perm参数动态设置
+      *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id};
+      *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id};
+
+      // 动态计算转置后的repeats和strides
+      *(transpose.repeats) = {dims[perm[0]], dims[perm[1]], dims[perm[2]]};
+
+      // 计算转置后的strides
+      auto stride0 = dims[perm[1]] * dims[perm[2]];
+      auto stride1 = dims[perm[2]];
+      *(transpose.strides) = {stride0, stride1, One};
+
+      auto store = Store("store", transpose);
+      auto output = Output("output", store);
+
+      // 内存重用ID分配
+      load1.mem->reuse_id = 0;
+      load2.mem->reuse_id = 1;
+      transpose.mem->reuse_id = 2;
+      add.mem->reuse_id = 3;
+    }
+  }
+
+  auto transpose_node = graph.FindNode("transpose");
+  GE_ASSERT_NOTNULL(transpose_node);
+  transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
+Status Build4DTransposeAscendGraph(
+    ge::AscGraph &graph,
+    const std::vector<int64_t>& perm = {0, 1, 2, 3}
+) {
+  // 参数校验
+  if (perm.size() != 4 || !IsValidPermutation(perm)) {
+    return ge::FAILED; // 仅支持4D转置
+  }
+
+  // 创建4D尺寸变量
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+  auto s3 = graph.CreateSizeVar("s3");
+
+  // 创建4D轴
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+
+  // 轴和维度集合
+  std::vector<ge::Axis> axes = {z0, z1, z2, z3};
+  std::vector<ge::Expression> dims = {s0, s1, s2, s3};
+
+  // 分块策略（示例：对z0和z1分块）
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+  // 动态计算连续轴信息
+  std::vector<std::vector<int64_t>> axisContinuousInfo;
+  for (size_t i = 0; i < perm.size(); ++i) {
+    axisContinuousInfo.push_back({static_cast<int64_t>(i)});
+  }
+
+  auto data = graph.CreateContiguousData("input", DT_FLOAT, {z0, z1, z2, z3},
+                                         axisContinuousInfo, FORMAT_ND);
+
+
+  // 根据原始维度设置repeats和strides
+  *data.repeats = {s0, s1, s2, s3};
+  *data.strides = {s1 * s2 * s3, s2 * s3, s3, One};
+
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load = Load("load", data).TQue(Position::kPositionVecIn, 1, 2);
+
+      // 动态计算转置属性
+      auto transpose = Transpose("transpose", load).TQue(Position::kPositionVecOut, 1, 2);
+
+      // 关键修改点：根据perm参数动态设置
+      *(transpose.vectorized_axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id, axes[perm[3]].id};
+      *(transpose.axis) = {axes[perm[0]].id, axes[perm[1]].id, axes[perm[2]].id, axes[perm[3]].id};
+
+      // 动态计算转置后的repeats和strides
+      *(transpose.repeats) = {dims[perm[0]], dims[perm[1]], dims[perm[2]], dims[perm[3]]};
+
+      // 计算转置后的strides
+      auto stride0 = dims[perm[1]] * dims[perm[2]] * dims[perm[3]];
+      auto stride1 = dims[perm[2]] * dims[perm[3]];
+      auto stride2 = dims[perm[3]];
+      *(transpose.strides) = {stride0, stride1, stride2, One};
+
+      auto store = Store("store", transpose);
+      auto output = Output("output", store);
+
+      // 内存重用ID分配
+      load.mem->reuse_id = 0;
+      transpose.mem->reuse_id = 1;
+    }
+  }
+
+  auto transpose_node = graph.FindNode("transpose");
+  GE_ASSERT_NOTNULL(transpose_node);
+  transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
   return ge::SUCCESS;
 }
 
@@ -147,24 +371,19 @@ Status BuildMatMulDemoAscendGraph(ge::AscGraph &graph) {
   mat_mul->attr.api.unit = ComputeUnit::kUnitVector;
   return ge::SUCCESS;
 }
-}
-}
-}
+}  // namespace cg
+}  // namespace ascir
+}  // namespace ge
 class TestGenModelInfo : public ::testing::Test {
  public:
-  static void TearDownTestCase()
-  {
+  static void TearDownTestCase() {
     std::cout << "Test end." << std::endl;
   }
-  static void SetUpTestCase()
-  {
+  static void SetUpTestCase() {
     std::cout << "Test begin." << std::endl;
   }
-  void SetUp() override
-  {
-  }
-  void TearDown() override
-  {
+  void SetUp() override {}
+  void TearDown() override {
     ApiTilingMgr::Instance().Reset();
   }
 };
@@ -173,8 +392,8 @@ TEST_F(TestGenModelInfo, GetModelMap) {
   ge::AscGraph graph("graph");
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
-  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph,
-                                              all_model_infos, options), ge::SUCCESS);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph, all_model_infos, options),
+            ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
   EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
@@ -188,8 +407,8 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_debug) {
   ge::AscGraph graph("graph");
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
-  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph,
-                                              all_model_infos, options), ge::SUCCESS);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph, all_model_infos, options),
+            ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
   EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
@@ -206,8 +425,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2EmptyTilingDataName) {
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
   options[kTilingDataTypeName] = graph_name + "TilingData";
-  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
-                                              all_model_infos, options), ge::SUCCESS);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph, all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
   EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
@@ -224,8 +442,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFunc) {
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
   options[kTilingDataTypeName] = graph_name + "TilingData";
-  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
-                                              all_model_infos, options), ge::SUCCESS);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph, all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
   EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
@@ -248,8 +465,7 @@ TEST_F(TestGenModelInfo, GenTilingImplAutoFuseV2WithScoreFuncByEnv) {
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
   options[kTilingDataTypeName] = "graphTilingData";
-  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph,
-                                              all_model_infos, options), ge::SUCCESS);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("", "HighPerf", graph, all_model_infos, options), ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
   EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);
@@ -280,12 +496,12 @@ TEST_F(TestGenModelInfo, ModelInfoParser) {
   EXPECT_EQ(MakeJson(model_info_list, json_info), ge::SUCCESS);
 }
 
-TEST_F(TestGenModelInfo, ModelInfoParserForTransposeApiTiling) {
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose10ApiTiling) {
   std::string json_info;
   std::vector<ge::AscGraph> graphs;
   TilingModelInfo model_info_list;
   ge::AscGraph graph("graph");
-  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph), ge::SUCCESS);
+  ASSERT_EQ(ge::ascir::cg::Build2DTransposeAscendGraph(graph, {1, 0}), ge::SUCCESS);
   graphs.emplace_back(graph);
   const auto &tiling_data_name = graph.GetName() + "TilingData";
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
@@ -295,6 +511,119 @@ TEST_F(TestGenModelInfo, ModelInfoParserForTransposeApiTiling) {
   EXPECT_TRUE(!got_api_code.function_invoke.empty());
   EXPECT_TRUE(!got_api_code.function_impl.empty());
   EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose102ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {1, 0, 2}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose021ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {0, 2, 1}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose210ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {2, 1, 0}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose0213ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph, {0, 2, 1, 3}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose2103ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph, {2, 1, 0, 3}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose0321ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph, {0, 3, 2, 1}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserFor4DTranspose0123ApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::Build4DTransposeAscendGraph(graph, {0, 1, 2, 3}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::PARAM_INVALID);
 }
 
 TEST_F(TestGenModelInfo, ModelInfoParserForFlashSoftmaxApiTiling) {
@@ -337,8 +666,8 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   ge::AscGraph graph("graph");
   map<size_t, ParsedScheduleResult> all_model_infos;
   std::map<std::string, std::string> options;
-  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph,
-                                              all_model_infos, options), ge::SUCCESS);
+  ASSERT_EQ(CreateFaAscGraphWithAllModelInfos("NpuKernel0TilingData", "HighPerf", graph, all_model_infos, options),
+            ge::SUCCESS);
   EXPECT_EQ(all_model_infos.size(), 1);
   EXPECT_EQ(all_model_infos[0].groups_tiling_model_info.size(), 1);
   auto schedule_results = CreateScheduleResultWithSingleAscGraph({2, 1}, graph);

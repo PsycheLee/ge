@@ -576,7 +576,7 @@ ge::Status GetApiTilingInfo(const uint32_t tiling_case_id, const ApiTilingParams
     // 优先注册自动融合场景的高阶API
     if (ApiTilingGenRegistry::Instance().IsApiTilingRegistered(node_type) &&
         (params.type == TilingScenarioType::CANN_AUTOFUSED)) {
-      AutofuseApiTilingGenerator generator(params.graph, node, params.tiling_data_type);
+      AutofuseApiTilingGenerator generator(params.graph, node, params.tiling_data_type, tiling_case_id);
       GE_ASSERT_SUCCESS(generator.Generate(),
                         "Generate api tiling code failed, graph[%s], node[%s] tiling data type[%s]",
                         params.graph.GetName().c_str(), node->GetName().c_str(), params.tiling_data_type.c_str());

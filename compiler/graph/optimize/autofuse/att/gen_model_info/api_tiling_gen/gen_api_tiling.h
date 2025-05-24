@@ -21,7 +21,7 @@
 #include <map>
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "base/base_types.h"
-#include "api_tiling_gen/gen_autofuse_api_tiling.h"
+#include "gen_autofuse_api_tiling.h"
 
 namespace att {
 class ApiTilingMgr {
@@ -83,5 +83,5 @@ struct NodeApiTilingParams {
 
 ge::Status GetApiTilingInfo(const uint32_t tiling_case_id, const ApiTilingParams &params,
                             std::map<std::string, NodeApiTilingCode> &node_name_to_api_code);
-}
-#endif // GEN_API_TILING_H_
+}  // namespace att
+#endif  // GEN_API_TILING_H_

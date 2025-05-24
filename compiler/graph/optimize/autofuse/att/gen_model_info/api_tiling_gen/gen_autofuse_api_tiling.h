@@ -13,6 +13,7 @@
 #include <string>
 #include <map>
 #include <utility>
+#include <cstdint>
 #include "base/base_types.h"
 #include "common/checker.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
@@ -20,8 +21,9 @@
 namespace att {
 class AutofuseApiTilingGenerator {
  public:
-  AutofuseApiTilingGenerator(const ge::AscGraph &graph, const ge::AscNodePtr &node, std::string tiling_data_type)
-      : graph_(graph), node_(node), tiling_data_type_(std::move(tiling_data_type)) {}
+  AutofuseApiTilingGenerator(const ge::AscGraph &graph, const ge::AscNodePtr &node, std::string tiling_data_type,
+                             uint32_t tiling_case_id)
+      : tiling_case_id_(tiling_case_id), graph_(graph), node_(node), tiling_data_type_(std::move(tiling_data_type)) {}
   ~AutofuseApiTilingGenerator() = default;
   ge::Status Generate();
   std::string GetFuncImpl() const {
@@ -35,6 +37,7 @@ class AutofuseApiTilingGenerator {
   }
 
  private:
+  uint32_t tiling_case_id_;
   ge::AscGraph graph_;
   ge::AscNodePtr node_;
   std::string tiling_data_type_;

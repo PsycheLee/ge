@@ -17,9 +17,16 @@ ge::Status AutofuseApiTilingGenerator::Generate() {
   GE_ASSERT_NOTNULL(gen_func_invoke, "Get gen function invoke of %s failed.", node_->GetNamePtr());
   GE_ASSERT_NOTNULL(gen_func_impl, "Get gen function impl of %s failed.", node_->GetNamePtr());
   GE_ASSERT_NOTNULL(gen_head_files, "Get gen head files of %s failed.", node_->GetNamePtr());
-  function_impl_ = gen_func_impl(tiling_data_type_, graph_, node_);
-  function_invoke_ = gen_func_invoke(tiling_data_type_, graph_, node_);
-  head_files_ = gen_head_files(tiling_data_type_, graph_, node_);
+
+  GE_ASSERT_SUCCESS(gen_func_impl(tiling_data_type_, graph_, node_, function_impl_, tiling_case_id_),
+                    "Generate function impl code failed, graph[%s], node[%s] tiling data type[%s]",
+                    graph_.GetName().c_str(), node_->GetName().c_str(), tiling_data_type_.c_str());
+  GE_ASSERT_SUCCESS(gen_func_invoke(tiling_data_type_, graph_, node_, function_invoke_, tiling_case_id_),
+                    "Generate function invoke code failed, graph[%s], node[%s] tiling data type[%s]",
+                    graph_.GetName().c_str(), node_->GetName().c_str(), tiling_data_type_.c_str());
+  GE_ASSERT_SUCCESS(gen_head_files(tiling_data_type_, graph_, node_, head_files_, tiling_case_id_),
+                    "Generate head files code failed, graph[%s], node[%s] tiling data type[%s]",
+                    graph_.GetName().c_str(), node_->GetName().c_str(), tiling_data_type_.c_str());
   return ge::SUCCESS;
 }
 }

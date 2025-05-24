@@ -12,10 +12,11 @@
 #define AUTOFUSE_API_TILING_REGISTER_H
 #include <string>
 #include "common/checker.h"
+#include "base/base_types.h"
 #include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 namespace att {
-using AutofuseApiTilingDataGenerator = std::function<std::string(
-    const std::string &tiling_data_type, const ge::AscGraph &graph, const ge::AscNodePtr &node)>;
+using AutofuseApiTilingDataGenerator = std::function<ge::Status(
+    const std::string &tiling_data_type, const ge::AscGraph &graph, const ge::AscNodePtr &node, std::string &code_string, uint32_t tiling_case_id)>;
 struct ApiTilingGenerator {
   AutofuseApiTilingDataGenerator func_invoke_generator;
   AutofuseApiTilingDataGenerator func_impl_generator;
