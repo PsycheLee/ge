@@ -115,6 +115,27 @@ static bool MergeYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is
   return true;
 }
 
+static bool MergeYAndXY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  std::set<int64_t> lhs(lhs_group.y_group.begin(), lhs_group.y_group.end());
+  std::set<int64_t> rhs(rhs_group.y_group.begin(), rhs_group.y_group.end());
+  rhs.insert(rhs_group.x_group.begin(), rhs_group.x_group.end());
+  if (lhs != rhs) {
+    return false;
+  }
+  lhs_group = rhs_group;
+  return true;
+}
+
+static bool MergeXYAndY(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
+  std::set<int64_t> lhs(lhs_group.y_group.begin(), lhs_group.y_group.end());
+  lhs.insert(lhs_group.x_group.begin(), lhs_group.x_group.end());
+  std::set<int64_t> rhs(rhs_group.y_group.begin(), rhs_group.y_group.end());
+  if (lhs != rhs) {
+    return false;
+  }
+  return true;
+}
+
 static bool MergeYAndYR(AxisGroup &lhs_group, AxisGroup &rhs_group, const bool is_canfuse_call) {
   if (!CheckYAndYR(lhs_group.y_group, rhs_group.y_group, rhs_group.r_group, rhs_group.axes_order, is_canfuse_call)) {
     return false;
@@ -237,6 +258,8 @@ bool TilingGroup::MergeAxesGroup(AxisGroup &target, AxisGroup &src, const bool i
       {{GroupType::GROUP_Y, GroupType::GROUP_YR}, MergeYAndYR},
       {{GroupType::GROUP_YR, GroupType::GROUP_Y}, MergeYRAndY},
       {{GroupType::GROUP_YR, GroupType::GROUP_YR}, MergeYRAndYR},
+      {{GroupType::GROUP_Y, GroupType::GROUP_XY}, MergeYAndXY},
+      {{GroupType::GROUP_XY, GroupType::GROUP_Y}, MergeXYAndY},
   };
 
   auto merge_type = std::make_pair(GetGroupType(target), GetGroupType(src));
@@ -349,6 +372,60 @@ Status TilingGroup::GenReduceTilingGroupArFullLoad(ge::AscNode &node, AxisGroup 
   return ge::SUCCESS;
 }
 
+void PlaceRemainingAxis(const int64_t index, std::set<int64_t> &remaining_axis, AxisGroup &axes_group,
+                        vector<ascir::AxisId> &output_axis) {
+  for (int64_t j = index; j >= 0; --j) {
+    if (remaining_axis.find(output_axis[j]) == remaining_axis.end()) {
+      continue;
+    }
+    axes_group.y_group.emplace(axes_group.y_group.begin(), output_axis[j]);
+  }
+}
+
+Status TilingGroup::GenTransposeTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
+  std::vector<ascir::AxisId> input_axis;
+  GE_CHK_STATUS_RET(ScheduleUtils::GetInputForTranspose(node, input_axis), "Get Transpose loop axis failed.");
+  std::vector<ascir::AxisId> &output_axis = node.outputs[0].attr.axis;
+  GE_ASSERT_TRUE((input_axis.size() == output_axis.size()),
+                 "The output dim cnt [%zu] of Transpose mismatch with input dim cnt [%zu].", output_axis.size(),
+                 input_axis.size());
+  std::set<int64_t> remaining_axis(input_axis.begin(), input_axis.end());
+  GELOGD("GenTransposeTilingGroup input_axis %s, output_axis %s", ge::ViewMemberToString(input_axis).c_str(),
+         ge::ViewMemberToString(output_axis).c_str());
+  bool same_axis = true;
+  for (int64_t i = static_cast<int64_t>(input_axis.size()) - 1; i >= 0; --i) {
+    // 如果input和output在该位置上的轴一致 => ngroup加入此轴
+    if (input_axis[i] == output_axis[i] && same_axis) {
+      axes_group.n_group.emplace(axes_group.n_group.begin(), input_axis[i]);
+      remaining_axis.erase(input_axis[i]);
+      continue;
+    }
+    same_axis = false;
+    // 如果input上的轴未出现在ygroup => xgroup加入此轴 否则跳过
+    if (std::find(axes_group.y_group.begin(), axes_group.y_group.end(), input_axis[i]) == axes_group.y_group.end()) {
+      axes_group.x_group.emplace(axes_group.x_group.begin(), input_axis[i]);
+      remaining_axis.erase(input_axis[i]);
+    }
+    if (std::find(axes_group.x_group.begin(), axes_group.x_group.end(), output_axis[i]) == axes_group.x_group.end()) {
+      axes_group.y_group.emplace(axes_group.y_group.begin(), output_axis[i]);
+      remaining_axis.erase(output_axis[i]);
+    } else {
+      // output上的轴出现在xgroup => ygroup加output中剩余的全部轴
+      PlaceRemainingAxis(i, remaining_axis, axes_group, output_axis);
+      break;
+    }
+  }
+  for (int64_t axis : axes_group.x_group) {
+    axes_group.axes_order.emplace_back(axis);
+  }
+  for (int64_t axis : axes_group.y_group) {
+    axes_group.axes_order.emplace_back(axis);
+  }
+
+  GELOGD("GenTransposeTilingGroup TilingGroup %s", axes_group.ToString().c_str());
+  return ge::SUCCESS;
+}
+
 Status TilingGroup::GenConcatTilingGroup(ge::AscNode &node, AxisGroup &axes_group) {
   std::vector<ascir::AxisId> axes;
   GE_CHK_STATUS_RET(ScheduleUtils::GetLoopAxis(node, axes), "Get loop axis failed.");
@@ -418,6 +495,7 @@ Status TilingGroup::GenAxisGroupForSingleNode(ge::AscNode &node, AxisGroup &axes
       {ge::ComputeType::kComputeStore, TilingGroup::GenElewiseTilingGroup},
       {ge::ComputeType::kComputeReduce, TilingGroup::GenReduceTilingGroup},
       {ge::ComputeType::kComputeConcat, TilingGroup::GenConcatTilingGroup},
+      {ge::ComputeType::kComputeTranspose, TilingGroup::GenTransposeTilingGroup},
   };
 
   if (node.attr.api.compute_type == ge::ComputeType::kComputeReduce && is_reduce_ar_fullLoad) {

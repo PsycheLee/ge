@@ -608,5 +608,26 @@ Status ScheduleUtils::SwapInputIndex(const ascir::NodeView &node, const int32_t 
   return ge::SUCCESS;
 }
 
+Status ScheduleUtils::GetInputForTranspose(ge::AscNode &node, std::vector<ascir::AxisId> &input_axis) {
+  vector<ge::AscNodePtr> node_to_explode;
+  const auto begin_node = std::dynamic_pointer_cast<ge::AscNode>(node.shared_from_this());
+  GE_ASSERT_NOTNULL(begin_node);
+  auto parent_nodes = GetParentNodes(begin_node);
+  node_to_explode.insert(node_to_explode.end(), parent_nodes.begin(), parent_nodes.end());
+  while (node_to_explode.size() > 0UL) {
+    const auto &current_node = node_to_explode.back();
+    node_to_explode.pop_back();
+    if (IsLoad(current_node) || IsTranspose(current_node)) {
+      input_axis = current_node->outputs[0].attr.axis;
+      GELOGD("Found transpose input from %s, the axis is %s.", current_node->GetNamePtr(),
+             ge::ViewMemberToString(input_axis).c_str());
+      return ge::SUCCESS;
+    }
+    parent_nodes = GetParentNodes(current_node);
+    node_to_explode.insert(node_to_explode.end(), parent_nodes.begin(), parent_nodes.end());
+  }
+  GELOGE(ge::FAILED, "Failed to find transpose input for %s.", node.GetName().c_str());
+  return ge::FAILED;
+}
 
 }  // namespace optimize
