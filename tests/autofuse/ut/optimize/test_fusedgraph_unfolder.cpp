@@ -422,7 +422,7 @@ void CreateAddAscGraphOneDim(ge::AscGraph &graph) {
   graph_attr->axis = axis;
 }
 
-void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
+void CreateAddAscGraph2(ge::AscGraph &graph, const int64_t load1_offset = 0) {
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s2 = graph.CreateSizeVar("s2");
@@ -439,7 +439,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x1.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x1Local("sub2_load0");
-  x1Local.ir_attr.SetOffset(Symbol(load1_offset.c_str()));
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -494,7 +494,7 @@ void CreateAddAscGraph2(ge::AscGraph &graph, const string &load1_offset = "0") {
   y2.ir_attr.SetIndex(1);
 }
 
-void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
+void CreateAddAscGraph3(ge::AscGraph &graph, const int64_t load1_offset = 0) {
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s2 = graph.CreateSizeVar("s1");
@@ -511,7 +511,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   *x1.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x1Local("sub2_load0");
-  x1Local.ir_attr.SetOffset(Symbol(load1_offset.c_str()));
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -566,7 +566,7 @@ void CreateAddAscGraph3(ge::AscGraph &graph, const string &load1_offset = "0") {
   y2.ir_attr.SetIndex(1);
 }
 
-void CreateAddAscGraph3SameData(ge::AscGraph &graph, const string &load1_offset = "0") {
+void CreateAddAscGraph3SameData(ge::AscGraph &graph, const int64_t load1_offset = 0) {
   auto ONE = Symbol(1);
   const Expression s0 = graph.CreateSizeVar("s0");
   const Expression s2 = graph.CreateSizeVar("s1");
@@ -583,7 +583,7 @@ void CreateAddAscGraph3SameData(ge::AscGraph &graph, const string &load1_offset 
   *x1.y.strides = {s2, ONE};
 
   ge::ascir_op::Load x1Local("sub2_load0");
-  x1Local.ir_attr.SetOffset(Symbol(load1_offset.c_str()));
+  x1Local.ir_attr.SetOffset(Symbol(load1_offset));
   x1Local.x = x1.y;
   x1Local.attr.sched.axis = {z0.id, z1.id};
   *x1Local.y.axis = {z0.id, z1.id};
@@ -829,7 +829,7 @@ TEST_F(FusedGraphUnfolderTest, AscBcNodeUnfolder_With_Same_Data_Diff_Offset) {
   ge::AscGraph concat_sub_graph("sub3_concat");
 
   CreateAddAscGraph(add_sub_graph1);
-  CreateAddAscGraph2(add_sub_graph2, "1");
+  CreateAddAscGraph2(add_sub_graph2, 1);
   CreatConcatAscGraph(concat_sub_graph);
 
   asc_backend_to_asc_graph.emplace(ascbc1.get(), add_sub_graph1);

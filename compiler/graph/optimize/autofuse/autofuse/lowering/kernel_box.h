@@ -54,7 +54,9 @@ struct KernelBoxMeta {
       } else {
         type = FuseType::kPointwise;
         LoopOp::Dfs(var.Op().get(), [this](const LoopOp *op) -> graphStatus {
-          if (op != nullptr && op->IsReduction()) {
+          if (op != nullptr && op->Type() == "ops.StoreStridedSlice") {
+            type = FuseType::kSliceSplit;
+          } else if (op != nullptr && op->IsReduction()) {
             type = FuseType::kReduction;
           } else if (op != nullptr && op->IsGather()) {
             type = FuseType::kGather;
@@ -191,11 +193,13 @@ class KernelBox {
 
   KernelBox &Realize(bool persistent = true) {
     if (IsExternKernel()) {  // Do nothing if realize on an extern kernel
+      GELOGI("IsExternKernel is: true");
       return *this;
     }
     if (meta_ != nullptr) {
       meta_->realize = true;
       meta_->realize_persistent = persistent;
+      GELOGI("change realize to true");
     }
     return *this;
   }

@@ -122,13 +122,13 @@ Status FusedGraphUnfolder::IsSameLoadNode(const ge::NodePtr &lhs, const ge::Node
   // 如果不都是load节点，则返回
   is_same = ge::ops::IsOps<ge::ascir_op::Load>(lhs) && ge::ops::IsOps<ge::ascir_op::Load>(rhs);
   // 如果两个load的offset不同，则返回
-  std::string cur_load_offset;
+  ge::Expression cur_load_offset;
   (void)ScheduleUtils::GetNodeIrAttrOffset(rhs, cur_load_offset);
-  std::string old_load_offset;
+  ge::Expression old_load_offset;
   (void)ScheduleUtils::GetNodeIrAttrOffset(lhs, old_load_offset);
   is_same = is_same && old_load_offset == cur_load_offset;
-  GELOGD("Old node(%s) offset is %s,", lhs->GetNamePtr(), old_load_offset.c_str());
-  GELOGD("New node(%s) offset is %s.", rhs->GetNamePtr(), cur_load_offset.c_str());
+  GELOGD("Old node(%s) offset is %s,", lhs->GetNamePtr(), old_load_offset.Serialize().get());
+  GELOGD("New node(%s) offset is %s.", rhs->GetNamePtr(), cur_load_offset.Serialize().get());
 
   if (!is_same) {
     GELOGD("Node(%s) and Node(%s) have different offset.", lhs->GetNamePtr(), rhs->GetNamePtr());

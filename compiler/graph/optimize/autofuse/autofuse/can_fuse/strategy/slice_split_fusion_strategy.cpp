@@ -19,7 +19,8 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   const auto attr2 = BackendUtils::GetNodeAutoFuseAttr(node2);
   GE_ASSERT_NOTNULL(attr2);
   // node2为slice和split类型时，不支持垂直向前融合
-  if (BackendUtils::IsVertical(node1, node2) && attr2->HasFuseType(loop::FuseType::kSliceSplit)) {
+  if (BackendUtils::IsVertical(node1, node2) && 
+      (attr1->GetFuseType() != loop::FuseType::kSliceSplit && attr2->HasFuseType(loop::FuseType::kSliceSplit))) {
     return false;
   }
   if (BackendUtils::IsVertical(node1, node2) &&

@@ -2453,9 +2453,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSliceLoweringStaticSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:192, 1:64, 2:32])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 32], strides = [2112, 33, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 32], strides = [2112, 33, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 32], strides = [2048, 32, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 32], strides = [2048, 32, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2486,9 +2486,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSliceLoweringDynamicSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [((10 * s2) + (21 * s1 * s2) + 1 - ((10 * s2) + (20 * s1 * s2) + 1)), ((11 * s2) + (20 * s1 * s2) + 1 - ((10 * s2) + (20 * s1 * s2) + 1)), ((10 * s2) + (20 * s1 * s2) + 2 - ((10 * s2) + (20 * s1 * s2) + 1))]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2518,9 +2518,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSliceDLoweringDynamicSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [((10 * s2) + (21 * s1 * s2) + 1 - ((10 * s2) + (20 * s1 * s2) + 1)), ((11 * s2) + (20 * s1 * s2) + 1 - ((10 * s2) + (20 * s1 * s2) + 1)), ((10 * s2) + (20 * s1 * s2) + 2 - ((10 * s2) + (20 * s1 * s2) + 1))]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2550,9 +2550,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSliceDLoweringStaticSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:50, 1:50, 2:32])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [50, 50, 32], strides = [2112, 33, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [50, 50, 32], strides = [2112, 33, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [50, 50, 32], strides = [1600, 32, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [50, 50, 32], strides = [1600, 32, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2596,9 +2596,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringStaticSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:9])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2630,9 +2630,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceLoweringDynamicSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(((1 + Min(0, s0)) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2) - ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2))), (((2 + Min(0, s1)) * s2) + (Min(0, s0) * s1 * s2) + Min(1, s2) - ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2))), ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + 1 + Min(1, s2) - ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2)))]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), (2 * s2), 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2664,9 +2664,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringStaticSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:9])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2722,9 +2722,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringDynamicSuccess) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(((2 + Min(0, s0)) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2) - ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2))), (((1 + Min(0, s1)) * s2) + (Min(0, s0) * s1 * s2) + Min(1, s2) - ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2))), ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + 1 + Min(1, s2) - ((Min(0, s0) * s1 * s2) + (Min(0, s1) * s2) + Min(1, s2)))]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(2 * s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2756,9 +2756,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringStaticSuccessWithMas
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:9])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [2112, 33, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [2112, 33, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2822,9 +2822,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringDynamicSuccess) {
     const auto res = ReadableAscGraph(asc_graph->Graph());
     EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2889,9 +2889,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringStaticSuccess) {
     const auto res = ReadableAscGraph(asc_graph->Graph());
     EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:192, 1:64, 2:10])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 30], strides = [1920, 30, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [1920, 30, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [1920, 30, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -2956,9 +2956,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringSplitDimIsNegativeSuccess) 
     const auto res = ReadableAscGraph(asc_graph->Graph());
     EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:192, 1:64, 2:10])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 30], strides = [1920, 30, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [1920, 30, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [1920, 30, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -3256,9 +3256,9 @@ TEST_F(LoopLoweringToAscBackendUT, TestStridedSliceDLoweringBeginLessZero) {
   const auto res = ReadableAscGraph(asc_graph->Graph());
   EXPECT_EQ(res, R"(AscGraph(graph, axis=[0:30, 1:60, 2:9])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 33], strides = [2112, 33, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [4224, 33, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [30, 60, 9], strides = [540, 9, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -3322,25 +3322,25 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitVDLoweringDynamicSuccess) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   const std::vector<std::string> test_res = {R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )", R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o2])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o2], strides = [(o1 * o2), o2, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )", R"(AscGraph(graph, axis=[0:o0, 1:o1, 2:o3])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [s0, s1, s2], strides = [(s1 * s2), s2, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [o0, o1, o3], strides = [(s1 * s2), s2, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o3], strides = [(s1 * s2), s2, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [o0, o1, o3], strides = [(o1 * o3), o3, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [o0, o1, o3], strides = [(o1 * o3), o3, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -3414,25 +3414,25 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitVDLoweringStaticSuccess) {
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   const std::vector<std::string> test_res = {R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )", R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )", R"(AscGraph(graph, axis=[0:192, 1:64, 2:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [640, 10, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [640, 10, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [256, 4, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [256, 4, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
@@ -3506,25 +3506,25 @@ TEST_F(LoopLoweringToAscBackendUT, TestSplitVDLoweringSplitDimIsNegativeSuccess)
   ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
   const std::vector<std::string> test_res = {R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )", R"(AscGraph(graph, axis=[0:192, 1:64, 2:3])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [640, 10, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 3], strides = [192, 3, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])
 )", R"(AscGraph(graph, axis=[0:192, 1:64, 2:4])
 tmp0 = ascir.Data(Data_0, [])
-tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 10], strides = [640, 10, 1]}
+tmp0.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [640, 10, 1]}
 tmp1 = ascir.Load(Load_0, [tmp0])
-tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [640, 10, 1]}
+tmp1.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [256, 4, 1]}
 tmp2 = ascir.Store(Store_0, [tmp1])
 tmp2.attr = {axis = [0, 1, 2], repeats = [192, 64, 4], strides = [256, 4, 1]}
 tmp3 = ascir.Output(Output_0, [tmp2])

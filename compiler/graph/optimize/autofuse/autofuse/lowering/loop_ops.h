@@ -662,7 +662,7 @@ public:
     reindex.clear();
     reindex.reserve(index.size());
     for (size_t i = 0U; i < index.size(); i++) {
-      reindex.push_back(index[i] + param_.begin[i]);
+      reindex.push_back(index[i] * param_.strides[i] + param_.begin[i]);
     }
     return GRAPH_SUCCESS;
   }
@@ -685,8 +685,6 @@ public:
   [[nodiscard]] ge::NodePtr GetAscendIrNode() const override {
     return dst_ == nullptr ? nullptr : dst_->GetOwnerNode();
   }
-
-  graphStatus RealizeImpl() override;
 
 private:
   [[nodiscard]] std::string Buffer() const {

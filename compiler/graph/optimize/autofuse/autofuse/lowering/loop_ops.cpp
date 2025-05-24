@@ -254,49 +254,5 @@ graphStatus StoreConcatOp::RealizeImpl() {
   GE_WARN_ASSERT(loop_ctx.Get(this).IsValid());
   return GRAPH_SUCCESS;
 }
-
-graphStatus StoreStridedSliceOp::RealizeImpl() {
-  LoopCtx loop_ctx(dims_);
-  Ops()->SetLoopAxis(loop_ctx.loop_axis);
-  const auto &loop_axis = loop_ctx.loop_axis;
-  GE_WARN_ASSERT_GRAPH_SUCCESS(InferLoadIndex(loop_axis.axis, this, loop_ctx));
-  auto input_strides = ContiguousStrides(input_dims_);
-  auto data = TensorLoopDesc(input_dims_, input_strides);
-  Expression offset = Symbol(0);
-  const auto iter = loop_ctx.load_2_index.find(inputs_[0].get());
-  if (iter != loop_ctx.load_2_index.end()) {
-    const auto &index = *iter->second;
-    Expression load_index = Symbol(0);
-    for (size_t i = 0U; i < index.size(); ++i) {
-      load_index = load_index + index[i] * input_strides[i];
-    }
-    const Expression simplified = load_index.Simplify();
-    std::vector<std::pair<Expression, Expression>> offset_stubs;
-    offset_stubs.reserve(loop_axis.axis.size());
-    for (auto &symbol : loop_axis.axis) {
-      offset_stubs.emplace_back(symbol, Symbol(0));
-    }
-    offset = simplified.Subs(offset_stubs).Simplify();
-  }
-  for (size_t i = 0; i < input_strides.size(); i++) {
-    input_strides[i] = input_strides[i] * param_.strides[i];
-  }
-  const TensorLoopDesc load_desc(loop_axis.repeats, input_strides);
-  const TensorLoopDesc loop_desc(loop_axis.repeats, ContiguousStrides(loop_axis.repeats));
-  GELOGD("Lowering offset: %s", offset.Serialize().get());
-  loop_ctx.load_2_god_desc.emplace(inputs_[0].get(), LoopCtx::GodLoadSpec(data, load_desc, offset));
-  auto status = StrictTopoExecute(this, [&loop_ctx](const LoopOp *op) -> graphStatus {
-    const auto result = op->Compute(loop_ctx);
-    GE_WARN_ASSERT(result.IsValid(), "Loop kernel for %s got %s", op->Type().c_str(), result.Name().c_str());
-    loop_ctx.Set(op, result);
-    return GRAPH_SUCCESS;
-  });
-  GE_WARN_ASSERT_GRAPH_SUCCESS(status, "Failed build asc graph for %s", BufferName(dst_).c_str());
-  std::string buffer = BufferName(dst_);
-  Ops()->SetBufferSrc(buffer, dst_);
-  auto var = Ops()->Store(buffer, loop_ctx.Get(this), loop_desc, Symbol(0));
-  GE_WARN_ASSERT(var.IsValid());
-  return GRAPH_SUCCESS;
-}
 }  // namespace loop
 }  // namespace ge

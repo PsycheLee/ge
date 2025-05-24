@@ -385,25 +385,39 @@ LoopVar LeakyRelu(const LoopVar &x, float32_t negative_slope) {
   return LoopVar(std::make_shared<PointwiseOp>(kernel, std::move(inputs), "ops.LeakyRelu", std::move(readable)));
 }
 
-KernelBox StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
-                            const std::vector<Expression> &stride, const std::vector<Expression> &input_dims) {
+LoopVar StoreStridedSlice(const OutDataAnchorPtr &dst, const InDataAnchorPtr &src, const std::vector<Expression> &start,
+                            const std::vector<Expression> &stride, const std::vector<Expression> &input_dims, bool &flag, bool &not_lowering) {
   if (src->GetPeerOutAnchor() != nullptr) {
-    loop::GetKernelBox(src->GetPeerOutAnchor()).Realize();
+    const auto &peer_node = src->GetPeerOutAnchor()->GetOwnerNode();
+    const auto &cur_node = src->GetOwnerNode();
+    GELOGI("peer node name: %s, cur node name: %s", peer_node->GetName().c_str(), cur_node->GetName().c_str());
+    GELOGI("peer node type: %s, cur node type: %s", peer_node->GetType().c_str(), cur_node->GetType().c_str());
+    int64_t index = peer_node->GetType().find("Slice");
+    GELOGI("peer node type find 'Slice' index: %d", index);
+    if (index < 0) {
+      auto kernelBox = loop::GetKernelBox(src->GetPeerOutAnchor());
+      GELOGI("kernelBox name: %s", kernelBox.Name().c_str());
+      kernelBox.Realize();
+    }
   }
   std::vector<Expression> output_dims;
-  if (GetBufferShape(dst, output_dims) != GRAPH_SUCCESS) {
+  GE_WARN_ASSERT_GRAPH_SUCCESS(GetBufferShape(dst, output_dims));
+  if (GetBufferShape(dst, output_dims) != GRAPH_SUCCESS || output_dims.size() != input_dims.size()) {
     GELOGI("Drop lower result of %s as it has no sym shape", BufferName(dst).c_str());
-    return StoreExtern(dst);
+    GELOGI("Skip lowering since the input dim %zu does not match the output dim %zu.",
+              input_dims.size(), output_dims.size());
+    not_lowering = true;
+    return LoopVar(nullptr);
   }
-  if (output_dims.size() != input_dims.size()) {
-    GELOGW("Skip lowering since the input dim %lu does not match the output dim %lu.",
-      input_dims.size(), output_dims.size());
-    return StoreExtern(dst);
+  if (!output_dims.empty()) {
+    auto index = output_dims.size() - 1;
+    if (output_dims[index] == Symbol(1)) {
+      flag = true;
+    }
   }
 
   const auto config = StrideSliceParam(start, stride);
-  auto loop_var = LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
-  return SetLoopKernel(dst, loop_var).Realize();
+  return LoopVar(std::make_shared<StoreStridedSliceOp>(dst, Load(src).Op(), config, output_dims, input_dims));
 }
 }  // namespace loop
 }  // namespace ge

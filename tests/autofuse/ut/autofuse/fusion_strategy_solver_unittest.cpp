@@ -1310,7 +1310,7 @@ TEST_F(UtestFusionStrategySolver, Fuse_slice_split) {
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   dlog_setlevel(ASCGEN_MODULE_NAME, DLOG_DEBUG, 0);
   auto post_nodes_size = graph->GetAllNodesSize();
-  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+  EXPECT_EQ(pre_nodes_size - 2U, post_nodes_size);
 }
 
 TEST_F(UtestFusionStrategySolver, Fuse_slice_split_2) {

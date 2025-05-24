@@ -1164,7 +1164,18 @@ graphStatus LowerSlice(const NodePtr &node) {
     stride.push_back(Symbol(1));
   }
 
-  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims);
+  bool flag = false;
+  bool not_lowering = false;
+  auto slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, start, stride, x_dims, flag, not_lowering);
+  if (not_lowering) {
+    loop::StoreExtern(node->GetOutDataAnchor(0));
+    return GRAPH_SUCCESS;
+  }
+  loop::Store(node->GetOutDataAnchor(0), slice);
+  if (flag) {
+    GELOGI("output end dim is 1, realize");
+    loop::GetKernelBox(node->GetOutDataAnchor(0)).Realize();
+  }
   return GRAPH_SUCCESS;
 }
 
@@ -1202,8 +1213,37 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
     index_input.strides_indexes.push_back(Symbol(stride_list[i]));
   }
   GE_WARN_ASSERT_GRAPH_SUCCESS(InferShapeStridedSlice(x_dims, mask_attr, index_input));
-  (void)loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, index_input.start_indexes,
-    index_input.strides_indexes, x_dims);
+  bool flag = false;
+  bool not_lowering = false;
+  auto stride_slice = loop::StoreStridedSlice(node->GetOutDataAnchor(0), x_anchor, index_input.start_indexes,
+    index_input.strides_indexes, x_dims, flag, not_lowering);
+  if (not_lowering) {
+    loop::StoreExtern(node->GetOutDataAnchor(0));
+    return GRAPH_SUCCESS;
+  }
+  loop::Store(node->GetOutDataAnchor(0), stride_slice);
+  if (flag) {
+    GELOGI("output end dim is 1, realize");
+    loop::GetKernelBox(node->GetOutDataAnchor(0)).Realize();
+  }
+  return GRAPH_SUCCESS;
+}
+
+graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Expression> &size_splits) {
+  vector<int64_t> num_split_list = {};
+  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS);
+  GE_ASSERT(!num_split_list.empty());
+
+  vector<int64_t> size_splits_list = {};
+  if (node->GetType() == "SplitVD") {
+    GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS);
+    GE_ASSERT(!size_splits_list.empty());
+    for (size_t i = 0; i < size_splits_list.size(); ++i) {
+      size_splits.push_back(Symbol(size_splits_list[i]));
+    }
+  } else {
+    size_splits.assign(num_split_list[0], x_dim / Symbol(num_split_list[0]));
+  }
   return GRAPH_SUCCESS;
 }
 
@@ -1211,19 +1251,16 @@ graphStatus LowerSplit(const NodePtr &node) {
   const int32_t input_idx = node->GetAllInDataAnchorsSize() == 1U ? 0 : 1;
   const auto x_anchor = node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(x_anchor);
-  std::vector<ge::Expression> x_dims;
+  vector<ge::Expression> x_dims;
   GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(x_anchor, x_dims));
   GE_ASSERT(!x_dims.empty());
   vector<int64_t> split_dim_list = {};
-  vector<int64_t> num_split_list = {};
-  vector<int64_t> size_splits_list = {};
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, split_dim_list, "split_dim", "split_dim") == GRAPH_SUCCESS);
   GE_ASSERT(!split_dim_list.empty());
   auto split_dim = split_dim_list[0];
   GE_ASSERT_TRUE(split_dim < static_cast<int64_t>(x_dims.size()) && split_dim >= -static_cast<int64_t>(x_dims.size()),
     "Split dim %ld must in rank range[-%zu, %zu).", split_dim, x_dims.size(), x_dims.size());
-  GE_WARN_ASSERT(GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS);
-  GE_ASSERT(!num_split_list.empty());
+
   vector<Expression> start;
   vector<Expression> stride;
   vector<Expression> size_splits;
@@ -1234,20 +1271,23 @@ graphStatus LowerSplit(const NodePtr &node) {
   if (split_dim < 0) {
     split_dim += static_cast<int64_t>(x_dims.size());
   }
-  if (node->GetType() == "SplitVD") {
-    GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS);
-    GE_ASSERT(!size_splits_list.empty());
-    for (size_t i = 0; i < size_splits_list.size(); ++i) {
-      size_splits.push_back(Symbol(size_splits_list[i]));
-    }
-  } else {
-    size_splits.assign(num_split_list[0], x_dims[split_dim] / Symbol(num_split_list[0]));
-  }
+  ComputeSplitSplits(node, x_dims[split_dim], size_splits);
   Expression offset = Symbol(0);
   int32_t index = 0;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
     start[split_dim] = offset;
-    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims);
+    bool flag = false;
+    bool not_lowering = false;
+    auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, flag, not_lowering);
+    if (not_lowering) {
+      loop::StoreExtern(out_anchor);
+      return GRAPH_SUCCESS;
+    }
+    loop::Store(out_anchor, split_lowering);
+    if (flag) {
+      GELOGI("output end dim is 1, realize");
+      loop::GetKernelBox(out_anchor).Realize();
+    }
     offset = offset + size_splits[index++];
   }
   return GRAPH_SUCCESS;

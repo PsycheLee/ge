@@ -397,9 +397,7 @@ inline Status GeFallbackPro(AscGraph &asc_graph, [[maybe_unused]] const NodePtr 
              node->GetType().c_str(), asc_graph.GetName().c_str());
       GE_ASSERT_SUCCESS(DelNode(asc_graph, node));
     }
-    attr_info.broadcast_info.clear();
-    attr_info.transpose_info.clear();
-    attr_info.slice_info.clear();
+    GE_ASSERT_SUCCESS(attr_info.clear());
   }
   // 给ascGraph的节点按照topo id排序，补轴以及后端依赖排序后的节点顺序
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));

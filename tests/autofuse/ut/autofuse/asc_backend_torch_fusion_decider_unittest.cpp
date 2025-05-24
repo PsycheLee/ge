@@ -894,7 +894,7 @@ std::shared_ptr<AscGraph> CreatTransposeAscGraph(ge::AscGraph &graph, bool is_in
   x1_transpose.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
   *x1_transpose.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *x1_transpose.y.repeats = {A, C, B, D, E};
-  *x1_transpose.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *x1_transpose.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
 
   ge::ascir_op::Data x2(("x2_add" + extern_name).c_str(), graph);
 
@@ -910,7 +910,7 @@ std::shared_ptr<AscGraph> CreatTransposeAscGraph(ge::AscGraph &graph, bool is_in
   x2_transpose.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
   *x2_transpose.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *x2_transpose.y.repeats = {A, C, B, D, E};
-  *x2_transpose.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *x2_transpose.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
 
   ge::ascir_op::Add add(("add_add" + extern_name).c_str());
   add.x1 = x1_transpose.y;
@@ -918,7 +918,7 @@ std::shared_ptr<AscGraph> CreatTransposeAscGraph(ge::AscGraph &graph, bool is_in
   add.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
   *add.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *add.y.repeats = {A, C, B, D, E};
-  *add.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *add.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
 
   ge::ascir_op::Store x_store(("x_store_add" + extern_name).c_str());
   x_store.x = add.y;
@@ -926,7 +926,7 @@ std::shared_ptr<AscGraph> CreatTransposeAscGraph(ge::AscGraph &graph, bool is_in
   x_store.attr.sched.loop_axis = c.id;
   *x_store.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *x_store.y.repeats = {A, C, B, D, E};
-  *x_store.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *x_store.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
 
   ge::ascir_op::Output x_out(("x_out_add" + extern_name).c_str());
   x_out.x = x_store.y;
@@ -934,7 +934,7 @@ std::shared_ptr<AscGraph> CreatTransposeAscGraph(ge::AscGraph &graph, bool is_in
   x_out.attr.sched.loop_axis = c.id;
   *x_out.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *x_out.y.repeats = {A, C, B, D, E};
-  *x_out.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *x_out.y.strides = {C * B * D * E, B * D * E, D * E, E, ONE};
 
   auto x_out_node = graph.FindNode(("x_out_add" + extern_name).c_str());
   auto compute_graph = x_out_node->GetOwnerComputeGraph();
@@ -1208,14 +1208,14 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTransposeAscGraph(ge::AscGraph &gra
   x1Local.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
   *x1Local.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *x1Local.y.repeats = {A, C, B, D, E};
-  *x1Local.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *x1Local.y.strides = {B * C * D * E, B * D * E, D * E, E, ONE};
 
   ge::ascir_op::Transpose x1_transpose(("x1_transpose" + extern_name).c_str());
   x1_transpose.x = x1Local.y;
   x1_transpose.attr.sched.axis = {a.id, c.id, b.id, e.id, d.id};
   *x1_transpose.y.axis = {a.id, c.id, b.id, e.id, d.id};
   *x1_transpose.y.repeats = {A, C, B, E, D};
-  *x1_transpose.y.strides = {B * C * D * E, D * E, C * D * E, ONE, E};
+  *x1_transpose.y.strides = {C * B * E * D, B * E * D, E * D, D, ONE};
 
   ge::ascir_op::Data x2(("x2_add" + extern_name).c_str(), graph);
 
@@ -1224,14 +1224,14 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTransposeAscGraph(ge::AscGraph &gra
   x2Local.attr.sched.axis = {a.id, c.id, b.id, d.id, e.id};
   *x2Local.y.axis = {a.id, c.id, b.id, d.id, e.id};
   *x2Local.y.repeats = {A, C, B, D, E};
-  *x2Local.y.strides = {B * C * D * E, D * E, C * D * E, E, ONE};
+  *x2Local.y.strides = {B * C * D * E, B * D * E, D * E, E, ONE};
 
   ge::ascir_op::Transpose x2_transpose(("x2_transpose" + extern_name).c_str());
   x2_transpose.x = x2Local.y;
   x2_transpose.attr.sched.axis = {a.id, c.id, b.id, e.id, d.id};
   *x2_transpose.y.axis = {a.id, c.id, b.id, e.id, d.id};
   *x2_transpose.y.repeats = {A, C, B, E, D};
-  *x2_transpose.y.strides = {B * C * D * E, D * E, C * D * E, ONE, E};
+  *x2_transpose.y.strides = {C * B * E * D, B * E * D, E * D, D, ONE};
 
   ge::ascir_op::Add add(("add_add" + extern_name).c_str());
   add.x1 = x1_transpose.y;
@@ -1239,7 +1239,7 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTransposeAscGraph(ge::AscGraph &gra
   add.attr.sched.axis = {a.id, c.id, b.id, e.id, d.id};
   *add.y.axis = {a.id, c.id, b.id, e.id, d.id};
   *add.y.repeats = {A, C, B, E, D};
-  *add.y.strides = {B * C * D * E, D * E, C * D * E, ONE, E};
+  *add.y.strides = {C * B * E * D, B * E * D, E * D, D, ONE};
 
   ge::ascir_op::Store x_store(("x_store_add" + extern_name).c_str());
   x_store.x = add.y;
@@ -1247,7 +1247,7 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTransposeAscGraph(ge::AscGraph &gra
   x_store.attr.sched.loop_axis = c.id;
   *x_store.y.axis = {a.id, c.id, b.id, e.id, d.id};
   *x_store.y.repeats = {A, C, B, E, D};
-  *x_store.y.strides = {B * C * D * E, D * E, C * D * E, ONE, E};
+  *x_store.y.strides = {C * B * E * D, B * E * D, E * D, D, ONE};
 
   ge::ascir_op::Output x_out(("x_out_add" + extern_name).c_str());
   x_out.x = x_store.y;
@@ -1255,7 +1255,7 @@ std::shared_ptr<AscGraph> CreatTransposeAfterTransposeAscGraph(ge::AscGraph &gra
   x_out.attr.sched.loop_axis = c.id;
   *x_out.y.axis = {a.id, c.id, b.id, e.id, d.id};
   *x_out.y.repeats = {A, C, B, E, D};
-  *x_out.y.strides = {B * C * D * E, D * E, C * D * E, ONE, E};
+  *x_out.y.strides = {C * B * E * D, B * E * D, E * D, D, ONE};
 
   auto x_out_node = graph.FindNode(("x_out_add" + extern_name).c_str());
   auto compute_graph = x_out_node->GetOwnerComputeGraph();

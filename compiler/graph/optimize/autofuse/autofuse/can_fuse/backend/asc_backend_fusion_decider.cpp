@@ -240,21 +240,24 @@ ComputeGraphPtr AscBackendFusionDecider::MergeAscGraphByLoop(const ComputeGraphP
   std::vector<NodePtr> del_data_nodes;
   std::vector<NodePtr> del_output_and_store_nodes;
   // 获取两个节点相同的输入节点信息, 把子图2上的data合入到子图1上
-  for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
-    GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), " size %zu VS size %zu.",
-                   same_input.first, subgraph1_input_nodes.size());
-    GE_ASSERT_TRUE(static_cast<size_t>(same_input.second) < subgraph2_input_nodes.size(), " size %zu VS size %zu.",
-                   same_input.second, subgraph2_input_nodes.size());
-    auto data1 = subgraph1_input_nodes.at(same_input.first);
-    auto data2 = subgraph2_input_nodes.at(same_input.second);
-    // 完全相同的data或者只有一个是view才能合并，包括repeat和strides也要相同，如果不同需要回退接口融合的map信息，保证每个data都有正确的输入
-    if (BackendUtils::TryAscDataNodeMerge(node1, node2, data1, data2)) {
-      GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(data1, data2, {}, {0}));
-      del_data_nodes.push_back(data2);
-    } else {
-      // 如果不能合并，需要回退映射关系，后面生成的融合节点的输入anchor才能正确
-      GELOGW("data nodes can't merge, need rollback node2 input map info.");
-      node_fuse_info.RollbackNode2InputMap(same_input.second);
+  bool has_vertical = BackendUtils::HasSliceVertical(node1, node2);
+  if (!has_vertical) {
+    for (const auto &same_input : node_fuse_info.GetSameInputMap()) {
+      GE_ASSERT_TRUE(static_cast<size_t>(same_input.first) < subgraph1_input_nodes.size(), " size %zu VS size %zu.",
+                    same_input.first, subgraph1_input_nodes.size());
+      GE_ASSERT_TRUE(static_cast<size_t>(same_input.second) < subgraph2_input_nodes.size(), " size %zu VS size %zu.",
+                    same_input.second, subgraph2_input_nodes.size());
+      auto data1 = subgraph1_input_nodes.at(same_input.first);
+      auto data2 = subgraph2_input_nodes.at(same_input.second);
+      // 完全相同的data或者只有一个是view才能合并，包括repeat和strides也要相同，如果不同需要回退接口融合的map信息，保证每个data都有正确的输入
+      if (BackendUtils::TryAscDataNodeMerge(node1, node2, data1, data2)) {
+        GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(data1, data2, {}, {0}));
+        del_data_nodes.push_back(data2);
+      } else {
+        // 如果不能合并，需要回退映射关系，后面生成的融合节点的输入anchor才能正确
+        GELOGW("data nodes can't merge, need rollback node2 input map info.");
+        node_fuse_info.RollbackNode2InputMap(same_input.second);
+      }
     }
   }
   // 处理node1的输出链接node2

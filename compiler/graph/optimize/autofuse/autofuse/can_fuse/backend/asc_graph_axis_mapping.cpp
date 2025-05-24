@@ -999,9 +999,12 @@ Status AscGraphAxisMapping::CreateSubGraphAxisMapInfo(const NodePtr &node1, cons
   node1_map_.clear();
   node2_map_.clear();
   pre_node_is_reduction_ = false;
-  // 水平融合轴映射
-  if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
-    return FAILED;
+  bool has_vertical = BackendUtils::HasSliceVertical(node1, node2);
+  if (!has_vertical) {
+    // 水平融合轴映射
+    if (ProcessSubGraphHorizontalMapInfo(node1, node2, fuse_info) != SUCCESS) {
+      return FAILED;
+    }
   }
 
   // 垂直融合轴映射
