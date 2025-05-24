@@ -15,6 +15,7 @@
  */
 #include "axes_reorder_solver_gen.h"
 #include "autofuse_config/auto_fuse_config.h"
+#include "graph/symbolizer/symbolic_utils.h"
 
 namespace att {
 ExprUintMap AxesReorderSolverGen::priority_map_;
@@ -206,7 +207,7 @@ bool AxesReorderSolverGen::VarCmp(Expr &a, Expr &b) {
   if (priority_map_.find(a)!= priority_map_.end() && priority_map_.find(b)!= priority_map_.end()) {
     return priority_map_[a] < priority_map_[b];
   }
-  return a.Str().get() < b.Str().get();
+  return ge::SymbolicUtils::ToString(a) < ge::SymbolicUtils::ToString(b);
 }
 
 std::vector<uint32_t> AxesReorderSolverGen::GetArgRelateCons(const Expr &arg, const std::vector<Expr> &all_cons) const {
