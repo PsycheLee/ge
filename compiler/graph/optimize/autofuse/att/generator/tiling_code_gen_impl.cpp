@@ -222,6 +222,10 @@
    std::string call_max_block_dim = "Max(cur_block_dim, " + cur_block + ")";
    return "      cur_block_dim = " + (!block_num.empty() ? call_max_block_dim : cur_block) + ";";
  }
+
+ inline bool HasSymbol(const Expr &expr) {
+   return !expr.FreeSymbols().empty();
+ }
  }  // namespace
  inline void SetTilingDefinition(const std::set<std::string> &var_names, const std::string &param_name,
                                  std::set<std::string> &tiling_data_vars,
@@ -1243,7 +1247,29 @@
    tiling_func_.AddLine("  }");
    return ge::SUCCESS;
  }
- 
+
+ ge::Status TilingCodeGenImpl::GenIsStaticShape() {
+   bool is_static_graph{true};
+   for (const auto &model_info : tiling_model_info_) {
+     ArgsManager args_manager(model_info);
+     GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
+     const auto &input_vars = args_manager.GetInputVars();
+     for (const auto &input_var : input_vars) {
+       if (HasSymbol(input_var)) {
+         GELOGD("Got dynamic shape model as input var: %s has symbol.", ge::SymbolicUtils::ToString(input_var).c_str());
+         is_static_graph = false;
+         break;
+       }
+     }
+   }
+   tiling_func_.AddLine(R"(extern "C" bool IsStaticShape() {)");
+   std::string return_str("   return ");
+   tiling_func_.AddLine(return_str + (is_static_graph ? "true" : "false") + ";");
+   tiling_func_.AddLine("}");
+   GELOGD("Gen IsStaticShape function success, is_static: %d", is_static_graph);
+   return ge::SUCCESS;
+ }
+
  ge::Status TilingCodeGenImpl::GenGetTilingImpl() {
    if (config_.with_tiling_ctx) {
      if (is_uniq_group_) {
@@ -1281,6 +1307,7 @@
      GE_ASSERT_SUCCESS(GenGetTilingWithCaseId());
      if (is_uniq_group_) {
        GE_ASSERT_SUCCESS(GenGetTilingOptionRange());
+       GE_ASSERT_SUCCESS(GenIsStaticShape());
      }
    }
    tiling_func_.AddLine("");
@@ -2213,6 +2240,7 @@
    tiling_func_.AddLine("}");
    GE_ASSERT_SUCCESS(GenGetTilingWithCaseId());
    GE_ASSERT_SUCCESS(GenGetTilingOptionRange());
+   GE_ASSERT_SUCCESS(GenIsStaticShape());
    return ge::SUCCESS;
  }
  

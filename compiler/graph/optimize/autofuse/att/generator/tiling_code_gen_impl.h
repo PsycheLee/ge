@@ -225,6 +225,7 @@ class TilingCodeGenImpl {
   // -----------------------生成固定的入口函数---------------------------
   ge::Status GenGetTilingHeadImpl();
   ge::Status GenGetTilingImpl();
+  ge::Status GenIsStaticShape();
   ge::Status GenCtxGetTilingImpl();
   ge::Status GenPostTilingImpl();
   ge::Status GenParseInfo();

@@ -88,7 +88,7 @@ class TestGenConcat : public ::testing::Test {
   void SetUp() override {
     // Code here will be called immediately after the constructor (right
     // before each test).
-//    dlog_setlevel(GE, 0, 1);
+    // dlog_setlevel(GE, 0, 1);
     setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
   }
 
@@ -836,6 +836,34 @@ Status BuildConcatGroupAscendGraphND2(ge::AscGraph &graph) {
   }
   return ge::SUCCESS;
 }
+
+Status BuildConcatGroupAscendGraphStatic(ge::AscGraph &graph) {
+  // create default axis
+  auto A = ge::Symbol(10, "A");
+  auto R = ge::Symbol(20, "R");
+  auto BL = ge::Symbol(8, "BL");
+  auto a = graph.CreateAxis("A", A);
+  auto r = graph.CreateAxis("R", R);
+  auto bl = graph.CreateAxis("BL", BL);
+
+  auto ND = ge::Symbol(10, "ND");
+  auto nd = graph.CreateAxis("nd", ND);
+  auto [ndB, ndb] = graph.BlockSplit(nd.id);
+  auto [ndbT, ndbt] = graph.TileSplit(ndb->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {nd});
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {nd});
+  LOOP(*ndB) {
+    LOOP(*ndbT) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      auto load2_perm = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+      auto store1 = Store("store1", load1);
+      auto store2 = Store("store2", load2_perm);
+      auto output1 = Output("output1", store1);
+      auto output2 = Output("output2", store2);
+    }
+  }
+  return ge::SUCCESS;
+}
 }
 }
 }
@@ -876,6 +904,148 @@ TEST_F(TestGenConcat, case_axes_reorder)
   EXPECT_EQ(ret, 0);
 
   ret = std::system("./tiling_func_main_concat");
+}
+
+TEST_F(TestGenConcat, case_axes_reorder_got_static_shape)
+{
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleResult schedule_result1;
+  ascir::ScheduleResult schedule_result2;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  const std::string kFirstGraphName = "graph_static";
+  ascir::AscGraph graph_static(kFirstGraphName.c_str());
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphStatic(graph_static), ge::SUCCESS);
+  graph_static.SetTilingKey(0U);
+  schedule_group1.impl_graphs.emplace_back(graph_static);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_results.emplace_back(schedule_result1);
+
+  std::map<std::string, std::string> options;
+  std::string tiling_func;
+  std::string op_name = "Concat";
+  options.emplace(kGenConfigType, "AxesReorder");
+  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  GetModelInfoMap(schedule_results, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res[kFirstGraphName + "TilingData"];
+  oss.close();
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+extern "C" bool IsStaticShape();
+int main() {
+  if (IsStaticShape()) {
+    std::cout << "Got static graph" << std::endl;
+  } else {
+    std::cout << "Got dynamic graph" << std::endl;
+  }
+  return 0;
+}
+)";
+  oss << kRunTilingFuncMainLocal;
+  oss.close();
+  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat > ./info.log");
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(IsFileContainsString("./info.log", "Got static graph"), true);
+}
+
+TEST_F(TestGenConcat, case_axes_reorder_got_dynamic_shape)
+{
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleResult schedule_result1;
+  ascir::ScheduleResult schedule_result2;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+
+  const std::string kFirstGraphName = "graph_dynamic";
+  ascir::AscGraph graph_dynamic(kFirstGraphName.c_str());
+  ASSERT_EQ(ge::ascir::cg::BuildConcatGroupAscendGraphND(graph_dynamic), ge::SUCCESS);
+  graph_dynamic.SetTilingKey(0U);
+  schedule_group1.impl_graphs.emplace_back(graph_dynamic);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_results.emplace_back(schedule_result1);
+
+  std::map<std::string, std::string> options;
+  std::string tiling_func;
+  std::string op_name = "Concat";
+  options.emplace(kGenConfigType, "AxesReorder");
+  auto res = GenTilingImplAutoFuseV2(op_name, schedule_results, options, tiling_func);
+  std::ofstream oss;
+  oss.open("Concat_tiling_func.cpp", std::ios::out);
+  oss << "#include \"Concat_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_EQ(res, true);
+
+  TilingCodeGenerator generator;
+  TilingCodeGenConfig generator_config;
+  std::map<std::string, std::string> tiling_res;
+  std::map<size_t, ParsedScheduleResult> all_model_infos;
+  GetModelInfoMap(schedule_results, options, all_model_infos);
+  generator_config.type = TilingImplType::HIGH_PERF;
+  generator_config.tiling_data_type_name = options[kTilingDataTypeName];
+  generator_config.gen_tiling_data = true;
+  generator_config.gen_extra_infos = true;
+  EXPECT_EQ(generator.GenTilingCode(op_name, all_model_infos, generator_config, tiling_res), ge::SUCCESS);
+  oss.open("Concat_tiling_data.h", std::ios::out);
+  oss << tiling_res[kFirstGraphName + "TilingData"];
+  oss.close();
+  auto ret = std::system(std::string("cp ").append(TOP_DIR).append("/tests/st/att/testcase/op_log.h ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/tiling ./ -f").c_str());
+  ret = std::system(std::string("cp -r ").append(TOP_DIR).append("/tests/st/att/testcase/stub/register ./ -f").c_str());
+  EXPECT_EQ(ret, 0);
+  oss.open("tiling_func_main_concat.cpp", std::ios::out);
+  const std::string kRunTilingFuncMainLocal = R"(
+#include <iostream>
+#include "Concat_tiling_data.h"
+using namespace optiling;
+extern "C" bool IsStaticShape();
+int main() {
+  if (IsStaticShape()) {
+    std::cout << "Got static graph" << std::endl;
+  } else {
+    std::cout << "Got dynamic graph" << std::endl;
+  }
+  return 0;
+}
+)";
+  oss << kRunTilingFuncMainLocal;
+  oss.close();
+  ret = std::system("g++ tiling_func_main_concat.cpp Concat_tiling_func.cpp -o tiling_func_main_concat -I ./ -DSTUB_LOG");
+  EXPECT_EQ(ret, 0);
+  ret = std::system("./tiling_func_main_concat > ./info.log");
+  EXPECT_EQ(ret, 0);
+  EXPECT_EQ(IsFileContainsString("./info.log", "Got dynamic graph"), true);
 }
 
 TEST_F(TestGenConcat, reuse_schedule_group_with_different_input_axis_name)
