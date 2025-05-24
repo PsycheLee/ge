@@ -165,8 +165,8 @@ inline bool IsAllocHostNode(const char *const node_type) {
 inline bool IsFreeNode(const char *const node_type) {
   static std::vector<const char *> kFreeKernels = {
       "FreeMemory",   "FreeMemHbm",        "FreeBatchHbm",           "FreeTensorMemory",
-      "FreeFftsMem",  "FreeBatchFftsMems", "FreeFixedFeatureMemory", "FreeMemoryV2",
-      "FreeMemHbmV2", "FreeBatchHbmV2"};
+      "FreeFftsMem",  "FreeBatchFftsMems", "FreeFixedFeatureMemory", "FreeMemoryHoldAddr",
+      "FreeMemHbmHoldAddr", "FreeBatchHbmHoldAddr"};
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kFreeKernels.begin(), kFreeKernels.end(), func);
 }

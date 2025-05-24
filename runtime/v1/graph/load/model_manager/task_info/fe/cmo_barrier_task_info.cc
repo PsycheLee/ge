@@ -35,13 +35,16 @@ Status CmoBarrierTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *con
     barrier_task_info_.cmoInfo[index].cmoType = static_cast<uint16_t>(barrier_info_def.cmo_type());
     barrier_task_info_.cmoInfo[index].logicId = barrier_info_def.logic_id();
   }
+
+  GELOGI("CmoBarrierTaskInfo Init Success, logic stream id: %u, stream: %p", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status CmoBarrierTaskInfo::Distribute() {
   GELOGI("CmoBarrierTaskInfo Distribute Start.");
   GE_CHK_RT_RET(ge::rtBarrierTaskLaunch(&barrier_task_info_, stream_, 0U));
-  GELOGI("CmoBarrierTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("CmoBarrierTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

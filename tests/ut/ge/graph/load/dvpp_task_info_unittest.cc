@@ -110,8 +110,12 @@ TEST_F(UtestDvppTask, testDistribute) {
   model.stream_list_.push_back((void *)0x12345);
   task_info.Init(task_def, &model);
 
+  domi::GetContext().is_online_model = true;
   auto ret = task_info.Distribute();
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
   model.stream_list_.clear();
+  domi::GetContext().is_online_model = false;
 }
 }  // namespace ge

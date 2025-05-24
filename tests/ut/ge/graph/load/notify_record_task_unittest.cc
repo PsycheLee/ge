@@ -47,8 +47,11 @@ TEST_F(UtestNotifyRecordTask, init_and_distribute_notify_record_task_info) {
   NotifyRecordTaskInfo task_info;
   EXPECT_EQ(task_info.Init(task_def, &model), SUCCESS);
   EXPECT_EQ(task_info.davinci_model_->GetOpByIndex(task_info.op_index_)->GetName(), "op_name");
-
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 
 TEST_F(UtestNotifyRecordTask, init_and_distribute_engine_notify_record_task_info) {

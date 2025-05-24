@@ -251,7 +251,8 @@ Status KernelExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), VPtrToValue(io_addrs_),
       io_addr_mem_types_, {op_desc->GetName(), op_desc->GetType()}));
 
-  GELOGI("KernelExTaskInfo Init Success, node %s, session id: %lu", op_desc_->GetName().c_str(), session_id);
+  GELOGI("KernelExTaskInfo Init Success, node %s, session id: %lu, logic stream id: %u, stream: %p",
+    op_desc_->GetName().c_str(), session_id, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -385,6 +386,7 @@ Status KernelExTaskInfo::AssembleWorkSpaceAddr(const domi::KernelExDef &kernel_d
 }
 
 Status KernelExTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("KernelExTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
 //  todo
   const TaskProfGuarder prof_guarder(this);
@@ -404,8 +406,8 @@ Status KernelExTaskInfo::Distribute() {
   GE_CHECK_NOTNULL(davinci_model_);
   GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
 
-  GELOGI("KernelExTaskInfo %s Distribute Success. task id: %u, stream id: %u",
-         op_desc_->GetNamePtr(), task_id_, stream_id_);
+  GELOGI("KernelExTaskInfo %s Distribute Success. task id: %u, stream id: %u, stream: %p.",
+         op_desc_->GetNamePtr(), task_id_, stream_id_, stream_);
   if (is_blocking_aicpu_op_) {
     if (DistributeWaitTaskForAicpuBlockingOp() != SUCCESS) {
       GELOGE(FAILED, "[Call][DistributeWaitTaskForAicpuBlockingOp] Call DistributeWaitTaskForAicpuBlockingOp failed");
@@ -413,7 +415,11 @@ Status KernelExTaskInfo::Distribute() {
     }
   }
 
-  op_desc_.reset(); // Release OpDesc after Distribute.
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+
   return SUCCESS;
 }
 

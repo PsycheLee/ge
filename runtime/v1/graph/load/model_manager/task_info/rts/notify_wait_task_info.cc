@@ -56,7 +56,7 @@ Status NotifyWaitTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *con
     GELOGE(INTERNAL_ERROR, "[Check][Param] notify list size:%zu, cur:%u!", notifyList.size(), task_def.notify_id());
     return INTERNAL_ERROR;
   }
-
+  GELOGI("NotifyWaitTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   notify_ = notifyList[static_cast<size_t>(task_def.notify_id())];
   return SUCCESS;
 }
@@ -71,6 +71,8 @@ Status NotifyWaitTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][rtNotifyWait] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
+
+  is_support_redistribute_ = true;
 
   return SUCCESS;
 }

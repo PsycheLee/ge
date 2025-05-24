@@ -36,7 +36,7 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
     GELOGE(INTERNAL_ERROR, "[Get][Op] Task op index:%u out of range", memcpy_async.op_index());
     return INTERNAL_ERROR;
   }
-
+  op_desc_ = op_desc;
   GE_ASSERT_TRUE((!(iow_addrs.input_logic_addrs.empty())),
                  "[Check][Param] Op:%s, input logic addr list is empty.", op_desc->GetName().c_str());
 
@@ -66,8 +66,9 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
     davinci_model_->SetZeroCopyAddr(op_desc, addrs, io_addrs_.data(), static_cast<uintptr_t>(PtrToValue(src_)),
                                     (sizeof(void *) * 2U), 0U, {});
 
-    GELOGI("MemcpyAsyncTaskInfo Init Success, op name %s, src:%p, dst:%p, args_placement:%d, max:%lu, count:%lu.",
-           op_desc->GetName().c_str(), src_, dst_, static_cast<int32_t>(args_placement), dst_max_, count_);
+    GELOGI("MemcpyAsyncTaskInfo Init Success, op name %s, src:%p, dst:%p, args_placement:%d, max:%lu, count:%lu."
+           "logic stream id: %u, stream: %p.", op_desc->GetName().c_str(), src_, dst_,
+           static_cast<int32_t>(args_placement), dst_max_, count_, task_def.stream_id(), stream_);
     return SUCCESS;
   }
 
@@ -80,18 +81,17 @@ Status MemcpyAsyncTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
   GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(src_));
   GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(dst_));
 
-  GELOGI("MemcpyAsyncTaskInfo Init Success, op name %s, logic[0x%lx, 0x%lx], src:%p, dst:%p, max:%lu, count:%lu",
-         op_desc->GetName().c_str(), memcpy_async.src(), memcpy_async.dst(), src_, dst_, dst_max_, count_);
+  GELOGI("MemcpyAsyncTaskInfo Init Success, op name %s, logic[0x%lx, 0x%lx], src:%p, dst:%p, max:%lu, count:%lu, "
+         "logic stream id: %u, stream: %p.", op_desc->GetName().c_str(), memcpy_async.src(),
+         memcpy_async.dst(), src_, dst_, dst_max_, count_, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status MemcpyAsyncTaskInfo::Distribute() {
-  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
-  GE_CHECK_NOTNULL(op_desc, " op_index: %u", op_index_);
-
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("MemcpyAsyncTaskInfo Distribute Start. op %s, src:%p, dst:%p, dst_max:%lu, count:%lu, kind:%u",
-         op_desc->GetName().c_str(), src_, dst_, dst_max_, count_, kind_);
-  SetTaskTag(op_desc->GetName().c_str());
+         op_desc_->GetName().c_str(), src_, dst_, dst_max_, count_, kind_);
+  SetTaskTag(op_desc_->GetName().c_str());
 
   MemcpyAsyncMemInfo memcpy_info;
   memcpy_info.dst = dst_;
@@ -106,7 +106,11 @@ Status MemcpyAsyncTaskInfo::Distribute() {
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
-  GELOGI("MemcpyAsyncTaskInfo Distribute Success");
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+  GELOGI("MemcpyAsyncTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

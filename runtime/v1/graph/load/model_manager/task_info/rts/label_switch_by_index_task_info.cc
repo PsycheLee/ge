@@ -84,7 +84,8 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
       args_ : ValueToPtr(persistent_workspace[static_cast<uint32_t>(pls)].dev_addr);
   GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), args_addr, args_size_));
 
-  GELOGI("LabelSwitchByIndexTaskInfo %s init success, branch max: %u.", op_desc->GetNamePtr(), branch_max_);
+  GELOGI("LabelSwitchByIndexTaskInfo %s Init success, branch max: %u, logic stream id: %u, stream: %p.",
+    op_desc->GetNamePtr(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -112,8 +113,8 @@ Status LabelSwitchByIndexTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtLabelSwitchByIndex] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("LabelSwitchByIndexTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("LabelSwitchByIndexTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

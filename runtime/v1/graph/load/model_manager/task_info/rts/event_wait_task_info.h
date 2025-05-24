@@ -11,7 +11,7 @@
 #define GE_GRAPH_LOAD_NEW_MODEL_MANAGER_TASK_INFO_EVENT_WAIT_TASK_INFO_H_
 
 #include "graph/load/model_manager/task_info/task_info.h"
-
+#include "graph/op_desc.h"
 namespace ge {
 class EventWaitTaskInfo : public TaskInfo {
  public:
@@ -29,6 +29,7 @@ class EventWaitTaskInfo : public TaskInfo {
   rtEvent_t event_{nullptr};
   uint32_t event_type_{0U};
   uint32_t op_index_{0U};
+  OpDescPtr op_desc_{nullptr};
   DavinciModel *davinci_model_{nullptr};
 };
 }  // namespace ge

@@ -33,6 +33,8 @@ class RuntimeStub {
     instance_.reset();
   }
 
+//  virtual void LaunchTaskToStream(TaskTypeOnStream task_type, rtStream_t stream) {};
+
   virtual rtError_t rtKernelLaunchEx(void *args, uint32_t args_size, uint32_t flags, rtStream_t stream) {
     return RT_ERROR_NONE;
   }
@@ -279,6 +281,11 @@ class RuntimeStub {
 
   virtual rtError_t rtEventQueryStatus(rtEvent_t evt, rtEventStatus_t *status) {
     *status = RT_EVENT_RECORDED;
+    return RT_ERROR_NONE;
+  }
+
+  virtual rtError_t rtStreamTaskClean(rtStream_t stm) {
+    (void)stm;
     return RT_ERROR_NONE;
   }
 

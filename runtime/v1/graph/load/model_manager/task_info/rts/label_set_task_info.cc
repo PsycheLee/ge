@@ -52,7 +52,8 @@ Status LabelSetTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   }
   label_ = label_list[static_cast<size_t>(label_index)];
 
-  GELOGI("LabelSetTaskInfo %s init success, label id:%u, label:%p.", op_desc->GetNamePtr(), label_index, label_);
+  GELOGI("LabelSetTaskInfo %s Init success, label id:%u, label:%p, logic stream id: %u, stream: %p.",
+    op_desc->GetNamePtr(), label_index, label_, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -64,8 +65,8 @@ Status LabelSetTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtLabelSet] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("LabelSetTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("LabelSetTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

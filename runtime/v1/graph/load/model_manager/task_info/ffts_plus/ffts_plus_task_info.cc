@@ -400,6 +400,7 @@ Status FftsPlusTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_
 }
 
 Status FftsPlusTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("FftsPlusTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
   const TaskProfGuarder prof_guarder(this);
 
@@ -427,6 +428,7 @@ Status FftsPlusTaskInfo::Distribute() {
   GELOGI("FftsPlusTaskInfo Distribute Success, node_name:[%s], subgraph_name:[%s] stream_id:%u, task_id:%u.",
          op_desc_->GetNamePtr(), op_desc_->GetSubgraphInstanceName(0).c_str(), stream_id_, task_id_);
   DumpFftsPlusTask(desc_buf_host_, desc_buffer_len_, stream_id_, task_id_);
+
   return SUCCESS;
 }
 

@@ -149,11 +149,13 @@ Status SuperKernelV2TaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
       io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
 
-  GELOGD("SuperKernelV2TaskInfo init finish.");
+  GELOGI("SuperKernelV2TaskInfo Init Success, node: %s, logic stream id: %u, stream: %p.",
+    op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status SuperKernelV2TaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("SuperKernelV2TaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
   const TaskProfGuarder prof_guarder(this);
   GE_CHECK_NOTNULL(op_desc_);
@@ -178,12 +180,15 @@ Status SuperKernelV2TaskInfo::Distribute() {
   // set for task_id_
   UpdateTaskId();
   GELOGI(
-      "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, block dim: %u, "
-      "stream_id: %u, task_id: %u, local memory size: %u, stubfunc: %p.",
+      "SuperKernelV2TaskInfo Distribute Success, node: %s, task_type: %u, args: %p, argsize: %u, block dim: %u, "
+      "stream_id: %u, stream: %p, task_id: %u, local memory size: %u, stubfunc: %p.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
-      block_dim_, stream_id_, task_id_, local_memory_size_, stub_func_);
+      block_dim_, stream_id_, stream_, task_id_, local_memory_size_, stub_func_);
 
-  op_desc_.reset(); // Not hold OpDesc after distribute.
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+
   return SUCCESS;
 }
 

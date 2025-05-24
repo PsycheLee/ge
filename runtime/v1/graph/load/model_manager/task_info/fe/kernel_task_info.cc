@@ -347,7 +347,8 @@ Status KernelTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const d
     GE_ASSERT_EOK(sec_ret, "[Call][Memcpy] failed, size:%zu, ret:%d", args[pls].len, sec_ret);
   }
 
-  GELOGD("KernelTaskInfo init finish.");
+  GELOGI("KernelTaskInfo Init Success, node :%s, logic stream id: %u, stream: %p.",
+    op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -662,6 +663,7 @@ Status KernelTaskInfo::SuperKernelDistribute() {
 }
 
 Status KernelTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("KernelTaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
   const TaskProfGuarder prof_guarder(this);
   const bool is_aicpu = (kernel_type_ == ccKernelType::AI_CPU) || (kernel_type_ == ccKernelType::CUST_AI_CPU);
@@ -712,9 +714,14 @@ Status KernelTaskInfo::Distribute() {
     }
   }
 
-  GELOGI("KernelTaskInfo Distribute Success, op: %s taskid:%d sktid:%d stubfunc:%p blockdim:%d streamid:%u dump_flag:%u",
-         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_, dump_flag_);
-  op_desc_.reset(); // Not hold OpDesc after distribute.
+  GELOGI("KernelTaskInfo Distribute Success, op: %s, taskid: %d, sktid: %d, stubfunc: %p, blockdim: %d, "
+         "streamid: %u, stream: %p, dump_flag: %u",
+         op_desc_->GetName().c_str(), task_id_, skt_id_, stub_func_, block_dim_, stream_id_, stream_, dump_flag_);
+
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+
   return SUCCESS;
 }
 
@@ -772,6 +779,7 @@ Status KernelTaskInfo::DistributeAicoreTask() {
       "stream_id: %u, task_id: %u, local memory size: %u.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize, tiling_key_,
       block_dim_, stream_id_, task_id_, local_memory_size_);
+  is_support_redistribute_ = true;
   return SUCCESS;
 }
 
@@ -1863,7 +1871,7 @@ Status KernelTaskInfo::ParseTaskRunParam(const domi::TaskDef &task_def, DavinciM
   for (size_t i = 0UL; i < workspace_addrs_.size(); i++) {
     task_run_param.parsed_workspace_addrs.push_back({workspace_addrs_[i], workspace_mem_types_[i], true, {0}});
   }
-  
+
   size_t append_size = 0U;
   if (ModelUtils::IsAICoreKernel(kernel_type_)) {
     l2_buffer_on_ = sm_desc_empty ? l2_buffer_on_ : true;
@@ -2644,7 +2652,9 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
     }
     total_launch_size += op_name.size();
     const std::string launch_info = so_name_ + kernel_name_ + op_name;
-    launch_addr_ = davinci_model_->MallocDynamicMemory(total_launch_size, RT_MEMORY_HOST_SVM);
+    if (launch_addr_ == nullptr) {
+      launch_addr_ = davinci_model_->MallocDynamicMemory(total_launch_size, RT_MEMORY_HOST_SVM);
+    }
     GE_ASSERT_NOTNULL(launch_addr_);
     GE_CHK_RT_RET(
         rtMemcpy(launch_addr_, launch_info.size(), launch_info.c_str(), launch_info.size(), RT_MEMCPY_HOST_TO_HOST));
@@ -2653,7 +2663,9 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
     launch_name.opName =
         PtrAdd(PtrToPtr<void, const char>(launch_addr_), total_launch_size, so_name_.size() + kernel_name_.size());
 
-    kernel_name_arg_ = davinci_model_->MallocDynamicMemory(sizeof(rtKernelLaunchNames_t), RT_MEMORY_HOST_SVM);
+    if (kernel_name_arg_ == nullptr) {
+      kernel_name_arg_ = davinci_model_->MallocDynamicMemory(sizeof(rtKernelLaunchNames_t), RT_MEMORY_HOST_SVM);
+    }
     GE_ASSERT_NOTNULL(kernel_name_arg_);
     GELOGI("Using host mem info: kernel_name_arg_ %p, so_name_host_ %p, kernel_name_host_ %p, op_name_host_ %p",
            kernel_name_arg_, launch_name.soName, launch_name.kernelName, launch_name.opName);
@@ -2673,6 +2685,7 @@ Status KernelTaskInfo::AssembleKernelNamesAndLaunch() {
   // blockDim is reserved parameter, set to 1
   GE_CHK_RT_RET(rtAicpuKernelLaunchWithFlag(PtrToPtr<void, rtKernelLaunchNames_t>(kernel_name_arg_), block_dim_,
                                             &args_ex_, nullptr, stream_, dump_flag_));
+  is_support_redistribute_ = true;
   return SUCCESS;
 }
 
@@ -2693,6 +2706,7 @@ Status KernelTaskInfo::LaunchAicpuKernelWithArgs() {
   const uint32_t rt_kernel_type = CcKernelTypeToRtKernelType(kernel_type_);
   GE_ASSERT_RT_OK(rtAicpuKernelLaunchExWithArgs(rt_kernel_type, op_desc_->GetNamePtr(), block_dim_, &aicpu_args_ex_,
                                                 nullptr, stream_, flag));
+  is_support_redistribute_ = true;
   return SUCCESS;
 }
 

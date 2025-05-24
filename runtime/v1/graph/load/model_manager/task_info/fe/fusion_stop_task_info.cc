@@ -22,6 +22,7 @@ Status FusionStopTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *con
   GE_CHECK_NOTNULL(davinci_model);
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model->GetStreamList()));
 
+  GELOGI("FusionStopTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -33,8 +34,8 @@ Status FusionStopTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtKernelFusionEnd] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("FusionStopTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("FusionStopTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

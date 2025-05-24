@@ -70,7 +70,11 @@ TEST_F(UtestCmoTaskInfo, success_cmo_task_distribute) {
   domi::TaskDef task_def;
   CreateCmoTaskDef(davinci_model, task_def);
   CmoTaskInfo cmo_task_info;
+  domi::GetContext().is_online_model = true;
   cmo_task_info.Init(task_def, &davinci_model);
   EXPECT_EQ(cmo_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(cmo_task_info.IsSupportReDistribute());
+  EXPECT_EQ(cmo_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 }

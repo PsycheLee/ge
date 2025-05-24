@@ -1937,6 +1937,10 @@ rtError_t rtsValueWait(const void * const devAddr, const uint64_t value, const u
   return RT_ERROR_NONE;
 }
 
+rtError_t rtStreamTaskClean(rtStream_t stm) {
+  return ge::RuntimeStub::GetInstance()->rtStreamTaskClean(stm);
+}
+
 #ifdef __cplusplus
 }
 #endif

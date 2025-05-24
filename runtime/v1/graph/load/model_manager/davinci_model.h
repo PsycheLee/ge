@@ -462,6 +462,8 @@ class DavinciModel {
 
   void PushHcclStream(rtStream_t const hccl_stream);
 
+  void SetHcclTaskStream(rtStream_t const hccl_stream);
+
   CustAICPUKernelPtr GetCustAICPUKernel(const OpDescPtr &op_desc) const;
 
   const std::string GetBinHandleKey(const OpDesc &op_desc, const std::string &prefix = "",
@@ -884,6 +886,8 @@ class DavinciModel {
   bool GetPhysicalMemoryRefreshable() const;
 
   Status LaunchEventForHcclGroupOrderedStream(rtStream_t const stream);
+
+  Status RecoverModel();
 
  private:
   friend class DavinciModelFaker;  // for DT
@@ -1397,7 +1401,7 @@ class DavinciModel {
   std::vector<uint32_t> stream_flag_list_;
 
   std::mutex all_hccl_stream_list_mutex_;
-  std::vector<rtStream_t> all_hccl_stream_list_;
+  std::vector<rtStream_t> all_hccl_stream_list_; // hccl 从流
 
   // for reuse hccl_follow_stream
   std::mutex capacity_of_stream_mutex_;
@@ -1409,6 +1413,10 @@ class DavinciModel {
   std::unordered_set<std::string > hccl_group_id_set_;
   std::vector<rtEvent_t> hccl_group_ordered_event_list_;
   std::vector<rtStream_t> hccl_group_ordered_stream_list_; // 流资源为hccl管理
+
+  std::mutex hccl_task_stream_set_mutex_;
+  std::unordered_set<uint64_t> hccl_task_stream_set_; // hccl task所在的流
+  std::map<uint64_t, std::vector<size_t>> stream_to_task_index_list_;
 
   std::vector<rtLabel_t> label_list_;
   std::set<uint32_t> label_id_indication_;

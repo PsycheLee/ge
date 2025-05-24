@@ -830,9 +830,12 @@ TEST_F(UtestKernelTaskInfo, init_kernel_taskInfo_with_aicpu_kernel_type) {
     IowAddrs iow_addrs = {std::move(task_run_param.parsed_input_addrs), std::move(task_run_param.parsed_output_addrs),
                           std::move(task_run_param.parsed_workspace_addrs)};
     EXPECT_EQ(kernel_task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
-
+    domi::GetContext().is_online_model = true;
+    EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
+    EXPECT_TRUE(kernel_task_info.IsSupportReDistribute());
     EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
     EXPECT_EQ(kernel_task_info.Release(), SUCCESS);
+    domi::GetContext().is_online_model = false;
     free(ValueToPtr(args[0].dev_addr));
   }
 
@@ -1085,7 +1088,11 @@ TEST_F(UtestKernelTaskInfo, distribute_success) {
   EXPECT_EQ(kernel_task_info.Init(task_def, &model), FAILED);
 
   // rtKernelLaunchWithFlag -> RT_ERROR_INVALID_VALUE
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(kernel_task_info.IsSupportReDistribute());
+  EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   model.rt_model_handle_ = nullptr;
 }
 
@@ -1808,7 +1815,11 @@ TEST_F(UtestKernelTaskInfo, blocking_aicpu_op_fail_02) {
   EXPECT_EQ(kernel_task_info.InitAicpuTaskExtInfo(kernel_def.kernel_ext_info()), SUCCESS);
   RTS_STUB_RETURN_VALUE(rtGetDeviceCapability, rtError_t, RT_ERROR_NONE);
   RTS_STUB_OUTBOUND_VALUE(rtGetDeviceCapability, int32_t, value, RT_AICPU_BLOCKING_OP_NOT_SUPPORT);
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(kernel_task_info.IsSupportReDistribute());
+  EXPECT_EQ(kernel_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   kernel_task_info.Release();
 }
 

@@ -40,6 +40,7 @@ Status NpuGetFloatStatusTaskInfo::Init(const domi::TaskDef &task_def, DavinciMod
   io_addr_mem_types_.emplace_back(output_addr_mem_type_);
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), VPtrToValue(io_addrs_),
       io_addr_mem_types_, {op_desc->GetName(), op_desc->GetType()}));
+  GELOGI("NpuGetFloatStatusTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -76,9 +77,10 @@ Status NpuGetFloatStatusTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &ac
 }
 
 Status NpuGetFloatStatusTaskInfo::Distribute() {
-  GELOGD("NpuGetFloatStatusTaskInfo Distribute Start.");
+  GELOGI("NpuGetFloatStatusTaskInfo Distribute Start.");
   GE_CHK_RT_RET(ge::rtNpuGetFloatStatus(args_, output_size_, mode_, stream_));
-  GELOGD("NpuGetFloatStatusTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("NpuGetFloatStatusTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

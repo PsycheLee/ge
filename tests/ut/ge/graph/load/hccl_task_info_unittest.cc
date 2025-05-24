@@ -448,7 +448,11 @@ TEST_F(UtestHcclTaskInfo, test_hccl_task_distribute_release) {
 
   // ops_kernel_info_store return success
   hccl_task_info.ops_kernel_store_ = kernel_info_store.get();
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(hccl_task_info.IsSupportReDistribute());
+  EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   EXPECT_EQ(hccl_task_info.Release(), SUCCESS);
   ASSERT_EQ(g_unload_called_count, 1);
 

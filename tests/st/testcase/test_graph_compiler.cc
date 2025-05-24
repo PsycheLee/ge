@@ -3294,9 +3294,46 @@ TEST_F(GraphCompilerTest, test_build_memory_atomic_netoutput) {
   auto node = compute_graph->FindNode("add_1");
   auto op_desc = node->GetOpDesc();
   (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
-  (void)ge::AttrUtils::SetBool(op_desc, ATOMIC_ATTR_IS_FUSION_NODE, true);
 
-  map<AscendString, AscendString> options;
+  map<std::string, std::string> options{{ge::ATOMIC_CLEAN_POLICY, "0"}};
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ *              variable
+ *              /
+ *      data  trans1
+ *        \   /
+ *         assign
+ *            \
+ *            trans2
+ *             /
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, test_build_memory_atomic_transdata) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> atomic_output_index = {0};
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("variable", VARIABLE)->NODE("trans1", TRANSDATA)->NODE("assign", ASSIGN)
+              ->NODE("trans2", TRANSDATA)->NODE("out_1", NETOUTPUT));
+    CHAIN(NODE("data1", DATA)->EDGE(0, 1)->NODE("assign", ASSIGN));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto trans2 = compute_graph->FindNode("trans2");
+  auto op_desc = trans2->GetOpDesc();
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  ge::AttrUtils::SetStr(trans2->GetOpDesc()->MutableOutputDesc(0), REF_VAR_SRC_VAR_NAME, "variable");
+  
+  map<std::string, std::string> options{{ge::ATOMIC_CLEAN_POLICY, "0"}};
   Session session(options);
   session.AddGraph(1, graph, options);
 

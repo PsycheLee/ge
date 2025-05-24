@@ -71,7 +71,11 @@ TEST_F(UtestProfilerTraceTaskInfo, test_distribute) {
   model.reusable_stream_allocator_->GetOrCreateRtStream(stream, 0, 0, 0);
   model.stream_list_ = { stream };
   task_info.Init(*task, &model);
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 
 TEST_F(UtestProfilerTraceTaskInfo, test_distribute_out_range) {
