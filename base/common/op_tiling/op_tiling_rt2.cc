@@ -56,6 +56,12 @@ constexpr char_t const *kMaxAtomicCleanTilingSize = "atomic_op_para_size";
 constexpr char_t const *kMemSetAttrKey = "tbe_op_atomic_dtypes";
 constexpr char_t const *kDefaultCoreType = "Aicore";
 constexpr char_t const *kMemSetOpType = "MemSet";
+constexpr char_t const *kSocInfo = "SoCInfo";
+constexpr char_t const *kAicCntKeyIni = "ai_core_cnt";
+constexpr char_t const *kCubeCntKeyIni = "cube_core_cnt";
+constexpr char_t const *kAivCntKeyIni = "vector_core_cnt";
+constexpr char_t const *kAicCntKeyOp = "_op_aicore_num";
+constexpr char_t const *kAivCntKeyOp = "_op_vectorcore_num";
 
 gert::KernelContextHolder BuildTilingParseContextHolder(const ge::OpDescPtr &op_desc, const char_t * const compile_info,
     const fe::PlatFormInfos &platform_infos, const gert::OpImplKernelRegistry::OpImplFunctions * const funcs) {
@@ -486,6 +492,29 @@ static ge::graphStatus AtomicCleanRtParseAndTiling(const ge::NodePtr &origin_nod
   return ge::GRAPH_SUCCESS;
 }
 
+
+void UpdateCoreCountWithOpDesc(std::map<std::string, std::string>& res, const std::string& key_ini,
+                     const std::string& key_op, ge::OpDesc::OpDescPtr op_desc) {
+  auto it = res.find(key_ini);
+  if (it == res.end()) {
+    return;
+  }
+  int64_t core_num = -1;
+  string core_num_str = "";
+  int64_t core_num_ini = std::stoi(it->second);
+  if (!ge::AttrUtils::HasAttr(op_desc, key_op)) {
+    GELOGI("Attr: %s not exist in op_desc", key_op.c_str());
+    return;
+  }
+  if (ge::AttrUtils::GetStr(op_desc, key_op, core_num_str)) {
+    core_num = std::stoi(core_num_str);
+    if (core_num > 0 && core_num < core_num_ini) {
+      GELOGD("Change %s from platform %ld to op_desc %ld.", key_ini.c_str(), core_num_ini, core_num);
+      res[key_ini] = core_num_str;
+    }
+  }
+}
+
 ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const compile_info,
                                  const fe::PlatFormInfos &platform_infos, const OutputsConvertorFun &callback,
                                  const gert::OpImplSpaceRegistryArray &space_registries) {
@@ -499,6 +528,18 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
     GELOGI("No max tiling size in opdesc.");
     max_size = static_cast<int64_t>(kMaxTilingDataSize);
   }
+
+  fe::PlatFormInfos tmp_info = platform_infos;
+  std::map<std::string, std::string> res;
+  tmp_info.GetPlatformResWithLock("SoCInfo", res);
+
+  GELOGI("Begin to UpdateCoreCount.");
+  UpdateCoreCountWithOpDesc(res, kAicCntKeyIni, kAicCntKeyOp, op_desc);
+  res[kCubeCntKeyIni] = res[kAicCntKeyIni];
+  UpdateCoreCountWithOpDesc(res, kAivCntKeyIni, kAivCntKeyOp, op_desc);
+
+  tmp_info.SetPlatformResWithLock(kSocInfo, res);
+
   const auto aligned_max_size = ge::RoundUp(static_cast<uint64_t>(max_size), sizeof(uintptr_t));
   const auto tiling_data = gert::TilingData::CreateCap(aligned_max_size);
   GE_ASSERT_NOTNULL(tiling_data);
@@ -511,7 +552,7 @@ ge::graphStatus RtParseAndTiling(const ge::Operator &op, const char_t * const co
   const gert::KernelContextHolder tiling_context_holder =
       context_builder
           .CompileInfo(*parse_context_holder->context_->GetOutputPointer<void **>(0))
-          .PlatformInfo(reinterpret_cast<void *>(const_cast<fe::PlatFormInfos *>(&platform_infos)))
+          .PlatformInfo(&tmp_info)
           .TilingData(tiling_data.get())
           .Deterministic(deterministic)
           .Workspace(reinterpret_cast<gert::ContinuousVector *>(workspace_size.get()))

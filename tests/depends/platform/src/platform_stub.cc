@@ -115,6 +115,10 @@ void fe::PlatFormInfos::SetCoreNumByCoreType(const std::string &core_type) {
   return;
 }
 
+void fe::PlatFormInfos::SetCoreNum(const uint32_t &core_num) {
+  return;
+}
+
 std::string fe::PlatFormInfos::SaveToBuffer() {
   return "";
 }
@@ -135,9 +139,12 @@ void fe::PlatFormInfos::SetPlatformRes(std::string const&, std::map<std::string,
                                        std::allocator<std::pair<std::string const, std::string> > >&) {
 }
 
-bool fe::PlatFormInfos::GetPlatformResWithLock(std::string const&,
+bool fe::PlatFormInfos::GetPlatformResWithLock(std::string const &label,
                                                std::map<std::string, std::string, std::less<std::string>,
-                                               std::allocator<std::pair<std::string const, std::string> > >&) {
+                                               std::allocator<std::pair<std::string const, std::string> > > &res) {
+  if (label == "SoCInfo") {
+    res = {{"ai_core_cnt", "24"}, {"vector_core_cnt", "24"}, {"cube_core_cnt", "24"}};
+  }
   return true;
 }
 
@@ -159,3 +166,15 @@ void fe::OptionalInfos::SetSocVersion(std::string) {
 }
 
 void fe::OptionalInfos::SetAICoreNum(unsigned int) {}
+
+bool fe::PlatFormInfos::Init() {
+  return true;
+}
+
+bool fe::PlatFormInfos::LoadFromBuffer(const char *buf_ptr, const size_t buf_len) {
+  return true;
+}
+
+uint32_t fe::PlatFormInfos::GetCoreNumByType(const std::string &core_type) {
+  return 8U;
+}

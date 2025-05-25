@@ -1574,9 +1574,9 @@ Status ModelHelper::GetPlatformInfo(int32_t device_id, const std::string &soc_ve
   // some chips have no vector core
   (void)rtGetDeviceInfo(static_cast<uint32_t>(device_id), kModuleTypeVectorCore, kInfoTypeCoreNum, &vector_core_cnt);
   // get aicore_num from options or context
-  UpdateCoreCount(AICORE_NUM, AICORE_NUM, platform_info.soc_info.ai_core_cnt, aic_core_cnt, platform_info.soc_info.ai_core_cnt, options);
+  UpdateCoreCountWithOption(AICORE_NUM, AICORE_NUM, platform_info.soc_info.ai_core_cnt, aic_core_cnt, platform_info.soc_info.ai_core_cnt, options);
   // get vectorcore_num from options or context, some chips have no vector core, default value: 0
-  UpdateCoreCount(kVectorcoreNum, kVectorcoreNum, platform_info.soc_info.vector_core_cnt, vector_core_cnt, platform_info.soc_info.vector_core_cnt, options);
+  UpdateCoreCountWithOption(kVectorcoreNum, kVectorcoreNum, platform_info.soc_info.vector_core_cnt, vector_core_cnt, platform_info.soc_info.vector_core_cnt, options);
 
   rtAiCoreMemorySize_t aicore_memory_size;
   GE_CHK_RT_RET(rtAiCoreMemorySizes(&aicore_memory_size));
@@ -1694,7 +1694,7 @@ Status ModelHelper::EnsureKernelBuilt(const GeModelPtr &model) {
 }
 REGISTER_MODEL_SAVE_HELPER(OM_FORMAT_DEFAULT, ModelHelper);
 
-void ModelHelper::UpdateCoreCount(const std::string &key, const std::string &context_key, int64_t platform_count,
+void ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, int64_t platform_count,
                      const int64_t &core_num_rts, uint32_t &platform_info_count, const std::map<std::string, std::string> &options) const {
   std::string core_num_str;
   auto iter = options.find(key);

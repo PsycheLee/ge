@@ -301,6 +301,21 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
 }
 
+TEST_F(FrameworkTest, AicoreParseAndTilingSuccessWithCoreNum) {
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = gert::ShareGraph::ConcatV2ConstDependencyGraph();
+  auto concatv2_node = graph->FindNode("concatv2");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "compile_info_json", "");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_aicore_num", "2");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_vectorcore_num", "5");
+  optiling::utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  fe::PlatFormInfos platform_infos;
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
 TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {
   gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
   // mock dynamic atomic clean tiling func

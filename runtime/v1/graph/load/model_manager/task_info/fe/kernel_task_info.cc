@@ -1193,7 +1193,7 @@ Status KernelTaskInfo::AssembleTilingContextArgs(const ArgDesc &arg_desc,
         if (kernel_type_ == ccKernelType::CUST_AI_CPU) {
           GE_ASSERT_SUCCESS(davinci_model_->LoadCustPlatformInfos(platform_infos_addr));
         } else {
-          GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr));
+          GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, node));
         }
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
         GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));

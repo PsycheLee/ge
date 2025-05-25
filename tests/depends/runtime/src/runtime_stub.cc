@@ -387,6 +387,7 @@ rtError_t RuntimeStub::rtMbufFree(rtMbufPtr_t mbuf) {
 }
 
 rtError_t RuntimeStub::rtGetSocVersion(char *version, const uint32_t maxLen) {
+  (void)strcpy_s(version, maxLen, "Ascend910");
   return RT_ERROR_NONE;
 }
 
