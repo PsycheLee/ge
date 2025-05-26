@@ -770,6 +770,7 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_new_mix_aic_aic_master_aic_json)
   TbeJsonFileParse json_file_parse(*node);
   string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_sigmoid_new_mix_2_mix_aic.json";
   string bin_file_path;
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FftsMode)] = static_cast<int64_t>(FFTS_MODE_FFTS_PLUS);
   Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
   EXPECT_EQ(ret, fe::SUCCESS);
 
@@ -960,6 +961,18 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mix_aicore_fftsplus_task) {
   string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
   Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
   PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FftsMode)] = static_cast<int64_t>(FFTS_MODE_FFTS_PLUS);
+  json_file_parse.ProcMixCoreType();
+}
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_mix_aicore_not_fftsplus_task) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("ReduceMeanD", "ReduceMeanD");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  ge::AttrUtils::SetStr(op_desc_ptr, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FftsMode)] = static_cast<int64_t>(FFTS_MODE_NO_FFTS);
   json_file_parse.ProcMixCoreType();
 }
 
