@@ -1394,15 +1394,18 @@ TEST_F(OptimizerSt, TestPackGraph_OptimizeSuccess) {
   ge::AscGraphUtils::SerializeToReadable(subgraph3, add_graph_str3);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(schedule_results[1].schedule_groups.size(), 2UL);
-  EXPECT_EQ(schedule_results[1].schedule_groups[0].impl_graphs.size(), 2UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  // 1 aligned + 1 not aligned
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 2UL);
+
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
   EXPECT_EQ(ascbc_1, nullptr);
   auto ascbc_2 = impl_graph.FindNode("ascbc2");
@@ -1439,7 +1442,7 @@ TEST_F(OptimizerSt, TestPackGraph_OptimizeFailedWithReduce) {
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
 
   std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
+  ASSERT_NE(optimizer.Optimize(compute_graph, schedule_results), 0);
 }
 
 TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
@@ -1470,18 +1473,19 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   std::string concat_graph_str;
   ge::AscGraphUtils::SerializeToReadable(concat_sub_graph, concat_graph_str);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", concat_graph_str);
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].origin_vars.size(), 4UL);
-  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
-  EXPECT_EQ(schedule_results[0].origin_vars[2].ToString(), "s2");
-  EXPECT_EQ(schedule_results[0].origin_vars[3].ToString(), "s9999");
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.origin_vars.size(), 4UL);
+  EXPECT_EQ(fused_scheduled_result.origin_vars[0].ToString(), "s0");
+  EXPECT_EQ(fused_scheduled_result.origin_vars[1].ToString(), "s1");
+  EXPECT_EQ(fused_scheduled_result.origin_vars[2].ToString(), "s2");
+  EXPECT_EQ(fused_scheduled_result.origin_vars[3].ToString(), "s9999");
+
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
   EXPECT_EQ(ascbc_1, nullptr);
   auto ascbc_2 = impl_graph.FindNode("ascbc2");
@@ -1520,27 +1524,30 @@ TEST_F(OptimizerSt, TestFusedAscBackend_ReduceLike_OptimizeSuccess) {
   ComputeGraphPtr compute_graph = BuildFusedAscbc1();
   ASSERT_NE(compute_graph, nullptr);
   optimize::Optimizer opt(OptimizerOptions{.graph_type = GraphType::kFusedAscBackend});
-  std::vector<::ascir::ScheduleResult> schedule_results;
-
-  ASSERT_EQ(opt.Optimize(compute_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 3UL);
-  EXPECT_EQ(schedule_results[0].fused_graph_name.GetString(), compute_graph->GetName());
-  ASSERT_EQ(schedule_results[0].origin_vars.size(), 2UL);
-  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
-  ASSERT_EQ(schedule_results[0].input_nodes.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].output_nodes.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].workspace_nodes.size(), 2UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(opt.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.fused_graph_name.GetString(), compute_graph->GetName());
+  ASSERT_EQ(fused_scheduled_result.origin_vars.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.origin_vars[0].ToString(), "s0");
+  EXPECT_EQ(fused_scheduled_result.origin_vars[1].ToString(), "s1");
+  ASSERT_EQ(fused_scheduled_result.input_nodes.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.output_nodes.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.workspace_nodes.size(), 2UL);
 
   // check workspace's tensor id
-  auto ws0_0 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
+  auto ws0_0 =
+      fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
   ASSERT_NE(ws0_0, nullptr);
-  auto ws1_0 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace0");
+  auto ws1_0 =
+      fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
   ASSERT_NE(ws1_0, nullptr);
-  auto ws1_1 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace1");
+  auto ws1_1 =
+      fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace1");
   ASSERT_NE(ws1_1, nullptr);
-  auto ws2_1 = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspace1");
+  auto ws2_1 =
+      fused_scheduled_result.node_idx_to_scheduled_results[2][0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace1");
   ASSERT_NE(ws2_1, nullptr);
   EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
   EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
@@ -1551,36 +1558,42 @@ TEST_F(OptimizerSt, TestFusedAscBackend_MultiIO_OptimizeSuccess) {
   ComputeGraphPtr compute_graph = BuildFusedAscbc2();
   ASSERT_NE(compute_graph, nullptr);
   optimize::Optimizer opt(OptimizerOptions{.graph_type = GraphType::kFusedAscBackend});
-  std::vector<::ascir::ScheduleResult> schedule_results;
-
-  ASSERT_EQ(opt.Optimize(compute_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].schedule_groups.size(), 3UL);
-  EXPECT_EQ(schedule_results[0].fused_graph_name.GetString(), compute_graph->GetName());
-  ASSERT_EQ(schedule_results[0].origin_vars.size(), 2UL);
-  EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
-  EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
-  ASSERT_EQ(schedule_results[0].input_nodes.size(), 3UL);
-  ASSERT_EQ(schedule_results[0].output_nodes.size(), 2UL);
-  ASSERT_EQ(schedule_results[0].workspace_nodes.size(), 2UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(opt.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.fused_graph_name.GetString(), compute_graph->GetName());
+  ASSERT_EQ(fused_scheduled_result.origin_vars.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.origin_vars[0].ToString(), "s0");
+  EXPECT_EQ(fused_scheduled_result.origin_vars[1].ToString(), "s1");
+  ASSERT_EQ(fused_scheduled_result.input_nodes.size(), 3UL);
+  ASSERT_EQ(fused_scheduled_result.output_nodes.size(), 2UL);
+  ASSERT_EQ(fused_scheduled_result.workspace_nodes.size(), 2UL);
   // check workspace's tensor id
-  auto ws0_0 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("fused_workspace0");
+  auto ws0_0 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace0");
   ASSERT_NE(ws0_0, nullptr);
-  auto ws1_0 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace0");
+  auto ws1_0 = fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace0");
   ASSERT_NE(ws1_0, nullptr);
-  auto ws1_1 = schedule_results[0].schedule_groups[1].impl_graphs[0].FindNode("fused_workspace1");
+  auto ws1_1 = fused_scheduled_result.node_idx_to_scheduled_results[1][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace1");
   ASSERT_NE(ws1_1, nullptr);
-  auto ws2_1 = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspace1");
+  auto ws2_1 = fused_scheduled_result.node_idx_to_scheduled_results[2][0].schedule_groups[0].impl_graphs[0].FindNode(
+      "fused_workspace1");
   ASSERT_NE(ws2_1, nullptr);
-  auto ws2_fused = schedule_results[0].schedule_groups[2].impl_graphs[0].FindNode("fused_workspaceg2_data1");
+  auto ws2_fused =
+      fused_scheduled_result.node_idx_to_scheduled_results[2][0].schedule_groups[0].impl_graphs[0].FindNode(
+          "fused_workspaceg2_data1");
   ASSERT_NE(ws2_fused, nullptr);
   EXPECT_EQ(ws0_0->inputs[0].attr.mem.tensor_id, ws1_0->outputs[0].attr.mem.tensor_id);
   EXPECT_NE(ws1_0->outputs[0].attr.mem.tensor_id, ws1_1->inputs[0].attr.mem.tensor_id);
   EXPECT_EQ(ws1_1->inputs[0].attr.mem.tensor_id, ws2_1->outputs[0].attr.mem.tensor_id);
-  auto out1 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("g0_out1");
+  auto out1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("g0_out1");
   ASSERT_NE(out1, nullptr);
   EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, out1->outputs[0].attr.mem.tensor_id);
-  auto store1 = schedule_results[0].schedule_groups[0].impl_graphs[0].FindNode("g0_store1");
+  auto store1 = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0].FindNode("g0_store1");
   ASSERT_NE(store1, nullptr);
   EXPECT_EQ(ws2_fused->outputs[0].attr.mem.tensor_id, store1->outputs[0].attr.mem.tensor_id);
 }

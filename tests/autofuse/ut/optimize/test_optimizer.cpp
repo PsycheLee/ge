@@ -28,6 +28,7 @@
 #include "autofuse/utils/autofuse_attrs.h"
 #include "task_generator/transpose_schedule_case_generator.h"
 #include "ascgraph_info_complete.h"
+#include "schedule_result.h"
 
 using namespace ge;
 using namespace ge::ops;
@@ -1737,17 +1738,18 @@ TEST_F(TestOptimizer, OptimizeWithFusedTailPack) {
   ge::AscGraphUtils::SerializeToReadable(subgraph3, add_graph_str3);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
   // 1 aligned + 1 not aligned
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
-  EXPECT_EQ(schedule_results[1].schedule_groups.size(), 2UL);
-  EXPECT_EQ(schedule_results[1].schedule_groups[0].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 1UL);
 
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
   EXPECT_EQ(ascbc_1, nullptr);
   auto ascbc_2 = impl_graph.FindNode("ascbc2");
@@ -1783,15 +1785,16 @@ TEST_F(TestOptimizer, OptimizeWithFusedMidPack) {
   ge::AscGraphUtils::SerializeToReadable(subgraph3, add_graph_str3);
   ge::AttrUtils::SetStr(ascbc3->GetOpDescBarePtr(), "ascgraph", add_graph_str3);
 
-  std::vector<::ascir::ScheduleResult> schedule_results;
-  ASSERT_EQ(optimizer.Optimize(compute_graph, schedule_results), 0);
-  ASSERT_EQ(schedule_results.size(), 2UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
-  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  EXPECT_EQ(schedule_results[1].schedule_groups.size(), 2UL);
-  EXPECT_EQ(schedule_results[1].schedule_groups[0].impl_graphs.size(), 2UL);
+  ::ascir::FusedScheduledResult fused_scheduled_result;
+  ASSERT_EQ(optimizer.Optimize(compute_graph, fused_scheduled_result), 0);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results.size(), 1UL);
+  ASSERT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0].size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs.size(), 1UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups.size(), 2UL);
+  EXPECT_EQ(fused_scheduled_result.node_idx_to_scheduled_results[0][1].schedule_groups[0].impl_graphs.size(), 2UL);
 
-  auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto impl_graph = fused_scheduled_result.node_idx_to_scheduled_results[0][0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
   EXPECT_EQ(ascbc_1, nullptr);
   auto ascbc_2 = impl_graph.FindNode("ascbc2");

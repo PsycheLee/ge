@@ -33,6 +33,20 @@ struct ScheduleResult {
   std::vector<ge::Expression> origin_vars;
   ge::AscendString score_func;
 };
+
+struct ScheduledResult {
+  std::vector<ScheduleGroup> schedule_groups;
+  ge::AscendString score_func;
+};
+
+struct FusedScheduledResult {
+  ge::AscendString fused_graph_name;
+  std::vector<ge::AscNodePtr> input_nodes;
+  std::vector<ge::AscNodePtr> output_nodes;
+  std::vector<ge::AscNodePtr> workspace_nodes;
+  std::vector<ge::Expression> origin_vars;
+  std::vector<std::vector<ScheduledResult>> node_idx_to_scheduled_results;
+};
 }  // namespace ascir
 
-#endif  // ASCGEN_DEV_COMMON_SCHEDULE_RESULT_H_
+#endif  // ASCGEN_DEV_BASE_COMMON_SCHEDULE_RESULT_H_
