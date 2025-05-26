@@ -16,10 +16,13 @@
 #include "gtest/gtest.h"
 #include "gen_model_info.h"
 #include "graph/types.h"
+#include "ascir_ops.h"
 #include "test_fa_ascir_graph.h"
 #include "base/att_const_values.h"
 #include "util/thread_local_context.h"
-#include "gen_tiling_impl.cpp"
+#include "gen_tiling_impl.h"
+#include "api_tiling_gen/gen_api_tiling.h"
+#include "tiling_code_generator.h"
 
 using namespace att;
 using namespace ge::ascir_op;
@@ -760,4 +763,42 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
   unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+}
+
+TEST_F(TestGenModelInfo, gen_softmax_api_tiling_success)
+{
+  setenv("ASCEND_GLOBAL_LOG_LEVEL", "4", 1);
+  setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
+  std::vector<ge::AscGraph> graphs;
+  std::string json_info;
+  std::vector<att::ModelInfo> model_info_list;
+  ge::AscGraph graph_normal("graph_normal");
+  graph_normal.SetTilingKey(1101u);
+  ASSERT_EQ(ge::ascir::cg::BuildFlashSoftmaxAscendGraph(graph_normal), ge::SUCCESS);
+  graphs.emplace_back(graph_normal);
+
+  std::map<std::string, std::string> options;
+  options["output_file_path"] = "./";
+  options["solver_type"] = "AxesReorder";
+  ascir::ScheduleGroup schedule_group1;
+  ascir::ScheduleGroup schedule_group2;
+  ascir::ScheduleResult schedule_result1;
+  ascir::ScheduleResult schedule_result2;
+  std::vector<ascir::ScheduleResult> schedule_results;
+  schedule_group1.impl_graphs.emplace_back(graph_normal);
+  schedule_group2.impl_graphs.emplace_back(graph_normal);
+  schedule_result1.schedule_groups.emplace_back(schedule_group1);
+  schedule_result2.schedule_groups.emplace_back(schedule_group2);
+  schedule_results.emplace_back(schedule_result1);
+  schedule_results.emplace_back(schedule_result2);
+  std::string tiling_func;
+  EXPECT_EQ(GenTilingImplAutoFuseV2("FlashSoftmax", schedule_results, options, tiling_func), true);
+  std::ofstream oss;
+  oss.open("flash_softmax_tiling_func.cpp", std::ios::out);
+  oss << "#include \"FlashSoftmax_tiling_data.h\"\n";
+  oss << tiling_func;
+  oss.close();
+  EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
+  unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
+  unsetenv("ASCEND_GLOBAL_LOG_LEVEL");
 }

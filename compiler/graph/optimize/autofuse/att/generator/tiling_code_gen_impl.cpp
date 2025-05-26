@@ -17,6 +17,7 @@
  #include "tiling_code_gen_impl.h"
  #include <fstream>
  #include <set>
+ #include <queue>
  #include "args_manager.h"
  #include "common/checker.h"
  #include "util/duration.h"
@@ -568,6 +569,16 @@
    return ge::SUCCESS;
  }
  
+ std::vector<Expr> GetFromAxes(const Expr &hardware_arg, const ArgsManager &args_manager, const HardwareDef &hardware_def) {
+  std::vector<Expr> from_axes;
+  if (hardware_def == HardwareDef::UB) {
+    from_axes = args_manager.GetAncestor(hardware_arg);
+  } else if (hardware_def == HardwareDef::CORENUM) {
+    from_axes = args_manager.GetParentVars(hardware_arg);
+  }
+  return from_axes;
+ }
+
  void TilingCodeGenImpl::InitTilingUpperBound(const std::vector<Expr> &hardware_args, const ArgsManager &args_manager, 
                                                const HardwareDef &hardware_def, std::map<std::string, bool> &visited) {
    auto input_vars = GetVarsNames(args_manager.GetInputVars());
@@ -582,13 +593,9 @@
      }
      tiling_func_.AddLine("    int32_t " + Str(hardware_arg) + "_upper_bound = 1;");
      visited.insert({Str(hardware_arg) + "_upper_bound", true});
-     std::vector<Expr> from_axes;
-     if (hardware_def == HardwareDef::UB) {
-       from_axes = args_manager.GetAncestor(hardware_arg);
-     } else if (hardware_def == HardwareDef::CORENUM) {
-       from_axes = args_manager.GetParentVars(hardware_arg);
-     }
+     std::vector<Expr> from_axes = GetFromAxes(hardware_arg, args_manager, hardware_def);
      std::string hardware_arg_value = "";
+    
      for (uint32_t i = 0u; i < from_axes.size(); ++i) {
        auto primary_args = from_axes[i].FreeSymbols();
        if (primary_args.empty() && from_axes[i].IsConstExpr()) {
@@ -661,7 +668,58 @@
    }
    return true;
  }
+
+ std::vector<Expr> TopoHardwareArgs(const Expr &hardware_arg, const ArgsManager &args_manager, const HardwareDef &hardware_def) {
+  std::queue<Expr> expr_queue;
+  std::vector<Expr> visited;
+  expr_queue.push(hardware_arg);
+  visited.emplace_back(hardware_arg);
+  auto func = [&expr_queue, &visited](const std::vector<Expr> &primary_args) -> void {
+    for (uint32_t j = 0u; j < primary_args.size(); ++j) {
+      auto pri_arg = primary_args[j];
+      if (std::find(visited.begin(), visited.end(), pri_arg) == visited.end()) {
+        visited.emplace_back(pri_arg);
+        expr_queue.push(pri_arg); 
+      } 
+    }
+  };
+  while (!expr_queue.empty()) {
+    auto expr = expr_queue.front();
+    expr_queue.pop();
+    std::vector<Expr> from_axes = GetFromAxes(expr, args_manager, hardware_def);
+    for (uint32_t i = 0u; i < from_axes.size(); ++i) {
+     auto primary_args = from_axes[i].FreeSymbols();
+     if (primary_args.empty() && from_axes[i].IsConstExpr()) {
+       continue;
+     }
+     func(primary_args);
+    }
+  }
+  return visited;
+ }
  
+ std::vector<Expr> ReorderHardwareArgs(const std::vector<Expr> &hardware_args, const ArgsManager &args_manager, const HardwareDef &hardware_def) {
+  auto input_vars = GetVarsNames(args_manager.GetInputVars());
+  auto const_vars = GetConstVarNames(args_manager.GetConstVars()); 
+  std::vector<Expr> reordered_hardware_args;
+   for (const auto &hardware_arg : hardware_args) {
+     if ((std::find(input_vars.begin(), input_vars.end(), Str(hardware_arg)) != input_vars.end()) ||
+          (std::find(const_vars.begin(), const_vars.end(), Str(hardware_arg)) != const_vars.end())) {
+      continue;
+     }
+     std::vector<Expr> sorted_args = TopoHardwareArgs(hardware_arg, args_manager, hardware_def);
+     for (int32_t i=sorted_args.size() - 1; i >= 0; --i) {
+       if (std::find(hardware_args.begin(), hardware_args.end(), sorted_args[i]) == hardware_args.end()) {
+         continue;
+       }
+       if (std::find(reordered_hardware_args.begin(), reordered_hardware_args.end(), sorted_args[i]) == reordered_hardware_args.end()) {
+         reordered_hardware_args.emplace_back(sorted_args[i]); 
+       }
+     }
+   }
+   return reordered_hardware_args;
+ }
+
  // 小shape场景如果不做tiling，原始shape全载ub，ubsize不超过设置的ub阈值大小，那么直接返回不做tiling切分
  ge::Status TilingCodeGenImpl::GenSmallShapeTiling(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
@@ -675,12 +733,13 @@
      if (pair.first == HardwareDef::UB) {
        auto hardware_expr = pair.second;
        auto hardware_args = hardware_expr.FreeSymbols();
-       InitTilingUpperBound(hardware_args, args_manager, pair.first, visited);
+       auto reordered_hardware_args = ReorderHardwareArgs(hardware_args, args_manager, pair.first);
+       InitTilingUpperBound(reordered_hardware_args, args_manager, pair.first, visited);
        // 如果设置了阈值，那么ubsize不超过阈值*原始UB大小，否则ubsize不超过原始UB大小
        if (ge::AutoFuseConfig::GetAttStrategyConfig().enable_multicore_ub_tradeoff != 1L) {
          tiling_func_.AddLine("    if ((Getub_size(tiling_data) < 0) || (tiling_data.get_ub_size() < static_cast<double>(Getub_size(tiling_data)))) {");
        } else {
-         tiling_func_.AddLine("    if ((Getub_size(tiling_data) < 0) || (tiling_data.get_ub_size() < static_cast<double>(Getub_size(tiling_data)) * " + std::to_string(config_.ub_threshold) + ")) {");
+         tiling_func_.AddLine("    if ((Getub_size(tiling_data) < 0) || (tiling_data.get_ub_size() * " + std::to_string(config_.ub_threshold) + " < static_cast<double>(Getub_size(tiling_data)))) {");
        }
        tiling_func_.AddLine("      return false;");
        tiling_func_.AddLine("    }");
@@ -690,7 +749,8 @@
      if (pair.first == HardwareDef::CORENUM) {
        auto hardware_expr = pair.second;
        auto hardware_args = hardware_expr.FreeSymbols();
-       InitTilingUpperBound(hardware_args, args_manager, pair.first, visited);
+       auto reordered_hardware_args = ReorderHardwareArgs(hardware_args, args_manager, pair.first);
+       InitTilingUpperBound(reordered_hardware_args, args_manager, pair.first, visited);
      }
    }
    tiling_func_.AddLine("    OP_LOGD(OP_NAME, \"TilingCaseId[" + std::to_string(model_info.tiling_case_id) + "]Match small shape, apply small shape strategy.\");");

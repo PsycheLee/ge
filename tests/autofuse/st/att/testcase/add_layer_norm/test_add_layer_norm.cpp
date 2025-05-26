@@ -22,7 +22,6 @@
 #include "api_tiling_gen/gen_api_tiling.h"
 #include "autofuse_config/auto_fuse_config.h"
 #include "gen_tiling_impl.h"
-#include "gen_tiling_impl.cpp"
 
 using namespace ge::ascir_op;
 namespace ascir {
