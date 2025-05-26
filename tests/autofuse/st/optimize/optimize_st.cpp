@@ -479,6 +479,7 @@ static void CreateMidPackAscGraph(ge::AscGraph &graph) {
   *load0.y.axis = {z0.id, z2.id, z1.id};
   *load0.y.repeats = {s0, ge::sym::kSymbolOne, s1};
   *load0.y.strides = {s1, s1, ge::sym::kSymbolOne};
+  load0.ir_attr.SetOffset(ge::Symbol("s88"));
 
   ge::ascir_op::Data data1("data1", graph);
   data1.ir_attr.SetIndex(1);
@@ -947,19 +948,29 @@ void CreatConcatAscGraph(ge::AscGraph &graph) {
   *concat_load2.y.repeats = {s0, s2};
   *concat_load2.y.strides = {s2, ONE};
 
+  ge::ascir_op::Scalar scalar("concat_scalar", graph);
+  scalar.attr.sched.axis = {z0.id, z1.id};
+
+  ge::ascir_op::Broadcast broadcast("concat_brc");
+  broadcast.x = scalar.y;
+  broadcast.attr.sched.axis = {z0.id, z1.id};
+  *broadcast.y.axis = {z0.id, z1.id};
+  *broadcast.y.repeats = {s0, s2};
+  *broadcast.y.strides = {s2, ge::sym::kSymbolOne};
+
   ge::ascir_op::Concat concat("concat");
-  concat.x = {x1Local.y, x2Local.y, concat_load2.y};
+  concat.x = {x1Local.y, x2Local.y, concat_load2.y, broadcast.y};
   concat.attr.sched.axis = {z0.id, z1.id};
   *concat.y.axis = {z0.id, z1.id};
-  *concat.y.repeats = {s0, s1 + s2 + s2};
-  *concat.y.strides = {s1 + s2 + s2, ONE};
+  *concat.y.repeats = {s0, s1 + s2 + s2 + s2};
+  *concat.y.strides = {s1 + s2 + s2 + s2, ONE};
 
   ge::ascir_op::Store x_out("concat_store");
   x_out.x = concat.y;
   x_out.attr.sched.axis = {z0.id, z1.id};
   *x_out.y.axis = {z0.id, z1.id};
-  *x_out.y.repeats = {s0, s1 + s2 + s2};
-  *x_out.y.strides = {s1 + s2 + s2, ONE};
+  *x_out.y.repeats = {s0, s1 + s2 + s2 + s2};
+  *x_out.y.strides = {s1 + s2 + s2 + s2, ONE};
 
   ge::ascir_op::Output y("concat_out");
   y.x = x_out.y;
@@ -1464,10 +1475,11 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   ASSERT_EQ(schedule_results.size(), 2UL);
   ASSERT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
   ASSERT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 1UL);
-  ASSERT_EQ(schedule_results[0].origin_vars.size(), 3UL);
+  ASSERT_EQ(schedule_results[0].origin_vars.size(), 4UL);
   EXPECT_EQ(schedule_results[0].origin_vars[0].ToString(), "s0");
   EXPECT_EQ(schedule_results[0].origin_vars[1].ToString(), "s1");
   EXPECT_EQ(schedule_results[0].origin_vars[2].ToString(), "s2");
+  EXPECT_EQ(schedule_results[0].origin_vars[3].ToString(), "s9999");
 
   auto impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
   auto ascbc_1 = impl_graph.FindNode("ascbc1");
@@ -1489,18 +1501,18 @@ TEST_F(OptimizerSt, TestConcatGraph_OptimizeSuccess) {
   std::string max0_repeats = RepeatsToStr(impl_graph, "concat");
   std::string max0_strides = StridesToStr(impl_graph, "concat");
   std::string max0_axes = AxisToStr(impl_graph, "concat");
-  EXPECT_EQ(max0_repeats, "(s0 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, ((2 * s2) + s1), ");
+  EXPECT_EQ(max0_repeats, "(s0 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, ((3 * s2) + s1), ");
   EXPECT_EQ(max0_strides,
-            "(((2 * s2) + s1) * z0Tb_size * z0t_size), (((2 * s2) + s1) * z0t_size), ((2 * s2) + s1), 1, ");
+            "(((3 * s2) + s1) * z0Tb_size * z0t_size), (((3 * s2) + s1) * z0t_size), ((3 * s2) + s1), 1, ");
   EXPECT_EQ(max0_axes, "z0TB, z0Tb, z0t, z1, ");
 
   // store
   std::string broadcast1_repeats = RepeatsToStr(impl_graph, "concat_store");
   std::string broadcast1_strides = StridesToStr(impl_graph, "concat_store");
   std::string broadcast1_axes = AxisToStr(impl_graph, "concat_store");
-  EXPECT_EQ(broadcast1_repeats, "(s0 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, ((2 * s2) + s1), ");
+  EXPECT_EQ(broadcast1_repeats, "(s0 / (z0Tb_size * z0t_size)), z0Tb_size, z0t_size, ((3 * s2) + s1), ");
   EXPECT_EQ(broadcast1_strides,
-            "(((2 * s2) + s1) * z0Tb_size * z0t_size), (((2 * s2) + s1) * z0t_size), ((2 * s2) + s1), 1, ");
+            "(((3 * s2) + s1) * z0Tb_size * z0t_size), (((3 * s2) + s1) * z0t_size), ((3 * s2) + s1), 1, ");
   EXPECT_EQ(broadcast1_axes, "z0TB, z0Tb, z0t, z1, ");
 }
 
@@ -1800,7 +1812,7 @@ TEST_F(OptimizerSt, AscBcNodeUnfolder_With_Same_Data_Same_Load) {
   ASSERT_EQ(axis.size(), 2);
   EXPECT_EQ(axis[0]->size, concat_sub_graph.GetAllAxis()[0]->size);
   EXPECT_EQ(axis[1]->size, concat_sub_graph.GetAllAxis()[1]->size);
-  EXPECT_EQ(compute_graph->GetAllNodesSize(), 11UL);
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 13UL);
   auto data0 = unfolded_asc_graph.FindNode("data0");
   ASSERT_NE(data0, nullptr);
   EXPECT_EQ(data0->outputs[0].attr.dtype, ge::DT_INT8);

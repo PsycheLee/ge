@@ -197,16 +197,11 @@ class ScheduleUtils {
     return GetNodeIrAttrValue(node, "index", index);
   }
 
-  static Status GetNodeIrAttrOffset(const ge::NodePtr &node, string &offset) {
-    return GetNodeIrAttrValue(node, "offset", offset);
-  }
-
   static Status GetNodeIrAttrOffset(const ge::NodePtr &node, ge::Expression &offset) {
     auto asc_node = std::dynamic_pointer_cast<ge::AscNode>(node);
     GE_ASSERT_NOTNULL(asc_node);
     GE_ASSERT_NOTNULL(asc_node->attr.ir_attr);
-    asc_node->attr.ir_attr->GetAttrValue("offset", offset);
-    return ge::SUCCESS;
+    return asc_node->attr.ir_attr->GetAttrValue("offset", offset);
   }
 
   static std::vector<ascir::AxisId> GetAxisIdByAxisType(const std::vector<ge::AxisPtr> &axes,

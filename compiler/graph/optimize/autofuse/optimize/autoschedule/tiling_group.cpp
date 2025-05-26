@@ -10,6 +10,7 @@
 #include "tiling_group.h"
 #include "ascir_ops_utils.h"
 #include "ascgraph_info_complete.h"
+#include "ascir_utils.h"
 #include "schedule_utils.h"
 
 namespace optimize::autoschedule {

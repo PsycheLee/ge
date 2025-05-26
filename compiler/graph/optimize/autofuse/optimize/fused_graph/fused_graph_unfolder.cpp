@@ -440,6 +440,8 @@ Status FusedGraphUnfolder::UnfoldFusedGraph(const ge::ComputeGraphPtr &fused_gra
   graph_attr->axis = new_loop_axes;
   unfolded_asc_graph = ge::AscGraphUtils::ConvertComputeGraphToAscGraph(fused_graph);
   // concat场景需要把stride=0的轴的改为连续
+  GE_ASSERT_SUCCESS(AscGraphInfoComplete::CompleteApiInfo(unfolded_asc_graph),
+                    "Failed to complete api info for graph:[%s].", unfolded_asc_graph.GetName().c_str());
   GE_ASSERT_SUCCESS(AscGraphInfoComplete::ChangeZeroStrideAxisContinuous(unfolded_asc_graph),
                     "Failed to change zero stride for graph:[%s].", unfolded_asc_graph.GetName().c_str());
 

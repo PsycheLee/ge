@@ -117,6 +117,13 @@ Status AnalyzeZeroStrideAllowedIdsPerNode(
       auto &axis = node->outputs[0].attr.axis;
       auto &src_strides = node->inputs[0].attr.strides;
       auto &dst_strides = node->outputs[0].attr.strides;
+      // scalar直连场景
+      if (src_strides.empty()) {
+        for (auto axis_id : axis) {
+          broadcast_ids.emplace(axis_id);
+        }
+        continue;
+      }
       GE_ASSERT_TRUE(axis.size() == src_strides.size());
       GE_ASSERT_TRUE(axis.size() == dst_strides.size());
       for (size_t i = 0UL; i < src_strides.size(); ++i) {
@@ -218,6 +225,12 @@ void AscGraphInfoComplete::AppendOriginalSizeVar(ge::AscGraph &graph, SizeVarSet
     if (!ge::ops::IsOps<Store>(node) && !ge::ops::IsOps<Load>(node)) {
       continue;
     }
+
+    ge::Expression cur_load_offset;
+    if (ScheduleUtils::GetNodeIrAttrOffset(node, cur_load_offset) == ge::SUCCESS) {
+      InsertFreeSymbolsIntoVarSet(cur_load_offset, size_vars);
+    }
+
     for (const auto &exp : node->outputs[0].attr.repeats) {
       InsertFreeSymbolsIntoVarSet(exp, size_vars);
     }
