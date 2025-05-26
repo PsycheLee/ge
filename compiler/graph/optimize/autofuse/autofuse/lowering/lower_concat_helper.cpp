@@ -149,10 +149,18 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
 }
 
 graphStatus LowerConcatHelper::UnfoldFusedAscBackend() {
-  auto parent_graph = fused_asc_backend_node_->GetOwnerComputeGraph();
-  GE_ASSERT_SUCCESS(GraphUtils::UnfoldGraph(graph_, parent_graph, fused_asc_backend_node_, nullptr),
-                    "Failed to unfold graph");
-  (void) parent_graph->TopologicalSorting();
+  auto output_node = graph_->FindFirstNodeMatchType(NETOUTPUT);
+  GE_WARN_ASSERT(output_node != nullptr);
+  auto in_num = output_node->GetAllInDataAnchorsSize();
+  auto out_num = fused_asc_backend_node_->GetAllOutDataAnchorsSize();
+  bool output_matches = (in_num == out_num);
+  GE_LOGW_IF((!output_matches), "[%s] IO not match: %u, %u", fused_asc_backend_node_->GetNamePtr(), in_num, out_num);
+  if (output_matches) {
+    auto parent_graph = fused_asc_backend_node_->GetOwnerComputeGraph();
+    GE_ASSERT_SUCCESS(GraphUtils::UnfoldGraph(graph_, parent_graph, fused_asc_backend_node_, nullptr),
+                      "Failed to unfold graph");
+    (void) parent_graph->TopologicalSorting();
+  }
   return GRAPH_SUCCESS;
 }
 }  // namespace ge
