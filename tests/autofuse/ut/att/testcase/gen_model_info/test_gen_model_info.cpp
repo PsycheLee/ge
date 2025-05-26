@@ -161,6 +161,73 @@ Status Build2DTransposeAscendGraph(
   return ge::SUCCESS;
 }
 
+Status BuildTransposeSplitAscendGraph(ge::AscGraph &graph) {
+
+  auto s0 = graph.CreateSizeVar(16);
+  auto s1 = graph.CreateSizeVar(32);
+  auto s2 = graph.CreateSizeVar(128);
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  // 轴集合便于按perm访问
+  std::vector<ge::Axis> axes = {z0, z1, z2};
+  std::vector<ge::Expression> dims = {s0, s1, s2};
+
+  // 分块逻辑保持不变
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+
+  const std::vector<std::vector<int64_t>> axisContinuousInfo = {{0}, {1}, {2}};
+
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
+  auto data2 = graph.CreateContiguousData("input2", DT_FLOAT, {z0, z1, z2}, axisContinuousInfo, FORMAT_ND);
+
+  // 根据原始维度设置repeats和strides
+  *data1.repeats = {s0, s1, s2};
+  *data2.repeats = {s0, s1, s2};
+  *data1.strides = {s1 * s2, s2, One};
+  *data2.strides = {s1 * s2, s2, One};
+
+  LOOP(*z0TB) {
+    LOOP(*z0Tb) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 2);
+      auto load2 = Load("load2", data2).TQue(Position::kPositionVecIn, 1, 2);
+
+      auto add = Add("add", load1, load2).TBuf(Position::kPositionVecCalc);
+
+      // 根据perm动态设置转置属性
+      *(add.axis) =             {z0T->id,               z0t->id,    z1.id,  z2.id};
+      *(add.repeats) =          {s0 / z0t->size,        z0t->size,  s1,     s2};
+      *(add.strides) =          {z0t->size * s1 * s2,   s1 * s2,    s2,     One};
+      *(add.vectorized_axis) =                      {   z0t->id,    z1.id,  z2.id};
+
+      auto transpose = Transpose("transpose", add).TQue(Position::kPositionVecOut, 1, 2);
+
+      // 关键修改点：根据perm参数动态设置
+      *(transpose.axis) =             {z0T->id,               z0t->id,    z2.id,  z1.id};
+      *(transpose.repeats) =          {s0 / z0t->size,        z0t->size,  s2,     s1};
+      *(transpose.strides) =          {z0t->size * s1 * s2,   s1 * s2,    s1,     One};
+      *(transpose.vectorized_axis) =                      {   z0t->id,    z2.id,  z1.id};
+
+      auto store = Store("store", transpose);
+      auto output = Output("output", store);
+
+      // 内存重用ID分配
+      load1.mem->reuse_id = 0;
+      load2.mem->reuse_id = 1;
+      transpose.mem->reuse_id = 2;
+      add.mem->reuse_id = 3;
+    }
+  }
+
+  auto transpose_node = graph.FindNode("transpose");
+  GE_ASSERT_NOTNULL(transpose_node);
+  transpose_node->attr.api.unit = ComputeUnit::kUnitVector;
+  return ge::SUCCESS;
+}
+
 Status BuildTransposeAscendGraph(
     ge::AscGraph &graph,
     const std::vector<int64_t>& perm = {0, 2, 1} /* 默认021转置 */
@@ -536,6 +603,23 @@ TEST_F(TestGenModelInfo, ModelInfoParserForTranspose021ApiTiling) {
   TilingModelInfo model_info_list;
   ge::AscGraph graph("graph");
   ASSERT_EQ(ge::ascir::cg::BuildTransposeAscendGraph(graph, {0, 2, 1}), ge::SUCCESS);
+  graphs.emplace_back(graph);
+  const auto &tiling_data_name = graph.GetName() + "TilingData";
+  EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);
+  ASSERT_EQ(model_info_list.size(), 1);
+  ASSERT_EQ(model_info_list[0].node_name_to_api_code.size(), 1);
+  auto &got_api_code = model_info_list[0].node_name_to_api_code["transpose"];
+  EXPECT_TRUE(!got_api_code.function_invoke.empty());
+  EXPECT_TRUE(!got_api_code.function_impl.empty());
+  EXPECT_TRUE(!got_api_code.head_files.empty());
+}
+
+TEST_F(TestGenModelInfo, ModelInfoParserForTranspose021SplitApiTiling) {
+  std::string json_info;
+  std::vector<ge::AscGraph> graphs;
+  TilingModelInfo model_info_list;
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildTransposeSplitAscendGraph(graph), ge::SUCCESS);
   graphs.emplace_back(graph);
   const auto &tiling_data_name = graph.GetName() + "TilingData";
   EXPECT_EQ(GenerateModelInfo(graphs, model_info_list, {{kTilingDataTypeName, tiling_data_name}}), ge::SUCCESS);

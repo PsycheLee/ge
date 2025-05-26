@@ -317,7 +317,7 @@ AutoFuseTransposeType ConvertPermuteToTransposeType(ge::AscTensorAttr &input_ten
     }
 }
 
-ge::Status GenSrcShapeCode(ge::AscTensorAttr &input_tensor_attr, std::string &shape_code) {
+ge::Status GenSrcShapeCode(ge::AscTensorAttr &input_tensor_attr, const ge::AscGraph &graph, std::string &shape_code) {
   std::vector<size_t> indices;
   indices.reserve(input_tensor_attr.vectorized_axis.size());
 
@@ -329,14 +329,28 @@ ge::Status GenSrcShapeCode(ge::AscTensorAttr &input_tensor_attr, std::string &sh
     indices.push_back(std::distance(input_tensor_attr.axis.begin(), it));
   }
 
+  std::map<ge::AxisId, ge::AxisPtr> axis_id_to_axis;
+  std::vector<ge::AxisPtr> asis_ptrs;
+  asis_ptrs = graph.GetAllAxis();
+  for (const auto &axis_ptr: asis_ptrs) {
+    axis_id_to_axis[axis_ptr->id] = axis_ptr;
+  }
+
   std::string dims_str = "const std::vector<int64_t> dims{";
   bool first = true;
-  for (size_t axis : indices) {
+  for (size_t index : indices) {
+    auto &aixs_id = input_tensor_attr.axis[index];
+    auto axis_ptr = axis_id_to_axis[aixs_id];
+
     if (!first) {
       dims_str += ", ";
     }
+    if (axis_ptr->type == ge::Axis::Type::kAxisTypeOriginal) {
+      dims_str += std::string(axis_ptr->size.Str().get());
+    } else {
+      dims_str += "tiling_data.get_" + std::string(input_tensor_attr.repeats[index].Serialize().get()) + "()";
+    }
     first = false;
-    dims_str += "tiling_data.get_" + std::string(input_tensor_attr.repeats[axis].Serialize().get()) + "()";
   }
   dims_str += "};\nge::Shape srcShape{dims};\n";
 
@@ -352,8 +366,8 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
   /* 计算TransposeType */
   ge::AscTensorAttr input_tensor_attr = node->inputs[0].attr;
   ge::AscTensorAttr output_tensor_attr = node->outputs[0].attr;
-  AutoFuseTransposeType transposeType = ConvertPermuteToTransposeType(input_tensor_attr, output_tensor_attr);
-  if (transposeType == AutoFuseTransposeType::TRANSPOSE_INVALID) {
+  AutoFuseTransposeType transpose_type = ConvertPermuteToTransposeType(input_tensor_attr, output_tensor_attr);
+  if (transpose_type == AutoFuseTransposeType::TRANSPOSE_INVALID) {
     return ge::FAILED;
   }
 
@@ -364,10 +378,10 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
       "AutoFuseTransposeType::TRANSPOSE_ND2ND_0321", "AutoFuseTransposeType::TRANSPOSE_INVALID"
   };
   std::ostringstream oss;
-  oss << "AutoFuseTransposeType transposeType = " << kTransTypeValue[static_cast<uint8_t>(transposeType)] << ";\n";
+  oss << "AutoFuseTransposeType transpose_type = " << kTransTypeValue[static_cast<uint8_t>(transpose_type)] << ";\n";
 
   std::string shape_code;
-  GE_ASSERT_SUCCESS(GenSrcShapeCode(input_tensor_attr, shape_code),
+  GE_ASSERT_SUCCESS(GenSrcShapeCode(input_tensor_attr, graph, shape_code),
                     "GenSrcShapeCode failed, graph[%s], node[%s] tiling data type[%s]",
                     graph.GetName().c_str(), node->GetName().c_str(), tiling_data_type.c_str());
   oss << shape_code;
@@ -378,7 +392,7 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
 
   // 添加函数调用
   oss << "uint32_t stackBufferSize = 0;\n" << "GetConfusionTransposeTilingInfo(srcShape, stackBufferSize, "
-      << GetSizeByDataType(input_tensor_attr.dtype) << ", (const uint32_t)transposeType, tiling_data."
+      << GetSizeByDataType(input_tensor_attr.dtype) << ", static_cast<uint32_t>(transpose_type), tiling_data."
       << field_name << ");\n";
 
   code_string = oss.str();
@@ -394,7 +408,6 @@ ge::Status GetConfusionTransposeTilingCall([[maybe_unused]] const std::string &t
 #include <vector>
 #include <array>
 #include "graph/tensor.h"
-#include "lib/tiling_api.h"
 
 using graphStatus = uint32_t;
 const graphStatus GRAPH_FAILED = 0xFFFFFFFF;
