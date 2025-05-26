@@ -15,8 +15,11 @@ import math
 import pytest
 import json
 import os
-from pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
+from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
+from autofuse import ascir_api
+
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
+
 
 # pyascir 构图能力暂不支持
 class TestAscir():
@@ -25,9 +28,9 @@ class TestAscir():
         s0 = ascir.SizeExpr()
         assert s0 == 1
         try:
-          s0 = ascir.SizeExpr('100')
+            s0 = ascir.SizeExpr('100')
         except Exception as e:
-          assert e.args[0] == 'Only support type of SizeExpr or long'
+            assert e.args[0] == 'Only support type of SizeExpr or long'
 
         assert s0 == 1
         s0 = ascir.SizeExpr(0)
@@ -54,7 +57,6 @@ class TestAscir():
         assert s9 == 300
         s10 = s3 * 2
         assert s10 == 200
-
 
     @staticmethod
     def test_graph_create_size():
@@ -133,8 +135,8 @@ class TestAscir():
 
         x = ascir.ops.Data("x", graph)
         x.y.dtype = ascir.dtypes.int8
-        x.attr.ir_attr.index= 0
-        assert x.attr.ir_attr.index== 0
+        x.attr.ir_attr.index = 0
+        assert x.attr.ir_attr.index == 0
         cast = ascir.ops.Cast("cast")
         cast.y.dtype = ascir.dtypes.int4
         cast.x = x
@@ -147,6 +149,17 @@ class TestAscir():
         # 通常为2 （变量 + getrefcount 参数）
         print(f"x.attr ref count is {sys.getrefcount(x.attr)}")
         del x.attr
+
+    @staticmethod
+    def test_graph_create_node_with_cast_api():
+        graph = ascir.HintGraph("test")
+
+        x = ascir_api.Data(graph, dtype=ascir.dtypes.int8)
+        cast = None
+        try:
+            cast = ascir_api.Cast(graph, x, dtype=ascir.dtypes.int4, axis=[])
+        except Exception as e:
+            assert e.args[0] == 'Check dtype failed for cast_0 Cast; input_dtypes: [DT_INT8], output_dytpes: [DT_INT4]'
 
     @staticmethod
     def test_graph_create_const_node_with_value_str_attr():
@@ -305,6 +318,8 @@ class TestAscir():
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
         ])
+
+
 class TestAutofuseLoadAbsStore():
     @staticmethod
     def construct_graph():
@@ -322,7 +337,7 @@ class TestAutofuseLoadAbsStore():
         buf_z2 = graph.create_axis("buf_z2", s2)
 
         arg3_1 = ascir.ops.Data("arg3_1", graph)
-        arg3_1.attr.ir_attr.index= 0
+        arg3_1.attr.ir_attr.index = 0
         arg3_1.attr.sched.axis = [z0, z1, z2]
         arg3_1.y.dtype = ascir.dtypes.float16
         arg3_1.y.axis = [z0, z1, z2]
@@ -375,7 +390,7 @@ class TestAutofuseLoadAbsStore():
         buf1.y.axis = [z0, z1, z2]
         buf1.y.size = [100 + s0, s1, s2]
         buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
-        graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
+        graph.set_axis_map({z0: [buf_z0], z1: [buf_z1], z2: [buf_z2]})
         return graph
 
     def test_construct_graph(self):
@@ -539,7 +554,7 @@ class TestAutofuseGatherAbsStore():
         output_0.attr.sched.axis = [z1, z2]
         output_0.x = store_0.y
         output_0.y.dtype = ascir.dtypes.float32
-        graph.set_axis_map({z0:[z0], z1:[z1], z2:[z2]})
+        graph.set_axis_map({z0: [z0], z1: [z1], z2: [z2]})
         return graph
 
     def test_construct_graph(self):
@@ -643,6 +658,7 @@ class TestAutofuseGatherAbsStore():
         impl_graphs = fuser.schedule(hint_graph)
         tiling_def, host_tiling, op_kernel = fuser.codegen(impl_graphs)
 
+
 class TestAutofuseLoadConcatStore():
     @staticmethod
     def construct_graph():
@@ -658,11 +674,17 @@ class TestAutofuseLoadConcatStore():
         arg2_1 = ascir.ops.Data('arg2_1', NpuKernel0Graph)
         arg2_1.y.dtype = ascir.dtypes.float16
         load = ascir.ops.Load('load')
+        try:
+            load.infer_dtype()
+        except Exception as e:
+            assert e.args[0] == 'node load Load need set input before call infer dype'
         load.attr.sched.axis = [z0, z1]
         load.x = arg2_1.y
         load.y.axis = [z0, z1]
         load.y.strides = [s1, ascir.SizeExpr(1)]
         load.y.size = [s0, s1]
+        load.infer_dtype()
+        assert load.y.dtype == ascir.dtypes.float16
         arg3_1 = ascir.ops.Data('arg3_1', NpuKernel0Graph)
         arg3_1.y.dtype = ascir.dtypes.float16
         load1 = ascir.ops.Load('load1')
@@ -788,6 +810,7 @@ class TestWorkspaceOptimize():
         assert len(schedule_results[0].schedule_groups[0]) == 1
         debug_graph = ascir.utils.debug_str(schedule_results[0].schedule_groups[0][0])
         assert debug_graph != ""
+
 
 class TestWorkspaceOptimize2():
     @staticmethod
@@ -1191,6 +1214,7 @@ class TestWorkspaceOptimize2():
         schedule_results = fuser.schedule(hint_graph)
         assert len(schedule_results[0].schedule_groups[0]) == 1
 
+
 class TestCodeGenLoadAbsStore():
     @staticmethod
     def construct_graph():
@@ -1244,12 +1268,12 @@ class TestCodeGenLoadAbsStore():
         buf1.y.axis = [z0, z1, z2]
         buf1.y.size = [s0, s1, s2]
         buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
-        graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
+        graph.set_axis_map({z0: [buf_z0], z1: [buf_z1], z2: [buf_z2]})
         return graph
 
     def test_construct_graph(self):
         graph = self.construct_graph()
-        try :
+        try:
             graph.infer_dtypes()
         except Exception as e:
             print(e.args)
@@ -1335,6 +1359,7 @@ class TestCodeGenLoadAbsStore():
         hint_graph = self.construct_graph()
         impl_graphs = scheduler.schedule(hint_graph)
         assert len(impl_graphs) != 0
+
     @pytest.mark.skip
     def test_codegen(self):
         scheduler = Schedule()
@@ -1406,6 +1431,7 @@ class TestCodeGenLoadAbsStore():
             "  std::memcpy(kernel_bin.data(), temp_kernel.data(), temp_kernel.size() * sizeof(uint8_t));\n"
             "}"])
 
+
 class TestComputeGraphInput():
     @staticmethod
     def construct_compute_graph():
@@ -1417,6 +1443,7 @@ class TestComputeGraphInput():
         print(compute_graph.get_info(), flush=True)
         assert compute_graph != None
         return compute_graph
+
     @pytest.mark.skip
     def test_scheduleV2(self):
         options = AutofuserOptions()
@@ -1513,8 +1540,9 @@ class TestComputeGraphInput():
             "END_TILING_DATA_DEF;\n\n"
             "#endif\n"])
 
-        output_shape = [["s0","s1"]]
-        tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
+        output_shape = [["s0", "s1"]]
+        tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info,
+                                                                      output_shape,
                                                                       kernel_path, json_path)
         os.remove(kernel_path)
         os.remove(json_path)
@@ -1532,10 +1560,12 @@ class TestComputeGraphInput():
 
         try:
             output_shape = ["s0"]
-            tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info, output_shape,
+            tiling, infer_shape, get_kernel = codegen.host_code_generator(asc_graph, schedule_results, shape_info,
+                                                                          output_shape,
                                                                           kernel_path, json_path)
         except ValueError as e:
             pass
+
 
 class TestHintGraph():
     @staticmethod
@@ -1590,7 +1620,7 @@ class TestHintGraph():
         buf1.y.axis = [z0, z1, z2]
         buf1.y.size = [s0, s1, s2]
         buf1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
-        graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
+        graph.set_axis_map({z0: [buf_z0], z1: [buf_z1], z2: [buf_z2]})
         return graph
 
     def test_hintgraph_set_name(self):
@@ -1667,6 +1697,7 @@ class TestFusedGraph():
         NpuKernel0Graph.infer_dtypes()
         ascir.utils.dump(NpuKernel0Graph)
         return NpuKernel0Graph
+
     @staticmethod
     def construct_add_ascgraph_without_data(name: str) -> ascir.HintGraph:
         NpuKernel0Graph = ascir.HintGraph(name)
@@ -1734,7 +1765,8 @@ class TestFusedGraph():
         data0.attr.ir_attr.index = 0
         data1 = ascir.ops.Data('data1', FusedGraph)
         data1.attr.ir_attr.index = 0
-        ascgraph_node0 = ascir.ops.AscBackend("ascgraph_node0", self.construct_add_ascgraph_without_data("ascgraph0"), FusedGraph)
+        ascgraph_node0 = ascir.ops.AscBackend("ascgraph_node0", self.construct_add_ascgraph_without_data("ascgraph0"),
+                                              FusedGraph)
         ascgraph_node1 = ascir.ops.AscBackend("ascgraph_node1", self.construct_add_ascgraph("ascgraph1"), FusedGraph)
         ascgraph_node1.x = [data0.y, data1.y]
         ascgraph_node2 = ascir.ops.AscBackend("ascgraph_node2", self.construct_add_ascgraph("ascgraph2"), FusedGraph)
@@ -1779,3 +1811,48 @@ class TestFusedGraph():
             ascir.utils.dump(data0)
         except TypeError as e:
             assert e.args[0] == "Argument must be a HintGraph or FusedGraph object, got Data"
+
+
+class TestFusedGraphByApi():
+    @staticmethod
+    def construct_add_ascgraph(name: str) -> ascir.HintGraph:
+        NpuKernel0Graph = ascir.HintGraph(name)
+        s0 = NpuKernel0Graph.create_size("s0")
+        s1 = NpuKernel0Graph.create_size("s1")
+        z0 = NpuKernel0Graph.create_axis("z0", s0)
+        z1 = NpuKernel0Graph.create_axis("z1", s1)
+        sub_data0 = ascir_api.Data(NpuKernel0Graph, dtype=ascir.dtypes.float16)
+        load0 = ascir_api.Load(NpuKernel0Graph, sub_data0, offset=0, axis=[z0, z1])
+        assert load0.axis == [z0.id, z1.id]
+        assert load0.size == [s0, s1]
+        assert load0.strides == [s1, 1]
+        sub_data1 = ascir_api.Data(NpuKernel0Graph, dtype=ascir.dtypes.float16)
+        load1 = ascir_api.Load(NpuKernel0Graph, sub_data1, offset=0, axis=[z0, z1])
+        add0 = ascir_api.Add(NpuKernel0Graph, load0, load1, axis=[z0, z1])
+        assert add0.axis == [z0.id, z1.id]
+        assert add0.size == [s0, s1]
+        assert add0.strides == [s1, 1]
+        store0 = ascir_api.Store(NpuKernel0Graph, add0, offset=0, axis=[z0, z1])
+        store1 = ascir_api.Store(NpuKernel0Graph, add0, offset=10, axis=[z0, z1])
+        # store0, strore1 写到同一个output上，偏移不同
+        buf0 = ascir_api.Output(NpuKernel0Graph, [store0, store1], dtype=ascir.dtypes.float16)
+        buf1 = ascir_api.Output(NpuKernel0Graph, store1, dtype=ascir.dtypes.float16)
+        print(ascir.utils.debug_str(NpuKernel0Graph))
+        return NpuKernel0Graph
+
+    def test_fused_graph_construct_and_dump_with_ascbackend_node(self):
+        FusedGraph = ascir.FusedGraph('fused_graph')
+        data0 = ascir.ops.Data('data0', FusedGraph)
+        data0.attr.ir_attr.index = 0
+        data1 = ascir.ops.Data('data1', FusedGraph)
+        data1.attr.ir_attr.index = 0
+        ascgraph_node0 = ascir.ops.AscGraph("ascgraph_node0", self.construct_add_ascgraph("ascgraph0"),
+                                            FusedGraph)
+        ascgraph_node0.x = [data0.y, data1.y]
+        ascgraph_node1 = ascir.ops.AscGraph("ascgraph_node1", self.construct_add_ascgraph("ascgraph1"), FusedGraph)
+        ascgraph_node1.x = [data0.y, data1.y]
+        ascgraph_node2 = ascir.ops.AscGraph("ascgraph_node2", self.construct_add_ascgraph("ascgraph2"), FusedGraph)
+        ascgraph_node2.x = [ascgraph_node0.y[0], ascgraph_node1.y[1]]
+        output = ascir.ops.Output('output', FusedGraph)
+        output.x = ascgraph_node2.y[1]
+        ascir.utils.dump(FusedGraph)

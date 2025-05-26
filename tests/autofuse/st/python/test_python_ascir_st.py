@@ -15,7 +15,7 @@ import math
 import pytest
 import json
 import os
-from pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
+from autofuse.pyautofuse import ascir, Autofuser, AutofuserOptions, Schedule, CodeGen
 PYF_PATH = os.path.dirname(os.path.realpath(__file__))
 
 class TestComputeGraphInput():

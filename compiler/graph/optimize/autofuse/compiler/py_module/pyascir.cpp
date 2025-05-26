@@ -451,6 +451,10 @@ class OpsOperatorIrAttr {
   static PyObject *_getter(PyObject *self, void *closure);
 };
 
+class OpsOperatorMethod {
+ public:
+  static PyObject *InferDtype(PyObject *self_pyobject);
+};
 class OpsOperatorInput {
  public:
   static int _setter(PyObject *self, PyObject *value, void *closure);
@@ -796,7 +800,6 @@ class OpsOperator {
     ops_type.tp_new = OpsOperator_new;
     ops_type.tp_init = OpsOperator_init;
     ops_type.tp_dealloc = OpsOperator_dealloc;
-
     return ops_type;
   }
 };
@@ -891,7 +894,20 @@ template <>
 int OpsOperator<geir_op::AscGraph>::OpsOperator_init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   return CommonOpsOperatorInit<geir_op::AscGraph>(self_pyobject, args, kwargs);
 }
-
+PyObject *OpsOperatorMethod::InferDtype(PyObject *self_pyobject) {
+  auto self = reinterpret_cast<OpsOperator<ge::Operator>::Object *>(self_pyobject);
+  PY_ASSERT_NOTNULL(self);
+  PY_ASSERT_NOTNULL(self->op);
+  ge::AscendString op_type;
+  (void)self->op->GetOpType(op_type);
+  ge::AscendString op_name;
+  (void)self->op->GetName(op_name);
+  auto node = ge::NodeUtilsEx::GetNodeFromOperator(*self->op);
+  PY_ASSERT_NOTNULL(node, "node %s %s need set input before call infer dype", op_name.GetString(), op_type.GetString());
+  GE_ASSERT(
+      HintGraph::ProcessSingleNode(std::dynamic_pointer_cast<ge::AscNode>(std::const_pointer_cast<ge::Node>(node))));
+  Py_RETURN_NONE;
+}
 int OpsOperatorInput::_setter(PyObject *self, PyObject *value, void *closure) {
   auto self_ = reinterpret_cast<OpsOperator<ge::Operator>::Object *>(self);
   auto index = PyLong_AsLong(ge::PtrToPtr<void, PyObject>(closure));
@@ -1124,6 +1140,8 @@ void OpsOperatorTypeObject::InitPyType() {
       }
     }
   }
+  methods.push_back({"infer_dtype", reinterpret_cast<PyCFunction>(OpsOperatorMethod::InferDtype), METH_NOARGS,
+                     "Infer node output dtype"});
   methods.push_back({nullptr});
   members.push_back({nullptr});
   getsetters.push_back({nullptr});
@@ -1238,7 +1256,7 @@ static int OpsModule_init(PyObject *ascir_module) {
   auto module_types = std::vector{
       std::pair{"SizeExpr", &pyascir::SizeExpr::type},
       std::pair{"Axis", &pyascir::Axis::type},
-      std::pair{"OperatorOutput", &pyascir::OpsOperatorOutput::type},
+      std::pair{"OpsOperatorOutput", &pyascir::OpsOperatorOutput::type},
       std::pair{"AscNodeAttr", &pyascir::AscNodeAttr::type},
       std::pair{"ApiInfo", &pyascir::ApiInfo::type},
       std::pair{"SchedInfo", &pyascir::SchedInfo::type},

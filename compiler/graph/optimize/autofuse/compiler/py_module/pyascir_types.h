@@ -99,8 +99,6 @@ class HintGraph {
   static PyObject* GetOutputNum(PyObject *self_pyobject);
   static PyObject* GetName(PyObject *self_pyobject);
   static PyObject* SetName(PyObject* self_pyobject, PyObject* args);
-
- private:
   static bool ProcessSingleNode(const ge::AscNodePtr &node);
 };
 
