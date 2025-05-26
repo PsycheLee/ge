@@ -19,10 +19,10 @@
 #include "utils/autofuse_attrs.h"
 #include "graph/ascendc_ir/utils/asc_graph_utils.h"
 #include "can_fuse/backend/backend_utils.h"
-#include "can_fuse/backend/backend_utils.h"
 #include "utils/autofuse_utils.h"
 #include "graph/symbolizer/symbolic_utils.h"
 #include "graph/debug/ge_attr_define.h"
+#include "post_process/post_process_util.h"
 
 namespace {
 const ge::Expression kSymbolZero = ge::Symbol(0);
@@ -353,7 +353,7 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
 
   const auto statistics_after_fusion = GetFusionStatisticsByGraph(graph);
   PrintFusionStatistics(statistics_before_fusion, statistics_after_fusion);
-  if (IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
+  if (!asc_adapt::IsTorchType() && IsLogEnable(GE_MODULE_NAME, DLOG_DEBUG)) {
     GE_ASSERT_SUCCESS(PrintAndSetOriginInputAndOutput(graph));
   }
   return SUCCESS;
@@ -702,11 +702,13 @@ Status FusionStrategySolver::PrintAndSetOriginInputAndOutput(const ComputeGraphP
     const auto origin_output_infos = GetInterAttrs(GetOrCreateAutoFuseAttrs(node->GetOpDesc())).origin_output_names_;
     uint32_t index = 0U;
     const auto output_desc = node->GetOpDesc()->GetAllOutputsDescPtr();
-    GE_ASSERT_TRUE(output_desc.size() == origin_output_infos.size(), "%zu VS %zu", output_desc.size(),
+    GE_ASSERT_TRUE(output_desc.size() == origin_output_infos.size(), "node %s(%s) output desc size:%zu not equal to "
+                   "origin output info size:%zu.", node->GetNamePtr(), node->GetType().c_str(), output_desc.size(),
                    origin_output_infos.size());
     for (const auto& origin_info : origin_output_infos) {
-      GE_ASSERT_TRUE(static_cast<size_t>(index) < origin_output_infos.size(), "%zu VS %zu",
-                     static_cast<size_t>(index), origin_output_infos.size());
+      GE_ASSERT_TRUE(static_cast<size_t>(index) < origin_output_infos.size(), "node %s(%s) output index:%zu >= origin "
+                     "output info size:%zu.", node->GetNamePtr(), node->GetType().c_str(), static_cast<size_t>(index),
+                     origin_output_infos.size());
       GELOGD("ascbc_dfx_log(can_fuse), %s, output_idx: %u, origin_ge_node: %s, output_idx: %d", node->GetNamePtr(),
              index, origin_info.first.c_str(), origin_info.second);
       ge::AttrUtils::SetStr(output_desc.at(index), ge::ATTR_NAME_DATA_DUMP_ORIGIN_NAME, origin_info.first);

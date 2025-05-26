@@ -1044,11 +1044,9 @@ Status AscBackendFusionDecider::GetNodeOriginInfo(const NodePtr &node,
       break;
     }
     const auto old_index = node_input_or_output_map.at(i);
-    if (old_index < 0) {
+    if (old_index < 0 || (static_cast<size_t>(old_index) >= node_origin_info.size())) {
       continue;
     }
-    GE_ASSERT_TRUE(static_cast<size_t>(old_index) < node_origin_info.size(), "size %d VS size %zu", old_index,
-                   node_origin_info.size());
     auto origin_output_name = node_origin_info.at(old_index);
     new_output_names.emplace_back(origin_output_name.first, origin_output_name.second);
   }
