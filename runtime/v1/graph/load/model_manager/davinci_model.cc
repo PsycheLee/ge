@@ -342,7 +342,11 @@ void DavinciModel::DestroyResources() {
 
   var_mem_base_ = 0U;
   global_step_addr_ = 0U;
-  platform_infos_addr_ = nullptr;
+  for (auto &it : platform_infos_addr_) {
+    if (it.second != nullptr) {
+      it.second = nullptr;
+    }
+  }
   cust_platform_infos_addr_ = nullptr;
 
   has_finalized_ = true;
@@ -8152,26 +8156,27 @@ uint32_t DavinciModel::GetStreamFlagById(uint32_t stream_id) const {
 }
 
 //  |platform_infos|serialized_proto|launch_args|
-Status DavinciModel::LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size) {
-  const std::string serialized_str = platform_infos_.SaveToBuffer();
+Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *plat_form_info_ptr, size_t &copy_size, void *&devAddr) {
+  const std::string serialized_str = plat_form_info_ptr->SaveToBuffer();
   const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
-  copy_size = sizeof(platform_infos_) + serialized_size;
+  copy_size = sizeof(fe::PlatFormInfos) + serialized_size;
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   const size_t total_size = copy_size + launched_size;
   std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
   GE_ASSERT_NOTNULL(host_addr);
   GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
-  platform_infos_addr = MallocDynamicMemory(total_size);
-  GE_ASSERT_NOTNULL(platform_infos_addr);
-  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(platform_infos_)], serialized_size, serialized_str.data(), serialized_size));
+
+  devAddr = MallocDynamicMemory(total_size);
+  GE_ASSERT_NOTNULL(devAddr);
+  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(fe::PlatFormInfos)], serialized_size, serialized_str.data(), serialized_size));
 
   PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
   GE_ASSERT_NOTNULL(args);
-  args->proto_ptr = PtrToValue(platform_infos_addr) + sizeof(platform_infos_);
+  args->proto_ptr = PtrToValue(devAddr) + sizeof(fe::PlatFormInfos);
   args->proto_len = serialized_str.length();
-  args->platform_infos_addr = PtrToValue(platform_infos_addr);
+  args->platform_infos_addr = PtrToValue(devAddr);
 
-  GE_CHK_RT_RET(rtMemcpy(platform_infos_addr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
+  GE_CHK_RT_RET(rtMemcpy(devAddr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
   return SUCCESS;
 }
 
@@ -8180,8 +8185,8 @@ Status DavinciModel::LoadCustPlatformInfos(void *&cust_platform_infos_addr) {
     cust_platform_infos_addr = cust_platform_infos_addr_;
     return SUCCESS;
   }
-  GE_CHK_STATUS_RET(LoadPlatformInfos(cust_platform_infos_addr_, cust_platform_copy_size_),
-                    "Failed to load platform infos");
+
+  GE_CHK_STATUS_RET(LoadPlatformInfos(&platform_infos_, cust_platform_copy_size_, cust_platform_infos_addr_), "Failed to load platform infos");
   cust_platform_infos_addr = cust_platform_infos_addr_;
   GELOGI("Succeed to load cust platform infos.");
   return SUCCESS;
@@ -8223,21 +8228,63 @@ Status DavinciModel::LaunchCustPlatformInfos() const {
   return SUCCESS;
 }
 
-Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr) {
-  if (is_platform_infos_launched_) {
-    platform_infos_addr = platform_infos_addr_;
+Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node) {
+  const std::string soc_info = "SoCInfo";
+  fe::PlatFormInfos temp_info = platform_infos_;
+
+  std::map<std::string, std::string> res;
+  temp_info.GetPlatformResWithLock(soc_info, res);
+
+  const std::string aic_cnt_key = "_op_aicore_num";
+  std::string aic_cnt_value;
+  bool needUpdate = false;
+  if (ge::AttrUtils::HasAttr(node->GetOpDesc(), aic_cnt_key)) {
+    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), aic_cnt_key, aic_cnt_value);
+    GELOGI("Found aic_cnt_value [%s] from node [%s]", aic_cnt_value.c_str(), node->GetName().c_str());
+    needUpdate = true;
+    res["ai_core_cnt"] = aic_cnt_value;
+    res["cube_core_cnt"] = aic_cnt_value;
+  } else {
+    GELOGI("Not found aic_cnt_value [%s] from node [%s]", aic_cnt_value.c_str(), node->GetName().c_str());
+  }
+
+  const std::string vec_core_cnt_key = "_op_vectorcore_num";
+  std::string vec_core_cnt_value;
+  if (ge::AttrUtils::HasAttr(node->GetOpDesc(), vec_core_cnt_key)) {
+    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), vec_core_cnt_key, vec_core_cnt_value);
+    GELOGI("Found vec_core_cnt [%s] from node [%s]", vec_core_cnt_value.c_str(), node->GetName().c_str());
+    needUpdate = true;
+    res["vector_core_cnt"] = vec_core_cnt_value;
+  } else {
+    GELOGI("Not found vec_core_cnt [%s] from node [%s]", vec_core_cnt_value.c_str(), node->GetName().c_str());
+  }
+
+  fe::PlatFormInfos *plat_form_info_ptr = &platform_infos_;
+  if (needUpdate) {
+    GELOGI("need to update ai_core_cnt[%s] vector_core_cnt[%s]", aic_cnt_value.c_str(), vec_core_cnt_value.c_str());
+    temp_info.SetPlatformResWithLock(soc_info, res);
+    plat_form_info_ptr = &temp_info;
+  }
+
+  std::string addr_key = aic_cnt_value + "|" + vec_core_cnt_value;
+  GELOGI("aicore_cnt|vector_core_cnt is %s", addr_key.c_str());
+  const auto &it = platform_infos_addr_.find(addr_key);
+  if (it != platform_infos_addr_.cend()) {
+    GELOGI("find exists platform infos address[%p] for [%s]", it->second, addr_key.c_str());
+    platform_infos_addr = it->second;
     return SUCCESS;
   }
 
   size_t copy_size = 0U;
-  GE_CHK_STATUS_RET(LoadPlatformInfos(platform_infos_addr_, copy_size), "Failed to load platform infos");
+  void *devAddr = nullptr;
+  GE_CHK_STATUS_RET(LoadPlatformInfos(plat_form_info_ptr, copy_size, devAddr), "Failed to load platform infos");
   // rtcpulaunch
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
-  void *const args_addr = ValueToPtr(PtrToValue(platform_infos_addr_) + copy_size);
+  void *const args_addr = ValueToPtr(PtrToValue(devAddr) + copy_size);
   GE_ASSERT_RT_OK(rtAicpuInfoLoad(args_addr, launched_size), "Init device platform info failed.");
 
-  platform_infos_addr = platform_infos_addr_;
-  is_platform_infos_launched_ = true;
+  platform_infos_addr_[addr_key] = devAddr;
+  platform_infos_addr = devAddr;
   GELOGI("Succeed to launch platform info load task.");
 
   return SUCCESS;

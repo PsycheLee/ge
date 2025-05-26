@@ -3776,15 +3776,62 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
 
 TEST_F(UtestDavinciModel, reinit_platform) {
   DavinciModel model(0, nullptr);
-  model.is_platform_infos_launched_ = false;
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.ge_model_ = ge_model;
+  ge_model->SetGraph(graph);
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape(), FORMAT_ND, DT_INT32);
+  TensorUtils::SetSize(tensor, 64);
+  OpDescPtr op_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  NodePtr node = graph->AddNode(op_);  // op_index = 0
+
+  // model.is_platform_infos_launched_ = false;
   void *platform_infos_addr{nullptr};
-  model.LaunchPlatformInfos(platform_infos_addr);
-  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr), SUCCESS);
-  EXPECT_EQ(model.is_platform_infos_launched_, true);
+  model.LaunchPlatformInfos(platform_infos_addr, node);
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
   void *platform_infos_addr1{nullptr};
-  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1), SUCCESS);
-  EXPECT_EQ(model.is_platform_infos_launched_, true);
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
   EXPECT_EQ(platform_infos_addr, platform_infos_addr1);
+}
+
+TEST_F(UtestDavinciModel, init_with_core_num_setting) {
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  DavinciModel model(0, nullptr);
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.ge_model_ = ge_model;
+  ge_model->SetGraph(graph);
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape(), FORMAT_ND, DT_INT32);
+  TensorUtils::SetSize(tensor, 64);
+  OpDescPtr op_ = CreateOpDesc("ffts_plus_fun", "ssss");
+
+  (void)ge::AttrUtils::SetStr(op_, "_op_aicore_num", "5");
+  (void)ge::AttrUtils::SetStr(op_, "_op_vectorcore_num", "10");
+
+  NodePtr node = graph->AddNode(op_);  // op_index = 0
+
+  // model.is_platform_infos_launched_ = false;
+  void *platform_infos_addr{nullptr};
+  model.LaunchPlatformInfos(platform_infos_addr, node);
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
+  void *platform_infos_addr1{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
+  EXPECT_EQ(platform_infos_addr, platform_infos_addr1);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
 // test label_set_task Init

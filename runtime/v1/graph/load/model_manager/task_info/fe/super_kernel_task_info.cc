@@ -656,7 +656,7 @@ Status SuperKernelV2TaskInfo::AssembleTilingContextArgs(int32_t node_idx, const 
         GE_ASSERT_SUCCESS(FindSkSubNode(op_desc_, sub_node_op_index_list_[node_idx], sub_node));
         // init platform info on device
         void *platform_infos_addr{nullptr};
-        GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr));
+        GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, sub_node));
         GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
         GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
         GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(sub_node, *davinci_model_, index_to_tensor,
