@@ -258,6 +258,9 @@ class ScheduleUtils {
   static bool IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
                                    const std::vector<ge::Expression> &out_repeats);
 
+  static bool IsContinuesStrides(const std::vector<ge::Expression> &repeats,
+                                 const std::vector<ge::Expression> &strides);
+
   static bool NotNeedAlignVectorStride(const ge::AscGraph &graph);
 
   static bool IsIntervalBroadcast(const std::vector<ge::Expression> &in_repeats,

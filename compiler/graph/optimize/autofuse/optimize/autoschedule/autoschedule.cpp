@@ -567,6 +567,12 @@ bool Scheduler::NeedRemovePad(const ascir::NodeView &node) {
   if (ScheduleUtils::IsBroadcast(node) && !ScheduleUtils::IsScalarBroadcastNode(node)) {
     return true;
   }
+  if (ScheduleUtils::IsLoad(node) && node->GetInDataNodesSize() == 1UL && node->GetOutDataNodesSize() > 0UL) {
+    // 判断Load是否是非连续的
+    const auto &repeats = node->outputs[0].attr.repeats;
+    const auto &strides = node->outputs[0].attr.strides;
+    return !ScheduleUtils::IsContinuesStrides(repeats, strides);
+  }
   return false;
 }
 
@@ -576,7 +582,7 @@ Status Scheduler::AddRemovePadNode(const ascir::NodeView &node, ascir::ImplGraph
   const auto &dtype_str_ptr = ge::TypeUtils::DataTypeToSerialString(dtype).c_str();
   std::vector<ge::DataType> exp_dtypes{dtype};
   GE_WARN_ASSERT(ge::ascir_op::RemovePad::InferDataType({dtype}, exp_dtypes) == ge::SUCCESS,
-    "RemovePad not support dtype=%s", dtype_str_ptr);
+                 "RemovePad not support dtype=%s", dtype_str_ptr);
   // 当前支持增加RemovePad的节点都是单输出多引用，暂不考虑多输出场景。
   GELOGD("%s[%s] need add RemovePad node, dtype=%s", node->GetTypePtr(), node->GetNamePtr(), dtype_str_ptr);
   GE_CHECK_NOTNULL(node->GetOpDesc());

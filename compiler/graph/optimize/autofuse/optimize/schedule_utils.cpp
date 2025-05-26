@@ -77,7 +77,6 @@ bool ScheduleUtils::IsNextNodeRemovePad(const ascir::NodeView &node) {
   return out_nodes.size() == 1UL && ge::ops::IsOps<ge::ascir_op::RemovePad>(out_nodes.at(0));
 }
 
-
 bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_repeats,
                                          const std::vector<ge::Expression> &out_repeats) {
   // 输入和输出size不同，认为不是连续的广播轴
@@ -95,6 +94,30 @@ bool ScheduleUtils::IsContinuesBroadcast(const std::vector<ge::Expression> &in_r
       }
       last_one_index = i;
     }
+  }
+  return true;
+}
+
+bool ScheduleUtils::IsContinuesStrides(const std::vector<ge::Expression> &repeats,
+                                       const std::vector<ge::Expression> &strides) {
+  GE_ASSERT_EQ(repeats.size(), strides.size());
+  ge::Expression size_product = ge::sym::kSymbolOne;
+  bool is_first_non_zero = true;
+  for (int64_t i = static_cast<int64_t>(strides.size()) - 1; i >= 0; i--) {
+    // stride为0，则直接跳过
+    if (strides[i] == ge::sym::kSymbolZero) {
+      continue;
+    }
+    // inductor场景，右侧第一个不是0的stride，如果也不是1，则一定不连续。因为连续场景时，右侧第1个非0的stride一定是1开始。
+    if (is_first_non_zero && strides[i] != ge::sym::kSymbolOne) {
+      return false;
+    }
+    is_first_non_zero = false;
+    // 非0时，应该等于累积
+    if (strides[i] != size_product) {
+      return false;
+    }
+    size_product = size_product * repeats[i];
   }
   return true;
 }
