@@ -120,8 +120,10 @@ ge::Status Autofuser::Fuse(const ge::ComputeGraphPtr &graph) const {
 ge::Status Autofuser::FuseLite(const ge::ComputeGraphPtr &graph) const {
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fuse_rounds = 1U;
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_proximity = std::numeric_limits<int64_t>::max();
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size = std::numeric_limits<uint64_t>::max();
-  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse = std::numeric_limits<uint32_t>::max();
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_fusion_size =
+      std::numeric_limits<uint64_t>::max();
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().max_input_nums_after_fuse =
+      std::numeric_limits<uint32_t>::max();
   // torch fusegraph 没有输入输出信息，后端融合需要使用，此处补填
   GE_ASSERT_SUCCESS(InitFuseGraphOpTernsor(graph));
   ge::FusionStrategySolver fusion_strategy_solver;

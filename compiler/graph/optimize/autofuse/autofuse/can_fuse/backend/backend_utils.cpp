@@ -193,7 +193,6 @@ Status BackendUtils::BackSteppingViewOpBroadcast(TensorAttrInfo &temp_data_attr,
   auto &data_strides = temp_data_attr.strides;
   const auto &data_axis = temp_data_attr.axis;
   const auto &load_repeats = temp_load_attr.repeats;
-  const auto &load_rstrides = temp_load_attr.strides;
 
   for (auto index = 0U; index < data_repeats.size(); index++) {
     if ((data_repeats[index] == kSymbolOne) && (data_strides[index] == kSymbolZero)) {

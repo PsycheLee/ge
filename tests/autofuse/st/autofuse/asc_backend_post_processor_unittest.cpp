@@ -1836,6 +1836,166 @@ std::shared_ptr<AscGraph> CreatCalcRstdAscGraphWithStoreMulReference(ge::AscGrap
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  std::shared_ptr<AscGraph> CreatAscGraphWithImprovePrecisionBlackList0(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+  
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+  
+    ge::ascir_op::Data x1("x1_1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Load x1Local("x1Local_2");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT16;
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Abs LoadToCastToStore("LoadToCastToStore");
+    LoadToCastToStore.x = x1Local.y;
+    LoadToCastToStore.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    LoadToCastToStore.y.dtype = DT_FLOAT;
+    *LoadToCastToStore.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *LoadToCastToStore.y.repeats = {A, B, C, D, E};
+    *LoadToCastToStore.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Abs LoadToCastToStore2("LoadToCastToStore2");
+    LoadToCastToStore2.x = LoadToCastToStore.y;
+    LoadToCastToStore2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    LoadToCastToStore2.y.dtype = DT_FLOAT16;
+    *LoadToCastToStore2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *LoadToCastToStore2.y.repeats = {A, B, C, D, E};
+    *LoadToCastToStore2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Abs LoadToCastToStore3("LoadToCastToStore3");
+    LoadToCastToStore3.x = x1Local.y;
+    LoadToCastToStore3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    LoadToCastToStore3.y.dtype = DT_FLOAT;
+    *LoadToCastToStore3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *LoadToCastToStore3.y.repeats = {A, B, C, D, E};
+    *LoadToCastToStore3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out("x_out_5");
+    x_out.x = LoadToCastToStore2.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out2("x_out2_5");
+    x_out2.x = LoadToCastToStore3.y;
+    x_out2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out2.attr.sched.loop_axis = c.id;
+    x_out2.y.dtype = DT_FLOAT16;
+    *x_out2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out2.y.repeats = {A, B, C, D, E};
+    *x_out2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode("x_out_5");
+    auto x_out_node1 = graph.FindNode("x_out2_5");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
+    compute_graph->SetOutputSize(2U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
+  std::shared_ptr<AscGraph> CreatAscGraphWithImprovePrecisionBlackList1(ge::AscGraph &graph) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+  
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+  
+    ge::ascir_op::Data x1("x1_1", graph);
+    x1.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1.attr.sched.loop_axis = c.id;
+    x1.y.dtype = DT_FLOAT16;
+    *x1.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1.y.repeats = {A, B, C, D, E};
+    *x1.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Load x1Local("x1Local_2");
+    x1Local.x = x1.y;
+    x1Local.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x1Local.y.dtype = DT_FLOAT16;
+    *x1Local.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x1Local.y.repeats = {A, B, C, D, E};
+    *x1Local.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Abs LoadToCastToStore("Abs");
+    LoadToCastToStore.x = x1Local.y;
+    LoadToCastToStore.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    LoadToCastToStore.y.dtype = DT_FLOAT16;
+    *LoadToCastToStore.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *LoadToCastToStore.y.repeats = {A, B, C, D, E};
+    *LoadToCastToStore.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Sqrt LoadToCastToStore2("Sqrt");
+    LoadToCastToStore2.x = LoadToCastToStore.y;
+    LoadToCastToStore2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    LoadToCastToStore2.y.dtype = DT_FLOAT16;
+    *LoadToCastToStore2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *LoadToCastToStore2.y.repeats = {A, B, C, D, E};
+    *LoadToCastToStore2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Rsqrt LoadToCastToStore3("Rsqrt");
+    LoadToCastToStore3.x = x1Local.y;
+    LoadToCastToStore3.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    LoadToCastToStore3.y.dtype = DT_FLOAT16;
+    *LoadToCastToStore3.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *LoadToCastToStore3.y.repeats = {A, B, C, D, E};
+    *LoadToCastToStore3.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out("x_out_5");
+    x_out.x = LoadToCastToStore2.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    x_out.y.dtype = DT_FLOAT16;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = {A, B, C, D, E};
+    *x_out.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+  
+    ge::ascir_op::Store x_out2("x_out2_5");
+    x_out2.x = LoadToCastToStore3.y;
+    x_out2.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out2.attr.sched.loop_axis = c.id;
+    x_out2.y.dtype = DT_FLOAT16;
+    *x_out2.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out2.y.repeats = {A, B, C, D, E};
+    *x_out2.y.strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+    auto x_out_node = graph.FindNode("x_out_5");
+    auto x_out_node1 = graph.FindNode("x_out2_5");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}, {x_out_node1, 0}};
+    compute_graph->SetOutputSize(2U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
   std::shared_ptr<AscGraph> CreatAscGraphWithLoadToCastToStore2(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     const Expression A = graph.CreateSizeVar("A");
@@ -4923,7 +5083,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<int64_t> expect_sched_axis = {0, 1, 2, 3, 4};
+      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
       std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
       std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
@@ -4936,7 +5096,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
-      std::vector<int64_t> expect_sched_axis = {0, 1, 2, 3, 4};
+      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
       std::vector<ge::Expression> expect_repeats = {B, C, A, ONE, D};
       std::vector<ge::Expression> expect_strides = {C * A * D, A * D, D, ZERO, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
@@ -4949,7 +5109,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
-      std::vector<int64_t> expect_sched_axis = {0, 1, 2, 3, 4};
+      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
       std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
       std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
@@ -4961,32 +5121,32 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
-      std::vector<int64_t> expect_sched_axis = {0, 1, 2, 3, 4};
-      if (t_cnt == 0) {
+      std::vector<int64_t> expect_sched_axis = {1, 2, 0, 4, 3};
+      if (t_cnt == 0 || t_cnt == 3) {
         std::vector<int64_t> expect_axis = {2, 1, 0, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {C, B, A, ONE, D};
-        std::vector<ge::Expression> expect_strides = {B * A * D, A * D, D, ZERO, ONE};
+        std::vector<ge::Expression> expect_repeats = {C, B, A, E, D};
+        std::vector<ge::Expression> expect_strides = {B * A * E * D, A * E * D, E * D, D, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 1) {
+      } else if (t_cnt == 1 || t_cnt == 4) {
         std::vector<int64_t> expect_axis = {0, 1, 2, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, ONE, D};
-        std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ZERO, ONE};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, E, D};
+        std::vector<ge::Expression> expect_strides = {B * C * E * D, C * E * D, E * D, D, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 2) {
+      } else if (t_cnt == 2 || t_cnt == 5) {
         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
-        std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 3) {
+      } else if (t_cnt == 6) {
         std::vector<int64_t> expect_axis = {2, 1, 0, 3, 4};
         std::vector<ge::Expression> expect_repeats = {C, B, A, D, E};
         std::vector<ge::Expression> expect_strides = {B * A * D * E, A * D * E, D * E, E, ONE};
@@ -4994,7 +5154,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 4) {
+      } else if (t_cnt == 7) {
         std::vector<int64_t> expect_axis = {1, 2, 0, 3, 4};
         std::vector<ge::Expression> expect_repeats = {B, C, A, D, E};
         std::vector<ge::Expression> expect_strides = {C * A * D * E, A * D * E, D * E, E, ONE};
@@ -5002,7 +5162,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(node_attr->sched.axis, expect_sched_axis);
-      } else if (t_cnt == 5) {
+      } else if (t_cnt == 8) {
         std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
         std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
         std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
@@ -5018,9 +5178,9 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeWithBroadcastNodeAscGraph0
       auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
       ASSERT_NE(attr, nullptr);
       if (b_cnt == 0) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {C * B * D * E, C * D * E, D * E, E, ONE};
+        std::vector<int64_t> expect_axis = {1, 2, 0, 4, 3};
+        std::vector<ge::Expression> expect_repeats = {B, C, A, E, D};
+        std::vector<ge::Expression> expect_strides = {C * A * E * D, A * E * D, E * D, D, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
@@ -5299,7 +5459,7 @@ TEST_F(AscBackendPostProcessorTest, Torch_TransposeAscGraph_OK) {
       t_cnt++;
     }
   }
-  ASSERT_EQ(t_cnt, 4);
+  ASSERT_EQ(t_cnt, 2);
   // 取消走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
 }
@@ -5509,41 +5669,41 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithNeedDelTranspo
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
     } else if (node->GetName() == "mul2") {
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
     } else if (node->GetType() == "Transpose") {
       if (t_cnt == 0) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(attr->dtype, DT_FLOAT);
       } else if (t_cnt == 1) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, E, D};
-        std::vector<ge::Expression> expect_strides = {B * C * E * D, C * E * D, E * D, D, ONE};
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(attr->dtype, DT_FLOAT);
       } else if (t_cnt == 2) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+        std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+        std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(attr->dtype, DT_FLOAT);
       } else if (t_cnt == 3) {
         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
-        std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
@@ -5568,6 +5728,7 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TransposeAscGraphWithNeedDelTranspo
       t_cnt++;
     }
   }
+  ASSERT_EQ(t_cnt, 4);
   // 在用例退出前取消走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
 }
@@ -5681,42 +5842,42 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TorchTransposeWithDiffAxisSize_OK) 
       ASSERT_EQ(attr->strides, expect_strides);
       ASSERT_EQ(attr->dtype, DT_INT8);
     } else if (node->GetName() == "mul2") {
-      std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-      std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-      std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+      std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+      std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+      std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
       ASSERT_EQ(attr->axis, expect_axis);
       ASSERT_EQ(attr->repeats, expect_repeats);
       ASSERT_EQ(attr->strides, expect_strides);
       ASSERT_EQ(attr->dtype, DT_INT8);
     } else if (node->GetType() == "Transpose") {
       if (t_cnt == 0) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        std::vector<int64_t> expect_axis = {0, 2, 1, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, C, B, D, E};
+        std::vector<ge::Expression> expect_strides = {C * B * D * E, B * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(attr->dtype, DT_INT8);
       } else if (t_cnt == 1) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 4, 3};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, E, D};
-        std::vector<ge::Expression> expect_strides = {B * C * E * D, C * E * D, E * D, D, ONE};
+        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(attr->dtype, DT_INT8);
       } else if (t_cnt == 2) {
-        std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
-        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
+        std::vector<int64_t> expect_axis = {0, 2, 1, 4, 3};
+        std::vector<ge::Expression> expect_repeats = {A, C, B, E, D};
+        std::vector<ge::Expression> expect_strides = {C * B * E * D, B * E * D, E * D, D, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
         ASSERT_EQ(attr->dtype, DT_INT8);
       } else if (t_cnt == 3) {
         std::vector<int64_t> expect_axis = {0, 1, 2, 3, 4};
-        std::vector<ge::Expression> expect_repeats = {A, B, C, D, ONE};
-        std::vector<ge::Expression> expect_strides = {B * C * D, C * D, D, ONE, ZERO};
+        std::vector<ge::Expression> expect_repeats = {A, B, C, D, E};
+        std::vector<ge::Expression> expect_strides = {B * C * D * E, C * D * E, D * E, E, ONE};
         ASSERT_EQ(attr->axis, expect_axis);
         ASSERT_EQ(attr->repeats, expect_repeats);
         ASSERT_EQ(attr->strides, expect_strides);
@@ -5741,6 +5902,8 @@ TEST_F(AscBackendPostProcessorTest, Adaption_TorchTransposeWithDiffAxisSize_OK) 
       t_cnt++;
     }
   }
+  ASSERT_EQ(t_cnt, 4);
+
   // 在用例退出前取消走torch流程
   AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().fwk_type = AutoFuseFwkType::kGe;
 }
@@ -7501,6 +7664,318 @@ TEST_F(AscBackendPostProcessorTest, IncreasePrecision_ContinuousCastAfterLoadAnd
     }
   }
   EXPECT_EQ(cast_cnt, 2);
+}
+
+// 测试abs未配置黑名单后升精度
+TEST_F(AscBackendPostProcessorTest, Not_ImprovePrecision_BlackList) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackList0");
+  attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList0(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  // cse会消除一个cast
+  EXPECT_EQ(cast_cnt, 3U);
+}
+
+// 测试abs,配置黑名单后不升精度
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList1) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackList0");
+  attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList0(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,", 0);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
+      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+  // cse会消除一个cast
+  EXPECT_EQ(cast_cnt, 0U);
+}
+
+// 配置Abs,Sqrt为黑名单,Rqrt不配置到黑名单，预期升精度
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList2) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackList1");
+  attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt", 0);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
+      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Abs") !=
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+
+  EXPECT_EQ(cast_cnt, 3U);
+}
+
+// 配置Abs,Sqrt,Rqrt为黑名单，预期不升精度
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList3) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackList1");
+  attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt", 0);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
+      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Abs") !=
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Sqrt") !=
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  EXPECT_EQ(AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.find("Rsqrt") !=
+      AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.end(), true);
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+
+  EXPECT_EQ(cast_cnt, 0U);
+}
+
+// 配置Abs,Sqrt,Rqrt.为黑名单，预期不升精度
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList4) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackList1");
+  attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt.", 0);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
+      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+
+  EXPECT_EQ(cast_cnt, 0U);
+}
+
+// 配置Abs,Sqrt,Rqrt;为黑名单，预期不升精度
+TEST_F(AscBackendPostProcessorTest, ImprovePrecision_BlackList5) {
+  ComputeGraphPtr compute_graph = BuildGraph1("AscBackend");
+  EXPECT_EQ(compute_graph->GetAllNodesSize(), 5);
+
+  auto addn1 = compute_graph->FindNode("addn1");
+  ASSERT_NE(addn1, nullptr);
+  auto op_desc1 = addn1->GetOpDescBarePtr();
+  ASSERT_NE(op_desc1, nullptr);
+  auto attr1 = GetOrCreateAutoFuseAttrs(op_desc1);
+  ASSERT_NE(attr1, nullptr);
+  std::vector<std::pair<std::string, DataType>> names = {{"const1", DT_FLOAT16},
+                                                        {"const2", DT_FLOAT16},
+                                                        {"shape1", DT_FLOAT16},
+                                                        {"netoutput", DT_FLOAT}};
+  for (auto name : names) {
+    auto node = compute_graph->FindNode(name.first);
+    ASSERT_NE(node, nullptr);
+    auto op_desc = node->GetOpDescBarePtr();
+    ASSERT_NE(op_desc, nullptr);
+    op_desc->SetType("NotAscBc");
+    auto attr = GetOrCreateAutoFuseAttrs(op_desc);
+    ASSERT_NE(attr, nullptr);
+  }
+
+  ge::AscGraph add_graph1("CreatAscGraphWithImprovePrecisionBlackList1");
+  attr1->SetAscGraph(CreatAscGraphWithImprovePrecisionBlackList1(add_graph1));
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(asc_adapt::GeFallback(compute_graph), SUCCESS);
+  (void)setenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST", "Abs,Sqrt,Rsqrt;", 0);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist =
+      ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  (void)unsetenv("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
+  EXPECT_EQ(post_processor.Do(compute_graph), SUCCESS);
+  AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver().improve_precision_blacklist.clear();
+
+  size_t cast_cnt = 0U;
+  for (auto node : AscGraphUtils::GetComputeGraph(*(attr1->GetAscGraph()))->GetDirectNode()) {
+    GeTensorDescPtr output_tensor_desc;
+    ASSERT_EQ(asc_adapt::GetOutputTensorDesc(node, output_tensor_desc), SUCCESS);
+    // 获取数据类型属性
+    auto attr = output_tensor_desc->GetOrCreateAttrsGroup<AscTensorAttr>();
+    ASSERT_NE(attr, nullptr);
+    if (node->GetType() == "Cast") {
+      cast_cnt++;
+    }
+  }
+
+  EXPECT_EQ(cast_cnt, 0U);
 }
 
 TEST_F(AscBackendPostProcessorTest, ImprovePrecision_WithLoadToCastToStore) {

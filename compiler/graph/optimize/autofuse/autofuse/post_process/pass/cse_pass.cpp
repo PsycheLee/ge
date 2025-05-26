@@ -83,8 +83,7 @@ Status GetCseKey(const NodePtr &node, std::string &key) {
     GE_ASSERT_SUCCESS(GetCseKeyOffset(node, ss));
   }
 
-  std::string partial_key = ss.str();
-  GELOGD("Generating partial CSE key(%s) for node(%s)", partial_key.c_str(), node->GetName().c_str());
+  GELOGD("Generating partial CSE key(%s) for node(%s)", ss.str().c_str(), node->GetName().c_str());
   ss << "control-inputs-";
   std::set<std::string> control_in_node_names;
   for (auto &src_node : node->GetInControlNodes()) {

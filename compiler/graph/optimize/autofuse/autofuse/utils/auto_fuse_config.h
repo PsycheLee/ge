@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <cstdlib>
 #include <string>
+#include <sstream>
+#include <unordered_set>
 
 #include "common/autofuse_base_type.h"
 
@@ -24,15 +26,48 @@ inline bool ReadBoolEnv(const char *env_name, const bool default_value) {
   return std::string(env_value) == "1";
 }
 
+inline std::string ReadStringEnv(const char *env_name, const std::string default_value) {
+  const char *env_value = std::getenv(env_name);
+  if (env_value == nullptr) {
+    return default_value;
+  }
+  return std::string(env_value);
+}
+
+inline std::unordered_set<std::string> ReadImprovePrecisionBlacklist(const char *env_name) {
+  std::string input = ReadStringEnv(env_name, "");
+  std::unordered_set<std::string> tokens;
+
+  // 移除末尾的标点符号（如果存在）
+  if (!input.empty() && std::ispunct(input.back())) {
+    input.pop_back();
+  }
+
+  // 使用 stringstream 分割字符串
+    size_t start = 0;
+    size_t end = input.find(',');
+    while (end != std::string::npos) {
+        std::string token = input.substr(start, end - start);
+        tokens.insert(token); // 直接插入，无空格处理
+        start = end + 1U;
+        end = input.find(',', start);
+    }
+    // 添加最后一个token
+    tokens.insert(input.substr(start));
+    return tokens;
+}
+
 class AutoFuseConfig {
  public:
   struct FusionStrategySolverConfig {
-    uint32_t max_fuse_rounds = 10U;  // 尝试融合的最大次数
-    int64_t max_proximity = 64;      // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
-    uint64_t max_fusion_size = 64U;    // 融合节点里原始节点最大个数
+    uint32_t max_fuse_rounds = 10U;           // 尝试融合的最大次数
+    int64_t max_proximity = 64;               // 融合节点里原始节点的最小排序和最大排序差值，较大可能会导致内存峰值增加
+    uint64_t max_fusion_size = 64U;           // 融合节点里原始节点最大个数
     uint32_t max_input_nums_after_fuse = 8U;  // 融合后节点的最大输入个数
-    uint32_t max_op_name_len = 140U;  // ascbackend和fusedascbackend节点名最大长度
+    uint32_t max_op_name_len = 140U;          // ascbackend和fusedascbackend节点名最大长度
     AutoFuseFwkType fwk_type = AutoFuseFwkType::kGe;
+    std::unordered_set<std::string> improve_precision_blacklist =
+        ReadImprovePrecisionBlacklist("EXPERIMENTAL_AUTOFUSE_ENHANCE_PRECISION_BLACKLIST");
   };
 
   struct LoweringStrategyConfig {

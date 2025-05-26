@@ -419,11 +419,20 @@ bool IsInBlackList1(const NodePtr &node) {
   return (it != kBlackList1.end()) ? true : false;
 }
 
+// 外部配置的黑名单
+bool IsInBlackList2(const NodePtr &node) {
+  auto node_type = node->GetType();
+  auto &blacklist2 = AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
+  return (blacklist2.find(node_type) != blacklist2.end());
+}
+
 // 内部代码写死的升精度黑名单，没有ComputeElewise节点不需要升精度
-Status IsAllNodesInBlacklist1(AscGraph &asc_graph) {
+Status IsAllNodesInBlacklist1(const AscGraph &asc_graph) {
   for (const auto &node : AscGraphUtils::GetComputeGraph(asc_graph)->GetDirectNode()) {
-    if (!IsInBlackList1(node)) {
-      GELOGI("graph %s has ComputeElewise node.", asc_graph.GetName().c_str());
+    // 既不在内部写死升精度黑名单，又不在外部配置升精度黑名单
+    if ((!IsInBlackList1(node)) && (!IsInBlackList2(node))) {
+      GELOGI("graph %s has ComputeElewise node, which is not in improve precision blacklist config.",
+             asc_graph.GetName().c_str());
       return false;
     }
   }
@@ -504,9 +513,24 @@ Status ImprovePrecision(AscGraph &asc_graph, [[maybe_unused]] const NodePtr &asc
   asc_adapt::TopologicalSorting(AscGraphUtils::GetComputeGraph(asc_graph));
   return SUCCESS;
 }
+
+Status PrintImprovePrecisionBlacklist2() {
+  const auto &blacklist2 = AutoFuseConfig::Config().GetFusionStrategySolver().improve_precision_blacklist;
+  if (blacklist2.empty()) {
+    GELOGI("improve precision balcklist is empty");
+    return SUCCESS;
+  }
+  std::stringstream ss;
+  for (const auto &str : blacklist2) {
+    ss << str << " ";
+  }
+  GELOGI("improve precision balcklist: %s", ss.str().c_str());
+  return SUCCESS;
+}
 }  // namespace
 
 Status PrecisionImprover::ImprovePrecisionToFp32(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
+  GE_ASSERT_SUCCESS(PrintImprovePrecisionBlacklist2());
   GE_ASSERT_SUCCESS(
       asc_adapt::ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, ImprovePrecision, "improve_precision"));
   return SUCCESS;
