@@ -25,6 +25,7 @@
 #include "ascgen_log.h"
 #include "autofuser.h"
 #include "post_process/asc_backend_post_processor.h"
+#include "lowering/lower_concat_helper.h"
 
 using namespace std;
 using namespace testing;
@@ -339,6 +340,9 @@ class UtestFusionStrategySolver : public testing::Test {
       auto output_tensor_desc = node_desc->MutableOutputDesc(out_anchor->GetIdx());
       gert::SymbolShape symbol_shape1({Symbol(1), Symbol(2), Symbol(3), Symbol(4)});
       gert::SymbolShape symbol_shape2({Symbol(2), Symbol(2), Symbol(3), Symbol(4)});
+      gert::SymbolShape symbol_shape_concat_3({Symbol(1), Symbol(2), Symbol(9), Symbol(4)});
+      gert::SymbolShape symbol_shape_concat_4({Symbol(1), Symbol(2), Symbol(12), Symbol(4)});
+      gert::SymbolShape symbol_shape_concat_first_dim({Symbol(3), Symbol(2), Symbol(3), Symbol(4)});
       gert::SymbolShape symbol_shape_end_dim_is_one({Symbol(2), Symbol(2), Symbol(3), Symbol(1)});
       if (node->GetName().find("KSlice") != std::string::npos) {
         symbol_shape1 = symbol_shape_end_dim_is_one;
@@ -347,6 +351,12 @@ class UtestFusionStrategySolver : public testing::Test {
       gert::SymbolShape symbol_shape;
       if (node_desc->GetName() == "A") {
         symbol_shape = symbol_shape2;
+      } else if (node_desc->GetName() == "Concat3Inputs") {
+        symbol_shape = symbol_shape_concat_3;
+      } else if (node_desc->GetName() == "Concat4Inputs") {
+        symbol_shape = symbol_shape_concat_4;
+      } else if (node_desc->GetName() == "ConcatFirstDim") {
+        symbol_shape = symbol_shape_concat_first_dim;
       } else {
         symbol_shape = symbol_shape1;
       }
@@ -1629,5 +1639,63 @@ TEST_F(UtestFusionStrategySolver, Fuse_slice_split_2) {
   dlog_setlevel(0, 0, 0);
   EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
   dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(UtestFusionStrategySolver, Fuse_concat_and_lifting_below_threshold) {
+  class ConcatFusionDecider : public AscBackendFusionDecider {
+    NodePtr Fuse(const NodePtr &node1, const NodePtr &node2, const CounterPtr &counter) {
+      return AscBackendFusionDecider::Fuse(node1, node2, counter);
+    }
+  };
+  auto data = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(0).OutCnt(3).InNames({"x"})
+      .OutNames({"y"}).Build("data");
+  auto d = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("D");
+  std::vector<ge::OpDescPtr> data_ops;
+  for (int i = 0; i < 3; ++i) {
+    auto data_i = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT16, {1, 2, 3, 4}).InCnt(1).OutCnt(1).InNames({"x"})
+        .OutNames({"y"}).Build("Data-" + std::to_string(i));
+    data_ops.emplace_back(data_i);
+  }
+  auto g = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(1).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("G");
+  auto concat = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1, 2, 3, 4}).InCnt(3).OutCnt(1).InNames({"x"})
+      .OutNames({"y"}).Build("Concat4Inputs");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data)->EDGE(0, 0)->NODE(d)->EDGE(0, 0)->NODE(concat));
+    CHAIN(NODE(data_ops[0])->EDGE(0, 1)->NODE(concat));
+    CHAIN(NODE(data_ops[1])->EDGE(0, 2)->NODE(concat));
+    CHAIN(NODE(data_ops[2])->EDGE(0, 3)->NODE(concat));
+    CHAIN(NODE(concat)->EDGE(0, 0)->NODE(g)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  auto pre_nodes_size = graph->GetAllNodesSize();
+  auto &cfg = AutoFuseConfig::MutableConfig().GetMutableFusionStrategySolver();
+  const auto rounds = cfg.max_fuse_rounds;
+  const auto max_fusion_size = cfg.max_fusion_size;
+  const auto max_input_nums_after_fuse = cfg.max_input_nums_after_fuse;
+  cfg.max_fuse_rounds = 1U;
+  cfg.max_fusion_size = 2U;
+  cfg.max_input_nums_after_fuse = 2U;
+  FusionDeciderRegistry::Instance().Register(std::unique_ptr<FusionDecider>(new ConcatFusionDecider()));
+  FusionStrategySolver  fusion_strategy_solver;
+  EXPECT_EQ(fusion_strategy_solver.Fuse(graph), SUCCESS);
+  auto post_nodes_size = graph->GetAllNodesSize();
+  EXPECT_EQ(pre_nodes_size - 1U, post_nodes_size);
+  // 预期D，Concat融合在一起
+  std::map<size_t, std::set<std::string>> expect_nodes;
+  expect_nodes[0].insert("D");
+  expect_nodes[0].insert("Concat4Inputs");
+  EXPECT_TRUE(CheckFuseNodes(graph, expect_nodes));
+  cfg.max_fuse_rounds = rounds;
+  cfg.max_fusion_size = max_fusion_size;
+  cfg.max_input_nums_after_fuse = max_input_nums_after_fuse;
+
+  // 非对齐，比例低于阈值
+  LowerConcatHelper::LiftingPoorPerfFusedAscBackendOps(graph);
+  EXPECT_TRUE(graph->FindFirstNodeMatchType(kFusedAscBackendType) == nullptr);
 }
 } // namespace ge

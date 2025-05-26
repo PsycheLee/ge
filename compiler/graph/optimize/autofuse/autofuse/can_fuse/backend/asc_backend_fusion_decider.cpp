@@ -298,8 +298,6 @@ Status AscBackendFusionDecider::UpdateNewNodeAttr(const OpDescPtr op, const Node
   GetInterAttrs(attr).origin_nodes.insert(GetInterAttrs(attr).origin_nodes.end(),
                                           GetInterAttrs(autofuse_attr2).origin_nodes.begin(),
                                           GetInterAttrs(autofuse_attr2).origin_nodes.end());
-  GetInterAttrs(autofuse_attr1).origin_nodes.clear();
-  GetInterAttrs(autofuse_attr2).origin_nodes.clear();
 
   auto merge_output_buffer = [](const std::vector<ge::OutDataAnchor *> &vec, const std::vector<int32_t> &indices,
                                 std::vector<ge::OutDataAnchor *> &result) -> Status {

@@ -7,6 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
+#include "asc_ir_lowerer.h"
 #include "lowerings.h"
 #include "utils/auto_fuse_config.h"
 #include "graph/utils/op_type_utils.h"
@@ -15,7 +16,7 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/debug/ge_op_types.h"
 #include "utils/autofuse_attrs.h"
-#include "asc_ir_lowerer.h"
+#include "lower_concat_helper.h"
 
 namespace ge {
 namespace {
@@ -110,6 +111,7 @@ graphStatus AscIrLowerer::Lifting(const ComputeGraphPtr &graph) const {
     GELOGI("Skip lifting for graph %s as it is not lowered this time", graph->GetName().c_str());
     return GRAPH_SUCCESS;
   }
+  GE_ASSERT_GRAPH_SUCCESS(LowerConcatHelper::LiftingPoorPerfFusedAscBackendOps(graph));
   GE_ASSERT_GRAPH_SUCCESS(LoweringManager::LiftingOneNodeAscBackendOp(graph));
   GE_ASSERT_GRAPH_SUCCESS(DfxForAscBackendOp(graph));
   GE_ASSERT_SUCCESS(PruneUnusedNodesAfterLifting(graph), "Failed to prune unused nodes in graph %s",
