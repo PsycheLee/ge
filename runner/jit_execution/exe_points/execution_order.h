@@ -31,17 +31,17 @@ class ExecutionOrder {
   // Retrieves the first slice graph to execute.
   // Returns nullptr when failed.
   // Thread-safe implementation, lock-free when first point exists.
-  Status FirstPoint(const std::vector<gert::Tensor> &inputs, ExecutionPoint *&first_ep);
+  Status FirstPoint(const std::vector<GeTensor> &inputs, ExecutionPoint *&first_ep);
 
   // Retrieves the next slice graph to execute.
   // Returns nullptr if all slice graphs have been executed.
   // If the next slice graph has not been generated, ExecutionOrder will slice a new one from ep.remaining_graph_.
   // Thread-safe implementation, lock-free when next point exists.
-  Status NextPoint(const ExecutionPoint &ep, const std::vector<gert::Tensor> &inputs, ExecutionPoint *&next_ep);
+  Status NextPoint(const ExecutionPoint &ep, const std::vector<GeTensor> &inputs, ExecutionPoint *&next_ep);
 
  private:
   bool HasNext(const ExecutionPoint &ep) const;
-  Status AddNewSlice(const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs, ExecutionPoint *&new_ep);
+  Status AddNewSlice(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs, ExecutionPoint *&new_ep);
   UserGraph user_graph_;
   // 临时实现
   // 若不同输入shape产生不同的切图结果，需要切换为树实现

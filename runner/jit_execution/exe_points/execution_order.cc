@@ -27,7 +27,7 @@ Status SetOutputSizeIfNeed(const ComputeGraphPtr &graph) {
   return SUCCESS;
 }
 } // namespace
-Status ExecutionOrder::FirstPoint(const std::vector<gert::Tensor> &inputs, ExecutionPoint *&first_ep) {
+Status ExecutionOrder::FirstPoint(const std::vector<GeTensor> &inputs, ExecutionPoint *&first_ep) {
   std::lock_guard<std::mutex> locker(mutex_);
   if (!slice_graphs_.empty()) {
     first_ep = slice_graphs_[0].get();
@@ -39,7 +39,7 @@ Status ExecutionOrder::FirstPoint(const std::vector<gert::Tensor> &inputs, Execu
   return SUCCESS;
 }
 
-Status ExecutionOrder::NextPoint(const ExecutionPoint &ep, const std::vector<gert::Tensor> &inputs,
+Status ExecutionOrder::NextPoint(const ExecutionPoint &ep, const std::vector<GeTensor> &inputs,
                                  ExecutionPoint *&next_ep) {
   std::lock_guard<std::mutex> locker(mutex_);
   GE_ASSERT_TRUE(!slice_graphs_.empty());
@@ -56,7 +56,7 @@ Status ExecutionOrder::NextPoint(const ExecutionPoint &ep, const std::vector<ger
   return SUCCESS;
 }
 
-Status ExecutionOrder::AddNewSlice(const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs,
+Status ExecutionOrder::AddNewSlice(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                    ExecutionPoint *&new_ep) {
   std::vector<NodePtr> infered_nodes;
   GE_ASSERT_SUCCESS(JitInferUtils::InferSymbolForGraph(graph, inputs, infered_nodes));

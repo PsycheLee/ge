@@ -54,12 +54,17 @@ TEST_F(ExecutionOrderUT, no_slice_tests) {
 
   UserGraph user_graph {0, compute_graph};
   ExecutionOrder eo(user_graph);
-  std::vector<gert::Tensor> input_tensors(1);
-  input_tensors[0] = {{{-1, -1, -1, -1}, {-1, -1, -1, -1}},                  // shape
-                     {ge::FORMAT_ND, ge::FORMAT_ND, {}},    // format
-                     gert::kOnDeviceHbm,                                                               // placement
-                     ge::DT_FLOAT16,                                                                   // data type
-                      nullptr};
+
+  std::vector<GeTensor> input_tensors(1);
+  GeTensorDesc td;
+  td.SetShape((GeShape({-1, -1, -1, -1})));
+  td.SetOriginShape((GeShape({-1, -1, -1, -1})));
+  td.SetFormat(FORMAT_ND);
+  td.SetOriginFormat(FORMAT_ND);
+  td.SetPlacement(Placement::kPlacementDevice);
+  td.SetDataType(DT_FLOAT16);
+
+  input_tensors[0] = GeTensor(td);
   ExecutionPoint *first_ep = nullptr;
   EXPECT_EQ(eo.FirstPoint(input_tensors, first_ep), SUCCESS);
   EXPECT_NE(first_ep, nullptr);

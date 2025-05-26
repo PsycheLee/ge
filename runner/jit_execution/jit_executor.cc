@@ -33,8 +33,9 @@
 
 namespace ge {
 namespace {
-void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs) {
+void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs, std::vector<GeTensor> &output_ge_tensors) {
   outputs.resize(ep.GetEpOutNum());
+  output_ge_tensors.resize(ep.GetEpOutNum());
   for (auto &tensor : outputs) {
     tensor.SetOriginFormat(FORMAT_RESERVED);
     tensor.SetData(gert::TensorData());
@@ -106,7 +107,11 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
   JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()), task);
-  JIT_ASSERT_SUCCESS(order_.FirstPoint(task.rt_inputs, ep), task);
+  std::vector<GeTensor> ge_tensors;
+  for (auto &input_tensor : task.external_inputs) {
+    ge_tensors.emplace_back(TensorAdapter::AsGeTensor(input_tensor));
+  }
+  JIT_ASSERT_SUCCESS(order_.FirstPoint(ge_tensors, ep), task);
   GELOGD("Get EP[%ld] of USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
 
   std::vector<gert::Tensor> tensors0 = std::move(task.rt_inputs);
@@ -122,13 +127,16 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
 
     uint32_t guarded_ep_instance_id;
     JIT_ASSERT_SUCCESS(CompileAndLoad(*inputs, gep, guarded_ep_instance_id, stream_), task);
-    PrepareOutputs(*ep, *outputs);
+    PrepareOutputs(*ep, *outputs, ge_tensors);
     GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
            gep->GetOwnerEp()->GetId(), task.user_graph_id);
     GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-    JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream_, *inputs, *outputs),
-                       task);
-    JIT_ASSERT_SUCCESS(order_.NextPoint(*ep, *outputs, ep), task);
+    JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream_, *inputs, *outputs), task);
+
+    for (size_t i = 0U; i < ge_tensors.size(); ++i) {
+      JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToGeTensor((*outputs)[i], ge_tensors[i]), task);
+    }
+    JIT_ASSERT_SUCCESS(order_.NextPoint(*ep, ge_tensors, ep), task);
     if (ep != nullptr) {
       std::swap(inputs, outputs);
     }
