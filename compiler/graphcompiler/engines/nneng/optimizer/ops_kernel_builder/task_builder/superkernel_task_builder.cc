@@ -477,7 +477,7 @@ Status GenerateSubKernelExtTask(const ge::Node &node, ge::RunContext &context, s
   bool reg_flag = false;
   FE_TIMECOST_START(GenerateOpExtTask);
   GEEVENT("[FE] Begin to gen ext task for sub node[%s, %s].", node.GetNamePtr(), node.GetTypePtr());
-  if (GenerateOpExtTask(node, false, task_defs, reg_flag) != SUCCESS) {
+  if (GenerateOpExtTask(node, CheckTilingSink(node), task_defs, reg_flag) != SUCCESS) {
     REPORT_FE_ERROR("[GenTask][GenerateOpExtTask] Op[%s][%s] failed gen extra task.", 
                     node.GetNamePtr(), node.GetTypePtr());
     return FAILED;
