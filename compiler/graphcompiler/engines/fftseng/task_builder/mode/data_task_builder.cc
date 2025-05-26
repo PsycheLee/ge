@@ -24,7 +24,7 @@ static const std::map<CACHE_OPERATION, std::tuple<string, ContextType, bool, str
 Status SetDataContextId(size_t anchor_index, const ge::NodePtr &node, bool is_input,
                         std::vector<uint32_t> &ctx_id_vec) {
   ge::GeTensorDescPtr desc_ptr = nullptr;
-  FFTS_LOGD("Node[%s] set ctx id attr with size[%zu]", node->GetName().c_str(), ctx_id_vec.size());
+  FFTS_LOGD("Node[%s] set ctx id attr with size[%zu].", node->GetName().c_str(), ctx_id_vec.size());
   if (is_input) {
     desc_ptr = node->GetOpDesc()->MutableInputDesc(anchor_index);
   } else {
@@ -57,7 +57,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     return SUCCESS;
   }
   const auto &lib_name = op_desc->GetOpKernelLibName();
-  FFTS_LOGD("Node %s need %s context, lib_name:%s", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
+  FFTS_LOGD("Node %s need %s context, lib_name:%s.", node->GetName().c_str(), operation_name.c_str(), lib_name.c_str());
   if (lib_name == kRtsFftsPlusOpStoreName) {
     return SUCCESS;
   }
@@ -70,11 +70,11 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %llu", bm, curr_bm);
+      FFTS_LOGD("bm is %lld and curr_bm is %llu.", bm, curr_bm);
       continue;
     }
 
-    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
 
     std::vector<DataContextParam> data_ctx_params;
     Status ret = MemorySlice::GenerateManualDataCtxParam(node, index, is_input, burst_len_, data_ctx_params);
@@ -89,7 +89,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
     }
 
     curr_num += data_ctx_params.size();
-    FFTS_LOGD("Size of context is %zu, curr_num is %zu", data_ctx_params.size(), curr_num);
+    FFTS_LOGD("Size of context is %zu, curr_num is %zu.", data_ctx_params.size(), curr_num);
     size_t anchor_index = static_cast<size_t>(index);
     std::vector<uint32_t> ctx_id_vec;
     for (auto &param : data_ctx_params) {
@@ -105,7 +105,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
       FFTS_CHECK_NOTNULL(data_ctx_def);
       uint32_t ctx_id = static_cast<uint32_t>(ffts_plus_task_def->ffts_plus_ctx_size() - 1);
       ctx_id_vec.emplace_back(ctx_id);
-      FFTS_LOGD("Fill one %s context[%u] for tensor %zu of node %s", operation_name.c_str(), ctx_id,
+      FFTS_LOGD("Fill one %s context[%u] for tensor %zu of node %s.", operation_name.c_str(), ctx_id,
                 anchor_index, node->GetName().c_str());
       Status status = FillManualDataCtx(anchor_index, node, param, ffts_plus_task_def, data_ctx_def);
       if (status != SUCCESS) {
@@ -123,7 +123,7 @@ Status DataTaskBuilder::GenManualDataCtxDef(const ge::NodePtr &node, domi::FftsP
 }
 
 Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
-  FFTS_LOGD("DataTaskBuilder::GenAutoContextDef begin, node name:%s, node type:%s.", node->GetName().c_str(),
+  FFTS_LOGD("DataTaskBuilder::GenAutoContextDef begin, node name:%s, node type:%s", node->GetName().c_str(),
             node->GetType().c_str());
   auto op_desc = node->GetOpDesc();
 
@@ -136,7 +136,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
   if (!ge::AttrUtils::GetInt(op_desc, bm_name, bm) || bm == 0) {
     return SUCCESS;
   }
-  FFTS_LOGD("Node %s need %s context.", node->GetName().c_str(), operation_name.c_str());
+  FFTS_LOGD("Node %s need %s context", node->GetName().c_str(), operation_name.c_str());
   auto indices = GetIndices(node);
   size_t curr_num = 0;
   std::vector<int32_t> cmo_idx;
@@ -145,11 +145,11 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %llu", bm, curr_bm);
+      FFTS_LOGD("bm is %lld and curr_bm is %llu.", bm, curr_bm);
       continue;
     }
 
-    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
 
     // one context has nontail and tail params
     std::vector<DataContextParam> param_nontail_tail;
@@ -165,7 +165,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
     }
 
     curr_num += param_nontail_tail.size();
-    FFTS_LOGD("curr_num is %zu, param_nontail_tail size is %zu.", curr_num, param_nontail_tail.size());
+    FFTS_LOGD("curr_num is %zu, param_nontail_tail size is %zu", curr_num, param_nontail_tail.size());
 
     std::vector<std::vector<DataContextParam>> data_ctx_params;
     ThreadSliceMapPtr slice_info_ptr = nullptr;
@@ -207,7 +207,7 @@ Status DataTaskBuilder::GenAutoDataCtxDef(const ge::NodePtr &node, domi::FftsPlu
 }
 
 Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::FftsPlusTaskDef *ffts_plus_task_def) {
-  FFTS_LOGD("DataTaskBuilder::GenDynamicDataCtxDef begin, node name:%s, node type:%s.", node->GetName().c_str(),
+  FFTS_LOGD("DataTaskBuilder::GenDynamicDataCtxDef begin, node name:%s, node type:%s", node->GetName().c_str(),
             node->GetType().c_str());
   auto op_desc = node->GetOpDesc();
 
@@ -219,7 +219,7 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
   if (!ge::AttrUtils::GetInt(op_desc, bm_name, bm) || bm == 0) {
     return SUCCESS;
   }
-  FFTS_LOGD("Node %s need %s context.", node->GetName().c_str(), operation_name.c_str());
+  FFTS_LOGD("Node %s need %s context", node->GetName().c_str(), operation_name.c_str());
   auto indices = GetIndices(node);
 
   vector<uint32_t> context_id_list;
@@ -230,10 +230,10 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
     uint64_t curr_bm = 0;
     SetBitOne(static_cast<uint32_t>(index), curr_bm);
     if ((static_cast<uint64_t>(bm) & curr_bm) == 0) {
-      FFTS_LOGD("bm is %lu and curr_bm is %llu", bm, curr_bm);
+      FFTS_LOGD("bm is %lld and curr_bm is %llu.", bm, curr_bm);
       continue;
     }
-    FFTS_LOGD("Node %s's tensor %d need %s.", node->GetName().c_str(), index, operation_name.c_str());
+    FFTS_LOGD("Node %s's tensor %d need %s", node->GetName().c_str(), index, operation_name.c_str());
     cmo_idx.emplace_back(index);
     Status ret = FillDynamicDataCtx(static_cast<size_t>(index), node, ffts_plus_task_def, context_type,
                                     context_id_list);
@@ -246,7 +246,7 @@ Status DataTaskBuilder::GenDynamicDataCtxDef(const ge::NodePtr &node, domi::Ffts
     }
   }
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), operation_name + "_idx", cmo_idx);
-  FFTS_LOGD("Gen dynamic data ctx size: %zu.", cmo_idx.size());
+  FFTS_LOGD("Gen dynamic data ctx size: %zu", cmo_idx.size());
   return SUCCESS;
 }
 
@@ -373,7 +373,7 @@ Status DataTaskBuilder::GetAddrBase(size_t in_anchor_index, const ge::NodePtr &n
 
 
 Status DataTaskBuilder::UpdateSrcSlotAndPfBm(domi::FftsPlusTaskDef *ffts_plus_task_def, uint32_t context_id) const {
-  FFTS_LOGD("Update src slot and pf bm for context %u.", context_id);
+  FFTS_LOGD("Update src slot and pf bm for context %u", context_id);
   FFTS_CHECK_NOTNULL(ffts_plus_task_def);
   domi::FftsPlusCtxDef *ctx = ffts_plus_task_def->mutable_ffts_plus_ctx(static_cast<int>(context_id));
   FFTS_CHECK_NOTNULL(ctx);

@@ -200,14 +200,14 @@ Status SuperkernelTaskBuilder::SetTaskArgsAttr(const ge::NodePtr &node, TaskBuil
     domi::KernelDefWithHandle *kernel_def_with_handle = task_def.mutable_kernel_with_handle();
     FE_CHECK_NOTNULL(kernel_def_with_handle);
     uint32_t args_size = kernel_def_with_handle->args_size();
-    const void *args = reinterpret_cast<const void*>(kernel_def_with_handle->args().c_str());
+    const void *args = reinterpret_cast<const void*>(kernel_def_with_handle->args().data());
     FE_CHECK_NOTNULL(args);
     ConvertArgsToVec(args, args_size, task_args_vec);
   } else if (task_def.type() == static_cast<uint32_t>(RT_MODEL_TASK_KERNEL)) {
     domi::KernelDef *kernel_def = task_def.mutable_kernel();
     FE_CHECK_NOTNULL(kernel_def);
     uint32_t args_size = kernel_def->args_size();
-    const void *args = reinterpret_cast<const void*>(kernel_def->args().c_str());
+    const void *args = reinterpret_cast<const void*>(kernel_def->args().data());
     FE_CHECK_NOTNULL(args);
     ConvertArgsToVec(args, args_size, task_args_vec);
   } else {
@@ -217,7 +217,7 @@ Status SuperkernelTaskBuilder::SetTaskArgsAttr(const ge::NodePtr &node, TaskBuil
   }
 
   (void)ge::AttrUtils::SetListInt(node->GetOpDesc(), kAttrTaskArgs, task_args_vec);
-  FE_LOGD("Set task args[%s] for node[%s, %s].", StringUtils::IntegerVecToString(task_args_vec).c_str(),
+  FE_LOGD("Set task args[%s] for node[%s, %s]", StringUtils::IntegerVecToString(task_args_vec).c_str(),
           node->GetName().c_str(), node->GetType().c_str());
   return SUCCESS;
 }
@@ -252,7 +252,7 @@ Status SuperkernelTaskBuilder::DoTaskFusion(const ScopeNodeIdMap &fusion_nodes_m
       (void)node->GetOpDesc()->DelAttr(ge::ATTR_NAME_TBE_KERNEL_NAME);
       (void)node->GetOpDesc()->DelExtAttr(ge::OP_EXTATTR_NAME_TBE_KERNEL);
     }
-    FE_LOGD("Task fusion json file of node[%s, %s] is [%s].",
+    FE_LOGD("Task fusion json file of node[%s, %s] is [%s]",
             first_node->GetName().c_str(), first_node->GetType().c_str(), iter->second[0].json_file_path.c_str());
     TbeJsonFileParsePtr parse_ptr = nullptr;
     FE_MAKE_SHARED(parse_ptr = std::make_shared<TbeJsonFileParse>(*first_node),
@@ -289,7 +289,7 @@ Status SuperkernelTaskBuilder::FillupFusionTask(const ge::OpDescPtr &op_desc, do
   domi::KernelDef *kernel_def = task_def.mutable_kernel();
   FE_CHECK_NOTNULL(kernel_def);
   kernel_def->set_kernel_name(attr_val_kernel_name);
-  FE_LOGD("Set kernel_name[%s] for the kernel_def of node[%s, %s].",
+  FE_LOGD("Set kernel_name[%s] for the kernel_def of node[%s, %s]",
           attr_val_kernel_name.c_str(), op_desc->GetName().c_str(), op_desc->GetType().c_str());
   kernel_def->clear_args();
   kernel_def->clear_args_size();
@@ -311,7 +311,7 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
         OpStoreAdapterManager::Instance(AI_CORE_NAME).GetOpStoreAdapter(EN_IMPL_HW_TBE);
   FE_CHECK_NOTNULL(op_store_adapter);
   auto sub_nodes = sub_graph->GetAllNodes();
-  FE_LOGI("Start to DoSubKernelCompile, sub node size[%zu].", sub_nodes.size());
+  FE_LOGI("Start to DoSubKernelCompile, sub node size[%zu]", sub_nodes.size());
   std::unordered_map<ge::OpDescPtr, std::vector<int64_t>> stored_workspaces;
   for (auto &sub_node : sub_nodes) {
     ge::OpDescPtr sub_op_desc = sub_node->GetOpDesc();
@@ -336,7 +336,7 @@ Status SuperkernelTaskBuilder::DoSubKernelCompile(ge::ComputeGraphPtr &sub_graph
     stored_workspaces.emplace(sub_op_desc, workspace);
     compile_info.fusion_nodes_map.emplace(ScopeAllocator::Instance().AllocateNegScopeId(), sub_node_tmp);
   }
-  FE_LOGI("Start to DoSubKernelCompile, sub nodes size is %zu.", sub_nodes.size());
+  FE_LOGI("Start to DoSubKernelCompile, sub nodes size is %zu", sub_nodes.size());
   Status status = op_store_adapter->CompileOp(compile_info);
   if (status != SUCCESS) {
     return FAILED;

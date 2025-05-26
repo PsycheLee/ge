@@ -120,7 +120,7 @@ static float Fp16ToFloat(const uint16_t& fpVal) {
     eRet = 0;
     mRet = 0;
   } else {
-    eRet = hfExp - FP16_EXP_BIAS + FP32_EXP_BIAS;
+    eRet = static_cast<uint32_t>(hfExp) - FP16_EXP_BIAS + FP32_EXP_BIAS;
     mRet = hfMan & FP16_MAN_MASK;
     mRet = mRet << (FP32_MAN_LEN - FP16_MAN_LEN);
   }
