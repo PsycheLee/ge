@@ -103,27 +103,6 @@ Status OpFormatDtypeUpdateDescBase::UpdateDtype(const UpdateInfo& update_info) c
   if (op_kernel_data_type != op_input_or_output_desc_origin_dtype) {
     update_info.op_input_or_output_desc.SetDataType(op_kernel_data_type);
 
-    ge::Format op_format = update_info.op_input_or_output_desc.GetFormat();
-    if (FE_ORIGIN_FORMAT_SET.count(op_format) == 0) {
-      // update shape info when the format is not origin format
-      auto origin_shape = update_info.op_input_or_output_desc.GetOriginShape();
-      auto ori_format = update_info.op_input_or_output_desc.GetOriginFormat();
-      
-      int64_t group = GROUPS_DEFAULT_VALUE;
-      if (GetGroupAttributeWithVerify(update_info.node_ptr->GetOpDesc(), group) != SUCCESS) {
-        REPORT_FE_ERROR("[UpdateDtype] Node[%s, %s]: The groups value is invalid.", op_name.c_str(), op_type.c_str());
-        return FAILED;
-      }
-      int64_t imply_type = OpImplType::EN_IMPL_HW_TBE;
-
-      auto new_shape = GetNewShape(op_desc_ptr, origin_shape, ori_format,
-                                   op_format, imply_type, op_kernel_data_type, group);
-      FE_LOGD("[UpdateDtype]: new shape is [%s], origin shape is [%s].", GetShapeDims(new_shape).c_str(),
-              GetShapeDims(origin_shape).c_str());
-      update_info.op_input_or_output_desc.SetShape(new_shape);
-
-      TensorSizeCalculator::CalculateOpTensorSize(update_info.node_ptr);
-    }
     FE_LOGD("Op[name=%s,type=%s]: update the %s tensor desc %u, new data type [%s], origin data type [%s].",
             op_name.c_str(), op_type.c_str(), IS_INPUT_TO_STRING(update_info.is_input), update_info.index,
             DTypeToStr(op_kernel_data_type).c_str(), DTypeToStr(op_input_or_output_desc_origin_dtype).c_str());
