@@ -868,3 +868,19 @@ TEST_F(STEST_FE_TBE_JSON_PARSER, test_mc2_aicore_task) {
   json_file_parse.ProcMixCoreType();
   PlatformUtils::Instance().short_soc_version_ = soc;
 }
+
+TEST_F(STEST_FE_TBE_JSON_PARSER, test_mc2_aicore_task_no_ffts) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("MoeDistributeDispatch", "MoeDistributeDispatch");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  ge::AttrUtils::SetStr(op_desc_ptr, "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path = GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/ffts/json/te_sigmoid_mix_ratio.json";
+  Status ret = json_file_parse.PackageTvmJsonInfo(json_file_path);
+  string soc = PlatformUtils::Instance().short_soc_version_;
+  PlatformUtils::Instance().short_soc_version_ = "Ascend910_93";
+  (void)ge::AttrUtils::SetBool(op_desc_ptr, kTypeFFTSPlus, false);
+  PlatformUtils::Instance().pm_item_vec_[static_cast<size_t>(PlatformUtils::PlatformInfoItem::FftsMode)] = static_cast<int64_t>(FFTS_MODE_NO_FFTS);
+  json_file_parse.ProcMixCoreType();
+  PlatformUtils::Instance().short_soc_version_ = soc;
+}

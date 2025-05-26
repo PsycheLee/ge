@@ -310,15 +310,19 @@ void TbeJsonFileParse::ProcMixCoreType() {
     (void)SetRelatedNodesBool(kMixIsAiv, true); // for mix profiling
     is_mix_aic = false;
   }
+  if (PlatformUtils::Instance().GetFftsMode() != FFTS_MODE_FFTS_PLUS) {
+    FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform not support ffts+, use aicore",
+            op_desc_->GetNamePtr(), is_mix_aic);
+    return;
+  }
   bool ffts_node = false;
   (void)ge::AttrUtils::GetBool(op_desc_, kTypeFFTSPlus, ffts_node);
   if (!ffts_node && !IsCustomGenTaskOp(op_desc_) && !CheckTilingSink(node_)) {
-    if (PlatformUtils::Instance().GetFftsMode() == FFTS_MODE_FFTS_PLUS) {
-      (void)SetRelatedNodesBool(kFftsplusTask, true); // for mix profiling
-    }
+    (void)SetRelatedNodesBool(kFftsplusTask, true); // for mix profiling
+    FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform support ffts+, use aicore",
+            op_desc_->GetNamePtr(), is_mix_aic);
     return; // return core_type=MIX
   }
-  FE_LOGD("Op[%s] is MIX core type.", op_desc_->GetNamePtr());
   attr_prefix_ = kTbeMixEnhancedPrefix;
   (void)SetRelatedNodesListStr(kKernelNamesPrefix, {kTbeMixEnhancedPrefix});
   if (!is_mix_aic) {
@@ -331,6 +335,8 @@ void TbeJsonFileParse::ProcMixCoreType() {
   if (!ffts_node) {
     (void)SetRelatedNodesStr(ATTR_NAME_ALIAS_ENGINE_NAME, "ffts_plus");
   }
+  FE_LOGI("Op[%s] core_type is MIX, is_mix_aic[%d], platform support ffts+, use ffts+",
+          op_desc_->GetNamePtr(), is_mix_aic);
   return;
 }
 
