@@ -369,9 +369,9 @@ inline __aicore__ void BroadcastInt64(const LocalTensor<T> &dst, const LocalTens
   LocalTensor<int32_t> dst_int32 = dst.template ReinterpretCast<int32_t>();
   LocalTensor<int32_t> src_int32 = src.template ReinterpretCast<int32_t>();
   const uint32_t k_repeat_size = ONE_REPEAT_BYTE_SIZE / sizeof(int32_t);
-  uint32_t inner_offset = src_z == 0 ? 1 : src_z;
-  uint32_t dst_inner_offset = dst_k * inner_offset;
   uint32_t kRatio = sizeof(T) / sizeof(int32_t);
+  uint32_t inner_offset = src_z == 0 ? 1 : src_z;
+  uint32_t dst_inner_offset = dst_k * inner_offset * kRatio;
   if (src_m == 1 && src_k == dst_k) {  //(1,B) ->(A,B) or (1,B,C) ->(A,B,C)
     if (src_z == 0) {
       const uint32_t dst_shape[2] { dst_m, dst_k * kRatio};
@@ -379,52 +379,48 @@ inline __aicore__ void BroadcastInt64(const LocalTensor<T> &dst, const LocalTens
       AscendC::Broadcast<int32_t, 2, 0>(dst_int32, src_int32, dst_shape, src_shape, tmp_buf);
     } else {
       for (int i = 0; i < dst_m; i++) {
-        DataCopy(dst_int32[i * dst_inner_offset * kRatio], src_int32, dst_inner_offset * kRatio);
+        DataCopy(dst_int32[i * dst_inner_offset], src_int32, dst_inner_offset);
       }
     }
   } else if (src_k == 1 && src_m == dst_m) {
     if (src_z == 0) {  // (A,1) -> (A,B)
-      for (int i = 0; i < src_m; i++) {
-        Duplicate(dst[i * dst_k], src.GetValue(i), dst_k, tmp_buf);
+      if constexpr (AscendC::IsSameType<T, int64_t>::value) {
+        for (int i = 0; i < src_m; i++) {
+          Duplicate(dst[i * dst_k], src.GetValue(i), dst_k, tmp_buf);
+        }
+      } else {
+        LocalTensor<int64_t> tmp_src = src.template ReinterpretCast<int64_t>();
+        LocalTensor<int64_t> tmp_dst = dst.template ReinterpretCast<int64_t>();
+        for (int i = 0; i < src_m; i++) {
+          Duplicate(tmp_dst[i * dst_k], tmp_src.GetValue(i), dst_k, tmp_buf);
+        }
       }
     } else {  // (A,1,C) -> (A,B,C)
-      const int32_t scalar = 0.0;
+      uint32_t dst_offset = 0;
+      uint32_t src_offset = 0;
       for (int i = 0; i < src_m; i++) {
-        const int32_t scalar = 0.0;
-        uint32_t dst_rpt_stride = (dst_z * sizeof(T)) / ONE_BLK_SIZE;
-        if (dst_rpt_stride >= 256) {
-          for (int j = 0; j < dst_k; ++j) {
-            AscendC::Adds(dst_int32[(i * dst_inner_offset + inner_offset * j) * kRatio],
-              src_int32[i * inner_offset * kRatio], scalar, inner_offset * kRatio);
-          }
-        } else {
-          const uint32_t one_max_rpt_calc_k = MAX_REPEAT_NUM * k_repeat_size / dst_z;
-          const uint32_t max_cnt = dst_z * one_max_rpt_calc_k;
-          const uint32_t rpt_loop_num = dst_k / one_max_rpt_calc_k;
-          uint32_t dst_offset = i * dst_inner_offset * kRatio;
-          AscendC::SetMaskCount();
-          AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(max_cnt);
-          for (int32_t idx = 0; idx < rpt_loop_num; idx++) {
-            AscendC::Adds<int32_t, false>(dst_int32[dst_offset], src_int32[i * inner_offset * kRatio], scalar,
-              MASK_PLACEHOLDER, MAX_REPEAT_NUM, {1, 1, (uint8_t)dst_rpt_stride, 0});
-            dst_offset += max_cnt;
-          }
-          uint32_t tail_cnt = dst_k - rpt_loop_num * one_max_rpt_calc_k;
-          AscendC::SetVectorMask<int32_t, MaskMode::COUNTER>(tail_cnt * dst_z * kRatio);
-          if (tail_cnt != 0) {
-            uint32_t tail_rpt = (tail_cnt * dst_z  * sizeof(T) + ONE_REPEAT_BYTE_SIZE - 1) / ONE_REPEAT_BYTE_SIZE;
-            AscendC::Adds<int32_t, false>(dst_int32[dst_offset], src_int32[i * inner_offset * kRatio],
-              scalar, MASK_PLACEHOLDER, tail_rpt, {1, 1, (uint8_t)dst_rpt_stride, 0});
-          }
-          AscendC::SetMaskNorm();
-          AscendC::ResetMask();
-        }
+        const uint32_t dst_shape[2] { dst_k, dst_z * kRatio};
+        const uint32_t src_shape[2] { src_k, src_z * kRatio};
+        AscendC::Broadcast<int32_t, 2, 0>(dst_int32[dst_offset], src_int32[src_offset], dst_shape, src_shape, tmp_buf);
+        dst_offset += dst_inner_offset;
+        src_offset += inner_offset * kRatio;
       }
     }
   } else if (src_k == 1 && src_m == 1 && src_z == 0 && dst_z == 0) {  // (1,1) -> (A,B)
-    const T scalarVlue = src.GetValue(0);
-    AscendC::PipeBarrier<PIPE_V>();
-    Duplicate(dst[0], scalarVlue, dst_m * dst_k, tmp_buf);
+    if constexpr (AscendC::IsSameType<T, int64_t>::value) {
+      const T scalarVlue = src.GetValue(0);
+      auto event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
+      AscendC::SetFlag<HardEvent::S_V>(event_id);
+      AscendC::WaitFlag<HardEvent::S_V>(event_id);
+      Duplicate(dst[0], scalarVlue, dst_m * dst_k, tmp_buf);
+    } else {
+      const T scalarVlue = src.template ReinterpretCast<int64_t>().GetValue(0);
+      auto event_id = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
+      AscendC::SetFlag<HardEvent::S_V>(event_id);
+      AscendC::WaitFlag<HardEvent::S_V>(event_id);
+      LocalTensor<int64_t> tmp_dst = dst.template ReinterpretCast<int64_t>();
+      Duplicate(tmp_dst, scalarVlue, dst_m * dst_k, tmp_buf);
+    }
   } else {
     ASSERT(false && "Broadcast size not support.");
   }
@@ -435,11 +431,11 @@ inline __aicore__ void Broadcast(const LocalTensor<T> &dst, const LocalTensor<T>
   const uint32_t src_k, const uint32_t src_z, const uint32_t dst_m, const uint32_t dst_k, const uint32_t dst_z,
   LocalTensor<uint8_t> &tmp_buf, const uint32_t last_dim_stride = 1)
 {
-  if constexpr (AscendC::SupportType<T, int64_t>()) {
+  if constexpr (AscendC::SupportType<T, int64_t, uint64_t>()) {
     BroadcastInt64(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf, last_dim_stride);
   } else if constexpr (AscendC::SupportType<T, uint8_t, int8_t>()) {
     BroadcastWithCast(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf, last_dim_stride);
-  } else if constexpr (AscendC::SupportType<T, int16_t, half, float, int32_t>()) {
+  } else if constexpr (AscendC::SupportType<T, int16_t, uint16_t, half, float, int32_t, uint32_t>()) {
     BroadcastCommon(dst, src, src_m, src_k, src_z, dst_m, dst_k, dst_z, tmp_buf, last_dim_stride);
   } else {
     ASSERT(false && "Broadcast type not support.");

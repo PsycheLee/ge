@@ -22,7 +22,7 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetExtraTmpBuf(const ge::AscNode &n
   AscNodeOutputs node_outputs = node.outputs;
   AscNodeInputs node_inputs = node.inputs;
   std::vector<std::unique_ptr<ge::TmpBufDesc>> tmp_buf;
-  GELOGD("Node %s[%s] input[%u] need extra buffer size.", node.GetTypePtr(), node.GetNamePtr());
+  GELOGD("Node %s[%s] need extra buffer size.", node.GetTypePtr(), node.GetNamePtr());
   Expression total_size = ge::Symbol(8192);
   GE_CHECK_NOTNULL_EXEC(node.GetOwnerComputeGraph(), return tmp_buf;);
   auto attr = node.GetOwnerComputeGraph()->GetOrCreateAttrsGroup<ge::AscGraphAttr>();

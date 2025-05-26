@@ -44,7 +44,7 @@ REG_ASC_IR(Store).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
     .Attr<Expression>("offset");
 REG_ASC_IR(Broadcast).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcBroadCastTmpSize")
-    .DataType("T", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_INT64, DT_FLOAT16, DT_FLOAT, DT_INT8});
+    .DataType("T", TensorType{DT_UINT8, DT_INT16, DT_INT32, DT_INT64, DT_FLOAT16, DT_FLOAT, DT_INT8, DT_UINT16, DT_UINT32, DT_UINT64});
 REG_ASC_IR(RemovePad).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Nop).Input("x", "T").Output("y", "T")
@@ -56,21 +56,27 @@ REG_ASC_IR(Cast).Input("x", "T1").Output("y", "T2").CalcTmpBufSize("CalcCastTmpS
         DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16, DT_FLOAT16,
         DT_INT4,
         DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8, DT_UINT8,
-        DT_INT8,
-        DT_INT16, DT_INT16,
-        DT_INT32, DT_INT32, DT_INT32, DT_INT32,
-        DT_INT64, DT_INT64, DT_INT64, DT_INT64,
-        DT_BF16, DT_BF16})
+        DT_INT8, DT_INT8,
+        DT_INT16, DT_INT16, DT_INT16,
+        DT_INT32, DT_INT32, DT_INT32, DT_INT32, DT_INT32,
+        DT_INT64, DT_INT64, DT_INT64, DT_INT64, DT_INT64,
+        DT_BF16, DT_BF16,
+        DT_UINT32,
+        DT_UINT16,
+        DT_UINT64})
     .DataType("T2", OrderedTensorTypeList{
         DT_FLOAT, DT_FLOAT16, DT_INT64, DT_INT32, DT_INT16, DT_BF16,
         DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_UINT8, DT_INT4, DT_INT64,
         DT_FLOAT16,
         DT_FLOAT16, DT_FLOAT, DT_INT32, DT_INT16, DT_INT8, DT_INT4,
-        DT_FLOAT16,
-        DT_FLOAT16, DT_FLOAT,
-        DT_FLOAT, DT_INT64, DT_INT16, DT_FLOAT16,
-        DT_INT32, DT_FLOAT, DT_UINT8, DT_FLOAT16,
-        DT_FLOAT, DT_INT32});
+        DT_FLOAT16, DT_UINT8,
+        DT_FLOAT16, DT_FLOAT, DT_UINT16,
+        DT_FLOAT, DT_INT64, DT_INT16, DT_FLOAT16, DT_UINT32,
+        DT_INT32, DT_FLOAT, DT_UINT8, DT_FLOAT16, DT_UINT64,
+        DT_FLOAT, DT_INT32,
+        DT_INT32,
+        DT_INT16,
+        DT_INT64});
 
 REG_ASC_IR(Abs).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});

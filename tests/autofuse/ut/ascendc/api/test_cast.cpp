@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include "gtest/gtest.h"
+#include "kernel_operator.h"
 #include "tikicpulib.h"
 
 #include "test_api_utils.h"
@@ -33,6 +34,66 @@ constexpr int gen_index_five = 5;
 constexpr int gen_index_div = 1000;
 constexpr float gen_float_suffix = 0.12;
 
+template<typename InT, typename OutT>
+void CastExtendCalc(InT *x, OutT *y, int size) {
+  TPipe tpipe;
+  TBuf<TPosition::VECCALC> xbuf, ybuf, tmp;
+  tpipe.InitBuffer(xbuf, sizeof(InT) * size);
+  tpipe.InitBuffer(ybuf, sizeof(OutT) * size);
+  tpipe.InitBuffer(tmp, 8192);
+
+  auto l_x = xbuf.Get<InT>();
+  auto l_y = ybuf.Get<OutT>();
+  auto l_tmp = tmp.Get<uint8_t>();
+
+  GmToUb(l_x, x, size);
+  GmToUb(l_y, y, size);
+
+  CastExtend(l_y, l_x, size, l_tmp);
+
+  UbToGm(y, l_y, size);
+}
+
+template<typename InT, typename OutT>
+void CastExtendTest(int size, std::function<OutT(int index, InT src)> expectGen,
+  std::function<InT(int index)> srcGen, std::function<bool(OutT a, OutT b)> compare
+) {
+  // 构造测试输入和预期结果
+  auto *x = (InT*)AscendC::GmAlloc(sizeof(InT) * size);
+  auto *y = (OutT*)AscendC::GmAlloc(sizeof(OutT) * size);
+
+  OutT expect[size];
+
+  for (int i = 0; i < size; i++) {
+    auto srcGenValue = srcGen(i);
+    auto expectGenValue = expectGen(i, x[i]);
+    x[i] = srcGenValue;
+    expect[i] = expectGenValue;
+  }
+
+  // 构造Api调用函数
+  auto kernel = [](int size, InT *x, OutT *y) {
+    CastExtendCalc<InT, OutT>(x, y, size);
+  };
+
+  // 调用kernel
+  AscendC::SetKernelMode(KernelMode::AIV_MODE);
+  ICPU_RUN_KF(kernel, 1, size, x, y);
+
+  // 验证结果
+  int diff_count = 0;
+  for (int i = 0; i < size; i++) {
+    auto xValue = x[i];
+    auto yValue = y[i];
+    auto expectValue = expect[i];
+    if (!compare(yValue, expectValue)) {
+      diff_count++;
+    }
+  }
+
+  EXPECT_EQ(diff_count, 0);
+}
+
 constexpr uint8_t CastGen(const int index) {
   return index % gen_index_two;
 }
@@ -45,7 +106,7 @@ constexpr bool CastCompare(const float a, const float b) {
   return true;
 }
 
-constexpr float ExpectGen(const int index, const float x) {
+constexpr float ExpectGenU82F32(const int index, const float x) {
   return (float)(index % gen_index_two);
 }
 
@@ -54,7 +115,7 @@ class TestApiCastUint8 : public ::testing::Test, public testing::WithParamInterf
 
 TEST_P(TestApiCastUint8, Calc) {
   const int size = this->GetParam();
-  UnaryTest<uint8_t, float>(size, CastExtend<uint8_t, float>, ExpectGen, CastGen, CastCompare);
+  CastExtendTest<uint8_t, float>(size, ExpectGenU82F32, CastGen, CastCompare);
 }
 
 INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastUint8,
@@ -91,7 +152,7 @@ class TestApiCastS642U8 : public ::testing::Test, public testing::WithParamInter
 
 TEST_P(TestApiCastS642U8, Calc) {
   const int size = this->GetParam();
-  UnaryTest<int64_t, uint8_t>(size, CastExtend<int64_t, uint8_t>, ExpectGenS642U8, CastGenS642U8, CastCompareS642U8);
+  CastExtendTest<int64_t, uint8_t>(size, ExpectGenS642U8, CastGenS642U8, CastCompareS642U8);
 }
 
 INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastS642U8,
@@ -127,7 +188,7 @@ class TestApiCastS642F16 : public ::testing::Test, public testing::WithParamInte
 
 TEST_P(TestApiCastS642F16, Calc) {
   const int size = this->GetParam();
-  UnaryTest<int64_t, half>(size, CastExtend<int64_t, half>, ExpectGenS642F16, CastGenS642F16, CastCompareS642F16);
+  CastExtendTest<int64_t, half>(size, ExpectGenS642F16, CastGenS642F16, CastCompareS642F16);
 }
 
 INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastS642F16,
@@ -171,7 +232,7 @@ class TestApiCastF162S64 : public ::testing::Test, public testing::WithParamInte
 
 TEST_P(TestApiCastF162S64, Calc) {
   const int size = this->GetParam();
-  UnaryTest<half, int64_t>(size, CastExtend<half, int64_t>, ExpectGenF162S64, CastGenF162S64, CastCompareF162S64);
+  CastExtendTest<half, int64_t>(size, ExpectGenF162S64, CastGenF162S64, CastCompareF162S64);
 }
 
 INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastF162S64,
@@ -185,3 +246,47 @@ INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastF162S64,
                            /* mix block, repeat, max repeat*/
                            ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
                              (ONE_BLK_SIZE - sizeof(int64_t))) / sizeof(int64_t)));
+
+constexpr uint32_t CastGenUint2Int(const int index) {
+  if (index % gen_index_two == 0) {
+    return (uint32_t)0xFFFFFF85;
+  }
+  if (index % gen_index_three == 0) {
+    return uint32_t((index / gen_index_div) * 100 -1);
+  }
+  return uint32_t(index / gen_index_div);
+}
+
+constexpr bool CastCompareUint2Int(const int32_t a, const int32_t b) {
+  return (a == b);
+}
+
+constexpr int32_t ExpectGenUint2Int(const int index, const uint32_t x) {
+  if (index % gen_index_two == 0) {
+    return int32_t(0xFFFFFF85);
+  }
+  if (index % gen_index_three == 0) {
+    return int32_t((index / gen_index_div) * 100 -1);
+  }
+  return int32_t(index / gen_index_div);
+}
+
+class TestApiCastUint2Int : public ::testing::Test, public testing::WithParamInterface<size_t> {
+};
+
+TEST_P(TestApiCastUint2Int, Calc) {
+  const int size = this->GetParam();
+  CastExtendTest<uint32_t, int32_t>(size, ExpectGenUint2Int, CastGenUint2Int, CastCompareUint2Int);
+}
+
+INSTANTIATE_TEST_SUITE_P(DiffLength, TestApiCastUint2Int,
+                         ::testing::Values(
+                           /* 1 block */ ONE_BLK_SIZE / sizeof(int32_t),
+                           /* 1 repeat */ ONE_REPEAT_BYTE_SIZE / sizeof(int32_t),
+                           /* max repeat */ MAX_REPEAT_NUM *ONE_REPEAT_BYTE_SIZE / sizeof(int32_t),
+                           /* less than 1 block */ (ONE_BLK_SIZE - sizeof(int32_t)) / sizeof(int32_t),
+                           /* less than 1 repeat */ (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) / sizeof(int32_t),
+                           /* less than max repeat */ (MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE / sizeof(int32_t),
+                           /* mix block, repeat, max repeat*/
+                           ((MAX_REPEAT_NUM - 1) * ONE_REPEAT_BYTE_SIZE + (ONE_REPEAT_BYTE_SIZE - ONE_BLK_SIZE) +
+                             (ONE_BLK_SIZE - sizeof(int32_t))) / sizeof(int32_t)));

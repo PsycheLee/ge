@@ -2,6 +2,7 @@ add_library(test_ascendc OBJECT
     ./test_utils.cpp
     ./test_transpose.cpp
     ./test_broadcast.cpp
+    ./test_cast.cpp
     ./test_clipbyvalue.cpp
     ./test_pow.cpp
     ./test_reduceprod.cpp

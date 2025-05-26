@@ -87,6 +87,14 @@ inline __aicore__ void CastWithTwoTransfer(const AscendC::LocalTensor<OutT> &dst
 }
 
 template <typename InT, typename OutT>
+inline __aicore__ void CastWithOr(const AscendC::LocalTensor<OutT> &dst, const AscendC::LocalTensor<InT> &src,
+                                           const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
+  LocalTensor<int16_t> src_tmp = src.template ReinterpretCast<int16_t>();
+  LocalTensor<int16_t> dst_tmp = dst.template ReinterpretCast<int16_t>();
+  AscendC::Or(dst_tmp, src_tmp, src_tmp, size * sizeof(InT) / sizeof(int16_t));
+}
+
+template <typename InT, typename OutT>
 inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const AscendC::LocalTensor<InT> &src,
                                   const uint32_t size, LocalTensor<uint8_t> &tmp_buf) {
   if constexpr (AscendC::IsSameType<InT, uint8_t>::value && !AscendC::IsSameType<OutT, half>::value) {
@@ -101,6 +109,12 @@ inline __aicore__ void CastExtend(const AscendC::LocalTensor<OutT> &dst, const A
   } else if constexpr (AscendC::IsSameType<InT, half>::value && AscendC::IsSameType<OutT, int64_t>::value) {
     // if input type is half, and output type is int64, first cast it to float, then cast from float to int64
     CastWithOneTransfer<InT, OutT, float>(dst, src, size, tmp_buf);
+  } else if constexpr (
+    (AscendC::SupportType<InT, uint32_t, int32_t>() && AscendC::SupportType<OutT, uint32_t, int32_t>()) ||
+    (AscendC::SupportType<InT, uint16_t, int16_t>() && AscendC::SupportType<OutT, uint16_t, int16_t>()) ||
+    (AscendC::SupportType<InT, uint8_t, int8_t>() && AscendC::SupportType<OutT, uint8_t, int8_t>()) ||
+    (AscendC::SupportType<InT, uint64_t, int64_t>() && AscendC::SupportType<OutT, uint64_t, int64_t>())) {
+    CastWithOr(dst, src, size, tmp_buf);
   } else {
     AscendC::Cast(dst, src, GetRoundMode<InT, OutT>(), size);
   }
