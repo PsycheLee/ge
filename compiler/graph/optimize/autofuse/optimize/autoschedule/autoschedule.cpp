@@ -168,10 +168,8 @@ Status Scheduler::Tiling(std::vector<ascir::AxisId> &tile_out_axes) {
   bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
   if (non_reduce_outer_axes.size() > 1UL) {
     if (has_gather) {
-      // scalar == input[0].repeat.size() - 1 --> gather尾轴场景
-      if (attr_axis == params_size - 1 && attr_axis != 0) {
-        tiling_case_.block_tiling_id = non_reduce_outer_axes[0];
-      }
+      // gather方案，尾轴和非尾轴场景暂时都使用同样的外轴切B、内轴切T的方案。
+      tiling_case_.block_tiling_id = non_reduce_outer_axes[0];
     } else {
       auto new_axis = graph_.MergeAxis(non_reduce_outer_axes);
       tiling_case_.block_tiling_id = new_axis->id;
@@ -798,7 +796,7 @@ void AutoSchedule::GenTilingCase(std::vector<TilingCase> &tiling_cases) {
   int64_t attr_axis = -1L;
   int64_t params_size = -1L;
   bool has_gather = ScheduleUtils::GetGatherParams(graph_, attr_axis, params_size);
-  if (has_gather && (attr_axis == params_size - 1 && attr_axis != 0)) {
+  if (has_gather) {
     int64_t cnt = 0;
     for (const auto &y_id : axes_group_.y_group) {
       if (++cnt == 1) {

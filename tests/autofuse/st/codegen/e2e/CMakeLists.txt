@@ -44,6 +44,7 @@ add_library(e2e_com SHARED
     ./e2e_gather_abs_store.cpp
     ./e2e_load_erf_store.cpp
     ./e2e_load_scalar_sub_store.cpp
+    ./e2e_load_gather_abs_store.cpp
     )
 target_link_libraries(e2e_com PUBLIC
     -Wl,--no-as-needed
@@ -115,3 +116,7 @@ add_subdirectory(schedule_multi_group_ws_reuse_output)
 add_subdirectory(broadcast_multi_axes)
 add_subdirectory(load_erf_store)
 add_subdirectory(load_scalar_sub_store)
+add_subdirectory(load_gather_split_bt_t_abs_store)
+add_subdirectory(load_gather_split_t_bt_abs_store)
+add_subdirectory(load_gather_split_b_t_abs_store)
+add_subdirectory(load_gather_split_bt_abs_store)

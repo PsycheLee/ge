@@ -34,7 +34,7 @@ TEST_F(LoadRsumRAStoreSt, reduceSumTest) {
   ge::AscGraph test_graph("load_rsum_ra_store");
   std::string tilig_stub = R"(
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling)  load_rsum_ra_storeTilingData t = *(load_rsum_ra_storeTilingData*)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 )";
   LoadRsumRAStore_BeforeAutofuse(test_graph, ge::DT_FLOAT);
   LoadRsumRAStore_AfterAutofuse(test_graph, ge::DT_FLOAT);

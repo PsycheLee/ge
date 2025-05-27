@@ -7,7 +7,7 @@ extern "C" bool CodegenTiling(const std::string &op_name, const std::vector<ge::
                               std::string &tiling_func) {
   std::stringstream ss;
 
-  ss << "extern \"C\" void GetTiling(load_rsum_ra_storeTilingData& tiling_data) {" << std::endl;
+  ss << "extern \"C\" void GetTiling(AutofuseTilingData& tiling_data) {" << std::endl;
   ss << "  tiling_data.set_z1t_size(1);" << std::endl;
   ss << "  tiling_data.set_z1Tb_size(1);" << std::endl;
   ss << "  tiling_data.set_z2t_size(4);" << std::endl;

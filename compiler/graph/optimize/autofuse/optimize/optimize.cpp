@@ -829,7 +829,7 @@ Status Optimizer::GetNonContinuousAxisPairBySpecialRule(ascir::ImplGraph &impl_g
       }
       // scalar != input[0].repeat.size() - 1 --> gather非尾轴场景
       if (static_cast<size_t>(attr_axis) != node->inputs[0].attr.repeats.size() - 1) {
-        auto indices = node->inputs[0].attr.repeats;
+        auto indices = node->inputs[1].attr.repeats;
         attr_axis = attr_axis + indices.size() - 1;
         non_continuous_pair.emplace(axis[attr_axis], axis[attr_axis + 1]);
       }
