@@ -1543,7 +1543,8 @@ Status ApiCall::Init(const ascir::NodeView& node) {
 
 Status ApiCall::ParseAttr(const ascir::NodeView& node) {
   if (IsOps<Concat>(node)) {
-    api_attr.use_concat_small_tail_api = ascir::utils::UseSmallTailConcatApi(*node);
+    // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
+    ge::AttrUtils::GetBool(node->GetOpDesc(), "_concat_small_tail", api_attr.use_concat_small_tail_api);
   }
 
   return ge::SUCCESS;

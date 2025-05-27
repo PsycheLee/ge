@@ -2210,7 +2210,7 @@ TEST(CodegenKernel, ConcatApicallWithSmallTail) {
   concat->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   concat->outputs[0].attr.que.id = 3;
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-
+  ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   // add load1 tensor
@@ -2320,7 +2320,7 @@ TEST(CodegenKernel, ConcatApicallWithSmallTailUnpaded) {
   concat->outputs[0].attr.mem.alloc_type = ge::AllocType::kAllocTypeQueue;
   concat->outputs[0].attr.que.id = 3;
   concat->outputs[0].attr.opt.merge_scope = ge::kIdNone;
-
+  ge::AttrUtils::SetBool(concat->GetOpDesc(), "_concat_small_tail", true);
   codegen::Tiler tiler;
   codegen::TPipe tpipe("tpipe", tiler);
   // add load1 tensor

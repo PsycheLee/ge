@@ -461,6 +461,11 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
     node->outputs[0].attr.vectorized_strides = node->inputs[0].attr.vectorized_strides;
     return ge::SUCCESS;
   }
+  bool is_concat_small_tail_kernel = (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) &&
+      ascir::utils::UseSmallTailConcatApi(*node);
+  GE_LOGI_IF(is_concat_small_tail_kernel, "[%s] will use small tail kernel impl", node->GetNamePtr());
+  // TTODO 消除Brc后可能会导致repeat不连续，先用attr规避，后续整改
+  (void) ge::AttrUtils::SetBool(node->GetOpDesc(), "_concat_small_tail", is_concat_small_tail_kernel);
   for (auto &output : node->outputs()) {
     GE_ASSERT_NOTNULL(output);
     const auto &output_attr = output->attr;
@@ -470,9 +475,6 @@ Status Scheduler::AlignVectorizedStrides(const ascir::NodeView &node, bool has_r
     bool has_non_zero_stride = false;
     bool last_brc_before_reduce = false;
     bool is_last_axis_need_align = has_reduce && IsLastAxisNeedAlign(output_attr);
-    bool is_concat_small_tail_kernel = (node->attr.api.compute_type == ge::ComputeType::kComputeConcat) &&
-        ascir::utils::UseSmallTailConcatApi(*node);
-    GE_LOGI_IF(is_concat_small_tail_kernel, "[%s] will use small tail kernel impl", node->GetNamePtr());
     for (auto axis_id = output_attr.vectorized_axis.rbegin(); axis_id != output_attr.vectorized_axis.rend();
          ++axis_id) {
       auto iter = std::find(output_attr.axis.begin(), output_attr.axis.end(), *axis_id);

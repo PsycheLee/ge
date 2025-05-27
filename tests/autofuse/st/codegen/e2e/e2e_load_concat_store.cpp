@@ -1227,4 +1227,6 @@ void LoadConcatStore_SmallTailAfterScheduler(AscGraph &graph, int32_t alignment)
 
 void LoadConcatStore_SmallTailAfterQueBufAlloc(AscGraph &graph) {
   LoadConcatStore_AfterQueBufAlloc(graph);
+  auto node = graph.FindNode("concat");
+  ge::AttrUtils::SetBool(node->GetOpDesc(), "_concat_small_tail", true);
 }
