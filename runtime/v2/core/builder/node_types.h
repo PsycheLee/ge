@@ -39,6 +39,10 @@ inline bool IsIfOrCaseType(const char *const node_type) {
   return std::any_of(ge::kIfOpTypes.begin(), ge::kIfOpTypes.end(), func) ||
          std::any_of(ge::kCaseOpTypes.begin(), ge::kCaseOpTypes.end(), func);
 }
+inline bool IsCaseType(const char *const node_type) {
+  auto func = [&node_type](const std::string &type) { return (strcmp(node_type, type.c_str()) == 0); };
+  return std::any_of(ge::kCaseOpTypes.begin(), ge::kCaseOpTypes.end(), func);
+}
 inline bool IsWhileType(const char *const node_type) {
   auto func = [&node_type](const std::string &type) { return (strcmp(node_type, type.c_str()) == 0); };
   return std::any_of(ge::kWhileOpTypes.begin(), ge::kWhileOpTypes.end(), func);
@@ -114,6 +118,19 @@ inline bool IsExecuteOpFuncNode(const char *const node_type) {
   return (strcmp(node_type, "ExecuteOpFunc") == 0);
 }
 
+inline bool IsBuildTensorNode(const char *const node_type) {
+  return ((strcmp(node_type, "BuildTensor") == 0) || (strcmp(node_type, "BuildTensorStorage") == 0) ||
+          (strcmp(node_type, "BuildTensorPureShape") == 0));
+}
+
+inline bool IsIdentityNode(const char *const node_type) {
+    return ((strcmp(node_type, "IdentityAddr") == 0) || (strcmp(node_type, "IdentityShapeAndAddr") == 0));
+}
+
+inline bool IsSplitDataTensorNode(const char *const node_type) {
+  return (strcmp(node_type, "SplitDataTensor") == 0);
+}
+
 inline bool IsSplitTensorNode(const char *const node_type) {
   return ((strcmp(node_type, "SplitDataTensor") == 0) || (strcmp(node_type, "SplitConstTensor") == 0));
 }
@@ -141,10 +158,15 @@ inline bool IsAllocNode(const char *const node_type) {
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kAllocKernels.begin(), kAllocKernels.end(), func);
 }
+inline bool IsAllocHostNode(const char *const node_type) {
+  return (strcmp(node_type, "AllocHostCpuOutputMemory") == 0) || (strcmp(node_type, "AllocMemHost") == 0) ||
+         (strcmp(node_type, "MakeSureTensorAtHost") == 0);
+}
 inline bool IsFreeNode(const char *const node_type) {
-  static std::vector<const char *> kFreeKernels = {"FreeMemory",       "FreeMemHbm",  "FreeBatchHbm",
-                                                   "FreeTensorMemory", "FreeFftsMem", "FreeBatchFftsMems",
-                                                   "FreeFixedFeatureMemory"};
+  static std::vector<const char *> kFreeKernels = {
+      "FreeMemory",   "FreeMemHbm",        "FreeBatchHbm",           "FreeTensorMemory",
+      "FreeFftsMem",  "FreeBatchFftsMems", "FreeFixedFeatureMemory", "FreeMemoryHoldAddr",
+      "FreeMemHbmHoldAddr", "FreeBatchHbmHoldAddr"};
   auto func = [&node_type](const char *const type) { return (strcmp(node_type, type) == 0); };
   return std::any_of(kFreeKernels.begin(), kFreeKernels.end(), func);
 }

@@ -32,6 +32,7 @@ Status StreamActiveTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index);
   GE_CHECK_NOTNULL(op_desc);
   op_index_ = op_index;
+  op_desc_ = op_desc;
   std::vector<uint32_t> active_stream_index_list;
   if (!AttrUtils::GetListInt(op_desc, ATTR_NAME_ACTIVE_STREAM_LIST, active_stream_index_list)) {
     REPORT_INNER_ERROR("E19999", "Get Attr:%s in op:%s(%s) fail", ATTR_NAME_ACTIVE_STREAM_LIST.c_str(),
@@ -61,17 +62,18 @@ Status StreamActiveTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
 
   active_stream_ = davinci_model_->GetStreamList()[static_cast<size_t>(active_stream_index_list[internal_index])];
   active_stream_id_ = stream_active_def.active_stream_id();
-  GELOGI("InitStreamActiveTaskInfo Init Success, index:%zu, active stream:%p, stream id:%u.",
-         internal_index, active_stream_, active_stream_id_);
+
+  GELOGI("InitStreamActiveTaskInfo Init Success, index:%zu, active stream: %p, active stream id: %u, "
+         "logic stream id: %u, stream: %p.",
+         internal_index, active_stream_, active_stream_id_, task_def.stream_id(), stream_);
 
   return SUCCESS;
 }
 
 Status StreamActiveTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("StreamActiveTaskInfo Distribute Start.");
-  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
-  GE_CHECK_NOTNULL(op_desc);
-  SetTaskTag(op_desc->GetName().c_str());
+  SetTaskTag(op_desc_->GetName().c_str());
   const rtError_t rt_ret = rtStreamActive(active_stream_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtStreamActive failed, ret:%d", rt_ret);
@@ -79,7 +81,11 @@ Status StreamActiveTaskInfo::Distribute() {
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
-  GELOGI("StreamActiveTaskInfo Distribute Success. active stream:%p.", active_stream_);
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+  GELOGI("StreamActiveTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

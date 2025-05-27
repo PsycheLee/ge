@@ -38,6 +38,9 @@
 #include "graph/load/graph_loader.h"
 #include "exec_runtime/execution_runtime.h"
 #include "runtime/local_execution_runtime.h"
+#include "common/platform_info_util.h"
+
+#include <init/gelib.h>
 
 namespace ge {
 void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<GeTensor> &ge_outputs,
@@ -60,6 +63,7 @@ void CopyGeOutputsMemToUserOutputs(const rtStream_t stream, const std::vector<Ge
 namespace {
 const int32_t kDumpStatus = 0;
 const int32_t kDecimalSystem = 10;
+const int32_t kSocVersionLen = 50;
 
 Status CheckReuseMemoryOption(const std::map<std::string, std::string> &options) {
   auto iter = options.find(OPTION_EXEC_DISABLE_REUSED_MEMORY);
@@ -149,7 +153,22 @@ Status InnerSession::Initialize() {
     GELOGW("[InnerSession:%lu] session already initialize.", session_id_);
     return SUCCESS;
   }
+  PlatformInfoUtil::parseAicoreNumOption(options_);
 
+  std::map<std::string, std::string>::const_iterator it = options_.find(ge::SOC_VERSION);
+  if (it == options_.end()) {
+    char version[kSocVersionLen] = {0};
+    rtError_t rt_ret = rtGetSocVersion(version, kSocVersionLen);
+    GE_IF_BOOL_EXEC(rt_ret != RT_ERROR_NONE,
+        REPORT_CALL_ERROR("E19999", "rtGetSocVersion failed.");
+        GELOGE(rt_ret, "[Get][SocVersion]rtGetSocVersion failed");
+        return FAILED;)
+    GELOGI("Succeeded in getting SOC_VERSION[%s] from runtime in InnerSession::Initialize.", version);
+    options_.insert(std::make_pair(ge::SOC_VERSION, version));
+  }
+
+  ModelHelper model_helper;
+  GE_CHK_STATUS_RET(model_helper.GetHardwareInfo(options_), "[Get][Hardware]InnerSession Initialize: Get hardware info failed.");
   logLevel_ = dlog_getlevel(GE_MODULE_NAME, nullptr);
   // If the global options and the session options are duplicated, the session options is preferred.
   auto all_options = options_;

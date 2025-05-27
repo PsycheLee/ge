@@ -60,6 +60,7 @@ class TaskScheduler {
 
  private:
   ge::Status StartUp();
+  void RecycleTaskWhenExecuteFailed();
   bool ExecuteTasks(TaskWorkerId *curr_worker_group_ids);
   ge::Status RecycleTasks();
   void GetAllThreadId(std::vector<uint32_t> &all_thread_id);
@@ -77,6 +78,7 @@ class TaskScheduler {
  private:
   bool has_launched_{false};
   size_t schedule_limit_{0U};
+  bool force_quit_{false};
 
  private:
   std::unique_ptr<TaskProducer> task_producer_;

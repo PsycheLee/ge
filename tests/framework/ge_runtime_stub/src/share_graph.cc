@@ -924,6 +924,40 @@ ge::ComputeGraphPtr ShareGraph::MultiStreamWithHostMemAccessCrossStream(int64_t 
   return graph;
 }
 
+ge::ComputeGraphPtr ShareGraph::ReshapeAbnormalGraph() {
+  auto data_0 = OP_DATA(0).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_INT64, {1, 1, 4, 4});
+
+  std::vector<int64_t> const_data_0{8, 2};
+  GeTensorDesc const_tensor_desc_0(GeShape(vector<int64_t>{2}), FORMAT_NCHW, DT_INT64);
+  GeTensorPtr const_tensor_0 = std::make_shared<GeTensor>(
+      const_tensor_desc_0, reinterpret_cast<uint8_t *>(const_data_0.data()), sizeof(int64_t) * const_data_0.size());
+  auto constant_0 = OP_CFG(CONSTANT).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_INT64, {2}).Weight(const_tensor_0);
+  auto reshape_0 = OP_CFG(RESHAPE).InCnt(2).OutCnt(1);
+  auto abs_0 = OP_CFG("Abs").InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, DT_INT64, {8, 4});
+  auto reshape_1 = OP_CFG(RESHAPE).InCnt(1).OutCnt(1);
+
+  DEF_GRAPH(g) {
+    CHAIN(NODE("data_0", data_0)->EDGE(0, 0)->NODE("reshape_0", reshape_0));
+    CHAIN(NODE("constant_0", constant_0)->EDGE(0, 1)->NODE("reshape_0", reshape_0));
+
+    CHAIN(NODE("reshape_0", reshape_0)->EDGE(0, 0)->NODE("abs_0", abs_0));
+    CHAIN(NODE("abs_0", abs_0)->EDGE(0, 0)->NODE("reshape_1", reshape_1));
+    CHAIN(NODE("reshape_1")->EDGE(0, 0)->NODE("netoutput", NETOUTPUT));
+  };
+  auto compute_graph = ToComputeGraph(g);
+  auto reshape_0_node = compute_graph->FindNode("reshape_0");
+  auto reshape_0_opdesc = reshape_0_node->GetOpDesc();
+  reshape_0_opdesc->UpdateInputDesc(0, GeTensorDesc(GeShape({1, 1, 4, 4}), FORMAT_NCHW, DT_INT64));
+  reshape_0_opdesc->UpdateInputDesc(1, GeTensorDesc(GeShape({2}), FORMAT_NCHW, DT_INT64));
+  reshape_0_opdesc->UpdateOutputDesc(0, GeTensorDesc(GeShape({8, 4}), FORMAT_NCHW, DT_INT64));
+
+  auto reshape_1_node = compute_graph->FindNode("reshape_1");
+  auto reshape_1_opdesc = reshape_1_node->GetOpDesc();
+  reshape_1_opdesc->UpdateInputDesc(0, GeTensorDesc(GeShape({8, 4}), FORMAT_NCHW, DT_INT64));
+  reshape_1_opdesc->UpdateOutputDesc(0, GeTensorDesc(GeShape({16}), FORMAT_NCHW, DT_INT64));
+  return compute_graph;
+}
+
 /*
  *             data1
  *                |

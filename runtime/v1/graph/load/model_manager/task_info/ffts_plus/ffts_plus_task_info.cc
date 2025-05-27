@@ -400,6 +400,7 @@ Status FftsPlusTaskInfo::UpdateHostArgs(const std::vector<uint64_t> &active_mem_
 }
 
 Status FftsPlusTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("FftsPlusTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
   const TaskProfGuarder prof_guarder(this);
 
@@ -427,14 +428,12 @@ Status FftsPlusTaskInfo::Distribute() {
   GELOGI("FftsPlusTaskInfo Distribute Success, node_name:[%s], subgraph_name:[%s] stream_id:%u, task_id:%u.",
          op_desc_->GetNamePtr(), op_desc_->GetSubgraphInstanceName(0).c_str(), stream_id_, task_id_);
   DumpFftsPlusTask(desc_buf_host_, desc_buffer_len_, stream_id_, task_id_);
+
   return SUCCESS;
 }
 
 Status FftsPlusTaskInfo::Release() {
-  for (auto &ext_info_addr : ext_info_addrs_) {
-    GE_FREE_RT_LOG(ext_info_addr);
-  }
-
+  ext_info_addrs_.clear();
   CleanRtFftsPlusTask(ffts_plus_task_info_);
   return SUCCESS;
 }
@@ -629,9 +628,8 @@ int64_t FftsPlusTaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const {
 
 Status FftsPlusTaskInfo::InitTilingInfo() {
   ffts_flus_args_helper_->SetTilingDataLen(tiling_data_len_);
-  void *tiling_data_dev;
-  GE_ASSERT_RT_OK(rtMalloc(&tiling_data_dev, static_cast<uint64_t>(tiling_data_len_ + kDescBufAlignedBytes),
-                           RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+  void *tiling_data_dev = davinci_model_->MallocDynamicMemory(
+      static_cast<size_t>(tiling_data_len_ + kDescBufAlignedBytes));
   GE_ASSERT_NOTNULL(tiling_data_dev);
   ext_info_addrs_.emplace_back(tiling_data_dev);
   ffts_flus_args_helper_->SetTilingDataDev(tiling_data_dev);

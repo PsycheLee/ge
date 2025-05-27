@@ -110,6 +110,8 @@ Status CmoAddrTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const 
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
                     io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}),
                     "args io addrs updater init failed.");
+
+  GELOGI("CmoAddrTaskInfo Init Success, logic stream id: %u, stream: %p", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -128,6 +130,7 @@ Status CmoAddrTaskInfo::GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo>
 }
 
 Status CmoAddrTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("CmoAddrTaskInfo Distribute Start, op:[%s].", op_desc_->GetNamePtr());
   SetTaskTag(op_desc_->GetNamePtr());
   GE_CHK_RT_RET(rtCmoAddrTaskLaunch(args_, sizeof(rtCmoAddrInfo), cmo_op_code_, stream_, 0U));
@@ -137,6 +140,9 @@ Status CmoAddrTaskInfo::Distribute() {
   GE_ASSERT_NOTNULL(addr_info_);
   addr_info_->resv0 = rts_sqe.resv0;
   addr_info_->resv1 = rts_sqe.resv1;
+
+  is_support_redistribute_ = true;
+  GELOGI("CmoAddrTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

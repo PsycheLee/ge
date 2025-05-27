@@ -229,6 +229,7 @@ graphStatus HeterogeneousPartitioner::MergeDuplicateDataNodes(const ComputeGraph
     const auto merge_from = merged_subgraph->FindNode(datas_to_merge[i]);
     GE_ASSERT_NOTNULL(merge_from, "[Get][Node] %s failed.", datas_to_merge[i].c_str());
     auto peer_data_anchors = merge_from->GetOutDataAnchor(0)->GetPeerInDataAnchors();
+    GE_ASSERT_NOTNULL(merge_from->GetOutDataAnchor(0), "[Get][Node] %s out0 failed.", datas_to_merge[i].c_str());
     for (const auto &peer_data_anchor : peer_data_anchors) {
       GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveEdge(merge_from->GetOutDataAnchor(0), peer_data_anchor),
                               "[Remove][Edge] from %s to %s", merge_from->GetNamePtr(),
@@ -455,6 +456,7 @@ graphStatus HeterogeneousPartitioner::MergeSubNetOutputs(
                                                    sub_node_in_2_pc_out),
                           "[Make][MergedSubNetOutputOp] failed.");
   const auto &merged_netoutput = merged_subgraph->AddNode(merged_sub_netoutput_op);
+  GE_ASSERT_NOTNULL(merged_netoutput);
   const auto &merged_netoutput_opdesc = merged_netoutput->GetOpDesc();
   GE_ASSERT_NOTNULL(merged_netoutput_opdesc);
   GE_ASSERT_GRAPH_SUCCESS(UpdateMergedNetOutputRelation(need_merge_netoutputs, merged_netoutput));

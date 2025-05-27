@@ -116,6 +116,7 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_release) {
 
   kernel_ex_task_info.input_output_addr_ = nullptr;
   rtMalloc(&kernel_ex_task_info.kernel_buf_, 64, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
+  rtFree(kernel_ex_task_info.kernel_buf_);
   EXPECT_EQ(kernel_ex_task_info.Release(), SUCCESS);
 
   void *addr = nullptr;
@@ -124,6 +125,8 @@ TEST_F(UtestKernelExTaskInfo, success_kernel_ex_task_release) {
   rtMalloc(&kernel_ex_task_info.kernel_buf_, 64, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   rtMalloc(&kernel_ex_task_info.input_output_addr_, 64, RT_MEMORY_HBM, GE_MODULE_NAME_U16);
   ptr = kernel_ex_task_info.input_output_addr_;
+  rtFree(addr);
+  rtFree(kernel_ex_task_info.kernel_buf_);
   EXPECT_EQ(kernel_ex_task_info.Release(), SUCCESS);
   rtFree(ptr);
 }
@@ -573,7 +576,11 @@ TEST_F(UtestKernelExTaskInfo, blocking_aicpu_op) {
   DavinciModel davinci_model(0, nullptr);
   kernel_ex_task_info.davinci_model_ = &davinci_model;
   EXPECT_EQ(kernel_ex_task_info.InitTaskExtInfo(kernel_ex_def.kernel_ext_info(), op_desc), SUCCESS);
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(kernel_ex_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(kernel_ex_task_info.IsSupportReDistribute());
+  EXPECT_EQ(kernel_ex_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   kernel_ex_task_info.Release();
   kernel_ex_task_info.op_desc_ = op_desc;
   EXPECT_EQ(kernel_ex_task_info.InitTaskExtInfo(kernel_ex_def.kernel_ext_info(), op_desc), SUCCESS);

@@ -19,10 +19,12 @@ namespace bg {
 class BaseOptimizer {
  public:
   BaseOptimizer &AddPass(std::string name, std::unique_ptr<Pass> pass);
+  BaseOptimizer &AddOncePass(std::string name, std::unique_ptr<Pass> pass);
   ge::graphStatus Run(ge::ExecuteGraph *const graph, bool &changed);
 
  private:
   std::vector<std::pair<std::string, std::unique_ptr<Pass>>> passes_;
+  std::vector<std::pair<std::string, std::unique_ptr<Pass>>> once_passes_;
 };
 }  // namespace bg
 }  // namespace gert

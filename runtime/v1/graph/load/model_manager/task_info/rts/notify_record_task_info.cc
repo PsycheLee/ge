@@ -55,16 +55,14 @@ Status NotifyRecordTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   }
 
   notify_ = notifyList[static_cast<size_t>(task_def.notify_id())];
-
+  GELOGI("NotifyRecordTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status NotifyRecordTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("NotifyRecordTaskInfo Distribute Start.");
-  const auto op_desc = davinci_model_->GetOpByIndex(op_index_);
-  if (op_desc != nullptr) {
-    SetTaskTag(op_desc->GetName().c_str());
-  }
+  SetTaskTag(op_desc_->GetName().c_str());
   const rtError_t rt_ret = rtNotifyRecord(notify_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtNotifyRecord failed, ret:%d", rt_ret);
@@ -72,6 +70,8 @@ Status NotifyRecordTaskInfo::Distribute() {
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
+  is_support_redistribute_ = true;
+  GELOGI("NotifyRecordTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

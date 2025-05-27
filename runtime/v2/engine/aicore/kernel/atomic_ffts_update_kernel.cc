@@ -200,7 +200,7 @@ ge::graphStatus FFTSUpdateAtomicArgs(KernelContext *context) {
       InitCtxIoAddrs(io_index, reinterpret_cast<memory::FftsMemBlock *>(addrs_data[clear_work_idx]), thread_para,
                      flush_data, args_host_data);
     } else {
-      InitL1WorkAddrs(io_index, reinterpret_cast<memory::MultiStreamMemBlock *>(addrs_data[clear_work_idx])->GetAddr(),
+      InitL1WorkAddrs(io_index, reinterpret_cast<GertTensorData *>(addrs_data[clear_work_idx])->GetAddr(),
                       flush_data, args_host_data);
     }
     io_index++;

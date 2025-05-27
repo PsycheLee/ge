@@ -457,6 +457,7 @@ const std::string kNumaStr = "./numa_cfg.json";
 }
 
 TEST_F(GeIrBuildTest, test_build_and_save_flow_model) {
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   map<std::string, std::string> graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
   map<std::string, std::string> sess_options = ge::GetThreadLocalContext().GetAllSessionOptions();
   map<std::string, std::string> global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
@@ -501,12 +502,13 @@ TEST_F(GeIrBuildTest, test_build_and_save_flow_model) {
   std::string output_file = "saved_model.om";
   std::string group_name_info;
   (void)ge::GetThreadLocalContext().GetOption(OPTION_EXEC_HCOM_GROUPLIST, group_name_info);
-  EXPECT_TRUE(group_name_info.find("tp_group_name_0") != std::string::npos);
+  EXPECT_TRUE(group_name_info.find("tp_group_name_0") != std::string::npos);  // Actual: false
   EXPECT_EQ(aclgrphSaveModel(output_file, model_buffer_data), SUCCESS);
   aclgrphBuildFinalize();
   remove(kTpRelation.c_str());
   remove(kNumaStr.c_str());
   OfflineModelConfigParser::Instance().Reset();
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
 TEST_F(GeIrBuildTest, test_build_flowmodel_failed_error_hcom) {
@@ -2247,6 +2249,7 @@ TEST_F(GeIrBuildTest, TestScreenPrintMode_err) {
 }
 
 TEST_F(GeIrBuildTest, TestSocVersionCheck_ok) {
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   BenchEnv::Init();
   ge::GEFinalize();
   GeRunningEnvFaker ge_env;
@@ -2278,6 +2281,7 @@ TEST_F(GeIrBuildTest, TestSocVersionCheck_ok) {
   EXPECT_EQ(soc_version, "Ascend910");
   EXPECT_EQ(arch_type, "0");
   ReInitGe();
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
 TEST_F(GeIrBuildTest, TestSocVersionCheck_ok_Nano) {

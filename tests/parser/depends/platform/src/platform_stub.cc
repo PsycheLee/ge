@@ -63,3 +63,19 @@ bool fe::PlatFormInfos::GetPlatformResWithLock(const std::string &label,
   }
   return true;
 }
+
+bool fe::PlatFormInfos::Init() {
+  return true;
+}
+
+bool fe::PlatFormInfos::LoadFromBuffer(const char *buf_ptr, const size_t buf_len) {
+  return true;
+}
+
+uint32_t fe::PlatFormInfos::GetCoreNumByType(const std::string &core_type) {
+  return 8U;
+}
+
+void fe::PlatFormInfos::SetCoreNum(const uint32_t &core_num) {
+  return;
+}

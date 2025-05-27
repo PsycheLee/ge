@@ -56,6 +56,7 @@ class DSATaskInfo : public TaskInfo {
   uint32_t task_id_{0U};
   uint32_t stream_id_{0U};
   uint32_t op_index_{0U};
+  OpDescPtr op_desc_{nullptr};
   DavinciModel *davinci_model_{nullptr};
   uint32_t dump_flag_{RT_KERNEL_DEFAULT};
   uint64_t hbm_workspace_args_{0UL};

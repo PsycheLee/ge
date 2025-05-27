@@ -226,6 +226,56 @@ TEST_F(UtestGraphPassesAtomicAddrCleanPass, GraphAtomicMix) {
   EXPECT_EQ(node2->GetInControlNodes().size(), 1U);  // op2 has control input from inserted atomic memset node
 }
 
+/*
+ *            variable1
+ *             /
+ *     const transdata1(need clean)
+ *      |    /
+ *     assign
+ *      |
+ *    transdata2(need clean, has attr ref_var_src_var_name: varialbe1)
+ *      |
+ *  NetOutput
+ */
+TEST_F(UtestGraphPassesAtomicAddrCleanPass, TransDataRefFromVariable_NeedCleanSeparately) {
+  auto con = NewNode("const", CONSTANT, 0, 1);
+  auto variable1 = NewNode("variable1", VARIABLE, 0, 1);
+  auto transdata1 = NewNode("transdata1", TRANSDATA, 1, 1);
+  auto transdata2 = NewNode("transdata2", TRANSDATA, 1, 1);
+  auto assign = NewNode("assign", ASSIGN, 2, 1);
+
+  transdata1->GetOpDesc()->SetAttr("atomic_output_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({0}));
+  transdata1->GetOpDesc()->SetOpKernelLibName("aicore_kernel");  // op0 need gen atomic task
+  transdata2->GetOpDesc()->SetAttr("atomic_output_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({0}));
+  transdata2->GetOpDesc()->SetOpKernelLibName("aicore_kernel");  // op0 need gen atomic task
+
+  ge::AttrUtils::SetStr(transdata2->GetOpDesc()->MutableOutputDesc(0), ge::REF_VAR_SRC_VAR_NAME, "variable1");
+  auto net_output = NewNode("NetOutput", NETOUTPUT, 1, 1);
+
+  GraphUtils::AddEdge(con->GetOutDataAnchor(0), assign->GetInDataAnchor(0));
+  GraphUtils::AddEdge(assign->GetOutDataAnchor(0), transdata2->GetInDataAnchor(0));
+  GraphUtils::AddEdge(variable1->GetOutDataAnchor(0), transdata1->GetInDataAnchor(0));
+  GraphUtils::AddEdge(transdata1->GetOutDataAnchor(0), assign->GetInDataAnchor(1));
+  GraphUtils::AddEdge(transdata2->GetOutDataAnchor(0), net_output->GetInDataAnchor(0));
+  std::shared_ptr<GELib> instancePtr = ge::GELib::GetInstance();
+  std::shared_ptr<OpsKernelManager> opsKernelManager =
+      std::make_shared<OpsKernelManager>(instancePtr->OpsKernelManagerObj());
+  auto opkernel = std::make_shared<TestOpsKernelInfoStore>();
+  instancePtr->OpsKernelManagerObj().ops_kernel_store_.insert(std::make_pair("aicore_kernel", opkernel));
+  auto ret = atomic_clean_pass_.Run(graph_);
+
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(1, CountOfAtomicMemsetNode());
+
+  bool clean_separately = false;
+  ge::AttrUtils::GetBool(transdata2->GetOpDesc(), "need_gentask_atomic", clean_separately);
+  EXPECT_TRUE(clean_separately);
+
+  bool clean_separately2 = false;
+  ge::AttrUtils::GetBool(transdata1->GetOpDesc(), "need_gentask_atomic", clean_separately2);
+  EXPECT_FALSE(clean_separately2);
+}
+
 TEST_F(UtestGraphPassesAtomicAddrCleanPass, GraphWithOneHcomAllReduceAtomicNode) {
   std::shared_ptr<GELib> instancePtr = ge::GELib::GetInstance();
   OpsKernelManager &ops_kernel_manager = instancePtr->OpsKernelManagerObj();

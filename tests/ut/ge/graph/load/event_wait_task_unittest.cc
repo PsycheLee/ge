@@ -48,7 +48,12 @@ TEST_F(UtestNotifyWaitTask, init_and_distribute_event_wait_task_info) {
   EXPECT_EQ(task_info.Init(task_def, &model), SUCCESS);
   EXPECT_EQ(task_info.davinci_model_->GetOpByIndex(task_info.op_index_)->GetName(), "op_name");
 
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 
 }  // namespace ge

@@ -48,7 +48,11 @@ TEST_F(UtestCmoBarrierTaskInfo, cmo_barrier_task_distribute_success) {
   domi::TaskDef task_def;
   CreateCmoBarrierTaskDef(davinci_model, task_def);
   CmoBarrierTaskInfo cmo_barrier_task_info;
+  domi::GetContext().is_online_model = true;
   cmo_barrier_task_info.Init(task_def, &davinci_model);
   EXPECT_EQ(cmo_barrier_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(cmo_barrier_task_info.IsSupportReDistribute());
+  EXPECT_EQ(cmo_barrier_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 }

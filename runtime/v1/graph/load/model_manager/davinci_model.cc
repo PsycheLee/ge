@@ -78,9 +78,9 @@ const std::string kAddrRefreshOpPath = "/UpdateModelParam";
 const std::string kMultiBatchNodePostfix = "_ascend_mbatch_batch_";
 const std::string kAddrRefreshOpBinId = "UpdateModelParam";
 const std::string kAicpuCustLoadPlatformInfo = "LoadCustPlatform";
+const std::string kMallocPurpose = "davinci_model_load";
 constexpr const char_t *kUndefinedOptype = "Undefined";
 constexpr const char_t *kStaticModelAddrFixed = "ge.exec.static_model_addr_fixed";
-constexpr const char_t *kHostInputIndexes = "ge.exec.hostInputIndexes";
 
 constexpr const char* K_INPUT = "Input";
 constexpr const char* K_OUTPUT = "Output";
@@ -329,7 +329,7 @@ void DavinciModel::DestroyResources() {
 
     OpDebugUnRegister();
 
-    GE_FREE_RT_LOG(l1_fusion_addr_);
+    l1_fusion_addr_ = nullptr;
 
     if (rt_model_handle_ != nullptr) {
       GE_CHK_RT(rtModelDestroy(rt_model_handle_));
@@ -341,34 +341,19 @@ void DavinciModel::DestroyResources() {
   aicpu_resources_.ReleaseResources();
 
   var_mem_base_ = 0U;
-
-  const auto free_mem_by_value = [](uintptr_t &ptr_value) {
-    if (ptr_value != 0U) {
-      GE_CHK_RT(rtFree(ValueToPtr(static_cast<uint64_t>(ptr_value))));
-      ptr_value = 0U;
+  global_step_addr_ = 0U;
+  for (auto &it : platform_infos_addr_) {
+    if (it.second != nullptr) {
+      it.second = nullptr;
     }
-  };
-
-  if (need_free_global_step_addr_) {
-    free_mem_by_value(global_step_addr_);
   }
-
-  if (platform_infos_addr_ != nullptr) {
-    (void)rtFree(platform_infos_addr_);
-  }
-
-  if (cust_platform_infos_addr_ != nullptr) {
-    (void)rtFree(cust_platform_infos_addr_);
-  }
+  cust_platform_infos_addr_ = nullptr;
 
   has_finalized_ = true;
   GELOGD("Npu model: %u success to destroy resources.", model_id_);
 }
 
 void DavinciModel::ClearTaskAddrs() {
-  for (auto &op_and_addr : saved_task_addrs_) {
-    GE_FREE_RT_LOG(op_and_addr.second);
-  }
   saved_task_addrs_.clear();
 }
 
@@ -393,9 +378,6 @@ void DavinciModel::ReleaseTask() {
     }
   }
   task_list_.clear();
-  for (auto &item : label_goto_args_) {
-    GE_FREE_RT_LOG(item.second.first);
-  }
   label_goto_args_.clear();
 }
 
@@ -734,6 +716,9 @@ Status DavinciModel::InitCopyHostInputInfos() {
   std::vector<uint32_t> copy_host_input_indexes_vec(copy_host_input_indexes_.begin(), copy_host_input_indexes_.end());
   std::sort(copy_host_input_indexes_vec.begin(), copy_host_input_indexes_vec.end());
   for (const auto &index : copy_host_input_indexes_vec) {
+    if (input_indexes_to_copy_info_.find(index) != input_indexes_to_copy_info_.end()) {
+      continue;
+    }
     auto &copy_info = copy_host_input_infos_.at(index);
     GE_ASSERT(len >= copy_info.tensor_size,
       "host input index:%u, tensro size:%lu, len:%lu", index, copy_info.tensor_size, len);
@@ -793,6 +778,34 @@ Status DavinciModel::DoTaskSink() {
 
   GE_ASSERT_SUCCESS(SetCopyOnlyOutput());
 
+  return SUCCESS;
+}
+
+Status DavinciModel::RecoverModel() {
+  uint32_t task_id = 0U;
+  for(const auto& pair : stream_to_task_index_list_) {
+    GELOGI("recover stream:%lu, task num:%zu", pair.first, pair.second.size());
+    // 从流清理
+    if (main_follow_stream_mapping_.find(pair.first) != main_follow_stream_mapping_.end()) {
+      for (auto &follow_stream : main_follow_stream_mapping_[pair.first]) {
+        GE_CHK_RT_RET(rtStreamTaskClean(follow_stream));
+      }
+    }
+
+    GE_CHK_RT_RET(rtStreamTaskClean(ge::ValueToPtr(pair.first)));
+    for (auto &task_index : pair.second) {
+      const auto &task_info = task_list_.at(static_cast<size_t>(task_index));
+      GE_ASSERT_NOTNULL(task_info);
+      task_id = task_info->GetTaskID();
+
+      GE_ASSERT_TRUE(task_info->IsSupportReDistribute(),
+        "task index: %zu, task id: %u no support redestribute", task_index, task_id);
+
+      GE_CHK_STATUS_RET(task_info->Distribute(), "[Call][Distribute] for Task[%d] fail", task_index);
+      GE_ASSERT_TRUE(task_id == task_info->GetTaskID(),
+        "raw task id %u, after redistribute task id %u", task_id, task_info->GetTaskID());
+    }
+  }
   return SUCCESS;
 }
 
@@ -1488,7 +1501,6 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
       {LABELSET, &DavinciModel::InitLabelSet},
       {CASE, &DavinciModel::InitCase},
   };
-
   std::map<std::string, OpDescPtr> variable_by_name;
   const auto &nodes = compute_graph->GetAllNodes();
   std::vector<std::pair<std::string, std::string>> hccl_ops;
@@ -1517,6 +1529,21 @@ Status DavinciModel::InitNodes(const ComputeGraphPtr &compute_graph) {
     const auto op_type = op_desc->GetType();
     if (OpTypeUtils::IsDataNode(op_type) || (kIoNodeTypes.count(op_type) > 0U)) {
       continue;
+    }
+
+    if (op_type == "SuperKernel") {
+      GELOGI("find sk node %s", op_desc->GetNamePtr());
+      ComputeGraphPtr sub_ext_graph = nullptr;
+      sub_ext_graph = op_desc->TryGetExtAttr("_sk_sub_graph", sub_ext_graph);
+      if (sub_ext_graph == nullptr) {
+        ComputeGraphPtr sub_graph = nullptr;
+        GELOGI("find sk %s has setgraph", op_desc->GetNamePtr());
+        GE_ASSERT_TRUE(AttrUtils::GetGraph(op_desc, "_sk_sub_graph", sub_graph));
+        if (sub_graph != nullptr) {
+          GELOGI("set extattr to sk %s", op_desc->GetNamePtr());
+          GE_ASSERT_TRUE(op_desc->SetExtAttr("_sk_sub_graph", sub_graph));
+        }
+      }
     }
 
     if (op_type == VARIABLE) {
@@ -1662,9 +1689,9 @@ Status DavinciModel::InitNoTaskAndDumpNeededNode(const OpDescPtr &op_desc) {
     (void)device_addrs.insert(device_addrs.cend(), input_data_addrs.cbegin(), input_data_addrs.cend());
     (void)device_addrs.insert(device_addrs.cend(), output_data_addrs.cbegin(), output_data_addrs.cend());
     (void)device_addrs.insert(device_addrs.cend(), workspace_data_addrs.cbegin(), workspace_data_addrs.cend());
-    void *addr = nullptr;
     const size_t addr_size = kAddrSize * device_addrs.size();
-    GE_CHK_RT_RET(rtMalloc(&addr, static_cast<uint64_t>(addr_size), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    void *addr = MallocDynamicMemory(addr_size);
+    GE_ASSERT_NOTNULL(addr);
     saved_task_addrs_[op_desc] = addr;
 
     GE_CHK_RT_RET(rtMemcpy(addr, addr_size, device_addrs.data(), addr_size, RT_MEMCPY_HOST_TO_DEVICE));
@@ -1918,10 +1945,11 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
             model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
 
         // host input index随路拷贝只支持零拷贝场景
-        GE_ASSERT_TRUE((copy_host_input_indexes_.count(input_index) == 0U),
-            "model_id %u, host input_index %u, op_name %s op_type %s not support zero copy",
-            model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
-        
+        if (copy_host_input_indexes_.count(input_index) != 0U) {
+          GELOGW("model_id %u, host_input_index %u, op_name %s op_type %s not support zero copy",
+              model_id_, input_index, item.second->GetName().c_str(), item.second->GetType().c_str());
+        }
+
         input_index++;
         continue;
       }
@@ -1954,9 +1982,9 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
         copy_host_input_infos_[input_index] = std::move(copy_host_input);
         host_input_size_ += tensor_size;
       }
-      
+
       if (frozen_input_indexes_.count(input_index) == 0) {
-        refreshable_input_index_no_frozen_and_allocation_ids_.push_back(std::make_pair(input_index, 
+        refreshable_input_index_no_frozen_and_allocation_ids_.push_back(std::make_pair(input_index,
           mem_allocation.id));
         zero_copy_input_indexes_no_frozen_.push_back(input_index);
       }
@@ -1967,7 +1995,7 @@ Status DavinciModel::GenInputMemAllocations(const std::map<uint32_t, OpDescPtr> 
   if (host_input_size_ > 0U) {
     host_input_size_ = ge::MemSizeAlign(host_input_size_, kAlign32B); // 后续可能会通过算子计算方式刷新，此处先做32字节对齐
   }
-  
+
   no_frozen_input_allocation_base_id_ = frozen_input_indexes_.size() + input_base_allocation_id;
   InitModelInputsMergeCopyHostMem();
   InitBatchMemcpyH2d();
@@ -2574,7 +2602,8 @@ Status DavinciModel::GetLabelGotoAddr(const uint32_t label_index, const rtMemTyp
   std::vector<rtLabel_t> label_used = { label_list_[static_cast<size_t>(label_index)] };
 
   arg_size = static_cast<uint32_t>(label_used.size() * sizeof(rtLabelDevInfo));
-  GE_CHK_RT_RET(rtMalloc(&arg_addr, static_cast<uint64_t>(arg_size), mem_type, GE_MODULE_NAME_U16));
+  arg_addr = MallocDynamicMemory(static_cast<uint64_t>(arg_size), mem_type);
+  GE_ASSERT_NOTNULL(arg_addr);
   label_goto_args_[label_index] = { arg_addr, arg_size };
 
   GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), arg_addr, arg_size));
@@ -2589,6 +2618,23 @@ void DavinciModel::SetModelQueueParam(const ModelQueueParam &model_queue_param) 
 void DavinciModel::SetGlobalStep(const uintptr_t step_addr, const uint64_t step_size) {
   global_step_addr_ = step_addr;
   global_step_size_ = step_size;
+}
+
+void* DavinciModel::GetMemEventIdAddr(const uint32_t mem_event_id) {
+  auto it = mem_event_id_mem_map_.find(mem_event_id);
+  if (it != mem_event_id_mem_map_.end()) {
+    auto ret = it->second;
+    GELOGI("get mem_event_id %u, addr %p", mem_event_id, ret);
+    return ret;
+  } else {
+    const size_t mem_event_size = 8;
+    void *cur_mem = MallocDynamicMemory(mem_event_size);
+    GE_ASSERT_NOTNULL(cur_mem);
+    (void)rtMemset(cur_mem, mem_event_size, 0, mem_event_size);
+    mem_event_id_mem_map_[mem_event_id] = cur_mem;
+    GELOGI("append mem_event_id %u, addr is %p", mem_event_id, cur_mem);
+    return cur_mem;
+  }
 }
 
 /// @ingroup ge
@@ -5456,6 +5502,12 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     GetCurTimestamp(start_time);
     GE_CHK_STATUS_RET(task_info->Distribute(), "[Call][Distribute] for Task[%d] fail", task_index);
     GetCurTimestamp(end_time);
+
+    if (hccl_task_stream_set_.count(task_info->GetTaskStream()) > 0) {
+      stream_to_task_index_list_[task_info->GetTaskStream()].emplace_back(static_cast<size_t>(task_index));
+      GELOGI("logic task index: %d is On stream: %lu with hccl tasks", task_index, task_info->GetTaskStream());
+    }
+
     UpdateTaskTypeStat(static_cast<uint32_t>(task_def.type()), start_time, end_time);
 
     if (prof_mgr.ProfilingModelLoadOn()) {
@@ -5478,6 +5530,8 @@ Status DavinciModel::DistributeTask(const domi::ModelTaskDef &model_task_def) {
     // for profiling and data dump
     task_info->PostProcess(task_def);
   }
+
+  hccl_task_stream_set_.clear();
 
   if (model_task_def.task_size() != 0) {
     args_manager_.GenModelArgsAaddrAfterDistributed();
@@ -6047,7 +6101,8 @@ Status DavinciModel::CopyInputForNoZeroCopy(const std::vector<DataBuffer> &blobs
     uint64_t buffer_length = !isBlobsEmpty ? blobs.at(input_idx).length :
         tensors.at(input_idx).GetData().size();
     uint32_t buffer_placement = !isBlobsEmpty ? blobs.at(input_idx).placement :
-        static_cast<uint32_t>(Placement::kPlacementDevice);
+        (!copy_host_input_indexes_.empty() ? static_cast<uint32_t>(tensors[input_idx].GetTensorDesc().GetPlacement()):
+        static_cast<uint32_t>(Placement::kPlacementDevice));
     void *data = !isBlobsEmpty ? blobs.at(input_idx).data :
         ValueToPtr(PtrToValue(tensors[input_idx].GetData().data()));
 
@@ -6099,7 +6154,7 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
         tensors.at(io_idx).GetData().size();
 
     uint32_t pls = !isBlobsEmpty ? blobs[io_idx].placement :
-        (host_input_size_ > 0U ? static_cast<uint32_t>(tensors[io_idx].GetTensorDesc().GetPlacement()):
+        (!copy_host_input_indexes_.empty() ? static_cast<uint32_t>(tensors[io_idx].GetTensorDesc().GetPlacement()):
         static_cast<uint32_t>(Placement::kPlacementDevice));
 
     void *data = !isBlobsEmpty ? ValueToPtr(PtrToValue(blobs.at(static_cast<size_t>(io_idx)).data)) :
@@ -7191,35 +7246,30 @@ Status DavinciModel::MallocExMem() {
   return SUCCESS;
 }
 
+/*
+ * 加载时申请的内存，单独申请，统一释放。
+ */
 void* DavinciModel::MallocDynamicMemory(const size_t size, const rtMemType_t mem_type) {
-  void *buffer = nullptr;
-  GE_CHK_RT_EXEC(rtMalloc(&buffer, size, mem_type, GE_MODULE_NAME_U16), return nullptr);
-
-  const auto ret = rtMemset(buffer, size, 0U, size);
-  if (ret != RT_ERROR_NONE) {
-    GELOGE(RT_FAILED, "[RtMemset][Memory] failed, ret = %d", ret);
-    REPORT_INNER_ERROR("E19999", "rtMemset failed, ret = %d.", ret);
-    const auto rt_ret = rtFree(buffer);
-    if (rt_ret != RT_ERROR_NONE) {
-      GELOGE(RT_FAILED, "[RtFree][Memory] failed");
-    }
-    return nullptr;
+  auto &allocator = mem_type_to_allocator_[mem_type];
+  if (allocator == nullptr) {
+    allocator = ge::MakeShared<MemoryBlockManager>(mem_type);
+    GE_ASSERT_NOTNULL(allocator);
   }
 
-  GELOGD("Malloc new memory succeeded. size = %zu", size);
-  dynamic_mem_.emplace_back(buffer);
-  return buffer;
+  auto ptr = allocator->Malloc(kMallocPurpose, static_cast<int64_t>(size));
+  GE_ASSERT_NOTNULL(ptr, "malloc failed, size: %zu, mem_type: %u", size, mem_type);
+  GELOGI("malloc success, ptr: %p, size: %zu, mem_type: %u", ptr, size, mem_type);
+  return ptr;
 }
 
 void DavinciModel::FreeDynamicWorkspaceMemory() {
-  for (const auto mem : dynamic_mem_) {
-    if (mem != nullptr) {
-      const auto rt_ret = rtFree(mem);
-      if (rt_ret != RT_ERROR_NONE) {
-        GELOGE(RT_FAILED, "[RtFree][Memory] failed");
-      }
+  for (auto &iter : mem_type_to_allocator_) {
+    if (iter.second != nullptr) {
+      iter.second->Release();
     }
   }
+  mem_type_to_allocator_.clear();
+  GELOGI("free dynamic memory.");
 }
 
 uint8_t *DavinciModel::MallocWeightsMem(const size_t weights_size) const {
@@ -7340,8 +7390,8 @@ Status DavinciModel::SetDataDumperArgs(const ComputeGraphPtr &graph,
   };
   // prepare for inference, tran will be setted by SetGlobalStep
   if (ValueToPtr(static_cast<uint64_t>(global_step_addr_)) == nullptr) {
-    void *malloc_mem = nullptr;
-    GE_CHK_RT_RET(rtMalloc(&malloc_mem, sizeof(uint64_t), RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    void *malloc_mem = MallocDynamicMemory(sizeof(uint64_t));
+    GE_ASSERT_NOTNULL(malloc_mem);
     global_step_addr_ = static_cast<uintptr_t>(PtrToValue(malloc_mem));
     GELOGI("Malloc global_step_addr: 0x%lx", global_step_addr_);
     global_step_size_ = sizeof(uint64_t);
@@ -7375,6 +7425,11 @@ void DavinciModel::PushHcclStream(rtStream_t const hccl_stream) {
   all_hccl_stream_list_.push_back(hccl_stream);
 }
 
+void DavinciModel::SetHcclTaskStream(rtStream_t const hccl_stream) {
+  const std::lock_guard<std::mutex> lk(hccl_task_stream_set_mutex_);
+  (void) hccl_task_stream_set_.insert(ge::PtrToValue(hccl_stream));
+}
+
 void DavinciModel::SaveHcclFollowStream(const int64_t main_stream_id, rtStream_t stream) {
   const std::lock_guard<std::mutex> lk(capacity_of_stream_mutex_);
   main_follow_stream_mapping_[main_stream_id].emplace_back(stream);
@@ -7392,7 +7447,8 @@ Status DavinciModel::GetAllAippInputOutputDims(const uint32_t index, std::vector
 Status DavinciModel::InitL1DataDumperArgs() {
   if (ModelNeedDump()) {
     // malloc 2M for dump l1fusion op
-    GE_CHK_RT_RET(rtMalloc(&l1_fusion_addr_, kModelL1FusionOpMByteSize, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
+    l1_fusion_addr_ = MallocDynamicMemory(kModelL1FusionOpMByteSize);
+    GE_ASSERT_NOTNULL(l1_fusion_addr_);
 
     // send l1fusion dump addr to rts
     if (rtDumpAddrSet(rt_model_handle_, l1_fusion_addr_, kModelL1FusionOpMByteSize, kModelFlagOfL1Fusion) !=
@@ -7832,7 +7888,7 @@ bool DavinciModel::CheckModelNoInputAndOutput() const {
 }
 
 bool DavinciModel::IsSendRecvOp(const std::string &op_type) {
-  return (op_type == SEND) || (op_type == RECV) || (op_type == SENDNOTIFY) ||
+  return (op_type == "SendMem") || (op_type == "RecvMem") || (op_type == SEND) || (op_type == RECV) || (op_type == SENDNOTIFY) ||
          (op_type == RECVNOTIFY);
 }
 
@@ -8100,25 +8156,27 @@ uint32_t DavinciModel::GetStreamFlagById(uint32_t stream_id) const {
 }
 
 //  |platform_infos|serialized_proto|launch_args|
-Status DavinciModel::LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size) {
-  const std::string serialized_str = platform_infos_.SaveToBuffer();
+Status DavinciModel::LoadPlatformInfos(fe::PlatFormInfos *plat_form_info_ptr, size_t &copy_size, void *&devAddr) {
+  const std::string serialized_str = plat_form_info_ptr->SaveToBuffer();
   const size_t serialized_size = serialized_str.length() + 1UL; // '\0'
-  copy_size = sizeof(platform_infos_) + serialized_size;
+  copy_size = sizeof(fe::PlatFormInfos) + serialized_size;
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
   const size_t total_size = copy_size + launched_size;
   std::unique_ptr<uint8_t[]> host_addr = ge::MakeUnique<uint8_t[]>(total_size);
   GE_ASSERT_NOTNULL(host_addr);
   GE_ASSERT_EOK(memset_s(host_addr.get(), total_size, 0, total_size), "Failed to memset host context buffer.");
-  GE_CHK_RT_RET(rtMalloc(&platform_infos_addr, total_size, RT_MEMORY_HBM, GE_MODULE_NAME_U16));
-  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(platform_infos_)], serialized_size, serialized_str.data(), serialized_size));
+
+  devAddr = MallocDynamicMemory(total_size);
+  GE_ASSERT_NOTNULL(devAddr);
+  GE_ASSERT_EOK(memcpy_s(&host_addr[sizeof(fe::PlatFormInfos)], serialized_size, serialized_str.data(), serialized_size));
 
   PlatformInfosLaunchArgs *args = reinterpret_cast<PlatformInfosLaunchArgs *>(&host_addr[copy_size]);
   GE_ASSERT_NOTNULL(args);
-  args->proto_ptr = PtrToValue(platform_infos_addr) + sizeof(platform_infos_);
+  args->proto_ptr = PtrToValue(devAddr) + sizeof(fe::PlatFormInfos);
   args->proto_len = serialized_str.length();
-  args->platform_infos_addr = PtrToValue(platform_infos_addr);
+  args->platform_infos_addr = PtrToValue(devAddr);
 
-  GE_CHK_RT_RET(rtMemcpy(platform_infos_addr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
+  GE_CHK_RT_RET(rtMemcpy(devAddr, total_size, host_addr.get(), total_size, RT_MEMCPY_HOST_TO_DEVICE));
   return SUCCESS;
 }
 
@@ -8127,8 +8185,8 @@ Status DavinciModel::LoadCustPlatformInfos(void *&cust_platform_infos_addr) {
     cust_platform_infos_addr = cust_platform_infos_addr_;
     return SUCCESS;
   }
-  GE_CHK_STATUS_RET(LoadPlatformInfos(cust_platform_infos_addr_, cust_platform_copy_size_),
-                    "Failed to load platform infos");
+
+  GE_CHK_STATUS_RET(LoadPlatformInfos(&platform_infos_, cust_platform_copy_size_, cust_platform_infos_addr_), "Failed to load platform infos");
   cust_platform_infos_addr = cust_platform_infos_addr_;
   GELOGI("Succeed to load cust platform infos.");
   return SUCCESS;
@@ -8170,21 +8228,63 @@ Status DavinciModel::LaunchCustPlatformInfos() const {
   return SUCCESS;
 }
 
-Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr) {
-  if (is_platform_infos_launched_) {
-    platform_infos_addr = platform_infos_addr_;
+Status DavinciModel::LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node) {
+  const std::string soc_info = "SoCInfo";
+  fe::PlatFormInfos temp_info = platform_infos_;
+
+  std::map<std::string, std::string> res;
+  temp_info.GetPlatformResWithLock(soc_info, res);
+
+  const std::string aic_cnt_key = "_op_aicore_num";
+  std::string aic_cnt_value;
+  bool needUpdate = false;
+  if (ge::AttrUtils::HasAttr(node->GetOpDesc(), aic_cnt_key)) {
+    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), aic_cnt_key, aic_cnt_value);
+    GELOGI("Found aic_cnt_value [%s] from node [%s]", aic_cnt_value.c_str(), node->GetName().c_str());
+    needUpdate = true;
+    res["ai_core_cnt"] = aic_cnt_value;
+    res["cube_core_cnt"] = aic_cnt_value;
+  } else {
+    GELOGI("Not found aic_cnt_value [%s] from node [%s]", aic_cnt_value.c_str(), node->GetName().c_str());
+  }
+
+  const std::string vec_core_cnt_key = "_op_vectorcore_num";
+  std::string vec_core_cnt_value;
+  if (ge::AttrUtils::HasAttr(node->GetOpDesc(), vec_core_cnt_key)) {
+    (void)ge::AttrUtils::GetStr(node->GetOpDesc(), vec_core_cnt_key, vec_core_cnt_value);
+    GELOGI("Found vec_core_cnt [%s] from node [%s]", vec_core_cnt_value.c_str(), node->GetName().c_str());
+    needUpdate = true;
+    res["vector_core_cnt"] = vec_core_cnt_value;
+  } else {
+    GELOGI("Not found vec_core_cnt [%s] from node [%s]", vec_core_cnt_value.c_str(), node->GetName().c_str());
+  }
+
+  fe::PlatFormInfos *plat_form_info_ptr = &platform_infos_;
+  if (needUpdate) {
+    GELOGI("need to update ai_core_cnt[%s] vector_core_cnt[%s]", aic_cnt_value.c_str(), vec_core_cnt_value.c_str());
+    temp_info.SetPlatformResWithLock(soc_info, res);
+    plat_form_info_ptr = &temp_info;
+  }
+
+  std::string addr_key = aic_cnt_value + "|" + vec_core_cnt_value;
+  GELOGI("aicore_cnt|vector_core_cnt is %s", addr_key.c_str());
+  const auto &it = platform_infos_addr_.find(addr_key);
+  if (it != platform_infos_addr_.cend()) {
+    GELOGI("find exists platform infos address[%p] for [%s]", it->second, addr_key.c_str());
+    platform_infos_addr = it->second;
     return SUCCESS;
   }
 
   size_t copy_size = 0U;
-  GE_CHK_STATUS_RET(LoadPlatformInfos(platform_infos_addr_, copy_size), "Failed to load platform infos");
+  void *devAddr = nullptr;
+  GE_CHK_STATUS_RET(LoadPlatformInfos(plat_form_info_ptr, copy_size, devAddr), "Failed to load platform infos");
   // rtcpulaunch
   const size_t launched_size = sizeof(PlatformInfosLaunchArgs);
-  void *const args_addr = ValueToPtr(PtrToValue(platform_infos_addr_) + copy_size);
+  void *const args_addr = ValueToPtr(PtrToValue(devAddr) + copy_size);
   GE_ASSERT_RT_OK(rtAicpuInfoLoad(args_addr, launched_size), "Init device platform info failed.");
 
-  platform_infos_addr = platform_infos_addr_;
-  is_platform_infos_launched_ = true;
+  platform_infos_addr_[addr_key] = devAddr;
+  platform_infos_addr = devAddr;
   GELOGI("Succeed to launch platform info load task.");
 
   return SUCCESS;
@@ -8267,7 +8367,7 @@ Status DavinciModel::LaunchEventForHcclGroupOrderedStream(rtStream_t const strea
 Status DavinciModel::ParseHostInputIndexOption(const size_t input_num) {
   copy_host_input_indexes_.clear();
   string copy_host_inputs;
-  (void)ge::GetContext().GetOption(kHostInputIndexes, copy_host_inputs);
+  (void)ge::GetContext().GetOption(OPTION_EXEC_HOST_INPUT_INDEXES, copy_host_inputs);
   if (copy_host_inputs.empty()) {
     GELOGI("host input indexes is empty.");
     return SUCCESS;

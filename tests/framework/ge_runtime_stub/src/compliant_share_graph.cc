@@ -262,7 +262,168 @@ ComputeGraphPtr BuildAbsAddReluReluGraph(const vector<int64_t> &shape) {
 
   const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
   GE_ASSERT_NOTNULL(ge_graph);
-  return GraphUtilsEx::GetComputeGraph(*ge_graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
+  auto data0_node = compute_graph->FindNode("input_0");
+  auto data0_opdesc = data0_node->GetOpDesc();
+  data0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  data0_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  data0_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  data0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  data0_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  data0_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto abs0_node = compute_graph->FindNode("Abs_0");
+  auto abs0_opdesc = abs0_node->GetOpDesc();
+  abs0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  abs0_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  abs0_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  abs0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  abs0_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  abs0_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto add_node = compute_graph->FindNode("Add_1");
+  auto add_opdesc = add_node->GetOpDesc();
+  add_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  add_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  add_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  add_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT);
+  add_opdesc->MutableInputDesc(1)->SetShape(GeShape(shape));
+  add_opdesc->MutableInputDesc(1)->SetOriginShape(GeShape(shape));
+  add_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  add_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  add_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto relu0_node = compute_graph->FindNode("Relu_2");
+  auto relu0_opdesc = relu0_node->GetOpDesc();
+  relu0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  relu0_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  relu0_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+
+  relu0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  relu0_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  relu0_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto abs1_node = compute_graph->FindNode("Abs_3");
+  auto abs1_opdesc = abs1_node->GetOpDesc();
+  abs1_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  abs1_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  abs1_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  abs1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  abs1_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  abs1_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto relu1_node = compute_graph->FindNode("Relu_4");
+  auto relu1_opdesc = relu1_node->GetOpDesc();
+  relu1_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  relu1_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  relu1_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  relu1_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  relu1_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  relu1_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto abs2_node = compute_graph->FindNode("Abs_5");
+  auto abs2_opdesc = abs2_node->GetOpDesc();
+  abs2_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  abs2_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  abs2_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  abs2_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  abs2_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  abs2_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto output_node = compute_graph->FindNode("NetOutput");
+  auto output_opdesc = output_node->GetOpDesc();
+  output_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  output_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT);
+  output_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(1)->SetShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(1)->SetOriginShape(GeShape(shape));
+  return compute_graph;
+}
+
+ComputeGraphPtr BuildNeedInsertCastGraph(const vector<int64_t> &shape) {
+  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+  std::vector<int64_t> begin = {0};
+  std::vector<int64_t> end = {-1};
+  std::vector<int64_t> strides = {1};
+  const auto data0 = EsCreateGraphInput(graph.get(), 0);
+  EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
+  const auto stridedslice0 = EsStridedSliceD(data0, begin.data(), begin.size(),
+      end.data(), end.size(), strides.data(), strides.size(), 0, 0, 0, 0, 0);
+  const auto stridedslice1 = EsStridedSliceD(data0, begin.data(), begin.size(),
+      end.data(), end.size(), strides.data(), strides.size(), 0, 0, 0, 0, 0);
+  const auto stridedslice2 = EsStridedSliceD(data0, begin.data(), begin.size(),
+      end.data(), end.size(), strides.data(), strides.size(), 0, 0, 0, 0, 0);
+  const auto stridedslice3 = EsStridedSliceD(data0, begin.data(), begin.size(),
+      end.data(), end.size(), strides.data(), strides.size(), 0, 0, 0, 0, 0);
+  EsSetGraphOutput(stridedslice0, 0);
+  EsSetGraphOutput(stridedslice1, 1);
+  EsSetGraphOutput(stridedslice2, 2);
+  EsSetGraphOutput(stridedslice3, 3);
+
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  GE_ASSERT_NOTNULL(ge_graph);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*ge_graph);
+  auto data0_node = compute_graph->FindNode("input_0");
+  auto data0_opdesc = data0_node->GetOpDesc();
+  data0_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  data0_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  data0_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  data0_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  data0_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  data0_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto stridedslice0_node = compute_graph->FindNode("StridedSliceD_0");
+  auto stridedslice0_node_opdesc = stridedslice0_node->GetOpDesc();
+  stridedslice0_node_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice0_node_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  stridedslice0_node_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  stridedslice0_node_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice0_node_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  stridedslice0_node_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto stridedslice1_node = compute_graph->FindNode("StridedSliceD_1");
+  auto stridedslice1_node_opdesc = stridedslice1_node->GetOpDesc();
+  stridedslice1_node_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice1_node_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  stridedslice1_node_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  stridedslice1_node_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice1_node_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  stridedslice1_node_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto stridedslice2_node = compute_graph->FindNode("StridedSliceD_2");
+  auto stridedslice2_node_opdesc = stridedslice2_node->GetOpDesc();
+  stridedslice2_node_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice2_node_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  stridedslice2_node_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  stridedslice2_node_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice2_node_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  stridedslice2_node_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto stridedslice3_node = compute_graph->FindNode("StridedSliceD_3");
+  auto stridedslice3_node_opdesc = stridedslice3_node->GetOpDesc();
+  stridedslice3_node_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice3_node_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  stridedslice3_node_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  stridedslice3_node_opdesc->MutableOutputDesc(0)->SetDataType(DT_FLOAT16);
+  stridedslice3_node_opdesc->MutableOutputDesc(0)->SetShape(GeShape(shape));
+  stridedslice3_node_opdesc->MutableOutputDesc(0)->SetOriginShape(GeShape(shape));
+
+  auto output_node = compute_graph->FindNode("NetOutput");
+  auto output_opdesc = output_node->GetOpDesc();
+  output_opdesc->MutableInputDesc(0)->SetDataType(DT_FLOAT16);
+  output_opdesc->MutableInputDesc(1)->SetDataType(DT_FLOAT16);
+  output_opdesc->MutableInputDesc(2)->SetDataType(DT_FLOAT16);
+  output_opdesc->MutableInputDesc(3)->SetDataType(DT_FLOAT16);
+  output_opdesc->MutableInputDesc(0)->SetShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(0)->SetOriginShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(1)->SetShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(1)->SetOriginShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(2)->SetShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(2)->SetOriginShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(3)->SetShape(GeShape(shape));
+  output_opdesc->MutableInputDesc(3)->SetOriginShape(GeShape(shape));
+  return compute_graph;
 }
 
 ComputeGraphPtr BuildAddReluTransposeGraph(const vector<int64_t> &shape1) {

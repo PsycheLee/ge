@@ -18,8 +18,8 @@
 #include "ge/ge_api_types.h"
 
 namespace ge {
-constexpr const char* SLICED_GRAPH_NAME = "Sliced_Graph";
-constexpr const char* REMAINING_GRAPH_NAME = "Remaining_Graph";
+const std::string SLICED_GRAPH_NAME = "Sliced_Graph";
+const std::string REMAINING_GRAPH_NAME = "Remaining_Graph";
 struct PartionResult {
   ComputeGraphPtr sliced_graph{nullptr};
   ComputeGraphPtr remaining_graph{nullptr};

@@ -13,6 +13,8 @@
 #include <vector>
 #include <map>
 #include "framework/common/host_resource_center/host_resource_center.h"
+#include "graph/op_desc.h"
+#include "framework/common/host_resource_center/tiling_resource_manager.h"
 namespace ge {
 struct ResourceSubPartition {
   size_t offset_;
@@ -34,6 +36,7 @@ class HostResourceSerializer {
   static graphStatus RecoverOpRunInfoToExtAttrs(const HostResourceCenter &host_resource_center,
                                                 const ComputeGraphPtr &graph);
 
+  static graphStatus RecoverOpRunInfoToExtAttrs(const TilingResourceManager *tiling_resource_manager, OpDescPtr op_desc);
  private:
   std::vector<HostResourcePartition> partitions_;
 };

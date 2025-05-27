@@ -23,7 +23,8 @@ Status ModelExitTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *cons
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model->GetStreamList()));
 
   model_ = davinci_model->GetRtModelHandle();
-  GELOGI("InitModelExitTaskInfo Init Success, model:%p, stream:%p", model_, stream_);
+  GELOGI("InitModelExitTaskInfo Init Success, model: %p, logic stream id: %u, stream: %p",
+    model_, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -35,7 +36,8 @@ Status ModelExitTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtModelExit] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-  GELOGI("ModelExitTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("ModelExitTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

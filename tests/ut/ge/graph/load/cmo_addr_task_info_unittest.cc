@@ -162,7 +162,11 @@ TEST_F(UtestCmoAddrTaskInfo, init_with_disable_zcpy_success) {
   EXPECT_EQ(task_info.io_addrs_.size(), 1UL);
   EXPECT_EQ(task_info.io_addrs_[0], davinci_model.runtime_param_.mem_base + 0x1000);
   EXPECT_TRUE(reinterpret_cast<uint64_t>(task_info.args_) % 64 == 0);
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
 }
 
 TEST_F(UtestCmoAddrTaskInfo, kernel_task_info_update_args_aicpu) {

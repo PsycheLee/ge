@@ -519,6 +519,7 @@ Status ShardedGraphBuilder::ReplaceEndsWithNetOutput(const ComputeGraphPtr &subg
     const auto &output_tensor_desc = netoutput_op->MutableOutputDesc(netoutput_index);
     (void) AttrUtils::SetInt(input_tensor_desc, ATTR_NAME_PARENT_NODE_INDEX, netoutput_index);
     (void) AttrUtils::SetInt(output_tensor_desc, ATTR_NAME_PARENT_NODE_INDEX, netoutput_index);
+    GE_ASSERT_NOTNULL(end_node->GetOutDataAnchor(0U));
     const auto &end_output_peer_in_anchor = end_node->GetOutDataAnchor(0U)->GetFirstPeerAnchor();
     if (end_output_peer_in_anchor != nullptr) {
       const auto &netoutput_out_anchor = netoutput->GetOutDataAnchor(netoutput_index);

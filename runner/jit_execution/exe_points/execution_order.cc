@@ -19,12 +19,10 @@ Status SetOutputSizeIfNeed(const ComputeGraphPtr &graph) {
   auto netout_node = graph->GetOrUpdateNetOutputNode();
   GE_ASSERT_NOTNULL(netout_node);
   if (graph->GetOutputSize() != netout_node->GetInDataNodesSize()) {
-    const size_t max_output_size = graph->GetOutputSize() > netout_node->GetInDataNodesSize()
-                                       ? graph->GetOutputSize()
-                                       : netout_node->GetInDataNodesSize();
-    GELOGI("Graph %s output_size[%u] not equal with netoutput[%u] shows in graph, follow max one[%u]",
-           graph->GetName().c_str(), graph->GetOutputSize(), netout_node->GetInDataNodesSize(), max_output_size);
-    graph->SetOutputSize(max_output_size);
+    // 此处follow节点上信息
+    GELOGI("Graph %s output_size[%u] not equal with netoutput[%u] shows in graph, follow netoutput",
+           graph->GetName().c_str(), graph->GetOutputSize(), netout_node->GetInDataNodesSize());
+    graph->SetOutputSize(netout_node->GetInDataNodesSize());
   }
   return SUCCESS;
 }

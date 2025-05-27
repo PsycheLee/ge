@@ -65,6 +65,9 @@
 #include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "common/env_path.h"
+#include "graph/build/memory/checker/atomic_clean_checker.h"
+#include "common/summary_checker.h"
+#include "common/topo_checker.h"
 
 using namespace std;
 using namespace ge;
@@ -154,6 +157,7 @@ class MockGraphOptimizer {
         .Install(FakeEngine(kEngineNameAiCpuTf).KernelInfoStore(kEngineNameAiCpuTf))
         .Install(FakeEngine("DNN_VM_HOST_CPU").KernelInfoStore("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeEngine("DNN_VM_RTS").KernelInfoStore("DNN_VM_RTS_OP_STORE"))
+        .Install(FakeEngine("DNN_VM_HCCL").KernelInfoStore("DNN_VM_HCCL_OP_STORE"))
         .Install(FakeOp(RELU).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CONV2D).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(CAST).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
@@ -171,9 +175,16 @@ class MockGraphOptimizer {
         .Install(FakeOp(ASSIGN).InfoStoreAndBuilder("DNN_VM_HOST_CPU_OP_STORE"))
         .Install(FakeOp(ADD).InfoStoreAndBuilder(kAIcoreEngine).InferShape(infer_fun))
         .Install(FakeOp(MEMSET).InfoStoreAndBuilder(kAIcoreEngine))
-        .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine));
+        .Install(FakeOp(HCOMALLGATHER).InfoStoreAndBuilder("DNN_VM_HCCL_OP_STORE"))
+        .Install(FakeOp("SuperKernel").InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(MATMUL).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(DEQUANTIZE).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(BATCHMATMUL).InfoStoreAndBuilder(kAIcoreEngine))
+        .Install(FakeOp(SEND).InfoStoreAndBuilder("DNN_VM_RTS_OP_STORE"))
+        .Install(FakeOp(RECV).InfoStoreAndBuilder("DNN_VM_RTS_OP_STORE"));
     graph_optimizer_option = option;
   }
+
   virtual ~MockGraphOptimizer() {
     auto ge_env = GeRunningEnvFaker();
     ge_env.InstallDefault();
@@ -1502,9 +1513,77 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
 
   std::vector<InputTensorInfo> inputs;
   auto ret = session.CompileGraph(1);
-
   EXPECT_EQ(ret, SUCCESS);
+}
 
+TEST_F(GraphCompilerTest, test_build_super_kernel_cmo) {
+  MockAIcoreEngineEnGenerateTask();
+  auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
+
+  DEF_GRAPH(g1) {
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+
+    const auto matmul_2 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+
+    const auto matmul_3 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope3");
+    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope3");
+    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope3");
+
+    CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
+        NODE("dequant_1", dequant_1)->EDGE(0, 0)->
+        NODE("batch_matmul_1", batch_matmul_1)->EDGE(0, 0)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("data2", DATA)->EDGE(0, 0)->NODE("matmul_2", matmul_2)->EDGE(0, 0)->
+        NODE("dequant_2", dequant_2)->EDGE(0, 0)->
+        NODE("batch_matmul_2", batch_matmul_2)->EDGE(0, 1)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("data3", DATA)->EDGE(0, 0)->NODE("matmul_3", matmul_3)->EDGE(0, 0)->
+        NODE("dequant_3", dequant_3)->EDGE(0, 0)->
+        NODE("batch_matmul_3", batch_matmul_3)->EDGE(0, 2)->NODE("net_output", NETOUTPUT));
+
+    CHAIN(NODE("batch_matmul_1")->CTRL_EDGE()->NODE("matmul_2"));
+
+    CHAIN(NODE("batch_matmul_2")->CTRL_EDGE()->NODE("matmul_3"));
+  };
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  EXPECT_EQ(compute_graph->TopologicalSorting(), GRAPH_SUCCESS);
+
+  auto matmul_1 = compute_graph->FindNode("matmul_1");
+  auto dequant_1 = compute_graph->FindNode("dequant_1");
+  auto batch_matmul_1 = compute_graph->FindNode("batch_matmul_1");
+
+  AttrUtils::SetStr(matmul_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+  AttrUtils::SetStr(dequant_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+  AttrUtils::SetStr(batch_matmul_1->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "1");
+
+  auto matmul_2 = compute_graph->FindNode("matmul_2");
+  auto dequant_2 = compute_graph->FindNode("dequant_2");
+  auto batch_matmul_2 = compute_graph->FindNode("batch_matmul_2");
+
+  AttrUtils::SetStr(matmul_2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+  AttrUtils::SetStr(dequant_2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+  AttrUtils::SetStr(batch_matmul_2->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "2");
+
+  auto matmul_3 = compute_graph->FindNode("matmul_3");
+  auto dequant_3 = compute_graph->FindNode("dequant_3");
+  auto batch_matmul_3 = compute_graph->FindNode("batch_matmul_3");
+
+  AttrUtils::SetStr(matmul_3->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "3");
+  AttrUtils::SetStr(dequant_3->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "3");
+  AttrUtils::SetStr(batch_matmul_3->GetOpDesc(), ATTR_NAME_STREAM_LABEL, "3");
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+
+  auto ret = session.CompileGraph(1);
+  EXPECT_EQ(ret, SUCCESS);
 }
 
 TEST_F(GraphCompilerTest, test_partiton_stable_topo) {
@@ -1636,6 +1715,7 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_01) {
   weight.SetTensorDesc(weight_desc);
   auto constant1 = OP_CFG(CONSTANT).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
   auto constant2 = OP_CFG(CONSTANT).TensorDesc(FORMAT_NCHW, DT_INT32, {}).Attr<GeTensor>(ATTR_NAME_WEIGHTS, weight);
+
   auto merge = OP_CFG(MERGE).TensorDesc(FORMAT_NCHW, DT_INT32, {-2});
   DEF_GRAPH(g1) {
     CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("less", less));
@@ -1659,6 +1739,13 @@ TEST_F(GraphCompilerTest, test_build_no_tiling_01) {
   };
 
   auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto merge_node = compute_graph->FindNode("merge");
+  auto merge_node_out_td = merge_node->GetOpDesc()->MutableOutputDesc(0);
+  std::vector<std::vector<int64_t>> shape_range{{1, 100}};
+  const std::string TENSOR_UTILS_SHAPE_RANGE = "shape_range";
+  (void)AttrUtils::SetListListInt(merge_node_out_td, TENSOR_UTILS_SHAPE_RANGE, shape_range);
+
   map<AscendString, AscendString> options;
   Session session(options);
   session.AddGraph(1, graph, options);
@@ -3207,9 +3294,46 @@ TEST_F(GraphCompilerTest, test_build_memory_atomic_netoutput) {
   auto node = compute_graph->FindNode("add_1");
   auto op_desc = node->GetOpDesc();
   (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
-  (void)ge::AttrUtils::SetBool(op_desc, ATOMIC_ATTR_IS_FUSION_NODE, true);
 
-  map<AscendString, AscendString> options;
+  map<std::string, std::string> options{{ge::ATOMIC_CLEAN_POLICY, "0"}};
+  Session session(options);
+  session.AddGraph(1, graph, options);
+
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ *              variable
+ *              /
+ *      data  trans1
+ *        \   /
+ *         assign
+ *            \
+ *            trans2
+ *             /
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, test_build_memory_atomic_transdata) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int64_t> atomic_output_index = {0};
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("variable", VARIABLE)->NODE("trans1", TRANSDATA)->NODE("assign", ASSIGN)
+              ->NODE("trans2", TRANSDATA)->NODE("out_1", NETOUTPUT));
+    CHAIN(NODE("data1", DATA)->EDGE(0, 1)->NODE("assign", ASSIGN));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto trans2 = compute_graph->FindNode("trans2");
+  auto op_desc = trans2->GetOpDesc();
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+  ge::AttrUtils::SetStr(trans2->GetOpDesc()->MutableOutputDesc(0), REF_VAR_SRC_VAR_NAME, "variable");
+  
+  map<std::string, std::string> options{{ge::ATOMIC_CLEAN_POLICY, "0"}};
   Session session(options);
   session.AddGraph(1, graph, options);
 
@@ -3331,7 +3455,7 @@ TEST_F(GraphCompilerTest, test_build_memory_atomic_netoutput_success) {
 
   DEF_GRAPH(g1) {
     CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("hcom_1", hcom));
-    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("hcom_1", hcom));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("hcom_1", hcom)->NODE("a", RELU));
   };
 
   auto graph = ToGeGraph(g1);
@@ -3428,16 +3552,16 @@ TEST_F(GraphCompilerTest, test_build_memory_ref) {
 }
 
 /**
- *      data  data
+ *      data_1  data_2
  *        \   /
- *       assignadd
+ *       add_1
  *          |
  *      NETOUTPUT
  */
-TEST_F(GraphCompilerTest, test_build_memory_atomic_ref) {
+TEST_F(GraphCompilerTest, test_build_memory_atomic_connect_netoutput) {
   vector<std::string> engine_list = {"AIcoreEngine"};
   auto add1 =
-      OP_CFG(ASSIGNADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+      OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
   auto data1 = OP_CFG(DATA);
   auto data2 = OP_CFG(DATA);
   auto netout = OP_CFG(NETOUTPUT);
@@ -3452,20 +3576,465 @@ TEST_F(GraphCompilerTest, test_build_memory_atomic_ref) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto node = compute_graph->FindNode("add_1");
   auto op_desc = node->GetOpDesc();
-  (void)ge::AttrUtils::SetBool(op_desc, ATTR_NAME_REFERENCE, true);
-  (void)ge::AttrUtils::SetInt(op_desc, ATTR_INPUT_MEMORY_TYPE, RT_MEMORY_HBM);
   std::vector<int64_t> atomic_output_index = {0};
   (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
-  op_desc->MutableAllOutputName().erase("__output0");
-  op_desc->MutableAllOutputName()["__input0"] = 0;
 
   map<AscendString, AscendString> options;
   Session session(options);
   session.AddGraph(1, graph, options);
-
   std::vector<InputTensorInfo> inputs;
   auto ret = session.BuildGraph(1, inputs);
 
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/*
+ *         data       mem_set
+ *          |        /  /(ctrl)
+ *     a  scatter_nd   /
+ *      \  /          /
+ *      Reshape+-----+
+ *        |
+ *     netoutput
+ */
+TEST_F(GraphCompilerTest, AtomicCleanOutput_MemsetOffsetOverlap) {
+  DEF_GRAPH(graph) {
+    auto atomic_memset = OP_CFG(MEMSET)
+                             .InCnt(0)
+                             .OutCnt(0);
+
+    auto scatter_nd = OP_CFG("AtomicNode")
+                          .InCnt(1)
+                          .OutCnt(1)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {16, 448});
+
+    auto reshape = OP_CFG(RESHAPE)
+                       .InCnt(2)
+                       .OutCnt(1)
+                       .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+    auto net_output = OP_CFG(NETOUTPUT)
+                          .InCnt(1)
+                          .OutCnt(0)
+                          .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+    CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("scatter_nd", scatter_nd)->NODE("reshape", reshape)->NODE("netoutput", net_output));
+    CHAIN(NODE("a", RELU)->NODE("reshape", reshape));
+    CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("reshape", reshape));
+  };
+  auto root_graph = ToComputeGraph(graph);
+
+  auto atomic_node = root_graph->FindNode("scatter_nd");
+  std::vector<int32_t> data_list = {ge::DataType::DT_INT16};
+  std::vector<int32_t> int_list = {0x1};
+  std::vector<float32_t> float_list = {};
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_dtypes", data_list);
+  (void) AttrUtils::SetListInt(atomic_node->GetOpDesc(), "tbe_op_atomic_int64_values", int_list);
+  (void) AttrUtils::SetListFloat(atomic_node->GetOpDesc(), "tbe_op_atomic_float_values", float_list);
+
+  EXPECT_EQ(AttrUtils::SetBool(atomic_node->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true), true);
+  EXPECT_EQ(AttrUtils::SetListInt(atomic_node->GetOpDesc(), ATOMIC_ATTR_OUTPUT_INDEX, {0}), true);
+  for (auto &node : root_graph->GetAllNodes()) {
+    for (auto &input_name : node->GetOpDesc()->GetAllInputNames()) {
+      auto input = node->GetOpDesc()->MutableInputDesc(input_name);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*input, tensor_size);
+    }
+    auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    for (int32_t id = 0; id < static_cast<int32_t>(out_size); id++) {
+      auto output = node->GetOpDesc()->MutableOutputDesc(id);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*output, tensor_size);
+    }
+  }
+  root_graph->TopologicalSorting();
+
+  MemoryAssigner mem_assigner(root_graph);
+  std::map<uint64_t, size_t> mem_offsets;
+  size_t zero_copy_mem_size;
+  EXPECT_EQ(mem_assigner.AssignMemory(mem_offsets, zero_copy_mem_size), SUCCESS);
+
+  // 构造memset的workspace中的offset，size有包含关系的场景
+  auto mem_set_node = root_graph->FindNode("mem_set");
+  ASSERT_NE(mem_set_node, nullptr);
+  const auto memset_origin_workspace = mem_set_node->GetOpDescBarePtr()->GetWorkspace();
+  std::vector<int64_t> fake_workspace;
+  fake_workspace.emplace_back(memset_origin_workspace.back() - 2);
+  fake_workspace.emplace_back(memset_origin_workspace.back() - 1);
+  fake_workspace.emplace_back(memset_origin_workspace.back() + 1);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(fake_workspace);
+
+  const auto memset_origin_workspace_sizes = mem_set_node->GetOpDescBarePtr()->GetWorkspaceBytes();
+  std::vector<int64_t> fake_sizes;
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() + 10);
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
+  fake_sizes.emplace_back(memset_origin_workspace_sizes.back() - 10);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes);
+
+  AtomicCleanChecker checker1(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret = checker1.Check(root_graph);
+  EXPECT_EQ(ret, SUCCESS);
+
+  // 构造memset中的workspace offset有重叠的场景
+  auto fake_workspace2 = memset_origin_workspace;
+  fake_workspace2.emplace_back(memset_origin_workspace.back());
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(fake_workspace2);
+
+  auto fake_sizes2 = memset_origin_workspace_sizes;
+  fake_sizes2.emplace_back(memset_origin_workspace_sizes.back() / 2);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(fake_sizes2);
+
+  AtomicCleanChecker checker2(mem_assigner.GetGraphMemoryAssigner().get());
+  auto ret2 = checker2.Check(root_graph);
+  EXPECT_EQ(ret2, SUCCESS);
+
+  // workspace中offset较多，超过日志长度，分多行打印
+  std::vector<int64_t> long_workspace;
+  std::vector<int64_t> long_workspace_bytes;
+  for (int64_t i = 0; i < 1000; ++i) {
+    long_workspace.emplace_back(i);
+    long_workspace_bytes.emplace_back(1);
+  }
+  mem_set_node->GetOpDescBarePtr()->SetWorkspace(long_workspace);
+  mem_set_node->GetOpDescBarePtr()->SetWorkspaceBytes(long_workspace_bytes);
+  AtomicCleanChecker checker6(mem_assigner.GetGraphMemoryAssigner().get());
+  ret = checker6.Check(root_graph);
+  EXPECT_NE(ret, SUCCESS);
+}
+/**
+ *      data_1  data_2
+ *        \   /
+ *       add_1
+ *          |
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, AtomicCleanCheckFailed_BecauseIllegalScene) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 =
+      OP_CFG(ASSIGNADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto netout = OP_CFG(NETOUTPUT);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("out_1", netout));
+    CHAIN(NODE("fake_memset", MEMSET));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("add_1");
+  auto op_desc = node->GetOpDesc();
+  std::vector<int64_t> atomic_output_index = {0};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  auto fake_memset = compute_graph->FindNode("fake_memset");
+  ASSERT_NE(fake_memset, nullptr);
+  // workspace中offset较多，超过日志长度，分多行打印
+  std::vector<int64_t> long_workspace;
+  std::vector<int64_t> long_workspace_bytes;
+  for (int64_t i = 0; i < 1000; ++i) {
+    long_workspace.emplace_back(i);
+    long_workspace_bytes.emplace_back(1);
+  }
+  // 构造workspace offset重复
+  long_workspace.emplace_back(long_workspace.back());
+  long_workspace_bytes.emplace_back(2);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+
+  EXPECT_NE(ret, SUCCESS);
+}
+
+/**
+ *      data_1  data_2
+ *        \   /
+ *       add_1
+ *       | | |
+ *       a b c
+ *       | | |
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, AtomicCleanCheck_Success_MultiOutputOnlyCleanTheSecond) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 =
+      OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto netout = OP_CFG(NETOUTPUT);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->NODE("a", relu));
+    CHAIN(NODE("add_1", add1)->NODE("b", relu));
+    CHAIN(NODE("add_1", add1)->NODE("c", relu));
+    CHAIN(NODE("a", relu)->NODE("out_1", netout));
+    CHAIN(NODE("b", relu)->NODE("out_1", netout));
+    CHAIN(NODE("c", relu)->NODE("out_1", netout));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("add_1");
+  auto op_desc = node->GetOpDesc();
+  std::vector<int64_t> atomic_output_index = {1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ *      data_1  data_2
+ *        \   /
+ *       add_1
+ *       | | |
+ *       a b c
+ *       | | |
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, AtomicCleanCheck_Success_MultiWorkspaceOnlyCleanTheSecond) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 =
+      OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto netout = OP_CFG(NETOUTPUT);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->NODE("a", relu));
+    CHAIN(NODE("add_1", add1)->NODE("b", relu));
+    CHAIN(NODE("add_1", add1)->NODE("c", relu));
+    CHAIN(NODE("a", relu)->NODE("out_1", netout));
+    CHAIN(NODE("b", relu)->NODE("out_1", netout));
+    CHAIN(NODE("c", relu)->NODE("out_1", netout));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("add_1");
+  auto op_desc = node->GetOpDesc();
+  std::vector<int64_t> atomic_output_index = {1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  node->GetOpDesc()->SetWorkspaceBytes({1024, 2048, 4096});
+  std::map<std::string, std::map<int64_t, int64_t>> atomic_workspace_index_size;
+  atomic_workspace_index_size["add_1"][1] = 2048;
+  node->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_index_size);
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ *      data_1  data_2
+ *        \   /
+ *       add_1
+ *       | | |
+ *       a b c
+ *       | | |
+ *        hcom
+ *       | | |
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, AtomicCleanCheck_Success_MultiNodeNeedClean) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 =
+      OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  auto hcom = OP_CFG(HCOMALLGATHER)
+                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32})
+                  .Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true)
+                  .Attr(ATTR_NAME_CONTINUOUS_INPUT, true);
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto netout = OP_CFG(NETOUTPUT);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->NODE("a", relu));
+    CHAIN(NODE("add_1", add1)->NODE("b", relu));
+    CHAIN(NODE("add_1", add1)->NODE("c", relu));
+    CHAIN(NODE("a", relu)->NODE("hcom", hcom));
+    CHAIN(NODE("b", relu)->NODE("hcom", hcom));
+    CHAIN(NODE("c", relu)->NODE("hcom", hcom));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("add_1");
+  auto op_desc = node->GetOpDesc();
+  std::vector<int64_t> atomic_output_index = {1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  node->GetOpDesc()->SetWorkspaceBytes({1024, 2048, 4096});
+  std::map<std::string, std::map<int64_t, int64_t>> atomic_workspace_index_size;
+  atomic_workspace_index_size["add_1"][1] = 2048;
+  node->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_index_size);
+
+  auto hcom_node = compute_graph->FindNode("hcom");
+  ASSERT_NE(hcom_node, nullptr);
+  std::vector<int64_t> atomic_in_index = {-1};
+  (void)ge::AttrUtils::SetListInt(hcom_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, atomic_in_index);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ *      data_1  data_2
+ *        \   /
+ *       add_1
+ *       | | |
+ *       a b c
+ *       | | |
+ *        hcom
+ *       | | |
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, AtomicCleanCheck_Success_HcomNeedCleanInputAndSetP2pMemoryType) {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 =
+      OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  auto hcom = OP_CFG(HCOMALLGATHER)
+                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32})
+                  .Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true)
+                  .Attr(ATTR_NAME_CONTINUOUS_INPUT, true);
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32});
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto netout = OP_CFG(NETOUTPUT);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->NODE("a", relu));
+    CHAIN(NODE("add_1", add1)->NODE("b", relu));
+    CHAIN(NODE("add_1", add1)->NODE("c", relu));
+    CHAIN(NODE("a", relu)->NODE("hcom", hcom));
+    CHAIN(NODE("b", relu)->NODE("hcom", hcom));
+    CHAIN(NODE("c", relu)->NODE("hcom", hcom));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("add_1");
+  auto op_desc = node->GetOpDesc();
+  std::vector<int64_t> atomic_output_index = {1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  node->GetOpDesc()->SetWorkspaceBytes({1024, 2048, 4096});
+  std::map<std::string, std::map<int64_t, int64_t>> atomic_workspace_index_size;
+  atomic_workspace_index_size["add_1"][1] = 2048;
+  node->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_index_size);
+  std::vector<int64_t> workspace_type_list{RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR};
+  ge::AttrUtils::GetListInt(node->GetOpDesc(), ATTR_NAME_WORKSPACE_TYPE_LIST, workspace_type_list);
+
+  auto hcom_node = compute_graph->FindNode("hcom");
+  ASSERT_NE(hcom_node, nullptr);
+  std::vector<int64_t> atomic_in_index = {-1};
+  (void)ge::AttrUtils::SetListInt(hcom_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, atomic_in_index);
+  std::vector<int64_t> in_memory_types = {RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR};
+  (void)ge::AttrUtils::SetListInt(hcom_node->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, in_memory_types);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+/**
+ *      data_1  data_2
+ *        \   /
+ *       add_1
+ *       | | |
+ *        hcom
+ *       | | |
+ *      NETOUTPUT
+ */
+TEST_F(GraphCompilerTest, AtomicCleanCheck_Success_CleanOutAndInputConnected) {
+  auto instance_ptr = ge::GELib::GetInstance();
+  EXPECT_NE(instance_ptr, nullptr);
+  OpsKernelManager &ops_kernel_manager = ge::GELib::GetInstance()->OpsKernelManagerObj();
+  OpInfo oi;
+  oi.engine = "DNN_VM_HCCL";
+  oi.isAtomic = true;
+  ops_kernel_manager.ops_kernel_info_[HCOMALLGATHER].emplace_back(oi);
+
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  auto add1 =
+      OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32}).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true);
+  auto hcom = OP_CFG(HCOMALLGATHER)
+                  .TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 32, 32})
+                  .Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true)
+                  .Attr(ATTR_NAME_CONTINUOUS_INPUT, true);
+  auto data1 = OP_CFG(DATA);
+  auto data2 = OP_CFG(DATA);
+  auto netout = OP_CFG(NETOUTPUT);
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->NODE("hcom", hcom));
+    CHAIN(NODE("add_1", add1)->NODE("hcom", hcom));
+    CHAIN(NODE("add_1", add1)->NODE("hcom", hcom));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+    CHAIN(NODE("hcom", hcom)->NODE("out_1", netout));
+  };
+
+  auto graph = ToGeGraph(g1);
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
+  auto node = compute_graph->FindNode("add_1");
+  auto op_desc = node->GetOpDesc();
+  std::vector<int64_t> atomic_output_index = {1};
+  (void)ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_OUTPUT_INDEX, atomic_output_index);
+
+  auto hcom_node = compute_graph->FindNode("hcom");
+  ASSERT_NE(hcom_node, nullptr);
+  std::vector<int64_t> atomic_in_index = {-1};
+  (void)ge::AttrUtils::SetListInt(hcom_node->GetOpDesc(), ATOMIC_ATTR_INPUT_INDEX, atomic_in_index);
+  std::vector<int64_t> in_memory_types = {RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR, RT_MEMORY_P2P_DDR};
+  (void)ge::AttrUtils::SetListInt(hcom_node->GetOpDesc(), ATTR_NAME_INPUT_MEM_TYPE_LIST, in_memory_types);
+
+  map<AscendString, AscendString> options;
+  Session session(options);
+  session.AddGraph(1, graph, options);
+  std::vector<InputTensorInfo> inputs;
+  auto ret = session.BuildGraph(1, inputs);
   EXPECT_EQ(ret, SUCCESS);
 }
 
@@ -4956,7 +5525,6 @@ TEST_F(GraphCompilerTest, VariableUse1GHugePage_Success) {
   DUMP_GRAPH_WHEN("PreRunAfterBuild");
   gert::GertRuntimeStub runtime_stub;
 
-  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   std::map<AscendString, AscendString> options;
   options.emplace(ge::OPTION_GRAPH_RUN_MODE, "1");
   options.emplace(AscendString(ge::OPTION_VARIABLE_USE_1G_HUGE_PAGE), "2");
@@ -5544,6 +6112,113 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   ge::GetThreadLocalContext().SetSessionOption(session_options);
 }
 
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options;
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = cg::BuildNeedInsertCastGraph({4, 5, 6});
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 6})));
+  inputs.emplace_back(td);
+  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  CHECK_GRAPH(AutoFuser_BeforeAutoFuse) {
+    EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
+              {{"Data", 1},
+              {"Cast", 1},
+              {"StridedSliceD", 4},
+              {"NetOutput", 1}}),
+              "success");
+  };
+
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+  unsetenv("LD_LIBRARY_PATH");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_reshape_handle) {
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options;
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = gert::ShareGraph::ReshapeAbnormalGraph();
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td0;
+  td0.SetShape((GeShape({1, 1, 4, 4})));
+  td0.SetOriginShape((GeShape({1, 1, 4, 4})));
+  inputs.emplace_back(td0);
+  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+  CHECK_GRAPH(AutoFuser_BeforeAutoFuse) {
+    EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
+      {{"Reshape", 2},
+       {"Abs", 1},
+       {"Cast", 1},
+       {"Const", 2},
+       {"Data", 1},
+       {"NetOutput", 1}}),
+       "success");
+    for (const auto &node : graph->GetDirectNode()) {
+      if (node->GetType() == "Reshape") {
+        EXPECT_EQ(node->GetInNodes().size(), 2);
+      }
+    }
+  };
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+  unsetenv("LD_LIBRARY_PATH");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
 TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
   char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
   (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
@@ -5598,6 +6273,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
   td1.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td0);
   inputs.emplace_back(td1);
+
   auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
   EXPECT_EQ(ret, SUCCESS);
 
@@ -5633,6 +6309,7 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
   td.SetShape((GeShape({4, 5, 6})));
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
+
   auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
   EXPECT_EQ(ret, SUCCESS);
 

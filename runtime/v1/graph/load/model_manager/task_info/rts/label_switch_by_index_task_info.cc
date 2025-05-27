@@ -17,7 +17,7 @@ namespace ge {
 constexpr size_t kLabelSwitchIndexNum = 1U;
 
 LabelSwitchByIndexTaskInfo::~LabelSwitchByIndexTaskInfo() {
-  GE_FREE_RT_LOG(args_);
+  args_ = nullptr;
   index_value_ = nullptr;
 }
 
@@ -75,7 +75,8 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
   const auto memory_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(args_size_));
   GELOGI("memory_type: %u", memory_type);
   GE_ASSERT_TRUE(!ge::MulOverflow(branch_max_, sizeof(rtLabelDevInfo), args_size_));
-  GE_CHK_RT_RET(rtMalloc(&args_, static_cast<uint64_t>(args_size_), memory_type, GE_MODULE_NAME_U16));
+  args_ = davinci_model->MallocDynamicMemory(static_cast<size_t>(args_size_), memory_type);
+  GE_ASSERT_NOTNULL(args_);
 
   const ArgsPlacement pls = (memory_type == RT_MEMORY_TS) ?
       ArgsPlacement::kArgsPlacementTs : ArgsPlacement::kArgsPlacementHbm;
@@ -83,7 +84,8 @@ Status LabelSwitchByIndexTaskInfo::Init(const domi::TaskDef &task_def, DavinciMo
       args_ : ValueToPtr(persistent_workspace[static_cast<uint32_t>(pls)].dev_addr);
   GE_CHK_RT_RET(rtLabelListCpy(label_used.data(), static_cast<uint32_t>(label_used.size()), args_addr, args_size_));
 
-  GELOGI("LabelSwitchByIndexTaskInfo %s init success, branch max: %u.", op_desc->GetNamePtr(), branch_max_);
+  GELOGI("LabelSwitchByIndexTaskInfo %s Init success, branch max: %u, logic stream id: %u, stream: %p.",
+    op_desc->GetNamePtr(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -111,8 +113,8 @@ Status LabelSwitchByIndexTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtLabelSwitchByIndex] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("LabelSwitchByIndexTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("LabelSwitchByIndexTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

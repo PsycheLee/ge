@@ -225,6 +225,7 @@ std::shared_ptr<Endpoint> SendRecvReshardTaskHandler::CreateHcomSendEndpoint(con
   // REQUIRED_ATTR(group, String)
   // REQUIRED_ATTR(sr_tag, Int)
   // REQUIRED_ATTR(dest_rank, Int)
+  GE_ASSERT_NOTNULL(context_->GetRootGraph());
   model_rank_id = logic_rank_ids_[context_->GetRootGraph()->GetName()][comm_pair.dst_device_index];
   if (model_rank_id == 0) {
     model_rank_id = logic_rank_id_gen_++;
@@ -234,7 +235,7 @@ std::shared_ptr<Endpoint> SendRecvReshardTaskHandler::CreateHcomSendEndpoint(con
   // endpoint name should be same as queue name
   GE_ASSERT_NOTNULL(context_->GetSrcNode());
   GE_ASSERT_NOTNULL(context_->GetSrcAnchor());
-  GE_ASSERT_NOTNULL(context_->GetRootGraph());
+  GE_ASSERT_NOTNULL(context_->GetSrcNode());
   const auto endpoint_name = context_->GetRootGraph()->GetName() + "_" + unique_suffix_name + "_" +
                              context_->GetSrcNode()->GetName() + "_" +
                              std::to_string(context_->GetSrcAnchor()->GetIdx());

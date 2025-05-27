@@ -45,6 +45,7 @@ class StreamSwitchTaskInfo : public TaskInfo {
   uint32_t true_stream_id_{0U};
   rtSwitchDataType_t data_type_{RT_SWITCH_INT32};
   uint32_t op_index_{0U};
+  OpDescPtr op_desc_{nullptr};
   DavinciModel *davinci_model_{nullptr};
 };
 }  // namespace ge

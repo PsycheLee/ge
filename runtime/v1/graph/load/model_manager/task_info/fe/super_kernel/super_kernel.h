@@ -13,6 +13,7 @@
 #include "framework/common/fmk_error_codes.h"
 #include "framework/common/debug/log.h"
 #include "runtime/rt.h"
+#include "graph/load/model_manager/davinci_model.h"
 
 namespace ge {
 namespace skt {
@@ -23,12 +24,14 @@ class SuperKernel {
   void *dev_nav_table_;
   uint64_t nav_table_size_;
   uint32_t block_dim_;
+  DavinciModel *davinci_model_;
 
   static void SetTaskTag(const char_t *const op_name);
 
  public:
-  SuperKernel(const void *const stub, void *const ptr, const uint64_t sz, const uint32_t dim)
-      : func_stub_(stub), dev_nav_table_(ptr), nav_table_size_(sz), block_dim_(dim) {}
+  SuperKernel(const void *const stub, void *const ptr, const uint64_t sz, const uint32_t dim,
+              DavinciModel *davinci_model)
+      : func_stub_(stub), dev_nav_table_(ptr), nav_table_size_(sz), block_dim_(dim), davinci_model_(davinci_model) {}
   ~SuperKernel() = default;
   Status Launch(rtStream_t stream, const uint32_t dump_flag);
   Status Launch(rtStream_t stream, const uint32_t dump_flag, const char_t *const op_name);

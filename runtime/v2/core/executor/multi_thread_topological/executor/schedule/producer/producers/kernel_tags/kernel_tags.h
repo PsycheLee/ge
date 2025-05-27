@@ -13,12 +13,13 @@
 #include "core/executor/multi_thread_topological/executor/schedule/task/exec_task_type.h"
 #include "core/execution_data.h"
 
+
 namespace gert {
 struct KernelTags {
-  void Reset(size_t node_num);
-  ExecTaskType GetByNode(Node *kernel) {
-    if (nodeTags_[kernel->node_id] != ExecTaskType::MAX) {
-      return nodeTags_[kernel->node_id];
+  void Reset(size_t node_num, size_t thread_num = 0U);
+  ExecTaskType GetByNode(const Node *kernel) {
+    if (node_tags_[kernel->node_id] != ExecTaskType::MAX) {
+      return node_tags_[kernel->node_id];
     }
     return UpdateTag(kernel);
   }
@@ -27,7 +28,8 @@ struct KernelTags {
   ExecTaskType UpdateTag(const Node *kernel);
 
  private:
-  std::vector<ExecTaskType> nodeTags_;
+  size_t thread_num_ = 0U;
+  std::vector<ExecTaskType> node_tags_;
 };
 }  // namespace gert
 

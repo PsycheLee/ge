@@ -31,6 +31,7 @@ graphStatus InferShape4BroadcastCommon(gert::InferSymbolShapeContext *context) {
 }
 
 IMPL_OP_INFER_SYMBOL_SHAPE(Add).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(Pow).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(AddV2).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(Mul).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(Less).InferSymbolShape(InferShape4BroadcastCommon);
@@ -54,5 +55,8 @@ IMPL_OP_INFER_SYMBOL_SHAPE(ConfusionSoftmaxGrad).InferSymbolShape(InferShape4Bro
 IMPL_OP_INFER_SYMBOL_SHAPE(BitwiseAnd).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(FloorDiv).InferSymbolShape(InferShape4BroadcastCommon);
 IMPL_OP_INFER_SYMBOL_SHAPE(FloorMod).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(EluGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(SoftmaxGrad).InferSymbolShape(InferShape4BroadcastCommon);
+IMPL_OP_INFER_SYMBOL_SHAPE(TanhGrad).InferSymbolShape(InferShape4BroadcastCommon);
 }  // namespace
 }  // namespace ge

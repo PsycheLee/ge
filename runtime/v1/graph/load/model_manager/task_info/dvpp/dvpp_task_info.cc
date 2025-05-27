@@ -59,7 +59,8 @@ Status DvppTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
     GELOGE(INTERNAL_ERROR, "[Load][Task] fail, return ret:%u", result);
     return INTERNAL_ERROR;
   }
-  GELOGI("DvppTaskInfo %s Init Success", op_desc->GetNamePtr());
+  GELOGI("DvppTaskInfo %s Init Success, logic stream id: %u, stream: %p",
+    op_desc->GetNamePtr(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -67,7 +68,8 @@ Status DvppTaskInfo::Distribute() {
   GELOGI("DvppTaskInfo Distribute Start.");
   GE_CHK_RT_RET(
       ge::rtStarsTaskLaunch(ge_task_.dvpp_info.sqe, static_cast<uint32_t>(sizeof(ge_task_.dvpp_info.sqe)), stream_));
-  GELOGI("DvppTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("DvppTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

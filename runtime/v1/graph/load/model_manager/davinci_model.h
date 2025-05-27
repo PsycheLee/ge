@@ -34,6 +34,7 @@
 #include "graph/op_desc.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/tensor_utils.h"
+#include "graph/utils/args_format_desc_utils.h"
 #include "proto/task.pb.h"
 #include "graph/load/model_manager/task_info/task_info_factory.h"
 #include "common/context/local_context.h"
@@ -48,6 +49,7 @@
 #include "framework/runtime/subscriber/global_dumper.h"
 #include "external/register/op_tiling_info.h"
 #include "reusable_stream_allocator.h"
+#include "memory_block_manager.h"
 
 namespace ge {
 enum class ModelProcStage : uint32_t {
@@ -343,7 +345,7 @@ class DavinciModel {
   uint32_t GetNoFrozenInputAllocationBaseId() {
     return no_frozen_input_allocation_base_id_;
   }
-  
+
   void SetNoFrozenInputIndexes(std::unordered_set<uint32_t> frozen_input_indexes) {
     frozen_input_indexes_ = frozen_input_indexes;
   }
@@ -420,6 +422,8 @@ class DavinciModel {
     return it->second;
   }
 
+  void *GetMemEventIdAddr(const uint32_t mem_event_id);
+
   // get Operator
   std::shared_ptr<Operator> GetOperatorByIndex(const uint32_t op_index) const {
     const auto it = operator_list_.find(static_cast<int64_t>(op_index));
@@ -457,6 +461,8 @@ class DavinciModel {
   uint32_t GetFlowctrlIndex(const uint32_t op_index);
 
   void PushHcclStream(rtStream_t const hccl_stream);
+
+  void SetHcclTaskStream(rtStream_t const hccl_stream);
 
   CustAICPUKernelPtr GetCustAICPUKernel(const OpDescPtr &op_desc) const;
 
@@ -865,10 +871,10 @@ class DavinciModel {
   bool IsStaticAddrFixed() const {
     return is_static_model_addr_fixed_;
   }
-  Status LoadPlatformInfos(void *&platform_infos_addr, size_t &copy_size);
+  Status LoadPlatformInfos(fe::PlatFormInfos *plat_form_info_ptr, size_t &copy_size, void *&devAddr);
   Status LoadCustPlatformInfos(void *&cust_platform_infos_addr);
   Status LaunchCustPlatformInfos() const;
-  Status LaunchPlatformInfos(void *&platform_infos_addr);
+  Status LaunchPlatformInfos(void *&platform_infos_addr, const NodePtr &node);
 
   Status PaRemapped(const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &overlap_range) {
@@ -880,6 +886,8 @@ class DavinciModel {
   bool GetPhysicalMemoryRefreshable() const;
 
   Status LaunchEventForHcclGroupOrderedStream(rtStream_t const stream);
+
+  Status RecoverModel();
 
  private:
   friend class DavinciModelFaker;  // for DT
@@ -1393,7 +1401,7 @@ class DavinciModel {
   std::vector<uint32_t> stream_flag_list_;
 
   std::mutex all_hccl_stream_list_mutex_;
-  std::vector<rtStream_t> all_hccl_stream_list_;
+  std::vector<rtStream_t> all_hccl_stream_list_; // hccl 从流
 
   // for reuse hccl_follow_stream
   std::mutex capacity_of_stream_mutex_;
@@ -1405,6 +1413,10 @@ class DavinciModel {
   std::unordered_set<std::string > hccl_group_id_set_;
   std::vector<rtEvent_t> hccl_group_ordered_event_list_;
   std::vector<rtStream_t> hccl_group_ordered_stream_list_; // 流资源为hccl管理
+
+  std::mutex hccl_task_stream_set_mutex_;
+  std::unordered_set<uint64_t> hccl_task_stream_set_; // hccl task所在的流
+  std::map<uint64_t, std::vector<size_t>> stream_to_task_index_list_;
 
   std::vector<rtLabel_t> label_list_;
   std::set<uint32_t> label_id_indication_;
@@ -1502,8 +1514,6 @@ class DavinciModel {
 
   bool known_node_ = false;
   bool feature_base_refreshable_ = false;
-
-  std::vector<void *> dynamic_mem_;
 
   OmeContext run_context_;
   std::vector<std::vector<int64_t>> batch_info_;
@@ -1654,8 +1664,7 @@ class DavinciModel {
   size_t fixed_fm_mem_allocations_start_id_{0U};
   size_t logical_fixed_fm_mem_allocations_size_{0U};
 
-  bool is_platform_infos_launched_{false};
-  void *platform_infos_addr_{nullptr};
+  std::map<std::string, void *> platform_infos_addr_;
   bool is_dump_to_std_enable_ = false;
   std::unordered_set<uint32_t> frozen_input_indexes_;
 
@@ -1669,12 +1678,14 @@ class DavinciModel {
     uint64_t shared_size;
   };
 
+  std::map<uint32_t, void *> mem_event_id_mem_map_;
   ModelDevMemStatistic dev_mem_statistic_{};
   bool support_extend_memory_full_{false};
   std::chrono::time_point<std::chrono::system_clock> davinci_model_stage_time_[kStageEnd]{};
   std::unordered_set<uint32_t> copy_host_input_indexes_;
   std::vector<CopyHostInputInfo> copy_host_input_infos_;
   uint64_t host_input_size_{0UL};
+  std::map<uint32_t, std::shared_ptr<MemoryBlockManager>> mem_type_to_allocator_;
 };
 }  // namespace ge
 #endif  // GE_GRAPH_LOAD_NEW_MODEL_MANAGER_DAVINCI_MODEL_H_

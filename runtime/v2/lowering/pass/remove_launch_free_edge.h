@@ -6,7 +6,16 @@
  * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
-#include "graph/ascendc_ir/utils/asc_graph_utils.h"
 
-namespace ge {
-}
+#ifndef CANN_GRAPH_ENGINE_REMOVE_LAUNCH_FREE_EDGE_H
+#define CANN_GRAPH_ENGINE_REMOVE_LAUNCH_FREE_EDGE_H
+#include "pass.h"
+namespace gert {
+namespace bg {
+class RemoveLaunchFreeEdge : public Pass{
+ public:
+  ge::graphStatus Run(ge::ExecuteGraph *const graph, bool &changed) override;
+};
+}  // namespace bg
+}  // namespace gert
+#endif  // CANN_GRAPH_ENGINE_REMOVE_LAUNCH_FREE_EDGE_H

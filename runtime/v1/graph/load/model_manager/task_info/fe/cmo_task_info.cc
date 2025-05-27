@@ -48,13 +48,16 @@ Status CmoTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
          cmo_task_def.qos(), cmo_task_def.part_id(), cmo_task_def.pmg(), cmo_task_def.op_code(),
          cmo_task_def.num_inner(), cmo_task_def.num_outer(), cmo_task_def.length_inner(), cmo_task_def.strider_outer(),
          cmo_task_def.strider_inner());
+
+  GELOGI("CmoTaskInfo Init Success, logic stream id: %u, stream: %p", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status CmoTaskInfo::Distribute() {
   GELOGI("CmoTaskInfo Distribute Start.");
   GE_CHK_RT_RET(ge::rtCmoTaskLaunch(&cmo_task_info_, stream_, 0U));
-  GELOGI("CmoTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("CmoTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

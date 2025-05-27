@@ -51,6 +51,8 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
 
   logic_stream_id_ = task_def.stream_id();
   GE_CHK_STATUS_RET_NOLOG(SetStream(logic_stream_id_, davinci_model_->GetStreamList()));
+  // 保存hccl所在的stream
+  davinci_model_->SetHcclTaskStream(stream_);
   stream_flag_ = davinci_model_->GetStreamFlagById(logic_stream_id_);
   GELOGI("Hccl stream id %u, stream flag %u.", logic_stream_id_, stream_flag_);
 
@@ -161,14 +163,13 @@ Status HcclTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const dav
 
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(),
       io_addrs_, io_addr_mem_types_, {hccl_op_desc_->GetName(), hccl_op_desc_->GetType()}));
-  GELOGI("HcclTaskInfo Init Success");
   GE_CHECK_NOTNULL(ops_kernel_store_);
   GETaskInfo ge_task;
   TransToGETaskInfo(ge_task);
   const auto result = ops_kernel_store_->PrepareTaskAsync(ge_task);
   GE_CHK_BOOL_RET_STATUS(result == HCCL_SUCCESS, INTERNAL_ERROR, "[Prepare][Task] fail, return ret:%u", result);
-  GELOGI("HcclTaskInfo prepare task success for op:%s(%s)",
-      hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
+  GELOGI("HcclTaskInfo Init Success, prepare task success for op:%s(%s), logic stream id: %u, stream: %p.",
+      hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -339,6 +340,7 @@ Status HcclTaskInfo::InsertDumpOp(const std::string &dump_mode) {
 }
 
 Status HcclTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(hccl_op_desc_);
   GELOGI("HcclTaskInfo Distribute Start, op %s, type %s",
       hccl_op_desc_->GetName().c_str(), hccl_op_desc_->GetType().c_str());
   if (ops_kernel_store_ == nullptr) {
@@ -366,7 +368,10 @@ Status HcclTaskInfo::Distribute() {
   if (ge_task.kernelHcclInfo.size() > kZeroIndex) {
     hccl_dump_infos_ = ge_task.kernelHcclInfo[kZeroIndex].hccl_dump_info;
   }
-  GELOGI("HcclTaskInfo %s(%s) Distribute Success.", hccl_op_desc_->GetNamePtr(), hccl_op_desc_->GetTypePtr());
+
+  is_support_redistribute_ = true;
+  GELOGI("HcclTaskInfo %s(%s) Distribute Success, stream: %p.",
+    hccl_op_desc_->GetNamePtr(), hccl_op_desc_->GetTypePtr(), stream_);
   return SUCCESS;
 }
 

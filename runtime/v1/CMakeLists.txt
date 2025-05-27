@@ -42,6 +42,7 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/cpu_queue_schedule.cc
     graph/load/model_manager/data_inputer.cc
     graph/load/model_manager/davinci_model.cc
+    graph/load/model_manager/memory_block_manager.cc
     graph/load/model_manager/reusable_stream_allocator.cc
     graph/load/model_manager/memory_app_type_classifier.cc
     graph/load/model_manager/task_args_refresh_type_classifier.cc
@@ -67,6 +68,8 @@ set(DAVINCI_SRC_LIST
     graph/load/model_manager/task_info/rts/end_graph_task_info.cc
     graph/load/model_manager/task_info/rts/event_record_task_info.cc
     graph/load/model_manager/task_info/rts/event_wait_task_info.cc
+    graph/load/model_manager/task_info/rts/event_mem_record_task_info.cc
+    graph/load/model_manager/task_info/rts/event_mem_wait_task_info.cc
     graph/load/model_manager/task_info/rts/notify_record_task_info.cc
     graph/load/model_manager/task_info/rts/notify_wait_task_info.cc
     graph/load/model_manager/task_info/ffts_plus/ffts_plus_context_adapter.cc

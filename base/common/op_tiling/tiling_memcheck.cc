@@ -26,15 +26,15 @@ constexpr ge::char_t const *kMaxTilingSize = "op_para_size";
 
 ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
                                                std::vector<int64_t> &tiling_vec) {
-  auto input_descs = op_desc->GetAllInputsDescPtr();
-  for (size_t i = 0UL; i < input_descs.size(); i++) {
-    const auto tensor = input_descs.at(i);
+  size_t index = 0UL;
+  for (const auto &tensor : op_desc->GetAllInputsDescPtr()) {
     GE_ASSERT_NOTNULL(tensor);
     int64_t tensor_size = 0L;
     GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(*tensor, tensor_size));
     GELOGI("Append input tensor size, node[%s], index: %zu, tensor size: %lld",
-        op_desc->GetNamePtr(), i, tensor_size);
+        op_desc->GetNamePtr(), index, tensor_size);
     tiling_vec.emplace_back(tensor_size);
+    index++;
   }
   return ge::SUCCESS;
 }
@@ -102,7 +102,7 @@ ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
         break;
       }
       case ge::AddrType::HIDDEN_INPUT: {
-        const int64_t hidden_input_size = 32L; // HiddenInput固定拼入32字节跳过校验
+        const constexpr int64_t hidden_input_size = 32L; // HiddenInput固定拼入32字节跳过校验
         GELOGI("Append hidden input size, node[%s], size: %lld", op_desc->GetNamePtr(), hidden_input_size);
         tiling_vec.emplace_back(hidden_input_size);
         break;
@@ -145,7 +145,7 @@ ge::graphStatus AppendOutputSizeAndDfxShapeInfo(
         break;
       }
       case ge::AddrType::OUTPUT_INSTANCE: {
-        const auto tensor = op_desc->GetOutputDesc(static_cast<size_t>(arg_desc.ir_idx));
+        const auto tensor = op_desc->GetOutputDesc(static_cast<uint32_t>(arg_desc.ir_idx));
         int64_t tensor_size = 0L;
         GE_ASSERT_SUCCESS(ge::TensorUtils::GetSize(tensor, tensor_size));
         GELOGI("Append output tensor size, node[%s], instance_idx:%d, tensor size: %lld", op_desc->GetNamePtr(),

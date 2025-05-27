@@ -84,7 +84,7 @@ class ModelArgsManager {
   struct ModelArgs {
     ArgsPlacement placement;
     std::unique_ptr<uint8_t[]> model_args_host_addr;
-    DeviceMemoryPtr model_args_device_addr;
+    uint64_t model_args_device_addr;
     std::vector<ModelArgPartition> model_args_partitions;
   };
 
@@ -126,7 +126,7 @@ class ModelArgsManager {
   };
 
   struct FixedAddrBulk {
-    DeviceMemoryPtr device_addr;
+    void *device_addr;
     std::vector<FixedAddrPiece> pieces;
   };
 
@@ -338,7 +338,7 @@ class ModelArgsManager {
   // 例如sqe的更新任务，需要在distributed之后才能获取到task id等参数
   std::unordered_map<size_t, SmallVector<std::function<void(const TaskInfo *)>, kUpdatePolicyEnd>>
       task_indexes_to_update_data_appenders_on_distributed_;
-  FixedAddrBulk fixed_addr_bulk_;
+  FixedAddrBulk fixed_addr_bulk_{};
   bool has_args_{false};
   std::vector<uint64_t> last_bases_;
   std::vector<uint32_t> id_to_plicy_;
@@ -369,11 +369,11 @@ class ModelArgsManager {
   uint64_t pa_remap_match_support_num_{0UL};
   uint64_t pa_remap_match_nosupport_num_{0UL};
   //  要刷新地址的device addr的host表
-  DeviceMemoryPtr model_args_device_offset_;
-  DeviceMemoryPtr model_args_device_index_;
+  void *model_args_device_offset_;
+  void *model_args_device_index_;
   //  要刷新地址的device addr的device表
-  DeviceMemoryPtr activate_mem_base_device_addrs_dev_;
-  DeviceMemoryPtr workspace_addr_device_;
+  void *activate_mem_base_device_addrs_dev_;
+  void *workspace_addr_device_;
   bool is_pcie_bar_copy_{false};
 };
 

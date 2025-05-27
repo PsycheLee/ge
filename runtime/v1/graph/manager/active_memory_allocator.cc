@@ -63,6 +63,20 @@ bool HasIntersection(const ge::PageRecord &left, const ge::PageRecord &right) {
   return (left.head_offset < (right.head_offset + right.using_size)) &&
       (right.head_offset < (left.head_offset + left.using_size));
 }
+
+uint32_t TransMemType(const uint32_t mem_type) {
+  const std::map<uint32_t, uint32_t> kRtMemTypeToDrvMemType = {{RT_MEMORY_HBM, 0U}, // 0: MEM_HBM_TYPE
+                                                               {RT_MEMORY_DDR, 1U}, // 1: MEM_DDR_TYPE
+                                                               {RT_MEMORY_P2P_HBM, 2U}, // 2: MEM_P2P_HBM_TYPE
+                                                               {RT_MEMORY_P2P_DDR, 3U}, // 3: MEM_P2P_DDR_TYPE
+                                                               {RT_MEMORY_TS, 4U}}; // 4: MEM_TS_DDR_TYPE
+  const std::map<uint32_t, uint32_t>::const_iterator it = kRtMemTypeToDrvMemType.find(mem_type);
+  if (it == kRtMemTypeToDrvMemType.cend()) {
+    return 0U;
+  } else {
+    return it->second;
+  }
+}
 }
 
 namespace ge {
@@ -1019,7 +1033,7 @@ Status PhysicalMemoryAllocator::Initialize(size_t page_size, size_t max_page_cou
     if (page_size == kDrv1GPageSize) {
       prop_.pg_type = kDrvMemPropPgType1G;
     }
-    prop_.mem_type = memory_type_ == RT_MEMORY_HBM ? 0U : 3U; // 0: MEM_HBM_TYPE, 3: MEM_P2P_DDR_TYPE
+    prop_.mem_type = TransMemType(memory_type_);
     prop_.reserve = 0U;
     if (max_page_count > physical_memorys_.capacity()) {
       physical_memorys_.reserve(max_page_count);

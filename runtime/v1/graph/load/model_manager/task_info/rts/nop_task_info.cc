@@ -19,13 +19,15 @@ Status NopTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davi
   (void)iow_addrs;
   GE_CHECK_NOTNULL(davinci_model);
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model->GetStreamList()));
+  GELOGI("NopTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status NopTaskInfo::Distribute() {
   GELOGI("NopTaskInfo Distribute Start.");
   GE_CHK_RT_RET(rtNopTask(stream_));
-  GELOGI("NopTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("NopTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

@@ -29,6 +29,7 @@
 #include "graph/utils/type_utils.h"
 #include "graph/build/memory/buffer_pool_mem_assigner.h"
 #include "graph/optimize/mem_layout_conflict_optimize/mem_layout_conflict_util.h"
+#include "checker/atomic_clean_checker.h"
 #include "graph/types.h"
 #include "graph/utils/op_type_utils.h"
 #include "graph/unfold/graph_unfolder.h"
@@ -2033,7 +2034,7 @@ Status GraphMemoryAssigner::AssignAtomicOutputMemory(
         "[IMAS]Atomic output : Set %s name[%s] optype[%s] output[%ld] offset to [%zu] stream_id[%ld] memtype[%u] "
         "size[%ld] real_size[%ld] batch[%s].",
         compute_graph_->GetName().c_str(), op_desc->GetName().substr(0, kMaxLogLen).c_str(), node->GetType().c_str(),
-        output_index, iter->second.mem_offset_, op_desc->GetStreamId(), RT_MEMORY_HBM,
+        output_index, output_list[output_index], op_desc->GetStreamId(), RT_MEMORY_HBM,
         (iter->second.mem_offset_ - output_list[output_index]), size, batch_label.c_str());
     CANN_PROFILING_REPORT_STATIC_OP_MEM_INFO(compute_graph_, op_desc, size, kMinLifeTime, kMaxLifeTime);
   }
@@ -2192,11 +2193,18 @@ Status GraphMemoryAssigner::AssignFusionAtomicWorkspaceMemory(
 }
 
 Status GraphMemoryAssigner::CheckOffset() const {
-  const auto ret = OffsetValidCheck();
-  if (ret != SUCCESS) {
-    return ret;
-  }
+  // 输出引用输入检查
+  GE_ASSERT_SUCCESS(OffsetValidCheck());
+  // 检查连续内存
   GE_ASSERT_SUCCESS(SpecialNodeChecker::Check(compute_graph_), "special node memory check failed.");
+  // 内存复用检查
+  GE_ASSERT_SUCCESS(ReuseCheck(), "reuse check failed.");
+  // 集中清零检查
+  GE_ASSERT_SUCCESS(AtomicCleanCheck());
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::ReuseCheck() const {
   auto reuse_checker = mem_assigner_->GetReuseChecker();
   if (reuse_checker != nullptr) {
     size_t max_offset = 0U;
@@ -2210,6 +2218,13 @@ Status GraphMemoryAssigner::CheckOffset() const {
     GE_ASSERT_SUCCESS(reuse_checker->Check());
     mem_assigner_->ReuseCheckerDeInit();
   }
+  return SUCCESS;
+}
+
+Status GraphMemoryAssigner::AtomicCleanCheck() const {
+  AtomicCleanChecker checker(this);
+  GE_ASSERT_SUCCESS(checker.Check(compute_graph_), "atomic clean address and size check failed, graph: %s",
+                    compute_graph_->GetName().c_str());
   return SUCCESS;
 }
 

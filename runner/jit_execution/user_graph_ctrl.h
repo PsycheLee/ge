@@ -54,6 +54,9 @@ class UserGraphControl {
         jit_exe_thread_pool_("jit_exe", kDefaultJitExeThreadPoolSize, true) {
     user_graph_exe_thread_ = std::thread(&UserGraphControl::ExecuteUserGraph, this);
   }
+  ~UserGraphControl() {
+    (void)Finalize();
+  }
 
   Status AddGraphInstance();
   void RunGraphAsync(std::unique_ptr<UserGraphExecution> task);

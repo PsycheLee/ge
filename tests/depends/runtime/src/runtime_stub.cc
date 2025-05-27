@@ -387,6 +387,7 @@ rtError_t RuntimeStub::rtMbufFree(rtMbufPtr_t mbuf) {
 }
 
 rtError_t RuntimeStub::rtGetSocVersion(char *version, const uint32_t maxLen) {
+  (void)strcpy_s(version, maxLen, "Ascend910");
   return RT_ERROR_NONE;
 }
 
@@ -724,6 +725,10 @@ rtError_t rtMemset(void *dev_ptr, uint64_t dest_max, uint32_t value, uint64_t co
   if (dest_max == 321) {
     return -1;
   }
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtMemsetAsync(void *dev_ptr, uint64_t dest_max, uint32_t value, uint64_t count, rtStream_t stream) {
   return RT_ERROR_NONE;
 }
 
@@ -1923,6 +1928,18 @@ rtError_t rtCtxGetCurrentDefaultStream(rtStream_t* stm) {
 rtError_t rtStreamAbort(rtStream_t stm) {
   (void) stm;
   return RT_ERROR_NONE;
+}
+
+rtError_t rtsValueWrite(const void * const devAddr, const uint64_t value, const uint32_t flag, rtStream_t stm) {
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtsValueWait(const void * const devAddr, const uint64_t value, const uint32_t flag, rtStream_t stm) {
+  return RT_ERROR_NONE;
+}
+
+rtError_t rtStreamTaskClean(rtStream_t stm) {
+  return ge::RuntimeStub::GetInstance()->rtStreamTaskClean(stm);
 }
 
 #ifdef __cplusplus

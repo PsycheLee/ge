@@ -94,6 +94,24 @@ ge::graphStatus BuildTensor(KernelContext *context) {
   return ge::GRAPH_SUCCESS;
 }
 
+ge::graphStatus BuildRefTensor(KernelContext *context) {
+  auto storage_shape = context->GetInputPointer<StorageShape>(0U);
+  auto tensor_data = context->MutableInputPointer<GertTensorData>(1U);
+  auto tensor_attr = context->GetInputPointer<BuildTensorAttr>(2U);
+  if ((storage_shape == nullptr) || (tensor_data == nullptr) || (tensor_attr == nullptr)) {
+    return ge::GRAPH_PARAM_INVALID;
+  }
+  auto tensor = context->GetOutputPointer<Tensor>(0U);
+  GE_ASSERT_NOTNULL(tensor);
+  tensor->MutableStorageShape() = storage_shape->GetStorageShape();
+  tensor->MutableOriginShape() = storage_shape->GetOriginShape();
+  tensor->SetDataType(tensor_attr->data_type);
+  tensor->SetPlacement(tensor_attr->placement);
+  tensor->MutableFormat() = tensor_attr->storage_format;
+  TensorUtils::RefGtdToTd(*tensor_data, tensor->MutableTensorData());
+  return ge::GRAPH_SUCCESS;
+}
+
 ge::graphStatus CreateBuildTensorOutputs(const ge::FastNode *node, KernelContext *context) {
   (void)node;
   auto chain = context->GetOutput(0);
@@ -113,6 +131,9 @@ REGISTER_KERNEL(BuildTensorStorage)
     .OutputsCreator(CreateBuildTensorOutputs)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
 REGISTER_KERNEL(BuildTensor).RunFunc(BuildTensor)
+    .OutputsCreator(CreateBuildTensorOutputs)
+    .ConcurrentCriticalSectionKey(kKernelUseMemory);
+REGISTER_KERNEL(BuildRefTensor).RunFunc(BuildRefTensor)
     .OutputsCreator(CreateBuildTensorOutputs)
     .ConcurrentCriticalSectionKey(kKernelUseMemory);
 

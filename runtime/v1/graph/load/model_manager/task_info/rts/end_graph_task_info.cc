@@ -26,7 +26,8 @@ Status EndGraphTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   davinci_model_ = davinci_model;
   GE_CHK_STATUS_RET_NOLOG(SetStream(task_def.stream_id(), davinci_model_->GetStreamList()));
 
-  GELOGI("InitEndGraphTaskInfo Init Success, model:%p, stream:%p", davinci_model_->GetRtModelHandle(), stream_);
+  GELOGI("InitEndGraphTaskInfo Init Success, model: %p, logic stream id: %u, stream: %p",
+    davinci_model_->GetRtModelHandle(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -61,7 +62,10 @@ Status EndGraphTaskInfo::Distribute() {
   }
   davinci_model_->SetEndGraphId(task_id_, stream_id_);
 
-  GELOGI("EndGraphTaskInfo Distribute Success, task id is %u, stream id is %u", task_id_, stream_id_);
+  is_support_redistribute_ = true;
+
+  GELOGI("EndGraphTaskInfo Distribute Success, task id is %u, stream id is %u, stream: %p.",
+    task_id_, stream_id_, stream_);
   return SUCCESS;
 }
 

@@ -273,6 +273,8 @@ class ModelManager {
   /// @brief Get model according to given id
   std::shared_ptr<DavinciModel> GetModel(const uint32_t id);
 
+  Status RecoverAllModel(const int32_t device_id);
+
   std::shared_ptr<hybrid::HybridDavinciModel> GetHybridModel(const uint32_t id);
 
   Status KernelLaunchEx(const aicpu::FWKAdapter::FWKOperateType op_type, const uint64_t session_id,

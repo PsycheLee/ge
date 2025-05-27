@@ -16,7 +16,7 @@ constexpr uint8_t kGotoBranchMax = 1U;
 
 LabelGotoExTaskInfo::~LabelGotoExTaskInfo() {
   args_ = nullptr;
-  GE_FREE_RT_LOG(index_value_);
+  index_value_ = nullptr;
 }
 
 Status LabelGotoExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const davinci_model,
@@ -55,12 +55,14 @@ Status LabelGotoExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *co
 
   GE_CHK_STATUS_RET_NOLOG(davinci_model->GetLabelGotoAddr(label_index, memory_type, args_, args_size_));
 
-  GE_CHK_RT_RET(rtMalloc(&index_value_, sizeof(uint64_t), memory_type, GE_MODULE_NAME_U16));
+  index_value_ = davinci_model->MallocDynamicMemory(sizeof(uint64_t), memory_type);
+  GE_ASSERT_NOTNULL(index_value_);
 
   constexpr uint64_t branch_index = 0U;
   GE_CHK_RT_RET(rtMemcpy(index_value_, sizeof(uint64_t), &branch_index, sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
 
-  GELOGI("LabelGotoExTaskInfo %s init Success, label id:%u", op_desc->GetNamePtr(), label_index);
+  GELOGI("LabelGotoExTaskInfo %s Init Success, label id:%u, logic stream id: %u, stream: %p.",
+    op_desc->GetNamePtr(), label_index, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -81,8 +83,8 @@ Status LabelGotoExTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtLabelSwitchByIndex] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("LabelGotoExTaskInfo Distribute Success.");
+  is_support_redistribute_ = true;
+  GELOGI("LabelGotoExTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

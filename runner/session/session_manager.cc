@@ -103,11 +103,6 @@ Status SessionManager::DestroySession(SessionId session_id) {
   const std::lock_guard<std::mutex> lock(mutex_);
   const auto iter = user_graphs_manager_map_.find(session_id);
   if (iter != user_graphs_manager_map_.cend()) {
-    const UserGraphsManagerPtr &userGraphsManager = iter->second;
-    const auto retStatus = userGraphsManager->Finalize();
-    if (retStatus != SUCCESS) {
-      return retStatus;
-    }
     (void)user_graphs_manager_map_.erase(session_id);
   }
   const auto it = session_manager_map_.find(session_id);

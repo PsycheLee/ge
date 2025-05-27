@@ -75,7 +75,8 @@ Status KernelExTaskInfo::InitTaskExtInfo(const std::string &ext_info, const OpDe
            op_desc->GetName().c_str(), op_desc->GetType().c_str());
     return FAILED;
   }
-  GE_CHK_RT_RET(rtMalloc(&ext_info_addr_, ext_handle.GetExtInfoLen(), mem_type_, GE_MODULE_NAME_U16));
+  ext_info_addr_ = davinci_model_->MallocDynamicMemory(ext_handle.GetExtInfoLen(), mem_type_);
+  GE_ASSERT_NOTNULL(ext_info_addr_);
   GE_CHK_RT_RET(rtMemcpy(ext_info_addr_, ext_handle.GetExtInfoLen(), ext_handle.GetExtInfo(),
                          ext_handle.GetExtInfoLen(), memcpy_kind_));
   GELOGD("Op %s use %s mem %p for ext info with flag %d", op_desc->GetName().c_str(),
@@ -85,7 +86,8 @@ Status KernelExTaskInfo::InitTaskExtInfo(const std::string &ext_info, const OpDe
 
 Status KernelExTaskInfo::InitKernelBufferAddr() {
   kernel_buf_size_ = static_cast<uint32_t>(sizeof(STR_FWK_OP_KERNEL));
-  GE_CHK_RT_RET(rtMalloc(&kernel_buf_, kernel_buf_size_, mem_type_, GE_MODULE_NAME_U16));
+  kernel_buf_ = davinci_model_->MallocDynamicMemory(kernel_buf_size_, mem_type_);
+  GE_ASSERT_NOTNULL(kernel_buf_);
   GELOGD("Op %s use %s mem %p for kernel_buf with flag %d", op_desc_->GetName().c_str(),
          mem_type_ == RT_MEMORY_HOST_SVM ? "host" : "device", kernel_buf_, deploy_type_flag_);
   return SUCCESS;
@@ -249,7 +251,8 @@ Status KernelExTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *const
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), VPtrToValue(io_addrs_),
       io_addr_mem_types_, {op_desc->GetName(), op_desc->GetType()}));
 
-  GELOGI("KernelExTaskInfo Init Success, node %s, session id: %lu", op_desc_->GetName().c_str(), session_id);
+  GELOGI("KernelExTaskInfo Init Success, node %s, session id: %lu, logic stream id: %u, stream: %p",
+    op_desc_->GetName().c_str(), session_id, task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
@@ -370,8 +373,8 @@ Status KernelExTaskInfo::AssembleWorkSpaceAddr(const domi::KernelExDef &kernel_d
   (void)rts_param;
   // todo: workspace地址不能用编译态分配的结果，因为workspace来自于fm，fm可刷新场景下，该task不支持刷新workspace地址
   // 故此处用独立申请的地址，后面修改为persistent workspace
-  void *workspace_base_addr = nullptr;
-  GE_CHK_RT_RET(rtMalloc(&workspace_base_addr, kernel_def.task_info().size(), mem_type_, GE_MODULE_NAME_U16));
+  void *workspace_base_addr = davinci_model_->MallocDynamicMemory(kernel_def.task_info().size(), mem_type_);
+  GE_ASSERT_NOTNULL(workspace_base_addr);
   GE_CHK_RT_RET(rtMemcpy(workspace_base_addr, kernel_def.task_info().size(), kernel_def.task_info().data(),
                          kernel_def.task_info().size(), memcpy_kind_));
   workspace_data_addrs_.emplace_back(workspace_base_addr);
@@ -383,6 +386,7 @@ Status KernelExTaskInfo::AssembleWorkSpaceAddr(const domi::KernelExDef &kernel_d
 }
 
 Status KernelExTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("KernelExTaskInfo %s Distribute Start.", op_desc_->GetNamePtr());
 //  todo
   const TaskProfGuarder prof_guarder(this);
@@ -402,8 +406,8 @@ Status KernelExTaskInfo::Distribute() {
   GE_CHECK_NOTNULL(davinci_model_);
   GE_CHK_RT_RET(rtModelGetTaskId(davinci_model_->GetRtModelHandle(), &task_id_, &stream_id_));
 
-  GELOGI("KernelExTaskInfo %s Distribute Success. task id: %u, stream id: %u",
-         op_desc_->GetNamePtr(), task_id_, stream_id_);
+  GELOGI("KernelExTaskInfo %s Distribute Success. task id: %u, stream id: %u, stream: %p.",
+         op_desc_->GetNamePtr(), task_id_, stream_id_, stream_);
   if (is_blocking_aicpu_op_) {
     if (DistributeWaitTaskForAicpuBlockingOp() != SUCCESS) {
       GELOGE(FAILED, "[Call][DistributeWaitTaskForAicpuBlockingOp] Call DistributeWaitTaskForAicpuBlockingOp failed");
@@ -411,7 +415,11 @@ Status KernelExTaskInfo::Distribute() {
     }
   }
 
-  op_desc_.reset(); // Release OpDesc after Distribute.
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+
   return SUCCESS;
 }
 
@@ -494,16 +502,11 @@ Status KernelExTaskInfo::DistributeWaitTaskForAicpuBlockingOp() const {
 }
 
 Status KernelExTaskInfo::Release() {
-  GE_FREE_RT_LOG(kernel_buf_);
+  kernel_buf_ = nullptr;
   input_output_addr_ = nullptr;
-  GE_FREE_RT_LOG(ext_info_addr_);
-  for (auto &addr : ext_args_) {
-    GE_FREE_RT_LOG(addr);
-  }
+  ext_info_addr_ = nullptr;
+
   ext_args_.clear();
-  for (auto &addr : workspace_data_addrs_) {
-    GE_FREE_RT_LOG(addr);
-  }
   workspace_data_addrs_.clear();
   return SUCCESS;
 }

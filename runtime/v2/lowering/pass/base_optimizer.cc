@@ -45,6 +45,15 @@ BaseOptimizer &BaseOptimizer::AddPass(std::string name, std::unique_ptr<Pass> pa
   passes_.emplace_back(std::move(name), std::move(pass));
   return *this;
 }
+
+BaseOptimizer &BaseOptimizer::AddOncePass(std::string name, std::unique_ptr<Pass> pass) {
+  if (pass == nullptr) {
+    GELOGW("Add nullptr once pass %s", name.c_str());
+    return *this;
+  }
+  once_passes_.emplace_back(std::move(name), std::move(pass));
+  return *this;
+}
 ge::graphStatus BaseOptimizer::Run(ge::ExecuteGraph *const graph, bool &changed) {
   GELOGD("start to run all passes");
   std::vector<std::vector<std::reference_wrapper<const std::string>>> turn_indexes_to_changed_pass_names;
@@ -73,6 +82,14 @@ ge::graphStatus BaseOptimizer::Run(ge::ExecuteGraph *const graph, bool &changed)
     GELOGW("Run all optimization passes on execute graph more than %d times (%d), jump out the re-pass process",
            kMaxTurnCount, turn_count);
     PrintChangedPasses(turn_indexes_to_changed_pass_names);
+  }
+
+  for (auto &name_and_pass : once_passes_) {
+    bool pass_changed = false;
+    GE_TIMESTAMP_START(RunOncePass);
+    GE_ASSERT_SUCCESS(name_and_pass.second->Run(graph, pass_changed), "Failed to run once pass %s",
+                      name_and_pass.first.c_str());
+    GE_TIMESTAMP_EVENT_END(RunOncePass, name_and_pass.first.c_str());
   }
 
   return ge::GRAPH_SUCCESS;

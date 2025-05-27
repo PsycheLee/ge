@@ -718,6 +718,10 @@ Status GeExecutor::UnloadModel(const uint32_t model_id) {
   return SUCCESS;
 }
 
+Status GeExecutor::RecoverAllModel(const int32_t device_id) {
+    return ModelManager::GetInstance().RecoverAllModel(device_id);
+}
+
 Status GeExecutor::GetModelDescInfoFromMem(const ModelData &model_data, ModelInOutInfo &info) const {
   return GraphLoader::GetModelDescInfoFromMem(model_data, info);
 }

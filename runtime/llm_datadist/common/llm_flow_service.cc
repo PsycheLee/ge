@@ -16,6 +16,8 @@ namespace {
 constexpr int64_t kMillsToMicros = 1000;
 constexpr int32_t kTimeoutOffset = 500;
 constexpr int32_t kInitializeTimeoutInMillis = 5000;
+constexpr uint64_t kDefaultCacheSizePerLayer = 2U;
+constexpr int64_t kDefaultDstCacheId = -1;
 
 void AddFuncDef(FlowNodeDef &flow_node_def,
                 const std::string &func_name,
@@ -705,12 +707,21 @@ ge::Status LlmFlowService::TransferCache(const llm::TransferCacheConfig &transfe
   req_info->src_layer_index = transfer_cache_config.layer_index;
   req_info->dst_cluster_id = transfer_cache_config.cluster_id;
   req_info->timeout = sync_kv_wait_time_ * kMillsToMicros;
-  // already valid dst_addrs size before.
-  req_info->dst_key_addr = transfer_cache_config.dst_addrs[0U];
-  req_info->dst_value_addr = transfer_cache_config.dst_addrs[1U];
   req_info->block_len = transfer_block_config.dst_blocks.empty() ? 0U : transfer_block_config.block_mem_size;
   req_info->block_count = static_cast<uint32_t>(transfer_block_config.dst_blocks.size());
   req_info->prompt_block_count = static_cast<uint32_t>(transfer_block_config.src_blocks.size());
+  req_info->dst_cache_id = transfer_cache_config.dst_cache_id;
+  req_info->dst_batch_index = transfer_cache_config.dst_batch_index;
+  req_info->dst_layer_index = transfer_cache_config.dst_layer_index;
+  req_info->tensor_num_per_layer = transfer_cache_config.tensor_num_per_layer;
+  // already valid dst_addrs size before.
+  if (transfer_cache_config.type == 0U) {
+    req_info->dst_key_addr = transfer_cache_config.dst_addrs[0U];
+    req_info->dst_value_addr = transfer_cache_config.dst_addrs[1U];
+    req_info->tensor_num_per_layer = kDefaultCacheSizePerLayer;
+    req_info->dst_cache_id = kDefaultDstCacheId;
+  }
+  GELOGI("Transfer cache with tensor num per layer:%lu.", req_info->tensor_num_per_layer);
   for (uint32_t i = 0U; i < req_info->block_count; ++i) {
     req_info->block_indices[i] = transfer_block_config.dst_blocks[i];
   }

@@ -19,7 +19,6 @@
 #include "common/util/op_info_util.h"
 #include "common/fe_gentask_utils.h"
 #include "common/op_info_common.h"
-#include "common/ge_common/debug/ge_log.h"
 #include "param_calculate/tensorsize_calculator.h"
 #include "ops_kernel_builder/task_builder/task_builder.h"
 #include "ops_kernel_builder/task_builder/ffts_task_builder.h"
@@ -367,7 +366,6 @@ Status GenerateExtTask(const ge::Node &node, ge::RunContext &context, std::vecto
 
 Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext &context,
                                             std::vector<domi::TaskDef> &tasks) {
-  GEEVENT("[FE] Begin to do AICoreOpsKernelBuilder GenerateTask.");
   FE_LOGD("Begin to generate task for node[%s, %s].", node.GetName().c_str(), node.GetType().c_str());
   const ge::ComputeGraphPtr owner_graph = node.GetOwnerComputeGraph();
   FE_CHECK_NOTNULL(owner_graph);
@@ -379,7 +377,6 @@ Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext
   if (ffts_flag || op_desc_ptr->HasAttr(ATTR_NAME_ALIAS_ENGINE_NAME)) {
     FftsTaskBuilder ffts_task_builder;
     auto res = ffts_task_builder.GenerateFFTSPlusCtx(node, context, AI_CORE_NAME);
-    GEEVENT("[FE] End to do AiCoreOpsKernelBuilder GenerateTask.");
     return res;
   }
 
@@ -393,7 +390,6 @@ Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext
     FE_TIMECOST_START(SuperKernelTimeCost);
     auto res = SuperkernelTaskBuilder::GenerateSuperKernelTask(node, context, tasks);
     FE_TIMECOST_END(SuperKernelTimeCost, "SuperKernelTimeCost");
-    GEEVENT("[FE] End to do AICoreOpsKernelBuilder GenerateTask.");
     return res;
   }
 
@@ -406,7 +402,6 @@ Status AICoreOpsKernelBuilder::GenerateTask(const ge::Node &node, ge::RunContext
     return AscendCppTaskBuilder::GenerateTask(node, tasks);
   }
   auto res = GenerateExtTask(node, context, tasks);
-  GEEVENT("[FE] End to do AICoreOpsKernelBuilder GenerateTask.");
   return res;
 }
 }  // namespace fe

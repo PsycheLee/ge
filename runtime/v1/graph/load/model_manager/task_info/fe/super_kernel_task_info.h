@@ -51,6 +51,14 @@ class SuperKernelV2TaskInfo : public TaskInfo {
 
   uint32_t GetStreamId() const override { return stream_id_; }
 
+  uintptr_t GetDumpArgs() const override {
+    return static_cast<uintptr_t>(PtrToValue(dump_args_));
+  }
+
+  std::map<uint64_t, uint64_t> GetCustToRelevantOffset() const override {
+    return cust_to_relevant_offset_;
+  }
+
   int64_t ParseOpIndex(const domi::TaskDef &task_def) const override;
 
   Status GetTaskArgsRefreshInfos(std::vector<TaskArgsRefreshInfo> &infos) override;
@@ -67,14 +75,10 @@ class SuperKernelV2TaskInfo : public TaskInfo {
     std::vector<ArgDesc> arg_descs;
     std::vector<std::vector<int64_t>> shape_infos;
     size_t level1_addr_cnt{0UL};
-  };
-
-  struct SkArgDesc {
-    AddrType addr_type;
-    int32_t ir_idx;
-    bool folded;
-    AddrType sub_addr_type;
-    int32_t sub_ir_idx;
+    // tiling sink_addr
+    std::vector<size_t> tiling_depends_input_idx;
+    // ling sink tensor size
+    size_t sink_tensor_size{0UL};
   };
 
   struct SubNodeIoIndex {
@@ -94,6 +98,8 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   Status InitTask(const domi::KernelDef &kernel_def);
   Status InitContext(const domi::KernelContext &context);
 
+  Status SetHcomAttr(const size_t node_idx);
+
   Status SetQosCfg();
   void UpdateTaskId();
 
@@ -104,6 +110,11 @@ class SuperKernelV2TaskInfo : public TaskInfo {
   size_t GetArgsSizeByFormat() const;
   Status AssembleShapeInfoAddrs(const std::vector<std::vector<ArgDesc>> &sub_node_dynamic_args_desc,
                                 const std::vector<std::vector<size_t>> &sub_node_level2_addr_idx);
+
+  Status AssembleTilingContextArgs(int32_t node_idx,const ArgDesc &arg_desc,
+                                  std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor);
+
+  Status AssembleTilingSinkTensors(std::map<int32_t ,std::map<size_t, gert::AddrRefreshedTensor>> &index_to_tensor);
   Status AssembleIoByArgsFormat();
   void AppendIoAddr(const uint64_t addr, const uint64_t addr_type);
   Status AppendWorkspaceAddr(size_t node_idx, int32_t ir_idx);

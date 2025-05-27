@@ -28,30 +28,33 @@ enum StreamType : int64_t {
 };
 
 Status ArgsFormatUtils::GetHcomHiddenInputs(const OpDescPtr &op_desc, const DavinciModel &davinci_model,
-                                            std::vector<void *> &hidden_addrs) {
+                                            std::vector<void *> &hidden_addrs, const HiddenInputsType hi_type) {
   GE_ASSERT_NOTNULL(op_desc);
   shared_ptr<std::vector<void *>> rt_resource_list = MakeShared<std::vector<void *>>();
   GE_CHECK_NOTNULL(rt_resource_list);
   const std::vector<rtStream_t> &stream_list = davinci_model.GetStreamList();
   const auto stream_ids = op_desc->GetAttachedStreamIds();
-  GE_ASSERT_TRUE(stream_ids.size() == 1U, "Currently only support one attached stream id but got %zu, node %s",
-                 stream_ids.size(), op_desc->GetName().c_str());
-  const size_t stream_id = static_cast<size_t>(stream_ids[0U]);
-  GE_ASSERT(stream_id < stream_list.size(), "attached stream_id [%zu]is invalid.", stream_id);
-  rt_resource_list->push_back(stream_list[stream_id]);
-  GE_ASSERT_TRUE(op_desc->SetExtAttr(kHcomHiddenInputs, rt_resource_list));
-  int64_t stream_type = kDefaultStream;
-  if (davinci_model.IsLogicStreamActiveByOthers(static_cast<uint32_t>(stream_id))) {
-    stream_type = kNeedActiveByOther;
+  if (!stream_ids.empty()) {
+    GE_ASSERT_TRUE(stream_ids.size() == 1U, "Currently only support one attached stream id but got %zu, node %s",
+                   stream_ids.size(), op_desc->GetName().c_str());
+    const size_t stream_id = static_cast<size_t>(stream_ids[0U]);
+    GE_ASSERT(stream_id < stream_list.size(), "attached stream_id [%zu]is invalid.", stream_id);
+    rt_resource_list->push_back(stream_list[stream_id]);
+    GE_ASSERT_TRUE(op_desc->SetExtAttr(kHcomHiddenInputs, rt_resource_list));
+    int64_t stream_type = kDefaultStream;
+    if (davinci_model.IsLogicStreamActiveByOthers(static_cast<uint32_t>(stream_id))) {
+      stream_type = kNeedActiveByOther;
+    }
+    shared_ptr<std::vector<int64_t>> resource_type_list = MakeShared<std::vector<int64_t>>();
+    GE_CHECK_NOTNULL(resource_type_list);
+    resource_type_list->push_back(stream_type);
+    GE_ASSERT_TRUE(op_desc->SetExtAttr(kResourceTypes, resource_type_list));
+    GE_ASSERT_EQ(rt_resource_list->size(), resource_type_list->size());
+    GELOGI("Op %s %s set attached stream %zu stream handle %p and stream type %ld successfully.", op_desc->GetNamePtr(),
+           op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
   }
-  shared_ptr<std::vector<int64_t>> resource_type_list = MakeShared<std::vector<int64_t>>();
-  GE_CHECK_NOTNULL(resource_type_list);
-  resource_type_list->push_back(stream_type);
-  GE_ASSERT_TRUE(op_desc->SetExtAttr(kResourceTypes, resource_type_list));
-  GE_ASSERT_EQ(rt_resource_list->size(), resource_type_list->size());
-  GELOGI("Op %s %s set attached stream %zu stream handle %p and stream type %ld successfully.", op_desc->GetNamePtr(),
-         op_desc->GetTypePtr(), stream_id, stream_list[stream_id], stream_type);
-  const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(HiddenInputsType::HCOM);
+  GELOGI("start to to call op %s %s hidden func", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+  const auto hiddens_func = HiddenInputsFuncRegistry::GetInstance().FindHiddenInputsFunc(hi_type);
   GE_ASSERT_NOTNULL(hiddens_func, "Hidden func for type HCOM is not found, op:[%s].", op_desc->GetNamePtr());
   return hiddens_func(op_desc, hidden_addrs);
 }

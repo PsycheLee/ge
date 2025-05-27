@@ -406,13 +406,17 @@ TEST_F(UtestDSATask, testDistributeWithFlag) {
   EXPECT_EQ(task_info.Init(task_def, &model, args, persistant_workspace, iow_addrs), SUCCESS);
   EXPECT_EQ(task_info.dump_flag_, RT_KERNEL_DUMPFLAG);
 
+  domi::GetContext().is_online_model = true;
   auto ret = task_info.Distribute();
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
   delete [] reinterpret_cast<uint8_t *>(model.runtime_param_.mem_base);
   model.runtime_param_.mem_base = 0U;
   model.stream_list_.clear();
   free(ValueToPtr(args[0].dev_addr));
   free(ValueToPtr(args[1].dev_addr));
+  domi::GetContext().is_online_model = false;
 }
 
 TEST_F(UtestDSATask, testPostProcess) {

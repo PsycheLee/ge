@@ -75,12 +75,14 @@ class GE_FUNC_VISIBILITY GeExecutor {
 
   Status UnloadModel(const uint32_t model_id);
 
+  Status RecoverAllModel(const int32_t device_id);
+
   // Get input and output descriptor
   Status GetModelDescInfo(const uint32_t model_id, std::vector<TensorDesc> &input_desc,
                           std::vector<TensorDesc> &output_desc, const bool new_model_desc = false);
 
   Status GetModelDescInfoFromMem(const ModelData &model_data, ModelInOutInfo &info) const;
-  
+
   ///
   /// @ingroup ge
   /// @brief Set dynamic batch size

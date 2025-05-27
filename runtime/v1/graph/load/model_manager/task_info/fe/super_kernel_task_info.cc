@@ -11,6 +11,7 @@
 
 #include <securec.h>
 #include "common/checker.h"
+#include "aicpu/common/aicpu_task_struct.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "framework/common/types.h"
 #include "graph/load/model_manager/memory_app_type_classifier.h"
@@ -19,9 +20,11 @@
 #include "graph/manager/graph_var_manager.h"
 #include "common/tbe_handle_store/tbe_handle_store.h"
 #include "common/dump/dump_utils.h"
+#include "graph/manager/util/hcom_ome_util.h"
 #include "graph/utils/attr_utils.h"
 #include "graph/utils/op_desc_utils.h"
 #include "graph/utils/node_utils_ex.h"
+#include "graph/utils/node_utils.h"
 #include "lib_qos_manager.h"
 #include "runtime/kernel.h"
 
@@ -32,6 +35,9 @@ constexpr int64_t kDefaultDimInfo = 0x100000001;
 constexpr uint64_t kDefaultShapeNum = 0x100000000U;
 constexpr uint64_t kBitFlag8 = 0x00FFFFFFFFFFFFFFUL;
 constexpr uint64_t kLevel2BitFlagWithShape = 0x0200000000000000UL;
+constexpr uint64_t kLevel2BitFlagTilingData = 0x0300000000000000UL;
+constexpr char_t const *kMaxTilingSize = "op_para_size";
+constexpr uint64_t kMaxTilingDataSize = 16UL * 1024UL;
 
 void AppendShapeDesc(const ge::GeTensorDesc &tensor_desc, std::vector<int64_t> &shape_infos) {
   const auto &shape = tensor_desc.GetShape();
@@ -143,11 +149,13 @@ Status SuperKernelV2TaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   GE_ASSERT_SUCCESS(args_io_addrs_updater_.Init(davinci_model_->GetLogicalMemAllocation(), io_addrs_,
       io_addr_mem_types_, {op_desc_->GetName(), op_desc_->GetType()}));
 
-  GELOGD("SuperKernelV2TaskInfo init finish.");
+  GELOGI("SuperKernelV2TaskInfo Init Success, node: %s, logic stream id: %u, stream: %p.",
+    op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status SuperKernelV2TaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("SuperKernelV2TaskInfo Distribute Start, op: %s", op_desc_->GetName().c_str());
   const TaskProfGuarder prof_guarder(this);
   GE_CHECK_NOTNULL(op_desc_);
@@ -157,7 +165,7 @@ Status SuperKernelV2TaskInfo::Distribute() {
 
   // call rtKernelLaunch for current task
   const string op_name = op_desc_->GetName();
-  GELOGD("Start to launch super kernel of %s.", op_name.c_str());
+  GELOGI("Start to launch super kernel of %s, dump flag %d", op_name.c_str(), dump_flag_);
   SetTaskTag(op_name.c_str());
   args_ex_.args = args_;
   args_ex_.argsSize = args_size_;
@@ -172,12 +180,15 @@ Status SuperKernelV2TaskInfo::Distribute() {
   // set for task_id_
   UpdateTaskId();
   GELOGI(
-      "Node: %s launch kernel success, task_type: %u, args: %p, argsize: %u, block dim: %u, "
-      "stream_id: %u, task_id: %u, local memory size: %u, stubfunc: %p.",
+      "SuperKernelV2TaskInfo Distribute Success, node: %s, task_type: %u, args: %p, argsize: %u, block dim: %u, "
+      "stream_id: %u, stream: %p, task_id: %u, local memory size: %u, stubfunc: %p.",
       op_desc_->GetName().c_str(), static_cast<uint32_t>(task_type_), args_ex_.args, args_ex_.argsSize,
-      block_dim_, stream_id_, task_id_, local_memory_size_, stub_func_);
+      block_dim_, stream_id_, stream_, task_id_, local_memory_size_, stub_func_);
 
-  op_desc_.reset(); // Not hold OpDesc after distribute.
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+
   return SUCCESS;
 }
 
@@ -204,6 +215,12 @@ int64_t SuperKernelV2TaskInfo::ParseOpIndex(const domi::TaskDef &task_def) const
 
 Status SuperKernelV2TaskInfo::FindSkSubNode(const OpDescPtr &sk_op, const int32_t id,  NodePtr &sub_node) {
   GE_ASSERT_NOTNULL(sk_op);
+  if (sk_op->GetId() == static_cast<int64_t>(id)) {
+    sub_node = NodeUtils::CreatNodeWithoutGraph(sk_op);
+    GE_ASSERT_NOTNULL(sub_node);
+    GELOGI("current id %d is sk node %s", id, sk_op->GetNamePtr());
+    return SUCCESS;
+  }
   ComputeGraphPtr sub_graph = nullptr;
   sub_graph = sk_op->TryGetExtAttr("_sk_sub_graph", sub_graph);
   GE_ASSERT_NOTNULL(sub_graph);
@@ -237,7 +254,8 @@ Status SuperKernelV2TaskInfo::GenSubNodeIoToSuperKernelIoMap(size_t node_idx, co
   size_t sub_output_num = sub_node->GetAllOutDataAnchors().size();
   for (size_t out_idx = 0U; out_idx < sub_output_num; out_idx++) {
     auto out_data_anchor = sub_node->GetOutDataAnchor(out_idx);
-    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) { // 只有一个？
+    GE_ASSERT_NOTNULL(out_data_anchor);
+    for (const auto &peer_in_anchor : out_data_anchor->GetPeerInDataAnchors()) {
       if (peer_in_anchor == nullptr) {
         continue;
       } else {
@@ -305,29 +323,35 @@ void SuperKernelV2TaskInfo::InsertCustToRelevantOffset(size_t node_idx, size_t i
 Status SuperKernelV2TaskInfo::ParseArgsFormat(const std::vector<ArgDesc> &args_descs) {
   std::unordered_map<uint64_t, std::vector<ArgDesc>> op_index_to_args_desc;
   for (const auto &args_desc : args_descs) {
-    GE_ASSERT_TRUE(args_desc.addr_type == AddrType::SUPER_KERNEL_SUB_NODE); // 后面统一修改为SUPER_KERNEL_SUB_NODE
-    op_index_to_args_desc[args_desc.ir_idx].emplace_back(args_desc);
+    int64_t sub_op_id = (args_desc.addr_type == AddrType::SUPER_KERNEL_SUB_NODE) ? args_desc.ir_idx : op_desc_->GetId();
+    op_index_to_args_desc[sub_op_id].emplace_back(args_desc);
   }
 
   std::unordered_set<uint64_t> seen;
   for (const auto &args_desc : args_descs) {
-    if (seen.find(args_desc.ir_idx) == seen.end()) {
-      seen.insert(args_desc.ir_idx);
-      sub_node_op_index_list_.emplace_back(args_desc.ir_idx);
+    int64_t sub_op_id = (args_desc.addr_type == AddrType::SUPER_KERNEL_SUB_NODE) ? args_desc.ir_idx : op_desc_->GetId();
+    if (seen.find(sub_op_id) == seen.end()) {
+      seen.insert(sub_op_id);
+      sub_node_op_index_list_.emplace_back(sub_op_id);
       ArgsFormatInfo sub_node_args_format_holder = {};
-      for (const auto &sub_node_args_desc : op_index_to_args_desc[args_desc.ir_idx]) {
-        const SkArgDesc *sk_args_desc = reinterpret_cast<const SkArgDesc *>(&sub_node_args_desc);
+      for (const auto &sub_node_args_desc : op_index_to_args_desc[sub_op_id]) {
+        if (sub_node_args_desc.addr_type != AddrType::SUPER_KERNEL_SUB_NODE) {
+          GELOGI("super kernel[%s] has addr type[%d], ir idx[%d]",
+                 op_desc_->GetNamePtr(), static_cast<int32_t>(sub_node_args_desc.addr_type), sub_node_args_desc.ir_idx);
+          sub_node_args_format_holder.arg_descs.emplace_back(sub_node_args_desc);
+          continue;
+        }
         ArgDesc args_desc_convert = {};
-        args_desc_convert.addr_type = sk_args_desc->sub_addr_type;
-        args_desc_convert.ir_idx = sk_args_desc->sub_ir_idx;
+        int32_t sub_id = 0;
+        GE_ASSERT_SUCCESS(ArgsFormatDesc::ConvertArgDescSkToNormal(sub_node_args_desc, args_desc_convert, sub_id));
         sub_node_args_format_holder.arg_descs.emplace_back(args_desc_convert);
         GELOGI("super kernel[%s] has sub node op index[%d], after convert addr type[%d], ir idx[%d]",
-          op_desc_->GetNamePtr(), args_desc.ir_idx,
+          op_desc_->GetNamePtr(), sub_op_id,
           static_cast<int32_t>(args_desc_convert.addr_type), args_desc_convert.ir_idx);
       }
 
       NodePtr node_ptr;
-      GE_ASSERT_SUCCESS(FindSkSubNode(op_desc_, args_desc.ir_idx, node_ptr));
+      GE_ASSERT_SUCCESS(FindSkSubNode(op_desc_, sub_op_id, node_ptr));
       OpDescPtr op_desc = node_ptr->GetOpDesc();
       GE_ASSERT_NOTNULL(op_desc);
       GE_ASSERT_SUCCESS(GenSubNodeIoToSuperKernelIoMap(sub_node_op_desc_list_.size(), node_ptr));
@@ -366,6 +390,20 @@ Status SuperKernelV2TaskInfo::ParseArgsFormat(const std::vector<ArgDesc> &args_d
           shape_info[0UL] = static_cast<int64_t>(shape_info.size() * sizeof(uintptr_t));
           sub_node_args_format_holder.level1_addr_cnt += ir_range.second + shape_info.size();
           sub_node_args_format_holder.shape_infos.push_back(shape_info);
+        } else if (arg_format.addr_type == AddrType::TILING_CONTEXT &&
+                   arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_CONTEXT)) {
+          const auto space_registry = gert::DefaultOpImplSpaceRegistry::GetInstance()
+              .GetDefaultSpaceRegistry(op_desc->GetOppImplVersion());
+          const auto op_impl = space_registry->GetOpImpl(op_desc->GetType());
+          GE_ASSERT_NOTNULL(op_impl, "Failed to get op registry func for node %s.", op_desc->GetNamePtr());
+          for (size_t i = 0UL; i < op_desc->GetInputsSize(); ++i) {
+            size_t ir_index = 0UL;
+            GE_ASSERT_SUCCESS(ge::OpDescUtils::GetInputIrIndexByInstanceIndex(op_desc, i, ir_index));
+            if (op_impl->IsTilingInputDataDependency(ir_index)) {
+              GELOGI("Node [%s]'s [%zu]th input has tiling dependency.", op_desc->GetNamePtr(), i);
+              sub_node_args_format_holder.tiling_depends_input_idx.push_back(i);
+            }
+          }
         }
       }
 
@@ -551,6 +589,102 @@ Status SuperKernelV2TaskInfo::AssembleShapeInfoAddrs(
   return SUCCESS;
 }
 
+// 为了做到tensor.GetTensorData().GetAddr()返回地址的可刷新，这里需要做两次8字节对齐，即TensorData首地址对其以及Tensor大小的对齐
+void GetAddrAlignedGertTensorSize(size_t &io_aligned_offset, size_t &double_aliged_tensor_size) {
+  gert::Tensor tensor;
+  tensor.MutableTensorData();
+  const size_t raw_addr_offset =
+      static_cast<size_t>(ge::PtrToValue(&tensor.MutableTensorData()) - ge::PtrToValue(&tensor));
+  io_aligned_offset = ge::MemSizeAlign(raw_addr_offset, static_cast<uint32_t>(sizeof(uint64_t)));
+  double_aliged_tensor_size = sizeof(gert::Tensor) + io_aligned_offset;
+  double_aliged_tensor_size = ge::MemSizeAlign(double_aliged_tensor_size, static_cast<uint32_t>(sizeof(uint64_t)));
+}
+
+Status SuperKernelV2TaskInfo::AssembleTilingSinkTensors(
+    std::map<int32_t ,std::map<size_t, gert::AddrRefreshedTensor>> &index_to_tensor) {
+  for (size_t i = 0; i < sub_node_op_index_list_.size(); ++i) {
+    if (sub_node_args_format_holder_list_[i].tiling_depends_input_idx.empty()) {
+      return SUCCESS;
+    }
+    size_t rt_tensor_offset{0UL};
+    size_t rt_tensor_size{0UL};
+    GetAddrAlignedGertTensorSize(rt_tensor_offset, rt_tensor_size);
+    GELOGI("IoAddr Offset:[%zu] double aligned tensor size:[%zu].", rt_tensor_offset, rt_tensor_size);
+    sub_node_args_format_holder_list_[i].sink_tensor_size = rt_tensor_size *
+        sub_node_args_format_holder_list_[i].tiling_depends_input_idx.size();
+    const size_t addr_num = sub_node_args_format_holder_list_[i].sink_tensor_size / sizeof(uint64_t);
+    io_addrs_.resize(addr_num);
+    io_addr_mem_types_.resize(addr_num, kAbsoluteMemType);
+    size_t tensor_cnt = 0UL;
+    const auto args = (task_type_ != RT_MODEL_TASK_PREPROCESS_KERNEL) ?
+                      PtrToValue(args_) : (PtrToValue(args_) + sizeof(aicpu::AicpuParamHead));
+    GELOGI("tiling sink task[%u] args[0x%lx] for [%s]", static_cast<uint32_t>(task_type_), args, op_desc_->GetNamePtr());
+    for (auto tiling_idx : sub_node_args_format_holder_list_[i].tiling_depends_input_idx) {
+      index_to_tensor[i][tiling_idx].device_addr = args + rt_tensor_size * tensor_cnt + rt_tensor_offset;
+      gert::Tensor *host_tensor =
+          reinterpret_cast<gert::Tensor *>(PtrToValue(io_addrs_.data()) + rt_tensor_size * tensor_cnt + rt_tensor_offset);
+      GE_ASSERT_NOTNULL(host_tensor);
+      GE_ASSERT(tiling_idx < sub_node_input_addrs_list_[i].size(), "Input index [%zu] is invalid, inputs size:[%zu]", tiling_idx,
+                sub_node_input_addrs_list_[i].size());
+      host_tensor->MutableTensorData().SetAddr(ValueToPtr(sub_node_input_addrs_list_[i][tiling_idx]), nullptr);
+      const size_t addr_offset =
+          static_cast<size_t>(PtrToValue(&host_tensor->MutableTensorData()) - PtrToValue(io_addrs_.data()));
+      const size_t addr_idx = addr_offset / sizeof(uintptr_t);
+      GE_ASSERT(addr_idx < io_addr_mem_types_.size(), "Tensor addr index [%zu] is invalid, io mem type size:[%zu].",
+                addr_idx, io_addr_mem_types_.size());
+      io_addr_mem_types_[addr_idx] = sub_node_input_mem_types_list_[i][tiling_idx];
+      GELOGI("Set tensor addr index [%zu] memory type with [%lu] by input idx:[%zu]", addr_idx,
+             sub_node_input_mem_types_list_[i][tiling_idx], tiling_idx);
+
+      index_to_tensor[i][tiling_idx].host_addr = host_tensor;
+      ++tensor_cnt;
+    }
+  }
+  return SUCCESS;
+}
+
+Status SuperKernelV2TaskInfo::AssembleTilingContextArgs(int32_t node_idx, const ArgDesc &arg_desc,
+                                                 std::map<size_t, gert::AddrRefreshedTensor> &index_to_tensor) {
+  std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
+  std::shared_ptr<TilingContextAddr> tiling_context_addr =
+      sub_node_op_desc_list_[node_idx]->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+  const TilingContextSubType sub_type = static_cast<TilingContextSubType>(arg_desc.ir_idx);
+  switch (sub_type) {
+    case TilingContextSubType::TILING_CONTEXT:
+      if (tiling_context_addr == nullptr) {
+        NodePtr sub_node = nullptr;
+        GE_ASSERT_SUCCESS(FindSkSubNode(op_desc_, sub_node_op_index_list_[node_idx], sub_node));
+        // init platform info on device
+        void *platform_infos_addr{nullptr};
+        GE_ASSERT_SUCCESS(davinci_model_->LaunchPlatformInfos(platform_infos_addr, sub_node));
+        GE_ASSERT_NOTNULL(platform_infos_addr, "Please check platform_infos_addr.");
+        GELOGD("platform_infos_addr = %lu", reinterpret_cast<uint64_t>(platform_infos_addr));
+        GE_ASSERT_SUCCESS(ArgsFormatUtils::SinkTilingContext(sub_node, *davinci_model_, index_to_tensor,
+                                                             platform_infos_addr));
+        tiling_context_addr = sub_node_op_desc_list_[node_idx]->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+        GE_ASSERT_NOTNULL(tiling_context_addr, "Failed to sink tiling context.");
+      }
+      AppendIoAddr(tiling_context_addr->tiling_context_addr, kAbsoluteMemType);
+      break;
+    case TilingContextSubType::TILING_DATA:
+      GE_ASSERT_NOTNULL(tiling_context_addr, "Please check whether tiling task has been launched.");
+      AppendIoAddr(tiling_context_addr->tiling_data_addr, kAbsoluteMemType);
+      break;
+    case TilingContextSubType::TILING_KEY:
+      GE_ASSERT_NOTNULL(tiling_context_addr, "Please check whether tiling task has been launched.");
+      AppendIoAddr(tiling_context_addr->tiling_key_addr, kAbsoluteMemType);
+      break;
+    case TilingContextSubType::BLOCK_DIM:
+      GE_ASSERT_NOTNULL(tiling_context_addr, "Please check whether tiling task has been launched.");
+      AppendIoAddr(tiling_context_addr->block_dim_addr, kAbsoluteMemType);
+      break;
+    default:
+      GELOGE(FAILED, "ir index [%d] is invalid.", arg_desc.ir_idx);
+      break;
+  }
+  return SUCCESS;
+}
+
 Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
   std::vector<std::vector<size_t>> sub_node_level_addr_idx;
   std::vector<std::vector<ArgDesc>> sub_node_dynamic_args_desc;
@@ -558,6 +692,9 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
   size_t node_num = sub_node_args_format_holder_list_.size();
   sub_node_dynamic_args_desc.resize(node_num);
   sub_node_level_addr_idx.resize(node_num);
+
+  std::map<int32_t ,std::map<size_t, gert::AddrRefreshedTensor>> idx_to_sink_tensor_map;
+  GE_ASSERT_SUCCESS(AssembleTilingSinkTensors(idx_to_sink_tensor_map));
 
   size_t node_idx = 0U;
   GE_ASSERT_TRUE(node_num == sub_node_input_addrs_list_.size());
@@ -640,24 +777,67 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
           break;
         }
         case AddrType::HIDDEN_INPUT: {
+          const HiddenInputsType hi_type = *reinterpret_cast<const HiddenInputsType *>(arg_format.reserved);
+          if (HcomOmeUtil::IsHCOMOp(sub_node_op_desc_list_[node_idx]->GetType())) {
+            GE_ASSERT_SUCCESS(SetHcomAttr(node_idx));
+          }
           std::vector<void *> context_addrs;
-          GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(
-            sub_node_op_desc_list_[node_idx], *davinci_model_, context_addrs));
+          GE_ASSERT_SUCCESS(ArgsFormatUtils::GetHcomHiddenInputs(sub_node_op_desc_list_[node_idx],
+                                                                 *davinci_model_, context_addrs, hi_type));
           const size_t ir_idx = static_cast<size_t>(arg_format.ir_idx);
           GE_ASSERT_TRUE(ir_idx < context_addrs.size());
-          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max()); // 占位
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
           AppendIoAddr(reinterpret_cast<uint64_t>(context_addrs[ir_idx]), kAbsoluteMemType);
           break;
         }
-        case AddrType::OVERFLOW_ADDR:
-        case AddrType::TILING:
-        case AddrType::OP_TYPE:
-        case AddrType::TILING_CONTEXT:
-        case AddrType::CUSTOM_VALUE: {
-          GELOGW("super kernel no support args format add type %d", arg_format.addr_type);
+        case AddrType::EVENT_ADDR: {
+          const uint32_t mem_event_id = static_cast<uint32_t>(arg_format.ir_idx);
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
+          AppendIoAddr(reinterpret_cast<uint64_t>(davinci_model_->GetMemEventIdAddr(mem_event_id)), kAbsoluteMemType);
           break;
         }
+        case AddrType::OP_TYPE: {
+          std::shared_ptr<TilingContextAddr> default_ctx_ptr = nullptr;
+          std::shared_ptr<TilingContextAddr> tiling_context_addr =
+              sub_node_op_desc_list_[node_idx]->TryGetExtAttr(kTilingContextAddrs, default_ctx_ptr);
+          GE_ASSERT_NOTNULL(tiling_context_addr);
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
+          AppendIoAddr(tiling_context_addr->op_type_addr, kAbsoluteMemType);
+          break;
+        }
+        case AddrType::TILING_CONTEXT: {
+          GE_ASSERT_SUCCESS(AssembleTilingContextArgs(node_idx, arg_format, idx_to_sink_tensor_map[node_idx]));
+          if (arg_format.ir_idx == static_cast<int32_t>(TilingContextSubType::TILING_DATA)) {
+            uint64_t tiling_data_size = kMaxTilingDataSize;
+            int64_t max_size = -1;
+            if (ge::AttrUtils::GetInt(sub_node_op_desc_list_[node_idx], kMaxTilingSize, max_size) && max_size > 0) {
+              tiling_data_size = static_cast<uint64_t>(max_size);
+            }
+            tiling_data_size &= kBitFlag8;
+            tiling_data_size |= kLevel2BitFlagTilingData;
+            l0_dump_list_.push_back(tiling_data_size);
+          } else {
+            l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());
+          }
+          break;
+        }
+        case AddrType::OVERFLOW_ADDR: {
+          bool has_overflow = (davinci_model_->GetOverflowAddr() != nullptr) &&
+                 AttrUtils::HasAttr(sub_node_op_desc_list_[node_idx], GLOBALWORKSPACE_TYPE);
+          if (has_overflow) {
+            l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
+            AppendIoAddr(PtrToValue(davinci_model_->GetOverflowAddr()),
+                         static_cast<uint64_t>(MemoryAppType::kMemoryTypeFix));
+          }
+          break;
+        }
+        case AddrType::TILING:
+        case AddrType::CUSTOM_VALUE: {
+          GELOGE(FAILED, "super kernel no support args format add type %d", arg_format.addr_type);
+          return FAILED;
+        }
         default:
+          l0_dump_list_.push_back(std::numeric_limits<uint64_t>::max());  // 占位
           break;
       }
     }
@@ -665,6 +845,38 @@ Status SuperKernelV2TaskInfo::AssembleIoByArgsFormat() {
   }
 
   GE_ASSERT_SUCCESS(AssembleShapeInfoAddrs(sub_node_dynamic_args_desc, sub_node_level_addr_idx));
+  return SUCCESS;
+}
+
+Status SuperKernelV2TaskInfo::SetHcomAttr(const size_t node_idx) {
+  void *input_data_addr = sub_node_input_addrs_list_[node_idx].empty() ?
+                         nullptr : ValueToPtr(sub_node_input_addrs_list_[node_idx][0]);
+  void *output_data_addr = sub_node_output_addrs_list_[node_idx].empty() ?
+                          nullptr : ValueToPtr(sub_node_output_addrs_list_[node_idx][0]);
+  auto &hcom_opdesc = sub_node_op_desc_list_[node_idx];
+  GE_ASSERT_TRUE(AttrUtils::SetInt(hcom_opdesc, "_skn_hcom_input_addr", PtrToValue(input_data_addr)));
+  GE_ASSERT_TRUE(AttrUtils::SetInt(hcom_opdesc, "_skn_hcom_output_addr", PtrToValue(output_data_addr)));
+
+  bool is_refresh_addr_op = false;
+  auto &input_mem_types = sub_node_input_mem_types_list_[node_idx];
+  auto &output_mem_types = sub_node_output_mem_types_list_[node_idx];
+  auto &workspace_mem_types = sub_node_workspace_mem_types_list_[node_idx];
+  for (auto &input_mem_type : input_mem_types) {
+    is_refresh_addr_op |= ModelUtils::IsSuppoprtAddrRefreshable(input_mem_type);
+  }
+  for (auto &output_mem_type : output_mem_types) {
+    is_refresh_addr_op |= ModelUtils::IsSuppoprtAddrRefreshable(output_mem_type);
+  }
+  for (auto &workspace_mem_type : workspace_mem_types) {
+    is_refresh_addr_op |= ModelUtils::IsSuppoprtAddrRefreshable(workspace_mem_type);
+  }
+  is_refresh_addr_op = !davinci_model_->IsStaticAddrFixed() && davinci_model_->IsFeatureBaseRefreshable()
+                       && is_refresh_addr_op;
+  GE_ASSERT_TRUE(AttrUtils::SetBool(hcom_opdesc, "_skn_hcom_need_refresh", is_refresh_addr_op));
+  GELOGI("set hcom %s input addr %p, output addr %p, is_refresh_addr_op %d, "
+         "IsStaticAddrFixed %d, IsFeatureBaseRefreshable %d", hcom_opdesc->GetNamePtr(), input_data_addr,
+          output_data_addr, is_refresh_addr_op, davinci_model_->IsStaticAddrFixed(),
+          davinci_model_->IsFeatureBaseRefreshable());
   return SUCCESS;
 }
 
@@ -743,8 +955,8 @@ Status SuperKernelV2TaskInfo::InitKernel(const domi::TaskDef &task_def, const Pi
   Status ret = InitTask(kernel_def);
   GELOGD("SuperKernelV2TaskInfo %s init finish, result=%u.", op_desc_->GetNamePtr(), ret);
 
-  if (davinci_model_->OpNeedDump(op_desc_)) {
-    GELOGI("Op %s need dump in task info", op_desc_->GetName().c_str());
+  if ((davinci_model_->OpNeedDump(op_desc_) || davinci_model_->OpNeedPrint(op_desc_))) {
+    GELOGI("Op %s need dump or print in task info", op_desc_->GetName().c_str());
     dump_args_ = PtrAdd(PtrToPtr<void, uint8_t>(args_), static_cast<size_t>(args_size_), io_addr_offset_);
     dump_flag_ = RT_KERNEL_DUMPFLAG;
   }

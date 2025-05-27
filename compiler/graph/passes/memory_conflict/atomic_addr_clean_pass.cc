@@ -51,8 +51,8 @@ Status AtomicAddrCleanPass::Run(ComputeGraphPtr graph) {
     }
   }
 
-  if (!connect_notask_node_.empty()) {
-    GE_CHK_STATUS_RET(CallCompileOp(connect_notask_node_));
+  if (!need_gentask_atomic_node_.empty()) {
+    GE_CHK_STATUS_RET(CallCompileOp(need_gentask_atomic_node_));
   }
 
   if (atomic_node_vec.empty()) {
@@ -278,9 +278,9 @@ Status AtomicAddrCleanPass::LinkToPotentialPrecedenceNode(ComputeGraphPtr &graph
           (second_node->GetType() == NETOUTPUT)) {
         continue;
       }
-      if (std::find(connect_notask_node_.begin(), connect_notask_node_.end(), second_node) !=
-          connect_notask_node_.end()) {
-        GELOGD("Node %s is linked to no task node and need gen atomic task, skip link it to %s",
+      if (std::find(need_gentask_atomic_node_.begin(), need_gentask_atomic_node_.end(), second_node) !=
+          need_gentask_atomic_node_.end()) {
+        GELOGD("Node %s need gen atomic task, skip link it to %s",
                second_node->GetName().c_str(), atomic_clean_node->GetName().c_str());
         continue;
       }
@@ -484,9 +484,13 @@ bool AtomicAddrCleanPass::IsNeedCleanNode(const NodePtr &node, const bool need_c
     ge::AttrUtils::SetBool(op_desc, "need_gentask_atomic", true);
     return false;
   }
-  if (IsConnectNoTaskNode(node)) {
+  const auto connect_to_no_task = IsConnectNoTaskNode(node);
+  const auto ref_variable = RefVariable(node);
+  if (connect_to_no_task || ref_variable) {
     ge::AttrUtils::SetBool(op_desc, "need_gentask_atomic", true);
-    connect_notask_node_.push_back(node);
+    need_gentask_atomic_node_.push_back(node);
+    GELOGI("set node: %s need_gentask_atomic true, connect_to_no_task: %d, ref_variable: %d", node->GetNamePtr(),
+           connect_to_no_task, ref_variable);
     return false;
   }
 
@@ -515,6 +519,17 @@ bool AtomicAddrCleanPass::IsAllConnectHcclNode(const NodePtr &node) const {
   return true;
 }
 
+// transdata有的需要清零，有的属于回边机制，输出地址引用变量内存
+bool AtomicAddrCleanPass::RefVariable(const NodePtr &node) const {
+  std::string ref_var_src_var_name;
+  for (const auto &tensor_desc : node->GetOpDescBarePtr()->GetAllOutputsDescPtr()) {
+    if (ge::AttrUtils::GetStr(tensor_desc, REF_VAR_SRC_VAR_NAME, ref_var_src_var_name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool AtomicAddrCleanPass::IsConnectNoTaskNode(const NodePtr &node) const {
   bool is_connect_notask = false;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
@@ -540,7 +555,7 @@ bool AtomicAddrCleanPass::IsConnectNoTaskNode(const NodePtr &node) const {
 /// @return SUCCESS
 Status AtomicAddrCleanPass::ClearStatus() {
   hcom_node_vec_.clear();
-  connect_notask_node_.clear();
+  need_gentask_atomic_node_.clear();
   return SUCCESS;
 }
 

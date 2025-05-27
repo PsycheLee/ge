@@ -83,6 +83,7 @@ bool TaskScheduler::ExecuteTasks(TaskWorkerId *curr_worker_group_ids) {
   TaskPackage unprocessed_tasks = task_producer_->Produce();
   if (unprocessed_tasks.size() > 0) {
     while (auto task = unprocessed_tasks.pop_front()) {
+      task->SetForceQuit(&force_quit_);
       auto exec_worker_group_id = static_cast<size_t>(worker_group_index_[static_cast<size_t>(task->GetType())]);
       TaskWorkerGroup &worker_group = worker_groups_[exec_worker_group_id];
 
@@ -106,8 +107,8 @@ bool TaskScheduler::ExecuteTasks(TaskWorkerId *curr_worker_group_ids) {
 
 ge::Status TaskScheduler::RecycleTasks() {
   for (TaskPackage completed_tasks; true;) {
-    for (auto &workerGroup : worker_groups_) {
-      workerGroup.FetchResult(completed_tasks);
+    for (auto &worker_group : worker_groups_) {
+      worker_group.FetchResult(completed_tasks);
     }
     if (completed_tasks.size() > 0) {
       total_completed_count_ += completed_tasks.size();
@@ -127,6 +128,19 @@ ge::graphStatus TaskScheduler::Prepare(const ScheduleData &data) {
   return ge::GRAPH_SUCCESS;
 }
 
+void TaskScheduler::RecycleTaskWhenExecuteFailed() {
+  force_quit_ = true;
+  while (ShouldScheduleMore()) {
+    for (size_t i = 0; i < static_cast<size_t>(ExecTaskType::MAX); i++) {
+      TaskPackage completed_tasks;
+      for (auto &worker_group : worker_groups_) {
+        worker_group.FetchResult(completed_tasks);
+      }
+      total_completed_count_ += completed_tasks.size();
+    }
+  }
+}
+
 KernelStatus TaskScheduler::Schedule() {
   GE_ASSERT_SUCCESS(StartUp());
 
@@ -140,6 +154,7 @@ KernelStatus TaskScheduler::Schedule() {
     }
     auto ret = RecycleTasks();
     if (ret != ge::SUCCESS) {
+      RecycleTaskWhenExecuteFailed();
       return ret;
     }
   }
@@ -183,6 +198,7 @@ KernelStatus TaskScheduler::Schedule(int sub_graph_type, ExecutorSubscriber *es)
     }
     auto ret = RecycleTasks();
     if (ret != ge::SUCCESS) {
+      RecycleTaskWhenExecuteFailed();
       return ret;
     }
   }
@@ -198,6 +214,9 @@ ge::Status TaskScheduler::StartUp() {
   GE_ASSERT_TRUE(has_launched_);
   GE_ASSERT_TRUE(schedule_limit_ != 0);
   GE_ASSERT_SUCCESS(task_producer_->StartUp());
+  total_completed_count_ = 0U;
+  total_submitted_count_ = 0U;
+  force_quit_ = false;
   return ge::SUCCESS;
 }
 

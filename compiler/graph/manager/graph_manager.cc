@@ -3768,6 +3768,7 @@ Status GraphManager::GenCheckPointGraph(const std::map<std::string, GeTensorDesc
     GE_CHK_GRAPH_STATUS_RET(var_desc->AddOutputDesc(iter->second));
     NodePtr var_node = compute_graph->AddNode(var_desc);
     GE_ASSERT_NOTNULL(var_node);
+    GE_ASSERT_NOTNULL(save_node);
     GE_CHK_STATUS(GraphUtils::AddEdge(var_node->GetOutDataAnchor(0), save_node->GetInDataAnchor(index)),
                   "[Add][Edge][%s->%s] fail.", var_node->GetName().c_str(), save_node->GetName().c_str());
     index++;
@@ -4809,7 +4810,7 @@ Status GraphManager::PaRemapped(const GraphId graph_id, const uint64_t va, const
   return executor_->PaRemapped(graph_node, va, new_pa, len, cross_ranges);
 }
 
-Status GraphManager::InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) {
+Status GraphManager::InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const {
   size_t insert_cast_op_count = 0UL;
   for (const auto &node : compute_graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
@@ -4847,7 +4848,7 @@ Status GraphManager::InsertCastForDataTypeUnconsistantNode(const ge::ComputeGrap
   return GRAPH_SUCCESS;
 }
 
-Status GraphManager::DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) {
+Status GraphManager::DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const {
   for (const auto &node : compute_graph->GetAllNodes()) {
     GE_ASSERT_NOTNULL(node);
     if (AttrUtils::HasAttr(node->GetOpDesc(), kCastInsertBeforeAutoFuse)) {
@@ -4855,6 +4856,36 @@ Status GraphManager::DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGrap
       GELOGI("Delete node:%s(%s) after autofuse", node->GetName().c_str(), node->GetType().c_str());
     }
   }
+  return GRAPH_SUCCESS;
+}
+
+Status GraphManager::AbnormalReshapeRecovery(ge::ComputeGraphPtr &compute_graph) const {
+  GEPass ge_passes(compute_graph);
+  NamesToPass names_to_passes;
+  ReshapeRemovePass reshape_remove_pass;
+  names_to_passes.emplace_back("BeforeAutofuse::ReshapeRemovePass", &reshape_remove_pass);
+  GE_ASSERT_SUCCESS(ge_passes.Run(names_to_passes));
+
+  PassManager graph_pass;
+  GE_ASSERT_SUCCESS(graph_pass.AddPass("BeforeAutofusePass::ReshapeRecoveryPass",
+      new (std::nothrow) ReshapeRecoveryPass));
+  GE_ASSERT_SUCCESS(graph_pass.Run(compute_graph));
+  return GRAPH_SUCCESS;
+}
+
+Status GraphManager::GraphOptimizerBeforeAutofuse(ge::ComputeGraphPtr &compute_graph) const {
+  GE_ASSERT_SUCCESS(AbnormalReshapeRecovery(compute_graph));
+
+  GEPass ge_passes(compute_graph);
+  NamesToPass names_to_passes;
+  ConstantFoldingPass constant_folding_pass;
+  names_to_passes.emplace_back("BeforeAutofuse::ConstantFoldingPass", &constant_folding_pass);
+  GE_ASSERT_SUCCESS(ge_passes.Run(names_to_passes));
+
+  PassManager graph_pass;
+  GE_ASSERT_SUCCESS(graph_pass.AddPass("BeforeAutofusePass::CommonSubexpressionEliminationPass",
+      new (std::nothrow) CommonSubexpressionEliminationPass));
+  GE_ASSERT_SUCCESS(graph_pass.Run(compute_graph));
   return GRAPH_SUCCESS;
 }
 
@@ -4875,11 +4906,10 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
   // 此处GE先在自动融合前帮忙插入Cast算子，并在自动融合后，删除剩余的在自动融合前阶段插入的Cast算子，
   // fe重构时需要在fe实现此逻辑
   GE_ASSERT_SUCCESS(InsertCastForDataTypeUnconsistantNode(compute_graph));
-  GEPass ge_passes(compute_graph);
-  NamesToPass names_to_passes;
-  ConstantFoldingPass constant_folding_pass;
-  names_to_passes.emplace_back("ConstantFoldingPass", &constant_folding_pass);
-  GE_ASSERT_SUCCESS(ge_passes.Run(names_to_passes));
+  // 此处插入Cast，并做常量折叠时，可能存在以下问题，当前通过增加pass处理
+  // 1. 当输出分支较多时，插入Cast个数较多，增加CommonSubexpressionEliminationPass消减Cast个数
+  // 2. 由于此处提前做了常量折叠，需要对非标Reshape做标准化，增加ReshapeRemovePass和ReshapeRecoveryPass
+  GE_ASSERT_SUCCESS(GraphOptimizerBeforeAutofuse(compute_graph));
 
   PassManager graph_pass_for_autofuse;
   GE_TIMESTAMP_START(Symbolize);

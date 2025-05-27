@@ -21,6 +21,7 @@ struct JitShareGraph {
   static UniqueGraphPtr TwoReshapeNodeTwoRelu();
   static UniqueGraphPtr AddUniqueNode();
   static UniqueGraphPtr OneAddNode();
+  static UniqueGraphPtr OneConstTwoReshapeNodeTwoRelu();
 };
 }  // namespace ge
 

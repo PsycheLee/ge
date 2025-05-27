@@ -707,6 +707,22 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSqrt) {
   TestForElementWise("sqrt", "Sqrt");
 }
 
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftplus) {
+  TestForElementWise("softplus", "Softplus");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForEluGrad) {
+  TestForBroadCast("eluGrad", "EluGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSoftmaxGrad) {
+  TestForBroadCast("softmaxGrad", "SoftmaxGrad");
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForTanhGrad) {
+  TestForBroadCast("tanhGrad", "TanhGrad");
+}
+
 static void TestForReduce(const std::string &op_name, const std::string &op_type) {
   ShapeEnvAttr shape_env;
   ShapeEnvGuarder guarder(&shape_env);
@@ -807,7 +823,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForNeg) {
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForNPow) {
-  TestForElementWise("pow", "Pow");
+  TestForBroadCast("pow", "Pow");
 }
 
 TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForLogicalNot) {
@@ -4188,7 +4204,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
      ASSERT_EQ(guard_infos.size(), 2);
      const std::set<std::string> expect_guard = {
-       "ExpectNe(s8, (Floor((s8 / (s6))) * s6))", "ExpectNe(0, s6)"};
+       "ExpectNe(0, Mod(s8, s6))", "ExpectNe(0, s6)"};
      for (auto &iter : guard_infos) {
        EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
@@ -4277,7 +4293,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
     ASSERT_EQ(assert_infos.size(), 3);
     const std::set<std::string> assert_guard = {
-      "ExpectLt(0, s4)", "ExpectLt(0, s5)","ExpectEq(s7, (2 * Floor((Rational(1 , 2) * s7))))"};
+      "ExpectLt(0, s4)", "ExpectLt(0, s5)","ExpectEq(0, Mod(s7, 2))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4305,8 +4321,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 7);
@@ -4314,7 +4330,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
         "ExpectNe(1, (s2 - (-1 + s5)))", "ExpectEq(0, s0)",
         "ExpectNe(0, s3)", "ExpectNe(1, (s1 - (-1 + s4)))",
         "ExpectNe(0, (s3 / (s6)))",
-        "ExpectEq(s3, (Floor((s3 / (s6))) * s6))", "ExpectNe(0, s6)"};
+        "ExpectEq(0, Mod(s3, s6))", "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
     }
@@ -4322,11 +4338,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 7);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
-                                                "ExpectLe(0, (s1 - (-1 + s4)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+                                                "ExpectLe(0, Floor((s1 - (-1 + s4))))",
                                                 "ExpectLe(0, s7)",
                                                 "ExpectLe(0, s0)",
-                                                "ExpectLe(0, (s2 - (-1 + s5)))"};
+                                                "ExpectLe(0, Floor((s2 - (-1 + s5))))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4354,8 +4370,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     // NCHW
     builder.Destroy();
@@ -4367,8 +4383,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
     ASSERT_EQ(out_shape->GetDim(1), s7);
-    ASSERT_EQ(out_shape->GetDim(2), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(3), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
     // NCHW NHWC
     builder.Destroy();
     BuildConv2DInferContext(builder, {s0, s3, s1, s2}, {s7, s4, s5, s6}, input_list0, input_list1, input_list2, 1,
@@ -4379,8 +4395,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
     ASSERT_EQ(out_shape->GetDim(1), s7);
-    ASSERT_EQ(out_shape->GetDim(2), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(3), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(3), sym::Floor(s2-(s5-Symbol(1))));
     // 分组卷积
     builder.Destroy();
     BuildConv2DInferContext(builder, {s0, s1, s2, s3}, {s4, s5, s6, s7}, input_list0, input_list1, input_list2, 2,
@@ -4399,8 +4415,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
 
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4409,7 +4425,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
                                                 "ExpectNe(1, (s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4418,9 +4434,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 6);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
-                                                "ExpectEq(s7, (2 * Floor((Rational(1 , 2) * s7))))",
+                                                "ExpectEq(0, Mod(s7, 2))",
                                                 "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4459,8 +4475,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
 
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(4)+s1-(s4-Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(4)+s2-(s5-Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(4)+s1-(s4-Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(4)+s2-(s5-Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4470,7 +4486,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(1, (4 + s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)",
                                                 "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4480,7 +4496,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (3 + s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (3 + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4509,8 +4525,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), s1 - (s4 - Symbol(1)) * Symbol(2));
-    ASSERT_EQ(out_shape->GetDim(2), s2 - (s5 - Symbol(1)) * Symbol(2));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(s1 - (s4 - Symbol(1)) * Symbol(2)));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(s2 - (s5 - Symbol(1)) * Symbol(2)));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4519,7 +4535,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
                                                 "ExpectNe(1, (s1 - ((-1 + s4) * 2)))",
                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4529,7 +4545,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (-1 + s1 - ((-1 + s4) * 2)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (-1 + s2 - ((-1 + s5) * 2)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4562,7 +4578,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(0, s0)", "ExpectNe(0, s3)",
                                                 "ExpectNe(1, (s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4570,7 +4586,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     const std::vector<SymbolCheckInfo> assert_infos = shape_env.GetAllSymbolAssertInfos();
     ASSERT_EQ(assert_infos.size(), 3);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))"};
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4598,8 +4614,8 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     auto out_shape = infer_context->GetOutputSymbolShape(0);
     ASSERT_EQ(out_shape->GetDimNum(), input_list1.size());
     ASSERT_EQ(out_shape->GetDim(0), s0);
-    ASSERT_EQ(out_shape->GetDim(1), Symbol(1) + s1 - (s4 - Symbol(1)));
-    ASSERT_EQ(out_shape->GetDim(2), Symbol(1) + s2 - (s5 - Symbol(1)));
+    ASSERT_EQ(out_shape->GetDim(1), sym::Floor(Symbol(1) + s1 - (s4 - Symbol(1))));
+    ASSERT_EQ(out_shape->GetDim(2), sym::Floor(Symbol(1) + s2 - (s5 - Symbol(1))));
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 10);
@@ -4609,7 +4625,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectNe(1, (1 + s1 - (-1 + s4)))",
                                                 "ExpectNe(0, s2)",
                                                 "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4618,7 +4634,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 5);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4658,24 +4674,26 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     // 48
     ASSERT_EQ(out_shape->GetDim(0), s0);
     // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), (s1 - Symbol(3) + s4 - (s4 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s4 - Symbol(2)) / Symbol(2))
+      - Symbol(1) + sym::Mod(s4 - Symbol(2), Symbol(2)) + s1 - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), (s2 - Symbol(3) + s5 - (s5 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((Symbol(2) * sym::Floor((s5 - Symbol(2)) / Symbol(2))
+      - Symbol(1) + sym::Mod(s5 - Symbol(2), Symbol(2)) + s2 - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 64
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
     ASSERT_EQ(guard_infos.size(), 13);
     const std::set<std::string> expect_guard = {"ExpectNe(0, s7)",
                                                 "ExpectNe(0, s1)",
-                                                "ExpectNe(1, (((-3 + s2 + s5 - (-1 + s5)) * Rational(1 , 2)) + 1))",
+                                                "ExpectNe(1, ((((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
                                                 "ExpectNe(0, s0)",
                                                 "ExpectNe(0, s3)",
-                                                "ExpectNe(1, (((-3 + s1 + s4 - (-1 + s4)) * Rational(1 , 2)) + 1))",
+                                                "ExpectNe(1, ((((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
                                                 "ExpectNe(0, s2)",
                                                 "ExpectNe(0, (s3 / (s6)))",
-                                                "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+                                                "ExpectEq(0, Mod(s3, s6))",
                                                 "ExpectLt(0, (-2 + s5))",
-                                                "ExpectLe((s1 - (2 * Floor((Rational(1 , 2) * s1)))), 0)",
+                                                "ExpectLe(Mod(s1, 2), 0)",
                                                 "ExpectLt(0, (-2 + s4))",
                                                 "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
@@ -4687,11 +4705,11 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
                                                 "ExpectLe(0, Floor(((-2 + s4) * Rational(1 , 2))))",
                                                 "ExpectLt(0, s5)",
                                                 "ExpectLe(0, Floor(((-2 + s5) * Rational(1 , 2))))",
-                                                "ExpectLe(0, (-3 + s1 + s4 - (-1 + s4)))",
-                                                "ExpectLe(0, (-2 + s5 - Floor(((-2 + s5) * Rational(1 , 2)))))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
-                                                "ExpectLe(0, (-2 + s4 - Floor(((-2 + s4) * Rational(1 , 2)))))",
-                                                "ExpectLe(0, (-3 + s2 + s5 - (-1 + s5)))"};
+                                                "ExpectLe(0, (Floor(((-2 + s4) * Rational(1 , 2))) + Mod((-2 + s4), 2)))",
+                                                "ExpectLe(0, (Floor(((-2 + s5) * Rational(1 , 2))) + Mod((-2 + s5), 2)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
+                                                "ExpectLe(0, ((2 * Floor(((-2 + s4) * Rational(1 , 2)))) + -1 + Mod((-2 + s4), 2) + s1 - (-1 + s4)))",
+                                                "ExpectLe(0, ((2 * Floor(((-2 + s5) * Rational(1 , 2)))) + -1 + Mod((-2 + s5), 2) + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
     }
@@ -4730,9 +4748,9 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     // 48
     ASSERT_EQ(out_shape->GetDim(0), s0);
     // 56
-    ASSERT_EQ(out_shape->GetDim(1).Simplify(), (s1 - Symbol(1) - (s4 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(1).Simplify(), sym::Floor((s1 - Symbol(1) - (s4 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 56
-    ASSERT_EQ(out_shape->GetDim(2).Simplify(), (s2 - Symbol(1) - (s5 - Symbol(1))) / Symbol(2) + Symbol(1));
+    ASSERT_EQ(out_shape->GetDim(2).Simplify(), sym::Floor((s2 - Symbol(1) - (s5 - Symbol(1))) / Symbol(2)) + Symbol(1));
     // 64
     ASSERT_EQ(out_shape->GetDim(3), s7);
     const std::vector<SymbolCheckInfo> guard_infos = shape_env.GetAllSymbolCheckInfos();
@@ -4742,7 +4760,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
         "ExpectNe(1, (((-1 + s2 - (-1 + s5)) * Rational(1 , 2)) + 1))",
         "ExpectNe(0, s0)", "ExpectNe(0, s3)",
         "ExpectNe(1, (((-1 + s1 - (-1 + s4)) * Rational(1 , 2)) + 1))",
-        "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(s3, (Floor((s3 / (s6))) * s6))",
+        "ExpectNe(0, s2)", "ExpectNe(0, (s3 / (s6)))", "ExpectEq(0, Mod(s3, s6))",
         "ExpectNe(0, s6)"};
     for (auto &iter : guard_infos) {
       EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
@@ -4751,7 +4769,7 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForConv2D) {
     ASSERT_EQ(assert_infos.size(), 5);
     const std::set<std::string> assert_guard = {"ExpectLt(0, s4)", "ExpectLt(0, s5)",
                                                 "ExpectLe(0, (-1 + s1 - (-1 + s4)))",
-                                                "ExpectEq(s7, (Floor((s6 * s7 / (s3))) * s3 / (s6)))",
+                                                "ExpectEq(0, Mod(s7, (s3 / (s6))))",
                                                 "ExpectLe(0, (-1 + s2 - (-1 + s5)))"};
     for (auto &iter : assert_infos) {
       EXPECT_NE(assert_guard.find(std::string(iter.expr.Serialize().get())), assert_guard.end());
@@ -4949,5 +4967,359 @@ TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForL2Loss) {
   auto out_shape = infer_context->GetOutputSymbolShape(0);
 
   ASSERT_EQ(out_shape->GetDimNum(), 0);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSelectV2) {
+  auto func = GetInferFunc("SelectV2");
+  ASSERT_TRUE(func.first != nullptr);
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+  auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+
+  auto condition = gert::SymbolShape({s0, s1});
+  auto input_shape0 = gert::SymbolShape({s0, s1});
+  auto input_shape1 = gert::SymbolShape({s0, s1});
+  InferSymbolShapeContextTestBuilder builder("SelectV2", "selectv2");
+  {
+    // 全相等
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3});
+    auto input_shape1 = gert::SymbolShape({s4, s5});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量为1且等于输入的第0维度
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto condition = gert::SymbolShape({s0});
+    auto input_shape0 = gert::SymbolShape({s0, s1, s2});
+    auto input_shape1 = gert::SymbolShape({s1, s2});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量为0
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto condition = gert::SymbolShape({});
+    auto input_shape0 = gert::SymbolShape({s0, s1});
+    auto input_shape1 = gert::SymbolShape({s2, s3});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量不为0或1且维度数量不等于后面的输入
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 7));
+    auto condition = gert::SymbolShape({s0, s1});
+    auto input_shape0 = gert::SymbolShape({s2, s3, s4});
+    auto input_shape1 = gert::SymbolShape({s5, s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), input_shape0.GetDims());
+  }
+  {
+    // condition维度数量大于后面的输入可以进行广播
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 7));
+    auto condition = gert::SymbolShape({s0, s1, s2, s3});
+    auto input_shape0 = gert::SymbolShape({s4, s5});
+    auto input_shape1 = gert::SymbolShape({s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+    ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0, s1, s4, s5}).GetDims());
+  }
+  {
+    // condition和输入的维度不同且无法广播
+    builder.Destroy();
+    ShapeEnvAttr shape_env;
+    ShapeEnvGuarder guarder(&shape_env);
+    auto s0 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 0));
+    auto s1 = shape_env.CreateSymbol(3, MakeShared<InputShapeSource>(0, 1));
+    auto s2 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 2));
+    auto s3 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+    auto s4 = shape_env.CreateSymbol(6, MakeShared<InputShapeSource>(0, 4));
+    auto s5 = shape_env.CreateSymbol(7, MakeShared<InputShapeSource>(0, 5));
+    auto s6 = shape_env.CreateSymbol(8, MakeShared<InputShapeSource>(0, 6));
+    auto s7 = shape_env.CreateSymbol(9, MakeShared<InputShapeSource>(0, 7));
+    auto condition = gert::SymbolShape({s0, s1, s2, s3});
+    auto input_shape0 = gert::SymbolShape({s4, s5});
+    auto input_shape1 = gert::SymbolShape({s6, s7});
+    auto infer_context = builder.AppendInputSymbolTensor(condition)
+                             .AppendInputSymbolTensor(input_shape0)
+                             .AppendInputSymbolTensor(input_shape1)
+                             .OutputNum(1)
+                             .Build();
+    ASSERT_NE(func.first(infer_context), ge::GRAPH_SUCCESS);
+  }
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForBNTrainingUpdateGrad) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+
+  InferSymbolShapeContextTestBuilder builder("BNTrainingUpdateGrad", "BNTrainingUpdateGrad");
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto batch_variance = gert::SymbolShape({s3});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                           .AppendInputSymbolTensor(x_shape)
+                           .AppendInputSymbolTensor(batch_variance)
+                           .AppendInputSymbolTensor(batch_variance)
+                           .OutputNum(2)
+                           .Build();
+
+  const auto func = GetInferFunc("BNTrainingUpdateGrad");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s3});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), expect_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForDiagPartD) {
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto s3 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 4));
+
+  InferSymbolShapeContextTestBuilder builder("DiagPartD", "diagpartd");
+  auto x_shape = gert::SymbolShape({s0, s1, s2, s3});
+  auto assist = gert::SymbolShape({s0, s1, s2, s3});
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  auto infer_context = builder.AppendInputSymbolTensor(x_shape)
+                           .AppendInputSymbolTensor(assist)
+                           .OutputNum(1)
+                           .Build();
+
+  const auto func = GetInferFunc("DiagPartD");
+  ASSERT_TRUE(func.first != nullptr);
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  auto expect_shape = gert::SymbolShape({s0, s1});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForPadV3) {
+  const auto func = GetInferFunc("PadV3");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("PadV3", "padv3");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  // 正常场景1： paddings 的shape是[n,2] n-input 的 dim number
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto paddings_shape = gert::SymbolShape({ge::Symbol(3), ge::Symbol(2)});
+  auto paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1), Symbol(3), Symbol(3)};
+  string mode = "reflect";
+  bool paddings_contiguous = true;
+  auto op_descPtr = builder.GetOrCreateOpDescPtr();
+  op_descPtr->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_descPtr, "mode", mode);
+  op_descPtr->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_descPtr, "paddings_contiguous", paddings_contiguous);
+
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                           .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                           .OutputNum(1)
+                           .Build();
+
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+
+  auto expect_shape =
+      gert::SymbolShape({s0 + ge::Symbol(1) + ge::Symbol(2), s1 + ge::Symbol(2) + ge::Symbol(1),
+                         s2 + ge::Symbol(3) + ge::Symbol(3)});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 正常场景2：paddings_contiguous为false
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT64));
+  mode = "edge";
+  paddings_contiguous = false;
+  op_descPtr = builder.GetOrCreateOpDescPtr();
+  op_descPtr->AppendIrAttrName("mode");
+  AttrUtils::SetStr(op_descPtr, "mode", mode);
+  op_descPtr->AppendIrAttrName("paddings_contiguous");
+  AttrUtils::SetBool(op_descPtr, "paddings_contiguous", paddings_contiguous);
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  expect_shape =
+      gert::SymbolShape({s0 + ge::Symbol(1) + ge::Symbol(1), s1 + ge::Symbol(2) + ge::Symbol(3),
+                         s2 + ge::Symbol(2) + ge::Symbol(3)});
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), expect_shape.GetDims());
+
+  // 异常场景1：the paddings type is not int32 or int64
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT8));
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // 异常场景2：the paddings num is not twice of the input rank
+  builder.Destroy();
+  op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  paddings_shape = gert::SymbolShape({ge::Symbol(2), ge::Symbol(2)});
+  paddings = std::vector<Expression>{Symbol(1), Symbol(2), Symbol(2), Symbol(1)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(paddings_shape, true, &paddings)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForUnsortedSegmentMin) {
+  const auto func = GetInferFunc("UnsortedSegmentMin");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("UnsortedSegmentMin", "unsortedsegmentmin");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+  auto s2 = shape_env.CreateSymbol(5, MakeShared<InputShapeSource>(0, 3));
+
+  auto op_desc = builder.GetOrCreateOpDescPtr();
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc());
+  op_desc->AddInputDesc(GeTensorDesc(GeShape(), FORMAT_ND, DT_INT32));
+  auto input_shape = gert::SymbolShape({s0, s1, s2});
+  auto segment_ids = gert::SymbolShape({s0});
+  auto segment_num = gert::SymbolShape({Symbol(1)});
+  auto segment_val = std::vector<Expression>{Symbol(5)};
+
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                           .AppendInputSymbolTensor(segment_ids)
+                           .AppendInputSymbolTensor(segment_num, true, &segment_val)
+                           .OutputNum(1)
+                           .Build();
+
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({Symbol(5), s1, s2}).GetDims());
+
+  // 异常场景1：segment_num 维度size不为1
+  builder.Destroy();
+  segment_num = gert::SymbolShape({s0, s1});
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(segment_ids)
+                      .AppendInputSymbolTensor(segment_num)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+
+  // 异常场景2：segment_num 维度size为1, value size不为1
+  builder.Destroy();
+  segment_num = gert::SymbolShape({Symbol(2)});
+  segment_val = std::vector<Expression>{Symbol(2), Symbol(3)};
+  infer_context = builder.AppendInputSymbolTensor(input_shape)
+                      .AppendInputSymbolTensor(segment_ids)
+                      .AppendInputSymbolTensor(segment_num, true, &segment_val)
+                      .OutputNum(1)
+                      .Build();
+  ASSERT_EQ(func.first(infer_context), ge::PARAM_INVALID);
+}
+
+TEST_F(SymbolicShapeInferFuncUT, InferSymbolicShapeForSparseSoftmaxCrossEntropyWithLogits) {
+  const auto func = GetInferFunc("SparseSoftmaxCrossEntropyWithLogits");
+  ASSERT_TRUE(func.first != nullptr);
+
+  InferSymbolShapeContextTestBuilder builder("SparseSoftmaxCrossEntropyWithLogits", "sparsesoftmaxcrossentropywithlogits");
+  ShapeEnvAttr shape_env;
+  ShapeEnvGuarder guarder(&shape_env);
+  auto s0 = shape_env.CreateSymbol(4, MakeShared<InputShapeSource>(0, 1));
+  auto s1 = shape_env.CreateSymbol(2, MakeShared<InputShapeSource>(0, 2));
+
+  auto input_shape = gert::SymbolShape({s0, s1});
+  auto label = gert::SymbolShape({s0});
+
+  auto infer_context = builder.AppendInputSymbolTensor(input_shape)
+                           .AppendInputSymbolTensor(label)
+                           .OutputNum(2)
+                           .Build();
+
+  ASSERT_EQ(func.first(infer_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(0)->GetDims(), gert::SymbolShape({s0}).GetDims());
+  ASSERT_EQ(infer_context->GetOutputSymbolShape(1)->GetDims(), gert::SymbolShape({s0, s1}).GetDims());
 }
 } // namespace ge

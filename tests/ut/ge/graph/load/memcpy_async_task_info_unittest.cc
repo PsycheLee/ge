@@ -334,9 +334,14 @@ TEST_F(UtestMemcpyAsyncTaskInfo, success_distribute) {
 
   model.task_list_ = { task_info };
   model.ge_model_->SetModelTaskDef(model_task_def);
-
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(model.DistributeTask(*model_task_def), SUCCESS);
   EXPECT_EQ(task_info->Distribute(), SUCCESS);
+
+  EXPECT_TRUE(task_info->IsSupportReDistribute());
+  EXPECT_EQ(task_info->Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
+
   task_info->Release();
 }
 

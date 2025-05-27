@@ -411,22 +411,16 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
   auto model_args_host_index = ge::MakeUnique<uint32_t[]>(index_mutiples * static_cast<size_t>(args_offset_num));
 
   // offset的device表
-  void *dev_offset = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&dev_offset, static_cast<uint64_t>(args_offset_num) * sizeof(uint64_t),
-    GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, static_cast<uint64_t>(args_offset_num) * sizeof(uint64_t)), GE_MODULE_NAME_U16));
-  model_args_device_offset_.Reset(PtrToValue(dev_offset));
+  model_args_device_offset_ = davinci_model_->MallocDynamicMemory(static_cast<size_t>(args_offset_num) * sizeof(uint64_t));
+  GE_ASSERT_NOTNULL(model_args_device_offset_);
 
   // index的device表
-  void *dev_index = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&dev_index, static_cast<uint32_t>(args_offset_num) * sizeof(uint64_t),
-    GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, static_cast<uint64_t>(args_offset_num) * sizeof(uint64_t)), GE_MODULE_NAME_U16));
-  model_args_device_index_.Reset(PtrToValue(dev_index));
+  model_args_device_index_ = davinci_model_->MallocDynamicMemory(static_cast<size_t>(args_offset_num) * sizeof(uint64_t));
+  GE_ASSERT_NOTNULL(model_args_device_index_);
 
   // 算子的workspace参数
-  void *workspace_addr = nullptr;
-  GE_ASSERT_RT_OK(rtMalloc(&workspace_addr, sizeof(uint64_t),
-    GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, static_cast<uint64_t>(args_offset_num) * sizeof(uint64_t)), GE_MODULE_NAME_U16));
-  workspace_addr_device_.Reset(PtrToValue(workspace_addr));
+  workspace_addr_device_ = davinci_model_->MallocDynamicMemory(sizeof(uint64_t));
+  GE_ASSERT_NOTNULL(workspace_addr_device_);
   std::set<uint64_t> io_index_set;
 
   // index和offset的host表赋值，可刷新部分赋值
@@ -436,7 +430,8 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
         GELOGW("info.device_args_addr %llu is not uint64 offset.", info.device_args_addr);
         return FAILED;
       }
-      uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
+      uint64_t io_index =
+          (info.device_args_addr - model_args_[0].model_args_device_addr) / sizeof(uint64_t);
       if (io_index <= offset_num) {
         model_args_host_offset[io_index] = info.offset;
         // index为uint32_t类型，且在算子侧，以uint8_t进行计算，也因此需要转换为uint8_t的index并压栈两次
@@ -453,7 +448,8 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
        GELOGW("info.device_args_addr %llu is not uint64 offset.", info.device_args_addr);
        return FAILED;
      }
-      uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
+      uint64_t io_index =
+         (info.device_args_addr - model_args_[0].model_args_device_addr) / sizeof(uint64_t);
       if (io_index <= offset_num) {
         // index为uint32_t类型，且在算子侧，以uint8_t进行计算，也因此需要转换为uint8_t的index并压栈两次
         model_args_host_index[index_mutiples * io_index] = index_mutiples * info.id * sizeof(uint32_t);
@@ -464,7 +460,8 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
 
   for (auto item : allocation_ids_to_model_args_refresh_infos_addr_high_32bit) {
     for (const auto &info : item) {
-      uint64_t io_index = (info.device_args_addr - model_args_[0].model_args_device_addr.Get()) / sizeof(uint64_t);
+      uint64_t io_index =
+          (info.device_args_addr - model_args_[0].model_args_device_addr) / sizeof(uint64_t);
       if (io_index <= offset_num) {
         model_args_host_offset[io_index] = info.offset;
         // index压栈两次
@@ -495,16 +492,16 @@ Status ModelArgsManager::GenAddrRefreshIndexAndOffset(uint64_t &offset_num) {
   }
 
   // 拷贝index和offset的device表
-  GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(model_args_device_offset_.Get()), args_offset_num * sizeof(uint64_t),
+  GE_ASSERT_RT_OK(rtMemcpy(model_args_device_offset_, args_offset_num * sizeof(uint64_t),
       model_args_host_offset.get(), args_offset_num * sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
-  GE_ASSERT_RT_OK(rtMemcpy(ValueToPtr(model_args_device_index_.Get()), args_offset_num * sizeof(uint64_t),
+  GE_ASSERT_RT_OK(rtMemcpy(model_args_device_index_, args_offset_num * sizeof(uint64_t),
       model_args_host_index.get(), args_offset_num * sizeof(uint64_t), RT_MEMCPY_HOST_TO_DEVICE));
 
   // 补充args构成
-  kernel_launch_args_ptr_->model_offset_args_device_addr = model_args_device_offset_.Get();
-  kernel_launch_args_ptr_->model_index_args_device_addr =  model_args_device_index_.Get();
-  kernel_launch_args_ptr_->model_args_table_addr = model_args_[0].model_args_device_addr.Get();
-  kernel_launch_args_ptr_->workspace_addr = workspace_addr_device_.Get();
+  kernel_launch_args_ptr_->model_offset_args_device_addr = PtrToValue(model_args_device_offset_);
+  kernel_launch_args_ptr_->model_index_args_device_addr = PtrToValue(model_args_device_index_);
+  kernel_launch_args_ptr_->model_args_table_addr = model_args_[0].model_args_device_addr;
+  kernel_launch_args_ptr_->workspace_addr = PtrToValue(workspace_addr_device_);
   if (logLevel_ <= DLOG_INFO) {
     for (size_t i = 0; i < args_offset_num; i++) {
       GELOGI("Print GenAddrRefreshIndexAndOffset result, model args table Index is:%d, "
@@ -549,14 +546,11 @@ Status ModelArgsManager::GenKernelLaunchArgs(uint64_t &offset_num) {
            args_size, args_active_mem_base_and_host_input_size,
            active_mem_base_addr_len_align32b, host_input_size_, args_offset_num, offset_num);
   } else {
-    void *activate_mem_base_dev = nullptr;
+    activate_mem_base_device_addrs_dev_ = davinci_model_->MallocDynamicMemory(args_active_mem_base_and_host_input_size);
     // offset device addr | index device addr | active mem base device addr | model args table addr
     // | workspace addr | tiling addr | tiling data host addr | kernel launch args
-    GE_ASSERT_RT_OK(rtMalloc(&activate_mem_base_dev, args_active_mem_base_and_host_input_size,
-      GetRtsMemoryType(ArgsPlacement::kArgsPlacementHbm, args_active_mem_base_and_host_input_size),
-        GE_MODULE_NAME_U16));
-    activate_mem_base_device_addrs_dev_.Reset(PtrToValue(activate_mem_base_dev));
-    kernel_launch_args_ptr_->active_mem_base_device_addr = activate_mem_base_device_addrs_dev_.Get();
+    GE_ASSERT_NOTNULL(activate_mem_base_device_addrs_dev_);
+    kernel_launch_args_ptr_->active_mem_base_device_addr = PtrToValue(activate_mem_base_device_addrs_dev_);
     host_input_device_ptr_ = kernel_launch_args_ptr_->active_mem_base_device_addr + active_mem_base_addr_len_align32b;
     addr_update_op_args_.hostInputInfoNum = 0;
     addr_update_op_args_.argsSize = sizeof(KernelLaunchOpArgs);
@@ -775,7 +769,7 @@ Status ModelArgsManager::PrintKernelLaunchArgsDfxInfo(rtStream_t const stm) {
 
   GE_CHK_RT_RET(rtStreamSynchronize(stm));
   std::vector<uint64_t> model_args_device_addrs(model_args_len_[0] / sizeof(uint64_t), 0);
-  (void)rtMemcpy(model_args_device_addrs.data(), model_args_len_[0], ValueToPtr(model_args_[0].model_args_device_addr.Get()),
+  (void)rtMemcpy(model_args_device_addrs.data(), model_args_len_[0], ValueToPtr(model_args_[0].model_args_device_addr),
                   model_args_len_[0], RT_MEMCPY_DEVICE_TO_HOST);
   UpdateModelParamTilingData update_model_param_tiling_data_temp = {};
   (void)rtMemcpy(static_cast<void*>(&update_model_param_tiling_data_temp), sizeof(UpdateModelParamTilingData),
@@ -973,7 +967,8 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
     if (args_active_mem_base_size >
       kRtsLitePcieBarCopySize - kAddrRefreshOpParamOffset - sizeof(UpdateModelParamTilingData)) {
       if (up_ == KUpdateHostInput) {
-        uint64_t host_input_device_addr = activate_mem_base_device_addrs_dev_.Get() + active_mem_base_addr_len_align32b;
+        uint64_t host_input_device_addr =
+            PtrToValue(activate_mem_base_device_addrs_dev_) + active_mem_base_addr_len_align32b;
         uint64_t host_input_host_addr = PtrToValue(active_mem_base_addr) + active_mem_base_addr_len_align32b;
         GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(host_input_device_addr), host_input_size_,
             ValueToPtr(host_input_host_addr), host_input_size_, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
@@ -982,13 +977,15 @@ Status ModelArgsManager::ReportKernelLaunchOpProfilingData(const uint64_t begin_
       // 加载阶段会做一次model args table表的全量刷新，本次刷新未使用地址刷新算子，所以未刷新device侧active mem base表
       // 需要在首次使用地址刷新算子时，完成对device侧active mem base表全量刷新，新增active_mem_base_table_h2d_copy_flag_区分是否部分拷贝active mem base表
       if (up > static_cast<uint32_t>(kUpdateModelIo) || !active_mem_base_table_h2d_copy_flag_) {
-        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get()), args_active_mem_base_size,
+        GE_ASSERT_RT_OK(rtMemcpyAsync(activate_mem_base_device_addrs_dev_, args_active_mem_base_size,
           static_cast<void*>(active_mem_base_addr), args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
         active_mem_base_table_h2d_copy_flag_ = true;
-        } else {
+      } else {
         args_active_mem_base_size = args_active_mem_base_size - davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t);
-        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(activate_mem_base_device_addrs_dev_.Get() + davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t)), args_active_mem_base_size,
-          static_cast<void*>(active_mem_base_addr + davinci_model_->GetNoFrozenInputAllocationBaseId()), args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
+        GE_ASSERT_RT_OK(rtMemcpyAsync(ValueToPtr(PtrToValue(activate_mem_base_device_addrs_dev_) +
+	    davinci_model_->GetNoFrozenInputAllocationBaseId() * sizeof(uint64_t)), args_active_mem_base_size,
+            static_cast<void*>(active_mem_base_addr + davinci_model_->GetNoFrozenInputAllocationBaseId()),
+	    args_active_mem_base_size, RT_MEMCPY_HOST_TO_DEVICE_EX, stm));
       }
     }
 
@@ -1154,14 +1151,15 @@ Status ModelArgsManager::AllocModelArgs(const ModelArgsLayoutPlannedResult &layo
     // host and device memory allocation and assignment
     placed_model_args.model_args_host_addr = ge::MakeUnique<uint8_t[]>(static_cast<size_t>(len));
     GE_ASSERT_NOTNULL(placed_model_args.model_args_host_addr, "Failed to alloc args %d at host, size %lld", pli, len);
-    void *dev_addr = nullptr;
-    GE_ASSERT_RT_OK(rtMalloc(&dev_addr, static_cast<uint64_t>(len), GetRtsMemoryType(placed_model_args.placement, len),
-                             GE_MODULE_NAME_U16));
-    placed_model_args.model_args_device_addr.Reset(PtrToValue(dev_addr));
+
+    const auto memory_type = GetRtsMemoryType(placed_model_args.placement, len);
+    const auto model_args_device_addr = davinci_model_->MallocDynamicMemory(static_cast<size_t>(len), memory_type);
+    GE_ASSERT_NOTNULL(model_args_device_addr);
+    placed_model_args.model_args_device_addr = PtrToValue(model_args_device_addr);
 
     GELOGI("Alloc model args len %lld, placement %s, addr 0x%llx for model %u(%s)", len,
-           GetArgsPlacementStr(placed_model_args.placement), PtrToValue(dev_addr), davinci_model_->GetModelId(),
-           davinci_model_->GetOmName().c_str());
+           GetArgsPlacementStr(placed_model_args.placement), placed_model_args.model_args_device_addr,
+           davinci_model_->GetModelId(), davinci_model_->GetOmName().c_str());
 
     model_args.emplace_back(std::move(placed_model_args));
     model_args_len.emplace_back(len);
@@ -1273,7 +1271,7 @@ Status ModelArgsManager::ConstructOneTaskUpdateData(
     // 不会被创建，此处会拿到空指针
     if (placed_model_args != nullptr) {
       host_addr = placed_model_args->model_args_host_addr.get() + task_arg_ret.offset;
-      device_addr = placed_model_args->model_args_device_addr.Get() + static_cast<uint64_t>(task_arg_ret.offset);
+      device_addr = placed_model_args->model_args_device_addr + static_cast<uint64_t>(task_arg_ret.offset);
     }
 
     task_update_data.update_data.host_args.emplace_back(HostArg{host_addr, args_desc.args_len, require_placement});
@@ -1330,7 +1328,7 @@ Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArg
       for (const auto &partition : model_arg.model_args_partitions) {
         if (partition.partition_type == UpdateTriggerType::KTriggerByHostInput) {
           cp_arg.len = static_cast<uint64_t>(partition.len);
-          cp_arg.device_addr = model_arg.model_args_device_addr.Get() + static_cast<uint64_t>(partition.offset);
+          cp_arg.device_addr = model_arg.model_args_device_addr + static_cast<uint64_t>(partition.offset);
           cp_arg.host_addr =
             ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset));
           return SUCCESS;
@@ -1346,7 +1344,7 @@ Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArg
         if ((partition.partition_type == UpdateTriggerType::kTriggerByFmAndIo)||
             (partition.partition_type == UpdateTriggerType::KTriggerByHostInput)) {
           cp_arg.len += static_cast<uint64_t>(partition.len);
-          UseMin(model_arg.model_args_device_addr.Get() + static_cast<uint64_t>(partition.offset),
+          UseMin(model_arg.model_args_device_addr + static_cast<uint64_t>(partition.offset),
                  ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset)),
                  cp_arg.device_addr, cp_arg.host_addr);
           has_partition = true;
@@ -1363,7 +1361,7 @@ Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArg
             (partition.partition_type == UpdateTriggerType::kTriggerByFm ) ||
             (partition.partition_type == UpdateTriggerType::KTriggerByHostInput)) {
           cp_arg.len += static_cast<uint64_t>(partition.len);
-          UseMin(model_arg.model_args_device_addr.Get() + static_cast<uint64_t>(partition.offset),
+          UseMin(model_arg.model_args_device_addr + static_cast<uint64_t>(partition.offset),
                  ValueToPtr(PtrToValue(model_arg.model_args_host_addr.get()) + static_cast<uint64_t>(partition.offset)),
                  cp_arg.device_addr, cp_arg.host_addr);
           has_partition = true;
@@ -1373,7 +1371,7 @@ Status ModelArgsManager::ConstructH2DCopyParams(const ModelArgsManager::ModelArg
     }
     case kInitOneTime:
       cp_arg.len = 0UL;
-      cp_arg.device_addr = model_arg.model_args_device_addr.Get();
+      cp_arg.device_addr = model_arg.model_args_device_addr;
       cp_arg.host_addr = model_arg.model_args_host_addr.get();
       for (const auto &partition : model_arg.model_args_partitions) {
         cp_arg.len += static_cast<uint64_t>(partition.len);
@@ -1399,20 +1397,18 @@ Status ModelArgsManager::AllocFixedAddrs(const TaskNodeMap &task_node_map,
 
   // 历史上的处理，fixed地址直接申请ts内存，仍然延续这个逻辑
   const auto mem_type = rtGetTsMemType(MEM_REQUEST_FEATURE_DEFAULT, static_cast<uint32_t>(total_len));
-  void *fixed_mem_base_addr{nullptr};
-  GE_CHK_RT_RET(rtMalloc(&fixed_mem_base_addr, static_cast<uint64_t>(total_len), mem_type, GE_MODULE_NAME_U16));
-  GE_ASSERT_NOTNULL(fixed_mem_base_addr, "Failed to alloc fixed memory, rts memory type %u, size %lld", mem_type,
-                    total_len);
-  const auto fixed_mem_addr_value = PtrToValue(fixed_mem_base_addr);
-  fixed_addr_bulk_.device_addr.Reset(fixed_mem_addr_value);
-  GELOGI("Alloc fixed memory size %lld, rts type %u, addr 0x%llx for model %u(%s)", total_len, mem_type,
-         fixed_mem_addr_value, davinci_model_->GetModelId(), davinci_model_->GetOmName().c_str());
+  fixed_addr_bulk_.device_addr = davinci_model_->MallocDynamicMemory(static_cast<size_t>(total_len), mem_type);
+  GE_ASSERT_NOTNULL(fixed_addr_bulk_.device_addr, "Failed to alloc fixed memory, rts memory type %u, size %lld",
+                    mem_type, total_len);
+  GELOGI("Alloc fixed memory size %lld, rts type %u, addr %p for model %u(%s)", total_len, mem_type,
+         fixed_addr_bulk_.device_addr, davinci_model_->GetModelId(), davinci_model_->GetOmName().c_str());
 
   // 本来也不多，不需要太精确，尽可能不要出现扩容就行了，万一扩容了也没关系
   fixed_addr_bulk_.pieces.reserve(offsets.size() * 2UL);
   for (size_t i = 0U; i < offsets.size(); ++i) {
     for (const auto &fixed_addr : fixed_addrs.at(i)) {
-      fixed_addr_bulk_.pieces.push_back({fixed_addr, fixed_mem_addr_value + static_cast<uint64_t>(offsets[i])});
+      fixed_addr_bulk_.pieces.push_back({fixed_addr,
+                                         PtrToValue(fixed_addr_bulk_.device_addr) + static_cast<uint64_t>(offsets[i])});
     }
   }
 

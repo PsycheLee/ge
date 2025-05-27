@@ -448,7 +448,11 @@ TEST_F(UtestHcclTaskInfo, test_hccl_task_distribute_release) {
 
   // ops_kernel_info_store return success
   hccl_task_info.ops_kernel_store_ = kernel_info_store.get();
+  domi::GetContext().is_online_model = true;
   EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+  EXPECT_TRUE(hccl_task_info.IsSupportReDistribute());
+  EXPECT_EQ(hccl_task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   EXPECT_EQ(hccl_task_info.Release(), SUCCESS);
   ASSERT_EQ(g_unload_called_count, 1);
 
@@ -673,6 +677,20 @@ TEST_F(UtestHcclTaskInfo, success_task_init_with_qos) {
 
 TEST_F(UtestHcclTaskInfo, RemoteLookup_GetCount_Success) {
   auto op_desc = std::make_shared<OpDesc>("hcom_collremotelookup", HCOMCOLLREMOTEUPDATEPAIRED);
+  GeTensorDesc desc;
+  op_desc->AddInputDesc(desc);
+  op_desc->AddInputDesc(desc);
+  op_desc->AddOutputDesc(desc);
+  std::vector<GETaskKernelHcclInfo> kernel_hccl_infos;
+  GETaskKernelHcclInfo kernel_hccl_info;
+  kernel_hccl_infos.emplace_back(kernel_hccl_info);
+  kernel_hccl_infos[0U].dataType = 1;
+  auto ret = HcomOmeUtil::GetHcclCount(op_desc, kernel_hccl_infos);
+  EXPECT_EQ(ret, SUCCESS);
+}
+
+TEST_F(UtestHcclTaskInfo, AllToAll_GetCount_Success) {
+  auto op_desc = std::make_shared<OpDesc>("hcom_alltoall", HCOMALLTOALL);
   GeTensorDesc desc;
   op_desc->AddInputDesc(desc);
   op_desc->AddInputDesc(desc);

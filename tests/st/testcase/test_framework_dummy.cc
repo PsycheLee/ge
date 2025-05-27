@@ -103,7 +103,7 @@ Graph BuildV1ControlFlowGraph() {
   auto graph = ToGeGraph(g1);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto mul = compute_graph->FindNode("mul");
-  mul->GetOpDesc()->SetAttr("atomic_input_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({123, 456}));
+  mul->GetOpDesc()->SetAttr("atomic_output_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({0}));
   return graph;
 }
 struct DynamicAtomicAddrCleanCompileInfo : public optiling::CompileInfoBase {
@@ -270,7 +270,7 @@ TEST_F(FrameworkTest, test_framework_add_fail) {
   auto graph = ToGeGraph(g1);
   auto compute_graph = GraphUtilsEx::GetComputeGraph(graph);
   auto add_1 = compute_graph->FindNode("add_1");
-  add_1->GetOpDesc()->SetAttr("atomic_input_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({123, 456}));
+  add_1->GetOpDesc()->SetAttr("atomic_output_index", GeAttrValue::CreateFrom<GeAttrValue::LIST_INT>({0}));
   OpDescPtr op_desc = add_1->GetOpDesc();
   ge::AttrUtils::SetBool(op_desc, ge::ATTR_NAME_NOTASK, true);
   
@@ -299,6 +299,21 @@ TEST_F(FrameworkTest, AicoreParseAndTilingSuccessTwiceWithEmptyTiling) {
   auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
   fe::PlatFormInfos platform_infos;
   EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
+}
+
+TEST_F(FrameworkTest, AicoreParseAndTilingSuccessWithCoreNum) {
+  gert::SpaceRegistryFaker::UpdateOpImplToDefaultSpaceRegistry();
+  auto graph = gert::ShareGraph::ConcatV2ConstDependencyGraph();
+  auto concatv2_node = graph->FindNode("concatv2");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "compile_info_json", "");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_aicore_num", "2");
+  (void)ge::AttrUtils::SetStr(concatv2_node->GetOpDesc(), "_op_vectorcore_num", "5");
+  optiling::utils::OpRunInfo run_info;
+  auto op = ge::OpDescUtils::CreateOperatorFromNode(concatv2_node);
+  fe::PlatFormInfos platform_infos;
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  EXPECT_EQ(optiling::AicoreRtParseAndTiling(op, platform_infos, run_info), ge::GRAPH_SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
 }
 
 TEST_F(FrameworkTest, AicoreWithAtomicParseAndTilingSuccess) {

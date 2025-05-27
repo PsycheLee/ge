@@ -126,6 +126,25 @@ TEST_F(MemoryKernelUT, AllocFreeSuccess) {
   free_context_holder.FreeAll();
 }
 
+TEST_F(MemoryKernelUT, FreeHoldAddrSuccess) {
+  memory::CachingMemAllocator allocator(0, RT_MEMORY_HBM);
+  memory::SingleStreamL2Allocator single_stream_l2_allocator(&allocator);
+  ASSERT_NE(registry.FindKernelFuncs("FreeMemHbmHoldAddr"), nullptr);
+  ASSERT_NE(registry.FindKernelFuncs("FreeMemHbmHoldAddr")->run_func, nullptr);
+
+  auto tensor_data = single_stream_l2_allocator.MallocTensorData(1);
+  auto addr = tensor_data.GetAddr();
+  
+  auto free_context_holder = KernelRunContextFaker().KernelIONum(1, 0).Inputs({&tensor_data}).Build();
+  auto free_context = free_context_holder.GetContext<KernelContext>();
+
+  ASSERT_EQ(registry.FindKernelFuncs("FreeMemHbmHoldAddr")->run_func(free_context), ge::GRAPH_SUCCESS);
+  ASSERT_EQ(tensor_data.GetAddr(), addr);
+
+  allocator.Finalize();
+  free_context_holder.FreeAll();
+}
+
 TEST_F(MemoryKernelUT, BatchAllocCreateOutputOk) {
   auto run_context = BuildKernelRunContext(2, 1);
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator(nullptr, run_context), ge::GRAPH_SUCCESS);
@@ -157,7 +176,7 @@ TEST_F(MemoryKernelUT, BatchAlloc_Success) {
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->run_func(alloc_context), ge::GRAPH_SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex(kAllocRe, {{2, "0"}}) >= 0);
 
-  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<memory::MultiStreamMemBlock *>>(0);
+  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<GertTensorData *>>(0);
   ASSERT_NE(addresses, nullptr);
   ASSERT_EQ(addresses->GetSize(), 2);
   ASSERT_GT(addresses->GetCapacity(), 2);
@@ -187,7 +206,7 @@ TEST_F(MemoryKernelUT, BatchAlloc_NoLeaks_TwoTimesWithoutFree) {
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator(nullptr, alloc_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->run_func(alloc_context), ge::GRAPH_SUCCESS);
 
-  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<memory::MultiStreamMemBlock *>>(0);
+  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<GertTensorData *>>(0);
   ASSERT_NE(addresses, nullptr);
   ASSERT_EQ(addresses->GetSize(), 2);
   ASSERT_GT(addresses->GetCapacity(), 2);
@@ -220,7 +239,7 @@ TEST_F(MemoryKernelUT, BatchAllocFreeSuccess) {
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->outputs_creator(nullptr, alloc_context), ge::GRAPH_SUCCESS);
   ASSERT_EQ(registry.FindKernelFuncs("AllocBatchHbm")->run_func(alloc_context), ge::GRAPH_SUCCESS);
 
-  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<memory::MultiStreamMemBlock *>>(0);
+  auto addresses = alloc_context->GetOutputPointer<TypedContinuousVector<GertTensorData *>>(0);
   ASSERT_NE(addresses, nullptr);
   ASSERT_EQ(addresses->GetSize(), 2);
   ASSERT_GT(addresses->GetCapacity(), 2);
@@ -238,7 +257,7 @@ TEST_F(MemoryKernelUT, BatchAllocFreeSuccess) {
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex(kFreeRe, {{2, "1"}, {3, addr1}}) >= 0);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindInfoLogRegex(kFreeRe, {{2, "1"}, {3, addr2}}) >= 0);
 
-  ASSERT_EQ(addresses->GetSize(), 0U);
+  ASSERT_EQ(addresses->GetSize(), 2U);
 }
 
 TEST_F(MemoryKernelUT, FreeMemory) {

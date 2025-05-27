@@ -105,9 +105,12 @@ TEST_F(UtestNpuGetFloatStatusTask, testDistribute) {
   auto kernel_def = task_def.mutable_npu_get_float_status();
   kernel_def->set_op_index(op_desc->GetId());
   task_info.Init(task_def, &model);
-
+  domi::GetContext().is_online_model = true;
   auto ret = task_info.Distribute();
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   model.stream_list_.clear();
 }
 }  // namespace ge

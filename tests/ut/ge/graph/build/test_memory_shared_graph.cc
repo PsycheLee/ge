@@ -2494,6 +2494,119 @@ ComputeGraphPtr AtomicNodeConnectReShapeConnectNetoutput() {
   root_graph->TopologicalSorting();
   return root_graph;
 }
+
+/**
+ *      data  data
+ *        \   /
+ *         add
+ *          |
+ *         hcom
+ *        /
+ *     netout
+ */
+ComputeGraphPtr BuildAtomicCleanInputGraph() {
+  vector<std::string> engine_list = {"AIcoreEngine"};
+  std::vector<int32_t> input_indexes = {-1};
+  auto hcom = OP_CFG(HCOMALLREDUCE).Attr(ATTR_NAME_CONTINUOUS_INPUT, true)
+                  .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+  auto add1 = OP_CFG(ADD).Attr(ATOMIC_ATTR_IS_ATOMIC_NODE, true)
+                  .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+  auto data1 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+  auto data2 = OP_CFG(DATA).TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+  auto netout = OP_CFG(NETOUTPUT).TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+  DEF_GRAPH(g1) {
+    CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
+    CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
+    CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("hcom_1", hcom));
+    CHAIN(NODE("hcom_1", hcom)->EDGE(0, 0)->NODE("out_1", netout));
+  };
+
+  auto compute_graph = ToComputeGraph(g1);
+  auto hcom_1 = compute_graph->FindNode("hcom_1");
+  auto op_desc = hcom_1->GetOpDesc();
+  (void) ge::AttrUtils::SetListInt(op_desc, ATOMIC_ATTR_INPUT_INDEX, input_indexes);
+
+  for (auto &node : compute_graph->GetAllNodes()) {
+    for (auto &input_name : node->GetOpDesc()->GetAllInputNames()) {
+      auto input = node->GetOpDesc()->MutableInputDesc(input_name);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*input, tensor_size);
+    }
+    auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    for (int32_t id = 0; id < static_cast<int32_t>(out_size); id++) {
+      auto output = node->GetOpDesc()->MutableOutputDesc(id);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*output, tensor_size);
+    }
+  }
+  compute_graph->TopologicalSorting();
+  return compute_graph;
+}
+
+/*
+ *         data       mem_set
+ *          |        /  /(ctrl)
+ *     a scatter_nd    /
+ *      \  /          /
+ *        b+-----+
+ *        |
+ *     netoutput
+ *
+ */
+ComputeGraphPtr BuildAtomicCleanWorkspaceGraph() {
+  DEF_GRAPH(graph) {
+                     auto atomic_memset = OP_CFG(MEMSET)
+                         .InCnt(0)
+                         .OutCnt(0);
+
+                     auto scatter_nd = OP_CFG("AtomicNode")
+                         .InCnt(1)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16, 448});
+
+                     auto add = OP_CFG(ADD)
+                         .InCnt(2)
+                         .OutCnt(1)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+
+                     auto net_output = OP_CFG(NETOUTPUT)
+                         .InCnt(1)
+                         .OutCnt(0)
+                         .TensorDesc(FORMAT_ND, DT_INT32, {16, 224});
+                     CHAIN(NODE("a", RELU)->NODE("b", add));
+                     CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("scatter_nd", scatter_nd)->NODE("b", add)->NODE("netoutput", net_output));
+                     CHAIN(NODE("mem_set", atomic_memset)->Ctrl()->NODE("b", add));
+                   };
+  auto root_graph = ToComputeGraph(graph);
+
+  auto scatter_nd = root_graph->FindNode("scatter_nd");
+  scatter_nd->GetOpDesc()->SetWorkspaceBytes({1024, 2048});
+  std::map<std::string, std::map<int64_t, int64_t>> atomic_workspace_index_size;
+  atomic_workspace_index_size["scatter_nd"][1] = 2048;
+  scatter_nd->GetOpDesc()->SetExtAttr(ge::EXT_ATTR_ATOMIC_WORKSPACE_INFO, atomic_workspace_index_size);
+  EXPECT_EQ(AttrUtils::SetBool(scatter_nd->GetOpDesc(), ATOMIC_ATTR_IS_ATOMIC_NODE, true), true);
+
+  for (auto &node : root_graph->GetAllNodes()) {
+    for (auto &input_name : node->GetOpDesc()->GetAllInputNames()) {
+      auto input = node->GetOpDesc()->MutableInputDesc(input_name);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(input->GetShape(), input->GetFormat(), input->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*input, tensor_size);
+    }
+    auto out_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    for (int32_t id = 0; id < static_cast<int32_t>(out_size); id++) {
+      auto output = node->GetOpDesc()->MutableOutputDesc(id);
+      int64_t tensor_size = 0;
+      TensorUtils::CalcTensorMemSize(output->GetShape(), output->GetFormat(), output->GetDataType(), tensor_size);
+      TensorUtils::SetSize(*output, tensor_size);
+    }
+  }
+  root_graph->TopologicalSorting();
+  return root_graph;
+}
 //          a
 //          |
 //          b   c

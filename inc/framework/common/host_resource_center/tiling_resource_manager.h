@@ -59,6 +59,9 @@ class TilingResourceManager : public HostResourceManager {
  private:
   TilingId GenTilingId(const TilingResourceType tiling_type) const;
   static TilingId GenTilingId(const OpDesc &op_desc, const TilingResourceType tiling_type);
+
+  Status TakeoverResources(const OpDescPtr op_desc);
+
   std::unordered_map<TilingId, std::shared_ptr<HostResource>> key_to_resources_;
   std::unordered_map<const optiling::utils::OpRunInfo *, std::vector<TilingId>> resource_to_keys_;
   bool use_op_id_as_key_{false};

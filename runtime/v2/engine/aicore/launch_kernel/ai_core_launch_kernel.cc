@@ -264,7 +264,7 @@ bool UpdateL0WorkspaceInfo(const KernelContext *context, const gert::DfxExeArg* 
   auto workspace = context->MutableInputPointer<ContinuousVector>(static_cast<size_t>(InputCommon::kWorkspaceAddr));
   FE_ASSERT_NOTNULL(workspace);
   size_t work_size = workspace->GetSize();
-  auto work_addrs = static_cast<memory::MultiStreamMemBlock *const *>(workspace->MutableData());
+  auto work_addrs = static_cast<GertTensorData *const *>(workspace->MutableData());
   FE_ASSERT_NOTNULL(work_addrs);
   for (size_t i = 0; i < work_size; i++) {
     uint64_t w_size = work_addrs[i]->GetSize();
@@ -405,7 +405,7 @@ ge::graphStatus UpdateArgs(const KernelContext *context, const int32_t addr_star
 
   FE_ASSERT_GRAPH_SUCCESS(SaveAicoreL0ExceptionDump(io_args_info, *io_num, context, addr_start, shape_buffer));
 
-  auto addrs_data = static_cast<memory::MultiStreamMemBlock **>(workspace->MutableData());
+  auto addrs_data = static_cast<GertTensorData **>(workspace->MutableData());
   FE_ASSERT_TRUE(workspace->GetSize() <= args.GetWorkspaceCap());
   for (size_t i = 0; i < workspace->GetSize(); i++) {
     args.SetWorkspaceAddr(i, addrs_data[i]->GetAddr());
@@ -446,7 +446,7 @@ ge::graphStatus UpdateAtomicArgs(const KernelContext *context, const int32_t add
   auto clean_workspaces = context->MutableInputPointer<ContinuousVector>(static_cast<int32_t>(addr_start + input_i));
   FE_ASSERT_NOTNULL(clean_workspaces);
   auto ws_indexes_data = ws_indexes->GetData();
-  auto clean_ws_addrs_data = static_cast<memory::MultiStreamMemBlock **>(clean_workspaces->MutableData());
+  auto clean_ws_addrs_data = static_cast<GertTensorData **>(clean_workspaces->MutableData());
   for (size_t i = 0U; i < ws_indexes->GetSize(); ++i) {
     auto clean_idx = static_cast<size_t>(ws_indexes_data[i]);
     FE_ASSERT_TRUE(clean_idx < clean_workspaces->GetSize());
@@ -468,7 +468,7 @@ ge::graphStatus AicoreHandleUpdateGeExceptionDumpInfo(const KernelContext *conte
   FE_ASSERT_NOTNULL(workspace);
   // workspace
   size_t work_size = workspace->GetSize();
-  auto workspace_addrs_data = static_cast<memory::MultiStreamMemBlock **>(workspace->MutableData());
+  auto workspace_addrs_data = static_cast<GertTensorData **>(workspace->MutableData());
   for (size_t i = 0U; i < work_size; ++i) {
     FE_ASSERT_NOTNULL(workspace_addrs_data[i]);
     uintptr_t workspace_addr = ge::PtrToValue(workspace_addrs_data[i]->GetAddr());
@@ -599,7 +599,7 @@ ge::graphStatus AICoreDfxPrintProc(KernelContext *context, rtStream_t stream) {
     if (workspace->GetSize() == 0) {
       return ge::GRAPH_SUCCESS;
     }
-    auto work_addr = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+    auto work_addr = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
     const auto compute_node_info = static_cast<const ComputeNodeInfo *>(context->GetComputeNodeExtend());
     FE_ASSERT_NOTNULL(compute_node_info);
     (void)work_addr;

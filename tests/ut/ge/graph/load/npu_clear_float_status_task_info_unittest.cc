@@ -53,9 +53,12 @@ TEST_F(UtestNpuClearFloatStatusTask, testDistribute) {
   DavinciModel model(0, nullptr);
   model.stream_list_.push_back((void *)0x12345);
   task_info.Init(task_def, &model);
-
+  domi::GetContext().is_online_model = true;
   auto ret = task_info.Distribute();
   EXPECT_EQ(ret, SUCCESS);
+  EXPECT_TRUE(task_info.IsSupportReDistribute());
+  EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  domi::GetContext().is_online_model = false;
   model.stream_list_.clear();
 }
 }  // namespace ge

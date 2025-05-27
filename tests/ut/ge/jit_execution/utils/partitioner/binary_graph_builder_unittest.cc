@@ -217,7 +217,7 @@ TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_with_var_node_when_sli
   EXPECT_EQ(remaining_graph->GetAllNodesSize(), 9);
   EXPECT_EQ(remaining_graph->GetInputNodes().size(), 5);
 
-  ret = graph_builder_.ReplaceVarInputNode(io_link);
+  ret = graph_builder_.ReplaceInputNode(io_link);
   EXPECT_EQ(ret, GRAPH_SUCCESS);
 
   node_type = mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode()->GetType();
@@ -235,6 +235,71 @@ TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_with_var_node_when_sli
             var_node);
   EXPECT_EQ(mul_node->GetInDataAnchor(0)->GetPeerOutAnchor()->GetOwnerNode(),
             add2_node->GetInDataAnchor(1)->GetPeerOutAnchor()->GetOwnerNode());
+}
+
+TEST_F(BinaryGraphBuilderUT, return_sliced_graph_output_unlink_var_node_when_sliced_graph_out_is_var) {
+  ComputeGraphPtr graph;
+  std::vector<NodePtr> sliced_nodes;
+  std::vector<NodePtr> remaining_nodes;
+  BuildGraphForTestInOrOutNodeGenerate(graph, sliced_nodes, remaining_nodes);
+
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  auto remaining_graph = graph_builder_.BuildGraph(remaining_nodes, "Remaining_Graph");
+
+  BinaryGraphIOLinkage io_link;
+  io_link.sliced_graph = sliced_graph;
+  io_link.remaining_graph = remaining_graph;
+  io_link.infered_nodes = sliced_nodes;
+  io_link.uninfer_nodes = remaining_nodes;
+
+  auto ret = graph_builder_.GetIOMapping(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  auto netout = sliced_graph->FindFirstNodeMatchType(NETOUTPUT);
+  EXPECT_NE(netout, nullptr);
+  EXPECT_EQ(netout->GetAllInDataAnchorsSize(), 4);
+  EXPECT_EQ(netout->GetOpDesc()->GetAllInputsDesc().size(), 4);
+  EXPECT_EQ(io_link.out_idx_2_in_idxs.size(), 5);
+  EXPECT_EQ(io_link.sliced_graph->GetOutputSize(), 4);
+  auto data1 = sliced_graph->FindNode("data1");
+  auto data2 = sliced_graph->FindNode("data2");
+  auto data3 = sliced_graph->FindNode("data3");
+  auto var = sliced_graph->FindNode("var");
+
+  EXPECT_EQ(data1->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+            data2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode());
+  EXPECT_EQ(data2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+            data3->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode());
+  EXPECT_EQ(data3->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+            var->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode());
+
+  ret = graph_builder_.ReplaceInputNode(io_link);
+  EXPECT_EQ(ret, GRAPH_SUCCESS);
+
+  auto old_netout = netout;
+  netout = sliced_graph->FindFirstNodeMatchType(NETOUTPUT);
+  EXPECT_NE(old_netout, netout);
+  EXPECT_EQ(netout->GetAllInDataAnchorsSize(), 3);
+  EXPECT_EQ(netout->GetOpDesc()->GetAllInputsDesc().size(), 3);
+  EXPECT_EQ(io_link.out_idx_2_in_idxs.size(), 3);
+  EXPECT_EQ(io_link.sliced_graph->GetOutputSize(), 3);
+
+  for (uint32_t index = 0; index < netout->GetAllInDataAnchorsSize(); ++index) {
+    auto in_data_anchor = netout->GetInDataAnchor(index);
+    EXPECT_EQ(index, in_data_anchor->GetIdx());
+    auto peer_node = in_data_anchor->GetPeerOutAnchor()->GetOwnerNode();
+    auto peer_idex = in_data_anchor->GetPeerOutAnchor()->GetIdx();
+    EXPECT_NE(peer_node, nullptr);
+    EXPECT_EQ(peer_node->GetOpDesc()->GetOutputDesc(peer_idex), netout->GetOpDesc()->GetInputDesc(index));
+  }
+
+  EXPECT_EQ(data1->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+            data2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode());
+  EXPECT_EQ(data2->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+            data3->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode());
+  EXPECT_EQ(var->GetOutDataAnchor(0)->GetPeerInDataAnchors().size(), 0);
+  EXPECT_EQ(data3->GetOutDataAnchor(0)->GetPeerInDataAnchors().at(0)->GetOwnerNode(),
+            var->GetOutControlAnchor()->GetPeerInControlAnchors().at(0)->GetOwnerNode());
 }
 
 TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_merge_node_when_sliced_graph_out_is_same_one_node) {

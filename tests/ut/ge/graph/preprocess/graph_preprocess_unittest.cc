@@ -120,21 +120,17 @@ ComputeGraphPtr BuildGraph5() {
  */
 ComputeGraphPtr BuildGraph4() {
   auto builder = ut::GraphBuilder("mbatch_Case");
-
   auto data1 = builder.AddNode("data1", DATA, 1, 1);
   auto data_desc = data1->GetOpDesc();
   AttrUtils::SetStr(data_desc, ATTR_ATC_USER_DEFINE_DATATYPE, "DT_FLOAT16");
   AttrUtils::SetStr(data_desc, "mbatch-switch-name", "case1");
   AttrUtils::SetInt(data_desc, ATTR_NAME_INDEX, 0);
-
   auto mapindex1 = builder.AddNode("mapindex1", "MapIndex", 0, 1);
   auto case1 = builder.AddNode("case1", CASE, 2, 1);
   auto netoutput1 = builder.AddNode("netoutput1", NETOUTPUT, 1, 0);
-
   builder.AddDataEdge(mapindex1, 0, case1, 0);
   builder.AddDataEdge(data1, 0, case1, 1);
   builder.AddDataEdge(case1, 0, netoutput1, 0);
-
   return builder.GetGraph();
 }
 
@@ -854,6 +850,73 @@ TEST_F(UtestGraphPreproces, test_update_data_netoutput_by_storageFormat) {
   EXPECT_EQ(in_desc->GetShape().GetDims(), vector<int64_t>({ -1, -1, 16, 16 }));
 }
 
+/*
+ *   MapIndex   Data1          subgraph1        subgraph2
+ *         \    /
+ *          Case      ===>       Data2            Data3
+ *           |
+ *       Netoutput
+ */
+TEST_F(UtestGraphPreproces, test_update_data_netoutput_by_storageFormat_in_DynamicBatch) {
+  // build graph
+  ComputeGraphPtr compute_graph = BuildGraph4();
+  auto subgraph1 = BuildGraph4_Subgraph("subgraph1");
+  auto subgraph2 = BuildGraph4_Subgraph("subgraph2");
+
+  auto case_node = compute_graph->FindNode("case1");
+  EXPECT_NE(case_node, nullptr);
+  case_node->GetOpDesc()->AddSubgraphName("subgraph1");
+  case_node->GetOpDesc()->SetSubgraphInstanceName(0, "subgraph1");
+  subgraph1->SetParentNode(case_node);
+  subgraph1->SetParentGraph(compute_graph);
+  EXPECT_EQ(compute_graph->AddSubgraph("subgraph1", subgraph1), GRAPH_SUCCESS);
+
+  case_node->GetOpDesc()->AddSubgraphName("subgraph2");
+  case_node->GetOpDesc()->SetSubgraphInstanceName(1, "subgraph2");
+  subgraph2->SetParentNode(case_node);
+  subgraph2->SetParentGraph(compute_graph);
+  EXPECT_EQ(compute_graph->AddSubgraph("subgraph2", subgraph2), GRAPH_SUCCESS);
+
+  auto set_tensor_desc_nd_to_nz = [](GeTensorDescPtr &desc) {
+    desc->SetFormat(FORMAT_ND);
+    desc->SetOriginFormat(FORMAT_ND);
+    desc->SetShape(GeShape({-1, -1}));
+    desc->SetOriginShape(GeShape({-1, -1}));
+    AttrUtils::SetInt(desc, ATTR_NAME_STORAGE_FORMAT, static_cast<int64_t>(FORMAT_FRACTAL_NZ));
+    vector<int64_t> storage_shape = {1, 1, 1, 16, 16};
+    AttrUtils::SetListInt(desc, ATTR_NAME_STORAGE_SHAPE, storage_shape);
+  };
+
+  auto input1 = compute_graph->FindNode("data1");
+  ASSERT_NE(input1, nullptr);
+  ASSERT_NE(input1->GetOpDesc(), nullptr);
+  auto in_desc = input1->GetOpDesc()->MutableInputDesc(0);
+  auto out_desc = input1->GetOpDesc()->MutableOutputDesc(0);
+  set_tensor_desc_nd_to_nz(in_desc);
+  set_tensor_desc_nd_to_nz(out_desc);
+
+  auto branch_data = subgraph1->FindFirstNodeMatchType(DATA);
+  auto branch_in_desc = branch_data->GetOpDesc()->MutableInputDesc(0);
+  auto branch_out_desc = branch_data->GetOpDesc()->MutableOutputDesc(0);
+  set_tensor_desc_nd_to_nz(branch_in_desc);
+  set_tensor_desc_nd_to_nz(branch_out_desc);
+
+  ge::GraphPrepare graph_prepare;
+  graph_prepare.compute_graph_ = compute_graph;
+  vector<int64_t> storage_shape = {1, 1, 1, 16, 16};
+
+  // 1. not shape generalized mode
+  auto ret = graph_prepare.UpdateDataNetOutputByStorageFormat();
+  EXPECT_EQ(ret, SUCCESS);
+  EXPECT_EQ(in_desc->GetFormat(), FORMAT_FRACTAL_NZ);
+  EXPECT_EQ(in_desc->GetShape().GetDims(), storage_shape);
+
+  auto case1 = compute_graph->FindNode("case1");
+  auto case1_input_desc1 = case1->GetOpDesc()->GetInputDescPtr(1);
+  EXPECT_EQ(case1_input_desc1->GetFormat(), FORMAT_FRACTAL_NZ);
+  EXPECT_EQ(case1_input_desc1->GetShape().GetDims(), storage_shape);
+}
+
 TEST_F(UtestGraphPreproces, test_update_data_netoutput_shape_err) {
   ComputeGraphPtr compute_graph = BuildGraph5();
   auto set_tensor_desc_nd_to_nz = [](GeTensorDescPtr &desc) {
@@ -1466,7 +1529,7 @@ TEST_F(UtestGraphPreproces, PrepareRunningFormatRefiner_input_output_storage_for
 
   auto target_output = graph_prepare.compute_graph_->FindNode("netoutput");
   bool is_out_heavy_op = false;
-  AttrUtils::GetBool(target_data->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_out_heavy_op);
+  AttrUtils::GetBool(target_output->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_out_heavy_op);
   EXPECT_FALSE(is_out_heavy_op);
   // check storage shape
   auto target_tensor_desc = target_data->GetOpDesc()->GetInputDescPtr(0);
@@ -1517,6 +1580,50 @@ TEST_F(UtestGraphPreproces, PrepareRunningFormatRefiner_input_output_storage_for
   EXPECT_TRUE(is_out_heavy_op);
 }
 
+/**
+ *     data
+ *      |
+ *    netoutput
+ *
+ *    origin format: NCHW
+ *    origin shape: [3,8,8]
+ *    storage format:FORMAT_FRACTAL_Z
+ *    storage shape:[64,1,16,16]
+ */
+TEST_F(UtestGraphPreproces, PrepareRunningFormatRefiner_input_storage_format_without_spread) {
+  // build test graph
+  auto builder = ut::GraphBuilder("graph1");
+  auto data = builder.AddNode("data", DATA, 1, 1, ge::FORMAT_NCHW, DT_FLOAT16, {3,8,8});
+  AttrUtils::SetBool(data->GetOpDesc(), "_enable_storage_format_spread", false);
+  auto tensor_desc = data->GetOpDesc()->MutableInputDesc(0U);
+  SetStorageFormatAndShape(tensor_desc, ge::FORMAT_FRACTAL_Z, {}, "1000");
+
+  auto netoutput = builder.AddNode("netoutput", NETOUTPUT, 1, 1, ge::FORMAT_NCHW, DT_FLOAT16, {3,8,8});
+  auto out_tensor_desc = netoutput->GetOpDesc()->MutableInputDesc(0U);
+  SetStorageFormatAndShape(out_tensor_desc, ge::FORMAT_FRACTAL_Z, {}, "1000");
+  builder.AddDataEdge(data, 0, netoutput, 0);
+
+  // test PrepareRunningFormatRefiner
+  ge::GraphPrepare graph_prepare;
+  graph_prepare.compute_graph_ = builder.GetGraph();
+  EXPECT_EQ(graph_prepare.PrepareRunningFormatRefiner(), GRAPH_SUCCESS);
+
+  // check heavy op attr
+  auto target_data = graph_prepare.compute_graph_->FindNode("data");
+  bool is_data_heavy_op= true;
+  EXPECT_TRUE(AttrUtils::GetBool(target_data->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_data_heavy_op));
+  EXPECT_FALSE(is_data_heavy_op);
+  // check storage shape / storage format on tensor
+  auto input_desc = target_data->GetOpDesc()->GetInputDescPtr(0);
+  auto output_desc = target_data->GetOpDesc()->GetOutputDescPtr(0);
+
+  CheckStorageFormatAndShape(input_desc, FORMAT_FRACTAL_Z, {64,1,16,16}, "CHW");
+
+  auto target_output = graph_prepare.compute_graph_->FindNode("netoutput");
+  bool is_out_heavy_op = false;
+  AttrUtils::GetBool(target_output->GetOpDesc(), ATTR_NAME_IS_HEAVY_OP, is_out_heavy_op);
+  EXPECT_TRUE(is_out_heavy_op);
+}
 /*
  *  refdata   data
  *      \     /

@@ -111,6 +111,16 @@ void TestNnExecute() {
     NodePtr node = graph->AddNode(op_desc);  // op_index = 3
   }
 
+  {
+    OpDescPtr op_desc = CreateOpDesc("sk", "SuperKernel");
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({0});
+    op_desc->SetOutputOffset({0});
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 4
+    AttrUtils::SetGraph(op_desc, "_sk_sub_graph", graph);
+  }
+
   model.Assign(ge_model);
   EXPECT_EQ(model.Init(), SUCCESS);
 
@@ -868,6 +878,24 @@ TEST_F(UtestDavinciModel, davinci_init_success) {
 
     op_desc->SetSrcName( { "memcpy" } );
     op_desc->SetSrcIndex( { 0 } );
+  }
+
+  {
+    gert::GertRuntimeStub runtime_stub;
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+
+    // Scene 1: Normal flow.
+    DavinciModel model(0, nullptr);
+    domi::GetContext().is_online_model = true;
+    model.Assign(ge_model);
+    model.SetAiCpuCustFlag(true);
+    EXPECT_EQ(model.Init(), SUCCESS);
+    EXPECT_EQ(model.stream_to_task_index_list_.size(), 1); // 单条流
+    EXPECT_EQ(model.stream_to_task_index_list_[1].size(), 7); // 单条流，hccl所在流上有7个task
+    model.main_follow_stream_mapping_[1].push_back(ge::ValueToPtr((2))); // hccl从流
+    EXPECT_EQ(model.RecoverModel(), SUCCESS); // 单条流，hccl所在流上有7个task
+    runtime_stub.Clear();
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   }
 
   {
@@ -3748,15 +3776,62 @@ TEST_F(UtestDavinciModel, run_with_task_model_execute_fail) {
 
 TEST_F(UtestDavinciModel, reinit_platform) {
   DavinciModel model(0, nullptr);
-  model.is_platform_infos_launched_ = false;
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.ge_model_ = ge_model;
+  ge_model->SetGraph(graph);
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape(), FORMAT_ND, DT_INT32);
+  TensorUtils::SetSize(tensor, 64);
+  OpDescPtr op_ = CreateOpDesc("ffts_plus_fun", "ssss");
+  NodePtr node = graph->AddNode(op_);  // op_index = 0
+
+  // model.is_platform_infos_launched_ = false;
   void *platform_infos_addr{nullptr};
-  model.LaunchPlatformInfos(platform_infos_addr);
-  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr), SUCCESS);
-  EXPECT_EQ(model.is_platform_infos_launched_, true);
+  model.LaunchPlatformInfos(platform_infos_addr, node);
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
   void *platform_infos_addr1{nullptr};
-  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1), SUCCESS);
-  EXPECT_EQ(model.is_platform_infos_launched_, true);
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
   EXPECT_EQ(platform_infos_addr, platform_infos_addr1);
+}
+
+TEST_F(UtestDavinciModel, init_with_core_num_setting) {
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  DavinciModel model(0, nullptr);
+
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  model.ge_model_ = ge_model;
+  ge_model->SetGraph(graph);
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape(), FORMAT_ND, DT_INT32);
+  TensorUtils::SetSize(tensor, 64);
+  OpDescPtr op_ = CreateOpDesc("ffts_plus_fun", "ssss");
+
+  (void)ge::AttrUtils::SetStr(op_, "_op_aicore_num", "5");
+  (void)ge::AttrUtils::SetStr(op_, "_op_vectorcore_num", "10");
+
+  NodePtr node = graph->AddNode(op_);  // op_index = 0
+
+  // model.is_platform_infos_launched_ = false;
+  void *platform_infos_addr{nullptr};
+  model.LaunchPlatformInfos(platform_infos_addr, node);
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
+  void *platform_infos_addr1{nullptr};
+  EXPECT_EQ(model.LaunchPlatformInfos(platform_infos_addr1, node), SUCCESS);
+  // EXPECT_EQ(model.is_platform_infos_launched_, true);
+  EXPECT_EQ(platform_infos_addr, platform_infos_addr1);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
 }
 
 // test label_set_task Init
@@ -5604,7 +5679,19 @@ TEST_F(UtestDavinciModel, malloc_and_free_dynamic_memory) {
   const size_t mem_size = 1024U;
   auto workspaces = model.MallocDynamicMemory(mem_size);
   EXPECT_NE(workspaces, nullptr);
-  EXPECT_EQ(model.dynamic_mem_.size(), 1);
+  model.FreeDynamicWorkspaceMemory();
+}
+
+TEST_F(UtestDavinciModel, GetMemEventIdAddr) {
+  DavinciModel model(0, nullptr);
+  auto p1 = model.GetMemEventIdAddr(1);
+  EXPECT_NE(p1, nullptr);
+  auto p2 = model.GetMemEventIdAddr(1);
+  EXPECT_EQ(p1, p2);
+  EXPECT_EQ(model.mem_event_id_mem_map_.size(), 1);
+  auto p3 = model.GetMemEventIdAddr(2);
+  EXPECT_NE(p1, p3);
+  EXPECT_EQ(model.mem_event_id_mem_map_.size(), 2);
 }
 
 TEST_F(UtestDavinciModel, NnExecute_update_step) {
@@ -6876,7 +6963,7 @@ TEST_F(UtestDavinciModel, test_GenFrozenInputIndex_no_frozen) {
   BuildGraphRefdataToMemcpy(graph, model_task_def);
   auto memcpy_node = graph->FindFirstNodeMatchType(MEMCPYASYNC);
   memcpy_node->GetOpDesc()->SetInputOffset({});
-  
+
   std::unordered_set<uint32_t> frozen_input_indexes_;
   frozen_input_indexes_.insert(1);
   model.SetNoFrozenInputIndexes(frozen_input_indexes_);
@@ -7645,6 +7732,42 @@ TEST_F(UtestDavinciModel, expandable_memory_allocator_fail) {
   mem_allocator1->FreeMemory();
 }
 
+TEST_F(UtestDavinciModel, MallocDynamicMemorySuccess) {
+  class MockRuntime : public ge::RuntimeStub {
+   public:
+    rtError_t rtMalloc(void **dev_ptr, uint64_t size, rtMemType_t type, uint16_t moduleId) override {
+      call_count++;
+      *dev_ptr = new uint8_t[size];
+      memset_s(*dev_ptr, size, 0, size);
+      return RT_ERROR_NONE;
+    }
+
+    rtError_t rtFree(void *dev_ptr) override {
+      --call_count;
+      delete[](uint8_t *) dev_ptr;
+      return RT_ERROR_NONE;
+    }
+    uint32_t call_count = 0U;
+    uint32_t size_local = 0;
+  };
+  auto mock_runtime = std::make_shared<MockRuntime>();
+  ge::RuntimeStub::SetInstance(mock_runtime);
+
+  DavinciModel model(0, nullptr);
+  for (size_t i = 0U; i < 2 * 1024 * 1024 / 512; ++i) {
+    auto ptr = model.MallocDynamicMemory(1U);
+    ASSERT_NE(ptr, nullptr);
+    EXPECT_EQ(mock_runtime->call_count, 1);
+  }
+  auto ptr = model.MallocDynamicMemory(1U);
+  ASSERT_NE(ptr, nullptr);
+  EXPECT_EQ(mock_runtime->call_count, 2);
+
+  model.FreeDynamicWorkspaceMemory();
+  EXPECT_EQ(mock_runtime->call_count, 0);
+  ge::RuntimeStub::Reset();
+}
+
 TEST_F(UtestDavinciModel, test_restore_variable) {
   DavinciModel model(0, nullptr);
   model.session_id_ = 8765U;
@@ -7860,10 +7983,9 @@ TEST_F(UtestDavinciModel, test_device_id) {
 }
 
 TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.Clear();
-
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
   const char * const kEnvRecordPath = "RT_MEMORY_HBM";
   char record_path[MMPA_MAX_PATH] = {};
   mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
@@ -7871,7 +7993,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
   mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
 
   std::map<std::string, std::string> options_map;
-  options_map["ge.exec.hostInputIndexes"] = "1;2";
+  options_map["ge.exec.hostInputIndexes"] = "0;1;2";
   GetThreadLocalContext().SetGraphOption(options_map);
 
   GeModelPtr ge_model = MakeShared<GeModel>();
@@ -7890,8 +8012,8 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
     OpDescPtr op_desc = CreateOpDesc("data0", DATA);
     op_desc->AddInputDesc(tensor);
     op_desc->AddOutputDesc(tensor);
-    op_desc->SetInputOffset({5000}); // 支持零拷贝
-    op_desc->SetOutputOffset({6000});
+    op_desc->SetInputOffset({3000}); // 不支持零拷贝, 不生成io段
+    op_desc->SetOutputOffset({4000});
     NodePtr node = graph->AddNode(op_desc);
   }
   {
@@ -7903,7 +8025,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
     NodePtr node = graph->AddNode(op_desc);
   }
   {
-    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    OpDescPtr op_desc = CreateOpDesc("data2", DATA);
     op_desc->AddInputDesc(tensor);
     op_desc->AddOutputDesc(tensor);
     op_desc->SetInputOffset({9000}); // 支持零拷贝
@@ -7954,8 +8076,8 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
   EXPECT_GE(host_input_len, 1024);
 
   // io段的active地址已经更新为model args mnanager的物理地址
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr);
-  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[3], host_input_device_addr + 512);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], host_input_device_addr);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr + 512);
 
   rtStream_t stream = nullptr;
   InputData input_buffer;
@@ -7968,6 +8090,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
   std::vector<GeTensor> input_tensor;
   GeTensor ge_tensor_i_0;
   GeTensorDesc tensor_desc_i_0(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  tensor_desc_i_0.SetPlacement(kPlacementHost);
   ge_tensor_i_0.SetTensorDesc(tensor_desc_i_0);
   std::vector<int32_t> input_data_0(1 * 4 * 4 * 8, 0);
   ge_tensor_i_0.SetData(reinterpret_cast<uint8_t *>(input_data_0.data()), input_data_0.size() * sizeof(int32_t));
@@ -7998,6 +8121,164 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_OK) {
   output_tensor.push_back(ge_tensor_o);
 
   EXPECT_EQ(model.NnExecute(stream, true, input_buffer, output_buffer, input_tensor, output_tensor), SUCCESS);
+
+  // 判断model args manger host地址是否被刷新
+  for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
+    uint64_t dst_address = PtrToValue(args.dst_address);
+    void *input1_addr = const_cast<void*>(args.src_address);
+    void *input2_addr = (void*)(static_cast<uint8_t *>(const_cast<void *>(args.src_address)) + 512);
+    if (dst_address == host_input_device_addr) {
+      EXPECT_EQ(std::memcmp(input1_addr, (void*)input_data_1.data(), 512), 0);
+      EXPECT_EQ(std::memcmp(input2_addr, (void*)input_data_2.data(), 512), 0);
+    }
+  }
+
+  options_map.clear();
+  GetThreadLocalContext().SetGraphOption(options_map);
+  mmSetEnv(kEnvRecordPath, "", 1);
+  runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+}
+
+TEST_F(UtestDavinciModel, NnExecute_HostInput_GertTensor_OK) {
+  gert::GertRuntimeStub runtime_stub;
+  runtime_stub.Clear();
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  const char * const kEnvRecordPath = "RT_MEMORY_HBM";
+  char record_path[MMPA_MAX_PATH] = {};
+  mmRealPath(".", &record_path[0U], MMPA_MAX_PATH);
+  const std::string fail_collect_path = (std::string(&record_path[0U]) + "/mock_fail");
+  mmSetEnv(kEnvRecordPath, fail_collect_path.c_str(), 1);
+
+  std::map<std::string, std::string> options_map;
+  options_map["ge.exec.hostInputIndexes"] = "0;1;2";
+  GetThreadLocalContext().SetGraphOption(options_map);
+
+  GeModelPtr ge_model = MakeShared<GeModel>();
+  ComputeGraphPtr graph = MakeShared<ComputeGraph>("default");
+  ge_model->SetGraph(graph);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_MEMORY_SIZE, 20480);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_STREAM_NUM, 1);
+  AttrUtils::SetInt(ge_model, ATTR_MODEL_ZERO_COPY_MEMORY_SIZE, 16384);
+
+  shared_ptr<domi::ModelTaskDef> model_task_def = MakeShared<domi::ModelTaskDef>();
+  ge_model->SetModelTaskDef(model_task_def);
+
+  GeTensorDesc tensor(GeShape({1,4,4,8}), FORMAT_NCHW, DT_FLOAT);
+  TensorUtils::SetSize(tensor, 512);
+  {
+    OpDescPtr op_desc = CreateOpDesc("data0", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({3000}); // 不支持零拷贝, 不生成io段
+    op_desc->SetOutputOffset({4000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("data1", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({7000}); // 支持零拷贝
+    op_desc->SetOutputOffset({8000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("data2", DATA);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({9000}); // 支持零拷贝
+    op_desc->SetOutputOffset({10000});
+    NodePtr node = graph->AddNode(op_desc);
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("memcpy0", MEMCPYASYNC);
+    op_desc->AddInputDesc(tensor);
+    op_desc->AddOutputDesc(tensor);
+    op_desc->SetInputOffset({512});
+    op_desc->SetOutputOffset({512});
+    AttrUtils::SetListStr(op_desc, "_hccl_group_id_list", {"group0", "group1"});
+    NodePtr node = graph->AddNode(op_desc);
+
+    domi::TaskDef *task_def = model_task_def->add_task();
+    task_def->set_stream_id(0);
+    task_def->set_type(RT_MODEL_TASK_MEMCPY_ASYNC);
+    domi::MemcpyAsyncDef *memcpy_async = task_def->mutable_memcpy_async();
+    memcpy_async->set_src(1024);
+    memcpy_async->set_dst(1024);
+    memcpy_async->set_dst_max(512);
+    memcpy_async->set_count(1);
+    memcpy_async->set_kind(RT_MEMCPY_DEVICE_TO_DEVICE);
+    memcpy_async->set_op_index(op_desc->GetId());
+  }
+  {
+    OpDescPtr op_desc = CreateOpDesc("output", NETOUTPUT);
+    op_desc->AddInputDesc(tensor);
+    op_desc->SetInputOffset({2048});
+    op_desc->SetSrcName( { "memcpy0" } );
+    op_desc->SetSrcIndex( { 0 } );
+    NodePtr node = graph->AddNode(op_desc);  // op_index = 3
+  }
+
+  DavinciModel model(0, nullptr);
+  model.Assign(ge_model);
+  EXPECT_EQ(model.Init(), SUCCESS);
+
+  // 获取model args manager 地址
+  auto &model_update_data = model.args_manager_.update_policies_to_model_data_[1];
+  EXPECT_NE(model_update_data, nullptr);
+  EXPECT_EQ(model_update_data->h2d_copy_datas.size(), 1);
+  uint64_t host_input_device_addr = model_update_data->h2d_copy_datas[0].device_addr;
+  void *host_input_host_addr = model_update_data->h2d_copy_datas[0].host_addr;
+  uint64_t host_input_len = model_update_data->h2d_copy_datas[0].len;
+  EXPECT_EQ(host_input_host_addr != nullptr, true);
+  EXPECT_GE(host_input_len, 1024);
+
+  // io段的active地址已经更新为model args mnanager的物理地址
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[1], host_input_device_addr);
+  EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr + 512);
+
+  rtStream_t stream = nullptr;
+  InputData input_buffer;
+  input_buffer.index = 0U;
+  input_buffer.model_id = 0;
+  OutputData output_buffer;
+  output_buffer.index = 0U;
+  output_buffer.model_id = 0;
+
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(3);
+  gert_outputs.resize(1);
+
+  std::vector<int32_t> input_data_0(1 * 4 * 4 * 8, 0);
+  gert_inputs[0] = {{{1, 4 ,4, 8}, {1, 4, 4, 8}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_NCHW, {}},  // format
+                            gert::kOnHost,                                // placement
+                            ge::DT_FLOAT,                              // data type
+                            (void *) input_data_0.data()};
+
+  std::vector<int32_t> input_data_1(1 * 4 * 4 * 8, 1);
+  gert_inputs[1] = {{{1, 4 ,4, 8}, {1, 4, 4, 8}},                // shape
+                            {ge::FORMAT_ND, ge::FORMAT_NCHW, {}},  // format
+                            gert::kOnHost,                                // placement
+                            ge::DT_FLOAT,                              // data type
+                            (void *) input_data_1.data()};
+
+  std::vector<int32_t> input_data_2(1 * 4 * 4 * 8, 2);
+  gert_inputs[2] = {{{1, 4 ,4, 8}, {1, 4, 4, 8}},               // shape
+                            {ge::FORMAT_ND, ge::FORMAT_NCHW, {}},  // format
+                            gert::kOnHost,                                // placement
+                            ge::DT_FLOAT,                              // data type
+                            (void *) input_data_2.data()};
+
+  std::vector<int32_t> output_data(1 * 4 * 4 * 8, 0);
+  gert_outputs[0] = {{{1, 4 ,4, 8}, {1, 4, 4, 8}},                // shape
+                        {ge::FORMAT_ND, ge::FORMAT_NCHW, {}},  // format
+                        gert::kOnDeviceHbm,                                // placement
+                        ge::DT_FLOAT,                              // data type
+                        nullptr};
+
+  EXPECT_EQ(model.NnExecute(stream, true, gert_inputs, gert_outputs), SUCCESS);
 
   // 判断model args manger host地址是否被刷新
   for (const auto &args : runtime_stub.GetRtsRuntimeStub().GetRtMemcpyRecords()) {
@@ -8104,7 +8385,7 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_OK) {
 
 
   // 获取model args manager 地址
-  uint64_t host_input_device_addr = model.args_manager_.activate_mem_base_device_addrs_dev_.Get() + 64; // 64：原来的active membase长度
+  uint64_t host_input_device_addr = PtrToValue(model.args_manager_.activate_mem_base_device_addrs_dev_) + 64; // 64：原来的active membase长度
 
   // io段的active地址已经更新为model args mnanager的物理地址
   EXPECT_EQ(model.allocation_ids_to_active_base_addr_[2], host_input_device_addr);
@@ -8283,12 +8564,12 @@ TEST_F(UtestDavinciModel, NnExecute_HostInput_GeTensor_kernelbin_pciebar_OK) {
     uint64_t dst_address = PtrToValue(args.dst_address);
     void *src_address = const_cast<void*>(args.src_address);
     std::cout << "src_address " <<src_address << "dst_address" << dst_address << endl;
-    if (dst_address == model.args_manager_.model_args_device_offset_.Get()) {
+    if (dst_address == PtrToValue(model.args_manager_.model_args_device_offset_)) {
       uint64_t *offset_ptr = (uint64_t *)dst_address;
       for (size_t i = 8 ; i < 16; i ++) {
         EXPECT_EQ(*(offset_ptr + i), 0);
       }
-    } else if (dst_address == model.args_manager_.model_args_device_index_.Get()) {
+    } else if (dst_address == PtrToValue(model.args_manager_.model_args_device_index_)) {
       uint32_t *index_ptr = (uint32_t *)dst_address;
       for (size_t i = 8 ; i < 16; i ++) {
         EXPECT_EQ(*(index_ptr + i * 2), i * 2 * sizeof(uint32_t));

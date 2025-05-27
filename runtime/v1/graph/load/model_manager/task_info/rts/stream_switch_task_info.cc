@@ -31,6 +31,7 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   op_index_ = stream_switch_def.op_index();
   const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
   GE_CHECK_NOTNULL(op_desc, ", stream switch op_index:%u out of range", op_index_);
+  op_desc_ = op_desc;
 
   GE_CHK_STATUS_RET_NOLOG(InitInputValueAndType(op_desc, iow_addrs));
 
@@ -69,17 +70,17 @@ Status StreamSwitchTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *c
   GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(input_ptr_));
   GE_ASSERT_SUCCESS(davinci_model_->DisableZeroCopy(value_ptr_));
 
-  GELOGI("InitStreamSwitchTaskInfo %s init Success, cond:%d, trueStream:%p, trueStreamID:%u, datatype:%d.",
-         op_desc->GetNamePtr(), cond_, true_stream_, true_stream_id_, data_type_);
+  GELOGI("InitStreamSwitchTaskInfo %s Init Success, cond:%d, trueStream:%p, trueStreamID:%u, datatype:%d, "
+         "logic stream id: %u, stream: %p.",
+         op_desc->GetNamePtr(), cond_, true_stream_, true_stream_id_, data_type_, task_def.stream_id(), stream_);
 
   return SUCCESS;
 }
 
 Status StreamSwitchTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("StreamSwitchTaskInfo Distribute Start.");
-  const OpDescPtr op_desc = davinci_model_->GetOpByIndex(op_index_);
-  GE_CHECK_NOTNULL(op_desc, ", stream switch op_index:%u out of range", op_index_);
-  SetTaskTag(op_desc->GetName().c_str());
+  SetTaskTag(op_desc_->GetName().c_str());
   const rtError_t rt_ret = rtStreamSwitchEx(input_ptr_, cond_, value_ptr_, true_stream_, stream_, data_type_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtStreamSwitchEx fail, ret:%d", rt_ret);
@@ -87,7 +88,12 @@ Status StreamSwitchTaskInfo::Distribute() {
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
-  GELOGI("StreamSwitchTaskInfo Distribute Success. cond:%d, stream:%p, datatype:%d.", cond_, true_stream_, data_type_);
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+  GELOGI("StreamSwitchTaskInfo Distribute Success. cond: %d, true stream: %p, datatype: %d, stream: %p.",
+    cond_, true_stream_, data_type_, stream_);
   return SUCCESS;
 }
 

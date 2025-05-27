@@ -1926,6 +1926,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_distribute) {
   task_info.stream_ = stream;
   task_info.davinci_model_ = &davinci_model;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
+  EXPECT_FALSE(task_info.IsSupportReDistribute());
   dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
   rtStreamDestroy(stream);
 }

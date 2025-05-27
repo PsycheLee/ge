@@ -37,12 +37,13 @@ Status ProfilerTraceTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   flat_ = log_time_stamp_def.flat();
   davinci_model_ = davinci_model;
 
-  GELOGI("ProfilerTraceTaskInfo Init Success.");
+  GELOGI("ProfilerTraceTaskInfo Init Success, logic stream id: %u, stream: %p.", task_def.stream_id(), stream_);
   return SUCCESS;
 }
 
 Status ProfilerTraceTaskInfo::Distribute() {
   GELOGI("ProfilerTraceTaskInfo Distribute Start. logid = %lu. notify = %d.", log_id_, static_cast<int32_t>(notify_));
+  is_support_redistribute_ = true;
   if (((log_id_ > kProfilingMaxLogid) && (log_id_ < kProfilingArStartLogid)) ||
     (log_id_ > kProfilingArMaxLogid)) {
     GELOGD("ProfilerTraceTaskInfo logid:%lu is out of range.", log_id_);
@@ -60,7 +61,7 @@ Status ProfilerTraceTaskInfo::Distribute() {
     REPORT_CALL_ERROR("E19999", "Call rtProfilerTraceEx failed, ret %d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-  GELOGI("ProfilerTraceTaskInfo Distribute Success.");
+  GELOGI("ProfilerTraceTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

@@ -377,6 +377,7 @@ Status InsertAippOpUtil::UpdateCaseNode(const ComputeGraphPtr &graph, const Node
     const auto &data = out_anchor->GetOwnerNode();
     auto data_opdesc = data->GetOpDesc();
     GE_CHECK_NOTNULL(data_opdesc);
+    GE_CHECK_NOTNULL(data_opdesc->MutableOutputDesc(0));
     Format old_format = data_opdesc->MutableOutputDesc(0)->GetFormat();
 
     auto ret = data_opdesc->UpdateOutputDesc(0, *input_desc);

@@ -204,7 +204,7 @@ Status SliceByAxisDynamicShapeReshardTaskHandler::GetSliceAxisId(const int64_t a
                          "axis output range, slice_axes_id = %ld, slice_sizes = %s", slice_axis_id,
                          ToString(GetSliceSizes()).c_str());
   GELOGD("Get slice axis id = %ld by reshard node = %s.", slice_axis_id,
-         context_->GetSrcNode() == nullptr ? "nil" : context_->GetSrcNode()->GetNamePtr());
+         ((context_ == nullptr) || (context_->GetSrcNode() == nullptr)) ? "nil" : context_->GetSrcNode()->GetNamePtr());
   return SUCCESS;
 }
 
@@ -220,8 +220,7 @@ std::vector<int64_t> SliceByAxisDynamicShapeReshardTaskHandler::GetSliceAxisShap
       slice_dims.emplace_back(dims[axis]);
     }
   }
-  GELOGD("Get slice dims = %s by reshard node = %s", ToString(slice_dims).c_str(),
-         context_->GetSrcNode()->GetNamePtr());
+  GELOGD("Get slice dims = %s", ToString(slice_dims).c_str());
   return slice_dims;
 }
 

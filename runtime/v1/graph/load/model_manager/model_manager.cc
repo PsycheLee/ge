@@ -866,6 +866,25 @@ std::shared_ptr<DavinciModel> ModelManager::GetModel(const uint32_t id) {
   return (it == model_map_.end()) ? nullptr : it->second;
 }
 
+Status ModelManager::RecoverAllModel(const int32_t device_id) {
+  // 校验device_id是否正确
+  int32_t current_device_id = -1;
+  GE_ASSERT_RT_OK(rtGetDevice(&current_device_id));
+  GE_ASSERT_TRUE(current_device_id == device_id);
+  const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
+
+  // 只支持在线场景
+  GE_ASSERT_TRUE(domi::GetContext().is_online_model);
+
+  // 只处理静态图
+  for (auto &model : model_map_) {
+    const auto davinci_model = model.second;
+    GE_ASSERT_SUCCESS(davinci_model->RecoverModel());
+  }
+
+  return SUCCESS;
+}
+
 std::shared_ptr<hybrid::HybridDavinciModel> ModelManager::GetHybridModel(const uint32_t id) {
   const std::lock_guard<std::recursive_mutex> lk(map_mutex_);
 

@@ -37,16 +37,19 @@ Status EventWaitTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *cons
   if (task_def.has_event_ex()) {
     op_index_ = task_def.event_ex().op_index();
   }
+  op_desc_ = davinci_model_->GetOpByIndex(op_index_);
+  GE_ASSERT_NOTNULL(op_desc_);
+
+  GELOGD("EventWaitTaskInfo Init Success, node :%s, logic stream id: %u, stream: %p.",
+    op_desc_->GetName().c_str(), task_def.stream_id(), stream_);
 
   return SUCCESS;
 }
 
 Status EventWaitTaskInfo::Distribute() {
+  GE_ASSERT_NOTNULL(op_desc_);
   GELOGI("EventWaitTaskInfo Distribute Start.");
-  const auto op_desc = davinci_model_->GetOpByIndex(op_index_);
-  if (op_desc != nullptr) {
-    SetTaskTag(op_desc->GetName().c_str());
-  }
+  SetTaskTag(op_desc_->GetName().c_str());
   rtError_t rt_ret = rtStreamWaitEvent(stream_, event_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtStreamWaitEvent failed, ret:%d", rt_ret);
@@ -54,9 +57,7 @@ Status EventWaitTaskInfo::Distribute() {
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
-  if (op_desc != nullptr) {
-    SetTaskTag(op_desc->GetName().c_str());
-  }
+  SetTaskTag(op_desc_->GetName().c_str());
   rt_ret = rtEventReset(event_, stream_);
   if (rt_ret != RT_ERROR_NONE) {
     REPORT_CALL_ERROR("E19999", "Call rtEventReset failed, ret:%d", rt_ret);
@@ -64,6 +65,11 @@ Status EventWaitTaskInfo::Distribute() {
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
 
+  if (!domi::GetContext().is_online_model) {
+    op_desc_.reset(); // Release OpDesc after Distribute.
+  }
+  is_support_redistribute_ = true;
+  GELOGI("EventWaitTaskInfo Distribute Success, stream: %p.", stream_);
   return SUCCESS;
 }
 

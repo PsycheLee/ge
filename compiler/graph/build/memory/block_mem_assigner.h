@@ -56,7 +56,7 @@ struct CompareEdgeLife {
 
 using DiffStreamEdgeLife = std::map<int32_t, std::map<int64_t, std::map<int64_t, std::set<EdgeLife, CompareEdgeLife>>>>;
 
-enum OpMemoryType { kOutput, kWorkspace, kOutputDesc };
+enum OpMemoryType { kOutput, kWorkspace, kOutputDesc, kInput };
 
 struct ReuseStrategy {
   explicit ReuseStrategy(bool use_range = false, bool ascending_sort = true, bool reuse_first_release = false,
@@ -124,13 +124,18 @@ struct NodeTypeIndex {
   }
 
   const std::string GetMemType() const {
-    switch (mem_type_) {
+    return GetMemType(mem_type_);
+  }
+  static std::string GetMemType(const OpMemoryType &mem_type) {
+    switch (mem_type) {
       case kOutput :
         return "output";
       case kWorkspace :
         return "workspace";
       case kOutputDesc:
         return "output_desc";
+      case kInput:
+        return "input";
       default :
         return "unknown";
     }

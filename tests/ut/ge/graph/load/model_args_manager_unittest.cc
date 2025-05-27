@@ -30,19 +30,48 @@
 #include "task_info_stubs.h"
 namespace ge {
 namespace {
+void InsertStubAllocator(DavinciModel *model) {
+  model->mem_type_to_allocator_[RT_MEMORY_HBM] = MakeShared<StubMemoryBlockManager>(RT_MEMORY_HBM);
+  model->mem_type_to_allocator_[RT_MEMORY_TS] = MakeShared<StubMemoryBlockManager>(RT_MEMORY_TS);
+  model->mem_type_to_allocator_[RT_MEMORY_DDR] = MakeShared<StubMemoryBlockManager>(RT_MEMORY_DDR);
+  model->mem_type_to_allocator_[RT_MEMORY_DEFAULT] = MakeShared<StubMemoryBlockManager>(RT_MEMORY_DEFAULT);
+}
+
+StubMemoryBlockManager *GetStubAllocator(DavinciModel *model, ArgsPlacement placement) {
+  auto rt_mem_type = ge::GetRtsMemoryType(placement, 0);
+  auto iter = model->mem_type_to_allocator_.find(rt_mem_type);
+  if (iter != model->mem_type_to_allocator_.end()) {
+    std::shared_ptr<MemoryBlockManager> allocator = iter->second;
+    return dynamic_cast<StubMemoryBlockManager *>(allocator.get());
+  } else {
+    return nullptr;
+  }
+}
+
 const gert::RuntimeStubImpl::MemoryInfo *FindMemoryInfo(const gert::GertRuntimeStub &runtime_stub,
+                                                        StubMemoryBlockManager *allocator,
                                                         const std::vector<ModelArgsManager::ModelArgs> &model_args,
                                                         ArgsPlacement placement) {
   for (const auto &arg : model_args) {
     if (arg.placement == placement) {
-      auto &addrs_to_allocated_mem = runtime_stub.GetRtsRuntimeStub().GetAllocatedRtsMemory();
-      auto iter = addrs_to_allocated_mem.find((void *)(arg.model_args_device_addr.Get()));
-      return &iter->second;
+      if (allocator != nullptr) {
+        auto &addrs_to_allocated_mem = allocator->GetAllocatedRtsMemory();
+        auto iter = addrs_to_allocated_mem.find(ValueToPtr(arg.model_args_device_addr));
+        if (iter == addrs_to_allocated_mem.end()) {
+          std::cerr << "find memory info failed, addr: " << arg.model_args_device_addr << std::endl;
+          return nullptr;
+        }
+        return &iter->second;
+      } else {
+        auto &addrs_to_allocated_mem = runtime_stub.GetRtsRuntimeStub().GetAllocatedRtsMemory();
+        auto iter = addrs_to_allocated_mem.find(ValueToPtr(arg.model_args_device_addr));
+        return &iter->second;
+      }
     }
   }
   return nullptr;
 }
-bool ModelArgsHasPlacement(const gert::GertRuntimeStub &runtime_stub,
+bool ModelArgsHasPlacement(const gert::GertRuntimeStub &runtime_stub, StubMemoryBlockManager *allocator,
                            const std::vector<ModelArgsManager::ModelArgs> &model_args, ArgsPlacement placement,
                            std::string &ret) {
   std::array<rtMemType_t, static_cast<int32_t>(ArgsPlacement::kEnd)> expect_placements = {
@@ -53,17 +82,31 @@ bool ModelArgsHasPlacement(const gert::GertRuntimeStub &runtime_stub,
   };
   std::stringstream ss;
   for (const auto &arg : model_args) {
+    gert::RuntimeStubImpl::MemoryInfo mem_info;
     if (arg.placement == placement) {
-      auto &addrs_to_allocated_mem = runtime_stub.GetRtsRuntimeStub().GetAllocatedRtsMemory();
-      auto iter = addrs_to_allocated_mem.find((void *)(arg.model_args_device_addr.Get()));
-      if (iter == addrs_to_allocated_mem.end()) {
-        ss << "The device addr " << std::hex << arg.model_args_device_addr.Get() << " of placement "
-           << GetArgsPlacementStr(placement) << " does not exists" << std::endl;
-        ret = ss.str();
-        return false;
+      if (allocator != nullptr) {
+        auto &addrs_to_allocated_mem = allocator->GetAllocatedRtsMemory();
+        auto iter = addrs_to_allocated_mem.find(ValueToPtr(arg.model_args_device_addr));
+        if (iter == addrs_to_allocated_mem.end()) {
+          ss << "The device addr " << std::hex << arg.model_args_device_addr << " of placement "
+             << GetArgsPlacementStr(placement) << " does not exists in allocator" << std::endl;
+          ret = ss.str();
+          return false;
+        }
+        mem_info = iter->second;
+      } else {
+        auto &addrs_to_allocated_mem = runtime_stub.GetRtsRuntimeStub().GetAllocatedRtsMemory();
+        auto iter = addrs_to_allocated_mem.find(ValueToPtr(arg.model_args_device_addr));
+        if (iter == addrs_to_allocated_mem.end()) {
+          ss << "The device addr " << std::hex << arg.model_args_device_addr << " of placement "
+             << GetArgsPlacementStr(placement) << " does not exists" << std::endl;
+          ret = ss.str();
+          return false;
+        }
+        mem_info = iter->second;
       }
-      if (iter->second.rts_mem_type != expect_placements[static_cast<int32_t>(arg.placement)]) {
-        ss << "Invalid rts memory type " << std::hex << iter->second.rts_mem_type << ", expect " << std::hex
+      if (mem_info.rts_mem_type != expect_placements[static_cast<int32_t>(arg.placement)]) {
+        ss << "Invalid rts memory type " << std::hex << mem_info.rts_mem_type << ", expect " << std::hex
            << expect_placements[static_cast<int32_t>(arg.placement)] << ", placement "
            << GetArgsPlacementStr(arg.placement) << std::endl;
         ret = ss.str();
@@ -132,16 +175,19 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshable) {
                            .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
                            .Build();
 
+  InsertStubAllocator(davinci_model.get());
+  auto allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementHbm);
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
 
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
 
   ASSERT_EQ(task_list.size(), 2UL);
 
   auto checker = TASK_INFO_CHECKER(task_list, 0)
-                     .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                     .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(),
+                                                ArgsPlacement::kArgsPlacementHbm));
   std::string ret;
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
@@ -151,7 +197,8 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshable) {
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, 1)
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(),
+                                           ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
       ret, {{MemoryAppType::kMemoryTypeModelIo, true}, {MemoryAppType::kMemoryTypeFeatureMap, true}}))
@@ -178,17 +225,19 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshableAndFmN
                            .GeModel(model)
                            .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
                            .Build();
-
+  InsertStubAllocator(davinci_model.get());
+  auto allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementHbm);
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
 
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
 
   ASSERT_EQ(task_list.size(), 2UL);
 
   auto checker = TASK_INFO_CHECKER(task_list, 0)
-                     .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                     .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(),
+                                                ArgsPlacement::kArgsPlacementHbm));
   std::string ret;
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
@@ -198,7 +247,8 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_AllRefreshableAndFmN
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, 1)
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(),
+                                           ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
       ret, {{MemoryAppType::kMemoryTypeModelIo, true}, {MemoryAppType::kMemoryTypeFeatureMap, false}}))
@@ -233,7 +283,9 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_HbmTsSqeArgs) {
                            .GeModel(model)
                            .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
                            .Build();
-
+  InsertStubAllocator(davinci_model.get());
+  auto allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementHbm);
+  auto ts_allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementTs);
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
@@ -241,14 +293,16 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_HbmTsSqeArgs) {
   auto &model_args = mam.GetModelArgs();
   ASSERT_EQ(model_args.size(), 2UL);
   std::string ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, allocator, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, ts_allocator,
+                                    model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
 
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
 
   ASSERT_EQ(task_list.size(), 4UL);
   auto checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add1").at(0))
-                     .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                     .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(),
+                                                ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
       ret, {{MemoryAppType::kMemoryTypeModelIo, true}, {MemoryAppType::kMemoryTypeModelIo, true}}))
@@ -257,7 +311,8 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_HbmTsSqeArgs) {
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add2").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
       ret, {{MemoryAppType::kMemoryTypeFeatureMap, false}, {MemoryAppType::kMemoryTypeFeatureMap, false}}))
@@ -267,16 +322,18 @@ TEST_F(ModelArgsManagerUT, InitV2_TaskInitParametersCorrect_HbmTsSqeArgs) {
 
   checker =
       TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("dsa1").at(0))
-          .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+          .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
           // 虽然返回的有一块sqe内存，不过sqe内存在申请的时候是合并到hbm中一起申请的，因此从rts视角，看到的仍然是hbm内存
-          .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+          .ArgsMemory(FindMemoryInfo(runtime_stub, allocator, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {})) << ret;
   ASSERT_TRUE(checker.CheckOutputAddrs(ret, {{MemoryAppType::kMemoryTypeFeatureMap, false}})) << ret;
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
+
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("id1").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs));
+                .ArgsMemory(FindMemoryInfo(runtime_stub, ts_allocator, mam.GetModelArgs(),
+                                           ArgsPlacement::kArgsPlacementTs));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {{MemoryAppType::kMemoryTypeFeatureMap, false}})) << ret;
   ASSERT_TRUE(checker.CheckOutputAddrs(ret, {{MemoryAppType::kMemoryTypeModelIo, true}})) << ret;
@@ -309,7 +366,9 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRef
                            .GeModel(model)
                            .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
                            .Build();
-
+  InsertStubAllocator(davinci_model.get());
+  auto allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementHbm);
+  auto ts_allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementTs);
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
@@ -317,11 +376,12 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRef
   auto &model_args = mam.GetModelArgs();
   ASSERT_EQ(model_args.size(), 2UL);
   std::string ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, allocator, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, ts_allocator,
+                                    model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
 
   auto &fixed_addr = mam.GetFixedAddrBulk();
-  ASSERT_TRUE(FixedAddrBulkChecker(runtime_stub, fixed_addr, node_names_to_task_indexes)
+  ASSERT_TRUE(FixedAddrBulkChecker(runtime_stub, ts_allocator, fixed_addr, node_names_to_task_indexes)
                   .FixedMemory({{"dsa1", TaskArgsRefreshTypeClassifier::kOutput, 0},
                                 {"id1", TaskArgsRefreshTypeClassifier::kInput, 0}})
                   .Check(ret))
@@ -329,7 +389,8 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRef
 
   ASSERT_EQ(task_list.size(), 4UL);
   auto checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add1").at(0))
-                     .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+                     .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                                mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
                      .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
@@ -339,7 +400,8 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRef
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add2").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+                .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
                 .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
@@ -350,17 +412,19 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrCorrect_NotSupportRefreshConnectToRef
 
   checker =
       TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("dsa1").at(0))
-          .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+          .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                     mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
           // 虽然返回的有一块sqe内存，不过sqe内存在申请的时候是合并到hbm中一起申请的，因此从rts视角，看到的仍然是hbm内存
-          .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+          .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                     mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
           .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {})) << ret;
   ASSERT_TRUE(checker.CheckOutputAddrs(ret, {{MemoryAppType::kMemoryTypeFix, false}})) << ret;
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
-
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("id1").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs))
+                .ArgsMemory(FindMemoryInfo(runtime_stub, ts_allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs))
                 .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {{MemoryAppType::kMemoryTypeFix, false}})) << ret;
@@ -389,7 +453,9 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasN
                            .GeModel(model)
                            .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
                            .Build();
-
+  InsertStubAllocator(davinci_model.get());
+  auto allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementHbm);
+  auto ts_allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementTs);
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
@@ -397,11 +463,13 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasN
   auto &model_args = mam.GetModelArgs();
   ASSERT_EQ(model_args.size(), 2UL);
   std::string ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, allocator,
+                                    model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, ts_allocator,
+                                    model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
 
   auto &fixed_addr = mam.GetFixedAddrBulk();
-  ASSERT_TRUE(FixedAddrBulkChecker(runtime_stub, fixed_addr, node_names_to_task_indexes)
+  ASSERT_TRUE(FixedAddrBulkChecker(runtime_stub, ts_allocator, fixed_addr, node_names_to_task_indexes)
                   .FixedMemory({{"id1", TaskArgsRefreshTypeClassifier::kOutput, 0},
                                 {"ls1", TaskArgsRefreshTypeClassifier::kInput, 0}})
                   .FixedMemory({{"ls1", TaskArgsRefreshTypeClassifier::kWorkspace, 0}})
@@ -410,7 +478,8 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasN
 
   ASSERT_EQ(task_list.size(), 4UL);
   auto checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add1").at(0))
-                     .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+                     .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                                mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
                      .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
@@ -420,7 +489,8 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasN
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add2").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+                .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
                 .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
@@ -436,7 +506,8 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasN
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {{MemoryAppType::kMemoryTypeFix, false}})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("id1").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs))
+                .ArgsMemory(FindMemoryInfo(runtime_stub, ts_allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs))
                 .FixedAddrBulk(fixed_addr);
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {{MemoryAppType::kMemoryTypeFeatureMap, true}})) << ret;
@@ -445,6 +516,7 @@ TEST_F(ModelArgsManagerUT, InitV2_FixedAddrReplacedCorrectly_LabelSwitchTaskHasN
 }
 TEST_F(ModelArgsManagerUT, InitV2_AllOthersCorrect_EventTaskHasNoCorrospondingNode) {
   gert::GertRuntimeStub runtime_stub;
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   runtime_stub.GetTaskInfoFactoryStub()
       .StubTaskInfo<AicoreStubTaskInfo>(RT_MODEL_TASK_KERNEL)
       .StubTaskInfo<DsaStubTaskInfo>(RT_MODEL_TASK_DSA_TASK)
@@ -467,7 +539,9 @@ TEST_F(ModelArgsManagerUT, InitV2_AllOthersCorrect_EventTaskHasNoCorrospondingNo
                            .GeModel(model)
                            .GenerateSymbolForTaskInfoFaker(&(runtime_stub.GetTaskInfoFactoryStub()))
                            .Build();
-
+  InsertStubAllocator(davinci_model.get());
+  auto allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementHbm);
+  auto ts_allocator = GetStubAllocator(davinci_model.get(), ArgsPlacement::kArgsPlacementTs);
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
@@ -475,14 +549,16 @@ TEST_F(ModelArgsManagerUT, InitV2_AllOthersCorrect_EventTaskHasNoCorrospondingNo
   auto &model_args = mam.GetModelArgs();
   ASSERT_EQ(model_args.size(), 2UL);
   std::string ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
-  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, allocator, model_args, ArgsPlacement::kArgsPlacementHbm, ret)) << ret;
+  EXPECT_TRUE(ModelArgsHasPlacement(runtime_stub, ts_allocator,
+                                    model_args, ArgsPlacement::kArgsPlacementTs, ret)) << ret;
 
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
 
   ASSERT_EQ(task_list.size(), 5UL);
   auto checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add1").at(0))
-                     .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                     .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                                mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
       ret, {{MemoryAppType::kMemoryTypeModelIo, true}, {MemoryAppType::kMemoryTypeModelIo, true}}))
@@ -491,7 +567,8 @@ TEST_F(ModelArgsManagerUT, InitV2_AllOthersCorrect_EventTaskHasNoCorrospondingNo
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("add2").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+                .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(
       ret, {{MemoryAppType::kMemoryTypeFeatureMap, false}, {MemoryAppType::kMemoryTypeFeatureMap, false}}))
@@ -501,16 +578,19 @@ TEST_F(ModelArgsManagerUT, InitV2_AllOthersCorrect_EventTaskHasNoCorrospondingNo
 
   checker =
       TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("dsa1").at(0))
-          .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
+          .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                     mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm))
           // 虽然返回的有一块sqe内存，不过sqe内存在申请的时候是合并到hbm中一起申请的，因此从rts视角，看到的仍然是hbm内存
-          .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
+          .ArgsMemory(FindMemoryInfo(runtime_stub, allocator,
+                                     mam.GetModelArgs(), ArgsPlacement::kArgsPlacementHbm));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {})) << ret;
   ASSERT_TRUE(checker.CheckOutputAddrs(ret, {{MemoryAppType::kMemoryTypeFeatureMap, false}})) << ret;
   ASSERT_TRUE(checker.CheckWsAddrs(ret, {})) << ret;
 
   checker = TASK_INFO_CHECKER(task_list, node_names_to_task_indexes.at("id1").at(0))
-                .ArgsMemory(FindMemoryInfo(runtime_stub, mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs));
+                .ArgsMemory(FindMemoryInfo(runtime_stub, ts_allocator,
+                                           mam.GetModelArgs(), ArgsPlacement::kArgsPlacementTs));
   ASSERT_TRUE(checker.GeneralCheck(ret)) << ret;
   ASSERT_TRUE(checker.CheckInputAddrs(ret, {{MemoryAppType::kMemoryTypeFeatureMap, false}})) << ret;
   ASSERT_TRUE(checker.CheckOutputAddrs(ret, {{MemoryAppType::kMemoryTypeModelIo, true}})) << ret;
@@ -1146,7 +1226,7 @@ TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
   mam.allocation_ids_to_model_args_refresh_infos_addr_high_32bit.resize(infos.size());
   mam.allocation_ids_to_model_args_refresh_infos_addr_low_32bit.resize(infos.size());
   PisToArgs args;
-  args[0].dev_addr = mam.model_args_[0].model_args_device_addr.Get();
+  args[0].dev_addr = mam.model_args_[0].model_args_device_addr;
   args[0U].host_addr = mam.model_args_[0].model_args_host_addr.get();
   args[0].len = 1024;
 
@@ -1219,7 +1299,7 @@ TEST_F(ModelArgsManagerUT, GenKernelLaunchArgs_with_300_modelio_Test) {
   mam.allocation_ids_to_model_args_refresh_infos_addr_high_32bit.resize(infos.size());
   mam.allocation_ids_to_model_args_refresh_infos_addr_low_32bit.resize(infos.size());
   PisToArgs args;
-  args[0].dev_addr = mam.model_args_[0].model_args_device_addr.Get();
+  args[0].dev_addr = mam.model_args_[0].model_args_device_addr;
   args[0U].host_addr = mam.model_args_[0].model_args_host_addr.get();
   args[0].len = 1024;
 
@@ -1250,7 +1330,7 @@ TEST_F(ModelArgsManagerUT, GenAllocationToIowPaRemapInfos_TaskNoSupportPaRemap) 
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
 
   ASSERT_EQ(mam.allocation_ids_to_iow_pa_remap_infos_.size(), 5UL);
@@ -1300,7 +1380,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_NoVaCrossOver) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1349,7 +1429,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithNoTensor) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1403,7 +1483,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaRightCrossOver) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1463,7 +1543,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOver) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1524,7 +1604,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOverWithHalfOpen) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1580,7 +1660,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaLeftCrossOver) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1636,7 +1716,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithMultiFm) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(3);
@@ -1697,7 +1777,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaCrossOverWithAbsolute) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);
@@ -1755,7 +1835,7 @@ TEST_F(ModelArgsManagerUT, PaRemapped_VaAllCrossOverWithEmptyTensor) {
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
-  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr.Get(), 0UL);
+  ASSERT_EQ(mam.GetFixedAddrBulk().device_addr, nullptr);
   ASSERT_EQ(task_list.size(), 2UL);
   mam.allocation_ids_to_iow_pa_remap_infos_.clear();
   mam.allocation_ids_to_iow_pa_remap_infos_.resize(2);

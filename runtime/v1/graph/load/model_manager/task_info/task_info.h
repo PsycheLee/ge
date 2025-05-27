@@ -482,6 +482,14 @@ class TaskInfo {
     return SUCCESS;
   }
 
+  virtual uint64_t GetTaskStream() {
+    return ge::PtrToValue(stream_);
+  }
+
+  virtual bool IsSupportReDistribute() {
+    return is_support_redistribute_;
+  }
+
  protected:
   TaskInfo(const TaskInfo &) = default;
   TaskInfo &operator=(const TaskInfo &) & = default;
@@ -490,6 +498,7 @@ class TaskInfo {
 
   void *stream_{nullptr};
   TaskProfInfo prof_api_{};
+  bool is_support_redistribute_{false};
 };
 
 class TaskProfGuarder {

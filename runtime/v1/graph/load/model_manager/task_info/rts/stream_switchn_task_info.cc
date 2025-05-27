@@ -83,8 +83,9 @@ Status StreamSwitchNTaskInfo::Init(const domi::TaskDef &task_def, DavinciModel *
   }
 
   GE_ASSERT_SUCCESS(davinci_model->DisableZeroCopy(input_ptr_));
-  GELOGI("StreamSwitchNTaskInfo %s init Success, inputSize:%u, elementSize:%d, trueStreamID:%ld.",
-         op_desc->GetNamePtr(), input_size_, element_size_, op_desc->GetStreamId());
+  GELOGI("StreamSwitchNTaskInfo %s Init Success, inputSize:%u, elementSize:%d, trueStreamID:%ld, "
+         "logic stream id: %u, stream:%u.",
+         op_desc->GetNamePtr(), input_size_, element_size_, op_desc->GetStreamId(), task_def.stream_id(), stream_);
 
   return SUCCESS;
 }
@@ -98,9 +99,9 @@ Status StreamSwitchNTaskInfo::Distribute() {
     GELOGE(RT_FAILED, "[Call][RtStreamSwitchN] failed, ret:%d", rt_ret);
     return RT_ERROR_TO_GE_STATUS(rt_ret);
   }
-
-  GELOGI("StreamSwitchNTaskInfo Distribute Success. inputSize:%u, elementSize:%d, datatype:%d.", input_size_,
-         element_size_, data_type_);
+  is_support_redistribute_ = true;
+  GELOGI("StreamSwitchNTaskInfo Distribute Success. inputSize:%u, elementSize:%d, datatype:%d, stream: %p.",
+    input_size_, element_size_, data_type_, stream_);
   return SUCCESS;
 }
 

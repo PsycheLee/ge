@@ -390,3 +390,85 @@ TEST_F(JitFullPartitionUT, return_partition_two_graph_can_infer_success_when_ori
   PartionResult partition_result;
   ASSERT_EQ(BinaryPartitioner::Partition(computerGraph, infered_nodes, partition_result), SUCCESS);
 }
+
+/**
+ * 包含不可推导的二类算子的图推导前置, 推导时到该节点断图，const节点断在上一张图中
+ * 剩余节点仍然存在二类算子继续推导的情况，期望剩余节点能完成推导，const继承到下一张图的输入
+ *       data0
+ *        |
+ *       reLu
+ *        ||
+ *      reshape    const
+ *          \      /
+ *          reshape
+ *             |
+ *            relu
+ *             |
+ *           netout
+ */
+TEST_F(JitFullPartitionUT, return_partition_second_graph_can_infer_success_when_origin_graph_second_reshape_has_const_input) {
+  auto graph = std::unique_ptr<EsbGraph, void (*)(EsbGraph *)>(EsCreateGraph("graph"), EsDestroyGraph);
+
+  const auto data0 = EsCreateGraphInput(graph.get(), 0);
+  std::vector<int64_t> shape = {-1, -1, -1, -1, -1};
+  EsSetShape(data0, shape.data(), static_cast<int64_t>(shape.size()));
+  const auto relu = EsRelu(data0);
+  const auto reshape = EsReshape(relu, relu, 0, -1);
+  std::vector<int64_t> dims_data{1, 1, 3, 3, -1};
+  int64_t dims_size = 5;
+  auto const_0 = EsCreateConstInt64(graph.get(), dims_data.data(), &dims_size, 1);
+
+  auto reshape1 = EsReshape(reshape, const_0, 0, -1);
+  const auto relu1 = EsRelu(reshape1);
+  EsSetGraphOutput(relu1, 0);
+
+  const auto ge_graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph.get())));
+  ASSERT_NE(ge_graph, nullptr);
+  const auto computerGraph = GraphUtilsEx::GetComputeGraph(*ge_graph);
+  ASSERT_NE(computerGraph, nullptr);
+
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({4, 5, 5, 5, 6})));
+  td.SetOriginShape((GeShape({4, 5, 5, 5, 6})));
+  inputs.emplace_back(td);
+  auto reshape2 = computerGraph->FindNode("Reshape_3");
+  reshape2->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({-1,-1,-1,-1,-1}));
+  reshape2->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({-1,-1,-1,-1,-1}));
+  auto reshape_op_desc0 = reshape2->GetOpDesc();
+  reshape_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  reshape_op_desc0->MutableInputDesc(1)->SetDataType(DT_INT64);
+  
+  std::vector<NodePtr> nodes = getPreviousNodes(computerGraph, 4);
+  std::vector<NodePtr> infered_nodes;
+  ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(computerGraph, inputs, infered_nodes), SUCCESS);
+
+  PartionResult partition_result;
+  ASSERT_EQ(BinaryPartitioner::Partition(computerGraph, infered_nodes, partition_result), SUCCESS);
+
+  // check sliced graph
+  EXPECT_EQ(partition_result.sliced_graph->GetAllNodes().size(), 5);
+  // check remaining graph
+  EXPECT_EQ(partition_result.remaining_graph->GetAllNodes().size(), 5);
+  // check io
+  EXPECT_EQ(partition_result.out_idx_2_in_idxs.size(), 1);
+
+  // infer sliced_graph
+  infered_nodes.clear();
+  ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.sliced_graph, inputs, infered_nodes), SUCCESS);
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    ASSERT_EQ(infered_nodes.at(i)->GetName(), nodes.at(i)->GetName());
+  }
+
+  // infer remaining_graph
+  infered_nodes.clear();
+  std::vector<NodePtr> uninfered_nodes;
+  for (auto it : partition_result.remaining_graph->GetAllNodes()) {
+    uninfered_nodes.push_back(it);
+  }
+  ASSERT_EQ(JitInferUtils::InferGraphAndGetInferredNodes(partition_result.remaining_graph, inputs, infered_nodes), SUCCESS);
+  ASSERT_EQ(infered_nodes.size(), 5);
+  for (size_t i = 0; i < infered_nodes.size(); ++i) {
+    ASSERT_EQ(infered_nodes.at(i)->GetName(), uninfered_nodes.at(i)->GetName());
+  }
+}

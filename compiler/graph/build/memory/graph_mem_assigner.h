@@ -119,6 +119,8 @@ class GraphMemoryAssigner {
   Status UpdateRefOpOutputOffset(const NodePtr &node, const std::map<int32_t, int32_t> &out2ins, const int32_t ref_in,
                                  const int64_t input_offset) const;
 
+  Status AtomicCleanCheck() const;
+  Status ReuseCheck() const;
   Status CheckOffset() const;
   Status CheckRefNodeOffset(const NodePtr &node) const;
 
