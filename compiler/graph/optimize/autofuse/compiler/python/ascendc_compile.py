@@ -88,11 +88,12 @@ def generate_cmake_lists(args: argparse.Namespace):
     source += f"ascendc_compile_options({base_file}_kernel PRIVATE\n"
     source += "  -DHAVE_TILING\n"
 
+    source += "  -DAUTO_FUSE_DEVICE=1\n"
+
     if args.compile_options is not None:
         source += f"  {args.compile_options}\n"
 
     source += ")\n\n"
-    source += f"target_compile_definitions({base_file} PUBLIC AUTO_FUSE_HOST=1)\n"
 
     # 返回source
     return source

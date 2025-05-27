@@ -9,7 +9,7 @@ codegen::TilingData::TilingData(const std::string &kernel, const std::string &na
     : class_name(name_class), kernel_name(kernel){}
 
 std::string codegen::TilingData::transposeApiTilingData = {
-        "#ifdef AUTO_FUSE_HOST\n"
+        "#ifndef AUTO_FUSE_DEVICE\n"
         "namespace optiling {\n"
         "struct ConfusionTransposeTiling {\n"
         "uint32_t param0;\n"
@@ -37,7 +37,7 @@ std::string codegen::TilingData::transposeApiTilingData = {
 
 std::string codegen::TilingData::macros_and_includes = {
     "#include <stdint.h>\n"
-    "#ifndef AUTO_FUSE_HOST\n"
+    "#ifdef AUTO_FUSE_DEVICE\n"
     "#include \"kernel_operator.h\"\n"
     "#endif\n"
     "#define BEGIN_TILING_DATA_DEF(name) struct name {\n"
@@ -133,7 +133,7 @@ void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::strin
     if (ge::SUCCESS == GetApiTilingTypeName(node, device_type_name) && (ge::SUCCESS == GetApiTilingFieldName(node, field_name))) {
       host_type_name = "optiling::" + device_type_name;
       field_name = field_name + "_" + std::to_string(tiling_case_id);
-      ss << "#ifdef AUTO_FUSE_HOST" << std::endl;
+      ss << "#ifndef AUTO_FUSE_DEVICE" << std::endl;
       ss << this->StructDataFiledDefine(host_type_name, field_name) << std::endl;
       ss << "#else" << std::endl;
       ss << this->StructDataFiledDefine(device_type_name, field_name) << std::endl;

@@ -106,6 +106,8 @@ def _build_options(temp_build_dir, impl_mode):
     else:
         options.append("-DDETERMINISTIC_MODE=0")
 
+    options.append("-DAUTO_FUSE_DEVICE=1")
+
     custom_compile_options = {'_ALLSOC_': ['--cce-auto-sync=off', '-Wno-deprecated-declarations', '-Werror']},
     custom_all_compile_options = {},
     soc_short = get_soc_spec("SHORT_SOC_VERSION").lower()
