@@ -1281,7 +1281,7 @@ graphStatus LowerSplit(const NodePtr &node) {
     auto split_lowering = loop::StoreStridedSlice(out_anchor, x_anchor, start, stride, x_dims, flag, not_lowering);
     if (not_lowering) {
       loop::StoreExtern(out_anchor);
-      return GRAPH_SUCCESS;
+      continue;
     }
     loop::Store(out_anchor, split_lowering);
     if (flag) {

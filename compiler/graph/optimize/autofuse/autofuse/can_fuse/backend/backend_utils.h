@@ -646,7 +646,7 @@ class BackendUtils {
   static Status FusedApplyViewOpSlice(AscTensorAttr *output_attr, const NodePtr &data_node, const NodePtr &load_node,
                                       ViewOpAttrInfo &attr_info, const NodePtr &node2);
   static Status BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                      const NodePtr &load_node, ViewOpAttrInfo &attr_info, bool just_broadcast = false);
+                                      ViewOpAttrInfo &attr_info, bool just_broadcast = false);
   static Status FusedApplyViewOpPro(const AscNodeAttr *node_attr, AscTensorAttr *output_attr, const NodePtr &data_node,
                                     const NodePtr &load_node, ViewOpAttrInfo &attr_info, const NodePtr &node2);
   static Status PostProBackSteppingViewOpTranspose(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,

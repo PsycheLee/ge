@@ -2966,6 +2966,63 @@ tmp3 = ascir.Output(Output_0, [tmp2])
   }
 }
 
+TEST_F(LoopLoweringToAscBackendUT, TestSplitDLoweringSplitInputDimNotEqOutputDim) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"192", "64", "30"});
+  }();
+  auto desc = ge::CompliantOpDescBuilder().OpType("SplitD")
+  .Name("SplitD")
+  .IrDefInputs({
+  {"x", ge::kIrInputRequired, ""},
+  })
+  .IrDefOutputs({
+  {"y", ge::kIrOutputDynamic, ""},
+  })
+  .InstanceDynamicOutputNum("y", 3)
+  .IrDefAttrs({
+    {
+    "split_dim",
+    ge::kAttrRequired,
+    "VT_INT",
+    ge::AnyValue::CreateFrom(static_cast<int64_t>(-1))
+    },
+  {
+  "num_split",
+  ge::kAttrRequired,
+  "VT_INT",
+  ge::AnyValue::CreateFrom(static_cast<int64_t>(3))
+  },
+  })
+  .Build();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto node = cg->AddNode(desc);
+  auto x = cg->FindNode("data0");
+  ASSERT_NE(x, nullptr);
+  ASSERT_EQ(ge::GraphUtils::AddEdge(x->GetOutDataAnchor(0), node->GetInDataAnchor(0)), GRAPH_SUCCESS);
+  auto esb_graph = es_graph_->GetEsbGraph();
+  auto split_out0 = esb_graph->GetEsbTensorFromNode(node, 0);
+  auto split_out1 = esb_graph->GetEsbTensorFromNode(node, 1);
+  auto split_out2 = esb_graph->GetEsbTensorFromNode(node, 2);
+  split_out0->SetSymbolShape({Symbol(192), Symbol(64), Symbol(10), Symbol(10)});
+  split_out1->SetSymbolShape({Symbol(192), Symbol(64), Symbol(10), Symbol(10)});
+  split_out2->SetSymbolShape({Symbol(192), Symbol(64), Symbol(10), Symbol(10)});
+  es_graph_->SetOutput(split_out0, 0);
+  es_graph_->SetOutput(split_out1, 1);
+  es_graph_->SetOutput(split_out2, 2);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto split = cg->FindNode("SplitD");
+  ASSERT_NE(split, nullptr);
+  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
+  for (const auto &node_out : split->GetAllOutDataAnchors()) {
+    loop::KernelBox asc_kernel = ge::loop::GetKernelBox(node_out);
+    auto asc_graph = asc_kernel.Realize<loop::AscOverrides>("graph");
+    ASSERT_EQ(asc_graph, nullptr);
+  }
+}
+
 TEST_F(LoopLoweringToAscBackendUT, SimpleLog) {
   [this]() {
     auto x = es_graph_->CreateInput(0, "x", nullptr);

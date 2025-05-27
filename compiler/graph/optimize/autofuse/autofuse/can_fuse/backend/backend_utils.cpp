@@ -506,8 +506,7 @@ Status SlicePreLoadDataNodePro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &t
   return SUCCESS;
 }
 
-Status ApplyViewOpFinalInfoSlice(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                 ViewOpAttrInfo &attr_info) {
+Status ApplyViewOpFinalInfoSlice(const TensorAttrInfo &temp_data_attr, ViewOpAttrInfo &attr_info) {
   auto &slice_info = attr_info.slice_info;
   auto &data_repeats = temp_data_attr.repeats;
   Expression offset_orign = slice_info.pre_load_offsets[0];
@@ -726,7 +725,7 @@ Status BackendUtils::FusedApplyViewOpSlice(AscTensorAttr *output_attr, const Nod
   // 将原始的 axis、repeats、strides 保存到临时变量, 每一次反推后修改temp_data_attr后，把temp_data_attr给下一次反推用
   TensorAttrInfo temp_data_attr;
   TensorAttrInfo temp_load_attr;
-  GetNodeAttr(data_node, load_node, temp_data_attr, temp_load_attr);
+  GE_ASSERT_SUCCESS(GetNodeAttr(data_node, load_node, temp_data_attr, temp_load_attr));
   curr_node_slice_op_flag = IsSlice(temp_data_attr, temp_load_attr, attr_info, true);
   if (!curr_node_slice_op_flag) {
     return SUCCESS;
@@ -743,7 +742,7 @@ Status BackendUtils::FusedApplyViewOpSlice(AscTensorAttr *output_attr, const Nod
   GE_ASSERT_SUCCESS(SliceCalcOffsetAndStridePerAxisCurNode(temp_load_attr, temp_pre_out_data_attr, attr_info,
                                                            curr_load_offset));
   // 计算最终需要更新的offset以及stride
-  GE_ASSERT_SUCCESS(ApplyViewOpFinalInfoSlice(temp_data_attr, temp_load_attr, attr_info));
+  GE_ASSERT_SUCCESS(ApplyViewOpFinalInfoSlice(temp_data_attr, attr_info));
   // 需要将pre_data的节点信息更新到data节点的输出属性上
   auto &slice_info = attr_info.slice_info;
   for (auto index = 0U; index < slice_info.pre_data_repeat_save.size(); index++) {
@@ -758,7 +757,7 @@ Status BackendUtils::FusedApplyViewOpSlice(AscTensorAttr *output_attr, const Nod
 
 // GE流程反推，只需要反推出broadcast和tranpose
 Status BackendUtils::BackSteppingViewOpPro(TensorAttrInfo &temp_data_attr, TensorAttrInfo &temp_load_attr,
-                                           const NodePtr &load_node, ViewOpAttrInfo &attr_info, bool just_broadcast) {
+                                           ViewOpAttrInfo &attr_info, bool just_broadcast) {
   GE_ASSERT_SUCCESS(BackSteppingViewOpBroadcast(temp_data_attr, temp_load_attr, attr_info));
   if (!just_broadcast) {
     GE_ASSERT_SUCCESS(BackSteppingViewOpTranspose(temp_data_attr, attr_info));
@@ -883,7 +882,7 @@ Status BackendUtils::BackSteppingViewOp(const NodePtr &data_node, const NodePtr 
   GE_ASSERT_SUCCESS(GetNodeAttr(data_node, load_node, temp_data_attr, temp_load_attr));
 
   // 调用对应的处理函数
-  GE_ASSERT_SUCCESS(BackSteppingViewOpPro(temp_data_attr, temp_load_attr, load_node, attr_info, just_broadcast));
+  GE_ASSERT_SUCCESS(BackSteppingViewOpPro(temp_data_attr, temp_load_attr, attr_info, just_broadcast));
   GE_ASSERT_SUCCESS(BackSteppingViewOpSlice(temp_data_attr, temp_load_attr, load_node, attr_info, false));
   return SUCCESS;
 }
@@ -891,7 +890,7 @@ Status BackendUtils::BackSteppingViewOp(const NodePtr &data_node, const NodePtr 
 Status BackendUtils::FusedBackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info) {
   TensorAttrInfo temp_data_attr;
   TensorAttrInfo temp_load_attr;
-  GetNodeAttr(data_node, load_node, temp_data_attr, temp_load_attr);
+  GE_ASSERT_SUCCESS(GetNodeAttr(data_node, load_node, temp_data_attr, temp_load_attr));
 
   const auto compute_graph = load_node->GetOwnerComputeGraph();
   auto get_graph_attr = [](const std::vector<AxisPtr> &axis_info_list, std::vector<int64_t> &axis,
@@ -1657,7 +1656,7 @@ bool BackendUtils::ViewOpMerge(const NodePtr &node1, const NodePtr &node2, const
       const auto load_node = node_peer_anchor->GetOwnerNode();
       GE_ASSERT_NOTNULL(load_node);
       ViewOpAttrInfo attr_info;
-      GE_ASSERT_SUCCESS(FusedBackSteppingViewOp(node2, load_node2, attr_info));
+      GE_ASSERT_SUCCESS(FusedBackSteppingViewOp(data_node2, load_node2, attr_info));
       GE_ASSERT_SUCCESS(TransferOutputTensorToOtherNode(load_node2, load_node, attr_info.broadcast_info));
     }
     GELOGD("data node: %s(%s) is no view and data node: %s(%s) is view, data node can fuse.", data_node1->GetNamePtr(),
