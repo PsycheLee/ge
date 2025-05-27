@@ -110,6 +110,7 @@ constexpr char kKernelBinId[] = "kernelBinId";
 constexpr char kBinFile[] = "BinFile";
 constexpr char kHeadFilePath[] = "HeadFilePath";
 constexpr char kRunInfo[] = "runInfo";
+constexpr char kSupportSuperKernel[] = "supportSuperKernel";
 constexpr int32_t kMaxBlockDim = 65535;
 constexpr size_t kNumTwo = 2;
 

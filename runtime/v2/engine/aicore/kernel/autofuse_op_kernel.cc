@@ -191,7 +191,7 @@ ge::graphStatus CacheableSymbolTilingKernel(KernelContext *context){
     GE_ASSERT_SUCCESS(AddTilingCache(context, cache_key, *cacheable_fwk_data));
   }
   // codegen已做对齐
-  auto workspace_size = ((TilingContext *)context)->GetWorkspaceSizes(1);
+  auto workspace_size = (reinterpret_cast<TilingContext *>(context))->GetWorkspaceSizes(1);
   GE_ASSERT_NOTNULL(workspace_size);
   auto block_dim =
       context->GetOutputPointer<uint32_t>(static_cast<size_t>(TilingContext::kOutputBlockDim));

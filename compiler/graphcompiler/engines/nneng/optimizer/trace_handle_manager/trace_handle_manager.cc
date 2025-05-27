@@ -156,7 +156,7 @@ bool TraceHandleManager::SubmitTrace(const TraHandle &trace_handle, const std::s
     return true;
   }
   uint32_t msg_size = static_cast<uint32_t>(trace_msg.size());
-  const void *buffer = reinterpret_cast<const void *>(trace_msg.c_str());
+  const void *buffer = reinterpret_cast<const void *>(trace_msg.data());
   uint32_t buf_size = msg_size > DEFAULT_ATRACE_MSG_SIZE ? DEFAULT_ATRACE_MSG_SIZE : msg_size;
   TraStatus trace_status = AtraceSubmit(trace_handle, buffer, buf_size);
   return trace_status == TRACE_SUCCESS;

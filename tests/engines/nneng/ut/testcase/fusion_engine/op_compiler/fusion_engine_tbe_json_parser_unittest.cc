@@ -1146,3 +1146,16 @@ TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseAndSetTilingInfo_fail10) {
   Status ret = json_file_parse.ParseAndSetTilingInfo();
   EXPECT_EQ(ret, fe::FAILED);
 }
+
+TEST_F(UTEST_FE_TBE_JSON_PARSER, test_ParseSuperKernelSupportFlag_fail) {
+  OpDescPtr op_desc_ptr = make_shared<ge::OpDesc>("sigmod", "sigmod");
+  ComputeGraphPtr graph = std::make_shared<ComputeGraph>("test");
+  NodePtr node = graph->AddNode(op_desc_ptr);
+  TbeJsonFileParse json_file_parse(*node);
+  string json_file_path =
+      GetCodeDir() + "/tests/engines/nneng/ut/testcase/fusion_engine/op_compiler/json/te_tiling_info11.json";
+  string bin_file_path;
+  json_file_parse.PackageTvmJsonInfo(json_file_path);
+  Status ret = json_file_parse.ParseSuperKernelSupportFlag();
+  EXPECT_EQ(ret, fe::FAILED);
+}
