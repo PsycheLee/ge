@@ -7689,15 +7689,14 @@ Status DavinciModel::GetCurDynamicDims(const std::vector<std::vector<int64_t>> &
 
   for (size_t i = 0UL; i < user_input_dims.size(); ++i) {
     const auto &user_input_dim = user_input_dims.at(i).second;
-    if (user_real_input_dims[i].size() != user_input_dim.size()) {
-      REPORT_INNER_ERROR("E19999", "Param user_real_input_dims[%zu].size:%zu != user_input_dims[%zu].size:%zu invalid",
-                         i, user_real_input_dims[i].size(), i, user_input_dim.size());
-      GELOGE(INTERNAL_ERROR, "[Check][Param] The shape size:%zu of dynamic input:%s should equal to input shape:%zu",
-             user_real_input_dims[i].size(), user_input_dims[i].first.c_str(), user_input_dim.size());
-      return INTERNAL_ERROR;
-    }
     for (size_t j = 0U; j < user_input_dim.size(); ++j) {
       if (user_input_dim.at(j) < 0) {
+        // 校验写在里面的原因
+        // 当前分档只支持对静态输入使能私有格式，此时user_input_dims中静态data的shape为原始shape，而user_real_input_dims中shape为运行时shape。
+        // 考虑到此校验为保证动态输入轴pos的安全编码，因此将校验移动到动态判断内层
+        GE_ASSERT_TRUE(user_real_input_dims[i].size() == user_input_dim.size(),
+                       "[Check][Param] The shape size:%zu of dynamic input:%s should equal to input shape:%zu",
+                       user_real_input_dims[i].size(), user_input_dims[i].first.c_str(), user_input_dim.size());
         cur_dynamic_dims.emplace_back(static_cast<int32_t>(user_real_input_dims[i][j]));
       }
     }
