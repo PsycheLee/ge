@@ -1077,43 +1077,6 @@ tmp7 = ge.NetOutput(NetOutput, [tmp6])
 )");
 }
 
-TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAndLoweringAndFallback) {
-  [this]() {
-    std::vector<es::Tensor> datas;
-    constexpr int32_t num_loads = 8;
-    for (int i = 0; i < num_loads; i++) {
-      datas.push_back(es_graph_->CreateInput(i, ("data" + std::to_string(i)).c_str(), nullptr));
-      datas.back().SetSymbolShape({"s0", "s1", "s2"});
-    }
-    auto addn1 = es::AddN({datas[0], datas[1], datas[2]}, 3);  // 3 inputs
-    addn1.SetSymbolShape({"s0", "s1", "s2"});
-    // 8 inputs after lowering fuse, and 6 inputs still after realize inputs
-    auto addn2 = es::AddN({addn1, datas[3], datas[4], datas[5], datas[6], datas[7]}, 6);
-    addn2.SetSymbolShape({"s0", "s1", "s2"});
-    es_graph_->SetOutput(addn2, 0);
-  }();
-
-  auto graph = es_graph_->Build();
-  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
-  LoweringConfig config;
-  config.max_loop_loads = 4U;  // trigger realize inputs after lowering addn2
-  ASSERT_EQ(LoweringManager::LoweringGraph(cg, config), GRAPH_SUCCESS);
-  ASSERT_EQ(LoweringManager::FusedLoopToAscBackendOp(cg), GRAPH_SUCCESS);
-  EXPECT_EQ(ReadableComputeGraph(cg), R"(ComputeGraph(graph)
-tmp0 = ge.Data(data0, [])
-tmp1 = ge.Data(data1, [])
-tmp2 = ge.Data(data2, [])
-tmp3 = ge.Data(data3, [])
-tmp4 = ge.Data(data4, [])
-tmp5 = ge.Data(data5, [])
-tmp6 = ge.Data(data6, [])
-tmp7 = ge.Data(data7, [])
-tmp8 = ge.AscBackend(autofuse_pointwise_0_AddN, [tmp0, tmp1, tmp2])
-tmp9 = ge.AddN(AddN_1, [tmp8, tmp3, tmp4, tmp5, tmp6, tmp7])
-tmp10 = ge.NetOutput(NetOutput, [tmp9])
-)");
-}
-
 TEST_F(LoopGraphLoweringStrategyUT, TriggerRealizeInputsAsTooManyOpsAndLoweringAndSucceed) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);

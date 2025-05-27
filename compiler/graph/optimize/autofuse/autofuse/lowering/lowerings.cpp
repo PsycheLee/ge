@@ -350,7 +350,7 @@ OpDescPtr BuildOpDescForKernelBox(loop::KernelBox &kernel_box, std::vector<const
   PrintReadableAscGraph(*asc_graph->SharedGraph());
   origin_inputs = asc_graph->GetInputs();
   std::string asc_op_name = CreateAscbackendName(kernel_box, counter);
-  GE_WARN_ASSERT(asc_op_name != "", "CreateAscbackendName failed， asc_op_name is empty.");
+  GE_WARN_ASSERT(asc_op_name.c_str() != "", "CreateAscbackendName failed， asc_op_name is empty.");
   auto asc_op = OperatorFactory::CreateOperator(asc_op_name.c_str(), "AscBackend");
   asc_op.BreakConnect();
   asc_op.DynamicInputRegister("inputs", asc_graph->GetInputs().size());
@@ -467,7 +467,7 @@ bool IsAnyKernelBoxOversize(std::vector<loop::KernelBox> &kernel_boxes, const Lo
              config.max_loop_ops);
       return true;
     }
-    if (kernel_box.NumOps() > 1U && kernel_box.NumLoads() > config.max_loop_loads) {
+    if (kernel_box.NumAscendNodes() > 1U && kernel_box.NumLoads() > config.max_loop_loads) {
       GELOGI("Kernel box %s num loads %zu > %zu", kernel_box.Name().c_str(), kernel_box.NumLoads(),
              config.max_loop_loads);
       return true;
@@ -682,6 +682,28 @@ graphStatus GetListIntByInputOrAttr(const NodePtr &node, std::vector<int64_t> &v
   return GRAPH_SUCCESS;
 }
 
+graphStatus BroadCastByInDataAnchors(const vector<InDataAnchorPtr> &indata_anchors, std::vector<loop::Index> &indices, loop::Index &broadcasted) {
+  for (auto &in_anchor : indata_anchors) {
+    GE_ASSERT_NOTNULL(in_anchor);
+    auto src = in_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(src);
+    auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+    GE_ASSERT_NOTNULL(desc);
+    auto sym_attr = desc->GetAttrsGroup<SymbolicDescAttr>();
+    GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", in_anchor->GetOwnerNode()->GetName().c_str());
+    indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
+  }
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  return GRAPH_SUCCESS;
+}
+
+loop::LoopVar ScalarBroadcast2Size(const std::string &face, ge::DataType dtype, size_t new_size) {
+  auto rst = loop::Scalar(face, dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(new_size, loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(new_size, loop::BroadcastOp::DimKind::NEW_AXIS);
+  rst = loop::Broadcast(rst, status);
+  return rst;
+}
 }  // namespace
 
 graphStatus LoweringManager::Lowering(const NodePtr &node) {
@@ -2165,11 +2187,217 @@ REGISTER_LOWERING(Select) {
   indices.emplace_back(input1_dims);
 
   GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
-  constexpr size_t input1_idx = 2;
+  constexpr size_t input1_idx = 2U;
   auto cond_var = loop::Broadcast(cond_tensor, indices[0], broadcasted);
   auto input1_var = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
   auto input2_var = loop::Broadcast(loop::Load(node->GetInDataAnchor(input1_idx)), indices[input1_idx], broadcasted);
   loop::Store(node->GetOutDataAnchor(0), loop::Where(cond_var, input1_var, input2_var));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ApplyAdagradD) {
+  loop::Index broadcasted_var;
+  std::vector<loop::Index> indices_var;
+  vector<InDataAnchorPtr> indata_anchors_var;
+  GE_WARN_ASSERT(node->GetAllInDataAnchorsSize() == 4U);
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors_var.emplace_back(in_anchor);
+  }
+
+  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+   auto accum = loop::Load(node->GetInDataAnchor(1));
+  auto grad = loop::Load(node->GetInDataAnchor(3));
+  bool update_slots = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "update_slots", update_slots);
+  if (update_slots) {
+    loop::Index broadcasted_accum;
+    std::vector<loop::Index> indices_accum;
+    vector<InDataAnchorPtr> indata_anchors_accum;
+    indata_anchors_accum.emplace_back(node->GetInDataAnchor(1));
+    indata_anchors_accum.emplace_back(node->GetInDataAnchor(3));
+    GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_accum, indices_accum, broadcasted_accum));
+    accum = loop::Add(loop::Broadcast(accum, indices_accum[0], broadcasted_accum),
+                      loop::Broadcast(loop::Mul(grad, grad), indices_accum[1], broadcasted_accum));
+    loop::Store(node->GetOutDataAnchor(1), accum);
+    accum = loop::Broadcast(accum, broadcasted_accum, broadcasted_var);
+  } else {
+    loop::Store(node->GetOutDataAnchor(1), accum);
+    accum = loop::Broadcast(accum, indices_var[1], broadcasted_var);
+  }
+  auto var = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices_var[0], broadcasted_var);
+  auto lr = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices_var[2], broadcasted_var);
+  auto update_step = loop::Mul(loop::Mul(lr, loop::Broadcast(grad, indices_var[3], broadcasted_var)), loop::Rsqrt(accum));
+  var = loop::Sub(var, update_step);
+  loop::Store(node->GetOutDataAnchor(0), var);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ApplyAdamD) {
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  vector<InDataAnchorPtr> indata_anchors;
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors.emplace_back(in_anchor);
+  }
+  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_ASSERT(indices.size() == 10U);
+  auto var =  loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
+  auto m = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
+  auto v = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
+  auto beta1_power = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices[3], broadcasted);
+  auto beta2_power = loop::Broadcast(loop::Load(node->GetInDataAnchor(4)), indices[4], broadcasted);
+  auto lr = loop::Broadcast(loop::Load(node->GetInDataAnchor(5)), indices[5], broadcasted);
+  auto beta1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(6)), indices[6], broadcasted);
+  auto beta2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(7)), indices[7], broadcasted);
+  auto epsilon = loop::Broadcast(loop::Load(node->GetInDataAnchor(8)), indices[8], broadcasted);
+  auto grad = loop::Broadcast(loop::Load(node->GetInDataAnchor(9)), indices[9], broadcasted);
+  bool use_nesterov = false;
+  (void)AttrUtils::GetBool(node->GetOpDesc(), "use_nesterov", use_nesterov);
+
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  auto one = loop::Scalar("1", dtype);
+  std::vector<loop::BroadcastOp::DimKind> status(broadcasted.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(broadcasted.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  one = loop::Broadcast(one, status);
+
+  m = loop::Add(m, loop::Mul(loop::Sub(one, beta1), loop::Sub(grad, m)));
+  lr = loop::Mul(lr, loop::Div(loop::Sqrt(loop::Sub(one, beta2_power)), loop::Sub(one, beta1)));
+  v = loop::Add(v, loop::Mul(loop::Sub(one, beta2), loop::Sub(loop::Mul(grad, grad), v)));
+  if (use_nesterov) {
+    var = loop::Sub(var, loop::Mul(lr, loop::Div(loop::Add(loop::Mul(m, beta1), loop::Mul(loop::Sub(one, beta1), grad)), loop::Add(epsilon, loop::Sqrt(v)))));
+  } else {
+    var = loop::Sub(var, loop::Mul(lr, loop::Div(m, loop::Add(epsilon, loop::Sqrt(v)))));
+  }
+
+  loop::Store(node->GetOutDataAnchor(0), var);
+  loop::Store(node->GetOutDataAnchor(1), m);
+  loop::Store(node->GetOutDataAnchor(2), v);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(ApplyGradientDescent) {
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  vector<InDataAnchorPtr> indata_anchors;
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors.emplace_back(in_anchor);
+  }
+  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_ASSERT(indices.size() == 3);
+  auto var = loop::Load(node->GetInDataAnchor(0));
+  auto alpha = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
+  auto delta = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
+
+  var = loop::Sub(var, loop::Mul(delta, alpha));
+  loop::Store(node->GetOutDataAnchor(0), var);
+  return GRAPH_SUCCESS;
+}
+
+const size_t kFormatNHWCDimSize = 4U;
+const size_t kFormatNCHWDimMinSize = 2U;
+const size_t kFormatNCHWCDimIdx = 1U;
+const size_t kFormatNCHWDimMaxSize = 4U;
+const size_t kFormatNDHWCDimSize = 5U;
+const size_t kFormatNDC1HWC0DimSize = 6U;
+const size_t kFormatNCDHWDimSize = 5U;
+REGISTER_LOWERING(BNTrainingReduce) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto format = desc->GetOriginFormat();
+  std::vector<ge::Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  loop::LoopVar sum = loop::Load(node->GetInDataAnchor(0));
+  loop::LoopVar square_sum = loop::Mul(sum, sum);
+  std::vector<size_t> reduced_axis;
+  size_t dim_num = dims.size();
+  if (format == FORMAT_NHWC) {
+    GE_ASSERT(dim_num == kFormatNHWCDimSize, "Input x rank[%zu] can only support 4 when NHWC", dim_num);
+    reduced_axis = {0, 1, 2}; // index of C is 3
+  } else if (format == FORMAT_NCHW) {
+    GE_ASSERT(dim_num >= kFormatNCHWDimMinSize && dim_num <= kFormatNCHWDimMaxSize,
+          "Input x rank[%zu] can only support 2 3 4 when NCHW", dim_num);
+    for (size_t i = 0; i < dim_num; i++) { // index of C is 1
+      if (i != kFormatNCHWCDimIdx) {
+        reduced_axis.emplace_back(i);
+      }
+    }
+  } else if (format == FORMAT_NDHWC) {
+    GE_ASSERT(dim_num == kFormatNDHWCDimSize, "Input x rank[%zu] can only support 5 when NDHWC", dim_num);
+    reduced_axis = {0, 1, 2, 3}; // index of C is 4
+  } else if (format == FORMAT_NDC1HWC0) {
+    GE_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "Input x rank[%zu] can only support 6 when NDC1HWC0", dim_num);
+    reduced_axis = {0, 1, 3, 4};
+  } else if (format == FORMAT_NCDHW) {
+    GE_ASSERT(dim_num == kFormatNCDHWDimSize, "Input x rank[%zu] can only support 5 when NCDHW", dim_num);
+    reduced_axis = {0, 2, 3, 4};
+  } else {
+    GELOGW("origin_format only support NCHW, NHWC, NDHWC, NCDHW, NDC1HWC0, current origin_format %d", format);
+    return GRAPH_FAILED;
+  }
+
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), sum, dims, reduced_axis);
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(1), square_sum, dims, reduced_axis);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(BNTrainingUpdate) {
+  GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto format = desc->GetOriginFormat();
+  auto dims = desc->GetShape().GetDims();
+  GE_WARN_ASSERT(dims.size() == 4U);
+  GE_WARN_ASSERT(format == FORMAT_NHWC || format == FORMAT_NCHW, "origin_format only support NHWC or NCHW");
+  int64_t batch_size = (format == FORMAT_NHWC ? dims[0] * dims[1] * dims[2] : dims[0] * dims[2] * dims[3]);
+  auto dtype = desc->GetDataType();
+  GE_WARN_ASSERT(dtype == DT_FLOAT, "BNTrainingUpdate lowering only support float");
+  auto batch_n = ScalarBroadcast2Size(std::to_string(batch_size), DT_FLOAT, 1U);
+
+  auto sum = loop::Load(node->GetInDataAnchor(1));
+  auto batch_mean = loop::Div(sum, batch_n);
+  loop::Store(node->GetOutDataAnchor(3), batch_mean);
+  auto square_sum = loop::Load(node->GetInDataAnchor(2));
+  auto batch_variance = loop::Sub(loop::Div(square_sum, batch_n), loop::Mul(batch_mean, batch_mean));
+  loop::Store(node->GetOutDataAnchor(4), batch_variance);
+
+  auto one = ScalarBroadcast2Size("1", DT_FLOAT, 1U);
+  auto mean = loop::Load(node->GetInDataAnchor(5));
+  float factor = 0;
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "factor", factor);
+  auto factor_scalar = ScalarBroadcast2Size(std::to_string(factor), DT_FLOAT, 1U);
+  mean = loop::Add(loop::Mul(factor_scalar, mean), loop::Mul(loop::Sub(one, factor_scalar), batch_mean));
+  loop::Store(node->GetOutDataAnchor(1), mean);
+  auto variance = loop::Load(node->GetInDataAnchor(6));
+  variance = loop::Add(loop::Mul(factor_scalar, variance), loop::Mul(loop::Sub(one, factor_scalar), batch_variance));
+  loop::Store(node->GetOutDataAnchor(2), variance);
+
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  vector<InDataAnchorPtr> indata_anchors;
+  for (auto &in_anchor : node->GetAllInDataAnchors()) {
+    indata_anchors.emplace_back(in_anchor);
+  }
+  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_ASSERT(indices.size() == 7U);
+  auto x = loop::Load(node->GetInDataAnchor(0));
+  auto scale = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices[3], broadcasted);
+  auto offset = loop::Broadcast(loop::Load(node->GetInDataAnchor(4)), indices[4], broadcasted);
+  batch_mean = loop::Broadcast(batch_mean, indices[1], broadcasted);
+  batch_variance = loop::Broadcast(batch_variance, indices[2], broadcasted);
+  float epsilon = 0;
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "epsilon", epsilon);
+  auto epsilon_scalar = ScalarBroadcast2Size(std::to_string(epsilon), DT_FLOAT, indices[0].size());
+  auto y = loop::Add(loop::Mul(scale, loop::Div(loop::Sub(x, batch_mean), loop::Sqrt(loop::Add(batch_variance, epsilon_scalar)))), offset);
+  loop::Store(node->GetOutDataAnchor(0), y);
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

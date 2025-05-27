@@ -1924,6 +1924,653 @@ TEST_F(LoopNodeLoweringUT, SelectLowering) {
             "tmp6 = ops.Store(\"Select_0:0\", tmp5)\n");
 }
 
+TEST_F(LoopNodeLoweringUT, ApplyAdagradDLowering) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto accum = es_graph_->CreateInput(1, "accum", nullptr);
+    accum.SetSymbolShape({"s0", "s1", "s2"});
+    auto lr = es_graph_->CreateInput(2, "lr", nullptr);
+    lr.SetSymbolShape({});
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyAdagradD(var, accum, lr, grad);
+    rst.accum.SetSymbolShape({"s0", "s1", "s2"});
+    rst.var.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst.var, 0);
+    es_graph_->SetOutput(rst.accum, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyAdagradD_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+  EXPECT_EQ(asc_kernel.Readable(),"tmp0 = ops.Load(\"accum:0\")\n"
+"tmp1 = ops.Load(\"grad:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.Add(tmp0, tmp2)\n"
+"tmp4 = ops.Load(\"var:0\")\n"
+"tmp5 = ops.Load(\"lr:0\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Rsqrt(tmp3)\n"
+"tmp8 = ops.Mul(tmp6, tmp1)\n"
+"tmp9 = ops.Mul(tmp8, tmp7)\n"
+"tmp10 = ops.Sub(tmp4, tmp9)\n"
+"tmp11 = ops.Store(\"ApplyAdagradD_0:0\", tmp10)\n");
+
+  loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  ASSERT_FALSE(asc_kernel1.IsExternKernel());
+  EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"accum:0\")\n"
+"tmp1 = ops.Load(\"grad:0\")\n"
+"tmp2 = ops.Mul(tmp1, tmp1)\n"
+"tmp3 = ops.Add(tmp0, tmp2)\n"
+"tmp4 = ops.Store(\"ApplyAdagradD_0:1\", tmp3)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ApplyAdagradDLowering1) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto accum = es_graph_->CreateInput(1, "accum", nullptr);
+    accum.SetSymbolShape({"s0", "s1", "s2"});
+    auto lr = es_graph_->CreateInput(2, "lr", nullptr);
+    lr.SetSymbolShape({});
+    auto grad = es_graph_->CreateInput(3, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyAdagradD(var, accum, lr, grad, false);
+    rst.accum.SetSymbolShape({"s0", "s1", "s2"});
+    rst.var.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst.var, 0);
+    es_graph_->SetOutput(rst.accum, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyAdagradD_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+  EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"accum:0\")\n"
+"tmp1 = ops.Load(\"grad:0\")\n"
+"tmp2 = ops.Load(\"var:0\")\n"
+"tmp3 = ops.Load(\"lr:0\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp5 = ops.Rsqrt(tmp0)\n"
+"tmp6 = ops.Mul(tmp4, tmp1)\n"
+"tmp7 = ops.Mul(tmp6, tmp5)\n"
+"tmp8 = ops.Sub(tmp2, tmp7)\n"
+"tmp9 = ops.Store(\"ApplyAdagradD_0:0\", tmp8)\n");
+
+  loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  ASSERT_FALSE(asc_kernel1.IsExternKernel());
+  EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"accum:0\")\n"
+"tmp1 = ops.Store(\"ApplyAdagradD_0:1\", tmp0)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto m = es_graph_->CreateInput(1, "m", nullptr);
+    m.SetSymbolShape({"s0", "s1", "s2"});
+    auto v = es_graph_->CreateInput(2, "v", nullptr);
+    v.SetSymbolShape({"s0", "s1", "s2"});
+    auto beta1_powerr = es_graph_->CreateInput(3, "beta1_powerr", nullptr);
+    beta1_powerr.SetSymbolShape({});
+    auto beta2_powerr = es_graph_->CreateInput(4, "beta2_powerr", nullptr);
+    beta2_powerr.SetSymbolShape({});
+    auto lr = es_graph_->CreateInput(5, "lr", nullptr);
+    lr.SetSymbolShape({});
+    auto beta1 = es_graph_->CreateInput(6, "beta1", nullptr);
+    beta1.SetSymbolShape({});
+    auto beta2 = es_graph_->CreateInput(7, "beta2", nullptr);
+    beta2.SetSymbolShape({});
+    auto epsilon = es_graph_->CreateInput(8, "epsilon", nullptr);
+    epsilon.SetSymbolShape({});
+    auto grad = es_graph_->CreateInput(9, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyAdamD(var, m, v, beta1_powerr, beta2_powerr, lr, beta1, beta2, epsilon, grad);
+    rst.var.SetSymbolShape({"s0", "s1", "s2"});
+    rst.m.SetSymbolShape({"s0", "s1", "s2"});
+    rst.v.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst.var, 0);
+    es_graph_->SetOutput(rst.m, 1);
+    es_graph_->SetOutput(rst.v, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyAdamD_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+  EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"var:0\")\n"
+"tmp1 = ops.Load(\"m:0\")\n"
+"tmp2 = ops.Load(\"v:0\")\n"
+"tmp3 = ops.Load(\"beta2_powerr:0\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp5 = ops.Load(\"lr:0\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Load(\"beta1:0\")\n"
+"tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
+"tmp9 = ops.Load(\"beta2:0\")\n"
+"tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
+"tmp11 = ops.Load(\"epsilon:0\")\n"
+"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
+"tmp13 = ops.Load(\"grad:0\")\n"
+"tmp14 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp15 = ops.Broadcast(tmp14, \"[]->[d0, d1, d2]\")\n"
+"tmp16 = ops.Sub(tmp13, tmp1)\n"
+"tmp17 = ops.Sub(tmp15, tmp8)\n"
+"tmp18 = ops.Mul(tmp17, tmp16)\n"
+"tmp19 = ops.Add(tmp1, tmp18)\n"
+"tmp20 = ops.Sub(tmp15, tmp8)\n"
+"tmp21 = ops.Sub(tmp15, tmp4)\n"
+"tmp22 = ops.Sqrt(tmp21)\n"
+"tmp23 = ops.Div(tmp22, tmp20)\n"
+"tmp24 = ops.Mul(tmp6, tmp23)\n"
+"tmp25 = ops.Mul(tmp13, tmp13)\n"
+"tmp26 = ops.Sub(tmp25, tmp2)\n"
+"tmp27 = ops.Sub(tmp15, tmp10)\n"
+"tmp28 = ops.Mul(tmp27, tmp26)\n"
+"tmp29 = ops.Add(tmp2, tmp28)\n"
+"tmp30 = ops.Sqrt(tmp29)\n"
+"tmp31 = ops.Add(tmp12, tmp30)\n"
+"tmp32 = ops.Div(tmp19, tmp31)\n"
+"tmp33 = ops.Mul(tmp24, tmp32)\n"
+"tmp34 = ops.Sub(tmp0, tmp33)\n"
+"tmp35 = ops.Store(\"ApplyAdamD_0:0\", tmp34)\n");
+
+  loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  ASSERT_FALSE(asc_kernel1.IsExternKernel());
+  EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"m:0\")\n"
+"tmp1 = ops.Load(\"beta1:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+"tmp3 = ops.Load(\"grad:0\")\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Sub(tmp3, tmp0)\n"
+"tmp7 = ops.Sub(tmp5, tmp2)\n"
+"tmp8 = ops.Mul(tmp7, tmp6)\n"
+"tmp9 = ops.Add(tmp0, tmp8)\n"
+"tmp10 = ops.Store(\"ApplyAdamD_0:1\", tmp9)\n");
+
+  loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
+  ASSERT_FALSE(asc_kernel2.IsExternKernel());
+  EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"v:0\")\n"
+"tmp1 = ops.Load(\"beta2:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+"tmp3 = ops.Load(\"grad:0\")\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Mul(tmp3, tmp3)\n"
+"tmp7 = ops.Sub(tmp6, tmp0)\n"
+"tmp8 = ops.Sub(tmp5, tmp2)\n"
+"tmp9 = ops.Mul(tmp8, tmp7)\n"
+"tmp10 = ops.Add(tmp0, tmp9)\n"
+"tmp11 = ops.Store(\"ApplyAdamD_0:2\", tmp10)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ApplyAdamDLowering1) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto m = es_graph_->CreateInput(1, "m", nullptr);
+    m.SetSymbolShape({"s0", "s1", "s2"});
+    auto v = es_graph_->CreateInput(2, "v", nullptr);
+    v.SetSymbolShape({"s0", "s1", "s2"});
+    auto beta1_powerr = es_graph_->CreateInput(3, "beta1_powerr", nullptr);
+    beta1_powerr.SetSymbolShape({});
+    auto beta2_powerr = es_graph_->CreateInput(4, "beta2_powerr", nullptr);
+    beta2_powerr.SetSymbolShape({});
+    auto lr = es_graph_->CreateInput(5, "lr", nullptr);
+    lr.SetSymbolShape({});
+    auto beta1 = es_graph_->CreateInput(6, "beta1", nullptr);
+    beta1.SetSymbolShape({});
+    auto beta2 = es_graph_->CreateInput(7, "beta2", nullptr);
+    beta2.SetSymbolShape({});
+    auto epsilon = es_graph_->CreateInput(8, "epsilon", nullptr);
+    epsilon.SetSymbolShape({});
+    auto grad = es_graph_->CreateInput(9, "grad", nullptr);
+    grad.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyAdamD(var, m, v, beta1_powerr, beta2_powerr, lr, beta1, beta2, epsilon, grad, false, true);
+    rst.var.SetSymbolShape({"s0", "s1", "s2"});
+    rst.m.SetSymbolShape({"s0", "s1", "s2"});
+    rst.v.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst.var, 0);
+    es_graph_->SetOutput(rst.m, 1);
+    es_graph_->SetOutput(rst.v, 1);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyAdamD_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+  EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"var:0\")\n"
+"tmp1 = ops.Load(\"m:0\")\n"
+"tmp2 = ops.Load(\"v:0\")\n"
+"tmp3 = ops.Load(\"beta2_powerr:0\")\n"
+"tmp4 = ops.Broadcast(tmp3, \"[]->[d0, d1, d2]\")\n"
+"tmp5 = ops.Load(\"lr:0\")\n"
+"tmp6 = ops.Broadcast(tmp5, \"[]->[d0, d1, d2]\")\n"
+"tmp7 = ops.Load(\"beta1:0\")\n"
+"tmp8 = ops.Broadcast(tmp7, \"[]->[d0, d1, d2]\")\n"
+"tmp9 = ops.Load(\"beta2:0\")\n"
+"tmp10 = ops.Broadcast(tmp9, \"[]->[d0, d1, d2]\")\n"
+"tmp11 = ops.Load(\"epsilon:0\")\n"
+"tmp12 = ops.Broadcast(tmp11, \"[]->[d0, d1, d2]\")\n"
+"tmp13 = ops.Load(\"grad:0\")\n"
+"tmp14 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp15 = ops.Broadcast(tmp14, \"[]->[d0, d1, d2]\")\n"
+"tmp16 = ops.Sub(tmp13, tmp1)\n"
+"tmp17 = ops.Sub(tmp15, tmp8)\n"
+"tmp18 = ops.Mul(tmp17, tmp16)\n"
+"tmp19 = ops.Add(tmp1, tmp18)\n"
+"tmp20 = ops.Sub(tmp15, tmp8)\n"
+"tmp21 = ops.Sub(tmp15, tmp4)\n"
+"tmp22 = ops.Sqrt(tmp21)\n"
+"tmp23 = ops.Div(tmp22, tmp20)\n"
+"tmp24 = ops.Mul(tmp6, tmp23)\n"
+"tmp25 = ops.Mul(tmp13, tmp13)\n"
+"tmp26 = ops.Sub(tmp25, tmp2)\n"
+"tmp27 = ops.Sub(tmp15, tmp10)\n"
+"tmp28 = ops.Mul(tmp27, tmp26)\n"
+"tmp29 = ops.Add(tmp2, tmp28)\n"
+"tmp30 = ops.Sqrt(tmp29)\n"
+"tmp31 = ops.Add(tmp12, tmp30)\n"
+"tmp32 = ops.Sub(tmp15, tmp8)\n"
+"tmp33 = ops.Mul(tmp32, tmp13)\n"
+"tmp34 = ops.Mul(tmp19, tmp8)\n"
+"tmp35 = ops.Add(tmp34, tmp33)\n"
+"tmp36 = ops.Div(tmp35, tmp31)\n"
+"tmp37 = ops.Mul(tmp24, tmp36)\n"
+"tmp38 = ops.Sub(tmp0, tmp37)\n"
+"tmp39 = ops.Store(\"ApplyAdamD_0:0\", tmp38)\n");
+
+  loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  ASSERT_FALSE(asc_kernel1.IsExternKernel());
+  EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"m:0\")\n"
+"tmp1 = ops.Load(\"beta1:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+"tmp3 = ops.Load(\"grad:0\")\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Sub(tmp3, tmp0)\n"
+"tmp7 = ops.Sub(tmp5, tmp2)\n"
+"tmp8 = ops.Mul(tmp7, tmp6)\n"
+"tmp9 = ops.Add(tmp0, tmp8)\n"
+"tmp10 = ops.Store(\"ApplyAdamD_0:1\", tmp9)\n");
+
+  loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
+  ASSERT_FALSE(asc_kernel2.IsExternKernel());
+  EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"v:0\")\n"
+"tmp1 = ops.Load(\"beta2:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+"tmp3 = ops.Load(\"grad:0\")\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+"tmp6 = ops.Mul(tmp3, tmp3)\n"
+"tmp7 = ops.Sub(tmp6, tmp0)\n"
+"tmp8 = ops.Sub(tmp5, tmp2)\n"
+"tmp9 = ops.Mul(tmp8, tmp7)\n"
+"tmp10 = ops.Add(tmp0, tmp9)\n"
+"tmp11 = ops.Store(\"ApplyAdamD_0:2\", tmp10)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, ApplyGradientDescentLowering) {
+  [this]() {
+    auto var = es_graph_->CreateInput(0, "var", nullptr);
+    var.SetSymbolShape({"s0", "s1", "s2"});
+    auto alpha = es_graph_->CreateInput(1, "alpha", nullptr);
+    alpha.SetSymbolShape({});
+    auto delta = es_graph_->CreateInput(2, "delta", nullptr);
+    delta.SetSymbolShape({"s0", "s1", "s2"});
+    auto rst = es::ApplyGradientDescent(var, alpha, delta);
+    rst.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto nodeptr = cg->FindNode("ApplyGradientDescent_0");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
+  EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"var:0\")\n"
+"tmp1 = ops.Load(\"alpha:0\")\n"
+"tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+"tmp3 = ops.Load(\"delta:0\")\n"
+"tmp4 = ops.Mul(tmp3, tmp2)\n"
+"tmp5 = ops.Sub(tmp0, tmp4)\n"
+"tmp6 = ops.Store(\"ApplyGradientDescent_0:0\", tmp5)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, BNTrainingReduceLowering) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto rst = es::BNTrainingReduce(x);
+    rst.sum.SetSymbolShape({"s3"});
+    rst.square_sum.SetSymbolShape({"s3"});
+    es_graph_->SetOutput(rst.sum, 0);
+    es_graph_->SetOutput(rst.square_sum, 1);
+
+    auto x1 = es_graph_->CreateInput(1, "x1", nullptr);
+    x1.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto rst1 = es::BNTrainingReduce(x1);
+    rst1.sum.SetSymbolShape({"s1"});
+    rst1.square_sum.SetSymbolShape({"s1"});
+    es_graph_->SetOutput(rst1.sum, 2);
+    es_graph_->SetOutput(rst1.square_sum, 3);
+
+    auto x2 = es_graph_->CreateInput(2, "x2", nullptr);
+    x2.SetSymbolShape({"s0", "s1", "s2", "s3", "s4"});
+    auto rst2 = es::BNTrainingReduce(x2);
+    rst2.sum.SetSymbolShape({"s4"});
+    rst2.square_sum.SetSymbolShape({"s4"});
+    es_graph_->SetOutput(rst2.sum, 4);
+    es_graph_->SetOutput(rst2.square_sum, 5);
+
+    auto x3 = es_graph_->CreateInput(3, "x3", nullptr);
+    x3.SetSymbolShape({"s0", "s1", "s2", "s3", "s4", "s5"});
+    auto rst3 = es::BNTrainingReduce(x3);
+    rst3.sum.SetSymbolShape({"s2", "s5"});
+    rst3.square_sum.SetSymbolShape({"s2", "s5"});
+    es_graph_->SetOutput(rst3.sum, 6);
+    es_graph_->SetOutput(rst3.square_sum, 7);
+
+    auto x4 = es_graph_->CreateInput(4, "x4", nullptr);
+    x4.SetSymbolShape({"s0", "s1", "s2", "s3", "s4"});
+    auto rst4 = es::BNTrainingReduce(x4);
+    rst4.sum.SetSymbolShape({"s1"});
+    rst4.square_sum.SetSymbolShape({"s1"});
+    es_graph_->SetOutput(rst4.sum, 8);
+    es_graph_->SetOutput(rst4.square_sum, 9);
+
+    auto x5 = es_graph_->CreateInput(5, "x5", nullptr);
+    x5.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto rst5 = es::BNTrainingReduce(x5);
+    rst5.sum.SetSymbolShape({"s0", "s1", "s2"});
+    rst5.square_sum.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(rst1.sum, 10);
+    es_graph_->SetOutput(rst1.square_sum, 11);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+
+  auto x_nodeptr = cg->FindNode("x");
+  auto tmp_desc = x_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetOriginFormat(FORMAT_NHWC);
+  tmp_desc->SetFormat(FORMAT_NHWC);
+  auto nodeptr = cg->FindNode("BNTrainingReduce_0");
+
+  auto x1_nodeptr = cg->FindNode("x1");
+  auto tmp1_desc = x1_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp1_desc->SetOriginFormat(FORMAT_NCHW);
+  tmp1_desc->SetFormat(FORMAT_NCHW);
+  auto nodeptr1 = cg->FindNode("BNTrainingReduce_1");
+
+  auto x2_nodeptr = cg->FindNode("x2");
+  auto tmp2_desc = x2_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp2_desc->SetOriginFormat(FORMAT_NDHWC);
+  tmp2_desc->SetFormat(FORMAT_NDHWC);
+  auto nodeptr2 = cg->FindNode("BNTrainingReduce_2");
+
+  auto x3_nodeptr = cg->FindNode("x3");
+  auto tmp3_desc = x3_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp3_desc->SetOriginFormat(FORMAT_NDC1HWC0);
+  tmp3_desc->SetFormat(FORMAT_NDC1HWC0);
+  auto nodeptr3 = cg->FindNode("BNTrainingReduce_3");
+
+  auto x4_nodeptr = cg->FindNode("x4");
+  auto tmp4_desc = x4_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp4_desc->SetOriginFormat(FORMAT_NCDHW);
+  tmp4_desc->SetFormat(FORMAT_NCDHW);
+  auto nodeptr4 = cg->FindNode("BNTrainingReduce_4");
+
+  auto x5_nodeptr = cg->FindNode("x5");
+  auto tmp5_desc = x5_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp5_desc->SetOriginFormat(FORMAT_C1HWC0);
+  tmp5_desc->SetFormat(FORMAT_C1HWC0);
+  auto nodeptr5 = cg->FindNode("BNTrainingReduce_5");
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  EXPECT_EQ(asc_kernel.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.StoreReduction(\"BNTrainingReduce_0:0\", ops.Sum(tmp0, \"[d0, d1, d2, d3]->[d3]\"))\n");
+
+  loop::KernelBox asc_kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  EXPECT_EQ(asc_kernel1.Readable(), "tmp0 = ops.Load(\"x:0\")\n"
+"tmp1 = ops.Mul(tmp0, tmp0)\n"
+"tmp2 = ops.StoreReduction(\"BNTrainingReduce_0:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3]->[d3]\"))\n");
+
+  loop::KernelBox asc_kernel2 = ge::loop::GetKernelBox(nodeptr1->GetOutDataAnchor(0));
+  EXPECT_EQ(asc_kernel2.Readable(), "tmp0 = ops.Load(\"x1:0\")\n"
+"tmp1 = ops.StoreReduction(\"BNTrainingReduce_1:0\", ops.Sum(tmp0, \"[d0, d1, d2, d3]->[d1]\"))\n");
+
+  loop::KernelBox asc_kernel3 = ge::loop::GetKernelBox(nodeptr1->GetOutDataAnchor(1));
+  EXPECT_EQ(asc_kernel3.Readable(), "tmp0 = ops.Load(\"x1:0\")\n"
+"tmp1 = ops.Mul(tmp0, tmp0)\n"
+"tmp2 = ops.StoreReduction(\"BNTrainingReduce_1:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3]->[d1]\"))\n");
+
+  loop::KernelBox asc_kernel4 = ge::loop::GetKernelBox(nodeptr2->GetOutDataAnchor(0));
+  EXPECT_EQ(asc_kernel4.Readable(), "tmp0 = ops.Load(\"x2:0\")\n"
+"tmp1 = ops.StoreReduction(\"BNTrainingReduce_2:0\", ops.Sum(tmp0, \"[d0, d1, d2, d3, d4]->[d4]\"))\n");
+
+  loop::KernelBox asc_kernel5 = ge::loop::GetKernelBox(nodeptr2->GetOutDataAnchor(1));
+  EXPECT_EQ(asc_kernel5.Readable(), "tmp0 = ops.Load(\"x2:0\")\n"
+"tmp1 = ops.Mul(tmp0, tmp0)\n"
+"tmp2 = ops.StoreReduction(\"BNTrainingReduce_2:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3, d4]->[d4]\"))\n");
+
+  loop::KernelBox asc_kernel6 = ge::loop::GetKernelBox(nodeptr3->GetOutDataAnchor(0));
+  EXPECT_EQ(asc_kernel6.Readable(), "tmp0 = ops.Load(\"x3:0\")\n"
+"tmp1 = ops.StoreReduction(\"BNTrainingReduce_3:0\", ops.Sum(tmp0, \"[d0, d1, d2, d3, d4, d5]->[d2, d5]\"))\n");
+
+  loop::KernelBox asc_kernel7 = ge::loop::GetKernelBox(nodeptr3->GetOutDataAnchor(1));
+  EXPECT_EQ(asc_kernel7.Readable(), "tmp0 = ops.Load(\"x3:0\")\n"
+"tmp1 = ops.Mul(tmp0, tmp0)\n"
+"tmp2 = ops.StoreReduction(\"BNTrainingReduce_3:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3, d4, d5]->[d2, d5]\"))\n");
+
+  loop::KernelBox asc_kernel8 = ge::loop::GetKernelBox(nodeptr4->GetOutDataAnchor(0));
+  EXPECT_EQ(asc_kernel8.Readable(), "tmp0 = ops.Load(\"x4:0\")\n"
+"tmp1 = ops.StoreReduction(\"BNTrainingReduce_4:0\", ops.Sum(tmp0, \"[d0, d1, d2, d3, d4]->[d1]\"))\n");
+
+  loop::KernelBox asc_kernel9 = ge::loop::GetKernelBox(nodeptr4->GetOutDataAnchor(1));
+  EXPECT_EQ(asc_kernel9.Readable(), "tmp0 = ops.Load(\"x4:0\")\n"
+"tmp1 = ops.Mul(tmp0, tmp0)\n"
+"tmp2 = ops.StoreReduction(\"BNTrainingReduce_4:1\", ops.Sum(tmp1, \"[d0, d1, d2, d3, d4]->[d1]\"))\n");
+
+  loop::KernelBox asc_kernel10 = ge::loop::GetKernelBox(nodeptr5->GetOutDataAnchor(0));
+  ASSERT_EQ(asc_kernel10.IsExternKernel(), true);
+
+  loop::KernelBox asc_kernel11 = ge::loop::GetKernelBox(nodeptr5->GetOutDataAnchor(1));
+  ASSERT_EQ(asc_kernel11.IsExternKernel(), true);
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringBNTrainingUpdate) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto sum = es_graph_->CreateInput(1, "sum", nullptr);
+    sum.SetSymbolShape({"s3"});
+    auto square_sum = es_graph_->CreateInput(2, "square_sum", nullptr);
+    square_sum.SetSymbolShape({"s3"});
+    auto scale = es_graph_->CreateInput(3, "scale", nullptr);
+    scale.SetSymbolShape({"s3"});
+    auto offset = es_graph_->CreateInput(4, "offset", nullptr);
+    offset.SetSymbolShape({"s3"});
+    auto mean = es_graph_->CreateInput(5, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(6, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+
+    auto bnt = es::BNTrainingUpdate(x, sum, square_sum, scale, offset, mean, variance, 1.0f, 1.0f);
+    bnt.batch_mean.SetSymbolShape({"s3"});
+    bnt.batch_variance.SetSymbolShape({"s3"});
+    bnt.mean.SetSymbolShape({"s3"});
+    bnt.variance.SetSymbolShape({"s3"});
+    bnt.y.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bnt.y, 0);
+    es_graph_->SetOutput(bnt.mean, 1);
+    es_graph_->SetOutput(bnt.variance, 2);
+    es_graph_->SetOutput(bnt.batch_mean, 3);
+    es_graph_->SetOutput(bnt.batch_variance, 4);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto x_nodeptr = cg->FindNode("x");
+  auto tmp_desc = x_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetOriginFormat(FORMAT_NHWC);
+  tmp_desc->SetFormat(FORMAT_NHWC);
+  tmp_desc->SetShape(GeShape({3, 2, 4, 5}));
+  auto nodeptr = cg->FindNode("BNTrainingUpdate_0");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel3 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(3));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel4 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(4));
+  ASSERT_FALSE(kernel.IsExternKernel());
+
+  EXPECT_EQ(kernel.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
+"tmp2 = ops.Load(\"sum:0\")\n"
+"tmp3 = ops.Div(tmp2, tmp1)\n"
+"tmp4 = ops.Load(\"square_sum:0\")\n"
+"tmp5 = ops.Mul(tmp3, tmp3)\n"
+"tmp6 = ops.Div(tmp4, tmp1)\n"
+"tmp7 = ops.Sub(tmp6, tmp5)\n"
+"tmp8 = ops.Load(\"x:0\")\n"
+"tmp9 = ops.Load(\"scale:0\")\n"
+"tmp10 = ops.Broadcast(tmp9, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp11 = ops.Load(\"offset:0\")\n"
+"tmp12 = ops.Broadcast(tmp11, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp13 = ops.Broadcast(tmp3, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp14 = ops.Broadcast(tmp7, \"[d3]->[d0, d1, d2, d3]\")\n"
+"tmp15 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
+"tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2, d3]\")\n"
+"tmp17 = ops.Add(tmp14, tmp16)\n"
+"tmp18 = ops.Sqrt(tmp17)\n"
+"tmp19 = ops.Sub(tmp8, tmp13)\n"
+"tmp20 = ops.Div(tmp19, tmp18)\n"
+"tmp21 = ops.Mul(tmp10, tmp20)\n"
+"tmp22 = ops.Add(tmp21, tmp12)\n"
+"tmp23 = ops.Store(\"BNTrainingUpdate_0:0\", tmp22)\n");
+  EXPECT_EQ(kernel1.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
+"tmp2 = ops.Load(\"sum:0\")\n"
+"tmp3 = ops.Div(tmp2, tmp1)\n"
+"tmp4 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp5 = ops.Broadcast(tmp4, \"[]->[d0]\")\n"
+"tmp6 = ops.Load(\"mean:0\")\n"
+"tmp7 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
+"tmp8 = ops.Broadcast(tmp7, \"[]->[d0]\")\n"
+"tmp9 = ops.Sub(tmp5, tmp8)\n"
+"tmp10 = ops.Mul(tmp9, tmp3)\n"
+"tmp11 = ops.Mul(tmp8, tmp6)\n"
+"tmp12 = ops.Add(tmp11, tmp10)\n"
+"tmp13 = ops.Store(\"BNTrainingUpdate_0:1\", tmp12)\n");
+  EXPECT_EQ(kernel2.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
+"tmp2 = ops.Load(\"sum:0\")\n"
+"tmp3 = ops.Div(tmp2, tmp1)\n"
+"tmp4 = ops.Load(\"square_sum:0\")\n"
+"tmp5 = ops.Mul(tmp3, tmp3)\n"
+"tmp6 = ops.Div(tmp4, tmp1)\n"
+"tmp7 = ops.Sub(tmp6, tmp5)\n"
+"tmp8 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+"tmp9 = ops.Broadcast(tmp8, \"[]->[d0]\")\n"
+"tmp10 = ops.Scalar(\"DT_FLOAT(1.000000)\")\n"
+"tmp11 = ops.Broadcast(tmp10, \"[]->[d0]\")\n"
+"tmp12 = ops.Load(\"variance:0\")\n"
+"tmp13 = ops.Sub(tmp9, tmp11)\n"
+"tmp14 = ops.Mul(tmp13, tmp7)\n"
+"tmp15 = ops.Mul(tmp11, tmp12)\n"
+"tmp16 = ops.Add(tmp15, tmp14)\n"
+"tmp17 = ops.Store(\"BNTrainingUpdate_0:2\", tmp16)\n");
+  EXPECT_EQ(kernel3.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
+"tmp2 = ops.Load(\"sum:0\")\n"
+"tmp3 = ops.Div(tmp2, tmp1)\n"
+"tmp4 = ops.Store(\"BNTrainingUpdate_0:3\", tmp3)\n");
+  EXPECT_EQ(kernel4.Readable(), "tmp0 = ops.Scalar(\"DT_FLOAT(24)\")\n"
+"tmp1 = ops.Broadcast(tmp0, \"[]->[d0]\")\n"
+"tmp2 = ops.Load(\"sum:0\")\n"
+"tmp3 = ops.Div(tmp2, tmp1)\n"
+"tmp4 = ops.Load(\"square_sum:0\")\n"
+"tmp5 = ops.Mul(tmp3, tmp3)\n"
+"tmp6 = ops.Div(tmp4, tmp1)\n"
+"tmp7 = ops.Sub(tmp6, tmp5)\n"
+"tmp8 = ops.Store(\"BNTrainingUpdate_0:4\", tmp7)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, LoweringBNTrainingUpdateNCHW) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    auto sum = es_graph_->CreateInput(1, "sum", nullptr);
+    sum.SetSymbolShape({"s3"});
+    auto square_sum = es_graph_->CreateInput(2, "square_sum", nullptr);
+    square_sum.SetSymbolShape({"s3"});
+    auto scale = es_graph_->CreateInput(3, "scale", nullptr);
+    scale.SetSymbolShape({"s3"});
+    auto offset = es_graph_->CreateInput(4, "offset", nullptr);
+    offset.SetSymbolShape({"s3"});
+    auto mean = es_graph_->CreateInput(5, "mean", nullptr);
+    mean.SetSymbolShape({"s3"});
+    auto variance = es_graph_->CreateInput(6, "variance", nullptr);
+    variance.SetSymbolShape({"s3"});
+
+    auto bnt = es::BNTrainingUpdate(x, sum, square_sum, scale, offset, mean, variance, 1.0f, 1.0f);
+    bnt.batch_mean.SetSymbolShape({"s3"});
+    bnt.batch_variance.SetSymbolShape({"s3"});
+    bnt.mean.SetSymbolShape({"s3"});
+    bnt.variance.SetSymbolShape({"s3"});
+    bnt.y.SetSymbolShape({"s0", "s1", "s2", "s3"});
+    es_graph_->SetOutput(bnt.y, 0);
+    es_graph_->SetOutput(bnt.mean, 1);
+    es_graph_->SetOutput(bnt.variance, 2);
+    es_graph_->SetOutput(bnt.batch_mean, 3);
+    es_graph_->SetOutput(bnt.batch_variance, 4);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto x_nodeptr = cg->FindNode("x");
+  auto tmp_desc = x_nodeptr->GetOpDesc()->MutableOutputDesc(0);
+  tmp_desc->SetOriginFormat(FORMAT_NHWC);
+  tmp_desc->SetFormat(FORMAT_NHWC);
+  tmp_desc->SetShape(GeShape({3, 2, 4, 5}));
+  auto nodeptr = cg->FindNode("BNTrainingUpdate_0");
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel1 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(1));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel2 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(2));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel3 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(3));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  auto kernel4 = ge::loop::GetKernelBox(nodeptr->GetOutDataAnchor(4));
+  ASSERT_FALSE(kernel.IsExternKernel());
+}
+
 class TestCounter : public Counter {
 public:
   TestCounter() = default;
