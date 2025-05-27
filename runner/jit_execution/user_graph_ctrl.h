@@ -26,7 +26,7 @@
 
 namespace ge {
 namespace {
-const size_t kDefaultJitExeThreadPoolSize = 8u;
+constexpr uint32_t kDefaultJitExeThreadPoolSize = 8U;
 }
 class JitExecutorPool {
  public:
@@ -59,7 +59,7 @@ class UserGraphControl {
   }
 
   Status AddGraphInstance();
-  void RunGraphAsync(std::unique_ptr<UserGraphExecution> task);
+  void RunGraphAsync(std::unique_ptr<UserGraphExecution> &task);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
 

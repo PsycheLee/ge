@@ -40,7 +40,7 @@ struct UserGraphExecution {
   std::string ToString() {
     std::stringstream ss;
     ss << "ExeTask inputs_size: [" << rt_inputs.size() << "],";
-    for (size_t i = 0u; i < external_inputs.size(); ++i) {
+    for (size_t i = 0U; i < external_inputs.size(); ++i) {
       auto ge_tensor = TensorAdapter::AsGeTensor(external_inputs[i]);
       ss << i << ":[";
       ss << "shape:[" << ge_tensor.GetTensorDesc().GetShape().ToString() << "],";
@@ -69,7 +69,7 @@ class JitExecutor {
   JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
-                        const rtStream_t stream);
+                        rtStream_t stream);
 
  private:
   InnerSession &inner_session_;
@@ -78,9 +78,9 @@ class JitExecutor {
   CompileContext &compile_context_;
   std::mutex &mutex_;
   std::map<const GuardedExecutionPoint *, uint32_t> geps_to_inner_ge_graph_id_;
-  rtStream_t stream_;
+  rtStream_t stream_{nullptr};
   std::shared_ptr<ge::Allocator> device_allocator_;
-  int32_t device_id_;
+  int32_t device_id_{-1};
   std::vector<uint32_t> compiled_ge_graph_id_;
 };
 }  // namespace ge
