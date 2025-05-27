@@ -22,8 +22,9 @@ class KernelTaskProducer : public TaggedTaskProducer {
   ~KernelTaskProducer() noexcept;
   TaskPackage Produce() override;
   ge::Status Recycle(TaskPackage &package) override;
+  ge::Status EndUp() override;
 
- private:
+ public:
   ge::Status Prepare(const void *execution_data) override;
   ge::Status StartUp() override;
   ge::Status DoRecycleTask(ExecTask &task) override;
@@ -48,7 +49,8 @@ class KernelTaskProducer : public TaggedTaskProducer {
       Node *node, std::map<size_t, int64_t> &node_id_to_recovery_indegree,
       std::priority_queue<ExecTask *, std::vector<ExecTask *>, ExecTaskCompare> &priority_start_task_queue);
   void RecoverNodeInDegrees(ExecutionData *execution_data);
-  void ReInit();
+  ge::Status ReInit();
+  void RecoveryPriorityQueue();
 
   std::priority_queue<ExecTask *, std::vector<ExecTask*>, ExecTaskCompare> priority_task_queue_;
   TaskAllocator task_allocator_;
@@ -62,8 +64,6 @@ class KernelTaskProducer : public TaggedTaskProducer {
 
   // 记录第一个SwtichNotify之前的任务
   std::vector<ExecTask *> start_tasks_;
-  // 记录已经下发的start task的下标
-  size_t start_index_{0U};
 
   // 记录下发的顺序
   size_t ordered_task_id_{0U};

@@ -27,6 +27,7 @@ class TaskProducer {
     (void)package;
     return ge::SUCCESS;
   }
+  virtual ge::Status EndUp() = 0;
 };
 }  // namespace gert
 

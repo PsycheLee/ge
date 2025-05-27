@@ -149,6 +149,7 @@ KernelStatus TaskScheduler::Schedule() {
   WakeupWorkers();
   while (true) {
     if (!ExecuteTasks(exec_worker_group_ids)) {
+      GE_ASSERT_SUCCESS(EndUp());
       SleepWorkers();
       return kStatusSuccess;
     }
@@ -185,6 +186,7 @@ KernelStatus TaskScheduler::Schedule(int sub_graph_type, ExecutorSubscriber *es)
   }
   while (true) {
     if (!ExecuteTasks(exec_worker_group_ids)) {
+      GE_ASSERT_SUCCESS(EndUp());
       SleepWorkers();
       es->callback(sub_graph_type, es->arg, kModelEnd, nullptr, kStatusSuccess);
       if (gert::GlobalProfilingWrapper::GetInstance()->IsEnabled(gert::ProfilingType::kTaskTime)) {
@@ -217,6 +219,11 @@ ge::Status TaskScheduler::StartUp() {
   total_completed_count_ = 0U;
   total_submitted_count_ = 0U;
   force_quit_ = false;
+  return ge::SUCCESS;
+}
+
+ge::Status TaskScheduler::EndUp() {
+  GE_ASSERT_SUCCESS(task_producer_->EndUp());
   return ge::SUCCESS;
 }
 
