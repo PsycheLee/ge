@@ -8,6 +8,7 @@
   "blockDim": 1,
   "magic": "RT_DEV_BINARY_MAGIC_ELF",
   "KBHit" : true,
+  "supportSuperKernel":"9223372036854775809",
   "runInfo":{
     "block_dim":4,
     "local_memory_size": 4294967296,

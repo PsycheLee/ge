@@ -78,7 +78,8 @@ class TbeJsonFileParse {
       {kKeyCompileResult, &TbeJsonFileParse::ParseCompileResult},
       {kKeyDfxOption, &TbeJsonFileParse::ParseOpDfxOptions},
       {kKeyLocalMemSize, &TbeJsonFileParse::ParseLocalMemSize},
-      {kRunInfo, &TbeJsonFileParse::ParseAndSetTilingInfo}
+      {kRunInfo, &TbeJsonFileParse::ParseAndSetTilingInfo},
+      {kSupportSuperKernel, &TbeJsonFileParse::ParseSuperKernelSupportFlag}
   };
   size_t total_param_size_{0};
   TbeJsonFileParse& operator=(const TbeJsonFileParse& op) {
@@ -166,6 +167,7 @@ class TbeJsonFileParse {
   bool IsMixDynamicTaskRatio() const;
 
   const std::string& GetAttrPrefix() const;
+  Status ParseSuperKernelSupportFlag();
 };
 using TbeJsonFileParsePtr = std::shared_ptr<TbeJsonFileParse>;
 }  // namespace fe

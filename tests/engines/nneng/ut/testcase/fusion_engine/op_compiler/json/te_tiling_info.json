@@ -17,5 +17,6 @@
       "tiling_key": 1,
       "tiling_data": "10",
       "type":[1,1,1,1]
-    }
+    },
+    "supportSuperKernel": 1
   }

@@ -39,7 +39,8 @@ const std::unordered_map<std::string, std::string> kCoreTypeMapping {
     {kCoreTypeMixVectorCore, kCoreTypeMixVectorCore},
     {kCoreTypeMixAICore, kCoreTypeMixAICore}
 };
-const std::unordered_set<std::string> kMteMc2Ops {"MoeDistributeDispatch", "MoeDistributeCombine"};
+const std::unordered_set<std::string> kAicoreTaskOps {"MoeDistributeDispatch", "MoeDistributeCombine",
+    "MoeDistributeDispatchV2", "MoeDistributeCombineV2"};
 const std::string kShortSocA2 = "Ascend910B";
 constexpr char const *kMemoryCheckKey = "oom";
 bool IsThirdClassOp(const ge::OpDescPtr &op_desc) {
@@ -56,8 +57,8 @@ bool IsCustomGenTaskOp(const ge::OpDescPtr &op_desc) {
     return false;
   }
   if (PlatformUtils::Instance().GetShortSocVersion() != kShortSocA2 &&
-      kMteMc2Ops.count(op_desc->GetType()) > 0) {
-    FE_LOGI("MC2 op[%s,%s] would gen aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
+      kAicoreTaskOps.count(op_desc->GetType()) > 0) {
+    FE_LOGI("Op[%s,%s] would gen aicore taskdef instead of ffts+.", op_desc->GetNamePtr(), op_desc->GetTypePtr());
     return false;
   }
   // 这些算子自行定义了gentask方法，依赖ffts+流程，注册关键字IMPL_OP_CT
@@ -212,6 +213,20 @@ Status TbeJsonFileParse::ParseTvmBlockDim() {
   }
   FE_LOGD("Op[%s], ParseTvmBlockDim: %d.", op_desc_->GetName().c_str(), block_dim);
   SetRelatedNodesInt(ge::TVM_ATTR_NAME_BLOCKDIM, block_dim);
+  return SUCCESS;
+}
+
+Status TbeJsonFileParse::ParseSuperKernelSupportFlag() {
+  int64_t sk_supp = -1;
+  if (json_parser_impl_->ParseJsonAttr(false, kSupportSuperKernel, sk_supp, sk_supp) == FAILED) {
+    REPORT_FE_ERROR("[ParseJson][ParseSuperKernelSupportFlag] Get supportSuperKernel for node[%s] failed.",
+                    op_desc_->GetNamePtr());
+    return FAILED;
+  }
+  FE_LOGD("Op[%s], parse supportSuperKernel flag: %d.", op_desc_->GetNamePtr(), sk_supp);
+  if (sk_supp != -1) {
+    SetRelatedNodesInt(kSupportSuperKernel, sk_supp);
+  }
   return SUCCESS;
 }
 
