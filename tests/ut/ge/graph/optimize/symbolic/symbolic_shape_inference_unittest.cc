@@ -27,6 +27,7 @@
 #include "register/op_impl_register_v2_impl.h"
 #include <common_error_codes.h>
 #include "graph/optimize/symbolic/shape_env_guarder.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
 
 namespace ge {
 REG_OP(Pow)
@@ -626,10 +627,13 @@ TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
       ->MutableOutputDesc(0)
       ->GetOrCreateAttrsGroup<SymbolicDescAttr>()
       ->symbolic_tensor.SetSymbolShape(symol_shape);
-  SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
+  
+  ASSERT_EQ(SymbolicInfoPreProcessor::Run(graph), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(reshape_node->GetAllInDataAnchorsSize(), 2);
 
-  reshape_node = graph->FindFirstNodeMatchType(RESHAPE);
+  SymbolicShapeInference ssi;
+  ASSERT_EQ(ssi.Infer(graph), ge::GRAPH_SUCCESS);
+
   ASSERT_NE(reshape_node, nullptr);
   auto op_desc = reshape_node->GetOpDesc();
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();

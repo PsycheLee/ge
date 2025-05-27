@@ -271,10 +271,6 @@ class GraphManager : public ProcessNodeEngineImpl {
     GraphBuilder builder;
   };
 
-  Status AbnormalReshapeRecovery(ge::ComputeGraphPtr &compute_graph) const;
-  Status InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const;
-  Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const;
-  Status GraphOptimizerBeforeAutofuse(ge::ComputeGraphPtr &compute_graph) const;
   void UpdateDynamicParams(std::string &input_shape, std::string &dynamic_dims, int32_t &dynamic_node_type,
                            const std::map<std::string, std::string> &graph_options) const;
   void AddGraphNode(GraphId graph_id, const GraphNodePtr &graph_node);

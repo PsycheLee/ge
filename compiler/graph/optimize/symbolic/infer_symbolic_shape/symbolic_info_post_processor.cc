@@ -11,7 +11,6 @@
 
 #include "graph/attribute_group/attr_group_symbolic_desc.h"
 #include "graph/attribute_group/attr_group_shape_env.h"
-#include "graph/compute_graph.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/optimize/symbolic/codegen/guard_codegen.h"
 
@@ -19,6 +18,7 @@ namespace ge {
 namespace {
 const std::string kSymbolInferShapeCacheKey = "_symbol_infer_shape_merge_key";
 const std::string kAllSymbolNum = "_all_symbol_num";
+constexpr char const *kCastInsertBeforeAutoFuse = "_is_insert_before_autofuse";
 
 /**
  * 仅针对autofuse节点，key相同的autofuse在lowring时的infershape阶段可以merge，使用同一个infershape节点
@@ -72,6 +72,20 @@ Status MarkAllSymNum(const ComputeGraphPtr &graph) {
   GELOGD("[%s] all symbol num is: %zu.", graph->GetName().c_str(), all_sym_num);
   return GRAPH_SUCCESS;
 }
+
+Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) {
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (AttrUtils::HasAttr(node->GetOpDesc(), kCastInsertBeforeAutoFuse)) {
+      // 控制子图场景
+      const auto owner_graph = node->GetOwnerComputeGraph();
+      GE_ASSERT_NOTNULL(owner_graph);
+      GE_ASSERT_SUCCESS(owner_graph->RemoveNode(node));
+      GELOGI("Delete node:%s(%s) after autofuse", node->GetName().c_str(), node->GetType().c_str());
+    }
+  }
+  return GRAPH_SUCCESS;
+}
 } // namespace
 Status SymbolicInfoPostProcessor::Run(const ComputeGraphPtr &graph) {
   GE_ASSERT_SUCCESS(MarkAllSymNum(graph));
@@ -79,6 +93,7 @@ Status SymbolicInfoPostProcessor::Run(const ComputeGraphPtr &graph) {
 
   GuardCodegen guard_codegen{};
   GE_ASSERT_SUCCESS(guard_codegen.GuardFuncCodegenAndCompile(graph));
+  GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(graph));
   return SUCCESS;
 }
 } // namespace ge

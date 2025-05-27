@@ -29,6 +29,7 @@
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "stub/gert_runtime_stub.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
 
 namespace ge {
 class SymbolicShapeComputeST : public testing::Test {
@@ -2695,10 +2696,12 @@ TEST_F(SymbolicShapeComputeST, test_abnormal_reshape) {
       ->MutableOutputDesc(0)
       ->GetOrCreateAttrsGroup<SymbolicDescAttr>()
       ->symbolic_tensor.SetSymbolShape(symol_shape);
+
+  ASSERT_EQ(SymbolicInfoPreProcessor::Run(graph), ge::GRAPH_SUCCESS);
+  EXPECT_EQ(reshape_node->GetAllInDataAnchorsSize(), 2);
+
   SymbolicShapeInference ssi;
   ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
-
-  reshape_node = graph->FindFirstNodeMatchType(RESHAPE);
   ASSERT_NE(reshape_node, nullptr);
   auto op_desc = reshape_node->GetOpDesc();
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
