@@ -1836,7 +1836,8 @@ class TestFusedGraphByApi():
         store1 = ascir_api.Store(NpuKernel0Graph, add0, offset=10, axis=[z0, z1])
         # store0, strore1 写到同一个output上，偏移不同
         buf0 = ascir_api.Output(NpuKernel0Graph, [store0, store1], dtype=ascir.dtypes.float16)
-        buf1 = ascir_api.Output(NpuKernel0Graph, store1, dtype=ascir.dtypes.float16)
+        buf1 = ascir_api.Output(NpuKernel0Graph, store1) # infer
+        assert buf1.dtype == ascir.dtypes.float16
         print(ascir.utils.debug_str(NpuKernel0Graph))
         return NpuKernel0Graph
 

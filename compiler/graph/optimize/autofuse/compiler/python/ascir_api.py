@@ -240,7 +240,8 @@ def Output(owner_graph: ascir.HintGraph,
     index = meta.output_indices
     meta.output_indices += 1
     op.attr.ir_attr.index = index
-    op.y.dtype = dtype
+    if dtype is not None:
+        op.y.dtype = dtype
     op.infer_dtype()
     return op.y
 
