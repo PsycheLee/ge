@@ -145,7 +145,10 @@ ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &co
       GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
     if (entity->GetStream() != nullptr) {
-      rtError_t ret = rtStreamDestroy(entity->GetStream());
+      rtError_t ret = rtStreamAbort(entity->GetStream());
+      GELOGI("Call rtStreamAbort ret:%d", ret);
+      GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
+      ret = rtStreamDestroy(entity->GetStream());
       GELOGI("Call rtStreamDestroy ret:%d", ret);
       GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
@@ -371,6 +374,32 @@ ge::Status CommLinkManager::QueryRegisterMemStatus(uint64_t comm_id, RegisterMem
     ret = ge::SUCCESS;
   }
   return ret;
+}
+
+ge::Status CommLinkManager::RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) {
+  std::lock_guard<std::mutex> map_lock(map_mutex_);
+  std::vector<HcclComm> comms;
+  for (auto &comm_to_status : comm_to_status_) {
+    comms.emplace_back(comm_to_status.second.comm);
+  }
+  std::vector<HcclMem> hccl_mems;
+  for (const auto &mem_info : mem_infos) {
+    HcclMem hccl_mem = {};
+    hccl_mem.type = static_cast<HcclMemType>(mem_info.mem_type);
+    hccl_mem.addr = ge::ValueToPtr(mem_info.addr);
+    hccl_mem.size = mem_info.size;
+    hccl_mems.emplace_back(hccl_mem);
+  }
+  const auto start = std::chrono::steady_clock::now();
+  auto ret = HcclAdapter::GetInstance().HcclRemapRegistedMemory(&comms[0], &hccl_mems[0],
+      comms.size(), hccl_mems.size());
+  GE_CHK_BOOL_RET_STATUS(ret == HCCL_SUCCESS, ge::FAILED,
+                         "Failed to invoke HcclRemapRegistedMemory, ret = %d",
+                         static_cast<int32_t>(ret));
+  const auto end = std::chrono::steady_clock::now();
+  const auto cost = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  GELOGI("RemapRegistedMemory success, mem info size = %zu, cost = %ld", mem_infos.size(), cost);
+  return ge::SUCCESS;
 }
 
 void CommLinkManager::SetCommEntityManager(CommEntityManager *comm_entity_manager) {

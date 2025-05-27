@@ -366,7 +366,9 @@ bool PassUtils::GetPerm(const NodePtr &node, const uint32_t kTransposeInputPerm,
   // Type Transpose
   const GeTensor *perm_tensor =
       OpDescUtils::GetInputConstData(OpDescUtils::CreateOperatorFromNode(node), kTransposeInputPerm);
-  GE_ASSERT_NOTNULL(perm_tensor);
+  if (perm_tensor == nullptr) {
+    return false;
+  }
   const auto &tensor_desc = perm_tensor->GetTensorDesc();
   const auto shape_size = tensor_desc.GetShape().GetShapeSize();
   if (tensor_desc.GetDataType() == DT_INT32) {

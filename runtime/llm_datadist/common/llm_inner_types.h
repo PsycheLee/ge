@@ -70,6 +70,14 @@ struct LinkInfo {
   InnerClusterInfo cluster_infos[0];
 };
 
+enum class LLMMemType : uint32_t { MEM_TYPE_DEVICE = 0U, MEM_TYPE_HOST = 1U };
+
+struct LLMMemInfo {
+  LLMMemType mem_type = LLMMemType::MEM_TYPE_DEVICE;
+  uint64_t addr = 0UL;
+  uint64_t size = 0UL;
+};
+
 struct CacheKey {
   uint64_t prompt_cluster_id;
   int64_t prompt_cache_id = -1;

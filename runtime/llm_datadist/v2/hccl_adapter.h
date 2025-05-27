@@ -34,6 +34,8 @@ using HcclBatchPutFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, Hcc
                                         rtStream_t stream);
 using HcclBatchGetFunc = HcclResult (*)(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                         rtStream_t stream);
+using HcclRemapRegistedMemoryFunc = HcclResult (*)(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
+                                                   uint64_t arraySize);
 class HcclAdapter {
  public:
   static HcclAdapter &GetInstance();
@@ -55,6 +57,8 @@ class HcclAdapter {
                           rtStream_t stream);
   HcclResult HcclBatchGet(HcclComm comm, uint32_t remote_rank, HcclOneSideOpDesc *desc, uint32_t desc_num,
                           rtStream_t stream) const;
+  HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
+                                     uint64_t arraySize) const;
   HcclAdapter(const HcclAdapter &) = delete;
   HcclAdapter(const HcclAdapter &&) = delete;
   HcclAdapter &operator=(const HcclAdapter &) = delete;
@@ -75,6 +79,7 @@ class HcclAdapter {
   HcclCommDestroyFunc hccl_comm_destroy_func_{};
   HcclBatchPutFunc hccl_batch_put_func_{};
   HcclBatchGetFunc hccl_batch_get_func_{};
+  HcclRemapRegistedMemoryFunc hccl_remap_registed_memory_func_{};
 };
 }  // namespace llm
 

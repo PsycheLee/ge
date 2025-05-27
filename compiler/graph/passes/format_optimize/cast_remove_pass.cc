@@ -40,6 +40,7 @@ Status CastRemovePass::Run(NodePtr &node) {
   if (nodes_to_fuse.empty()) {
     return SUCCESS;
   }
+  GE_ASSERT_NOTNULL(end_node);
   OpDescPtr end_op_desc = end_node->GetOpDesc();
   if (end_op_desc == nullptr) {
     REPORT_INNER_ERROR("E19999", "op_desc of end_node is nullptr, check invalid");

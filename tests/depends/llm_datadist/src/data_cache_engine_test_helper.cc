@@ -168,6 +168,13 @@ HcclResult HcclApiStub::HcclBatchGet(HcclComm comm,
   return HCCL_SUCCESS;
 }
 
+HcclResult HcclApiStub::HcclRemapRegistedMemory(HcclComm *comm,
+                                                  HcclMem *memInfoArray,
+                                                  uint64_t commSize,
+                                                  uint64_t arraySize) {
+  return HCCL_SUCCESS;
+}
+
 HcclApiStub &HcclApiStub::GetInstance() {
   if (instance_ != nullptr) {
     return *instance_;
@@ -222,6 +229,10 @@ void *MockMmpaForHcclApi::DlSym(void *handle, const char *func_name) {
   } else if (std::string(func_name) == "HcclBatchGet") {
     auto ptr = &HcclBatchGet;
     GELOGI("HcclBatchGGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+    return reinterpret_cast<void *>(ptr);
+  } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+    auto ptr = &HcclRemapRegistedMemory;
+    GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
     return reinterpret_cast<void *>(ptr);
   }
   return nullptr;

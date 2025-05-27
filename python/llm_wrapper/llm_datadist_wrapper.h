@@ -30,6 +30,8 @@ using PullCacheParamTuple = std::tuple<int64_t, uint32_t, std::vector<uint64_t>,
 
 using CacheKeyTuple = std::tuple<uint64_t, int64_t, uint64_t, uint64_t, uint64_t, uint64_t, bool>;
 
+using MemInfoTuple = std::tuple<uint32_t, uint64_t, uint64_t>;
+
 using CopyCacheParamTuple = std::tuple<int64_t,
                                        int64_t,
                                        uint32_t,
@@ -58,6 +60,8 @@ class LLMDataDistWrapper {
   static PullCacheParam UnpackPullCacheParam(const PullCacheParamTuple &pull_cache_param_tuple);
   static TransferCacheConfig UnpackTransferCacheConfig(const TransferCacheConfigTuple &transfer_cache_config_tuple);
   static TransferBlockConfig UnpackTransferBlockConfig(const TransferBlockConfigTuple &transfer_block_config_tuple);
+  static LLMMemInfo UnpackMemInfo(const MemInfoTuple &mem_info_tuple);
+  static std::vector<LLMMemInfo> UnpackMemInfos(const std::vector<MemInfoTuple> &mem_info_tuples);
 
   static ge::Status CheckLinkStatus(uint64_t remote_cluster_id);
   static std::pair<ge::Status, std::vector<ge::Status>> LinkClusters(

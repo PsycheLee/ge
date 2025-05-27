@@ -41,6 +41,8 @@ class HcclApiStub {
                                   rtStream_t stream);
   virtual HcclResult HcclBatchGet(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                                   rtStream_t stream);
+  virtual HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
+                                               uint64_t arraySize);
   static void SetStub(std::unique_ptr<HcclApiStub> instance);
 
  private:
@@ -100,6 +102,10 @@ class MockMmpaForHcclApi : public ge::MmpaStubApiGe {
     return HcclApiStub::GetInstance().HcclBatchGet(comm, remoteRank, desc, descNum, stream);
   }
   static void HcclCommConfigInit(HcclCommConfig *config) {
+  }
+  static HcclResult HcclRemapRegistedMemory(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize,
+      uint64_t arraySize) {
+    return HcclApiStub::GetInstance().HcclRemapRegistedMemory(comm, memInfoArray, commSize, arraySize);
   }
 };
 

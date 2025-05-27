@@ -72,7 +72,7 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
 }
 
 ge::Status ConvertRtError(rtError_t ret) {
-  return ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT ? ge::LLM_TIMEOUT : ge::FAILED;
+  return ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT ? ge::LLM_TIMEOUT : RT_ERROR_TO_GE_STATUS(ret);
 }
 }  // namespace
 
@@ -139,9 +139,6 @@ ge::Status D2DDataTransferJob::GenerateSendTask(const CacheEntry &cache_entry, c
 ge::Status D2DDataTransferJob::PullCache() {
   const auto start = std::chrono::steady_clock::now();
   const auto stream = comm_entity_->GetStream();
-  GE_DISMISSABLE_GUARD(stream, [stream]() -> void {
-    GE_CHK_RT(rtStreamAbort(stream));
-  });
   BufferedSender buffered_sender;
   buffered_sender.Initialize(*comm_entity_, stream, false);
   GELOGI("task num = %zu", send_tasks_.size());
@@ -163,7 +160,6 @@ ge::Status D2DDataTransferJob::PullCache() {
   auto &recv_statistic_info = comm_entity_->GetRecvStatisticInfo();
   StatisticManager::UpdateCost(cost, recv_statistic_info.pull_times, recv_statistic_info.pull_min_cost,
                                recv_statistic_info.pull_max_cost, recv_statistic_info.pull_total_cost);
-  GE_DISMISS_GUARD(stream);
   return ge::SUCCESS;
 }
 }  // namespace llm

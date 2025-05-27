@@ -9,7 +9,6 @@
 
 #include "user_graph_ctrl.h"
 
-namespace ge {
 #define JIT_CTRL_ASSERT(exp, ...)               \
   do {                                          \
     bool tmp_ret = (exp);                       \
@@ -24,7 +23,7 @@ namespace ge {
 #define JIT_CTRL_ASSERT_TRUE(v, ...) JIT_CTRL_ASSERT(((v)), __VA_ARGS__)
 #define JIT_CTRL_ASSERT_SUCCESS(v, ...) JIT_CTRL_ASSERT(((v) == ge::SUCCESS), __VA_ARGS__)
 #define JIT_CTRL_ASSERT_RT_OK(v, ...) JIT_CTRL_ASSERT(((v) == 0), __VA_ARGS__)
-
+namespace ge {
 Status JitExecutorPool::AddJitExecutor(unique_ptr<JitExecutor> &jit_executor) {
   auto idle_executor = jit_executor.get();
   std::lock_guard<std::mutex> locker(executors_mutex_);
@@ -79,7 +78,7 @@ Status UserGraphControl::Finalize() {
   while (!jit_futures_.empty()) {
     try {
       GELOGI("Wait jit thread to finish.");
-      Status ret_status = jit_futures_.front().get();
+      const Status ret_status = jit_futures_.front().get();
       if (ret_status != SUCCESS) {
         REPORT_CALL_ERROR("E19999", "UserGraph %u run failed", user_graph_id_);
         GELOGE(ret_status, "[UserGraphCtrl][RunGraphAsync] UserGraph %u run failed", user_graph_id_);
@@ -101,13 +100,13 @@ Status UserGraphControl::AddGraphInstance() {
   JIT_CTRL_ASSERT_NOTNULL(jit_executor, "[Session:%lu][UserGraph:%u]Failed to create jit executor instance.",
                           inner_session_.GetSessionId(), user_graph_id_);
   jit_executor_pool_.AddJitExecutor(jit_executor);
-  auto size = jit_executor_pool_.Size();
+  const auto size = jit_executor_pool_.Size();
   GELOGD("[AddGraphInstance]Add new jit executor for graph[%u], total instance is %zu.", user_graph_id_,
          size);
   return SUCCESS;
 }
 
-void UserGraphControl::RunGraphAsync(std::unique_ptr<UserGraphExecution> task) {
+void UserGraphControl::RunGraphAsync(std::unique_ptr<UserGraphExecution> &task) {
   GELOGI("RunGraphAsync USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
   std::lock_guard<std::mutex> lock(add_execution_mutex_);
   executions_.push(std::move(task));

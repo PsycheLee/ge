@@ -503,6 +503,54 @@ TEST_F(TransopFusionOptimizeTest, test_framework_transop_breath_fusion_not_fuse)
   EXPECT_EQ(graph.GetDirectNode().size(), 6);
 }
 
+TEST_F(TransopFusionOptimizeTest, test_framework_dim1_transpose_noreplace) {
+  auto transpose1 = OP_CFG(TRANSPOSE).TensorDesc(FORMAT_NCHW, DT_FLOAT, {16, 32, 64, 128});
+  auto transpose2 = OP_CFG(TRANSPOSE).TensorDesc(FORMAT_NCHW, DT_FLOAT, {-1, -1, -1, -1});
+  auto data1 = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {16, 32, 64, 128});
+  auto data2 = OP_CFG(DATA).InCnt(1).OutCnt(1).TensorDesc(FORMAT_NCHW, ge::DT_FLOAT, {-1, -1, -1, -1});
+  DEF_GRAPH(transGraph) {
+    CHAIN(NODE("data1", data1)->EDGE(0, 0)->NODE("transpose1", transpose1));
+    CHAIN(NODE("data2", data2)->EDGE(0, 0)->NODE("transpose2", transpose2));
+    CHAIN(NODE("transpose1", transpose1)->EDGE(0, 0)->NODE("netoutput1", NETOUTPUT));
+    CHAIN(NODE("transpose2", transpose2)->EDGE(0, 1)->NODE("netoutput1", NETOUTPUT));
+  };
+
+  auto graph = ToComputeGraph(transGraph);
+  GE_DUMP(graph, "Input ComputeGraph");
+  map<string, uint32_t> name_index;
+  name_index.emplace("x", 0);
+  name_index.emplace("perm", 1);
+  for (auto &node : graph->GetAllNodes()) {
+    if (node->GetType() == TRANSPOSE) {
+      if (node != nullptr && node->GetOpDesc()) {
+        node->GetOpDesc()->UpdateInputName(name_index);
+      }
+      node->GetOpDesc()->MutableInputDesc(0)->SetUnknownDimNumShape();
+    }
+    if (node->GetName() == "transpose2") {
+      gert::SymbolShape symbol_shape({
+        Symbol("s0"),
+        Symbol(1),
+        Symbol("s1"),
+        Symbol(10),
+      });
+      const auto attr = node->GetOpDesc()->MutableInputDesc(0)->GetOrCreateAttrsGroup<SymbolicDescAttr>();
+      attr->symbolic_tensor.SetSymbolShape(symbol_shape);
+    }
+  }
+  std::shared_ptr<Dim1TransposeToSqueezePass> pass = std::make_shared<Dim1TransposeToSqueezePass>();
+  for (auto &node : graph->GetAllNodes()) {
+    Status ret = pass->Run(node);
+    EXPECT_EQ(ret, SUCCESS);
+  }
+  GE_DUMP(graph, "Input ComputeGraph");
+  EXPECT_EQ(graph->GetDirectNode().size(), 5);
+  auto transpose_1 = graph->FindNode("transpose1");
+  auto transpose_2 = graph->FindNode("transpose2");
+  EXPECT_NE(transpose_1, nullptr);
+  EXPECT_NE(transpose_2, nullptr);
+}
+
 TEST_F(TransopFusionOptimizeTest, test_framework_dim1_transpose_replace_squeeze_unsqueeze) {
   vector<int16_t> perm1{0, 3, 1, 2};
   GeTensorDesc tensor_desc1(GeShape(vector<int64_t>{4}), FORMAT_ND, DT_UINT16);
