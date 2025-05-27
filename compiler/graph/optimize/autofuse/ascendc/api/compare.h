@@ -164,64 +164,85 @@ template <typename InT, typename OutT>
 inline __aicore__ void CompareScalarExtendGtInt32(const LocalTensor<OutT>& dst, const LocalTensor<InT>& src0,
   const InT scalar_src1, const uint32_t cal_cnt, LocalTensor<uint8_t>& tmp_buf)
 {
-  // cal_cnt取32B取整得到cal_cnt_align
-  // cal_cnt 小于tmp_buffer的1/2大小, 则构造cal完整的tensor_src1   // 用例构造是这个情况
-  // cal_cnt 大于tmp_bffer的1/2大小, 按照tmp_buff的一半构造tensor_src1
-
-  uint32_t tmp_buf_size = tmp_buf.GetSize() * sizeof(uint8_t) / sizeof(int32_t); // 单位:sizeof int32_t
-
-  LocalTensor<InT> tensor_src1 = tmp_buf[0].template ReinterpretCast<InT>();
-  uint32_t tensor_src1_size;
-  if (cal_cnt <= (tmp_buf_size / 2)) {
-    tensor_src1_size = cal_cnt;
-    tensor_src1.SetSize(tensor_src1_size);
-    Duplicate(tensor_src1, scalar_src1, tensor_src1_size);
+  //计算tmp_buf_size - 32B(scalar占用)
+  uint32_t tmp_buf_size = tmp_buf.GetSize() * sizeof(uint8_t) - ONE_BLK_SIZE; // 单位:sizeof uint8_t
+  uint32_t loop_cnt;
+  uint32_t repeat_times = MAX_REPEAT_NUM;
+  uint32_t one_blk_num = KernelUtils::BlkSize<InT>();
+  uint32_t one_repeat_num = KernelUtils::RptSize<InT>();
+  //当tmp_bnf_size > ONE_REPEAT_BYTE_SIZE * MAX_REPEAT_NUM时，每次迭代重复MAX_REPEAT_NUM次，
+  //当不够时，重新计算repeat_times,由于每次repeat计算256字节，当cast<half><unsigned char>时可以保证32B对齐
+  if (tmp_buf_size >= (ONE_REPEAT_BYTE_SIZE * MAX_REPEAT_NUM)) {
+    loop_cnt = cal_cnt / (one_repeat_num * MAX_REPEAT_NUM);
   } else {
-     // 向下32对齐，因为后面会有cast加offset, 必须保证cast的对齐
-    tensor_src1_size = KernelUtils::BlkFloorAlign<uint8_t>((tmp_buf_size / 2)); 
-    tensor_src1.SetSize(tensor_src1_size);
-    Duplicate(tensor_src1, scalar_src1, tensor_src1_size);
+    repeat_times = tmp_buf_size / ONE_REPEAT_BYTE_SIZE;
+    loop_cnt = cal_cnt / (repeat_times * one_repeat_num);
   }
-  
-  uint32_t buf_max_cnt = tensor_src1_size;  // 每次循环的大小只能按照tensor_src1_size的大小去循环
-  uint32_t loop_cnt = cal_cnt / tensor_src1_size;
-  uint32_t inter_buf_offset = KernelUtils::BlkAlign<uint8_t>(tensor_src1_size * sizeof(InT)); 
-  LocalTensor<InT> inter_buf = tmp_buf[inter_buf_offset].template ReinterpretCast<InT>();
-  inter_buf.SetSize(tensor_src1_size);
 
+  uint32_t one_step_num = repeat_times * one_repeat_num;
+  LocalTensor<InT> tensor_src1 = tmp_buf[0].template ReinterpretCast<InT>();
+  tensor_src1.SetSize(one_blk_num);
+  Duplicate(tensor_src1, scalar_src1, one_blk_num);
+  uint32_t inter_buf_offset = KernelUtils::BlkAlign<uint8_t>(one_blk_num * sizeof(InT));
+  LocalTensor<InT> inter_buf = tmp_buf[inter_buf_offset].template ReinterpretCast<InT>();
+  inter_buf.SetSize(one_step_num);
+  BinaryRepeatParams binary_param(1,1,0,8,8,0);
+
+  // calculate
+  uint64_t mask = one_repeat_num;
   uint32_t offset = 0;
-  //uint32_t max_rpt_cnts = buf_max_cnt * sizeof(int32_t) / ONE_REPEAT_BYTE_SIZE;
   for (uint32_t i = 0; i < loop_cnt; i++) {
-    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], buf_max_cnt);
+    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], mask, repeat_times, binary_param);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, buf_max_cnt);
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, one_step_num);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, buf_max_cnt);
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, one_step_num);
     AscendC::PipeBarrier<PIPE_V>();
     LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
-    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, one_step_num);
     LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, buf_max_cnt);
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, one_step_num);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, buf_max_cnt);
-    offset += buf_max_cnt;
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, one_step_num);
+    offset += one_step_num;
   }
-  uint32_t tail_cnt = cal_cnt - offset;
-  if (tail_cnt > 0) {
-    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], tail_cnt);
+  uint32_t remain_rpt_times = (cal_cnt - offset) / one_repeat_num;
+  uint32_t remain_nums = remain_rpt_times * one_repeat_num;
+  if (remain_rpt_times != 0) {
+    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0], mask, remain_rpt_times, binary_param);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, tail_cnt);
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0, remain_nums);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, tail_cnt);
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1, remain_nums);
     AscendC::PipeBarrier<PIPE_V>();
     LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
-    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, tail_cnt);
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, remain_nums);
     LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, tail_cnt);
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, remain_nums);
     AscendC::PipeBarrier<PIPE_V>();
-    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, tail_cnt);
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, remain_nums);
+    offset += remain_nums;
+  }
+  uint32_t calc_tail = cal_cnt - offset;
+  binary_param.src0RepStride = KernelUtils::BlkAlign<InT>(calc_tail);
+  binary_param.dstRepStride = KernelUtils::BlkAlign<InT>(calc_tail);
+  mask = calc_tail;
+  if (calc_tail != 0) {
+    AscendC::Sub(inter_buf, src0[offset], tensor_src1[0],  mask, 1, binary_param);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Maxs(inter_buf, inter_buf, (int32_t)0,  calc_tail);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Mins(inter_buf, inter_buf, (int32_t)1,  calc_tail);
+    AscendC::PipeBarrier<PIPE_V>();
+    LocalTensor<int16_t> int16_buf = inter_buf.template ReinterpretCast<int16_t>();
+    AscendC::Cast(int16_buf, inter_buf, RoundMode::CAST_NONE, calc_tail);
+    LocalTensor<half> half_buf = inter_buf.template ReinterpretCast<half>();
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(half_buf, int16_buf, RoundMode::CAST_NONE, calc_tail);
+    AscendC::PipeBarrier<PIPE_V>();
+    AscendC::Cast(dst[offset], half_buf, RoundMode::CAST_NONE, calc_tail); 
   }
 }
 
