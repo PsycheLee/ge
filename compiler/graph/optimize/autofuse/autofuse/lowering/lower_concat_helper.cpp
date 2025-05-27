@@ -26,7 +26,8 @@ graphStatus LowerConcatHelper::LiftingPoorPerfFusedAscBackendOps(const ComputeGr
   for (const auto &node : graph->GetAllNodes()) {
     if (node->GetType() == kFusedAscBackendType) {
       LowerConcatHelper lower_concat_helper(node);
-      (void) lower_concat_helper.LiftingPoorPerfFusedAscBackendOp();
+      GE_ASSERT_GRAPH_SUCCESS(lower_concat_helper.LiftingPoorPerfFusedAscBackendOp(),
+                              "Failed to process %s", node->GetNamePtr());
     }
   }
   return ge::GRAPH_SUCCESS;
@@ -52,6 +53,10 @@ bool LowerConcatHelper::FindConcatAscBackendNode() {
       const auto sub_attr = node->GetOpDescBarePtr()->GetAttrsGroup<AutoFuseAttrs>();
       if ((sub_attr != nullptr) && (sub_attr->GetFuseType() == loop::FuseType::kConcat)) {
         concat_asc_backend_node_ = node;
+        const auto &asc_graph = sub_attr->GetAscGraph();
+        GE_CHECK_NOTNULL(asc_graph);
+        concat_node_ = FindConcatNode(*asc_graph);
+        GE_CHECK_NOTNULL(concat_node_);
         found = true;
         break;
       }
@@ -60,26 +65,41 @@ bool LowerConcatHelper::FindConcatAscBackendNode() {
   return found;
 }
 
+AscNodePtr LowerConcatHelper::FindConcatNode(const AscGraph &asc_graph) {
+  AscNodePtr concat_node;
+  for (const auto &n : asc_graph.GetAllNodes()) {
+    if (n->GetType() == "Concat") {
+      concat_node = n;
+      break;
+    }
+  }
+  return concat_node;
+}
+
 graphStatus LowerConcatHelper::ParseConcatNode() {
   bool found = false;
-  std::vector<ge::Expression> input_shape;
-  loop::GetBufferShape(concat_asc_backend_node_->GetInDataAnchor(0), input_shape);
-  loop::GetBufferShape(concat_asc_backend_node_->GetOutDataAnchor(0), output_shape_);
-  GE_ASSERT_EQ(input_shape.size(), output_shape_.size());
-  for (size_t i = 0U; i < input_shape.size(); ++i) {
-    if (input_shape[i] != output_shape_[i]) {
+  for (size_t i = 0U; i < concat_node_->inputs.Size(); ++i) {
+    input_shapes_.emplace_back(concat_node_->inputs[i].attr.repeats);
+  }
+  output_shape_ = concat_node_->outputs[0].attr.repeats;
+  GE_ASSERT_EQ(input_shapes_.front().size(), output_shape_.size());
+  for (size_t i = 0U; i < output_shape_.size(); ++i) {
+    if (input_shapes_.front()[i] != output_shape_[i]) {
       concat_dim_ = i;
       found = true;
       break;
     }
   }
-  GE_ASSERT_TRUE(found, "[%s] failed to find concat dim, input_shape[0] = %s, output_shape = %s",
-                 fused_asc_backend_node_->GetNamePtr(), ToString(input_shape).c_str(), ToString(output_shape_).c_str());
+  GE_ASSERT_TRUE(found,
+                 "[%s] failed to find concat dim, input_shape[0] = %s, output_shape = %s",
+                 fused_asc_backend_node_->GetNamePtr(),
+                 ToString(input_shapes_.front()).c_str(),
+                 ToString(output_shape_).c_str());
   return GRAPH_SUCCESS;
 }
 
 graphStatus LowerConcatHelper::ParseConcatCase() {
-  int64_t stride = ge::GetSizeByDataType(concat_asc_backend_node_->GetOpDesc()->GetOutputDesc(0).GetDataType());
+  int64_t stride = ge::GetSizeByDataType(concat_node_->GetOpDesc()->GetOutputDesc(0).GetDataType());
   for (size_t i = concat_dim_ + 1U; i < output_shape_.size(); ++i) {
     auto &dim_expr = output_shape_[i];
     if (dim_expr.IsConstExpr()) {
@@ -93,11 +113,14 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
   size_t num_aligned = 0;
   for (const auto &in_anchor : concat_asc_backend_node_->GetAllInDataAnchors()) {
     if (in_anchor != nullptr) {
-      std::vector<ge::Expression> input_shape;
-      loop::GetBufferShape(in_anchor, input_shape);
+      GE_ASSERT_TRUE(static_cast<size_t>(in_anchor->GetIdx()) < input_shapes_.size());
+      auto &input_shape = input_shapes_[in_anchor->GetIdx()];
       GE_ASSERT_EQ(input_shape.size(), output_shape_.size());
       const auto dim_size = input_shape[concat_dim_];
-      GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size.IsConstExpr()), ge::SUCCESS, "contains non-const dim");
+      GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size.IsConstExpr()),
+                                     ge::SUCCESS,
+                                     "contains non-const dim: %s",
+                                     dim_size.ToString().c_str());
       int64_t dim_size_val = -1;
       (void) dim_size.GetConstValue(dim_size_val);
       GE_CHK_BOOL_RET_SPECIAL_STATUS(dim_size_val < 0, ge::SUCCESS,
@@ -139,6 +162,7 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
                                  GRAPH_SUCCESS,
                                  "concat dim size is not positive");
   GE_ASSERT_SUCCESS(ParseConcatCase());
+  GE_CHK_BOOL_RET_SPECIAL_STATUS(case_ == ConcatCase::kNoLifting, GRAPH_SUCCESS, "No need for lifting");
   auto buffer_ratio = static_cast<float64_t>(total_fused_dim_size_) / static_cast<float64_t>(output_dim_size_);
   auto threshold = kCaseToRatio.at(case_);
   need_lifting = buffer_ratio < threshold;

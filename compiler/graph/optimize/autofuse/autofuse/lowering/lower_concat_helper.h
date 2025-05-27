@@ -13,6 +13,7 @@
 #include "graph/node.h"
 #include "graph/compute_graph.h"
 #include "loop_api.h"
+#include "ascendc_ir.h"
 
 namespace ge {
 class LowerConcatHelper {
@@ -25,8 +26,11 @@ class LowerConcatHelper {
     kFirstDim = 0,
     kAllAligned = 1,
     kOther = 2,
+    kNoLifting = 3,
   };
   bool FindConcatAscBackendNode();
+  static AscNodePtr FindConcatNode(const AscGraph &asc_graph);
+
   graphStatus ParseConcatNode();
   graphStatus ParseConcatCase();
   graphStatus NeedLifting(bool &need_lifting);
@@ -35,8 +39,10 @@ class LowerConcatHelper {
   ComputeGraphPtr graph_;
   NodePtr fused_asc_backend_node_;
   NodePtr concat_asc_backend_node_;
+  AscNodePtr concat_node_;
   std::vector<ge::Expression> output_shape_;
-  ConcatCase case_ = ConcatCase::kOther;
+  std::vector<std::vector<ge::Expression>> input_shapes_;
+  ConcatCase case_ = ConcatCase::kNoLifting;
   size_t concat_dim_ = 0;
   int64_t total_fused_dim_size_ = 0L;
   int64_t output_dim_size_ = -1L;

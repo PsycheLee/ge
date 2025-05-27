@@ -241,6 +241,74 @@ class UtestFusionStrategySolver : public testing::Test {
     return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
   }
 
+  static std::shared_ptr<ge::AscGraph> CreatConcatAscGraph(ge::AscGraph &graph,
+                                                           const std::vector<int64_t> &concat_dims,
+                                                           size_t concat_dim) {
+    auto ONE = Symbol(1);
+    const Expression A = graph.CreateSizeVar("A");
+    const Expression B = graph.CreateSizeVar("B");
+    const Expression C = graph.CreateSizeVar("C");
+    const Expression D = graph.CreateSizeVar("D");
+    const Expression E = graph.CreateSizeVar("E");
+
+    auto a = graph.CreateAxis("A", A);
+    auto b = graph.CreateAxis("B", B);
+    auto c = graph.CreateAxis("C", C);
+    auto d = graph.CreateAxis("D", D);
+    auto e = graph.CreateAxis("E", E);
+
+    std::vector<std::vector<ge::Expression>> intput_dim_sizes (concat_dims.size(), {A, B, C, D, E});
+    std::vector<ge::Expression> output_dim_sizes {A, B, C, D, E};
+    int64_t total_size = 0;
+    for (size_t i = 0U; i < concat_dims.size(); ++i) {
+      auto e_size = graph.CreateSizeVar(concat_dims[i]);
+      total_size = total_size + concat_dims[i];
+      intput_dim_sizes[i][concat_dim] = e_size;
+    }
+    output_dim_sizes[concat_dim] = graph.CreateSizeVar(total_size);
+
+    std::vector<std::shared_ptr<ge::ascir_op::Data>> data_ops;
+    std::vector<AscOpOutput> concat_inputs;
+    for (size_t i = 0U; i < concat_dims.size(); ++i) {
+      auto e_size = ge::Symbol(concat_dims[i]);
+      auto x1 = std::make_shared<ge::ascir_op::Data>(("data_" + std::to_string(i)).c_str(), graph);
+      x1->attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+      x1->attr.sched.loop_axis = c.id;
+      *x1->y.axis = {a.id, b.id, c.id, d.id, e.id};
+      *x1->y.repeats = intput_dim_sizes[i];
+      data_ops.emplace_back(x1);
+      concat_inputs.emplace_back(x1->y);
+    }
+
+    ge::ascir_op::Concat concat(graph.GetName().c_str());
+    concat.x = concat_inputs;
+    concat.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    *concat.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *concat.y.repeats = output_dim_sizes;
+
+    ge::ascir_op::Store x_store("store");
+    x_store.x = concat.y;
+    x_store.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_store.attr.sched.loop_axis = c.id;
+    *x_store.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_store.y.repeats = output_dim_sizes;
+
+    ge::ascir_op::Output x_out("out");
+    x_out.x = x_store.y;
+    x_out.attr.sched.axis = {a.id, b.id, c.id, d.id, e.id};
+    x_out.attr.sched.loop_axis = c.id;
+    *x_out.y.axis = {a.id, b.id, c.id, d.id, e.id};
+    *x_out.y.repeats = output_dim_sizes;
+
+    auto x_out_node = graph.FindNode("out");
+    auto compute_graph = x_out_node->GetOwnerComputeGraph();
+
+    std::vector<std::pair<NodePtr, int32_t>> output_nodes{{x_out_node, 0}};
+    compute_graph->SetOutputSize(1U);
+    compute_graph->SetGraphOutNodesInfo(output_nodes);
+    return std::shared_ptr<ge::AscGraph>(new ge::AscGraph(graph));
+  }
+
   static std::shared_ptr<ge::AscGraph> CreatGatherAscGraph(ge::AscGraph &graph) {
     auto ONE = Symbol(1);
     auto ZERO = Symbol(0);
@@ -315,7 +383,15 @@ class UtestFusionStrategySolver : public testing::Test {
     } else if ((node->GetName() == "F2") || (node->GetName() == "G2") || (node->GetName() == "H2")) {
       attr->SetAscGraph(CreatAddAscGraph(add_graph, 1U, 2U));
     } else if (node->GetName().find("Concat") != std::string::npos) {
-      attr->SetAscGraph(CreatConcatAscGraph(add_graph), loop::FuseType::kConcat);
+      if (node->GetName() == "Concat3Inputs") {
+        attr->SetAscGraph(CreatConcatAscGraph(add_graph, {3, 3, 3}, 4), loop::FuseType::kConcat);
+      } else if (node->GetName() == "Concat4Inputs") {
+        attr->SetAscGraph(CreatConcatAscGraph(add_graph, {3, 3, 3, 3}, 4), loop::FuseType::kConcat);
+      } else if (node->GetName() == "ConcatFirstDim") {
+        attr->SetAscGraph(CreatConcatAscGraph(add_graph, {1, 1, 1}, 0), loop::FuseType::kConcat);
+      } else {
+        attr->SetAscGraph(CreatConcatAscGraph(add_graph), loop::FuseType::kConcat);
+      }
     } else if (node->GetName().find("Gather") != std::string::npos) {
       attr->SetAscGraph(CreatGatherAscGraph(add_graph), loop::FuseType::kGather);
     } else if (node->GetName() == "Reduce") {
@@ -340,9 +416,6 @@ class UtestFusionStrategySolver : public testing::Test {
       auto output_tensor_desc = node_desc->MutableOutputDesc(out_anchor->GetIdx());
       gert::SymbolShape symbol_shape1({Symbol(1), Symbol(2), Symbol(3), Symbol(4)});
       gert::SymbolShape symbol_shape2({Symbol(2), Symbol(2), Symbol(3), Symbol(4)});
-      gert::SymbolShape symbol_shape_concat_3({Symbol(1), Symbol(2), Symbol(9), Symbol(4)});
-      gert::SymbolShape symbol_shape_concat_4({Symbol(1), Symbol(2), Symbol(12), Symbol(4)});
-      gert::SymbolShape symbol_shape_concat_first_dim({Symbol(3), Symbol(2), Symbol(3), Symbol(4)});
       gert::SymbolShape symbol_shape_end_dim_is_one({Symbol(2), Symbol(2), Symbol(3), Symbol(1)});
       if (node->GetName().find("KSlice") != std::string::npos) {
         symbol_shape1 = symbol_shape_end_dim_is_one;
@@ -351,12 +424,6 @@ class UtestFusionStrategySolver : public testing::Test {
       gert::SymbolShape symbol_shape;
       if (node_desc->GetName() == "A") {
         symbol_shape = symbol_shape2;
-      } else if (node_desc->GetName() == "Concat3Inputs") {
-        symbol_shape = symbol_shape_concat_3;
-      } else if (node_desc->GetName() == "Concat4Inputs") {
-        symbol_shape = symbol_shape_concat_4;
-      } else if (node_desc->GetName() == "ConcatFirstDim") {
-        symbol_shape = symbol_shape_concat_first_dim;
       } else {
         symbol_shape = symbol_shape1;
       }
