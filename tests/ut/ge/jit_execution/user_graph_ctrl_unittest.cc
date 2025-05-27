@@ -119,7 +119,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Success) {
 
   ctrl->RunGraphAsync(task);
 
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
@@ -133,7 +133,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
   auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
   CompileContext compile_context(inner_session);
 
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   auto ctrl = MakeUnique<UserGraphControl>(user_graph_id, compute_graph, compile_context, inner_session);
   EXPECT_NE(ctrl, nullptr);
   ThreadPool thread_pool("tset", 8);
@@ -152,7 +152,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
 
   // prepare run task
   std::vector<int64_t> shape_dim = {2, 3, 3, 2};
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   futs.clear();
   for (size_t i = 0u; i< 10; ++i) {
     auto fut = thread_pool.commit([&user_graph_id, &ctrl, this, &shape_dim]() -> Status {

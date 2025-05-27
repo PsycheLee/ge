@@ -185,10 +185,10 @@ TEST_F(UtestGraphPassesFoldingKernelSliceDKernel, OutputSliceDataBool) {
   ConstGeTensorPtr x_tensor = 
       std::make_shared<GeTensor>(tensor_desc_0, (uint8_t *)data_vec_0.data(), data_vec_0.size() * sizeof(int32_t));
   void *data = reinterpret_cast<void *>(const_cast<uint8_t *>(x_tensor->GetData().data()));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   Status ret = OpUtils::SetOutputSliceData(data, 32, DT_BOOL, x_dims, begin_list, size_list,
                                     output_ptr.get(), stride_list);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(SUCCESS, ret);
 }
 

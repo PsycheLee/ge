@@ -181,7 +181,7 @@ TEST_F(UtestInnerSession, InnerLoadGraph_test) {
   uint32_t graph_id = 1;
   std::map<std::string, std::string> options_init = {};
   uint64_t session_id = 1;
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   InnerSession inner_session(session_id, options_init);
   std::map<AscendString, AscendString> options = {};
   EXPECT_NE(inner_session.LoadGraph(graph_id, options, nullptr), SUCCESS);

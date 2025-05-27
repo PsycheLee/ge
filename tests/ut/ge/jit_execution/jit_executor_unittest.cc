@@ -154,9 +154,9 @@ TEST_F(JitExecutorUT, Run_Success) {
   };
 
   UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  dlog_setlevel(GE_MODULE_NAME, 0, 0);
   EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+  dlog_setlevel(GE_MODULE_NAME, 3, 0);
 
   // 5 清理本用例相关资源
   EXPECT_EQ(jit_executor->Finalize(), SUCCESS);
@@ -206,7 +206,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_node) {
   };
 
   UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -262,7 +262,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_one_reshape_two_relu_
   };
 
   UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -314,7 +314,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_node) {
   };
 
   UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -365,7 +365,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
   };
 
   UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
 
   // 4 清理本用例相关资源
@@ -420,7 +420,7 @@ TEST_F(JitExecutorUT, run_success_when_input_graph_contain_two_reshape_one_const
 //  };
 //
 //  UserGraphExecution task(inputs, callback);
-//  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+//  dlog_setlevel(GE_MODULE_NAME, 1, 0);
 //  EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
 //
 //  // 5 清理本用例相关资源
@@ -466,7 +466,7 @@ TEST_F(JitExecutorUT, guard_hit_success_and_miss_success_when_input_graph_contai
   };
 
   UserGraphExecution task(user_graph_id, inputs, callback);
-  dlog_setlevel(GE_MODULE_NAME, 1, 1);
+  dlog_setlevel(GE_MODULE_NAME, 1, 0);
   EXPECT_EQ(jit_executor->Run(std::move(task)), SUCCESS);
   EXPECT_TRUE(!jit_executor->IsUserGraphNeedRebuild());
 

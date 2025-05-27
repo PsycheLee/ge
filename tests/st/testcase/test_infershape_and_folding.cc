@@ -1133,7 +1133,7 @@ TEST_F(InferAndFoldingTest, test_If_InferShape_change_rank_in_branch) {
     auto ret = session.AddGraph(graph_id, graph, options);
     EXPECT_EQ(ret, SUCCESS);
 
-    // dlog_setlevel(GE_MODULE_NAME, 0, 1);
+    // dlog_setlevel(GE_MODULE_NAME, 0, 0);
     (void)session.RunGraphWithStreamAsync(graph_id, nullptr, inputs, outputs);
     EXPECT_EQ(relu_main_call_infer_count, 2);
   }

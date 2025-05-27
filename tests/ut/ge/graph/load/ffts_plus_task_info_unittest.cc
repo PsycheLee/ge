@@ -1916,7 +1916,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_calculate_args) {
 
 // test FftsPlusTaskInfo Distribute
 TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_distribute) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   DavinciModel davinci_model(0, nullptr);
   FftsPlusTaskInfo task_info;
   rtStream_t stream = nullptr;
@@ -1927,7 +1927,7 @@ TEST_F(UtestFftsPlusTaskInfo, success_ffts_plus_task_info_distribute) {
   task_info.davinci_model_ = &davinci_model;
   EXPECT_EQ(task_info.Distribute(), SUCCESS);
   EXPECT_FALSE(task_info.IsSupportReDistribute());
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   rtStreamDestroy(stream);
 }
 

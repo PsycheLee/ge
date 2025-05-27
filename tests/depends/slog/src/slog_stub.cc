@@ -30,10 +30,17 @@ class DefaultSlogStub : public SlogStub {
     } else {
       SetLevel(DLOG_ERROR);
     }
+    auto log_event_level = getenv("ASCEND_GLOBAL_EVENT_ENABLE");
+    if (log_event_level != nullptr) {
+      SetEventLevel(atoi(log_event_level));
+    }
   }
 
   void Log(int module_id, int level, const char *fmt, va_list args) override {
     if ((!log_init) || (level < GetLevel())) {
+      return;
+    }
+    if (level == DLOG_EVENT && GetEventLevel() < 1) {
       return;
     }
     char fmt_buff[1536] = {0};
@@ -48,6 +55,9 @@ SlogStub::~SlogStub() {
   ge_log_level = DLOG_ERROR;
 }
 
+void SlogStub::SetEventLevel(int event_level) {
+  event_log_level_ = event_level;
+}
 void SlogStub::SetLevel(int level) {
   log_level_ = level;
   ge_log_level = level;
@@ -182,6 +192,7 @@ int dlog_setlevel(int module_id, int level, int enable_event) {
   // 设置环境变量时忽略用例代码里的设置
   if (log_level == nullptr) {
     ge::SlogStub::GetInstance()->SetLevel(level);
+    ge::SlogStub::GetInstance()->SetEventLevel(enable_event);
     if (module_id == GE) {
       ge::ge_log_level = level;
     }

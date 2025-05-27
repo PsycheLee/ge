@@ -202,9 +202,9 @@ TEST_F(UtestGraphInferBasePassStub, CallInfer_WhenNeedInferReturnTrue) {
   auto stub_base_pass = pass_builder.Build();
 
   // NeedInfer return true
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(stub_base_pass.Run(add_node), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(stub_base_pass.call_infer_times, 1);
   int times = -1;
   EXPECT_TRUE(AttrUtils::GetInt(add_node->GetOpDesc()->GetOutputDescPtr(0), kInferTimes, times));

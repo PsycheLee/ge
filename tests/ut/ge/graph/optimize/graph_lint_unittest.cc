@@ -401,7 +401,7 @@ class UtestGraphLintTest : public testing::Test {
  protected:
   void SetUp() {
     origin_log_level_ = dlog_getlevel(GE_MODULE_NAME, &origin_event_level_);
-    dlog_setlevel(GE_MODULE_NAME, 1, 1);
+    dlog_setlevel(GE_MODULE_NAME, 1, 0);
   }
 
   void TearDown() {

@@ -65,6 +65,6 @@ TEST_F(FFTSKernelLaunchUT, test_ffts_launch_task_no_copy) {
   need_launch = 1;
   context.value_holder[2].Set(reinterpret_cast<void *>(need_launch), nullptr);
   ASSERT_EQ(registry.FindKernelFuncs("LaunchFFTSPlusTaskNoCopy")->run_func(context), ge::GRAPH_SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 }  // namespace gert

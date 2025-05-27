@@ -720,7 +720,7 @@ TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
   auto op_desc = iter->second.node->GetOpDescBarePtr();
 
   ge::DumpProperties dump_properties;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   dump_properties.AddPropertyValue("LAYER_OP_MODEL_NEED_DUMP_AND_IT_IS_NOT_A_MODEL_NAME", {"add_ori1", "add_ori2"});
   dump_properties.SetDumpMode("all");
   ge::DumpManager::GetInstance().AddDumpProperties(ge::kInferSessionId, dump_properties);
@@ -730,7 +730,7 @@ TEST_F(BuiltinSubscribersST, DataDumpByOriginalName_Ok) {
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   const auto &name = dumper->node_names_to_dump_units_["add1"].node->GetName();
   EXPECT_TRUE(dumper->IsOpInDumpList(properties, name));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 
   // check turn off dumper
   ge::diagnoseSwitch::MutableDumper().SetEnableFlag(0);
@@ -841,7 +841,7 @@ TEST_F(BuiltinSubscribersST, OverflowDump_ExecuteFuncOp) {
   auto mem_block_2 = std::unique_ptr<uint8_t[]>(new uint8_t[2048 * 4]);
   auto outputs = FakeTensors({2048}, 1, (void *)mem_block_1.get());
   auto inputs = FakeTensors({2048}, 2, (void *)mem_block_2.get());
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
 
   ASSERT_NE(model_executor->GetSubscribers().GetBuiltInSubscriber<ExecutorDumper>(BuiltInSubscriberType::kDumper), nullptr);
   ASSERT_EQ(model_executor->Execute({i3.value}, inputs.GetTensorList(), inputs.size(),
@@ -868,7 +868,7 @@ TEST_F(BuiltinSubscribersST, OverflowDump_ExecuteFuncOp) {
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   ge::diagnoseSwitch::DisableDumper();
   rtStreamDestroy(stream);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   unsetenv("SYNCSTREAM_OVERFLOW_RET");
 }
 

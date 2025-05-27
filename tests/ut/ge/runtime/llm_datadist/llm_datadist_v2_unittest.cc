@@ -373,7 +373,7 @@ TEST_F(LLMDatadistV2UTest, RunModel) {
 }
 
 TEST_F(LLMDatadistV2UTest, RunModel_SPMD) {
-  dlog_setlevel(0, 0, 1);
+  dlog_setlevel(0, 0, 0);
   auto bs = 2;
   auto seq_len = 256;
   std::vector<std::vector<int64_t>>

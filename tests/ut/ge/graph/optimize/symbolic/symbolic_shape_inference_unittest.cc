@@ -2835,7 +2835,7 @@ TEST_F(SymbolicShapeInferenceUT, test_gather_symbol_infer_batch_dim_2_success) {
   op_desc->MutableInputDesc(2)->SetDataType(DT_INT32);
 
   SymbolicShapeInference ssi;
-  dlog_setlevel(-1, 0, 1);
+  dlog_setlevel(-1, 0, 0);
   ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
   ASSERT_EQ(ssi.Infer(cg), ge::SUCCESS);
   dlog_setlevel(-1, 3, 0);

@@ -228,7 +228,7 @@ TEST_F(UtestNanoModelSaveHelper, RepackSoToOm)
 
 TEST_F(UtestNanoModelSaveHelper, GenHostFuncExeom)
 {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   uint32_t mem_offset = 0U;
   //////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
   DEF_GRAPH(g1) {
@@ -331,7 +331,7 @@ TEST_F(UtestNanoModelSaveHelper, GenHostFuncExeom)
   system("rm -rf outputfile.exeom");
   system("rm -rf outputfile.dbg");
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestNanoModelSaveHelper, GenSwitchByIndexExeom)
@@ -1030,14 +1030,14 @@ TEST_F(UtestNanoModelSaveHelper, NanoEnablePrefetchTest)
     context->set_args_offset(args_offset, 9 * sizeof(uint16_t));
   }
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   std::string output_file = "outputfile.exeom";
   {
     ModelBufferData model;
     NanoModelSaveHelper nano_model_helper;
     EXPECT_EQ(nano_model_helper.SaveToExeOmModel(ge_model, output_file, model), SUCCESS);
   }
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   system("rm -rf outputfile.exeom");
   system("rm -rf outputfile.dbg");
 }

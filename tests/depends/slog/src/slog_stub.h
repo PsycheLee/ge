@@ -52,7 +52,12 @@ class SlogStub {
   int GetLevel() const {
     return log_level_;
   }
+
+  int GetEventLevel() const {
+    return event_log_level_;
+  }
   void SetLevel(int level);
+  void SetEventLevel(int event_level);
   void SetLevelDebug() {
     SetLevel(DLOG_DEBUG);
   }
@@ -65,6 +70,7 @@ class SlogStub {
 
  private:
   int log_level_ = DLOG_ERROR;
+  int event_log_level_ = 0;
   std::map<int, std::string> level_str = {
       {DLOG_DEBUG, "[DEBUG]"},
       {DLOG_INFO, "[INFO]"},

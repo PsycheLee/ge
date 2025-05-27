@@ -1411,7 +1411,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, RtsDebugOverflowDetection_ExecuteSuccess
 }
 
 TEST_F(GraphExecutorWithKernelUnitTest, Cmo_ExecuteSuccess) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   auto graph = ShareGraph::AicoreWithCmoGraph();
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
@@ -1448,7 +1448,7 @@ TEST_F(GraphExecutorWithKernelUnitTest, Cmo_ExecuteSuccess) {
             ge::GRAPH_SUCCESS);
   ASSERT_EQ(model_executor->UnLoad(), ge::GRAPH_SUCCESS);
   rtStreamDestroy(stream);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 /**

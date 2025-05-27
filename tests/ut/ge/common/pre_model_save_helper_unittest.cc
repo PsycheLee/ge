@@ -114,7 +114,7 @@ class UtestPreModelSaveHelper : public testing::Test {
 
 TEST_F(UtestPreModelSaveHelper, ModelToOm)
 {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   std::string output_file = "outputfile.om";
   ModelBufferData model;
   PreModelHelper model_save_helper;
@@ -128,7 +128,7 @@ TEST_F(UtestPreModelSaveHelper, ModelToOm)
 
   system("rm -rf outputfile.exeom");
   system("rm -rf outputfile.dbg");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestPreModelSaveHelper, RepackSoToOm)

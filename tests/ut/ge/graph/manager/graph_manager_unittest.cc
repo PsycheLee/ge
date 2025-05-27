@@ -2161,10 +2161,10 @@ TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync1) {
   const std::vector<gert::Tensor> inputs;
   std::vector<gert::Tensor> outputs;
   rtStream_t stream = nullptr;
-  dlog_setlevel(0,1,1);
+  dlog_setlevel(0,1,0);
   EXPECT_EQ(graph_manager.ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs),
             GE_GRAPH_GRAPH_NODE_NULL);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
 }
 
 TEST_F(UtestGraphManagerTest, test_ExecuteGraphWithStreamAsync2) {
