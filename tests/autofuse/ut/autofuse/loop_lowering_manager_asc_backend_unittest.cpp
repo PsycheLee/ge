@@ -2654,6 +2654,30 @@ tmp4 = ascir.Output(Output_0, [tmp3])
 )");
 }
 
+TEST_F(LoopLoweringToAscBackendUT, LoweringIndicesScalarGatherV2) {
+  [this]() {
+  auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+  data0.SetSymbolShape({"s0", "s1", "s2"});
+  auto data1 = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+  data1.SetSymbolShape({});
+  auto axis = CreateConst(*es_graph_, ge::DT_INT64, {1}, std::vector<int64_t>{-1});
+  axis.SetSymbolShape({"0"});
+  auto gather = es::GatherV2(data0, data1, axis);
+  gather.SetSymbolShape({"s0", "s1"});
+  es_graph_->SetOutput(gather, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto mm = cg->FindNode("GatherV2_2");
+  ASSERT_NE(mm, nullptr);
+  auto origin = AutoFuseConfig::LoweringConfig().max_k_for_vectorize_mm;
+  GE_MAKE_GUARD(config, [origin]() { AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = origin; });
+  AutoFuseConfig::MutableLoweringConfig().max_k_for_vectorize_mm = 256;
+  loop::KernelBox asc_kernel = ge::loop::GetKernelBox(mm->GetOutDataAnchor(0));
+  ASSERT_TRUE(asc_kernel.IsExternKernel());
+}
+
 TEST_F(LoopLoweringToAscBackendUT, FallBackTransposeOK) {
   [this]() {
     auto data = es_graph_->CreateInput(0, "data0", nullptr);

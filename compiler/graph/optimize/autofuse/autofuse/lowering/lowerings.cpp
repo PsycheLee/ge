@@ -1326,7 +1326,10 @@ graphStatus LowerGather(const NodePtr &node) {
                   "Skip lowering node %s %s as Gather is in high_performance mode", node->GetNamePtr(), node->GetTypePtr());
   GE_WARN_ASSERT(batch_dims == 0,
                   "Skip lowering node %s %s as batch dims is not 0", node->GetNamePtr(), node->GetTypePtr());
-
+  std::vector<Expression> dims;
+  auto indices = node->GetInDataAnchor(1)->GetPeerOutAnchor().get();
+  GE_WARN_ASSERT((loop::GetBufferShape(indices, dims) == GRAPH_SUCCESS && !dims.empty()),
+                 "Skip lowering node %s %s as indices is scalar", node->GetNamePtr(), node->GetTypePtr());
   for (auto &anchor : node->GetAllInDataAnchors()) {
     if (anchor == nullptr || anchor->GetPeerOutAnchor() == nullptr) {
       continue;
