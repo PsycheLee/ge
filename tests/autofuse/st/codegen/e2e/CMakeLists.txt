@@ -37,6 +37,7 @@ add_library(e2e_com SHARED
     ./e2e_rsum.cpp
     ./e2e_load_reciprocal_store.cpp
     ./e2e_load_bitwiseand_store.cpp
+    ./e2e_load_logicalor_ub_scalar_store.cpp
     ./e2e_load_where_store.cpp
     ./e2e_load_where_x2x3_is_ubscalar_store.cpp
     ./e2e_load_strided_slice_store.cpp
@@ -101,6 +102,7 @@ add_subdirectory(constant_load_gt_store_expect_code)
 add_subdirectory(constant_load_le_store_expect_code)
 add_subdirectory(load_reciprocal_store)
 add_subdirectory(load_bitwiseand_store)
+add_subdirectory(load_logicalor_ub_scalar_store)
 add_subdirectory(load_where_store_expect_code)
 add_subdirectory(load_where_x2x3_is_ubscalar_store_expect_code)
 add_subdirectory(load_where_x2x3_is_ubscalar_throwfor_store_expect_code)

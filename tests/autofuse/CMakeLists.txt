@@ -153,6 +153,7 @@ add_library(codegen SHARED
     ${CODEGEN_DIR}/api_call/pow_api_call.cpp
     ${CODEGEN_DIR}/api_call/binary_api_call.cpp
     ${CODEGEN_DIR}/api_call/transpose_api_call.cpp
+    ${CODEGEN_DIR}/api_call/binary_tmp_api_call.cpp
     )
 
 set(CMAKE_LIBRARY_PATH "${CMAKE_LIBRARY_PATH};${CODE_ROOT_DIR}/att/build")

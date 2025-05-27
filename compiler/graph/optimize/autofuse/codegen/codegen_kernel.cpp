@@ -2020,28 +2020,6 @@ Status WhereApicall(std::string binaryname, const TPipe &tpipe, const std::vecto
   return ge::SUCCESS;
 }
 
-Status BinaryTmpApicall(std::string binaryname, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
-                             const std::vector<std::reference_wrapper<const Tensor>> &inputs,
-                             const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
-  (void)api_attr;
-  size_t x1_idx = 0;
-  size_t x2_idx = 1;
-
-  auto x1 = inputs[x1_idx].get();
-  auto x2 = inputs[x2_idx].get();
-
-  auto y = outputs[0].get();
-  stringstream ss;
-  ss << binaryname << "(" << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "], "
-     << x1 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x1) << "], "
-     << x2 << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x2) << "], "
-     << x1.actual_size << ","
-     << tpipe.tmp_buf
-     <<");"<< std::endl;
-  result = ss.str();
-  return ge::SUCCESS;
-}
-
 Status CompareApicall(std::string compare_mode, const TPipe &tpipe, const std::vector<ascir::AxisId> &current_axis,
                 const std::vector<std::reference_wrapper<const Tensor>> &inputs,
                 const std::vector<std::reference_wrapper<const Tensor>> &outputs, const ApiAttr &api_attr, std::string &result) {
@@ -3126,8 +3104,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Tanh::Type, {"Tanh", UnaryApiTmpV2Call}},
       {Isnan::Type, {"IsnanExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
       {IsFinite::Type, {"IsFiniteExtend", UnaryApicallNeedTmpbufAndDtypeWidthChanged}},
-      {LogicalOr::Type, {"LogicalOr", BinaryTmpApicall}},
-      {LogicalAnd::Type, {"LogicalAnd", BinaryTmpApicall}},
       {LogicalNot::Type, {"LogicalNot", UnaryApiTmpCall}},
 
       {Max::Type, {"Max", NonDichotomyReduceApicall}},
@@ -3151,7 +3127,6 @@ Status ApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::AxisId> &c
       {Concat::Type, {"Concat", ConcatApicall}},
       {Sigmoid::Type, {"SigmoidExtend", UnaryApiTmpCall}},
       {Ub2ub::Type, {"DataCopy", UnaryApicall}},
-      {BitwiseAnd::Type, {"BitwiseAndExtend", BinaryTmpApicall}},
   };
 
   std::vector<reference_wrapper<const Tensor>> input_tensors;
@@ -5113,6 +5088,7 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {All::Type, {kAscendcReduce_initStr, kAscendcReduceStr}},
     {Rsqrt::Type, {kAscendcRsqrtStr}},
     {Div::Type, {kAscendcScalar_divStr}},
+    {TrueDiv::Type, {kAscendcScalar_divStr}},
     {Sub::Type, {kAscendcSubsStr}},
     {Sigmoid::Type, {kAscendcSigmoidStr}},
     {Sign::Type, {kAscendcSignStr}},
@@ -5169,8 +5145,6 @@ REGISTER_API_CALL_INFO(Sign, ApiCall, SignExtend);
 REGISTER_API_CALL_INFO(Tanh, ApiCall, Tanh);
 REGISTER_API_CALL_INFO(Isnan, ApiCall, IsnanExtend);
 REGISTER_API_CALL_INFO(IsFinite, ApiCall, IsFiniteExtend);
-REGISTER_API_CALL_INFO(LogicalOr, ApiCall, LogicalOr);
-REGISTER_API_CALL_INFO(LogicalAnd, ApiCall, LogicalAnd);
 REGISTER_API_CALL_INFO(LogicalNot, ApiCall, LogicalNot);
 REGISTER_API_CALL_INFO(Max, ApiCall, Max);
 REGISTER_API_CALL_INFO(Sum, ApiCall, Sum);
@@ -5190,4 +5164,3 @@ REGISTER_API_CALL_INFO(Lt, ApiCall, LT);
 REGISTER_API_CALL_INFO(Concat, ApiCall, Concat);
 REGISTER_API_CALL_INFO(Sigmoid, ApiCall, SigmoidExtend);
 REGISTER_API_CALL_INFO(Ub2ub, ApiCall, DataCopy);
-REGISTER_API_CALL_INFO(BitwiseAnd, ApiCall, BitwiseAndExtend);
