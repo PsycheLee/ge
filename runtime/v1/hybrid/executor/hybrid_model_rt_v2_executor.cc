@@ -1202,6 +1202,7 @@ Status HybridModelRtV2Executor::Execute(ExecuteArgs &args) {
 }
 
 void HybridModelRtV2Executor::PrepareDataToBatchMemcpy(const BatchMemcpyInput &input, BatchMemcpyArgs &output, size_t &idx) {
+  // input.data_buf = input_data.blobs[i]
   output.dsts.emplace_back(input.mem_addr);
   output.srcs.emplace_back(input.data_buf.data);
   output.sizes.emplace_back(input.data_buf.length);
@@ -1220,9 +1221,10 @@ void HybridModelRtV2Executor::PrepareDataToBatchMemcpy(const BatchMemcpyInput &i
 
 Status HybridModelRtV2Executor::TryBatchMemcpy(BatchMemcpyArgs &args) {
   if (args.dsts.size() == 1) {
+    // input.data_buf.length  uint64_t dst_length
     auto &data_buf = args.fallback_copy_infos[0];
     GELOGW("The switch of input_batch_cpy is open but only one h2d input exists, fallback individual memcpy");
-    rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.dst_length, data_buf.src, data_buf.src_length, RT_MEMCPY_HOST_TO_DEVICE);
+    rtError_t single_ret = rtMemcpy(data_buf.dst, data_buf.src_length, data_buf.src, data_buf.dst_length, RT_MEMCPY_HOST_TO_DEVICE);
     if (single_ret != RT_ERROR_NONE) {
       GELOGE(RT_FAILED, "Fallback memcpy failed, src=%p", data_buf.src);
       return RT_FAILED;
