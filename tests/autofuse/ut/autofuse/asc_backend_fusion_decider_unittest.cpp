@@ -2683,4 +2683,103 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_AscBackendNodeName_O
   ASSERT_EQ(fused_node->GetName(), "autofuse_0_Add_Abs_Exp_ReduceSumD");
   delete counter;
 }
+
+/**
+ *           netoutput1
+ *          /       /  \
+ *         /      abs   exp
+ *        /          \ /
+ *    shapeNo1     concat
+ *         \      /   | \
+ *      huberLoss1    |  add
+ *    /      |    \   |   \
+ *  /       |      \  |    \
+ * data1  data2    data3   data4
+ *
+ ************************************
+ *         netoutput1
+ *          /    |
+ *    shapeNo1   AscBc1
+ *         \     |
+ *        FusedAscBc_1
+ *       /    |  \   \
+ *     /      |   \   \
+ * data1   data2 data3 data4
+ *
+ */
+TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_FuseNoLoopMergeAndFuseAgain_FusedAscBackendOutputs_Ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data2");
+  auto data3 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data3");
+  auto data4 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("data4");
+  auto huber_loss1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(2).InNames({"x"})
+                         .OutNames({"y"}).Build("HuberLoss1");
+  auto add = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                 .OutNames({"y"}).Build("Add");
+  auto abs = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                 .OutNames({"y"}).Build("Abs");
+  auto exp = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                 .OutNames({"y"}).Build("Exp");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("ShapeNo1");
+  auto huber_loss2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+                         .OutNames({"y"}).Build("HuberLoss2");
+  DEF_GRAPH(g1) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(huber_loss1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(huber_loss1));
+    CHAIN(NODE(data3)->EDGE(0, 2)->NODE(huber_loss1));
+    CHAIN(NODE(data3)->EDGE(0, 1)->NODE(huber_loss2));
+    CHAIN(NODE(data4)->EDGE(0, 0)->NODE(add));
+    CHAIN(NODE(add)->EDGE(0, 2)->NODE(huber_loss2));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 0)->NODE(abs));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 0)->NODE(exp));
+    CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(shape));
+    CHAIN(NODE(huber_loss1)->EDGE(1, 0)->NODE(huber_loss2));
+    CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(abs)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(exp)->EDGE(0, 2)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g1);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+
+  AscBackendFusionDecider decider;
+  EXPECT_EQ(graph->GetAllNodesSize(), 11);
+  auto node1 = graph->FindNode("Add");
+  ASSERT_NE(node1, nullptr);
+  auto node2 = graph->FindNode("HuberLoss2");
+  ASSERT_NE(node2, nullptr);
+  auto node3 = graph->FindNode("HuberLoss1");
+  ASSERT_NE(node3, nullptr);
+  auto node4 = graph->FindNode("Abs");
+  ASSERT_NE(node4, nullptr);
+  auto node5 = graph->FindNode("Exp");
+  ASSERT_NE(node5, nullptr);
+
+  // 先生成FusedAscBackend节点
+  ASSERT_EQ(decider.CanFuseVertical(node1, node2), true);
+  auto fused_node = decider.Fuse(node1, node2, nullptr);
+
+  // FusedAscBackend节点的输出多引用节点之间水平融合，导致实际FusedAscBackend节点变少
+  ASSERT_EQ(decider.CanFuseHorizontal(node4, node5), true);
+  auto fused_node2 = decider.Fuse(node4, node5, nullptr);
+
+  // FusedAscBackend节点后续继续融合
+  fused_node = decider.Fuse(node3, fused_node, nullptr);
+  ASSERT_NE(fused_node, nullptr);
+
+  ComputeGraphPtr subgraph;
+  BackendUtils::GetNodeFusedGraph(fused_node, subgraph);
+  auto netoutput = subgraph->GetOrUpdateNetOutputNode();
+  ASSERT_NE(netoutput, nullptr);
+  ASSERT_EQ(netoutput->GetInDataNodesSize(), fused_node->GetOutNodesSize());
+
+  AscBackendPostProcessor post_processor;
+  EXPECT_EQ(post_processor.Do(graph), SUCCESS);
+}
 }  // namespace ge

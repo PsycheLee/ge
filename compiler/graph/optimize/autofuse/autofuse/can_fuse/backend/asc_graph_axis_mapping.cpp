@@ -974,7 +974,7 @@ Status AscGraphAxisMapping::ProcessSubGraphVerticalMapInfo(const NodePtr &node1,
       if (!CanLoopMerge(node1, node2)) {
         // 不能循环合并时，如果输入node单引用输出、前序子图没有view、后续子图有view可以融合
         if (!(PreNodeInputIsSimplestLoad(node2, subgraph_link.second) &&
-              !CurNodeInputIsSimplestLoad(node2, subgraph_link.second) && fuse_info.HasMulReference() &&
+              !CurNodeInputIsSimplestLoad(node2, subgraph_link.second) && !fuse_info.HasMulReference() &&
               (node1->GetType() == kAscBackendType) && (node2->GetType() == kAscBackendType))) {
           GELOGD(
               "pre node not single reference or pre node is no simplest load or cur node is simplest load, can't "

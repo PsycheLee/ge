@@ -1281,7 +1281,12 @@ void BackendUtils::GetOutputMap(const std::vector<std::pair<int32_t, int32_t>> &
 
 // 更新子图的fused_subgraph_outputs属性，保证融合后的节点输出和ascgraph的输出节点对应，简化对子图输出的管理
 Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, const NodePtr &node) {
-  if ((node->GetType() != kAscBackendType)) {
+  if (node->GetType() == kFusedAscBackendType) {
+    GELOGD("node %s(%s) reset fused subgraph output attr.", node->GetNamePtr(), node->GetType().c_str());
+    GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(node));
+    return SUCCESS;
+  }
+  if (node->GetType() != kAscBackendType) {
     GELOGD("node %s(%s) no need update subgraph output attr.", node->GetNamePtr(), node->GetType().c_str());
     return SUCCESS;
   }
@@ -1901,13 +1906,26 @@ bool BackendUtils::IsVertical(const NodePtr &node1, const NodePtr &node2) {
   return false;
 }
 
+inline Status UpdateFusedAscBackendNetOutput(const ComputeGraphPtr &fused_compute_graph,
+                                             const std::vector<int32_t> &in_data_anchor_indexes) {
+  const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netoutput);
+  // 创建新的NetOutput, 把需要保留的输入anchor_index保留下来
+  const auto net_output_node = BackendUtils::CreateNetOutput(fused_compute_graph, in_data_anchor_indexes.size());
+  GE_ASSERT_NOTNULL(net_output_node);
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(net_output_node, netoutput, in_data_anchor_indexes, {}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(fused_compute_graph, netoutput));
+  NodeUtils::UnlinkAll(*netoutput);
+  return SUCCESS;
+}
+
 Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
   // 如果ascbackend和fusedascbackend融合，ascbackend原来依赖输出一个引用，fusedascbackend链接的这个输入可能是多个引用，这个时候如果需要
   // ascbackend被融合进fusedascbackend，fused_subgraph_outputs就不对了，需要重置fused_subgraph_outputs属性
   const auto autofuse_attr = BackendUtils::GetNodeAutoFuseAttr(node);
   GE_ASSERT_NOTNULL(autofuse_attr);
   auto output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
-  asc_adapt::RemoveDuplicates(output_nodes); // output_nodes去重
+  asc_adapt::RemoveDuplicates(output_nodes);  // output_nodes去重
   const auto node_out_data_size = node->GetAllOutDataAnchorsSize();
   std::vector<ge::NodePtr> new_outputs;
   GE_ASSERT_TRUE(static_cast<size_t>(node_out_data_size) <= output_nodes.size(), "size %zu VS size %zu",
@@ -1922,6 +1940,31 @@ Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
     if (node_peer_anchors.empty()) {
       new_outputs.push_back(output_nodes.at(node_output));
     }
+  }
+  auto old_output_nodes = GetInterAttrs(autofuse_attr).fused_subgraph_outputs;
+  if ((node->GetType() == kFusedAscBackendType) && (new_outputs.size() < old_output_nodes.size())) {
+    GELOGD("node %s(%s) old_output_nodes:%s ,output_nodes(remove dup):%s ,new_outputs:%s", node->GetNamePtr(),
+           node->GetType().c_str(), AutofuseUtils::VectorToStr(old_output_nodes).c_str(),
+           AutofuseUtils::VectorToStr(output_nodes).c_str(), AutofuseUtils::VectorToStr(new_outputs).c_str());
+    /**
+     * FusedAscBackend节点外部输出的接收节点水平融合导致实际需要输出节点减少，需要更新FusedAscBackend自身netoutput的输入与图外输出对应
+     */
+    std::vector<int32_t> in_data_anchor_indexes;
+
+    // 比较new_outputs和原始output_nodes 找到相同的index
+    size_t offset = 0U;
+    for (const auto &output : new_outputs) {
+      while ((offset < old_output_nodes.size()) && (output != old_output_nodes[offset])) {
+        offset++;
+      }
+      if (offset < old_output_nodes.size()) {
+        in_data_anchor_indexes.emplace_back(offset);
+        offset++;
+      }
+    }
+    GELOGD("node %s(%s) UpdateFusedAscBackendNetOutput in_data_anchor_indexes:%s", node->GetNamePtr(),
+           node->GetType().c_str(), AutofuseUtils::VectorToStr(in_data_anchor_indexes).c_str());
+    UpdateFusedAscBackendNetOutput(autofuse_attr->GetFuseComputeGraph(), in_data_anchor_indexes);
   }
   GetInterAttrs(autofuse_attr).fused_subgraph_outputs = new_outputs;
   GELOGI("reset node %s(%s) fused subgraph outputs attr success, new fused subgraph outputs size: %zu.",
