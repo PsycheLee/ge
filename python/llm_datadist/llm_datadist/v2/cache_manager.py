@@ -448,6 +448,18 @@ class CacheManager(object):
                    src_layer_range: range = None,
                    dst_layer_range: range = None,
                    size: int = -1) -> None:
+
+        """
+        从本地向远端推送cache
+
+        Args:
+            dst_cache_key: 目的端的cache索引
+            src_cache: 本地的cache
+            src_batch_index: 本地的batch_index,默认为0
+            size: 传输大小
+            src_layer_range: 源层范围
+            dst_layer_range: 目的层范围
+        """
         # only C2C
         raise_if_false(self._enable_remote_cache_accessible,
                        "push_cache is only supported while enable_remote_cache_accessible is True")
@@ -483,6 +495,17 @@ class CacheManager(object):
                     dst_blocks: Union[Tuple[int], List[int]] = (),
                     src_layer_range: range = None,
                     dst_layer_range: range = None):
+        """
+        PA模式下推送KV
+
+        Args:
+            dst_cache_key: 目的端的cache索引
+            src_cache: 本地的cache
+            src_blocks: 本地的block列表
+            dst_blocks: 目的端的block列表
+            src_layer_range: 源层范围
+            dst_layer_range: 目的层范围
+        """
         # C2B or B2B
         raise_if_false(self._enable_remote_cache_accessible,
                        "push_blocks is only supported while enable_remote_cache_accessible is True")
