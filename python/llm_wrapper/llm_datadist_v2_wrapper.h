@@ -47,6 +47,8 @@ class LLMDataDistV2Wrapper {
 
   static ge::Status RemoveCacheKey(const CacheKeyTuple &cache_key_tuple);
 
+  static ge::Status RemapRegistedMemory(const std::vector<MemInfoTuple> &mem_infos);
+
   static ge::Status SwapBlocks(const CacheTuple &src, const CacheTuple &dst, const uint64_t block_size,
                                const uint32_t type, const std::vector<std::pair<int64_t, int64_t>> &block_mapping);
 

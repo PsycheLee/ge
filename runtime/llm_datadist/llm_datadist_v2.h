@@ -44,6 +44,8 @@ class LLMDataDistV2 {
 
   ge::Status RemoveCacheKey(const CacheKey &cache_key);
 
+  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos);
+
   ge::Status PullCache(int64_t cache_id, const CacheKey &cache_key, const PullCacheParam &pull_cache_param = {});
 
   ge::Status CopyCache(const CopyCacheParam &copy_cache_param);

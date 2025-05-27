@@ -17,6 +17,7 @@
 #include "llm_datadist/llm_error_codes.h"
 #include "llm_datadist_v2.h"
 #include "common/llm_ge_api.h"
+#include "common/llm_inner_types.h"
 #include "graph/ge_local_context.h"
 #include "compiler/inc/kernel_factory.h"
 #include "graph/debug/ge_attr_define.h"
@@ -217,6 +218,9 @@ HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclC
 HcclResult HcclCommDestroy1(HcclComm comm) {
   return HcclResult::HCCL_SUCCESS;
 }
+HcclResult HcclRemapRegistedMemory1(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize, uint64_t arraySize) {
+  return HcclResult::HCCL_SUCCESS;
+}
 HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                          rtStream_t stream) {
   return HcclResult::HCCL_SUCCESS;
@@ -268,6 +272,10 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchGet") {
       auto ptr = &HcclBatchGet;
       GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+      auto ptr = &HcclRemapRegistedMemory1;
+      GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
@@ -818,6 +826,23 @@ TEST_F(DataCacheEngineSTest, AllocateOutOfMemory) {
   cache_desc.placement = 1;
   std::vector<llm::CacheKey> cache_keys;
   EXPECT_EQ(llm_data_dist.AllocateCache(cache_desc, cache, cache_keys), ge::LLM_DEVICE_OUT_OF_MEMORY);
+  llm_data_dist.LLMDataDistFinalize();
+}
+
+TEST_F(DataCacheEngineSTest, RemapRegistedMemorySuc) {
+  llm::HcclAdapter::GetInstance().Finalize();
+  llm::LLMDataDistV2 llm_data_dist(1);
+  std::map<ge::AscendString, ge::AscendString> default_options{
+      {llm::LLM_OPTION_ROLE, llm::kDecoder},
+      {ge::OPTION_EXEC_DEVICE_ID, "0"},
+      {llm::LLM_OPTION_SYNC_KV_CACHE_WAIT_TIME, "600000"},
+      {llm::LLM_OPTION_MEM_POOL_CONFIG, "{\"memory_size\": 65536}"}
+  };
+
+  EXPECT_EQ(llm_data_dist.LLMDataDistInitialize(default_options), ge::SUCCESS);
+
+  llm::LLMMemInfo mem_info{};
+  EXPECT_EQ(llm_data_dist.RemapRegistedMemory({mem_info}), ge::SUCCESS);
   llm_data_dist.LLMDataDistFinalize();
 }
 

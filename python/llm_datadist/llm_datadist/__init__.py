@@ -17,7 +17,8 @@ from .configs import LLMReq, LLMClusterInfo, LLMRole, LlmConfig, ModelConfig, Ll
 from .tensor import TensorDesc, Tensor
 from .data_type import DataType
 from .v2.llm_types import KvCache, CacheDesc, CacheKey, CacheKeyByIdAndIndex, ModelRunner, BlocksCacheKey, Placement, \
-    RegisterMemStatus, Cache, LayerSynchronizer, TransferConfig, CacheTask, TransferWithCacheKeyConfig
+    RegisterMemStatus, Cache, LayerSynchronizer, TransferConfig, CacheTask, TransferWithCacheKeyConfig, \
+    Memtype, MemInfo
 from .v2.kv_cache_manager import KvCacheManager
 from .v2.llm_datadist import LLMDataDist
 
@@ -25,7 +26,7 @@ __all__ = ["LLMReq", "LLMClusterInfo", "LLMEngine", "LLMStatusCode", "LLMExcepti
            "LLMRole", "LlmConfig", "LLMConfig", "ModelConfig", "TensorDesc", "Tensor", "DataType", "Status",
            "KvCacheManager", "CacheDesc", "CacheKey", "CacheKeyByIdAndIndex", "KvCache", "Cache",
            "ModelRunner", "BlocksCacheKey", "LLMDataDist", "Placement", "RegisterMemStatus", "LayerSynchronizer",
-           "TransferConfig", "CacheTask", "TransferWithCacheKeyConfig"]
+           "TransferConfig", "CacheTask", "TransferWithCacheKeyConfig", "Memtype", "MemInfo"]
 
 _ENV_VAR_NAME_AUTO_USE_UC_MEMORY = 'AUTO_USE_UC_MEMORY'
 

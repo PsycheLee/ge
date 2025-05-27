@@ -18,7 +18,7 @@ from llm_datadist.configs import LLMReq
 from llm_datadist.status import LLMException, LLMStatusCode, raise_if_false, code_2_status, raise_if_true
 from llm_datadist.data_type import DataType, python_dtype_2_dwrapper_dtype
 from llm_datadist.v2.llm_types import CacheDesc, KvCache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
-    CacheTask, TransferConfig, LayerSynchronizer, Cache, TransferWithCacheKeyConfig, PushType
+    CacheTask, TransferConfig, LayerSynchronizer, Cache, TransferWithCacheKeyConfig, PushType, MemInfo
 from llm_datadist import llm_wrapper
 
 # UINT64_MAX
@@ -138,6 +138,9 @@ def pack_cache_key_by_id(cache_key: CacheKeyByIdAndIndex) -> Tuple[int, int, int
 
 def pack_block_cache_key(cache_key: BlocksCacheKey) -> Tuple[int, int, int, int, int, int, bool]:
     return cache_key.prompt_cluster_id, -1, 0, _INVALID_ID, _INVALID_ID, cache_key.model_id, True
+
+def pack_mem_info(mem_info: MemInfo) -> Tuple[int, int, int]:
+    return (mem_info.mem_type.value, mem_info.addr, mem_info.size)
 
 
 @dataclass

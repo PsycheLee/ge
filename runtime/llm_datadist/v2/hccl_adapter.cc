@@ -24,6 +24,7 @@ constexpr const char *kHcclCommInitClusterInfoMemName = "HcclCommInitClusterInfo
 constexpr const char *kHcclCommDestroyName = "HcclCommDestroy";
 constexpr const char *kHcclBatchPutName = "HcclBatchPut";
 constexpr const char *kHcclBatchGetName = "HcclBatchGet";
+constexpr const char *kHcclRemapRegistedMemoryName = "HcclRemapRegistedMemory";
 }  // namespace
 
 ge::Status HcclAdapter::Initialize() {
@@ -70,6 +71,10 @@ ge::Status HcclAdapter::LoadSo() {
   hccl_batch_get_func_ = reinterpret_cast<HcclBatchGetFunc>(mmDlsym(hetero_so_handle_, kHcclBatchGetName));
   GE_CHECK_NOTNULL(hccl_batch_get_func_, ",failed to get function:%s.", kHcclBatchGetName);
 
+  hccl_remap_registed_memory_func_ = reinterpret_cast<HcclRemapRegistedMemoryFunc>(mmDlsym(hetero_so_handle_,
+      kHcclRemapRegistedMemoryName));
+  GE_CHECK_NOTNULL(hccl_remap_registed_memory_func_, ",failed to get function:%s.", kHcclRemapRegistedMemoryName);
+
   hccl_comm_init_cluster_info_mem_func_ =
       reinterpret_cast<HcclCommInitClusterInfoMemConfigFunc>(mmDlsym(so_handle_, kHcclCommInitClusterInfoMemName));
   GE_CHECK_NOTNULL(hccl_comm_init_cluster_info_mem_func_, ",failed to get function:%s.",
@@ -91,6 +96,7 @@ ge::Status HcclAdapter::UnloadSo() {
   hccl_comm_init_cluster_info_mem_func_ = nullptr;
   hccl_comm_destroy_func_ = nullptr;
   hccl_batch_put_func_ = nullptr;
+  hccl_remap_registed_memory_func_ = nullptr;
   if (so_handle_ != nullptr) {
     auto ret = mmDlclose(so_handle_);
     GE_CHK_BOOL_RET_STATUS(ret == 0, ge::FAILED, "close hccl so failed.");
@@ -222,5 +228,13 @@ HcclResult HcclAdapter::HcclBatchGet(HcclComm comm,
                                      rtStream_t stream) const {
   auto ret = hccl_batch_get_func_(comm, remote_rank, desc, desc_num, stream);
   return ret;
+}
+
+HcclResult HcclAdapter::HcclRemapRegistedMemory(HcclComm *comm,
+                                                  HcclMem *memInfoArray,
+                                                  uint64_t commSize,
+                                                  uint64_t arraySize) const {
+auto ret = hccl_remap_registed_memory_func_(comm, memInfoArray, commSize, arraySize);
+return ret;
 }
 }  // namespace llm

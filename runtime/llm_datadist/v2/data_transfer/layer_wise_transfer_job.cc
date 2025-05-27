@@ -164,7 +164,7 @@ ge::Status LayerWiseTransferJob::SynchronizeTransferCache(const int32_t timeout_
       event_ = nullptr;
     }
   }
-  GE_ASSERT_RT_OK(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
+  GE_CHK_RT_RET(rtStreamSynchronizeWithTimeout(stream_, timeout_in_ms));
 
   const auto finished_time_point = std::chrono::steady_clock::now();
   const auto cost =

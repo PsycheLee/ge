@@ -72,7 +72,7 @@ ge::Status GetSendTask(const CacheEntry &cache_entry, const TransferCacheReq &re
 }
 
 ge::Status ConvertRtError(rtError_t ret) {
-  return ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT ? ge::LLM_TIMEOUT : ge::FAILED;
+  return ret == ACL_ERROR_RT_STREAM_SYNC_TIMEOUT ? ge::LLM_TIMEOUT : RT_ERROR_TO_GE_STATUS(ret);
 }
 }  // namespace
 

@@ -17,9 +17,9 @@ from llm_datadist.status import handle_llm_status, raise_if_false, raise_if_true
 from llm_datadist.utils import log
 from llm_datadist.utils.utils import check_isinstance, check_dict, check_uint32, check_int64, check_uint64
 from llm_datadist.v2.llm_types import CacheDesc, Cache, CacheKey, CacheKeyByIdAndIndex, BlocksCacheKey, Placement, \
-    TransferConfig, CacheTask, LayerSynchronizer, TransferWithCacheKeyConfig, PushType, check_layer_range
+    TransferConfig, CacheTask, LayerSynchronizer, TransferWithCacheKeyConfig, PushType, check_layer_range, MemInfo
 from llm_datadist.v2.llm_utils import (
-    pack_cache_desc, pack_cache_key, pack_block_cache_key, \
+    pack_cache_desc, pack_cache_key, pack_block_cache_key, pack_mem_info, \
     pack_cache_key_by_id, transfer_cache_async, TransferCacheParameters, layer_range_to_tensor_indices
 )
 
@@ -359,6 +359,21 @@ class CacheManager(object):
         ret = self._llm_datadist.remove_cache_key_v2(pack_cache_key(cache_key))
         handle_llm_status(ret, '[remove_cache_key]', cache_key)
         log.info('[remove_cache_key] success')
+
+    def remap_registed_memory(self, mem_infos: Union[MemInfo, list[MemInfo]]) -> None:
+        """
+        内存发生故障后, 使用该接口重新映射物理地址
+
+        Args:
+            mem_infos: Union[MemInfo, list[MemInfo]]
+        """
+        mem_info_list = [mem_infos] if isinstance(mem_infos, MemInfo) else mem_infos
+        check_isinstance("mem_infos", mem_info_list, list, MemInfo, allow_none=False)
+        log.info('[remap_registed_memory] start, mem_infos size = %s', len(mem_info_list))
+        wrapped_mem_infos = [pack_mem_info(mem_info) for mem_info in mem_info_list]
+        ret = self._llm_datadist.remap_registed_memory(wrapped_mem_infos)
+        handle_llm_status(ret, '[remap_registed_memory]', mem_info_list)
+        log.info('[remap_registed_memory] success')
 
     def set_is_call_linked(self):
         self._is_call_linked = True

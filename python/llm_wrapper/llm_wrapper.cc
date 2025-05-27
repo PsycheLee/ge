@@ -18,6 +18,8 @@
 #include "pybind11/numpy.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
+#include "runtime/rt_error_codes.h"
+#include "runtime/rt.h"
 #include "ge/ge_api.h"
 #include "llm_datadist/llm_error_codes.h"
 #include "framework/common/debug/ge_log.h"
@@ -313,6 +315,9 @@ void BindStatusCodes(py::module &m) {
   m.attr("kLLMTimeout") = py::int_(ge::LLM_TIMEOUT);
   m.attr("kLLMLinkBusy") = py::int_(ge::LLM_LINK_BUSY);
   m.attr("kLLMOutOfMemory") = py::int_(ge::LLM_OUT_OF_MEMORY);
+  m.attr("kLLMDeviceMemError") = py::int_(ACL_ERROR_RT_DEVICE_MEM_ERROR);
+  m.attr("kLLMSuspectDeviceMemError") = py::int_(ACL_ERROR_RT_SUSPECT_DEVICE_MEM_ERROR);
+  m.attr("kLLMTransferLinkError") = py::int_(ACL_ERROR_RT_LINK_ERROR);
 }
 
 void BindTensorFuncs(py::module &m) {
@@ -360,6 +365,8 @@ void BuildDataDistV2Funcs(py::module &m) {
   (void)m.def("allocate_cache_v2", &LLMDataDistV2Wrapper::AllocateCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("deallocate_cache_v2", &LLMDataDistV2Wrapper::DeallocateCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("remove_cache_key_v2", &LLMDataDistV2Wrapper::RemoveCacheKey, py::call_guard<py::gil_scoped_release>());
+  (void)m.def("remap_registed_memory", &LLMDataDistV2Wrapper::RemapRegistedMemory,
+              py::call_guard<py::gil_scoped_release>());
   (void)m.def("pull_cache_v2", &LLMDataDistV2Wrapper::PullCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("copy_cache_v2", &LLMDataDistV2Wrapper::CopyCache, py::call_guard<py::gil_scoped_release>());
   (void)m.def("swap_blocks_v2", &LLMDataDistV2Wrapper::SwapBlocks, py::call_guard<py::gil_scoped_release>());
