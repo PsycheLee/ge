@@ -157,7 +157,10 @@ Status SymbolicShapeSymbolizer::Symbolize(const ComputeGraphPtr &graph, const st
   MarkSymbolizeRepeatInputValue(graph);
   std::vector<NodePtr> data_nodes = GraphUtilsEx::GetUserInputDataNodes(graph);
   GE_ASSERT_EQ(data_nodes.size(), graph_inputs.size());
-  auto shape_env_attr = graph->GetOrCreateAttrsGroup<ShapeEnvAttr>();
+  if (graph->DeleteAttrsGroup<ShapeEnvAttr>()) {
+    GELOGI("graph [%s] has ShapeEnv, do reset for symbolic shape symbolizer!", graph->GetName().c_str());
+  }
+  auto shape_env_attr = graph->CreateAttrsGroup<ShapeEnvAttr>();
   GE_ASSERT_NOTNULL(shape_env_attr);
   for (auto &data_node : data_nodes) {
     auto op_desc = data_node->GetOpDescBarePtr();
