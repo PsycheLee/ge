@@ -839,13 +839,13 @@ Status ModelHelper::SaveBundleModelBufferToMem(const std::vector<ModelBufferData
   GE_ASSERT_NOTNULL(table);
   table->num = static_cast<uint32_t>(model_num);
   size_t offset{sizeof(ModelPartitionTable) + sizeof(ModelPartitionMemInfo) * model_num};
-  uint8_t *copy_begin = &buff_data[sizeof(ModelFileHeader)];
   for (size_t i = 0UL; i < model_num; ++i) {
     table->partition[i].type = BUNDLE_MODEL_INFO;
     table->partition[i].mem_size = model_buffers[i].length;
     table->partition[i].mem_offset = offset;
     GE_ASSERT_SUCCESS(
-        ge::GeMemcpy(&copy_begin[offset], sub_model_size, model_buffers[i].data.get(), model_buffers[i].length),
+        ge::GeMemcpy(&buff_data[sizeof(ModelFileHeader) + offset], sub_model_size,
+        model_buffers[i].data.get(), model_buffers[i].length),
         "Copy model buffer failed.");
     sub_model_size -= model_buffers[i].length;
     offset += model_buffers[i].length;
@@ -1695,7 +1695,8 @@ Status ModelHelper::EnsureKernelBuilt(const GeModelPtr &model) {
 REGISTER_MODEL_SAVE_HELPER(OM_FORMAT_DEFAULT, ModelHelper);
 
 void ModelHelper::UpdateCoreCountWithOption(const std::string &key, const std::string &context_key, int64_t platform_count,
-                     const int64_t &core_num_rts, uint32_t &platform_info_count, const std::map<std::string, std::string> &options) const {
+                                            const int64_t core_num_rts, uint32_t &platform_info_count,
+                                            const std::map<std::string, std::string> &options) const {
   std::string core_num_str;
   auto iter = options.find(key);
   if (iter != options.end()) {

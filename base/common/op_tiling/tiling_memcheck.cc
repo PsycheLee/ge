@@ -102,7 +102,7 @@ ge::graphStatus AppendInputSizeAndDfxShapeInfo(const ge::OpDescPtr &op_desc,
         break;
       }
       case ge::AddrType::HIDDEN_INPUT: {
-        const constexpr int64_t hidden_input_size = 32L; // HiddenInput固定拼入32字节跳过校验
+        constexpr const int64_t hidden_input_size = 32L; // HiddenInput固定拼入32字节跳过校验
         GELOGI("Append hidden input size, node[%s], size: %lld", op_desc->GetNamePtr(), hidden_input_size);
         tiling_vec.emplace_back(hidden_input_size);
         break;
