@@ -222,6 +222,9 @@ ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, con
                                               const PullCacheParam &pull_cache_param, int32_t timeout_in_ms) {
   auto &request = *ge::PtrToPtr<void, TransferCacheReq>(comm_entity_->GetEntityInfo().local_req_ptr);
   GE_CHK_STATUS_RET(ConstructTransferInfo(pull_cache_param, cache_entry, cache_key, timeout_in_ms, request));
+  GE_DISMISSABLE_GUARD(stream, [this]() -> void {
+    GE_CHK_RT(rtStreamAbort(comm_entity_->GetStream()));
+  });
   CacheEntry remote_cache_entry;
   GE_CHK_STATUS_RET(comm_entity_->GetCacheAccessTable().FindCacheEntry(request, remote_cache_entry));
   GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
@@ -236,6 +239,7 @@ ge::Status DataTransferClient::PullCacheByGet(const CacheEntry &cache_entry, con
   GELOGI("pull_cache begin from the offset: %u.", offset);
   GE_CHK_STATUS_RET(job.Initialize(remote_cache_entry, *comm_entity_, offset));
   GE_CHK_STATUS_RET(job.PullCache(), "Failed to pull cache");
+  GE_DISMISS_GUARD(stream);
   return ge::SUCCESS;
 }
 }  // namespace llm

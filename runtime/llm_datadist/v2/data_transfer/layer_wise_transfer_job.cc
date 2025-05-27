@@ -237,6 +237,9 @@ ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
                                                int32_t timeout_in_ms,
                                                bool access_remote_cache) {
   TransferCacheConfig transfer_config = transfer_cache_config;
+  GE_DISMISSABLE_GUARD(stream, [this]() -> void {
+    GE_CHK_RT(rtStreamAbort(comm_entity_->GetStream()));
+  });
   if (access_remote_cache) {
     GE_CHK_BOOL_RET_STATUS(cache_entry.remote_accessible, ge::LLM_PARAM_INVALID,
                            "src cache is not remote accessible.");
@@ -244,6 +247,7 @@ ge::Status LayerWiseTransferJob::TransferCache(const CacheEntry &cache_entry,
   }
   GE_CHK_STATUS_RET(Prepare(cache_entry, transfer_config, transfer_block_config), "prepare transfer task failed");
   GE_CHK_STATUS_RET(SynchronizeTransferCache(timeout_in_ms), "transfer cache failed");
+  GE_DISMISS_GUARD(stream);
   return ge::SUCCESS;
 }
 

@@ -145,7 +145,10 @@ ge::Status CommLinkManager::DestroyRes(HcclComm comm, std::vector<EntityPtr> &co
       GE_CHK_BOOL_EXEC(ret == HcclResult::HCCL_SUCCESS, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
     if (entity->GetStream() != nullptr) {
-      rtError_t ret = rtStreamDestroy(entity->GetStream());
+      rtError_t ret = rtStreamAbort(entity->GetStream());
+      GELOGI("Call rtStreamAbort ret:%d", ret);
+      GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
+      ret = rtStreamDestroy(entity->GetStream());
       GELOGI("Call rtStreamDestroy ret:%d", ret);
       GE_CHK_BOOL_EXEC(ret == RT_ERROR_NONE, unlink_ret = ge::LLM_UNLINK_FAILED);
     }
