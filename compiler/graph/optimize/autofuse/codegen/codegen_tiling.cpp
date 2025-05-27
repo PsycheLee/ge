@@ -1,4 +1,5 @@
 #include "codegen_tiling.h"
+#include "codegen_tiling_data.h"
 #include "dlfcn.h"
 #include "common_utils.h"
 #include "ascir_ops.h"
@@ -48,8 +49,11 @@ std::string TilingLib::GenerateForInductor(const std::vector<ascir::ScheduleResu
   ss << GetTilingHeaders(schedule_results);
   ss << TilingFuncDefForInductor(schedule_results);
   ss << std::endl;
-  ss << "#endif" << std::endl;
 
+  // 生成GenConstTilingData方法
+  ss << TilingData("Autofuse").GenerateConst(schedule_results);
+
+  ss << "#endif" << std::endl;
   return ss.str();
 }
 

@@ -11,6 +11,7 @@ class TilingData {
  public:
   explicit TilingData(const std::string &kernel, const std::string &name_class = "TilingData");
   std::string Generate(const std::vector<ascir::ScheduleResult> &schedule_results);
+  std::string GenerateConst(const std::vector<ascir::ScheduleResult> &schedule_results);
 
  protected:
   std::string class_name;
@@ -23,6 +24,7 @@ class TilingData {
 
   std::string ClassBegin(const std::string& begin_kernel_name, const std::string& begin_class_name) const;
   std::string DataFieldDefine(ascir::SizeVar &size) const;
+  std::string DataFieldConstDefine(ascir::SizeVar &size);
   std::string StructDataFiledDefine(const std::string& type_name, const std::string& filed_name) const;
   std::string ClassEnd() const;
   std::string ClassRegister();
@@ -30,6 +32,30 @@ class TilingData {
   void ProcessMultiGroup(uint64_t pos, const std::vector<ascir::ScheduleGroup> &schedule_groups, std::stringstream &ss1,
                          std::stringstream &ss2);
   void AddApiTilingData(const ge::AscGraph &graph, std::stringstream &ss, uint32_t tiling_case_id);
+
+  private:
+  std::string ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
+                                            const ascir::NodeView& node);
+  void const_tiling_data_field_pop_back();
+
+  std::string GenGenTlingDataFieldConstDefFunc(std::string &field_name);
+  std::string GenGenTlingDataFieldConstValueFunc(std::string &field_name); 
+
+   std::string GenTingDataField(std::string field_name);
+   std::string GetNameOfGenTlingDataFieldConstDefFunc(std::string field_name);
+
+   std::string GenStringReplaceFunc();
+   std::string GenConstGenResultReplace();
+
+   std::string GenTlingDataFieldConstDefFunc(std::string &dtype, std::string &filed_name);
+   std::string GetCommonTilingField();
+
+   std::vector<std::string> const_tiling_data_field;
+   std::stringstream pre_var_ss;
+   std::stringstream pre_func_ss;
+   std::vector<std::string> field_var_defs_;
+
+   bool const_mode_ = false; // const模式下生成字段都为const的，且有初值
 };
 };  // namespace codegen
 

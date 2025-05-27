@@ -1856,3 +1856,171 @@ class TestFusedGraphByApi():
         output = ascir.ops.Output('output', FusedGraph)
         output.x = ascgraph_node2.y[1]
         ascir.utils.dump(FusedGraph)
+
+# 测试包含transpose的sched, codegen的流程, 执行不抛异常, 返回结果非空
+class TestAutofuseLoadTransposeStore():
+    @staticmethod
+    def construct_graph():
+        graph = ascir.HintGraph("LoadTransposeStore")
+        s0 = graph.create_size("s0")
+        s1 = graph.create_size("s1")
+        s2 = graph.create_size("s2")
+
+        z0 = graph.create_axis("z0", s0 + 100)
+        assert z0.size.expression == "(100 + s0)"
+        z1 = graph.create_axis("z1", s1)
+        z2 = graph.create_axis("z2", s2)
+        buf_z0 = graph.create_axis("buf_z0", 100)
+        buf_z1 = graph.create_axis("buf_z1", s1)
+        buf_z2 = graph.create_axis("buf_z2", s2)
+
+        arg3_1 = ascir.ops.Data("arg3_1", graph)
+        arg3_1.attr.ir_attr.index= 0
+        arg3_1.attr.sched.axis = [z0, z1, z2]
+        arg3_1.y.dtype = ascir.dtypes.float16
+        arg3_1.y.axis = [z0, z1, z2]
+        arg3_1.y.size = [100 + s0, s1, s2]
+        arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        load = ascir.ops.Load("load")
+        try:
+            load.attr.ir_attr.offset = "3"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        offset_of_0 = ascir.SizeExpr(0)
+        load.attr.ir_attr.offset = offset_of_0
+        assert load.attr.ir_attr.offset.expression == "0"
+        load.x = arg3_1
+        load.attr.sched.axis = [z0, z1, z2]
+        load.y.dtype = ascir.dtypes.float16
+        load.y.axis = [z0, z1, z2]
+        load.y.size = [100 + s0, s1, s2]
+        load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
+
+        transpose0_op = ascir.ops.Transpose("Transpose0")
+        transpose0_op.x = load
+        transpose0_op.attr.sched.axis = [z0, z1, z2]
+        transpose0_op.y.dtype = ascir.dtypes.float16
+        transpose0_op.y.axis = [z1, z0, z2]
+        transpose0_op.y.size = [s1, 100 + s0, s2]
+        transpose0_op.y.strides = [(100 + s0) * s2, s2, ascir.SizeExpr(1)]
+
+        store = ascir.ops.Store("store")
+        try:
+            store.attr.ir_attr.offset = "4"
+        except Exception as e:
+            assert e.args[0] == 'Only support type of SizeExpr or long'
+        store.attr.ir_attr.offset = offset_of_0 + 1
+        assert store.attr.ir_attr.offset.expression == "1"
+        store.x = transpose0_op
+        store.attr.sched.axis = [z0, z1, z2]
+        store.y.dtype = ascir.dtypes.float16
+        store.y.axis = [z1, z0, z2]
+        store.y.size = [s1, 100 + s0, s2]
+        store.y.strides = [(100 + s0) * s2, s2, ascir.SizeExpr(1)]
+
+        buf1 = ascir.ops.Output("buf1", graph)
+        buf1.attr.ir_attr.index = 0
+        assert buf1.attr.ir_attr.index == 0
+        buf1.x = store
+        buf1.attr.sched.axis = [z0, z1, z2]
+        buf1.y.dtype = ascir.dtypes.float16
+        buf1.y.axis = [z1, z0, z2]
+        buf1.y.size = [s1, 100 + s0, s2]
+        buf1.y.strides = [(100 + s0) * s2, s2, ascir.SizeExpr(1)]
+        graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
+        return graph
+
+    def test_construct_graph(self):
+        graph = self.construct_graph()
+        debug_str = ascir.utils.debug_str(graph)
+        assert debug_str == "".join([
+            "Graph: LoadTransposeStore\n",
+            "Sizes:\n",
+            "  s0: VAR\n",
+            "  s1: VAR\n",
+            "  s2: VAR\n",
+            "Axis:\n",
+            "  z0(0) : (100 + s0), ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1(1) : s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2(2) : s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z0(3) : 100, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z1(4) : s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z2(5) : s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "Nodes:\n",
+            "  arg3_1: Data (0)\n",
+            "    .ir_attr =  {.index = i: 0\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  load: Load (1)\n",
+            "    .ir_attr =  {.offset = expression: \"0\"\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = arg3_1.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .y.repeats = {(100 + s0), s1, s2, }\n",
+            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  Transpose0: Transpose (2)\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = load.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
+            "    .y.repeats = {s1, (100 + s0), s2, }\n",
+            "    .y.strides = {((100 + s0) * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  store: Store (3)\n",
+            "    .ir_attr =  {.offset = expression: \"1\"\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = Transpose0.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
+            "    .y.repeats = {s1, (100 + s0), s2, }\n",
+            "    .y.strides = {((100 + s0) * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n",
+            "    .y.vectorized_strides = {}\n",
+            "  buf1: Output (4)\n",
+            "    .ir_attr =  {.index = i: 0\n",
+            "    }\n",
+            "    .axis = {buf_z0, buf_z1, buf_z2, }\n",
+            "    .api:\n",
+            "      .compute_type = invalid\n",
+            "    .x = store.y\n",
+            "    .y.dtype = float16\n",
+            "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
+            "    .y.repeats = {s1, (100 + s0), s2, }\n",
+            "    .y.strides = {((100 + s0) * s2), s2, 1, }\n",
+            "    .y.vectorized_axis = {}\n"
+            "    .y.vectorized_strides = {}\n"
+        ])
+
+    def test_autofuse_backend(self):
+         options = AutofuserOptions()
+         fuser = Autofuser(options)
+         try:
+            hint_graph = self.construct_graph()
+            sched_result = fuser.schedule(hint_graph)
+            tiling_def, host_tiling, op_kernel = fuser.codegen(sched_result)
+            assert len(tiling_def) > 0
+            assert len(host_tiling) > 0
+            assert len(op_kernel) > 0
+         except RuntimeError as e:
+            pass

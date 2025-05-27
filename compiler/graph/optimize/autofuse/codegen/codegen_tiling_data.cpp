@@ -2,6 +2,7 @@
 #include <sstream>
 
 #include "common_utils.h"
+#include "common/ge_common/debug/log.h"
 
 using namespace ascgen_utils;
 
@@ -35,7 +36,7 @@ std::string codegen::TilingData::transposeApiTilingData = {
         "#endif\n"
 };
 
-std::string codegen::TilingData::macros_and_includes = {
+std::string codegen::TilingData::macros_and_includes = { // 不却分是否const
     "#include <stdint.h>\n"
     "#ifdef AUTO_FUSE_DEVICE\n"
     "#include \"kernel_operator.h\"\n"
@@ -49,17 +50,75 @@ std::string codegen::TilingData::macros_and_includes = {
     "#define TILING_DATA_FIELD_DEF_STRUCT(struct_type, filed_name) \\\n"
     "  struct_type filed_name;\n"};
 
-std::string codegen::TilingData::common_tiling_filed = {
+std::string codegen::TilingData::common_tiling_filed = { // 非const模式
     "  TILING_DATA_FIELD_DEF(uint32_t, block_dim);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, corenum);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, ub_size);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, tiling_key);\n"
     "  TILING_DATA_FIELD_DEF(uint32_t, hbm_size);"};
 
+std::string codegen::TilingData::GenGenTlingDataFieldConstDefFunc(std::string &field_name) {
+  std::stringstream ss;
+  std::string complete_fields = GenTingDataField(field_name);
+  ss << "std::string " << GetNameOfGenTlingDataFieldConstDefFunc(field_name) << "() {" << std::endl;
+  // 比如：uint32_t block_dim
+  std::string  name_v = field_name + "_v";
+  ss << "  uint32_t " << name_v << " = " << complete_fields << ";" << std::endl;
+  ss << "  std::string f_name = \"" << field_name << "\";" << std::endl;
+  ss << "  std::stringstream ss_mid;" << std::endl;
+  ss << "  ss_mid << \"const uint32_t \";" << std::endl;
+  ss << "  ss_mid << f_name << \" = \" << std::to_string(" << name_v << ") << \";\" << std::endl;" << std::endl;
+  ss << "  return ss_mid.str();" <<  std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+std::string codegen::TilingData::GenGenTlingDataFieldConstValueFunc(std::string &field_name) {
+  std::stringstream ss;
+  std::string complete_fields = GenTingDataField(field_name);
+  ss << "std::string " << GetNameOfGenTlingDataFieldConstDefFunc(field_name) << "() {" << std::endl;
+  // 比如：uint32_t block_dim
+  ss << "  uint32_t name_v = " << complete_fields << ";" << std::endl;
+  ss << "  std::stringstream ss_mid;" << std::endl;
+  ss << "  ss_mid << std::to_string(name_v) << std::endl;" << std::endl;
+  ss << "  return ss_mid.str();" <<  std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+std::string codegen::TilingData::GetCommonTilingField() {
+  if (!const_mode_) {
+    // 非const模式
+    return common_tiling_filed;
+  }
+
+  // const模式
+  std::stringstream ss;
+  std::vector<std::string> common_tiling_fileds = {"block_dim", "corenum", "ub_size", "tiling_key", "hbm_size"};
+  uint32_t idx = 0U;
+  for (auto &field : common_tiling_fileds) {
+    pre_func_ss << GenGenTlingDataFieldConstDefFunc(field) << std::endl;
+    std::string field_func_str = GetNameOfGenTlingDataFieldConstDefFunc(field);
+    std::string field_def = field_func_str + "_def";
+    pre_var_ss << "  std::string " << field_def << " = " << field_func_str << "();" << std::endl;
+    ss << "  " << field_def;
+    // 最后一个不加换行，在外面加换行
+    if (idx < (common_tiling_fileds.size() - 1U)) {
+      ss << std::endl;
+    }
+    field_var_defs_.push_back(field_def);
+    idx++;
+  }
+
+  return ss.str();
+}
+
 std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResult> &schedule_results) {
   std::stringstream ss;
-  std::stringstream ss1;
-  std::stringstream ss2;
+  std::stringstream ss1;    // ss1 是最外层的tilingData结构体定义
+  std::stringstream ss2;    // ss1 是最内层的子tilingData结构体定义
 
   ss << "#ifndef __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
   ss << "#define __" << this->kernel_name << "_Tiling_Data_H__" << std::endl;
@@ -68,7 +127,7 @@ std::string codegen::TilingData::Generate(const std::vector<ascir::ScheduleResul
   ss << std::endl;
 
   ss1 << this->ClassBegin(this->kernel_name, this->class_name) << std::endl;
-  ss1 << common_tiling_filed << std::endl;
+  ss1 << GetCommonTilingField() << std::endl;
 
   uint64_t results_size = schedule_results.size();
   for (uint64_t i = 0; i < results_size; i++) {
@@ -105,6 +164,20 @@ std::string codegen::TilingData::DataFieldDefine(ascir::SizeVar &size) const {
   return ss.str();
 }
 
+std::string codegen::TilingData::DataFieldConstDefine(ascir::SizeVar &size) {
+  std::stringstream ss;
+
+  std::string field = std::string(size.expr.Str().get());
+  pre_func_ss << GenGenTlingDataFieldConstDefFunc(field) << std::endl;
+  std::string field_func_str = GetNameOfGenTlingDataFieldConstDefFunc(field);
+  std::string field_def = field_func_str + "_def";
+  pre_var_ss << "  std::string " << field_def << " = " << field_func_str << "();" << std::endl;
+  ss << field_def;
+  field_var_defs_.push_back(field_def);
+
+  return ss.str();
+}
+
 std::string codegen::TilingData::StructDataFiledDefine(
   const std::string& type_name, const std::string& filed_name) const {
   std::stringstream ss;
@@ -124,6 +197,43 @@ std::string codegen::TilingData::ClassRegister() {
   return ss.str();
 }
 
+
+std::string codegen::TilingData::ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
+                                                               const ascir::NodeView& node) {
+  if (node->GetType() != "Transpose") {
+    GELOGE(ge::FAILED, "not supported const api tilingdata node type:%s.", node->GetType().c_str());
+    return "";
+  }
+
+  std::stringstream ss;
+  // transpose api tiling data包含的字段：
+  // param0, param1, param2, ... param17
+  std::vector<std::string>  params = {"param_1", "param_2", "param_3", "param_4", "param_5", "param_6", "param_7",
+    "param_8", "param_9", "param_10", "param_11", "param_12", "param_13", "param_14", "param_15", "param_16",
+    "param_17"};
+
+  bool is_first = true;
+  for (auto &param : params) {
+    pre_func_ss << GenGenTlingDataFieldConstValueFunc(param) << std::endl;
+
+    std::string param_func_str = GetNameOfGenTlingDataFieldConstDefFunc(param);
+    std::string param_def = param_func_str + "_field_def";
+    pre_var_ss << "  std::string " << param_def << " = " << param_func_str << "();" << std::endl;
+    field_var_defs_.push_back(param_def);
+
+    if (is_first) {
+      ss << "const " << type_name << " " << field_name << " = {"
+      << param_def;
+      is_first = false;
+    } else {
+      ss << ", " << param_def;
+    }
+  }
+
+  ss << "};" << std::endl;
+  return ss.str();
+}
+
 void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::stringstream &ss, uint32_t tiling_case_id)
 {
   for (const auto &node : graph.GetAllNodes()) {
@@ -133,11 +243,21 @@ void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::strin
     if (ge::SUCCESS == GetApiTilingTypeName(node, device_type_name) && (ge::SUCCESS == GetApiTilingFieldName(node, field_name))) {
       host_type_name = "optiling::" + device_type_name;
       field_name = field_name + "_" + std::to_string(tiling_case_id);
-      ss << "#ifndef AUTO_FUSE_DEVICE" << std::endl;
-      ss << this->StructDataFiledDefine(host_type_name, field_name) << std::endl;
-      ss << "#else" << std::endl;
-      ss << this->StructDataFiledDefine(device_type_name, field_name) << std::endl;
-      ss << "#endif" << std::endl;
+      const_tiling_data_field.push_back(field_name);
+
+      if (const_mode_) {
+        std::string host_api_tiling_data_def = this->ConstApiTilingDataFiledDefine(device_type_name, field_name, node);
+        ss << "  " << host_api_tiling_data_def << std::endl;
+      } else {
+        ss << "  #ifndef AUTO_FUSE_DEVICE" << std::endl;
+        std::string host_api_tiling_data_def = this->StructDataFiledDefine(host_type_name, field_name);
+        ss << "  " << host_api_tiling_data_def << std::endl;
+        ss << "  #else" << std::endl;
+        std::string dev_api_tiling_data_def = this->StructDataFiledDefine(device_type_name, field_name);
+        ss << "  " << dev_api_tiling_data_def << std::endl;
+        ss << "  #endif" << std::endl;
+        }
+      const_tiling_data_field_pop_back();
     }
   }
 }
@@ -151,7 +271,8 @@ void codegen::TilingData::ProcessSingleGroup(const ascir::ScheduleGroup &schedul
         continue;
       }
       if (size_var_names.find(std::string(size->expr.Str().get())) == size_var_names.end()) {
-        ss << "  " << this->DataFieldDefine(*size) << std::endl;
+        std::string field_def = const_mode_ ? this->DataFieldConstDefine(*size) : this->DataFieldDefine(*size);
+        ss << "  " << field_def << std::endl;
         size_var_names.emplace(std::string(size->expr.Str().get()));
       }
     }
@@ -168,9 +289,11 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
     struct_name << "ScheduleResult" << std::to_string(pos) << "G" << std::to_string(i);
     std::string filed_name = CamelToLowerSneak(struct_name.str() + this->class_name);
     ss1 << "  " << this->StructDataFiledDefine(struct_name.str() + this->class_name, filed_name) << std::endl;
+    const_tiling_data_field.push_back(filed_name);
     std::unordered_set<std::string> size_var_names;
     ss2 << this->ClassBegin(struct_name.str(), this->class_name) << std::endl;
-    ss2 << common_tiling_filed << std::endl;
+    ss2 << GetCommonTilingField() << std::endl;
+
     for (uint32_t j = 0; j <  schedule_groups[i].impl_graphs.size(); j++) {
       auto &graph =  schedule_groups[i].impl_graphs[j];
       for (auto size : graph.GetAllSizeVar()) {
@@ -178,7 +301,8 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
           continue;
         }
         if (size_var_names.find(std::string(size->expr.Str().get())) == size_var_names.end()) {
-          ss2 << "  " << this->DataFieldDefine(*size) << std::endl;
+          std::string field_def = const_mode_ ? this->DataFieldConstDefine(*size) : this->DataFieldDefine(*size);
+          ss2 << "  " << field_def << std::endl;
           size_var_names.emplace(std::string(size->expr.Str().get()));
         }
       }
@@ -186,7 +310,106 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
       GELOGI("TilingCaseId:ProcessMultiGroup, i_%d, i_num:%d, j_%d, j_num:%d\n", i, schedule_groups.size(), j, schedule_groups[i].impl_graphs.size());
     }
     ss2 << this->ClassEnd() << std::endl;
+    const_tiling_data_field_pop_back();
     ss2 << std::endl;
   }
   return;
+}
+
+std::string codegen::TilingData::GenStringReplaceFunc() {
+  std::stringstream ss;
+  ss << "void replaceSubstring(std::string& ori_str, ";
+  ss << "const std::string& old_sub_str, ";
+  ss << "const std::string& new_sub_str) {" << std::endl;
+  ss << "  size_t pos = ori_str.find(old_sub_str);" << std::endl;
+  ss << "  if (pos != std::string::npos) {" << std::endl;
+  ss << "    ori_str.replace(pos, old_sub_str.length(), new_sub_str);" << std::endl;
+  ss << "  }" << std::endl;
+  ss << "}" << std::endl;
+
+  return ss.str();
+}
+
+std::string codegen::TilingData::GenConstGenResultReplace() {
+  std::stringstream ss;
+
+  for (auto &field_var : field_var_defs_) {
+    ss << "  replaceSubstring(tiling_data_const_gen_result, \"" << field_var << "\","  << field_var << ");" << std::endl;
+  }
+
+  return ss.str();
+}
+
+void codegen::TilingData::const_tiling_data_field_pop_back() {
+  if (const_tiling_data_field.size() > 0) {
+    const_tiling_data_field.pop_back();
+  } else {
+    // todo: tilingData的生成过程中遇错终止, 此处是内部逻辑错误，先打印一条Error日志
+    GELOGE(ge::FAILED, "The const_tiling_data_field is empty.");
+  }
+}
+
+// GenerateConst生成的信息放在tiling func .cpp中
+std::string codegen::TilingData::GenerateConst(const std::vector<ascir::ScheduleResult> &schedule_results) {
+  const_mode_ = true;
+  // 生成GenConstTilingData, GenConstTilingData实现对tilingfunc的调用得到的tilingData为初值，初始化生成的常量TilingData
+  std::stringstream ss;
+  std::stringstream global_pre_def_ss;
+  std::stringstream const_gen_ss;
+
+  global_pre_def_ss << "std::string tiling_data_const_gen_result;" << std::endl;
+  std::string tiling_data_struct_name = "TilingDataValue";
+  const_tiling_data_field.push_back(tiling_data_struct_name);
+  global_pre_def_ss << "AutofuseTilingData " << tiling_data_struct_name << ";" << std::endl << std::endl;;
+  global_pre_def_ss << GenStringReplaceFunc() << std::endl;  // 生成一个字符串替换接口
+
+  const_gen_ss << "extern \"C\" const char* GenConstTilingData() {" << std::endl;
+  const_gen_ss << "  uint32_t workspace_size;" << std::endl;
+  const_gen_ss << "  uint32_t block_dim;" << std::endl;
+  const_gen_ss << "  (void)AutofuseTiling(&" << tiling_data_struct_name << ", &workspace_size, &block_dim, nullptr);" << std::endl;
+
+  std::string g_str = Generate(schedule_results);
+  global_pre_def_ss << pre_func_ss.str() << std::endl;   // 一些前置函数定义放在前面,
+
+  const_gen_ss << pre_var_ss.str() << std::endl;     // 前置函数的调用，生成"const声明"放在这里
+  const_gen_ss << "  tiling_data_const_gen_result = R\"(" << g_str << ")\";" << std::endl;
+  const_gen_ss << GenConstGenResultReplace() << std::endl;
+  const_gen_ss << "  return tiling_data_const_gen_result.c_str();" << std::endl;
+  const_gen_ss << "}" << std::endl;
+  const_tiling_data_field_pop_back();
+
+  ss << global_pre_def_ss.str();
+  ss << const_gen_ss.str() << std::endl;
+
+  const_mode_ = false;
+  return ss.str();
+}
+
+std::string codegen::TilingData::GenTingDataField(std::string field_name) {
+  if (!const_mode_) {
+    return "";
+  }
+
+  std::stringstream ss;
+  for (auto &field : const_tiling_data_field) {
+    ss << field << ".";
+  }
+  ss << field_name;
+
+  return ss.str();
+}
+
+std::string codegen::TilingData::GetNameOfGenTlingDataFieldConstDefFunc(std::string field_name) {
+  if (!const_mode_) {
+    return "";
+  }
+
+  std::stringstream ss;
+  ss << "Gen";
+  for (auto &field : const_tiling_data_field) {
+    ss << field << "_";
+  }
+  ss << field_name << "_field_DeclareFunc";
+
+  return ss.str();
 }
