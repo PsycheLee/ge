@@ -128,8 +128,6 @@ void MarkIfSubGraphPriorities(const ge::FastNode *parent_node, NodePriorities &n
   const auto &sub_graph_indexes = op_desc->GetSubgraphNameIndexes();
   std::vector<const ge::FastNode *> before_branch_execute_nodes;
   std::vector<const ge::FastNode *> after_branch_execute_nodes;
-  // 父节点也得标成子图里的最低优先级，这样子后续标Free的时候，其优先级才会比If子图的低
-  after_branch_execute_nodes.emplace_back(parent_node);
   std::vector<ge::FastNode *> other_unset_nodes;
   for (const auto &index: sub_graph_indexes) {
     const auto &graph = ge::FastNodeUtils::GetSubgraphFromNode(parent_node, index.second);
@@ -250,22 +248,13 @@ ge::graphStatus NodePriorityCalculator::CalcNodeExecutionPriorities(const std::v
   for (const auto &node_info : launch_priority_to_launch_node) {
     MarkAncestorsPriorities(node_info.second, node_info.first, node_ids_to_priority);
   }
-  std::vector<int64_t> if_node_origin_priority;
-  if (if_sub_graph_nodes.size() > 0) {
-    for (auto node : if_sub_graph_nodes) {
-      if_node_origin_priority.emplace_back(node_ids_to_priority.Get(node->GetOpDescBarePtr()->GetId()));
-    }
-    for (auto node : if_sub_graph_nodes) {
-      MarkIfSubGraphPriorities(node, node_ids_to_priority);
-    }
-  }
+
   for (const auto node : pending_mark_nodes) {
     MarkPriorityByPreNode(node, node_ids_to_priority);
   }
-  // if根节点的优先级会在标if子图里的优先级时标成子图最低优先级，这样方便上面Free标记时标的优先级比if子图里的低
-  // 这里给if根节点做恢复
-  for (size_t i = 0U; i < if_node_origin_priority.size(); i++) {
-    node_ids_to_priority.Set(if_sub_graph_nodes[i]->GetOpDescBarePtr()->GetId(), if_node_origin_priority[i]);
+
+  for (auto node : if_sub_graph_nodes) {
+    MarkIfSubGraphPriorities(node, node_ids_to_priority);
   }
 
   // when a subgraph has no target or free nodes, nodes in the subgraph should have the same priority with parent node
