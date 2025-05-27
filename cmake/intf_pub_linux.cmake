@@ -42,8 +42,9 @@ target_link_libraries(intf_pub_base INTERFACE
 
 # intf_pub c++11
 add_library(intf_pub INTERFACE)
-target_compile_options(intf_pub INTERFACE
-        $<$<COMPILE_LANGUAGE:CXX>:-std=c++11>
+set_target_properties(intf_pub PROPERTIES
+        CXX_STANDARD 11
+        CXX_STANDARD_REQUIRED ON
 )
 target_link_libraries(intf_pub INTERFACE
         $<BUILD_INTERFACE:intf_pub_base>
