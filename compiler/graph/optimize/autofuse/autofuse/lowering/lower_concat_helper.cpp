@@ -120,7 +120,7 @@ graphStatus LowerConcatHelper::ParseConcatCase() {
       GE_CHK_BOOL_RET_SPECIAL_STATUS((!dim_size.IsConstExpr()),
                                      ge::SUCCESS,
                                      "contains non-const dim: %s",
-                                     dim_size.ToString().c_str());
+                                     SymbolicUtils::ToString(dim_size).c_str());
       int64_t dim_size_val = -1;
       (void) dim_size.GetConstValue(dim_size_val);
       GE_CHK_BOOL_RET_SPECIAL_STATUS(dim_size_val < 0, ge::SUCCESS,
