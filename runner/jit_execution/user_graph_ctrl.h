@@ -60,8 +60,16 @@ class UserGraphControl {
 
   Status AddGraphInstance();
   void RunGraphAsync(std::unique_ptr<UserGraphExecution> &task);
+  Status ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task);
+  Status CompileGraph(std::unique_ptr<UserGraphExecution> &task);
+  CompiledGraphSummaryPtr GetCompiledGraphSummary(std::unique_ptr<UserGraphExecution> &task);
+  Status LoadGraph(std::unique_ptr<UserGraphExecution> &task);
   Status Finalize();
   bool IsUserGraphNeedRebuild();
+  Status ConstructInputTensors(const ComputeGraphPtr &compute_graph);
+  std::vector<Tensor> GetInputTensors(bool &is_unknown_input_shape) const;
+  void SetLoadOptions(const std::map<AscendString, AscendString> &load_options);
+  std::map<AscendString, AscendString> GetLoadOptions() const;
 
  private:
   void StopQueue();
@@ -83,6 +91,10 @@ class UserGraphControl {
   ThreadPool jit_exe_thread_pool_;
   std::mutex jit_futures_mutex_;
   std::queue<std::future<Status>> jit_futures_;
+  std::vector<Tensor> user_graph_inputs_;
+  bool is_unknown_input_shape_{false};
+  mutable std::mutex options_mutex_;
+  std::map<AscendString, AscendString> load_options_;
   // std::vector<std::unique_ptr<JitExecutor>> executors_; // 实例
 };
 }  // namespace ge

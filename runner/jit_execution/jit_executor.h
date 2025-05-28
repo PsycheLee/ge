@@ -36,7 +36,10 @@ struct UserGraphExecution {
   std::vector<Tensor> external_inputs;
   std::vector<gert::Tensor> rt_inputs;
   std::vector<MemBlock *> inputs_memblocks;
-  RunAsyncCallback callback;
+  RunAsyncCallback callback{nullptr};
+  void *stream{nullptr};
+  std::vector<gert::Tensor> *rt_outputs{nullptr};
+  std::map<AscendString, AscendString> load_options;
 };
 using UserGraphExecutionQueue = std::queue<std::unique_ptr<UserGraphExecution>>;
 
@@ -50,12 +53,18 @@ class JitExecutor {
   Status Finalize();
 
   bool IsUserGraphNeedRebuild();
+
+  Status CompileGraph(UserGraphExecution &&task);
+
+  CompiledGraphSummaryPtr GetCompiledGraphSummary(UserGraphExecution &&task) const;
+
+  Status LoadGraph(UserGraphExecution &&task);
  private:
   JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &task_queue, ExecutionOrder &order,
               CompileContext &compile_context, std::mutex &mutex);
   Status CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep, uint32_t &instance_id,
-                        rtStream_t stream);
-
+                        rtStream_t stream, const std::map<AscendString, AscendString> &options);
+  Status Compile(const std::vector<ge::Tensor> &inputs, GuardedExecutionPoint *gep);
  private:
   InnerSession &inner_session_;
   UserGraphExecutionQueue &task_queue_;

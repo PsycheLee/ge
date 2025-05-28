@@ -14,10 +14,11 @@ namespace ge {
 using UniqueGraphPtr = std::unique_ptr<Graph>;
 struct JitShareGraph {
   static void AddCompileResult(const ge::NodePtr &node, bool atomic, const char *compile_info_json);
-  static UniqueGraphPtr AllNormalNodes();
+  static UniqueGraphPtr AllNormalNodes(const std::vector<int64_t> &input_dims = {});
   static UniqueGraphPtr AllNormalNodesStaticShape();
   static UniqueGraphPtr OneUniqueNode();
-  static UniqueGraphPtr OneReshapeNode();
+  static UniqueGraphPtr OneReshapeNode(const std::vector<int64_t> &input1_dims = {},
+                                       const std::vector<int64_t> &input2_dims = {});
   static UniqueGraphPtr OneReshapeNodeTwoRelu();
   static UniqueGraphPtr TwoReshapeNodeTwoRelu();
   static UniqueGraphPtr AddUniqueNode();

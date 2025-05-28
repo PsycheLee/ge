@@ -29,6 +29,12 @@ class UserGraphsManager {
   Status RemoveGraph(uint32_t user_graph_id);
   bool IsGraphNeedRebuild(uint32_t user_graph_id);
   Status Finalize();
+  Status CompileGraph(uint32_t user_graph_id);
+  Status GetCompiledGraphSummary(uint32_t user_graph_id, CompiledGraphSummaryPtr &summary);
+  Status LoadGraph(const uint32_t user_graph_id, const std::map<AscendString, AscendString> &options,
+                   void *stream);
+  Status ExecuteGraphWithStreamAsync(uint32_t user_graph_id, void *stream, const std::vector<gert::Tensor> &inputs,
+                                     std::vector<gert::Tensor> &outputs);
 
  private:
   CompileContext compile_context_;

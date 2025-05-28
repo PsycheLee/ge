@@ -159,4 +159,272 @@ TEST_F(UserGraphsManagerlUT, IsGraphNeedRebuild_False) {
   EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
   EXPECT_EQ(inner_session.Finalize(), SUCCESS);
 }
+
+TEST_F(UserGraphsManagerlUT, ExecuteGraphWithStreamAsync_Success) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  const std::map<std::string, std::string> options;
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+
+  // prepare run task
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(1);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1, 2, 3, 4}, {1, 2, 3, 4}},                // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT32,                                // data type
+                    (void *) input_data_1.data()};
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  EXPECT_EQ(gert_outputs.size(), 0);
+  EXPECT_EQ(user_graph_manager.ExecuteGraphWithStreamAsync(user_graph_id, nullptr, gert_inputs, gert_outputs), SUCCESS);
+  EXPECT_EQ(gert_outputs.size(), 1);
+  EXPECT_EQ(gert_outputs[0].GetOriginShape(), gert::Shape({1, 2, 3, 4}));
+
+  gert_inputs.clear();
+  gert_outputs.clear();
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
+
+TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_null_execute_success_when_input_dynamic_graph_not_partition) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  const std::map<std::string, std::string> options;
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id), SUCCESS);
+  CompiledGraphSummaryPtr summary;
+  EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
+  EXPECT_EQ(summary, nullptr);
+  std::map<AscendString, AscendString> load_options;
+  EXPECT_EQ(user_graph_manager.LoadGraph(user_graph_id, load_options, nullptr), SUCCESS);
+
+  // prepare run task
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(1);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1, 2, 3, 4}, {1, 2, 3, 4}},                // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT32,                                // data type
+                    (void *) input_data_1.data()};
+  EXPECT_EQ(gert_outputs.size(), 0);
+  EXPECT_EQ(user_graph_manager.ExecuteGraphWithStreamAsync(user_graph_id, nullptr, gert_inputs, gert_outputs), SUCCESS);
+  EXPECT_EQ(gert_outputs.size(), 1);
+  EXPECT_EQ(gert_outputs[0].GetOriginShape(), gert::Shape({1, 2, 3, 4}));
+
+  gert_inputs.clear();
+  gert_outputs.clear();
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
+
+TEST_F(UserGraphsManagerlUT, return_compile_load_skip_summary_null_execute_success_when_input_dynamic_graph_contain_partition) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::OneReshapeNode();
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  const std::map<std::string, std::string> options;
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id), SUCCESS);
+  CompiledGraphSummaryPtr summary;
+  EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
+  EXPECT_EQ(summary, nullptr);
+  std::map<AscendString, AscendString> load_options;
+  EXPECT_EQ(user_graph_manager.LoadGraph(user_graph_id, load_options, nullptr), SUCCESS);
+
+  // prepare run task
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(2);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1, 2, 3, 4}, {1, 2, 3, 4}},                // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT32,                                // data type
+                    (void *) input_data_1.data()};
+  std::vector<int64_t> input_data_2{1, 2, 3, 4};
+  gert_inputs[1] = {{{4}, {4}},                                  // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT64,                                // data type
+                    (void *) input_data_2.data()};
+  EXPECT_EQ(gert_outputs.size(), 0);
+  EXPECT_EQ(user_graph_manager.ExecuteGraphWithStreamAsync(user_graph_id, nullptr, gert_inputs, gert_outputs), SUCCESS);
+  EXPECT_EQ(gert_outputs.size(), 1);
+  EXPECT_EQ(gert_outputs[0].GetOriginShape(), gert::Shape({1, 2, 3, 4}));
+
+  gert_inputs.clear();
+  gert_outputs.clear();
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
+
+TEST_F(UserGraphsManagerlUT, return_compile_load_summary_execute_success_when_input_static_graph_not_partition) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes({1, 2, 3, 4});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  const std::map<std::string, std::string> options;
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id), SUCCESS);
+  
+  CompiledGraphSummaryPtr summary;
+  EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
+  EXPECT_NE(summary, nullptr);
+  // static shape graph
+  EXPECT_EQ(summary->IsStatic(), true);
+  std::vector<ge::Shape> output_shape;
+  EXPECT_EQ(summary->GetOutputShapes(output_shape), ge::SUCCESS);
+  std::vector<int64_t> expect_dims{1, 2, 3, 4};
+  ASSERT_EQ(output_shape.size(), 1);
+  EXPECT_EQ(output_shape[0].GetDims(), expect_dims);
+
+  std::map<AscendString, AscendString> load_options;
+  EXPECT_EQ(user_graph_manager.LoadGraph(user_graph_id, load_options, nullptr), SUCCESS);
+
+  // prepare run task
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(1);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1, 2, 3, 4}, {1, 2, 3, 4}},                // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT32,                                // data type
+                    (void *) input_data_1.data()};
+  EXPECT_EQ(gert_outputs.size(), 0);
+  EXPECT_EQ(user_graph_manager.ExecuteGraphWithStreamAsync(user_graph_id, nullptr, gert_inputs, gert_outputs), SUCCESS);
+  EXPECT_EQ(gert_outputs.size(), 1);
+  EXPECT_EQ(gert_outputs[0].GetOriginShape(), gert::Shape({1, 2, 3, 4}));
+
+  gert_inputs.clear();
+  gert_outputs.clear();
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
+
+TEST_F(UserGraphsManagerlUT, return_compile_load_summary_null_execute_success_when_input_static_graph_contain_partition) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::OneReshapeNode({1, 2, 3, 4}, {4});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+
+  const std::map<std::string, std::string> options;
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  
+  EXPECT_EQ(user_graph_manager.CompileGraph(user_graph_id), SUCCESS);
+  
+  CompiledGraphSummaryPtr summary;
+  EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
+  EXPECT_EQ(summary, nullptr);
+
+  std::map<AscendString, AscendString> load_options;
+  EXPECT_EQ(user_graph_manager.LoadGraph(user_graph_id, load_options, nullptr), SUCCESS);
+
+  // prepare run task
+  std::vector<gert::Tensor> gert_inputs;
+  std::vector<gert::Tensor> gert_outputs;
+  gert_inputs.resize(2);
+  std::vector<int32_t> input_data_1(1 * 2 * 3 * 4, 666);
+  gert_inputs[0] = {{{1, 2, 3, 4}, {1, 2, 3, 4}},                // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT32,                                // data type
+                    (void *) input_data_1.data()};
+  std::vector<int64_t> input_data_2{1, 2, 3, 4};
+  gert_inputs[1] = {{{4}, {4}},                                  // shape
+                    {ge::FORMAT_ND, ge::FORMAT_FRACTAL_NZ, {}},  // format
+                    gert::kOnDeviceHbm,                          // placement
+                    ge::DT_INT64,                                // data type
+                    (void *) input_data_2.data()};
+  EXPECT_EQ(gert_outputs.size(), 0);
+  EXPECT_EQ(user_graph_manager.ExecuteGraphWithStreamAsync(user_graph_id, nullptr, gert_inputs, gert_outputs), SUCCESS);
+  EXPECT_EQ(gert_outputs.size(), 1);
+  EXPECT_EQ(gert_outputs[0].GetOriginShape(), gert::Shape({1, 2, 3, 4}));
+
+  gert_outputs.clear();
+  EXPECT_EQ(user_graph_manager.ExecuteGraphWithStreamAsync(user_graph_id, nullptr, gert_inputs, gert_outputs), SUCCESS); // hint guard no compile
+  EXPECT_EQ(gert_outputs.size(), 1);
+  EXPECT_EQ(gert_outputs[0].GetOriginShape(), gert::Shape({1, 2, 3, 4}));
+
+  gert_inputs.clear();
+  gert_outputs.clear();
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
+
+TEST_F(UserGraphsManagerlUT, return_load_fail_when_input_static_graph_not_partition_not_compile) {
+  uint64_t session_id = 0;
+  InnerSession inner_session(session_id, {});
+  EXPECT_EQ(inner_session.Initialize(), SUCCESS);
+  UserGraphsManager user_graph_manager(inner_session);
+
+  uint32_t user_graph_id = 0u;
+  auto graph = JitShareGraph::AllNormalNodes({1, 2, 3, 4});
+  auto compute_graph = GraphUtilsEx::GetComputeGraph(*graph.get());
+  const std::map<std::string, std::string> options;
+  EXPECT_EQ(user_graph_manager.AddGraph(user_graph_id, *graph, options), SUCCESS);
+  
+  dlog_setlevel(GE_MODULE_NAME, 0, 1);
+  
+  CompiledGraphSummaryPtr summary;
+  EXPECT_EQ(user_graph_manager.GetCompiledGraphSummary(user_graph_id, summary), SUCCESS);
+  EXPECT_EQ(summary, nullptr);
+
+  std::map<AscendString, AscendString> load_options;
+  EXPECT_NE(user_graph_manager.LoadGraph(user_graph_id, load_options, nullptr), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.RemoveGraph(user_graph_id), SUCCESS);
+
+  EXPECT_EQ(user_graph_manager.Finalize(), SUCCESS);
+  EXPECT_EQ(inner_session.Finalize(), SUCCESS);
+  dlog_setlevel(GE_MODULE_NAME, 3, 1);
+}
 }  // namespace ge

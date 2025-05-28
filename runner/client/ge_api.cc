@@ -873,14 +873,22 @@ Status Session::ExecuteGraphWithStreamAsync(uint32_t graph_id, void *stream, con
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
                          sessionId_);
-
+  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Execute graph with stream async failed, session_id:%lu.",
+                         sessionId_);
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
-  const Status ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  Status ret = FAILED;
+  auto isEnableSliceSchedule = EnableSliceSchedule();
+  if (isEnableSliceSchedule) {
+    ret = user_graphs_manager->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  } else {
+    ret = inner_session->ExecuteGraphWithStreamAsync(graph_id, stream, inputs, outputs);
+  }
   GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED,
-                         "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p.",
-                         ret, sessionId_, graph_id, stream);
+                         "Execute graph with stream async failed, error code:%u, session_id:%lu, graph_id:%u, stream:%p, isEnableSliceSchedule:%u.",
+                         ret, sessionId_, graph_id, stream, isEnableSliceSchedule);
   return SUCCESS;
 }
 
@@ -1012,12 +1020,20 @@ Status Session::LoadGraph(const uint32_t graph_id, const std::map<AscendString, 
 
   const SessionPtr inner_session = g_session_manager->GetSession(sessionId_);
   GE_CHK_BOOL_RET_STATUS(inner_session != nullptr, FAILED, "Load graph failed, session_id:%lu.", sessionId_);
+  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
+  GE_CHK_BOOL_RET_STATUS(user_graphs_manager != nullptr, FAILED, "Load graph failed, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
-  const Status ret = inner_session->LoadGraph(graph_id, options, stream);
-  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u.", ret,
-                         sessionId_, graph_id);
+  Status ret = FAILED;
+  auto isEnableSliceSchedule = EnableSliceSchedule();
+  if (isEnableSliceSchedule) {
+    ret = user_graphs_manager->LoadGraph(graph_id, options, stream);
+  } else {
+    ret = inner_session->LoadGraph(graph_id, options, stream);
+  }
+  GE_CHK_BOOL_RET_STATUS(ret == SUCCESS, FAILED, "Load graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
+                         ret, sessionId_, graph_id, isEnableSliceSchedule);
 
   return ret;
 }
@@ -1333,14 +1349,22 @@ Status Session::CompileGraph(uint32_t graph_id) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
+  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
+  GE_ASSERT_NOTNULL(user_graphs_manager, "[Get][User Graph]Failed,, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().SetStage(error_message::kModelCompile, error_message::kOther);
   GELOGT(TRACE_INIT, "Start to compile graph, graph_id: %u", graph_id);
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
-  const auto ret = inner_session->CompileGraph(graph_id);
-  GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u.",
-                    ret, sessionId_, graph_id);
+  Status ret = FAILED;
+  auto isEnableSliceSchedule = EnableSliceSchedule();
+  if (isEnableSliceSchedule) {
+    ret = user_graphs_manager->CompileGraph(graph_id);
+  } else {
+    ret = inner_session->CompileGraph(graph_id);
+  }
+  GE_ASSERT_SUCCESS(ret, "[Compile][Graph]Compile graph failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
+                    ret, sessionId_, graph_id, isEnableSliceSchedule);
   GELOGT(TRACE_STOP, "Compile graph success, graph_id: %u.", graph_id);
   return SUCCESS;
 }
@@ -1349,13 +1373,21 @@ CompiledGraphSummaryPtr Session::GetCompiledGraphSummary(uint32_t graph_id) {
   GE_ASSERT(g_ge_initialized, "[Construct][Session]Failed because lack GEInitialize call before.");
   const auto inner_session = g_session_manager->GetSession(sessionId_);
   GE_ASSERT_NOTNULL(inner_session, "[Get][Session]Failed, session_id:%lu.", sessionId_);
+  const UserGraphsManagerPtr user_graphs_manager = g_session_manager->GetUserGraphsManager(sessionId_);
+  GE_ASSERT_NOTNULL(user_graphs_manager, "[Get][User Graph]Failed,, session_id:%lu.", sessionId_);
 
   ErrorManager::GetInstance().GenWorkStreamIdBySessionGraph(sessionId_, static_cast<uint64_t>(graph_id));
 
   CompiledGraphSummaryPtr summary = nullptr;
-  const auto ret = inner_session->GetCompiledGraphSummary(graph_id, summary);
-  GE_ASSERT_SUCCESS(ret, "[Get][Summary]Failed, error code:%u, session_id:%lu, graph_id:%u.",
-                    ret, sessionId_, graph_id);
+  Status ret = FAILED;
+  auto isEnableSliceSchedule = EnableSliceSchedule();
+  if (isEnableSliceSchedule) {
+    ret = user_graphs_manager->GetCompiledGraphSummary(graph_id, summary);
+  } else {
+    ret = inner_session->GetCompiledGraphSummary(graph_id, summary);
+  }
+  GE_ASSERT_SUCCESS(ret, "[Get][Summary]Failed, error code:%u, session_id:%lu, graph_id:%u, isEnableSliceSchedule:%u.",
+                    ret, sessionId_, graph_id, isEnableSliceSchedule);
   return summary;
 }
 

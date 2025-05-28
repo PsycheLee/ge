@@ -129,6 +129,94 @@ void UserGraphControl::RunGraphAsync(std::unique_ptr<UserGraphExecution> &task) 
   executions_.push(std::move(task));
 }
 
+Status UserGraphControl::ConstructInputTensors(const ComputeGraphPtr &compute_graph) {
+  std::vector<GeTensor> inputs_temp;
+  is_unknown_input_shape_ = false;
+  user_graph_inputs_.clear();
+  for (const auto &node : compute_graph->GetInputNodes()) {
+    JIT_CTRL_ASSERT_NOTNULL(node);
+    JIT_CTRL_ASSERT_NOTNULL(node->GetOpDesc());
+    const auto &tensor_desc = node->GetOpDesc()->GetOutputDesc(0U);
+    JIT_CTRL_ASSERT_TRUE(!tensor_desc.IsValid(), "The tensor desc of input node %s:%s is invalid", node->GetName().c_str(),
+                         node->GetType().c_str());
+    GELOGD("Set input node[%s] tensor desc original shape[%s], shape[%s]", node->GetNamePtr(),
+           tensor_desc.GetOriginShape().ToString().c_str(), tensor_desc.GetShape().ToString().c_str());
+    if (tensor_desc.GetShape().IsUnknownShape()) {
+      is_unknown_input_shape_ = true;
+    }
+    GeTensor tensor_tmp(tensor_desc);
+    inputs_temp.emplace_back(TensorAdapter::NormalizeGeTensor(tensor_tmp));
+    GELOGD("Normalize graph %s input %s[%s] -> %s[%s] addr %lu size %lu", compute_graph->GetName().c_str(),
+            ge::TypeUtils::FormatToSerialString(tensor_tmp.GetTensorDesc().GetFormat()).c_str(),
+            tensor_tmp.GetTensorDesc().GetShape().ToString().c_str(),
+            ge::TypeUtils::FormatToSerialString(inputs_temp.back().MutableTensorDesc().GetFormat()).c_str(),
+            inputs_temp.back().MutableTensorDesc().GetShape().ToString().c_str(),
+            PtrToValue(inputs_temp.back().GetData().GetData()),
+            inputs_temp.back().GetData().GetSize());
+  }
+  user_graph_inputs_.reserve(inputs_temp.size());
+  for (const auto &input : inputs_temp) {
+    user_graph_inputs_.emplace_back(TensorAdapter::AsTensor(input));
+  }
+  return SUCCESS;
+}
+
+std::vector<Tensor> UserGraphControl::GetInputTensors(bool &is_unknown_input_shape) const {
+  is_unknown_input_shape = is_unknown_input_shape_;
+  return user_graph_inputs_;
+}
+
+void UserGraphControl::SetLoadOptions(const std::map<AscendString, AscendString> &load_options) {
+  std::unique_lock<std::mutex> lock(options_mutex_);
+  load_options_ = load_options;
+}
+
+
+std::map<AscendString, AscendString> UserGraphControl::GetLoadOptions() const {
+  std::unique_lock<std::mutex> lock(options_mutex_);
+  return load_options_;
+}
+
+Status UserGraphControl::CompileGraph(std::unique_ptr<UserGraphExecution> &task) {
+  GELOGI("CompileGraph USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to CompileGraph");
+  GE_ASSERT_SUCCESS(jit_executor->CompileGraph(std::move(*task)));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return SUCCESS;
+}
+
+CompiledGraphSummaryPtr UserGraphControl::GetCompiledGraphSummary(std::unique_ptr<UserGraphExecution> &task) {
+  GELOGI("GetCompiledGraphSummary USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to GetCompiledGraphSummary");
+  auto ret = jit_executor->GetCompiledGraphSummary(std::move(*task));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return ret;
+}
+
+Status UserGraphControl::LoadGraph(std::unique_ptr<UserGraphExecution> &task) {
+  GELOGI("LoadGraph USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to LoadGraph");
+  GE_ASSERT_SUCCESS(jit_executor->LoadGraph(std::move(*task)));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return SUCCESS;
+}
+
+Status UserGraphControl::ExecuteGraphWithStreamAsync(std::unique_ptr<UserGraphExecution> &task) {
+  GELOGI("ExecuteGraphWithStreamAsync USER_GRAPH[%u] with %s", user_graph_id_, task->ToString().c_str());
+  auto jit_executor = jit_executor_pool_.GetIdleExecutor();
+  JIT_CTRL_ASSERT_NOTNULL(jit_executor);
+  GELOGD("Start to ExecuteGraphWithStreamAsync");
+  GE_ASSERT_SUCCESS(jit_executor->Run(std::move(*task)));
+  jit_executor_pool_.BackToIdle(jit_executor);
+  return SUCCESS;
+}
+
 void UserGraphControl::StopQueue() {
   thread_is_stopped_.store(true);
   if (user_graph_exe_thread_.joinable()) {
