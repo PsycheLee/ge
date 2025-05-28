@@ -132,7 +132,7 @@ ge::graphStatus DsaCoreUpdateSqeArg(KernelContext *context) {
   }
   FE_ASSERT_TRUE(workspace->GetSize() > 0U);
   FE_ASSERT_TRUE(input_tensor_datas.size() > 0U);
-  auto addrs_data = reinterpret_cast<memory::MultiStreamMemBlock *const *>(workspace->GetData());
+  auto addrs_data = reinterpret_cast<GertTensorData *const *>(workspace->GetData());
   const uint64_t workspace_philox_count_addr = PtrToValue(const_cast<TensorAddress>(addrs_data[0U]->GetAddr()));
   if (workspace->GetSize() == kDSAWorkspaceAddrSize) {
     sqe_data->dsaCfgStateAddrLow = static_cast<uint32_t>(workspace_philox_count_addr & kMask32Bits);

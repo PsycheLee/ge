@@ -1070,7 +1070,7 @@ void ModelArgsManager::CalculateDfxTime(std::stringstream &ss, const uint32_t mo
     dfx_info_.stage_time_info[kStageKernelLaunchBegin] = dfx_info_.stage_time_info[kStageUpdateHostArgsBegin];
   }
 
-  if (update_version_ == kUpdateVersionKernelLaunch) {
+  if ((update_version_ == kUpdateVersionKernelLaunch) && (up_ == KUpdateHostInput)) {
     dfx_info_.stage_time_info[kStageHostArgsH2dBegin] = dfx_info_.stage_time_info[kStageKernelLaunchBegin];
     dfx_info_.stage_time_info[kStageUpdateDsaSqeBegin] = dfx_info_.stage_time_info[kStageKernelLaunchBegin];
   }

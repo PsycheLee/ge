@@ -5969,7 +5969,6 @@ Status DavinciModel::CopyModelData(const std::vector<gert::Tensor> &input_tensor
   args_manager_.InitDfxStage1Begin();
   GE_ASSERT_SUCCESS(UpdateAllNodeArgs(input_data, output_data, input_tensor, output_tensor));
   args_manager_.InitDfxStatsticsEnd();
-  args_manager_.PrintDfxStatistics(); // 纯静态图的地址更新耗时统计在此处打印
 
   GE_ASSERT_SUCCESS(CopyInputForNoZeroCopy(input_data.blobs, input_indexes_to_copy_info_, input_tensor));
   if (host_pls_input_indexes_to_copy_info_.size() != 0U) {
@@ -6002,7 +6001,6 @@ Status DavinciModel::CopyModelData(InputData &input_data, OutputData &output_dat
   args_manager_.InitDfxStage1Begin();
   GE_ASSERT_SUCCESS(UpdateAllNodeArgs(input_data, output_data, input_tensor, output_tensor));
   args_manager_.InitDfxStatsticsEnd();
-  args_manager_.PrintDfxStatistics(); // 纯静态图的地址更新耗时统计在此处打印
 
   GE_ASSERT_SUCCESS(CopyInputForNoZeroCopy(input_data.blobs, input_indexes_to_copy_info_, input_tensor));
   if (host_pls_input_indexes_to_copy_info_.size() != 0U) {

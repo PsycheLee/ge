@@ -34,10 +34,10 @@ typedef struct {
 } MemNode;
 
 #define MEM_POOL_INIT(memSize) {CSINGLE_LIST_INIT, (memSize), 0, 0}
-void InitMemPool(MemPool *pool, size_t memSize);
-void DeInitMemPool(MemPool *pool);
-void* MemPoolAlloc(MemPool *pool);
-void MemPoolFree(MemPool *pool, void *mem, FnDestroy pfnDestroy);
+void InitMemPoolWithCSingleList(MemPool *pool, size_t memSize);
+void DeInitMemPoolWithCSingleList(MemPool *pool);
+void* MemPoolAllocWithCSingleList(MemPool *pool);
+void MemPoolFreeWithCSingleList(MemPool *pool, void *mem, FnDestroy pfnDestroy);
 
 static inline bool MemPoolMemUsed(void *mem)
 {

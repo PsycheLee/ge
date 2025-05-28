@@ -19,6 +19,7 @@
 #include "graph/compute_graph.h"
 #include "faker/dsacore_taskdef_faker.h"
 #include "exe_graph/runtime/gert_tensor_data.h"
+#include "core/utils/tensor_utils.h"
 
 namespace gert {
 namespace {
@@ -31,7 +32,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel) {
   auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 2;
-  auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
+  auto workspace_addr_ptr = ContinuousVector::Create<GertTensorData *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
   rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
@@ -43,10 +44,11 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+  auto gtd = TensorUtils::ToGertTensorData(&ms_block, TensorPlacement::kOnDeviceHbm, 0);
 
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &gtd;
   }
 
   auto sizes_holder = ContinuousVector::Create<size_t>(8);
@@ -101,7 +103,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_1) {
   auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 1;
-  auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
+  auto workspace_addr_ptr = ContinuousVector::Create<GertTensorData *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
   rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
@@ -112,10 +114,11 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_1) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+  auto gtd = TensorUtils::ToGertTensorData(&ms_block, TensorPlacement::kOnDeviceHbm, 0);
 
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &gtd;
   }
 
   auto sizes_holder = ContinuousVector::Create<size_t>(8);
@@ -169,7 +172,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_2) {
   auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 1;
-  auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
+  auto workspace_addr_ptr = ContinuousVector::Create<GertTensorData *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
   rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
@@ -180,10 +183,11 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_2) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+  auto gtd = TensorUtils::ToGertTensorData(&ms_block, TensorPlacement::kOnDeviceHbm, 0);
 
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &gtd;
   }
 
   auto sizes_holder = ContinuousVector::Create<size_t>(8);
@@ -237,7 +241,7 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_3) {
   auto run_context = BuildKernelRunContext(18, 0);
   rtStarsDsaSqe_t dsa_sqe;
   size_t workspace_size = 1;
-  auto workspace_addr_ptr = ContinuousVector::Create<memory::MultiStreamMemBlock *>(workspace_size);
+  auto workspace_addr_ptr = ContinuousVector::Create<GertTensorData *>(workspace_size);
   auto work_space_vector = reinterpret_cast<ContinuousVector *>(workspace_addr_ptr.get());
   rtStream_t stream = (void *)0x01;
   work_space_vector->SetSize(workspace_size);
@@ -248,10 +252,11 @@ TEST_F(DsacoreKernelLaunchST, test_run_launch_dsacore_kernel_dsa_3) {
   memory::SingleStreamL2Allocator single_stream_l2_allocator{&stub_allocator};
   memory::MultiStreamMemBlock ms_block;
   ms_block.ReInit(&single_stream_l2_allocator, &mem_block, memory::BlockAllocType(memory::BlockAllocType::kNorm, 0U));
+  auto gtd = TensorUtils::ToGertTensorData(&ms_block, TensorPlacement::kOnDeviceHbm, 0);
 
-  auto work_space_ptr = reinterpret_cast<memory::MultiStreamMemBlock **>(work_space_vector->MutableData());
+  auto work_space_ptr = reinterpret_cast<GertTensorData **>(work_space_vector->MutableData());
   for (size_t i = 0; i < work_space_vector->GetSize(); i++) {
-    work_space_ptr[i] = &ms_block;
+    work_space_ptr[i] = &gtd;
   }
 
   auto sizes_holder = ContinuousVector::Create<size_t>(8);

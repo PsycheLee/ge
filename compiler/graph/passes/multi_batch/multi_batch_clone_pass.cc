@@ -1618,7 +1618,9 @@ Status MultiBatchClonePass::UpdateOutputTensor(uint32_t parent_index, uint32_t u
     const auto &old_anchor = node->GetInDataAnchor(parent_index);
     GE_ASSERT_NOTNULL(old_anchor);
     const auto &out_anchor = old_anchor->GetPeerOutAnchor();
+    GE_ASSERT_NOTNULL(out_anchor);
     const auto &out_node = out_anchor->GetOwnerNode();
+    GE_ASSERT_NOTNULL(out_node);
 
     const auto &op_desc = node->GetOpDesc();
     (void)op_desc->UpdateInputDesc(update_index, op_desc->GetInputDesc(parent_index));

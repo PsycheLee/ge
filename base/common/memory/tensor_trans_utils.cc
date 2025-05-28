@@ -18,11 +18,11 @@
 #include "graph/utils/type_utils.h"
 namespace ge {
 namespace {
-const size_t kValAlignment = 64U;
+constexpr size_t kValAlignment = 64U;
 constexpr uint64_t kMemAlignSize = 32U;
 GeShape ContructGeShapeFromRtShape(const gert::Shape &rt_shape) {
   std::vector<int64_t> dims(rt_shape.GetDimNum());
-  for (size_t i = 0u; i < rt_shape.GetDimNum(); ++i) {
+  for (size_t i = 0U; i < rt_shape.GetDimNum(); ++i) {
     dims[i] = rt_shape.GetDim(i);
   }
   return GeShape(dims);
@@ -32,7 +32,7 @@ gert::Shape ContructRtShapeFromGeShape(const Shape &ge_shape) {
   gert::Shape rt_shape;
   rt_shape.SetDimNum(ge_shape.GetDimNum());
   std::vector<int64_t> dims(ge_shape.GetDimNum());
-  for (size_t i = 0u; i < ge_shape.GetDimNum(); ++i) {
+  for (size_t i = 0U; i < ge_shape.GetDimNum(); ++i) {
     rt_shape.SetDim(i, ge_shape.GetDim(i));
   }
   return rt_shape;
@@ -79,7 +79,8 @@ Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *const 
   rt_tensor.SetDataType(tensor_desc.GetDataType());
   GE_ASSERT_TRUE(tensor_desc.GetPlacement() <= Placement::kPlacementEnd);
   rt_tensor.SetPlacement(kPlacementToRtPlacement[tensor_desc.GetPlacement()]);
-  HostTensorToDeviceGertTensor(allocator, (void *)tensor.GetData(), tensor.GetSize(), rt_tensor, mem_block_to_keep);
+  GE_ASSERT_SUCCESS(HostTensorToDeviceGertTensor(allocator, (void *)(tensor.GetData()), tensor.GetSize(), rt_tensor,
+                                                 mem_block_to_keep));
   GELOGD("Transed ge_tensor %s to rt_tensor %s",
          GeTensorDescToString(TensorAdapter::TensorDesc2GeTensorDesc(tensor_desc)).c_str(),
          RtTensorDescToString(rt_tensor).c_str());
@@ -88,7 +89,7 @@ Status TensorTransUtils::TransHostTensorToDeviceGertTensor(ge::Allocator *const 
 Status TensorTransUtils::HostTensorToDeviceGertTensor(ge::Allocator *const allocator, void *host_addr, uint64_t length,
                                                       gert::Tensor &tensor, MemBlock *&mem_block_to_keep) {
   GE_CHECK_LE(length, std::numeric_limits<uint64_t>::max() - (kMemAlignSize * 2U));
-  const auto aligned_size = ((length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
+  const size_t aligned_size = ((length + (kMemAlignSize * 2U) - 1U) / kMemAlignSize) * kMemAlignSize;
   auto mem_block = allocator->Malloc(aligned_size);
   GE_ASSERT_NOTNULL(mem_block);
   GE_ASSERT_NOTNULL(mem_block->GetAddr(), "malloc failed, tensor size=%zu", aligned_size);
@@ -125,7 +126,7 @@ GeTensor TensorTransUtils::TransRtTensorToGeTensor(const gert::Tensor &input){
 Status TensorTransUtils::TransRtTensorToTensor(const std::vector<gert::Tensor> &srcs, std::vector<Tensor> &dsts,
                                                bool with_value) {
   dsts.resize(srcs.size());
-  for (size_t i = 0u; i < srcs.size(); ++i) {
+  for (size_t i = 0U; i < srcs.size(); ++i) {
     auto &rt_tensor = srcs[i];
     GELOGD("Transed rt_tensor %s to ge_tensor", RtTensorDescToString(rt_tensor).c_str());
     auto shape = ContructGeShapeFromRtShape(rt_tensor.GetShape().GetStorageShape());

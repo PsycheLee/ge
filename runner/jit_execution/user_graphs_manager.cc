@@ -30,7 +30,7 @@ Status UserGraphsManager::AddGraph(uint32_t user_graph_id, const Graph &graph, c
   return SUCCESS;
 }
 
-Status UserGraphsManager::BuildGraph(uint32_t user_graph_id, const std::vector<ge::Tensor> &inputs) {
+Status UserGraphsManager::BuildGraph(uint32_t user_graph_id, const std::vector<ge::Tensor> &inputs) const {
   (void)user_graph_id;
   (void)inputs;
   return SUCCESS;
@@ -46,9 +46,8 @@ Status UserGraphsManager::RunGraphAsync(uint32_t user_graph_id, std::vector<Tens
     user_graph_control = iter->second.get();
   }
   GE_ASSERT_NOTNULL(user_graph_control, "Failed to find user graph ctrl of graph[%u], session[]", user_graph_id);
-  auto exe_task = std::unique_ptr<UserGraphExecution>(
-      new UserGraphExecution(user_graph_id, std::move(inputs), std::move(callback)));
-  user_graph_control->RunGraphAsync(std::move(exe_task));
+  auto exe_task = MakeUnique<UserGraphExecution>(user_graph_id, std::move(inputs), std::move(callback));
+  user_graph_control->RunGraphAsync(exe_task);
   return SUCCESS;
 }
 

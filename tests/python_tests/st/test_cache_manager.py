@@ -16,7 +16,7 @@ import unittest
 import ctypes
 
 from llm_datadist import *
-from llm_datadist.v2.llm_types import RegisterMemStatus, Cache
+from llm_datadist.v2.llm_types import RegisterMemStatus, Cache, Memtype, MemInfo
 
 _INVALID_ID = 2 ** 64 - 1
 
@@ -91,6 +91,19 @@ class LlmCacheManagerSt(unittest.TestCase):
             cache_mgr.remove_cache_key(CacheKey(2, 0, 0))
             cache_mgr.remove_cache_key(CacheKey(2, 1, 0))
         except:
+            self.has_exception = True
+        self.assertEqual(self.has_exception, False)
+
+    def test_remap_registed_memory(self):
+        cache_mgr = self.llm_datadist.cache_manager
+        mem_info = MemInfo(Memtype.MEM_TYPE_DEVICE, 1234, 1)
+        print(f"{mem_info=}")
+        try:
+            cache_mgr.remap_registed_memory(mem_info)
+        except Exception as e:
+            print(f"{type(e).__name__} - {str(e)}")
+            import traceback
+            print(traceback.format_exc())
             self.has_exception = True
         self.assertEqual(self.has_exception, False)
 

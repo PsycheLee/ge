@@ -77,6 +77,9 @@ HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclC
 HcclResult HcclCommDestroy1(HcclComm comm) {
   return HcclResult::HCCL_SUCCESS;
 }
+HcclResult HcclRemapRegistedMemory1(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize, uint64_t arraySize) {
+  return HcclResult::HCCL_SUCCESS;
+}
 HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                          rtStream_t stream) {
   return HcclResult::HCCL_SUCCESS;
@@ -130,6 +133,10 @@ class MockMmpa : public MmpaStubApiGe {
       auto ptr = &HcclBatchGet1;
       GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+      auto ptr = &HcclRemapRegistedMemory1;
+      GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
   }
@@ -179,6 +186,10 @@ class MockMmpaRegisterMemFail : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchGet") {
       auto ptr = &HcclBatchGet1;
       GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+      auto ptr = &HcclRemapRegistedMemory1;
+      GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
@@ -230,6 +241,10 @@ class MockMmpaMemNumNotSame : public MmpaStubApiGe {
       auto ptr = &HcclBatchGet1;
       GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+      auto ptr = &HcclRemapRegistedMemory1;
+      GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
   }
@@ -280,6 +295,10 @@ class MockMmpaLongTimeRegister : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchGet") {
       auto ptr = &HcclBatchGet1;
       GELOGI("HcclBatchGet addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+      auto ptr = &HcclRemapRegistedMemory1;
+      GELOGI("HcclRemapRegistedMemory addr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;
@@ -519,5 +538,17 @@ TEST_F(LLMCommLinkManagerUTest, LinkMultipleComm) {
 
   llm_datadist.LLMDataDistFinalize();
   dlog_setlevel(0, 3, 0);
+}
+
+TEST_F(LLMCommLinkManagerUTest, RemapRegistedMemorySuc) {
+  MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpa>());
+  LLMDataDistV2 llm_datadist(1U);
+  std::map<ge::AscendString, ge::AscendString> options{};
+  options["llm.Role"] = "Decoder";
+  EXPECT_EQ(llm_datadist.LLMDataDistInitialize(options), ge::SUCCESS);
+
+  LLMMemInfo mem_info{};
+  EXPECT_EQ(llm_datadist.RemapRegistedMemory({mem_info}), ge::SUCCESS);
+  llm_datadist.LLMDataDistFinalize();
 }
 }  // namespace llm

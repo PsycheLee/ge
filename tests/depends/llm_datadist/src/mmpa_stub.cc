@@ -52,6 +52,9 @@ HcclResult HcclCommInitClusterInfoMem1(const char *cluster, uint32_t rank, HcclC
 HcclResult HcclCommDestroy1(HcclComm comm) {
   return HcclResult::HCCL_SUCCESS;
 }
+HcclResult HcclRemapRegistedMemory1(HcclComm *comm, HcclMem *memInfoArray, uint64_t commSize, uint64_t arraySize) {
+  return HcclResult::HCCL_SUCCESS;
+}
 HcclResult HcclBatchPut1(HcclComm comm, uint32_t remoteRank, HcclOneSideOpDesc *desc, uint32_t descNum,
                          rtStream_t stream) {
   GELOGI("remote_rank = %u, num_tasks = %u", remoteRank, descNum);
@@ -121,6 +124,10 @@ class MockMmpa : public MmpaStubApiGe {
     } else if (std::string(func_name) == "HcclBatchGet") {
       auto ptr = &HcclBatchGet;
       GELOGI("HcclBatchGetaddr:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
+      return reinterpret_cast<void *>(ptr);
+    } else if (std::string(func_name) == "HcclRemapRegistedMemory") {
+      auto ptr = &HcclRemapRegistedMemory1;
+      GELOGI("HcclRemapRegistedMemory:%lu", static_cast<uint64_t>(reinterpret_cast<uintptr_t>(ptr)));
       return reinterpret_cast<void *>(ptr);
     }
     return nullptr;

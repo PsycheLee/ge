@@ -105,12 +105,32 @@ class UtestDim1TransposeToSqueezePass : public Test {
   }
 
   template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
+  void EXPECT_TestTransposeReplaceFailed(std::vector<int64_t> &data_vec, std::vector<inner_dim_type> &dim_value_vec,
+                                          std::vector<int64_t> &result_vec) {
+    ComputeGraphPtr graph = BuildGraph<inner_data_type, data_type, inner_dim_type, dim_type>(
+        data_vec, dim_value_vec, result_vec, TRANSPOSE, false);
+    GE_DUMP(graph, "Before RemoveConstInput");
+    auto dim_node = graph->FindNode("dim");
+    graph->RemoveNode(dim_node);
+    auto op_node = graph->FindNode("Transpose");
+    GE_DUMP(graph, "After RemoveConstInput");
+    std::shared_ptr<Dim1TransposeToSqueezePass> pass = std::make_shared<Dim1TransposeToSqueezePass>();
+    EXPECT_EQ(3, graph->GetDirectNodesSize());
+    Status ret = pass->Run(op_node);
+    EXPECT_EQ(SUCCESS, ret);
+    EXPECT_EQ(3, op_node->GetOwnerComputeGraph()->GetDirectNodesSize());
+    auto transpose = graph->FindNode("Transpose");
+    auto netOutput = graph->FindNode("NetOutput");
+    EXPECT_NE(transpose, nullptr);
+    EXPECT_NE(netOutput, nullptr);
+  }
+
+  template <typename inner_data_type, DataType data_type, typename inner_dim_type, DataType dim_type>
   void EXPECT_TestTransposeReplaceSuccess(std::vector<int64_t> &data_vec, std::vector<inner_dim_type> &dim_value_vec,
                                           std::vector<int64_t> &result_vec) {
     ComputeGraphPtr graph = BuildGraph<inner_data_type, data_type, inner_dim_type, dim_type>(
         data_vec, dim_value_vec, result_vec, TRANSPOSE, false);
     auto op_node = graph->FindNode("Transpose");
-
     std::shared_ptr<Dim1TransposeToSqueezePass> pass = std::make_shared<Dim1TransposeToSqueezePass>();
     EXPECT_EQ(4, graph->GetDirectNodesSize());
     Status ret = pass->Run(op_node);
@@ -195,6 +215,13 @@ class UtestDim1TransposeToSqueezePass : public Test {
     EXPECT_EQ(squeeze_out.GetDim(1), -1);
   }
 };
+
+TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_failed) {
+  std::vector<int64_t> data_vec = {1, 16, 32, 64};
+  std::vector<int32_t> dim_value_vec = {1, 0, 2, 3};
+  std::vector<int64_t> result_vec = {16, 1, 32, 64};
+  EXPECT_TestTransposeReplaceFailed<uint64_t, DT_UINT64, int32_t, DT_INT32>(data_vec, dim_value_vec, result_vec);
+}
 
 TEST_F(UtestDim1TransposeToSqueezePass, replace_transpse_succeed1) {
   std::vector<int64_t> data_vec = {1, 16, 32, 64};

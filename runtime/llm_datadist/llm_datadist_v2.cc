@@ -197,6 +197,13 @@ ge::Status LLMDataDistV2::RemoveCacheKey(const CacheKey &cache_key) {
   return data_cache_engine_->RemoveCacheKey(cache_key);
 }
 
+ge::Status LLMDataDistV2::RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos) {
+  GE_CHK_BOOL_RET_STATUS(is_initialized_.load(std::memory_order::memory_order_relaxed), ge::FAILED,
+                         "Llm datadist of cluster:%lu is not initialized.", cluster_id_);
+  GE_CHK_STATUS_RET(comm_link_mgr_->RemapRegistedMemory(mem_infos), "RemapRegistedMemory failed.");
+  return ge::SUCCESS;
+}
+
 ge::Status LLMDataDistV2::SwapBlocks(const Cache &src, const Cache &dst, const uint64_t block_size, const uint32_t type,
                                      const std::vector<std::pair<int64_t, int64_t>> &block_mapping) {
   const auto start = std::chrono::steady_clock::now();

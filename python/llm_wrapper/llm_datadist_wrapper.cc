@@ -104,6 +104,26 @@ std::vector<CacheKey> LLMDataDistWrapper::UnpackCacheKeys(const std::vector<Cach
   return cache_keys;
 }
 
+LLMMemInfo LLMDataDistWrapper::UnpackMemInfo(const MemInfoTuple &mem_info_tuple) {
+  constexpr size_t kIndexMemType = 0;
+  constexpr size_t kIndexAddr = 1;
+  constexpr size_t kIndexSize = 2;
+  LLMMemInfo mem_info{};
+  mem_info.mem_type = static_cast<LLMMemType>(std::get<kIndexMemType>(mem_info_tuple));
+  mem_info.addr = std::get<kIndexAddr>(mem_info_tuple);
+  mem_info.size = std::get<kIndexSize>(mem_info_tuple);
+  return mem_info;
+}
+
+std::vector<LLMMemInfo> LLMDataDistWrapper::UnpackMemInfos(const std::vector<MemInfoTuple> &mem_info_tuples) {
+  std::vector<LLMMemInfo> mem_infos;
+  mem_infos.reserve(mem_info_tuples.size());
+  for (const auto &mem_info_tuple : mem_info_tuples) {
+    mem_infos.emplace_back(UnpackMemInfo(mem_info_tuple));
+  }
+  return mem_infos;
+}
+
 PullCacheParam LLMDataDistWrapper::UnpackPullCacheParam(const PullCacheParamTuple &pull_cache_param_tuple) {
   constexpr size_t kIndexSize = 0;
   constexpr size_t kIndexBatchIndex = 1;

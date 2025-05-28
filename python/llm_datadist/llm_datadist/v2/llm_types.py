@@ -39,6 +39,46 @@ class RegisterMemStatus(Enum):
     FAILED = 2
 
 
+class Memtype(Enum):
+    MEM_TYPE_DEVICE = 0
+    MEM_TYPE_HOST = 1
+
+
+class MemInfo(object):
+    def __init__(self, mem_type: Memtype, addr: int, size: int):
+        """
+        初始化
+        Args:
+            mem_type: 内存类型
+            addr: 数据地址
+            size: 数据大小
+        """
+        check_isinstance("mem_type", mem_type, Memtype)
+        check_isinstance("addr", addr, int)
+        check_isinstance("size", size, int)
+        self._mem_type = mem_type
+        self._addr = addr
+        self._size = size
+
+    @property
+    def mem_type(self):
+        return self._mem_type
+
+    @property
+    def addr(self):
+        return self._addr
+
+    @property
+    def size(self):
+        return self._size
+
+    def __str__(self):
+        return f"MemInfo(mem_type={str(self.mem_type)}, addr={str(self.addr)}, size={str(self.size)})"
+
+    def __repr__(self):
+        return self.__str__()
+
+
 int_to_mem_status_dict = {0: RegisterMemStatus.OK, 1: RegisterMemStatus.PREPARING, 2: RegisterMemStatus.FAILED}
 
 

@@ -117,7 +117,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_Success) {
   };
   auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
 
-  ctrl->RunGraphAsync(std::move(task));
+  ctrl->RunGraphAsync(task);
 
   dlog_setlevel(GE_MODULE_NAME, 1, 1);
   EXPECT_EQ(ctrl->Finalize(), SUCCESS);
@@ -171,7 +171,7 @@ TEST_F(UserGraphControlUT, RunGraphAsync_MultiThread_Success) {
       std::vector<Tensor> inputs{tensor};
       std::vector<Tensor> outputs;
       auto task = MakeUnique<UserGraphExecution>(user_graph_id, inputs, callback);
-      ctrl->RunGraphAsync(std::move(task));
+      ctrl->RunGraphAsync(task);
       return SUCCESS;
     });
     EXPECT_TRUE(fut.valid());

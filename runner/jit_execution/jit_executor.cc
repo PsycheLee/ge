@@ -16,22 +16,22 @@
 #include "graph/manager/util/rt_context_util.h"
 #include "graph/ge_context.h"
 
-namespace ge {
-#define JIT_ASSERT(exp, ...)                    \
+#define JIT_ASSERT(exp, tsk, ...)              \
   do {                                          \
     bool tmp_ret = (exp);                       \
     if (!tmp_ret) {                             \
       std::vector<Tensor> error_outputs;        \
-      task.callback(ge::FAILED, error_outputs); \
+      tsk.callback(ge::FAILED, error_outputs); \
       GE_ASSERT_TRUE(tmp_ret, __VA_ARGS__);     \
       return ::ErrorResult();                   \
     }                                           \
   } while (false)
 
-#define JIT_ASSERT_NOTNULL(v, ...) JIT_ASSERT(((v) != nullptr), __VA_ARGS__)
-#define JIT_ASSERT_SUCCESS(v, ...) JIT_ASSERT(((v) == ge::SUCCESS), __VA_ARGS__)
-#define JIT_ASSERT_RT_OK(v, ...) JIT_ASSERT(((v) == 0), __VA_ARGS__)
+#define JIT_ASSERT_NOTNULL(v, t, ...) JIT_ASSERT(((v) != nullptr), t, __VA_ARGS__)
+#define JIT_ASSERT_SUCCESS(v, t, ...) JIT_ASSERT(((v) == ge::SUCCESS), t,  __VA_ARGS__)
+#define JIT_ASSERT_RT_OK(v, t, ...) JIT_ASSERT(((v) == 0), t,  __VA_ARGS__)
 
+namespace ge {
 namespace {
 void PrepareOutputs(const ExecutionPoint &ep, std::vector<gert::Tensor> &outputs) {
   outputs.resize(ep.GetEpOutNum());
@@ -45,7 +45,7 @@ Status CopyHostInputsToDevice(UserGraphExecution &execution_task, Allocator *con
   auto &external_inputs = execution_task.external_inputs;
   auto &inputs = execution_task.rt_inputs;
   auto &inputs_memblocks = execution_task.inputs_memblocks;
-  for (size_t i = 0u; i < external_inputs.size(); ++i) {
+  for (size_t i = 0U; i < external_inputs.size(); ++i) {
     GE_ASSERT_SUCCESS(TensorTransUtils::TransHostTensorToDeviceGertTensor(allocator, external_inputs[i], inputs[i],
                                                                           inputs_memblocks[i]));
   }
@@ -65,8 +65,7 @@ JitExecutor::JitExecutor(InnerSession &inner_session, UserGraphExecutionQueue &t
       task_queue_(task_queue),
       order_(order),
       compile_context_(compile_context),
-      mutex_(mutex),
-      stream_(nullptr) {}
+      mutex_(mutex) {}
 
 std::unique_ptr<JitExecutor> JitExecutor::Create(InnerSession &inner_session, UserGraphExecutionQueue &task_queue,
                                                  ExecutionOrder &order, CompileContext &compile_context,
@@ -106,8 +105,8 @@ Status JitExecutor::Finalize() {
 Status JitExecutor::Run(UserGraphExecution &&task) {
   ExecutionPoint *ep;
   GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-  JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()));
-  JIT_ASSERT_SUCCESS(order_.FirstPoint(task.rt_inputs, ep));
+  JIT_ASSERT_SUCCESS(CopyHostInputsToDevice(task, device_allocator_.get()), task);
+  JIT_ASSERT_SUCCESS(order_.FirstPoint(task.rt_inputs, ep), task);
   GELOGD("Get EP[%ld] of USER_GRAPH[%u]", ep->GetId(), task.user_graph_id);
 
   std::vector<gert::Tensor> tensors0 = std::move(task.rt_inputs);
@@ -117,32 +116,33 @@ Status JitExecutor::Run(UserGraphExecution &&task) {
 
   while (ep != nullptr) {
     auto gep = ep->FindOrCreateGuarded(*inputs);
-    JIT_ASSERT_NOTNULL(gep);
+    JIT_ASSERT_NOTNULL(gep, task);
     GELOGD("Get GEP[compiled_graph_id:%u] [compiled? %d] of EP[%ld] USER_GRAPH[%u].", gep->GetCompiledGraphId(),
            gep->Compiled(), ep->GetId(), task.user_graph_id);
 
     uint32_t guarded_ep_instance_id;
-    JIT_ASSERT_SUCCESS(CompileAndLoad(*inputs, gep, guarded_ep_instance_id, stream_));
+    JIT_ASSERT_SUCCESS(CompileAndLoad(*inputs, gep, guarded_ep_instance_id, stream_), task);
     PrepareOutputs(*ep, *outputs);
     GELOGD("ExecuteGraphWithStreamAsync GEP[ins_id:%u] of EP[%ld] USER_GRAPH[%u].", guarded_ep_instance_id,
            gep->GetOwnerEp()->GetId(), task.user_graph_id);
     GE_ASSERT_RT_OK(rtSetDevice(device_id_));
-    JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream_, *inputs, *outputs));
-    JIT_ASSERT_SUCCESS(order_.NextPoint(*ep, *outputs, ep));
+    JIT_ASSERT_SUCCESS(inner_session_.ExecuteGraphWithStreamAsync(guarded_ep_instance_id, stream_, *inputs, *outputs),
+                       task);
+    JIT_ASSERT_SUCCESS(order_.NextPoint(*ep, *outputs, ep), task);
     if (ep != nullptr) {
       std::swap(inputs, outputs);
     }
   }
   std::vector<Tensor> final_outputs;
-  JIT_ASSERT_RT_OK(rtStreamSynchronize(stream_));
-  JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*outputs, final_outputs, true));
+  JIT_ASSERT_RT_OK(rtStreamSynchronize(stream_), task);
+  JIT_ASSERT_SUCCESS(TensorTransUtils::TransRtTensorToTensor(*outputs, final_outputs, true), task);
   GE_CHECK_NOTNULL(task.callback);
   task.callback(SUCCESS, final_outputs);
   GE_ASSERT_GRAPH_SUCCESS(FreeInputsAllocByJit(task.inputs_memblocks));
   return SUCCESS;
 }
 Status JitExecutor::CompileAndLoad(const std::vector<gert::Tensor> &inputs, GuardedExecutionPoint *gep,
-                                   uint32_t &instance_id, const rtStream_t stream) {
+                                   uint32_t &instance_id, rtStream_t stream) {
   /*
    * | epm status    | instance exists | instance not exists |
    * |---------------|-----------------|--------------------|

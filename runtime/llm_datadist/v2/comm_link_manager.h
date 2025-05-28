@@ -50,6 +50,8 @@ class CommLinkManager {
 
   ge::Status QueryRegisterMemStatus(uint64_t comm_id, RegisterMemoryStatus &status);
 
+  ge::Status RemapRegistedMemory(const std::vector<LLMMemInfo> &mem_infos);
+
   void Finalize();
 
   void SetCommEntityManager(CommEntityManager *comm_entity_manager);
