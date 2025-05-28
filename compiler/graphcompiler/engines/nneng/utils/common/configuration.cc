@@ -1704,6 +1704,17 @@ string Configuration::GetBuiltInFusionConfigFilePath() const {
   return real_file_path;
 }
 
+string Configuration::GetSupportFusionPassFilePath() const {
+  std::string support_fusion_pass_file_path = "";
+  auto iter = content_map_.find(SUPPORT_FUSSION_PASS_FILE);
+  if (iter != content_map_.end()) {
+    support_fusion_pass_file_path = iter->second;
+  }
+  support_fusion_pass_file_path = lib_path_ + support_fusion_pass_file_path;
+  FE_LOGD("The real path of support fusion pass file path is %s.", support_fusion_pass_file_path.c_str());
+  return support_fusion_pass_file_path;
+}
+
 bool Configuration::EnableL1Fusion() const {
   return GetBufferOptimize() == EN_L1_OPTIMIZE;
 }

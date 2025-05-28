@@ -206,6 +206,8 @@ class Configuration {
 
   string GetBuiltInFusionConfigFilePath() const;
 
+  string GetSupportFusionPassFilePath() const;
+
   Status GetCompatibleBuiltInPath(string &builtin_pass_file_path) const;
   /**
    * Get the fusionpassmgr.graphpasspath from configuration file
