@@ -33,8 +33,31 @@ ComputeGraphPtr BinaryGraphBuilder::BuildGraph(const std::vector<NodePtr> &nodes
     auto netout_node = graph->GetOrUpdateNetOutputNode();
     GE_ASSERT_NOTNULL(netout_node);
     graph->SetOutputSize(static_cast<uint32_t>(netout_node->GetInDataNodesSize()));
+    GE_ASSERT_SUCCESS(CopySubgraph(graph, nodes));
   }
   return graph;
+}
+
+Status BinaryGraphBuilder::CopySubgraph(const ComputeGraphPtr &graph, const std::vector<NodePtr> &nodes) const {
+  for (const auto &node : nodes) {
+    const auto &subgraph_names = node->GetOpDesc()->GetSubgraphInstanceNames();
+    for (const auto &subgraph_name : subgraph_names) {
+      const auto &src_subgraph = node->GetOwnerComputeGraph()->GetSubgraph(subgraph_name);
+      GE_ASSERT_NOTNULL(src_subgraph, "node:%s subgraph is null, subgraph name:%s", node->GetName().c_str(), subgraph_name.c_str());
+      auto dst_subgraph = ComGraphMakeShared<ComputeGraph>(src_subgraph->GetName());
+      GE_ASSERT_NOTNULL(dst_subgraph);
+      dst_subgraph->SetParentGraph(graph);
+      std::map<ConstNodePtr, NodePtr> old_2_new_node;
+      std::map<ConstOpDescPtr, OpDescPtr> old_2_new_op_desc;
+      GE_ASSERT_SUCCESS(GraphUtils::CopyComputeGraph(src_subgraph, dst_subgraph, old_2_new_node, old_2_new_op_desc, 0), "copy %s of node:%s fail",
+                        src_subgraph->GetName().c_str(), node->GetName().c_str());
+      (void)graph->AddSubGraph(dst_subgraph);
+      const auto &new_node = graph->FindNode(node->GetName());
+      GE_ASSERT_NOTNULL(new_node, "node:%s not exist", node->GetName().c_str());
+      dst_subgraph->SetParentNode(new_node);
+    }
+  }
+  return GRAPH_SUCCESS;
 }
 
 void BinaryGraphBuilder::RefreshNodeName(const ComputeGraphPtr &graph, const std::string &name) const {

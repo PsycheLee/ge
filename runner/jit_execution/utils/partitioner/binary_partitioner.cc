@@ -18,7 +18,6 @@ Status BinaryPartitioner::Partition(const ComputeGraphPtr &graph,
                                     const std::vector<NodePtr> &infered_nodes,
                                     PartionResult &p_ret) {
   GE_ASSERT_NOTNULL(graph);
-  GE_ASSERT_TRUE(graph->GetAllSubgraphs().size() == 0); // 当前不支持Subgraph
   if (infered_nodes.empty()) {
     GELOGE(ge::FAILED, "Partition failed! param is invalid. graph name:%s", graph->GetName().c_str());
     return GRAPH_FAILED;
