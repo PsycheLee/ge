@@ -73,6 +73,7 @@ std::string TilingLib::GetTilingHeaders(const std::vector<ascir::ScheduleResult>
   std::string graph_name = GenValidName(schedule_results[0].fused_graph_name.GetString());
 
   ss << "#include <stdexcept>" << std::endl;
+  ss << "#include <sstream>" << std::endl;
   ss << "#include \"autofuse_tiling_data.h\"" << std::endl;
   ss << "#ifndef __CCE_KT_TEST__" << std::endl;
   ss << "#include \"register/op_def_registry.h\"" << std::endl;
@@ -425,6 +426,9 @@ std::string TilingLib::ExternFunctionDeclare(const std::vector<ascir::ScheduleRe
   ss << "workspace, ";
   ss << "(" << tiling << "*)tiling_data);" << std::endl;
   ss << "}" << std::endl;
+
+  // 判断是否为静态shape接口
+  ss << GenCheckStaticShapeFunc();
   return ss.str();
 }
 
@@ -440,6 +444,14 @@ std::string TilingLib::InferShapeDef(const HintGraph &graph) const {
   ss << "}" << std::endl;
   ss << "}" << std::endl;
 
+  return ss.str();
+}
+
+std::string TilingLib::GenCheckStaticShapeFunc() const {
+  std::stringstream ss;
+  ss << "extern \"C\" bool AutofuseIsStaticShape() {" << std::endl;
+  ss << "  return optiling::IsStaticShape();" << std::endl;
+  ss << "}" << std::endl;
   return ss.str();
 }
 

@@ -5,6 +5,7 @@ import argparse
 import subprocess
 from typing import List
 from autofuse import ascendc_compile
+from autofuse.ascendc_compile import str2bool
 import re
 
 def camel_to_snake(camel_str):
@@ -16,6 +17,7 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
     parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
     parser.add_argument('--output_path', default='', type=str, help='Output directory.')
+    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
     return parser.parse_args(argv)
 
 def generate_file(dst_dir, file_name, text):
@@ -34,12 +36,13 @@ def compile_inner(tiling_def, host_tiling, op_kernel, temp_dir, argv: List[str])
     print('创建临时build目录路径:', temp_build_dir)
     args.graph_name = camel_to_snake(args.graph_name)
 
-    generate_file(temp_build_dir, "autofuse_tiling_data.h", tiling_def)
-    generate_file(temp_build_dir, args.graph_name + "_tiling_func.cpp", host_tiling)
-    generate_file(temp_build_dir, args.graph_name + "_op_kernel.cpp", op_kernel)
+    generate_file(os.path.join(temp_build_dir, "host"), "autofuse_tiling_data.h", tiling_def)
+    generate_file(os.path.join(temp_build_dir, "host"), args.graph_name + "_tiling_func.cpp", host_tiling)
+    generate_file(os.path.join(temp_build_dir, "device"), "autofuse_tiling_data.h", tiling_def)
+    generate_file(os.path.join(temp_build_dir, "device"), args.graph_name + "_op_kernel.cpp", op_kernel)
 
-    argv.extend(["--host_files", temp_build_dir + "/" + args.graph_name + "_tiling_func.cpp"])
-    argv.extend(["--device_files", temp_build_dir + "/" + args.graph_name + "_op_kernel.cpp"])
+    argv.extend(["--host_files", os.path.join(temp_build_dir, "host") + "/" + args.graph_name + "_tiling_func.cpp"])
+    argv.extend(["--device_files", os.path.join(temp_build_dir, "device") + "/" + args.graph_name + "_op_kernel.cpp"])
 
     ascendc_compile.main(argv, temp_dir)
 

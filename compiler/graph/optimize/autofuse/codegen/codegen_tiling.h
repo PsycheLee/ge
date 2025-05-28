@@ -50,6 +50,7 @@ namespace codegen {
                                      std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
     void TilingProcessSymbolToTiling(const ascir::ImplGraph &graph, size_t res_num, size_t group_num,
                                      std::unordered_map<std::string, std::string> &ori_sym_tiling_map) const;
+    std::string GenCheckStaticShapeFunc() const;
     TilingLibCodegenFunc codegen_func_{nullptr};
   };
 }

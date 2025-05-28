@@ -207,6 +207,7 @@ TEST_F(E2E_LoadAbsStore, Codegen_Tiling_With_Lambda)
   schedule_results.push_back(schedule_result0);
   auto tiling_code = codegen.GenerateTiling(schedule_results, shape_info);
   std::string expect_code = R"(#include <stdexcept>
+#include <sstream>
 #include "autofuse_tiling_data.h"
 #ifndef __CCE_KT_TEST__
 #include "register/op_def_registry.h"

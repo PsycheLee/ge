@@ -62,11 +62,15 @@ def generate_cmake_lists(args: argparse.Namespace):
     print("base_device_files:", base_device_files)
 
     source += f"ascendc_library({base_file}_kernel STATIC\n"
-    source += f"    build/{base_device_files}\n"
+    source += f"    build/device/{base_device_files}\n"
+    source += ")\n\n"
+
+    source += f"ascendc_include_directories({base_file}_kernel PRIVATE\n"
+    source += "  ${CMAKE_CURRENT_SOURCE_DIR}/build/device\n"
     source += ")\n\n"
 
     source += f"add_library({base_file} {args.lib_type}\n"
-    source += f"    build/{base_host_files}\n"
+    source += f"    build/host/{base_host_files}\n"
     source += ")\n\n"
 
     source += f"set_target_properties({base_file} PROPERTIES\n"
@@ -77,6 +81,7 @@ def generate_cmake_lists(args: argparse.Namespace):
 
     source += f"target_link_libraries({base_file} PRIVATE {base_file}_kernel c_sec ascendalog platform tiling_api)\n"
     source += f"target_include_directories({base_file} PRIVATE\n"
+    source += "     ${CMAKE_CURRENT_SOURCE_DIR}/build/host\n"
     source += f"    {ASCEND_PATH}/include\n"
     source += f"    {ASCEND_PATH}/include/experiment\n"
     source += f"    {ASCEND_PATH}/{machine}-linux/ascendc/include/highlevel_api/tiling/platform\n"
@@ -87,7 +92,6 @@ def generate_cmake_lists(args: argparse.Namespace):
     source += ")\n\n"
     source += f"ascendc_compile_options({base_file}_kernel PRIVATE\n"
     source += "  -DHAVE_TILING\n"
-
     source += "  -DAUTO_FUSE_DEVICE=1\n"
 
     if args.compile_options is not None:
@@ -97,6 +101,17 @@ def generate_cmake_lists(args: argparse.Namespace):
 
     # 返回source
     return source
+
+
+def str2bool(v):
+    v_lower = v.lower()
+    if v_lower in ['true', '1', 'yes', 'y']:
+        return True
+    elif v_lower in ['false', '0', 'no', 'n']:
+        return False
+    else:
+        raise ValueError("Invalid boolean value: '{}'".format(v))
+
 
 def parse_compile_args(argv: List[str]):
     parser = argparse.ArgumentParser()
@@ -108,15 +123,111 @@ def parse_compile_args(argv: List[str]):
     parser.add_argument('--output_file', required=True, type=str, help='Destination directory.')
     parser.add_argument('--graph_name', default='autofuse', type=str, help='Graph name.')
     parser.add_argument('--output_path', default='', type=str, help='Output directory.')
+    parser.add_argument('--force_unknown', default=False, type=str2bool, help='force unknown shape.')
 
     return parser.parse_args(argv)
+
+
+def ascendc_clean(temp_dir):
+    src_directory = os.getcwd()
+    build_dir = os.path.join(temp_dir, 'build')
+    os.chdir(build_dir)
+    keep_dirs = {'host', 'device'}
+    # 遍历目录中的所有条目
+    for entry in os.listdir(build_dir):
+        entry_path = os.path.join(build_dir, entry)
+        # 检查是否是文件或目录
+        if os.path.isfile(entry_path):
+            # 如果是文件，直接删除
+            os.remove(entry_path)
+            print(f"delete file: {entry_path}")
+        else:
+            # 如果是目录，检查是否需要保留
+            if entry not in keep_dirs:
+                shutil.rmtree(entry_path)
+                print(f"delete dir: {entry_path}")
+    os.chdir(src_directory)
+
+
+def static_shape_kernel_proc(args: argparse.Namespace, temp_dir):
+    import re
+    base_device_files = os.path.basename(args.device_files)
+    kernel_file = os.path.join(temp_dir, "build", "device", base_device_files)
+    # 定义正则表达式模式
+    pattern = re.compile(r'^extern\s+"C"\s+__global__\s+__aicore__\s+void\s+(\w+)\s*\(([^)]*)\)\s*{')
+
+    with open(kernel_file, 'r') as f:
+        lines = f.readlines()
+
+    result = []
+    for line in lines:
+        match = pattern.match(line)
+        if match:
+            func_name = match.group(1)
+            params_str = match.group(2).strip()
+            if not params_str:
+                # 无参数的情况，直接添加原行
+                result.append(line)
+                continue
+
+            params = [p.strip() for p in params_str.split(',')]
+            if params and params[-1] == 'AutofuseTilingData t':
+                # 修改最后一个参数
+                params[-1] = 'AutofuseTilingData param'
+                new_params = ', '.join(params)
+                new_line = f'extern "C" __global__ __aicore__ void {func_name}({new_params}) '
+                new_line += '{\n'
+                result.append(new_line)
+                # 插入新声明
+                result.append('  const AutofuseTilingData t;\n')
+            else:
+                # 不处理，直接添加原行
+                result.append(line)
+        else:
+            result.append(line)
+
+        # 写入处理后的内容到新文件
+        with open(kernel_file, 'w') as f:
+            f.writelines(result)
+
+
+def static_shape_compile(args: argparse.Namespace, temp_dir, so_path):
+    cmake_command = ["cmake", "-S", ".", "-B", "./build", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"]
+    make_command = ["make", "-C", "./build", '-j']
+    if args.job:
+        make_command += [str(args.job)]
+
+    if not args.force_unknown:
+        import ctypes
+        lib = ctypes.CDLL(so_path)
+        lib.AutofuseIsStaticShape.argtypes = []
+        lib.AutofuseIsStaticShape.restype = ctypes.c_bool
+        is_static = lib.AutofuseIsStaticShape()
+        if bool(is_static):
+            print("static shape recompile")
+            ascendc_clean(temp_dir)
+            static_shape_kernel_proc(args, temp_dir)
+            lib.GenConstTilingData.argtypes = []
+            lib.GenConstTilingData.restype = ctypes.c_char_p
+            result = lib.GenConstTilingData()
+            const_tiling_data = result.decode('utf-8')
+            tiling_data = os.path.join(temp_dir, "build", "device", "autofuse_tiling_data.h")
+            tiling_data_bak = os.path.join(temp_dir, "build", "device", "autofuse_tiling_data_bak.h")
+            # 备份原tilingdata文件
+            shutil.copy(tiling_data, tiling_data_bak)
+            with open(tiling_data, "w") as file:
+                file.write(const_tiling_data)
+            # 重新编译生成so
+            subprocess.run(cmake_command)
+            subprocess.run(make_command)
+
 
 def main(argv: List[str], temp_dir):
     """Main process."""
     # 解析编译的参数
     print(argv)
     args = parse_compile_args(argv)
-    args.lib_type = str.upper(args.lib_type);
+    args.lib_type = str.upper(args.lib_type)
 
     # 生成CmakeList.txt
     source = generate_cmake_lists(args)
@@ -125,19 +236,19 @@ def main(argv: List[str], temp_dir):
         return False
 
     dst_dir = os.path.realpath(args.output_file)
-    current_directory = os.getcwd()
-    print("当前工作目录：", current_directory)
-    print("传进来的临时目录路径:", temp_dir)
+    src_directory = os.getcwd()
+    print("current work dir: ", src_directory)
+    print("temp dir: ", temp_dir)
 
     # 切换到临时工作目录
     os.chdir(temp_dir)
     current_directory = os.getcwd()
-    print("当前工作目录：", current_directory)
+    print("change work dir:", current_directory)
 
     with open(current_directory + "/CMakeLists.txt", "w") as cmake_file:
         cmake_file.write(source)
 
-    cmake_command = ["cmake", "-S", ".", "-B", "./build"]
+    cmake_command = ["cmake", "-S", ".", "-B", "./build", "-DCMAKE_C_COMPILER=gcc", "-DCMAKE_CXX_COMPILER=g++"]
 
     # 运行CMake
     subprocess.run(cmake_command)
@@ -149,22 +260,25 @@ def main(argv: List[str], temp_dir):
     print(make_command)
     # 编译生成so
     subprocess.run(make_command)
+    source_dir = os.path.join(current_directory, 'build')
+    so_file_name = os.path.basename(args.output_file)
+    src_file = os.path.join(source_dir, so_file_name)
+
+    # 静态shape编译流程
+    static_shape_compile(args, temp_dir, src_file)
 
     # 拷贝so到目标目录
-    source_dir = os.path.join(current_directory, 'build')
-
     dst_file = os.path.realpath(args.output_file)
     dst_dir_path = os.path.dirname(dst_file)
     if not os.path.exists(dst_dir_path):
         os.makedirs(dst_dir_path)
-    so_file_name = os.path.basename(args.output_file)
-    src_file = os.path.join(source_dir, so_file_name)
 
-    print("源文件的完整路径:", src_file)
-    print("目标文件的完整路径:", dst_file)
+    print("src file path: ", src_file)
+    print("dst file path:", dst_file)
 
     shutil.copy(src_file, dst_file)
-    print(f'文件 {so_file_name} 已复制到 {dst_dir_path}')
+    print(f'copy file {so_file_name} to {dst_dir_path}')
+    os.chdir(src_directory)
 
     return True
 
