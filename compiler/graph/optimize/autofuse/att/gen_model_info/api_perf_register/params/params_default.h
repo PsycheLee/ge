@@ -82,6 +82,13 @@ static std::string kparams_info = R"(
             "float32tofloat32": {"k": 0.0152, "b": 11.6372}
         }
     },
+    "Copy": {
+        "model_type": "SimpleLinear",
+        "model_params": {
+            "float16tofloat16": {"k": 0.0078, "b": 13.0049},
+            "float32tofloat32": {"k": 0.0157, "b": 12.9966}
+        }
+    },
     "CompareScalarEQ": {
         "model_type": "SimpleLinear",
         "model_params": {

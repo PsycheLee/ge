@@ -399,12 +399,12 @@ TEST_F(TestAscendcApiPerf, Broadcast) {
   EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
-  EXPECT_EQ(Str(res), "371.916011050344");
+  EXPECT_EQ(Str(res), "31.4819874202504");
 
   EXPECT_EQ(perf(input_shapes2, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
   res = pipe_res[PipeType::AIV_VEC];
   std::cout << Str(res) << std::endl;
-  EXPECT_EQ(Str(res), "54.127271815182");
+  EXPECT_EQ(Str(res), "36.576176448704");
 
   EXPECT_EQ(perf(input_shapes3, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
   res = pipe_res[PipeType::AIV_VEC];
@@ -412,7 +412,48 @@ TEST_F(TestAscendcApiPerf, Broadcast) {
   EXPECT_EQ(Str(res), "40.3992993682623");
 }
 
+TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  
+  att::TensorShapeInfo output;
+  output.data_type_size = 2U;
+  output.loc = att::HardwareDef::UB;
+  output.data_type = "float16";
+  att::Expr dim0 = ge::Symbol(32, "a");
+  att::Expr dim1 = ge::Symbol(64, "b");
+  att::Expr dim2 = ge::Symbol(128, "c");
+  att::Expr dim3 = ge::Symbol(256, "d");
+  output.dims = {dim0, dim1, dim2, dim3};
+  output_shapes.emplace_back(output);
 
+  att::TensorShapeInfo input;
+  input.data_type_size = 2U;
+  input.data_type = "float16";
+  input.dims = {CreateExpr(1), dim1, CreateExpr(1), dim3};
+  input_shapes.emplace_back(input);
+
+  std::vector<att::TensorShapeInfo> input_shapes2;
+  att::TensorShapeInfo input2;
+  input2.data_type_size = 2U;
+  input2.data_type = "float16";
+  input2.dims = {dim0, CreateExpr(1), dim2, CreateExpr(1)};
+  input_shapes2.emplace_back(input2);
+  
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Broadcast";
+  auto perf = GetPerfFunc(op_type);
+  EXPECT_EQ(perf(input_shapes, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  Expr res = pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "41511.3727959352");
+
+  EXPECT_EQ(perf(input_shapes2, output_shapes, node_ptr, pipe_res), ge::SUCCESS);
+  res = pipe_res[PipeType::AIV_VEC];
+  std::cout << Str(res) << std::endl;
+  EXPECT_EQ(Str(res), "894553.699330963");
+}
 
 /**
  * CastApi测试用例：
@@ -2369,9 +2410,9 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
   
-  att::Expr dim0 = ge::Symbol(32, "a");
-  att::Expr dim1 = ge::Symbol(64, "b");
-  att::Expr dim2 = ge::Symbol(128, "c");
+  att::Expr dim0 = ge::Symbol(16, "a");
+  att::Expr dim1 = ge::Symbol(48, "b");
+  att::Expr dim2 = ge::Symbol(64, "c");
 
   // 构造输入形状 - 3维,中间维度为1
   att::TensorShapeInfo input;
@@ -2392,7 +2433,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddle) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "25825.2807617188");
+  EXPECT_EQ(Str(res), "2113.36481142044");
 }
 
 // 测试 BroadcastMerge 场景
@@ -2425,7 +2466,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMerge) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "25825.2807617188");
+  EXPECT_EQ(Str(res), "7183.13282108307");
 }
 
 // 测试 BroadcastMerge2场景
@@ -2565,7 +2606,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastMiddleFloat32) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "27817.5751953125");
+  EXPECT_EQ(Str(res), "7183.13282108307");
 }
 
 // 测试 Erf API - float32类型
@@ -2629,7 +2670,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuter) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "807.040023803711");
+  EXPECT_EQ(Str(res), "67.1615731632008");
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
@@ -2663,7 +2704,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastOuterFP32) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "869.299224853516");
+  EXPECT_EQ(Str(res), "67.5690893734203");
 }
 // 测试 BroadcastInner 场景
 TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
@@ -2692,7 +2733,37 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInner) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "129.090713435366");
+  EXPECT_EQ(Str(res), "78.0291764239019");
+}
+
+// 测试 BroadcastInner 场景
+TEST_F(TestAscendcApiPerf, TestBroadcastInnerWithStride) {
+  std::vector<att::TensorShapeInfo> input_shapes;
+  std::vector<att::TensorShapeInfo> output_shapes;
+  
+  att::Expr dim0 = ge::Symbol(64, "a");
+  att::Expr dim1 = ge::Symbol(128, "b");
+
+  // 构造输入形状 - 第二维为4
+  att::TensorShapeInfo input;
+  input.data_type = "float16";
+  input.dims = {dim0, CreateExpr(4)};
+  input_shapes.push_back(input);
+
+  // 构造输出形状
+  att::TensorShapeInfo output;
+  output.data_type = "float16";
+  output.dims = {dim0, dim1};
+  output_shapes.push_back(output);
+
+  std::map<PipeType, Expr> pipe_res;
+  ge::AscNodePtr node_ptr;
+  std::string op_type = "Broadcast";
+  auto perf = GetPerfFunc(op_type);
+  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
+  Expr res = pipe_res[PipeType::AIV_VEC];
+  EXPECT_EQ(result, ge::SUCCESS);
+  EXPECT_EQ(Str(res), "78.1671440434225");
 }
 
 // 测试 BroadcastInner2 场景
@@ -2752,7 +2823,7 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerMerge) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "129.090713435366");
+  EXPECT_EQ(Str(res), "78.0291764239019");
 }
 
 TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
@@ -2781,9 +2852,8 @@ TEST_F(TestAscendcApiPerf, TestBroadcastInnerFP32) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "190.521829537784");
+  EXPECT_EQ(Str(res), "78.3254064690833");
 }
-
 
 // 测试 BroadcastBoth 场景
 TEST_F(TestAscendcApiPerf, TestBroadcastBoth) {
@@ -2839,130 +2909,6 @@ TEST_F(TestAscendcApiPerf, TestBroadcastBothFloat32) {
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), "144.791696548462");
-}
-
-// 测试 BroadcastInnerTwoDim 场景
-TEST_F(TestAscendcApiPerf, TestBroadcastInnerTwoDim) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-  
-  att::Expr dim0 = ge::Symbol(64, "a");
-  att::Expr dim1 = ge::Symbol(128, "b");
-  att::Expr dim2 = ge::Symbol(64, "c");
-
-  // 构造输入形状 - 两个维度都为1
-  att::TensorShapeInfo input;
-  input.data_type = "float16";
-  input.dims = {dim0, CreateExpr(1), CreateExpr(1)};
-  input_shapes.push_back(input);
-
-  // 构造输出形状
-  att::TensorShapeInfo output;
-  output.data_type = "float16";
-  output.dims = {dim0, dim1, dim2};
-  output_shapes.push_back(output);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "Broadcast";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AIV_VEC];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "5177.40148925781");
-}
-
-// 测试 BroadcastInnerTwoDim float32类型
-TEST_F(TestAscendcApiPerf, TestBroadcastInnerTwoDimFloat32) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-  
-  att::Expr dim0 = ge::Symbol(64, "a");
-  att::Expr dim1 = ge::Symbol(128, "b");
-  att::Expr dim2 = ge::Symbol(64, "c");
-
-  // 构造输入形状 - 两个维度都为1
-  att::TensorShapeInfo input;
-  input.data_type = "float32";
-  input.dims = {dim0, CreateExpr(1), CreateExpr(1)};
-  input_shapes.push_back(input);
-
-  // 构造输出形状
-  att::TensorShapeInfo output;
-  output.data_type = "float32";
-  output.dims = {dim0, dim1, dim2};
-  output_shapes.push_back(output);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "Broadcast";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AIV_VEC];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "9266.66857910156");
-}
-
-// 测试 BroadcastOuterTwoDim 场景
-TEST_F(TestAscendcApiPerf, TestBroadcastOuterTwoDim) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-  
-  att::Expr dim0 = ge::Symbol(64, "a");
-  att::Expr dim1 = ge::Symbol(128, "b");
-  att::Expr dim2 = ge::Symbol(128, "c");
-
-  // 构造输入形状 - 两个维度都为1
-  att::TensorShapeInfo input;
-  input.data_type = "float16";
-  input.dims = {CreateExpr(1), CreateExpr(1), dim2};
-  input_shapes.push_back(input);
-
-  // 构造输出形状
-  att::TensorShapeInfo output;
-  output.data_type = "float16";
-  output.dims = {dim0, dim1, dim2};
-  output_shapes.push_back(output);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "Broadcast";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AIV_VEC];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "26557.7705843747");
-}
-
-// 测试 BroadcastOuterTwoDim float32类型
-TEST_F(TestAscendcApiPerf, TestBroadcastOuterTwoDimFloat32) {
-  std::vector<att::TensorShapeInfo> input_shapes;
-  std::vector<att::TensorShapeInfo> output_shapes;
-  
-  att::Expr dim0 = ge::Symbol(64, "a");
-  att::Expr dim1 = ge::Symbol(128, "b");
-  att::Expr dim2 = ge::Symbol(128, "c");
-
-  // 构造输入形状 - 两个维度都为1
-  att::TensorShapeInfo input;
-  input.data_type = "float32";
-  input.dims = {CreateExpr(1), CreateExpr(1), dim2};
-  input_shapes.push_back(input);
-
-  // 构造输出形状
-  att::TensorShapeInfo output;
-  output.data_type = "float32";
-  output.dims = {dim0, dim1, dim2};
-  output_shapes.push_back(output);
-
-  std::map<PipeType, Expr> pipe_res;
-  ge::AscNodePtr node_ptr;
-  std::string op_type = "Broadcast";
-  auto perf = GetPerfFunc(op_type);
-  auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
-  Expr res = pipe_res[PipeType::AIV_VEC];
-  EXPECT_EQ(result, ge::SUCCESS);
-  EXPECT_EQ(Str(res), "40398.9709093869");
 }
 
 // 测试 Erf 边界情况 - 空输入
@@ -6687,7 +6633,6 @@ TEST_F(TestAscendcApiPerf, TestDivUnsupportedType) {
 TEST_F(TestAscendcApiPerf, TestDuplicateEmptyInput) {
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes(1);
-  
 
   output_shapes[0].data_type = "float16";
   output_shapes[0].dims = {CreateExpr(10)};

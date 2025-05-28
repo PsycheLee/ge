@@ -46,6 +46,7 @@ static const std::string kBlockReduceMax = "BlockReduceMax";
 static const std::string kBlockReduceMin = "BlockReduceMin";
 static const std::string kCast = "Cast";
 static const std::string kCopyUbtoUb = "CopyUbtoUb";
+static const std::string kCopy = "Copy";
 static const std::string kCompareScalarEQ = "CompareScalarEQ";
 static const std::string kCompareScalarGE = "CompareScalarGE";
 static const std::string kCompareScalarGT = "CompareScalarGT";
@@ -139,6 +140,19 @@ static const std::map<std::string, Expr> kBlkEleMap = {
   {"int64", CreateExpr(4)},
 };
 
+static const std::map<std::string, Expr> kRptEleMap = {
+  {"int8", CreateExpr(256)},
+  {"uint8", CreateExpr(256)},
+  {"float16", CreateExpr(128)},
+  {"uint16", CreateExpr(128)},
+  {"int16", CreateExpr(128)},
+  {"float32", CreateExpr(64)},
+  {"uint32", CreateExpr(64)},
+  {"int32", CreateExpr(64)},
+  {"uint64", CreateExpr(32)},
+  {"int64", CreateExpr(32)},
+};
+
 const std::map<std::string, Expr> kBrcbRepeatMap = {
   {"int8", CreateExpr(254U)},
   {"uint8", CreateExpr(254U)},
@@ -152,6 +166,10 @@ const std::map<std::string, Expr> kBrcbRepeatMap = {
   {"int64", CreateExpr(255U)},
 };
 
+const uint64_t kDimZero = 0U;
+const uint64_t kDimOne = 1U;
+const uint64_t kDimTwo = 2U;
+const uint64_t kDimThree = 3U;
 const uint64_t kDmaMaxLen = 2U;
 const auto kNd2NzStartCost = CreateExpr(210U);
 const auto kMte1StartCost = CreateExpr(26U);
@@ -162,6 +180,7 @@ const auto kTempBufSize = CreateExpr(8192U);
 const auto kBrcbSize = CreateExpr(8U);
 const auto kMaxRepeatTime = CreateExpr(255U);
 const auto kSymTwo = CreateExpr(2U);
+const auto kSymEight = CreateExpr(8U);
 const auto kSymFifteen = CreateExpr(15U);
 const auto kSymSixteen = CreateExpr(16U);
 const auto kSymPowerofSeven = CreateExpr(128U);
@@ -666,6 +685,22 @@ ge::Status CopyUbtoUbApi([[maybe_unused]]const std::vector<TensorShapeInfo> &inp
 }
 
 /*
+CopyUbapi的性能公式：
+  fp16: (0.0078 * data_size + 13.0049) * 调用次数 + 37.37(PIPE头开销)
+  fp32: (0.0157 * data_size + 12.9966) * 调用次数 + 37.37(PIPE头开销)
+*/
+ge::Status CopyApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
+              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
+              [[maybe_unused]]const ge::AscNodePtr &node,
+              std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  Expr res;
+  GE_ASSERT_SUCCESS(GetPerf(kCopy, input_shapes[0].data_type, output_shapes[0].data_type, output_shapes[0].dims, res));
+  pipe_res[PipeType::AIV_VEC] = res;
+  return ge::SUCCESS;
+}
+
+/*
 CompareScalarEQapi的性能公式：
   float16: (0.0084 * data_size + 21.9204) * 调用次数 + 37.37(PIPE头开销)
   float32: (0.0160 * data_size + 21.9749) * 调用次数 + 37.37(PIPE头开销)
@@ -1165,10 +1200,18 @@ ge::Status BroadcastOuter(const std::string &data_type, const std::vector<Expr> 
                     const std::vector<Expr> &output_dims,
                     std::map<PipeType, Expr> &pipe_res) {
   (void)input_dims;
-  std::map<PipeType, Expr> perf;
-  Expr dim_product = accumulate(output_dims.begin() + 1, output_dims.end(), CreateExpr(1), [](Expr a, Expr b) { return ge::sym::Mul(a, b); });
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {dim_product}, CopyUbtoUbApi, perf), "Gen CopyUbtoUbApi perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = output_dims[0] * GetPipeCost(perf, PipeType::AIV_VEC);
+  auto it = kRptEleMap.find(data_type);
+  GE_ASSERT_TRUE(it != kRptEleMap.end(), "Data type [%s] unsatisfied.", data_type.c_str());
+  Expr ele_per_rpt = it->second;
+  Expr dst_m = output_dims[0];
+  Expr max_rpt_cnt = dst_m / kMaxRepeatTime;
+  Expr tail_rpt_times = dst_m - max_rpt_cnt * kMaxRepeatTime;
+  Expr tail_pad = ge::sym::Ceiling(tail_rpt_times / (tail_rpt_times + CreateExpr(1)));
+  std::map<PipeType, Expr> rpt_perf;
+  std::map<PipeType, Expr> tail_perf;
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {kMaxRepeatTime * ele_per_rpt}, CopyApi, rpt_perf), "Gen CopyApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {tail_rpt_times * ele_per_rpt}, CopyApi, tail_perf), "Gen CopyApi perf Failed.");
+  pipe_res[PipeType::AIV_VEC] = max_rpt_cnt * GetPipeCost(rpt_perf, PipeType::AIV_VEC) + tail_pad * GetPipeCost(tail_perf, PipeType::AIV_VEC);
   return ge::SUCCESS;
 }
 
@@ -1180,35 +1223,37 @@ ge::Status BrcbToOneBlockPerf(const std::string &data_type, Expr first_dim,
   GE_ASSERT_TRUE((iter1 != kBlkEleMap.end() && iter2 != kBrcbRepeatMap.end()), "Data type [%s] unsatisfied.", data_type.c_str());
   std::map<PipeType, Expr> brcb_repeat_perf;
   std::map<PipeType, Expr> brcb_tail_perf;
-  Expr ele_per_blk = iter1->second;
-  Expr ele_per_order = ele_per_blk * kBrcbSize;
-  Expr brcb_max_repeat_times = iter2->second;
-  Expr brcb_repeat_time = ge::sym::Ceiling(first_dim / kBrcbSize) * kBrcbSize;
-  Expr brcb_cnt = brcb_repeat_time / brcb_max_repeat_times;
-  Expr brcb_tail = first_dim - brcb_cnt * brcb_max_repeat_times;
-  Expr brcb_pad = ge::sym::Ceiling(brcb_tail / (brcb_tail + CreateExpr(1)));
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {brcb_max_repeat_times * ele_per_order}, BrcbApi, brcb_repeat_perf), "Gen BrcbApi perf Failed.");
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {brcb_tail}, BrcbApi, brcb_tail_perf), "Gen BrcbApi perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = brcb_cnt * GetPipeCost(brcb_repeat_perf, PipeType::AIV_VEC) + brcb_pad * GetPipeCost(brcb_tail_perf, PipeType::AIV_VEC);
+  Expr brcb_rpt_times = ge::sym::Ceiling(first_dim / kBrcbSize) * kBrcbSize;
+  Expr ele_per_order = iter1->second;
+  Expr brcb_max_rpt_times = iter2->second;
+  Expr loop_cnt = brcb_rpt_times / brcb_max_rpt_times;
+  Expr tail_rpt = brcb_rpt_times - loop_cnt * brcb_max_rpt_times;
+  Expr brcb_pad = ge::sym::Ceiling(tail_rpt / (tail_rpt + CreateExpr(1)));
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {brcb_max_rpt_times * ele_per_order}, BrcbApi, brcb_repeat_perf), "Gen BrcbApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {tail_rpt * ele_per_order}, BrcbApi, brcb_tail_perf), "Gen BrcbApi perf Failed.");
+  pipe_res[PipeType::AIV_VEC] = loop_cnt * GetPipeCost(brcb_repeat_perf, PipeType::AIV_VEC) + brcb_pad * GetPipeCost(brcb_tail_perf, PipeType::AIV_VEC);
   return ge::SUCCESS;
 }
 
-ge::Status TwoDimBroadCastLastDimAlign220Perf(const std::string &data_type, Expr first_dim,
+ge::Status TwoDimBroadCastLastDimAlignPerf(const std::string &data_type, Expr first_dim,
                                       Expr last_dim, std::map<PipeType, Expr> &pipe_res) {
+  auto it = kRptEleMap.find(data_type);
+  GE_ASSERT_TRUE(it != kRptEleMap.end(), "Data type [%s] unsatisfied.", data_type.c_str());
   std::map<PipeType, Expr> brcb_perf;
   std::map<PipeType, Expr> copy_repeat_perf;
   std::map<PipeType, Expr> copy_tail_perf;
+  Expr ele_per_rpt = it->second;
   Expr copy_cnt = first_dim / kMaxRepeatTime;
   Expr copy_tail = first_dim - copy_cnt * kMaxRepeatTime;
   Expr copy_pad = ge::sym::Ceiling(copy_tail / (copy_tail + CreateExpr(1)));
   GE_ASSERT_SUCCESS(BrcbToOneBlockPerf(data_type, first_dim, last_dim, brcb_perf), "Gen BrcbToOneBlock perf Failed.");
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {last_dim * kMaxRepeatTime}, CopyUbtoUbApi, copy_repeat_perf), "Gen CopyUbtoUbApi perf Failed.");
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {copy_tail}, CopyUbtoUbApi, copy_tail_perf), "Gen CopyUbtoUbApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {kMaxRepeatTime * ele_per_rpt}, CopyApi, copy_repeat_perf), "Gen CopyApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {copy_tail * ele_per_rpt}, CopyApi, copy_tail_perf), "Gen Copy perf Failed.");
   pipe_res[PipeType::AIV_VEC] = GetPipeCost(brcb_perf, PipeType::AIV_VEC) + copy_cnt * GetPipeCost(copy_repeat_perf, PipeType::AIV_VEC) + GetPipeCost(copy_tail_perf, PipeType::AIV_VEC) * copy_pad;
   return ge::SUCCESS;
 }
 
-ge::Status BroadcastInner(const std::string &data_type, const std::vector<Expr> &input_dims,
+ge::Status TwoDimBroadcastLastDim(const std::string &data_type, const std::vector<Expr> &input_dims,
                     const std::vector<Expr> &output_dims,
                     std::map<PipeType, Expr> &pipe_res) {
   (void)input_dims;
@@ -1223,9 +1268,32 @@ ge::Status BroadcastInner(const std::string &data_type, const std::vector<Expr> 
   Expr one_repeat_size = kTempBufSize / min_tmp_buffer_size * one_block_ele_num;
   Expr range_m = first_dim / one_repeat_size;
   Expr tail_m = first_dim - one_repeat_size * range_m;
-  GE_ASSERT_SUCCESS(TwoDimBroadCastLastDimAlign220Perf(data_type, one_repeat_size, last_dim, repeat_perf), "Gen TwoDimBroadCastLastDimAlign220Perf perf Failed.");
-  GE_ASSERT_SUCCESS(TwoDimBroadCastLastDimAlign220Perf(data_type, tail_m, last_dim, tail_perf), "Gen TwoDimBroadCastLastDimAlign220Perf perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = range_m * GetPipeCost(repeat_perf, PipeType::AIV_VEC) + GetPipeCost(tail_perf, PipeType::AIV_VEC);
+  Expr pad_m = ge::sym::Ceiling(tail_m / (tail_m + CreateExpr(1)));
+  GE_ASSERT_SUCCESS(TwoDimBroadCastLastDimAlignPerf(data_type, one_repeat_size, last_dim, repeat_perf), "Gen TwoDimBroadCastLastDimAlignPerf perf Failed.");
+  GE_ASSERT_SUCCESS(TwoDimBroadCastLastDimAlignPerf(data_type, tail_m, last_dim, tail_perf), "Gen TwoDimBroadCastLastDimAlignPerf perf Failed.");
+  pipe_res[PipeType::AIV_VEC] = range_m * GetPipeCost(repeat_perf, PipeType::AIV_VEC) + pad_m * GetPipeCost(tail_perf, PipeType::AIV_VEC);
+  return ge::SUCCESS;
+}
+
+ge::Status BroadcastWithStride(const std::string &data_type, const std::vector<Expr> &input_dims,
+                    const std::vector<Expr> &output_dims,
+                    std::map<PipeType, Expr> &pipe_res) {
+  (void)input_dims;
+  auto it = kBlkEleMap.find(data_type);
+  GE_ASSERT_TRUE(it != kBlkEleMap.end(), "Data type [%s] unsatisfied.", data_type.c_str());
+  std::map<PipeType, Expr> repeat_perf;
+  std::map<PipeType, Expr> tail_perf;
+  Expr one_blk_num = it->second;
+  Expr first_dim = output_dims[0];
+  Expr last_dim = output_dims[1];
+  Expr min_tmp_buf_size = one_blk_num * one_blk_num + one_blk_num;
+  Expr one_repeat_size = kTempBufSize / min_tmp_buf_size * one_blk_num;
+  Expr range_m = first_dim / one_repeat_size;
+  Expr tail_m = first_dim - one_repeat_size * range_m;
+  Expr pad_m = ge::sym::Ceiling(tail_m / (tail_m + CreateExpr(1)));
+  GE_ASSERT_SUCCESS(TwoDimBroadCastLastDimAlignPerf(data_type, one_repeat_size, last_dim, repeat_perf), "Gen TwoDimBroadCastLastDimAlignPerf perf Failed.");
+  GE_ASSERT_SUCCESS(TwoDimBroadCastLastDimAlignPerf(data_type, tail_m, last_dim, tail_perf), "Gen TwoDimBroadCastLastDimAlignPerf perf Failed.");
+  pipe_res[PipeType::AIV_VEC] = range_m * GetPipeCost(repeat_perf, PipeType::AIV_VEC) + pad_m * GetPipeCost(tail_perf, PipeType::AIV_VEC);
   return ge::SUCCESS;
 }
 
@@ -1233,9 +1301,24 @@ ge::Status BroadcastMiddle(const std::string &data_type, const std::vector<Expr>
                     const std::vector<Expr> &output_dims,
                     std::map<PipeType, Expr> &pipe_res) {
   (void)input_dims;
-  std::map<PipeType, Expr> perf;
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {output_dims[2]}, CopyUbtoUbApi, perf), "Gen CopyUbtoUbApi perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = output_dims[0] * output_dims[1] * GetPipeCost(perf, PipeType::AIV_VEC);
+  auto iter1 = kBlkEleMap.find(data_type);
+  auto iter2 = kRptEleMap.find(data_type);
+  GE_ASSERT_TRUE((iter1 != kBlkEleMap.end() && iter2 != kRptEleMap.end()), "Data type [%s] unsatisfied.", data_type.c_str());
+  std::map<PipeType, Expr> duplicate_perf;
+  std::map<PipeType, Expr> or_perf;
+  Expr dst_m = output_dims[0];
+  Expr dst_k = output_dims[1];
+  Expr dst_z = output_dims[2];
+  Expr one_blk_num = iter1->second;
+  Expr one_rpt_num = iter2->second;
+  Expr outer_dim_max_loop = kMaxRepeatTime * one_blk_num;
+  Expr loop_cnt = dst_k / kSymEight;
+  Expr rpt = dst_z / one_blk_num;
+  Expr loop_tail = dst_k - loop_cnt * kSymEight;
+  Expr loop_pad = ge::sym::Ceiling(loop_tail / (loop_tail + CreateExpr(1)));
+  GE_ASSERT_SUCCESS(UtilSinPerf("uint16", "uint16", {CreateExpr(16)}, DuplicateApi, duplicate_perf), "Gen DuplicateApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf("uint16", "uint16", {rpt * one_rpt_num}, OrApi, or_perf), "Gen OrApi perf Failed.");
+  pipe_res[PipeType::AIV_VEC] = dst_m * (GetPipeCost(duplicate_perf, PipeType::AIV_VEC) + (loop_cnt + loop_pad) * GetPipeCost(or_perf, PipeType::AIV_VEC));
   return ge::SUCCESS;
 }
 
@@ -1249,61 +1332,19 @@ ge::Status BroadcastBoth(const std::string &data_type, const std::vector<Expr> &
   return ge::SUCCESS;
 }
 
-ge::Status TwoDimBroadCastDimAlignPerf(const std::string &data_type, Expr first_dim,
-                                Expr last_dim, std::map<PipeType, Expr> &pipe_res) {
-  auto it = kBlkEleMap.find(data_type);
-  GE_ASSERT_TRUE(it != kBlkEleMap.end(), "Data type [%s] unsatisfied.", data_type.c_str());
-  std::map<PipeType, Expr> or_repeat_perf;
-  std::map<PipeType, Expr> or_tail_perf;
-  Expr blk_ele_num = it->second;
-  Expr blk_ele_num_uint16 = kBlkEleMap.at("uint16");
-  Expr repeat_ele_num_uint16 = kSymPowerofSeven;
-  Expr or_cnt = first_dim / kBrcbSize;
-  Expr or_tail = first_dim - or_cnt * kBrcbSize;
-  Expr repeat_times = last_dim / blk_ele_num;
-  Expr or_pad = ge::sym::Ceiling(or_tail / (or_tail + CreateExpr(1)));
-  GE_ASSERT_SUCCESS(UtilBiPerf("uint16", "uint16", {repeat_times * repeat_ele_num_uint16}, OrApi, or_repeat_perf), "Gen OrApi perf Failed."); 
-  GE_ASSERT_SUCCESS(UtilBiPerf("uint16", "uint16", {repeat_times * repeat_ele_num_uint16}, OrApi, or_tail_perf), "Gen OrApi perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = or_cnt * GetPipeCost(or_repeat_perf, PipeType::AIV_VEC) + or_pad * GetPipeCost(or_tail_perf, PipeType::AIV_VEC);
-  return ge::SUCCESS;                           
-}
-
-ge::Status BroadcastOuterTwoDim(const std::string &data_type, const std::vector<Expr> &input_dims,
-                          const std::vector<Expr> &output_dims,
-                          std::map<PipeType, Expr> &pipe_res) {
-  (void)input_dims;
-  auto it = kBlkEleMap.find(data_type);
-  GE_ASSERT_TRUE(it != kBlkEleMap.end(), "Data type [%s] unsatisfied.", data_type.c_str());
-  std::map<PipeType, Expr> duplicate_perf;
-  std::map<PipeType, Expr> two_dim_broadcast_dim_perf;
-  Expr first_dim = output_dims[0] * output_dims[1];
-  Expr last_dim = output_dims[2];
-  Expr block_ele_num = it->second;
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {block_ele_num}, DuplicateApi, duplicate_perf), "Gen DuplicateApi perf Failed.");
-  GE_ASSERT_SUCCESS(TwoDimBroadCastDimAlignPerf(data_type, first_dim, last_dim, two_dim_broadcast_dim_perf), "Gen TwoDimBroadCastDimAlign perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = GetPipeCost(duplicate_perf, PipeType::AIV_VEC) + GetPipeCost(two_dim_broadcast_dim_perf, PipeType::AIV_VEC);
-  return ge::SUCCESS;
-}
-
-ge::Status BroadcastInnerTwoDim(const std::string &data_type, const std::vector<Expr> &input_dims,
-                          const std::vector<Expr> &output_dims,
-                          std::map<PipeType, Expr> &pipe_res) {
-  (void)input_dims;
-  std::map<PipeType, Expr> duplicate_perf;
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {output_dims[1], output_dims[2]}, DuplicateApi, duplicate_perf), "Gen DuplicateApi perf Failed.");
-  pipe_res[PipeType::AIV_VEC] = output_dims[0] * GetPipeCost(duplicate_perf, PipeType::AIV_VEC);
-  return ge::SUCCESS;
-}
-
 ge::Status BroadcastTwoDim(const std::string &data_type, const std::vector<Expr> &input_dims,
                     const std::vector<Expr> &output_dims,
                     std::map<PipeType, Expr> &pipe_res) {
   if (input_dims[0] == 1U && input_dims[1] == output_dims[1]) {
     GE_ASSERT_SUCCESS(BroadcastOuter(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastOuter perf Failed.");
-  } else if (input_dims[0] == output_dims[0] && input_dims[1] == 1U) {
-    GE_ASSERT_SUCCESS(BroadcastInner(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastInner perf Failed.");
   } else if (input_dims[0] == 1U && input_dims[1] == 1U) {
     GE_ASSERT_SUCCESS(BroadcastBoth(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastBoth perf Failed.");
+  } else if (input_dims[0] == output_dims[0]) {
+    if (input_dims[1] == 1U) {
+      GE_ASSERT_SUCCESS(TwoDimBroadcastLastDim(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastInner perf Failed.");
+    } else {
+      GE_ASSERT_SUCCESS(BroadcastWithStride(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastWithStride perf Failed.");
+    }
   }
   return ge::SUCCESS;
 }
@@ -1315,12 +1356,33 @@ ge::Status BroadcastThreeDim(const std::string &data_type, const std::vector<Exp
     GE_ASSERT_SUCCESS(BroadcastOuter(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastOuter perf Failed.");
   } else if (input_dims[0] == output_dims[0] && input_dims[1] == 1U && input_dims[2] == output_dims[2]) {
     GE_ASSERT_SUCCESS(BroadcastMiddle(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastMiddle perf Failed.");
-  } else if (input_dims[0] == 1U && input_dims[1] == 1U) {
-    GE_ASSERT_SUCCESS(BroadcastOuterTwoDim(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastOuterTwoDim perf Failed.");
-  } else if (input_dims[1] == 1U && input_dims[2] == 1U) {
-    GE_ASSERT_SUCCESS(BroadcastInnerTwoDim(data_type, input_dims, output_dims, pipe_res), "Gen BroadcastInnerTwoDim perf Failed.");
-  } else {
-    return ge::FAILED;
+  }
+  return ge::SUCCESS;
+}
+
+ge::Status BroadcastFourDim(const std::string &data_type, const std::vector<Expr> &input_dims,
+                      const std::vector<Expr> &output_dims,
+                      std::map<PipeType, Expr> &pipe_res) {
+  std::vector<Expr> cur_input_dims;
+  std::vector<Expr> cur_output_dims;
+  std::map<PipeType, Expr> broadcast_perf1;
+  std::map<PipeType, Expr> broadcast_perf2;
+  if (input_dims[kDimZero] == 1U && input_dims[kDimTwo] == 1U && input_dims[kDimOne] == output_dims[kDimOne] && input_dims[kDimThree] == output_dims[kDimThree]) {
+    cur_input_dims = {input_dims[kDimOne], input_dims[kDimTwo], input_dims[kDimThree]};
+    cur_output_dims = {output_dims[kDimOne], output_dims[kDimTwo], output_dims[kDimThree]};
+    GE_ASSERT_SUCCESS(BroadcastThreeDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf1), "Gen Broadcast perf Failed.");
+    cur_input_dims = {input_dims[kDimZero], output_dims[kDimOne] * output_dims[kDimTwo] * output_dims[kDimThree]};
+    cur_output_dims = {output_dims[kDimZero], output_dims[kDimOne] * output_dims[kDimTwo] * output_dims[kDimThree]};
+    GE_ASSERT_SUCCESS(BroadcastTwoDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf2), "Gen Broadcast perf Failed.");
+    pipe_res[PipeType::AIV_VEC] = GetPipeCost(broadcast_perf1, PipeType::AIV_VEC) + GetPipeCost(broadcast_perf2, PipeType::AIV_VEC);
+  } else if (input_dims[kDimZero] == output_dims[kDimZero] && input_dims[kDimOne] == 1U && input_dims[kDimTwo] == output_dims[kDimTwo] && input_dims[kDimThree] == 1U) {
+    cur_input_dims = {input_dims[kDimZero] * input_dims[kDimOne] * input_dims[kDimTwo], input_dims[kDimThree]};
+    cur_output_dims = {input_dims[kDimZero] * input_dims[kDimOne] * input_dims[kDimTwo], output_dims[kDimThree]};
+    GE_ASSERT_SUCCESS(BroadcastTwoDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf1), "Gen Broadcast perf Failed.");
+    cur_input_dims = {input_dims[kDimZero], input_dims[kDimOne], input_dims[kDimTwo] * output_dims[kDimThree]};
+    cur_output_dims = {output_dims[kDimZero], output_dims[kDimOne], output_dims[kDimTwo] * output_dims[kDimThree]};
+    GE_ASSERT_SUCCESS(BroadcastThreeDim(data_type, cur_input_dims, cur_output_dims, broadcast_perf2), "Gen Broadcast perf Failed.");
+    pipe_res[PipeType::AIV_VEC] = GetPipeCost(broadcast_perf1, PipeType::AIV_VEC) + GetPipeCost(broadcast_perf2, PipeType::AIV_VEC);
   }
   return ge::SUCCESS;
 }
@@ -1360,6 +1422,16 @@ BroadCast合轴处理：
 */
 ge::Status MergeAxis(std::vector<Expr> &input_dims, std::vector<Expr> &output_dims) {
   Expr tmp = ge::sym::kSymbolOne;
+  bool status = true;
+  for (const auto &expr : input_dims) {
+    if (expr == 1U) {
+      status = false;
+      break;
+    }
+  }
+  if (status) {
+    return ge::SUCCESS;
+  }
   std::vector<Expr> tmp_input_dims = input_dims;
   std::vector<Expr> tmp_output_dims = output_dims;
   input_dims.clear();
@@ -1393,7 +1465,7 @@ Broadcastapi的性能公式：
   (1, B) -> (A, B)
   (1, B, C) -> (A, B, C)
   调用BroadcastFirstDim函数
-  A * DataCopyApi(B * C)
+  A * CopyApi(B * C)
 2) input_shapes[0].dims[0] = output_shapes[0].dims[0] && input_shapes[0].dims[1] = 1:
   2.1) input_shapes[0].dims.size() == 2
     (A, 1) -> (A, B)
@@ -1406,23 +1478,15 @@ Broadcastapi的性能公式：
     再根据tempbuf / (A / (32B * 32B) * 32B)的尾块执行一次Align220
   2.2) input_shapes[0].dims.size() != 2
     (A, 1, C) -> (A, B, C)
-      调用A次BroadcastFirstDim函数
-      A * (B * DataCopyApi(C))
+      Duplicate + Or
 3) input_shapes[0].dims.size() == 2 && output_shapes[0].dims.size() == 2 && 
   input_shapes[0].dims[0] = 1 && input_shapes[0].dims[1] = 1
     (1, 1) -> (A, B)
     DuplicateApi(A * B)
-4) input_shapes[0].dims.size() == 3 && output_shapes[0].dims.size() == 3 && 
-  input_shapes[0].dims[0] = 1 && input_shapes[0].dims[1] = 1
-    (1, 1, C) -> (A, B, C)
-    调用TwoDimBroadCastFirstDim<2,0>的函数(1, C) -> (A*B,C)
-      执行1次32B的duplicate
-      执行A*B/8次Or指令，处理数据量为C(专用Or指令)
-      执行一次余量的Or指令
-5) input_shapes[0].dims.size() == 3 && input_shapes[0].dims[0] == output_shapes[0].dims[0] && 
-  input_shapes[0].dims[2] = 1 && output_shapes[0].dims[2] = 1
-    (A, 1, 1) -> (A, B, C)
-    A * DuplicateApi(B * C)
+4) input_dims[0] == 1U && input_dims[2] == 1U && input_dims[1] == output_dims[1] && input_dims[3] == output_dims[3]
+  (1, B, 1, B) -> (A, B, A, B)
+  Broadcast (B,1,B)->(B,A,B)
+  Broadcast (1,BAB)->(A,BAB)
 */
 ge::Status BroadcastApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
               [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
@@ -1441,6 +1505,8 @@ ge::Status BroadcastApi([[maybe_unused]]const std::vector<TensorShapeInfo> &inpu
     GE_ASSERT_SUCCESS(BroadcastTwoDim(input_shapes[0].data_type, input_dims, output_dims, pipe_res), "Gen BroadcastTwoDim perf Failed, input size {%s}, output size {%s}.", input_shapes[0].GetDimExpr().c_str(), output_shapes[0].GetDimExpr().c_str());
   } else if (input_dims.size() == 3U) {
     GE_ASSERT_SUCCESS(BroadcastThreeDim(input_shapes[0].data_type, input_dims, output_dims, pipe_res), "Gen BroadcastThreeDim perf Failed, input size {%s}, output size {%s}.", input_shapes[0].GetDimExpr().c_str(), output_shapes[0].GetDimExpr().c_str());
+  } else if (input_dims.size() == 4U) {
+    GE_ASSERT_SUCCESS(BroadcastFourDim(input_shapes[0].data_type, input_dims, output_dims, pipe_res), "Gen BroadcastThreeDim perf Failed, input size {%s}, output size {%s}.", input_shapes[0].GetDimExpr().c_str(), output_shapes[0].GetDimExpr().c_str());
   } else if (input_dims.size() == 1U) {
     GE_ASSERT_SUCCESS(UtilSinPerf(input_shapes[0].data_type, output_shapes[0].data_type, output_dims, DuplicateApi, pipe_res), "Gen DuplicateApi perf Failed.");
   } else {
