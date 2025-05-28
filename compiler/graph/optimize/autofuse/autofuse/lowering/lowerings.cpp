@@ -1437,6 +1437,7 @@ REGISTER_POINTWISE_LOWER(Sign, loop::Sign);
 REGISTER_POINTWISE_LOWER(Sqrt, loop::Sqrt);
 REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
+REGISTER_POINTWISE_LOWER(SelectV2, loop::Where);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::SUM);
 REGISTER_REDUCTION_LOWER(ReduceSumD, loop::ReduceType::SUM);
@@ -2401,6 +2402,160 @@ REGISTER_LOWERING(BNTrainingUpdate) {
   auto epsilon_scalar = ScalarBroadcast2Size(std::to_string(epsilon), DT_FLOAT, indices[0].size());
   auto y = loop::Add(loop::Mul(scale, loop::Div(loop::Sub(x, batch_mean), loop::Sqrt(loop::Add(batch_variance, epsilon_scalar)))), offset);
   loop::Store(node->GetOutDataAnchor(0), y);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Elu) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  const auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  const auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  const auto dtype = desc->GetDataType();
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  const auto x = loop::Load(node->GetInDataAnchor(0));
+  float alpha = 1.0f;
+  float scale = 1.0f;
+  float input_scale = 1.0f;
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "alpha", alpha);
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "scale", scale);
+  (void)AttrUtils::GetFloat(node->GetOpDesc(), "input_scale", input_scale);
+
+  std::ostringstream oss;
+  oss.precision(7);                     // 设置小数点后位数
+  oss << std::fixed << alpha;  // 固定小数格式
+  std::string alpha_str = oss.str();
+
+  std::ostringstream oss1;
+  oss1.precision(7);                     // 设置小数点后位数
+  oss1 << std::fixed << scale;  // 固定小数格式
+  std::string scale_str = oss1.str();
+
+  std::ostringstream oss2;
+  oss2.precision(7);                     // 设置小数点后位数
+  oss2 << std::fixed << input_scale;  // 固定小数格式
+  std::string input_scale_str = oss2.str();
+
+  const loop::LoopVar scalar_zero_var = loop::Scalar("0", dtype);
+  const auto scalar_alpha_var = loop::Scalar(alpha_str, dtype);
+  const auto scalar_scale_var = loop::Scalar(scale_str, dtype);
+  const auto scalar_input_scale_var = loop::Scalar(input_scale_str, dtype);
+
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  auto zero = loop::Broadcast(scalar_zero_var, status);
+  auto alpha_var = loop::Broadcast(scalar_alpha_var, status);
+  auto scale_var = loop::Broadcast(scalar_scale_var, status);
+  auto input_scale_var = loop::Broadcast(scalar_input_scale_var, status);
+
+  const auto output = node->GetOutDataAnchor(0);
+  const auto y = loop::Where(loop::Le(x, zero), loop::Mul(alpha_var, loop::Exp(loop::Mul(x, input_scale_var))),
+    loop::Mul(x, scale_var));
+  loop::Store(output, y);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(EluGrad) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  const auto grads = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(grads);
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
+  const auto activate = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(activate);
+  GE_ASSERT_NOTNULL(activate->GetOwnerNode());
+  GE_ASSERT_NOTNULL(activate->GetOwnerNode()->GetOpDesc());
+  const auto desc = activate->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(activate->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  const auto dtype = desc->GetDataType();
+
+  std::vector<Expression> grads_dims;
+  std::vector<Expression> activate_dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(grads, grads_dims) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(activate, activate_dims) == GRAPH_SUCCESS);
+  loop::Index broadcast;
+  std::vector<loop::Index> indices;
+  indices.emplace_back(grads_dims);
+  indices.emplace_back(activate_dims);
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  const auto dims_size = std::max(grads_dims.size(), activate_dims.size());
+  std::vector<loop::BroadcastOp::DimKind> status(dims_size, loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims_size, loop::BroadcastOp::DimKind::NEW_AXIS);
+  const auto grads_var = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcast);
+  const auto activate_var = loop::Broadcast(loop::Load( node->GetInDataAnchor(1)), indices[1], broadcast);
+  const loop::LoopVar scalar_zero_var = loop::Scalar("0", dtype);
+  const auto zero = loop::Broadcast(scalar_zero_var, status);
+
+  const auto output = node->GetOutDataAnchor(0);
+  loop::Store(output, loop::Where(loop::Le(activate_var, zero), loop::Mul(grads_var, activate_var), grads_var));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Softplus) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  const auto input = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(input);
+  GE_ASSERT_NOTNULL(input->GetOwnerNode());
+  GE_ASSERT_NOTNULL(input->GetOwnerNode()->GetOpDesc());
+  const auto desc = input->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  const auto dtype = desc->GetDataType();
+
+  std::vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(input, dims) == GRAPH_SUCCESS);
+
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  const auto x = loop::Load(node->GetInDataAnchor(0));
+  const loop::LoopVar scalar_one_var = loop::Scalar("1", dtype);
+  const auto one = loop::Broadcast(scalar_one_var, status);
+
+  loop::Store(node->GetOutDataAnchor(0), loop::Ln(loop::Add(loop::Exp(x), one)));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(TanhGrad) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
+  const auto input_y = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  const auto input_dy = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(input_y);
+  GE_ASSERT_NOTNULL(input_dy);
+  GE_ASSERT_NOTNULL(input_y->GetOwnerNode());
+  GE_ASSERT_NOTNULL(input_dy->GetOwnerNode());
+  GE_ASSERT_NOTNULL(input_y->GetOwnerNode()->GetOpDesc());
+  GE_ASSERT_NOTNULL(input_dy->GetOwnerNode()->GetOpDesc());
+  const auto desc0 = input_y->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input_y->GetIdx());
+  const auto desc1 = input_dy->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(input_dy->GetIdx());
+  GE_ASSERT_NOTNULL(desc0);
+  GE_ASSERT_NOTNULL(desc1);
+  const auto dtype0 = desc0->GetDataType();
+  GE_ASSERT(dtype0 != DT_COMPLEX32 && dtype0 != DT_COMPLEX64 && dtype0 != DT_COMPLEX128);
+  const auto dtype1 = desc1->GetDataType();
+  GE_ASSERT(dtype1 != DT_COMPLEX32 && dtype1 != DT_COMPLEX64 && dtype1 != DT_COMPLEX128);
+  GE_WARN_ASSERT(dtype0 == dtype1, "The shape of y and dy must the same.");
+
+  std::vector<Expression> y_dims;
+  std::vector<Expression> dy_dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(input_y, y_dims) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(input_dy, dy_dims) == GRAPH_SUCCESS);
+  loop::Index broadcast;
+  std::vector<loop::Index> indices;
+  indices.emplace_back(y_dims);
+  indices.emplace_back(dy_dims);
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcast));
+  const auto y = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcast);
+  const auto dy = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcast);
+  const auto dims_size = std::max(y_dims.size(), dy_dims.size());
+  std::vector<loop::BroadcastOp::DimKind> status(dims_size, loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims_size, loop::BroadcastOp::DimKind::NEW_AXIS);
+
+  const loop::LoopVar scalar_one_var = loop::Scalar("1", dtype0);
+  const auto one = loop::Broadcast(scalar_one_var, status);
+
+  loop::Store(node->GetOutDataAnchor(0), loop::Mul(dy, loop::Sub(one, loop::Mul(y, y))));
   return GRAPH_SUCCESS;
 }
 }  // namespace ge
