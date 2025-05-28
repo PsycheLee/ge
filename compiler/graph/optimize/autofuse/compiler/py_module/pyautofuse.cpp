@@ -44,11 +44,11 @@ public:
 };
 
 PyTypeObject AutofuserOptions::type = {
-  PyVarObject_HEAD_INIT(NULL, 0)
+  PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
 void AutofuserOptions::Dealloc(PyObject *self) {
-  auto self_ = (AutofuserOptions::Object *)self;
+  auto self_ = reinterpret_cast<AutofuserOptions::Object *>(self);
 
   delete self_->optimizer;
   delete self_->codegen;
@@ -69,7 +69,7 @@ PyObject *AutofuserOptions::New(PyTypeObject *type, PyObject *args, PyObject *kw
   self->optimizer = nullptr;
   self->codegen = nullptr;
 
-  return (PyObject*)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
 int AutofuserOptions::Init(PyObject *self, PyObject *args, PyObject *kwds)
@@ -132,18 +132,18 @@ class Autofuser {
 };
 
 PyMethodDef Autofuser::methods[] = {
-  {"autofuse_backend", (PyCFunction)Autofuser::AutofuseBackend, METH_VARARGS | METH_KEYWORDS, NULL},
-  {"schedule", (PyCFunction)Autofuser::Schedule, METH_VARARGS | METH_KEYWORDS, NULL},
-  {"codegen", (PyCFunction)Autofuser::Codegen, METH_VARARGS | METH_KEYWORDS, NULL},
-  {NULL, NULL, 0, NULL}
+  {"autofuse_backend", reinterpret_cast<PyCFunction>(Autofuser::AutofuseBackend), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {"schedule", reinterpret_cast<PyCFunction>(Autofuser::Schedule), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {"codegen", reinterpret_cast<PyCFunction>(Autofuser::Codegen), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {nullptr, nullptr, 0, nullptr}
 };
 
 PyTypeObject Autofuser::type = {
-  PyVarObject_HEAD_INIT(NULL, 0)
+  PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
 void Autofuser::Dealloc(PyObject *self) {
-  auto self_ = (Autofuser::Object *)self;
+  auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   delete self_->optimizer;
   delete self_->codegen;
@@ -163,15 +163,15 @@ PyObject *Autofuser::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   self->optimizer = nullptr;
   self->codegen = nullptr;
 
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
 int Autofuser::Init(PyObject *self, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self_ = (Autofuser::Object *)self;
+  auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   AutofuserOptions::Object* options = nullptr;
-  if (!PyArg_ParseTuple(args, "O!", &AutofuserOptions::type, &options)) {
+  if (PyArg_ParseTuple(args, "O!", &AutofuserOptions::type, &options) == kPythonFail) {
     return -1;
   }
 
@@ -183,17 +183,17 @@ int Autofuser::Init(PyObject *self, PyObject *args, PyObject *kwds) {
 
 PyObject *Autofuser::Schedule(PyObject *self, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self_ = (Autofuser::Object *)self;
+  auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   PyObject *graph_obj = nullptr;
-  if (!PyArg_ParseTuple(args, "O", &graph_obj)) {
+  if (PyArg_ParseTuple(args, "O", &graph_obj) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "autofuse input args error");
   }
 
   std::vector<ascir::ScheduleResult> schedule_results;
 
-  if (PyObject_IsInstance(graph_obj, (PyObject *)&pyascir::HintGraph::type)) {
-    auto hint_graph = (pyascir::HintGraph::Object *)graph_obj;
+  if (PyObject_IsInstance(graph_obj, reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) == kPythonSuccess) {
+    auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(graph_obj);
     if (hint_graph->graph == nullptr) {
       throw std::runtime_error("hint_graph is nullptr.");
     }
@@ -210,23 +210,14 @@ PyObject *Autofuser::Schedule(PyObject *self, PyObject *args, PyObject *kwds) {
     }
 
     return ret_schedule_results;
-  } else if (PyObject_IsInstance(graph_obj, (PyObject *)&pyascir::FusedGraph::type)) {
-    PyObject* hint_graph_obj = pyascir::HintGraph::New(&pyascir::HintGraph::type, nullptr, nullptr);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_graph_obj == nullptr, PyErr_Format(PyExc_RuntimeError, "HintGraph new fail"),
-                                  "HintGraph new fail");
-
-    auto ret_init = pyascir::HintGraph::Init(hint_graph_obj, nullptr, nullptr);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
-                                    "HintGraph init fail");
-
-    auto fused_graph = (pyascir::FusedGraph::Object *)graph_obj;
+  } else if (PyObject_IsInstance(graph_obj, reinterpret_cast<PyObject *>(&pyascir::FusedGraph::type)) == kPythonSuccess) {
+    auto fused_graph = reinterpret_cast<pyascir::FusedGraph::Object *>(graph_obj);
     auto ret = self_->autofuser->Fuse(fused_graph->graph);
     if (ret != 0) {
       ERROR_PRINT("Fuse fail ret %d", ret);
       return PyErr_Format(PyExc_RuntimeError, "Fuse fail");
     }
 
-    auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
     ret = self_->optimizer->Optimize(fused_graph->graph, schedule_results);
     if (ret != 0) {
       ERROR_PRINT("Optimize fail ret %d", ret);
@@ -246,17 +237,17 @@ PyObject *Autofuser::Schedule(PyObject *self, PyObject *args, PyObject *kwds) {
 
 PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self_ = (Autofuser::Object *)self;
+  auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   PyObject *list_result_result = nullptr;
-  if (!PyArg_ParseTuple(args, "O", &list_result_result)) {
+  if (PyArg_ParseTuple(args, "O", &list_result_result) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen requires a list of schedule result");
   }
 
   std::vector<ascir::ScheduleResult> schedule_results;
   for (int i = 0; i < PyList_Size(list_result_result); i++) {
-    auto schedule_result = (pyascir::ScheduleResult::Object *)PyList_GetItem(list_result_result, i);
-    if (!PyObject_IsInstance((PyObject*)schedule_result, (PyObject *)&pyascir::ScheduleResult::type)) {
+    auto schedule_result = reinterpret_cast<pyascir::ScheduleResult::Object *>(PyList_GetItem(list_result_result, i));
+    if (PyObject_IsInstance(reinterpret_cast<PyObject*>(schedule_result), reinterpret_cast<PyObject *>(&pyascir::ScheduleResult::type)) == kPythonFail) {
         return PyErr_Format(PyExc_ValueError, "codegen requires a list of impl graphs");
     }
 
@@ -277,17 +268,17 @@ PyObject *Autofuser::Codegen(PyObject *self, PyObject *args, PyObject *kwds) {
 
 PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self_ = (Autofuser::Object *)self;
+  auto self_ = reinterpret_cast<Autofuser::Object *>(self);
 
   PyObject *graph_obj = nullptr;
-  if (!PyArg_ParseTuple(args, "O", &graph_obj)) {
+  if (PyArg_ParseTuple(args, "O", &graph_obj) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "autofuse input args error");
   }
 
   std::vector<ascir::ScheduleResult> schedule_results;
 
-  if (PyObject_IsInstance(graph_obj, (PyObject *)&pyascir::HintGraph::type)) {
-    auto hint_graph = (pyascir::HintGraph::Object *)graph_obj;
+  if (PyObject_IsInstance(graph_obj, reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) == kPythonSuccess) {
+    auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(graph_obj);
     if (hint_graph->graph == nullptr) {
       throw std::runtime_error("hint_graph is nullptr.");
     }
@@ -297,23 +288,14 @@ PyObject *Autofuser::AutofuseBackend(PyObject *self, PyObject *args, PyObject *k
       ERROR_PRINT("Optimize fail ret %d", ret);
       return PyErr_Format(PyExc_RuntimeError, "Optimize fail");
     }
-  } else if (PyObject_IsInstance(graph_obj, (PyObject *)&pyascir::FusedGraph::type)) {
-    PyObject* hint_graph_obj = pyascir::HintGraph::New(&pyascir::HintGraph::type, nullptr, nullptr);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(hint_graph_obj == nullptr, PyErr_Format(PyExc_RuntimeError, "HintGraph new fail"),
-                                  "HintGraph new fail");
-
-    auto ret_init = pyascir::HintGraph::Init(hint_graph_obj, nullptr, nullptr);
-    GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
-                                    "HintGraph init fail");
-
-    auto fused_graph = (pyascir::FusedGraph::Object *)graph_obj;
+  } else if (PyObject_IsInstance(graph_obj, reinterpret_cast<PyObject *>(&pyascir::FusedGraph::type)) == kPythonSuccess) {
+    auto fused_graph = reinterpret_cast<pyascir::FusedGraph::Object *>(graph_obj);
     auto ret = self_->autofuser->Fuse(fused_graph->graph);
     if (ret != 0) {
       ERROR_PRINT("Fuse fail ret %d", ret);
       return PyErr_Format(PyExc_RuntimeError, "Fuse fail");
     }
 
-    auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
     ret = self_->optimizer->Optimize(fused_graph->graph, schedule_results);
     if (ret != 0) {
       ERROR_PRINT("Optimize fail ret %d", ret);
@@ -359,17 +341,17 @@ class Schedule {
 };
 
 PyMethodDef Schedule::methods[] = {
-  {"schedule", (PyCFunction)Schedule::ScheduleV1, METH_VARARGS | METH_KEYWORDS, NULL},
-  {"scheduleV2", (PyCFunction)Schedule::ScheduleV2, METH_VARARGS | METH_KEYWORDS, NULL},
-  {NULL, NULL, 0, NULL}
+  {"schedule", reinterpret_cast<PyCFunction>(Schedule::ScheduleV1), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {"scheduleV2", reinterpret_cast<PyCFunction>(Schedule::ScheduleV2), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {nullptr, nullptr, 0, nullptr}
 };
 
 PyTypeObject Schedule::type = {
-  PyVarObject_HEAD_INIT(NULL, 0)
+  PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
 void Schedule::Dealloc(PyObject *self_pyobject) {
-  auto self = (Schedule::Object *)self_pyobject;
+  auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
 
   delete self->optimizer;
 
@@ -385,13 +367,13 @@ PyObject *Schedule::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   }
   self->optimizer = nullptr;
 
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
 int Schedule::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)args;
   (void)kwds;
-  auto self = (Schedule::Object *)self_pyobject;
+  auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
   auto options = new optimize::OptimizerOptions();
   self->optimizer = new optimize::Optimizer(*options);
   return 0;
@@ -399,10 +381,10 @@ int Schedule::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
 
 PyObject *Schedule::ScheduleV1(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self = (Schedule::Object *)self_pyobject;
+  auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
 
   pyascir::HintGraph::Object* hint_graph = nullptr;
-  if (!PyArg_ParseTuple(args, "O!", &pyascir::HintGraph::type, &hint_graph)) {
+  if (PyArg_ParseTuple(args, "O!", &pyascir::HintGraph::type, &hint_graph) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "Schedule requires a hint graph");
   }
   std::vector<ascir::ScheduleResult> schedule_results;
@@ -426,10 +408,10 @@ PyObject *Schedule::ScheduleV1(PyObject *self_pyobject, PyObject *args, PyObject
 
 PyObject *Schedule::ScheduleV2(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self = (Schedule::Object *)self_pyobject;
+  auto self = reinterpret_cast<Schedule::Object *>(self_pyobject);
 
   pyascir::HintComputeGraph::Object* hint_compute_graph = nullptr;
-  if (!PyArg_ParseTuple(args, "O!", &pyascir::HintComputeGraph::type, &hint_compute_graph)) {
+  if (PyArg_ParseTuple(args, "O!", &pyascir::HintComputeGraph::type, &hint_compute_graph) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "Schedule requires a hint compute graph");
   }
 
@@ -446,7 +428,7 @@ PyObject *Schedule::ScheduleV2(PyObject *self_pyobject, PyObject *args, PyObject
   GE_CHK_BOOL_RET_SPECIAL_STATUS(ret_init != 0, PyErr_Format(PyExc_TypeError, "HintGraph init fail"),
                                    "HintGraph init fail");
 
-  auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
+  auto hint_graph = reinterpret_cast<pyascir::HintGraph::Object *>(hint_graph_obj);
   auto ret = self->optimizer->Optimize(hint_compute_graph->compute_graph, *(hint_graph->graph), schedule_results);
   if (ret != 0) {
     ERROR_PRINT("Optimize fail ret %d", ret);
@@ -480,17 +462,17 @@ class CodeGen {
 };
 
 PyMethodDef CodeGen::methods[] = {
-  {"device_code_generator", (PyCFunction)CodeGen::device_code_generator, METH_VARARGS | METH_KEYWORDS, NULL},
-  {"host_code_generator", (PyCFunction)CodeGen::host_code_generator, METH_VARARGS | METH_KEYWORDS, NULL},
-  {NULL, NULL, 0, NULL}
+  {"device_code_generator", reinterpret_cast<PyCFunction>(CodeGen::device_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {"host_code_generator", reinterpret_cast<PyCFunction>(CodeGen::host_code_generator), METH_VARARGS | METH_KEYWORDS, nullptr},
+  {nullptr, nullptr, 0, nullptr}
 };
 
 PyTypeObject CodeGen::type = {
-  PyVarObject_HEAD_INIT(NULL, 0)
+  PyVarObject_HEAD_INIT(nullptr, 0)
 };
 
 void CodeGen::Dealloc(PyObject *self_pyobject) {
-  auto self = (CodeGen::Object *)self_pyobject;
+  auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
   delete self->codegen;
 
@@ -506,12 +488,12 @@ PyObject *CodeGen::New(PyTypeObject *type, PyObject *args, PyObject *kwds) {
   }
   self->codegen = nullptr;
 
-  return (PyObject *)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
 int CodeGen::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)args;
-  auto self = (CodeGen::Object *)self_pyobject;
+  auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
   auto options = new codegen::CodegenOptions();
 
   if (kwds != nullptr) {
@@ -537,23 +519,22 @@ int CodeGen::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
 
 PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self = (CodeGen::Object *)self_pyobject;
+  auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
   PyObject *hint_graph_obj = nullptr;
   PyObject *list_result_result = nullptr;
-  if (!PyArg_ParseTuple(args, "OO", &hint_graph_obj, &list_result_result)) {
+  if (PyArg_ParseTuple(args, "OO", &hint_graph_obj, &list_result_result) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
-  if (!PyObject_IsInstance(hint_graph_obj, (PyObject *)&pyascir::HintGraph::type)) {
+  if (PyObject_IsInstance(hint_graph_obj, reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen requires a hint graph");
   }
-  auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
 
   std::vector<ascir::ScheduleResult> schedule_results;
   for (int i = 0; i < PyList_Size(list_result_result); i++) {
-    auto schedule_result = (pyascir::ScheduleResult::Object *)PyList_GetItem(list_result_result, i);
-    if (!PyObject_IsInstance((PyObject*)schedule_result, (PyObject *)&pyascir::ScheduleResult::type)) {
+    auto schedule_result = reinterpret_cast<pyascir::ScheduleResult::Object *>(PyList_GetItem(list_result_result, i));
+    if (PyObject_IsInstance(reinterpret_cast<PyObject*>(schedule_result), reinterpret_cast<PyObject *>(&pyascir::ScheduleResult::type)) == kPythonFail) {
       return PyErr_Format(PyExc_ValueError, "codegen requires a list of impl graphs");
     }
     schedule_results.emplace_back(schedule_result->schedule_result);
@@ -575,7 +556,7 @@ PyObject *CodeGen::device_code_generator(PyObject *self_pyobject, PyObject *args
 
 PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, PyObject *kwds) {
   (void)kwds;
-  auto self = (CodeGen::Object *)self_pyobject;
+  auto self = reinterpret_cast<CodeGen::Object *>(self_pyobject);
 
   PyObject *hint_graph_obj = nullptr;
   PyObject *list_result_result = nullptr;
@@ -584,26 +565,25 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   std::string tiling, infer_shape, get_kernel;
   const char* kernel_path = nullptr;
   const char* json_path = nullptr;
-  if (!PyArg_ParseTuple(args, "OOOOss", &hint_graph_obj, &list_result_result, &shape_info_obj,
-                        &output_shape_obj, &kernel_path, &json_path)) {
+  if (PyArg_ParseTuple(args, "OOOOss", &hint_graph_obj, &list_result_result, &shape_info_obj,
+                       &output_shape_obj, &kernel_path, &json_path) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen param parse failed");
   }
 
-  if (!PyObject_IsInstance(hint_graph_obj, (PyObject *)&pyascir::HintGraph::type)) {
+  if (PyObject_IsInstance(hint_graph_obj, reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "codegen requires a hint graph");
   }
 
   if (shape_info_obj == Py_None) {
     GELOGW("host_code_generator shape info is none");
-  } else if (!PyObject_IsInstance(shape_info_obj, (PyObject *)&pyascir::ShapeInfo::type)) {
+  } else if (PyObject_IsInstance(shape_info_obj, reinterpret_cast<PyObject *>(&pyascir::ShapeInfo::type)) == kPythonFail) {
     return PyErr_Format(PyExc_ValueError, "host_code_generator shape info type invalid");
   }
-  auto hint_graph = (pyascir::HintGraph::Object *)hint_graph_obj;
 
   std::vector<ascir::ScheduleResult> schedule_results;
   for (int i = 0; i < PyList_Size(list_result_result); i++) {
-    auto schedule_result = (pyascir::ScheduleResult::Object *)PyList_GetItem(list_result_result, i);
-    if (!PyObject_IsInstance((PyObject*)schedule_result, (PyObject *)&pyascir::ScheduleResult::type)) {
+    auto schedule_result = reinterpret_cast<pyascir::ScheduleResult::Object *>(PyList_GetItem(list_result_result, i));
+    if (PyObject_IsInstance(reinterpret_cast<PyObject*>(schedule_result), reinterpret_cast<PyObject *>(&pyascir::ScheduleResult::type)) == kPythonFail) {
       return PyErr_Format(PyExc_ValueError, "codegen requires a list of impl graphs");
     }
     schedule_results.emplace_back(schedule_result->schedule_result);
@@ -617,7 +597,7 @@ PyObject *CodeGen::host_code_generator(PyObject *self_pyobject, PyObject *args, 
   try {
     std::map<std::string, std::string> symbol_source_info;
     if (shape_info_obj != Py_None) {
-      symbol_source_info = ((pyascir::ShapeInfo::Object *)shape_info_obj)->shape_info;
+      symbol_source_info = (reinterpret_cast<pyascir::ShapeInfo::Object *>(shape_info_obj))->shape_info;
     }
     tiling = self->codegen->GenerateTiling(schedule_results, symbol_source_info);
     infer_shape = self->codegen->GenerateInferShape(output_shape, symbol_source_info);
@@ -693,14 +673,14 @@ PyMODINIT_FUNC PyInit_pyautofuse(void) {
   pyascir_types_type_init();
 
   auto pyautofuse_module = PyModule_Create(&PyAutofuseModule);
-  if (pyautofuse_module == NULL) {
-    return NULL;
+  if (pyautofuse_module == nullptr) {
+    return nullptr;
   }
 
   auto pyascir_module = PyInit_ascir();
   if (pyascir_module == nullptr) {
     Py_DECREF(pyautofuse_module);
-    return NULL;
+    return nullptr;
   }
   PyModule_AddObject(pyautofuse_module, "ascir", pyascir_module);
 
@@ -709,28 +689,28 @@ PyMODINIT_FUNC PyInit_pyautofuse(void) {
     Py_DECREF(pyascir_module);
     return nullptr;
   };
-  PyModule_AddObject(pyautofuse_module, "AutofuserOptions", (PyObject*)&pyascir::AutofuserOptions::type);
+  PyModule_AddObject(pyautofuse_module, "AutofuserOptions", reinterpret_cast<PyObject*>(&pyascir::AutofuserOptions::type));
 
   if (PyType_Ready(&pyascir::Autofuser::type) < 0) {
     Py_DECREF(pyautofuse_module);
     Py_DECREF(pyascir_module);
     return nullptr;
   }
-  PyModule_AddObject(pyautofuse_module, "Autofuser", (PyObject*)&pyascir::Autofuser::type);
+  PyModule_AddObject(pyautofuse_module, "Autofuser", reinterpret_cast<PyObject*>(&pyascir::Autofuser::type));
 
   if (PyType_Ready(&pyascir::Schedule::type) < 0) {
     Py_DECREF(pyautofuse_module);
     Py_DECREF(pyascir_module);
     return nullptr;
   }
-  PyModule_AddObject(pyautofuse_module, "Schedule", (PyObject*)&pyascir::Schedule::type);
+  PyModule_AddObject(pyautofuse_module, "Schedule", reinterpret_cast<PyObject*>(&pyascir::Schedule::type));
 
   if (PyType_Ready(&pyascir::CodeGen::type) < 0) {
     Py_DECREF(pyautofuse_module);
     Py_DECREF(pyascir_module);
     return nullptr;
   }
-  PyModule_AddObject(pyautofuse_module, "CodeGen", (PyObject*)&pyascir::CodeGen::type);
+  PyModule_AddObject(pyautofuse_module, "CodeGen", reinterpret_cast<PyObject*>(&pyascir::CodeGen::type));
 
   return pyautofuse_module;
 }

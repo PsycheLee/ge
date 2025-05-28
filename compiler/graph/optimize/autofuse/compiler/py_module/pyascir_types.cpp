@@ -141,7 +141,7 @@ PyGetSetDef SizeExpr::getseters[] = {{"expression",
                                       },
                                       nullptr, "Expression string", nullptr},
                                      {nullptr}};
-PyTypeObject SizeExpr::type = {PyVarObject_HEAD_INIT(NULL, 0)};
+PyTypeObject SizeExpr::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 void SizeExpr::Dealloc(PyObject *self) {
   auto self_ = reinterpret_cast<SizeExpr::Object *>(self);
@@ -160,7 +160,7 @@ PyObject *SizeExpr::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
 int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   (void)kwargs;
   PyObject *num = nullptr;
-  if (!PyArg_ParseTuple(args, "|O", &num)) {
+  if (PyArg_ParseTuple(args, "|O", &num) == kPythonFail) {
     return -1;
   }
 
@@ -176,7 +176,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   }
 
   // ascir.SizeExpr(const_var)
-  if (PyLong_Check(num)) {
+  if (PyLong_Check(num) == kPythonSuccess) {
     auto symbol = new(std::nothrow) ge::Symbol(PyLong_AsLong(num));
     if (symbol == nullptr) {
       return -1;
@@ -184,7 +184,7 @@ int SizeExpr::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
     self->expression = symbol;
     return 0;
   } else if (PyObject_IsInstance(num, reinterpret_cast<PyObject *>(&SizeExpr::type)) == kPythonSuccess) {
-    auto size = (SizeExpr::Object *)num;
+    auto size = reinterpret_cast<SizeExpr::Object *>(num);
     self->expression = new (std::nothrow) ge::Expression(*size->expression);
   }
   PyErr_Format(PyExc_TypeError, "Only support type of SizeExpr or long");
@@ -212,10 +212,10 @@ PyObject *SizeExpr::FromSizeExpr(const ge::Expression &expr) {
 }
 
 const ge::Expression SizeExpr::AsSizeExpr(PyObject *obj) {
-  if (PyLong_Check(obj)) {
+  if (PyLong_Check(obj) == kPythonSuccess) {
     return ge::Symbol(PyLong_AsLong(obj));
   } else if (PyObject_IsInstance(obj, reinterpret_cast<PyObject *>(&SizeExpr::type)) == kPythonSuccess) {
-    auto size = (SizeExpr::Object *)obj;
+    auto size = reinterpret_cast<SizeExpr::Object *>(obj);
     return ge::Expression(*size->expression);
   }
   PyErr_Format(PyExc_TypeError, "Only support type of SizeExpr or long");
@@ -279,16 +279,16 @@ PyMemberDef Axis::members[] = {{"id", T_INT, offsetof(Axis::Object, id), 0, "Axi
                                {"size", T_OBJECT, offsetof(Axis::Object, size), 0, "Size expression"},
                                {"name", T_OBJECT, offsetof(Axis::Object, name), 0, "Name"},
                                {"type", T_OBJECT, offsetof(Axis::Object, type), 0, "Type"},
-                               {NULL}};
+                               {nullptr}};
 
-PyTypeObject Axis::type = {PyVarObject_HEAD_INIT(NULL, 0)};
+PyTypeObject Axis::type = {PyVarObject_HEAD_INIT(nullptr, 0)};
 
 void Axis::Dealloc(PyObject *self) {
   auto self_ = reinterpret_cast<Axis::Object *>(self);
   Py_XDECREF(self_->size);
   Py_XDECREF(self_->name);
   Py_XDECREF(self_->type);
-  Py_TYPE(self)->tp_free((PyObject *)self);
+  Py_TYPE(self)->tp_free(self);
 }
 
 PyObject *Axis::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
@@ -369,7 +369,7 @@ int Operator::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
 
   char *name;
   char *type;
-  if (!PyArg_ParseTuple(args, "ss", &name, &type)) {
+  if (PyArg_ParseTuple(args, "ss", &name, &type) == kPythonFail) {
     return -1;
   }
 
@@ -411,7 +411,7 @@ PyObject *HintGraph::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
 int HintGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   (void)kwargs;
   const char *graph_name = "fused_graph";
-  if ((args != nullptr) && (!PyArg_ParseTuple(args, "|s", &graph_name))) {
+  if ((args != nullptr) && (PyArg_ParseTuple(args, "|s", &graph_name) == kPythonFail)) {
     return -1;
   }
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
@@ -425,7 +425,7 @@ int HintGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
 
 PyObject *HintGraph::CreateSize(PyObject *self_pyobject, PyObject *args) {
   char *size_var_name = nullptr;
-  if (!PyArg_ParseTuple(args, "s", &size_var_name)) {
+  if (PyArg_ParseTuple(args, "s", &size_var_name) == kPythonFail) {
     return nullptr;
   }
 
@@ -449,7 +449,7 @@ PyObject *HintGraph::CreateAxis(PyObject *self_pyobject, PyObject *args, PyObjec
   (void)kwargs;
   char *name;
   PyObject *size;
-  if (!PyArg_ParseTuple(args, "sO", &name, &size)) {
+  if (PyArg_ParseTuple(args, "sO", &name, &size) == kPythonFail) {
     return nullptr;
   }
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
@@ -535,7 +535,7 @@ void UpdateEquivalentAxes(const std::map<ge::AxisId, vector<ge::AxisId>> &axis_m
 
 PyObject *HintGraph::SetAxisMap(PyObject *self_pyobject, PyObject *args) {
   PyObject *axis_map_py;
-  if (!PyArg_ParseTuple(args, "O", &axis_map_py)) {
+  if (PyArg_ParseTuple(args, "O", &axis_map_py) == kPythonFail) {
     return nullptr;
   }
   std::map<ge::AxisId, vector<ge::AxisId>> axis_map;
@@ -546,7 +546,7 @@ PyObject *HintGraph::SetAxisMap(PyObject *self_pyobject, PyObject *args) {
       auto key_axis = reinterpret_cast<Axis::Object *>(key);
       for (int i = 0; i < PyList_Size(value); i++) {
         auto val = PyList_GetItem(value, i);
-        auto val_axis = (Axis::Object *)val;
+        auto val_axis = reinterpret_cast<Axis::Object *>(val);
         axis_map[key_axis->id].push_back(val_axis->id);
       }
     } else {
@@ -645,7 +645,7 @@ PyObject *HintGraph::GetName(PyObject *self_pyobject) {
 PyObject *HintGraph::SetName(PyObject *self_pyobject, PyObject *args) {
   auto self = reinterpret_cast<HintGraph::Object *>(self_pyobject);
   char *graph_name = nullptr;
-  if (!PyArg_ParseTuple(args, "s", &graph_name)) {
+  if (PyArg_ParseTuple(args, "s", &graph_name) == kPythonFail) {
     PyErr_SetString(PyExc_TypeError, "name is invalid.");
     return nullptr;
   }
@@ -657,7 +657,7 @@ PyObject *HintGraph::SetName(PyObject *self_pyobject, PyObject *args) {
   Py_RETURN_NONE;
 }
 
-PyMemberDef HintGraph::members[] = {{"name", T_OBJECT_EX, offsetof(HintGraph::Object, name), 0, NULL}, {NULL}};
+PyMemberDef HintGraph::members[] = {{"name", T_OBJECT_EX, offsetof(HintGraph::Object, name), 0, nullptr}, {nullptr}};
 
 PyMethodDef HintGraph::methods[] = {
     {"create_size", reinterpret_cast<PyCFunction>(HintGraph::CreateSize), METH_VARARGS, "Create a size variable"},
@@ -668,10 +668,10 @@ PyMethodDef HintGraph::methods[] = {
     {"get_name", reinterpret_cast<PyCFunction>(HintGraph::GetName), METH_NOARGS, "Get graph name"},
     {"set_name", reinterpret_cast<PyCFunction>(HintGraph::SetName), METH_VARARGS, "Set graph name"},
     {"infer_dtypes", reinterpret_cast<PyCFunction>(HintGraph::InferDtype), METH_NOARGS, "Infer dtypes"},
-    {NULL}};
+    {nullptr}};
 
 PyTypeObject HintGraph::type = {
-    PyVarObject_HEAD_INIT(NULL, 0)
+    PyVarObject_HEAD_INIT(nullptr, 0)
 };
 }  // namespace pyascir
 
@@ -733,7 +733,7 @@ PyMethodDef HintComputeGraph::methods[] = {
   {nullptr}};
 
 PyTypeObject HintComputeGraph::type = {
-    PyVarObject_HEAD_INIT(NULL, 0)
+    PyVarObject_HEAD_INIT(nullptr, 0)
 };
 }  // namespace pyascir
 
@@ -758,7 +758,7 @@ PyObject *FusedGraph::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) 
 int FusedGraph::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   (void)kwargs;
   const char *graph_name = "fused_graph";
-  if ((args != nullptr) && (!PyArg_ParseTuple(args, "|s", &graph_name))) {
+  if ((args != nullptr) && (PyArg_ParseTuple(args, "|s", &graph_name) == kPythonFail)) {
     return -1;
   }
   auto self = reinterpret_cast<FusedGraph::Object *>(self_pyobject);
@@ -774,7 +774,7 @@ PyMethodDef FusedGraph::methods[] = {
     {nullptr}};
 
 PyTypeObject FusedGraph::type = {
-    PyVarObject_HEAD_INIT(NULL, 0)
+    PyVarObject_HEAD_INIT(nullptr, 0)
 };
 }  // namespace pyascir
 
@@ -795,7 +795,7 @@ PyObject *ShapeInfo::New(PyTypeObject *type, PyObject *args, PyObject *kwargs) {
   if (self != nullptr) {
     self->shape_info = std::map<std::string, std::string>();
   }
-  return (PyObject*)self;
+  return reinterpret_cast<PyObject *>(self);
 }
 
 int ShapeInfo::Init(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
@@ -809,7 +809,7 @@ PyMemberDef ShapeInfo::members[] = {{nullptr}};
 PyMethodDef ShapeInfo::methods[] = {{nullptr}};
 
 PyTypeObject ShapeInfo::type = {
-    PyVarObject_HEAD_INIT(NULL, 0)
+    PyVarObject_HEAD_INIT(nullptr, 0)
 };
 }  // namespace pyascir
 
@@ -840,7 +840,7 @@ int32_t ScheduleResult::Init(PyObject *self_pyobject, PyObject *args, PyObject *
 PyMemberDef ScheduleResult::members[] = {{nullptr}};
 
 PyGetSetDef ScheduleResult::GetSetters[] = {
-    {"schedule_groups", (getter)ScheduleResult::_get_schedule_groups, nullptr, "schedule groups"},
+    {"schedule_groups", reinterpret_cast<getter>(ScheduleResult::_get_schedule_groups), nullptr, "schedule groups"},
     {nullptr} /* Sentinel */
 };
 
@@ -867,13 +867,13 @@ PyObject *ScheduleResult::FromScheduleResult(ascir::ScheduleResult &schedule_res
 PyObject *ScheduleResult::_add_schedule_group(PyObject *self_pyobject, PyObject *args, PyObject *kwargs) {
   (void)kwargs;
   PyObject *list_impl_graphs = nullptr;
-  if (!PyArg_ParseTuple(args, "O", &list_impl_graphs)) {
+  if (PyArg_ParseTuple(args, "O", &list_impl_graphs) == kPythonFail) {
     return PyErr_Format(PyExc_TypeError, "Expect one arg: a list of impl graphs.");
   }
   std::vector<ge::AscGraph> impl_graphs;
   for (Py_ssize_t i = 0; i < PyList_Size(list_impl_graphs); i++) {
-    auto graph = (pyascir::HintGraph::Object *) PyList_GetItem(list_impl_graphs, i);
-    if (!PyObject_IsInstance(reinterpret_cast<PyObject *>(graph), reinterpret_cast<PyObject *>(&pyascir::HintGraph::type))) {
+    auto graph = reinterpret_cast<pyascir::HintGraph::Object *>(PyList_GetItem(list_impl_graphs, i));
+    if (PyObject_IsInstance(reinterpret_cast<PyObject *>(graph), reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) == kPythonFail) {
       return PyErr_Format(PyExc_TypeError, "requires a list of impl graphs.");
     }
     auto &impl_graph = impl_graphs.emplace_back(graph->graph->GetName().c_str());

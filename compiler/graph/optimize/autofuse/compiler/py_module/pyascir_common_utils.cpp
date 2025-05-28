@@ -52,14 +52,14 @@ bool OutputSymbolShapeDeserialize(PyObject *output_shape_obj, std::vector<std::v
   std::vector<std::string> inner_vec;
   for (size_t i = 0U; i < PyList_Size(output_shape_obj); i++) {
     PyObject *inner_list = PyList_GetItem(output_shape_obj, i);
-    if (!PyList_Check(inner_list)) {
+    if (PyList_Check(inner_list) == kPythonFail) {
       ERROR_PRINT("OutputSymbolShape inner error, expected a list of lists");
       return false;
     }
     size_t inner_size = PyList_Size(inner_list);
     for (size_t j = 0U; j < inner_size; j++) {
       PyObject *item = PyList_GetItem(inner_list, j);
-      if (!PyUnicode_Check(item)) {
+      if (PyUnicode_Check(item) == kPythonFail) {
         ERROR_PRINT("OutputSymbolShape inner error, expected a unicode string");
         return false;
       }
@@ -99,7 +99,7 @@ PyObject *UtilsDeserialize(PyObject *self_pyobject, PyObject *args, PyObject *kw
   std::string type_str;
   std::string obj_str;
 
-  if (!PyArg_ParseTuple(args, "ss", &type, &obj)) {
+  if (PyArg_ParseTuple(args, "ss", &type, &obj) == kPythonFail) {
     return PyErr_Format(PyExc_TypeError, "UtilsDeserialize param parse failed");
   }
 

@@ -289,7 +289,7 @@ int SchedInfo::set_axis(PyObject *self, PyObject *value, void *closure) {
     PyErr_SetString(PyExc_ValueError, "sched attr has not been inited.");
     return -1;
   }
-  if (!PyList_Check(value)) {
+  if (PyList_Check(value) == kPythonFail) {
     PyErr_SetString(PyExc_TypeError, "value must be a list");
     return -1;
   }
@@ -550,7 +550,7 @@ int OpsOperatorOutput::SetAxis(PyObject *self, PyObject *value, void *closure) {
     PyErr_SetString(PyExc_ValueError, "tensor attr has not been inited.");
     return -1;
   }
-  if (!PyList_Check(value)) {
+  if (PyList_Check(value) == kPythonFail) {
     PyErr_SetString(PyExc_TypeError, "value must be a list");
     return -1;
   }
@@ -845,7 +845,7 @@ int CommonOpsOperatorInit(PyObject *self_pyobject, PyObject *args, PyObject *kwa
   }
   auto op = new OpType(name);
   PY_ASSERT_NOTNULL(ascgraph_object);
-  PY_ASSERT(PyObject_IsInstance(ascgraph_object, (PyObject *)&pyascir::HintGraph::type) != 0,
+  PY_ASSERT(PyObject_IsInstance(ascgraph_object, reinterpret_cast<PyObject *>(&pyascir::HintGraph::type)) != 0,
             "The asc graph node requires hitgraph to be passed in as an input parameter.");
 
   auto graph = ge::PtrToPtr<PyObject, pyascir::HintGraph::Object>(ascgraph_object);
@@ -967,7 +967,7 @@ int OpsOperatorInput::_setter_list(PyObject *self, PyObject *value, void *closur
 }
 
 int OpsOperatorInput::_setter_or_setter_list(PyObject *self, PyObject *value, void *closure) {
-  if (!PyList_Check(value)) {
+  if (PyList_Check(value) == kPythonFail) {
     return _setter(self, value, closure);
   }
   auto self_ = ge::PtrToPtr<PyObject, OpsOperator<ge::Operator>::Object>(self);
