@@ -2208,7 +2208,7 @@ REGISTER_LOWERING(ApplyAdagradD) {
     indata_anchors_var.emplace_back(in_anchor);
   }
 
-  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_var, indices_var, broadcasted_var));
    auto accum = loop::Load(node->GetInDataAnchor(1));
   auto grad = loop::Load(node->GetInDataAnchor(3));
   bool update_slots = false;
@@ -2219,7 +2219,7 @@ REGISTER_LOWERING(ApplyAdagradD) {
     vector<InDataAnchorPtr> indata_anchors_accum;
     indata_anchors_accum.emplace_back(node->GetInDataAnchor(1));
     indata_anchors_accum.emplace_back(node->GetInDataAnchor(3));
-    GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_accum, indices_accum, broadcasted_accum));
+    GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors_accum, indices_accum, broadcasted_accum));
     accum = loop::Add(loop::Broadcast(accum, indices_accum[0], broadcasted_accum),
                       loop::Broadcast(loop::Mul(grad, grad), indices_accum[1], broadcasted_accum));
     loop::Store(node->GetOutDataAnchor(1), accum);
@@ -2243,7 +2243,7 @@ REGISTER_LOWERING(ApplyAdamD) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors.emplace_back(in_anchor);
   }
-  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
   GE_ASSERT(indices.size() == 10U);
   auto var =  loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
   auto m = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
@@ -2290,7 +2290,7 @@ REGISTER_LOWERING(ApplyGradientDescent) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors.emplace_back(in_anchor);
   }
-  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
   GE_ASSERT(indices.size() == 3);
   auto var = loop::Load(node->GetInDataAnchor(0));
   auto alpha = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
@@ -2390,7 +2390,7 @@ REGISTER_LOWERING(BNTrainingUpdate) {
   for (auto &in_anchor : node->GetAllInDataAnchors()) {
     indata_anchors.emplace_back(in_anchor);
   }
-  GE_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
   GE_ASSERT(indices.size() == 7U);
   auto x = loop::Load(node->GetInDataAnchor(0));
   auto scale = loop::Broadcast(loop::Load(node->GetInDataAnchor(3)), indices[3], broadcasted);
