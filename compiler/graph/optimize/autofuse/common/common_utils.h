@@ -22,6 +22,7 @@
 #include "external/ge_common/ge_api_types.h"
 #include "graph/ascendc_ir/ascendc_ir_core/ascendc_ir.h"
 #include "ascir.h"
+#include "schedule_result.h"
 
 namespace ascgen_utils {
   std::string CamelToLowerSneak(const std::string& str);
@@ -51,6 +52,7 @@ namespace ascgen_utils {
 
   ge::Status GetApiTilingTypeName(const ascir::NodeView& node, std::string& type_name);
   ge::Status GetApiTilingFieldName(const ascir::NodeView& node, std::string& field_name);
+  bool IsStaticSchedResult(const std::vector<ascir::ScheduleResult> &schedule_results);
 };
 
 #endif

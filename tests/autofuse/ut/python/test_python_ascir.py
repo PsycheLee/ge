@@ -1863,15 +1863,14 @@ class TestAutofuseLoadTransposeStore():
     @staticmethod
     def construct_graph():
         graph = ascir.HintGraph("LoadTransposeStore")
-        s0 = graph.create_size("s0")
-        s1 = graph.create_size("s1")
-        s2 = graph.create_size("s2")
-
-        z0 = graph.create_axis("z0", s0 + 100)
-        assert z0.size.expression == "(100 + s0)"
+        s0 = 100
+        s1 = 200
+        s2 = 300
+        z0 = graph.create_axis("z0", s0)
+        assert z0.size.expression == "100"
         z1 = graph.create_axis("z1", s1)
         z2 = graph.create_axis("z2", s2)
-        buf_z0 = graph.create_axis("buf_z0", 100)
+        buf_z0 = graph.create_axis("buf_z0", s0)
         buf_z1 = graph.create_axis("buf_z1", s1)
         buf_z2 = graph.create_axis("buf_z2", s2)
 
@@ -1880,7 +1879,7 @@ class TestAutofuseLoadTransposeStore():
         arg3_1.attr.sched.axis = [z0, z1, z2]
         arg3_1.y.dtype = ascir.dtypes.float16
         arg3_1.y.axis = [z0, z1, z2]
-        arg3_1.y.size = [100 + s0, s1, s2]
+        arg3_1.y.size = [s0, s1, s2]
         arg3_1.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         load = ascir.ops.Load("load")
@@ -1895,7 +1894,7 @@ class TestAutofuseLoadTransposeStore():
         load.attr.sched.axis = [z0, z1, z2]
         load.y.dtype = ascir.dtypes.float16
         load.y.axis = [z0, z1, z2]
-        load.y.size = [100 + s0, s1, s2]
+        load.y.size = [s0, s1, s2]
         load.y.strides = [s1 * s2, s2, ascir.SizeExpr(1)]
 
         transpose0_op = ascir.ops.Transpose("Transpose0")
@@ -1903,8 +1902,8 @@ class TestAutofuseLoadTransposeStore():
         transpose0_op.attr.sched.axis = [z0, z1, z2]
         transpose0_op.y.dtype = ascir.dtypes.float16
         transpose0_op.y.axis = [z1, z0, z2]
-        transpose0_op.y.size = [s1, 100 + s0, s2]
-        transpose0_op.y.strides = [(100 + s0) * s2, s2, ascir.SizeExpr(1)]
+        transpose0_op.y.size = [s1, s0, s2]
+        transpose0_op.y.strides = [s0 * s2, s2, ascir.SizeExpr(1)]
 
         store = ascir.ops.Store("store")
         try:
@@ -1917,8 +1916,8 @@ class TestAutofuseLoadTransposeStore():
         store.attr.sched.axis = [z0, z1, z2]
         store.y.dtype = ascir.dtypes.float16
         store.y.axis = [z1, z0, z2]
-        store.y.size = [s1, 100 + s0, s2]
-        store.y.strides = [(100 + s0) * s2, s2, ascir.SizeExpr(1)]
+        store.y.size = [s1, s0, s2]
+        store.y.strides = [s0 * s2, s2, ascir.SizeExpr(1)]
 
         buf1 = ascir.ops.Output("buf1", graph)
         buf1.attr.ir_attr.index = 0
@@ -1927,8 +1926,8 @@ class TestAutofuseLoadTransposeStore():
         buf1.attr.sched.axis = [z0, z1, z2]
         buf1.y.dtype = ascir.dtypes.float16
         buf1.y.axis = [z1, z0, z2]
-        buf1.y.size = [s1, 100 + s0, s2]
-        buf1.y.strides = [(100 + s0) * s2, s2, ascir.SizeExpr(1)]
+        buf1.y.size = [s1, s0, s2]
+        buf1.y.strides = [s0 * s2, s2, ascir.SizeExpr(1)]
         graph.set_axis_map({z0:[buf_z0], z1:[buf_z1], z2:[buf_z2]})
         return graph
 
@@ -1938,16 +1937,13 @@ class TestAutofuseLoadTransposeStore():
         assert debug_str == "".join([
             "Graph: LoadTransposeStore\n",
             "Sizes:\n",
-            "  s0: VAR\n",
-            "  s1: VAR\n",
-            "  s2: VAR\n",
             "Axis:\n",
-            "  z0(0) : (100 + s0), ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
-            "  z1(1) : s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
-            "  z2(2) : s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z0(0) : 100, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z1(1) : 200, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  z2(2) : 300, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "  buf_z0(3) : 100, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
-            "  buf_z1(4) : s1, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
-            "  buf_z2(5) : s2, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z1(4) : 200, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
+            "  buf_z2(5) : 300, ORIGINAL, align: 1, allow_oversize_axis: 0, allow_unaligned_tail: 1\n",
             "Nodes:\n",
             "  arg3_1: Data (0)\n",
             "    .ir_attr =  {.index = i: 0\n",
@@ -1957,8 +1953,8 @@ class TestAutofuseLoadTransposeStore():
             "      .compute_type = invalid\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {(100 + s0), s1, s2, }\n",
-            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.repeats = {100, 200, 300, }\n",
+            "    .y.strides = {60000, 300, 1, }\n",
             "    .y.vectorized_axis = {}\n",
             "    .y.vectorized_strides = {}\n",
             "  load: Load (1)\n",
@@ -1970,8 +1966,8 @@ class TestAutofuseLoadTransposeStore():
             "    .x = arg3_1.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z0, buf_z1, buf_z2, }\n",
-            "    .y.repeats = {(100 + s0), s1, s2, }\n",
-            "    .y.strides = {(s1 * s2), s2, 1, }\n",
+            "    .y.repeats = {100, 200, 300, }\n",
+            "    .y.strides = {60000, 300, 1, }\n",
             "    .y.vectorized_axis = {}\n",
             "    .y.vectorized_strides = {}\n",
             "  Transpose0: Transpose (2)\n",
@@ -1981,8 +1977,8 @@ class TestAutofuseLoadTransposeStore():
             "    .x = load.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
-            "    .y.repeats = {s1, (100 + s0), s2, }\n",
-            "    .y.strides = {((100 + s0) * s2), s2, 1, }\n",
+            "    .y.repeats = {200, 100, 300, }\n",
+            "    .y.strides = {30000, 300, 1, }\n",
             "    .y.vectorized_axis = {}\n",
             "    .y.vectorized_strides = {}\n",
             "  store: Store (3)\n",
@@ -1994,8 +1990,8 @@ class TestAutofuseLoadTransposeStore():
             "    .x = Transpose0.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
-            "    .y.repeats = {s1, (100 + s0), s2, }\n",
-            "    .y.strides = {((100 + s0) * s2), s2, 1, }\n",
+            "    .y.repeats = {200, 100, 300, }\n",
+            "    .y.strides = {30000, 300, 1, }\n",
             "    .y.vectorized_axis = {}\n",
             "    .y.vectorized_strides = {}\n",
             "  buf1: Output (4)\n",
@@ -2007,8 +2003,8 @@ class TestAutofuseLoadTransposeStore():
             "    .x = store.y\n",
             "    .y.dtype = float16\n",
             "    .y.axis = {buf_z1, buf_z0, buf_z2, }\n",
-            "    .y.repeats = {s1, (100 + s0), s2, }\n",
-            "    .y.strides = {((100 + s0) * s2), s2, 1, }\n",
+            "    .y.repeats = {200, 100, 300, }\n",
+            "    .y.strides = {30000, 300, 1, }\n",
             "    .y.vectorized_axis = {}\n"
             "    .y.vectorized_strides = {}\n"
         ])

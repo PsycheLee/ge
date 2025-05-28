@@ -257,7 +257,7 @@ void codegen::TilingData::AddApiTilingData(const ge::AscGraph &graph, std::strin
         ss << "  " << dev_api_tiling_data_def << std::endl;
         ss << "  #endif" << std::endl;
         }
-      const_tiling_data_field_pop_back();
+      ConstTilingDataFieldPopBack();
     }
   }
 }
@@ -310,7 +310,7 @@ void codegen::TilingData::ProcessMultiGroup(uint64_t pos, const std::vector<asci
       GELOGI("TilingCaseId:ProcessMultiGroup, i_%d, i_num:%d, j_%d, j_num:%d\n", i, schedule_groups.size(), j, schedule_groups[i].impl_graphs.size());
     }
     ss2 << this->ClassEnd() << std::endl;
-    const_tiling_data_field_pop_back();
+    ConstTilingDataFieldPopBack();
     ss2 << std::endl;
   }
   return;
@@ -340,7 +340,7 @@ std::string codegen::TilingData::GenConstGenResultReplace() {
   return ss.str();
 }
 
-void codegen::TilingData::const_tiling_data_field_pop_back() {
+void codegen::TilingData::ConstTilingDataFieldPopBack() {
   if (const_tiling_data_field.size() > 0) {
     const_tiling_data_field.pop_back();
   } else {
@@ -351,6 +351,10 @@ void codegen::TilingData::const_tiling_data_field_pop_back() {
 
 // GenerateConst生成的信息放在tiling func .cpp中
 std::string codegen::TilingData::GenerateConst(const std::vector<ascir::ScheduleResult> &schedule_results) {
+  if (!IsStaticSchedResult(schedule_results)) {
+    return "";
+  }
+
   const_mode_ = true;
   // 生成GenConstTilingData, GenConstTilingData实现对tilingfunc的调用得到的tilingData为初值，初始化生成的常量TilingData
   std::stringstream ss;
@@ -376,7 +380,7 @@ std::string codegen::TilingData::GenerateConst(const std::vector<ascir::Schedule
   const_gen_ss << GenConstGenResultReplace() << std::endl;
   const_gen_ss << "  return tiling_data_const_gen_result.c_str();" << std::endl;
   const_gen_ss << "}" << std::endl;
-  const_tiling_data_field_pop_back();
+  ConstTilingDataFieldPopBack();
 
   ss << global_pre_def_ss.str();
   ss << const_gen_ss.str() << std::endl;

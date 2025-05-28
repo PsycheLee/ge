@@ -36,7 +36,7 @@ class TilingData {
   private:
   std::string ConstApiTilingDataFiledDefine(std::string &type_name, std::string &field_name,
                                             const ascir::NodeView& node);
-  void const_tiling_data_field_pop_back();
+  void ConstTilingDataFieldPopBack();
 
   std::string GenGenTlingDataFieldConstDefFunc(std::string &field_name);
   std::string GenGenTlingDataFieldConstValueFunc(std::string &field_name); 

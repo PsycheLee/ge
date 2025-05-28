@@ -173,4 +173,18 @@ ge::Expression CalculateWorkspaceSize(const std::vector<ge::AscNodePtr> &workspa
       ge::SymbolicUtils::ToString(total_workspace_size).c_str());
   return ge::sym::Align(total_workspace_size, WORKSPACE_ALIGN_SIZE);
 }
+
+bool IsStaticSchedResult(const std::vector<ascir::ScheduleResult> &schedule_results) {
+  for (auto &result : schedule_results) {
+    for (auto &var : result.origin_vars) {
+      GELOGD("var:%s, is_const:%d", var.Str().get(), static_cast<int32_t>(var.IsConstExpr()));
+      if (!var.IsConstExpr()) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
 }
