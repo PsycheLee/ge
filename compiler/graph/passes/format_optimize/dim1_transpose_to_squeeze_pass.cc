@@ -20,6 +20,8 @@
 #include "dim1_transpose_to_squeeze_pass.h"
 #include "graph/operator_factory.h"
 #include "graph/passes/pass_utils.h"
+#include "platform/platform_info.h"
+#include "platform/platform_info_def.h"
 
 namespace ge {
 namespace {
@@ -29,12 +31,14 @@ constexpr uint32_t kTransposeOutputY = 0U;
 constexpr uint32_t kSqueezeOutputY = 0U;
 constexpr uint32_t kUnsqueezeInputX = 0U;
 constexpr size_t kCreatedOpNum = 2;
+const int64_t nanoBlockSize = 16; // nona芯片的ubblock_size为16, 用于隔离nano芯片
 }  // namespace
 
 Status Dim1TransposeToSqueezePass::Run(NodePtr &node) {
   GE_CHECK_NOTNULL(node);
-
-  if ((node->GetType() != TRANSPOSE) && (node->GetType() != TRANSPOSED)) {
+  int64_t block_size = GetBlockSize();
+  // nano芯片上会拦截消除transpose后输入直接送给输出（无task）的场景，因此对于nano芯片暂时不做该PASS
+  if (((node->GetType() != TRANSPOSE) && (node->GetType() != TRANSPOSED)) || (block_size == nanoBlockSize)) {
     return SUCCESS;
   }
 
@@ -236,6 +240,16 @@ Status Dim1TransposeToSqueezePass::SetShapeForSymbolic(const GeTensorDescPtr &in
   }
   tensor->GetOrCreateAttrsGroup<SymbolicDescAttr>()->symbolic_tensor.SetSymbolShape(squeeze_output_shape_symbolic);
   return SUCCESS;
+}
+
+int64_t Dim1TransposeToSqueezePass::GetBlockSize() {
+  // get ub size for the current device
+  fe::PlatformInfo platform_info;
+  fe::OptionalInfo opti_compilation_info;
+  GE_CHK_STATUS_RET(fe::PlatformInfoManager::Instance().GetPlatformInfoWithOutSocVersion(
+                    platform_info, opti_compilation_info), "Get platform_info unsuccessful");
+  GELOGI("UB block size is %ld.", platform_info.ai_core_spec.ubblock_size);
+  return platform_info.ai_core_spec.ubblock_size;
 }
 
 REG_PASS_OPTION("Dim1TransposeToSqueezePass").LEVELS(OoLevel::kO2);
