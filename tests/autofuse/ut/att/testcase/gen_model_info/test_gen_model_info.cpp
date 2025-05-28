@@ -749,6 +749,7 @@ TEST_F(TestGenModelInfo, ModelInfoParserForMatMulApiTiling) {
             std::string::npos);
 }
 TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
+  setenv("experimental_autofusion_att_solution_accuracy_level", "1", 1);
   setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
   ge::AscGraph graph("graph");
   map<size_t, ParsedScheduleResult> all_model_infos;
@@ -762,6 +763,7 @@ TEST_F(TestGenModelInfo, GetModelMap_set_env_small_shape) {
   std::string tiling_func;
   EXPECT_TRUE(GenTilingImplAutoFuseV2("AddLayerNorm", schedule_results, options, tiling_func));
   EXPECT_NE(tiling_func.find("TrySmallShapeTiling"), std::string::npos);
+  unsetenv("experimental_autofusion_att_solution_accuracy_level");
   unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
 }
 

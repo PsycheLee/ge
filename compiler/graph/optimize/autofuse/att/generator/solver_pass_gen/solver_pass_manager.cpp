@@ -491,6 +491,7 @@ AxesReorderSolverGen SolverPassManager::GenAxesReorderGen() {
   solver_gen.SetUBThreshold(ub_threshold_);
   solver_gen.SetCoreNumThreshold(corenum_threshold_);
   solver_gen.SetEnableMulticoreUBTradeoff(enable_multicore_ub_tradeoff_);
+  solver_gen.SetHighPerfTiling(enable_high_perf_);
   solver_gen.Arrange();
   return solver_gen;
 }

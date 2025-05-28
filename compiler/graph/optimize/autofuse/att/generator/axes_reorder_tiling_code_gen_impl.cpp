@@ -33,6 +33,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenSolverTiling(const ModelInfo &model_
   solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
   solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff || model_info.enable_ub_mc_tradeoff);
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
+  solver_pass_manager.SetHighPerfTiling(config_.high_precision);
   tiling_func_.AddLine(solver_pass_manager.GenAxesReorderClass());
   return ge::SUCCESS;
 }
@@ -44,6 +45,7 @@ ge::Status AxesReorderTilingCodeGenImpl::GenDoTiling(const ModelInfo &model_info
   solver_pass_manager.SetCoreNumThreshold(config_.corenum_threshold);
   solver_pass_manager.SetEnableMulticoreUBTradeoff(config_.enable_multicore_ub_tradeoff || model_info.enable_ub_mc_tradeoff);
   solver_pass_manager.SetVariableReplace(config_.do_variable_replace);
+  solver_pass_manager.SetHighPerfTiling(config_.high_precision);
   GenGetSetTilingImpl(model_info);
   const auto codes = solver_pass_manager.GenAxesReorderFunc();
   tiling_func_.AddLine(codes.first);

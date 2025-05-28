@@ -3015,6 +3015,7 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
   setenv("experimental_autofusion_att_tiling_algorithm", "AxesReorder", 1);
   setenv("experimental_autofusion_att_enable_small_shape_strategy", "1", 1);
   setenv("experimental_autofusion_att_enable_score_func", "1", 1);
+  setenv("experimental_autofusion_att_solution_accuracy_level", "1", 1);
   std::vector<ascir::AscGraph> graphs;
   std::string json_info;
   std::vector<att::ModelInfo> model_info_list;
@@ -3070,4 +3071,5 @@ TEST_F(TestGenAddLayerNormalModelInfo, case_axes_reorder_by_env)
   unsetenv("experimental_autofusion_att_tiling_algorithm");
   unsetenv("experimental_autofusion_att_enable_small_shape_strategy");
   unsetenv("experimental_autofusion_att_enable_score_func");
+  unsetenv("experimental_autofusion_att_solution_accuracy_level");
 }

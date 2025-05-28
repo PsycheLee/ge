@@ -57,6 +57,9 @@ namespace att
     void SetVariableReplace(bool &do_variable_replace) {
       do_variable_replace_ = do_variable_replace;
     }
+    void SetHighPerfTiling(bool enable_high_perf) {
+      enable_high_perf_ = enable_high_perf;
+    }
   private:
     // solver pass
     static bool CheckArgExist(Expr new_arg, std::vector<Expr> args);
@@ -98,6 +101,7 @@ namespace att
     bool training_{false};
     bool enable_multicore_ub_tradeoff_{false};
     bool do_variable_replace_{false};
+    bool enable_high_perf_{false};
     double ub_threshold_{0.5};
     double corenum_threshold_{0.4};
   };

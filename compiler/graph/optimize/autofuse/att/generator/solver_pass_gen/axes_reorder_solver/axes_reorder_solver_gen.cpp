@@ -331,15 +331,17 @@ std::string AxesReorderSolverGen::GenObjFunc() {
   return codes;
 }
 
-// 两种schedule不生效
+// 两种schedule可能生效
 bool AxesReorderSolverGen::NeedUBMultiCoreBalance() {
-  // 1.如果先切多核，再去分ub的schedule不生效，z->zt zt->ztt
+  bool need_ub_mc_balance = false;
+  // 1.如果先切多核，再去分ub的schedule也生效，z->zt zt->ztt
   for (const auto &local_arg : local_buffer_tiling_vars_) {
     const auto &from_axes = from_axes_map_[local_arg];
     for (const auto &from_axis : from_axes) {
       for (const auto &mc_arg : mc_args_) {
         if (Str(mc_arg) == Str(from_axis)) {
-          return false;
+          mc_related_ub_args_map_[local_arg] = 1u;
+          need_ub_mc_balance = true;
         }
       }  
     }
@@ -354,18 +356,19 @@ bool AxesReorderSolverGen::NeedUBMultiCoreBalance() {
     for (const auto &mc_arg : mc_cons.FreeSymbols()) {
       for (const auto &local_arg : local_buffer_tiling_vars_) {
         if (Str(mc_arg) == Str(local_arg)) {
-          return true;
+          mc_related_ub_args_map_[local_arg] = 1u;
+          need_ub_mc_balance = true;
         }
       }
     }
   }
-  return false;
+  return need_ub_mc_balance;
 }
 
 std::string AxesReorderSolverGen::GenUBThresholdFunc() {
   std::string codes;
   codes += "  bool AxesReorderSolver" + tiling_case_id_ + "::SatisfyThresholdUBSize() {\n";
-  if (!enable_multicore_ub_tradeoff_ || !NeedUBMultiCoreBalance()) {
+  if (!NeedUBMultiCoreBalance()) {
     codes += "    return false;\n";
     codes += "  }\n";
     return codes;
@@ -662,26 +665,23 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
     if (pair.first == HardwareDef::CORENUM) {
       continue;
     }
-    strs += InitiateBufferConsArgs(cons_idx, pair.first, pair.second);
+    strs += InitiateBufferConsArgs(cons_idx++, pair.first, pair.second);
     all_cons.emplace_back(pair.second);
     local_buffer_cons.emplace_back(pair.second);
-    ++cons_idx;
   }
   for (const auto &cut_cons : total_cut_cons_) {
     bool is_mc_mixed = false;
-    strs += InitiateCutConsArgs(cons_idx, cut_cons, is_mc_mixed);
+    strs += InitiateCutConsArgs(cons_idx++, cut_cons, is_mc_mixed);
     all_cons.emplace_back(cut_cons);
     if (is_mc_mixed) {
       mc_mixed_cons.emplace_back(cut_cons);
     }
-    ++cons_idx;
   }
   for (const auto &mc_var : mc_args_) {
     strs += GenUpperBoundFunc(mc_var);
     strs += GenUpperBoundInfo(mc_var);
     strs += SetVarCons(mc_var, all_cons);
   }
-
   for (const auto &local_var : local_buffer_tiling_vars_) {
     const auto align = arg_align_map_[local_var];
     const auto prompt_align = arg_prompt_align_map_[local_var];
@@ -698,6 +698,10 @@ std::string AxesReorderSolverGen::GenInputInfo(std::vector<Expr> &all_cons, std:
         strs += "      " + Str(local_var) + ".prompt_align = " + std::to_string(prompt_align) + ";\n";
         strs += "    }\n;";
       }
+    }
+    NeedUBMultiCoreBalance();
+    if (mc_related_ub_args_map_.find(local_var) != mc_related_ub_args_map_.end()) {
+      strs += "    " + Str(local_var) + ".mc_related = true;\n";
     }
     strs += GenUpperBoundFunc(local_var);
     strs += GenUpperBoundInfo(local_var);
@@ -730,11 +734,16 @@ std::string AxesReorderSolverGen::GenSolverFuncImpl() {
   codes += GenInputInfo(all_cons, local_buffer_cons, mc_mixed_cons);
   codes += GenInput(all_cons);
   codes += "    " + class_name + " solver(input);\n";
-
-  if ((!enable_multicore_ub_tradeoff_ || !NeedUBMultiCoreBalance())) {
-    codes += "    if (!solver.Run(false)) {\n";
+  std::string high_perf_val = "false";
+  bool hit_pattern = NeedUBMultiCoreBalance();
+  // 使能高性能tiling模式并且命中ub多核可调优pattern
+  if (enable_high_perf_ && hit_pattern) {
+    high_perf_val = "true";
+  }
+  if ((!enable_multicore_ub_tradeoff_ || !hit_pattern)) {
+    codes += "    if (!solver.Run(false, " + high_perf_val + ")) {\n";
   } else {
-    codes += "    if (!solver.Run(true)) {\n";
+    codes += "    if (!solver.Run(true, " + high_perf_val + ")) {\n";
   }
   codes += "      return false;\n";
   codes += "    }\n";

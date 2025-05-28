@@ -76,6 +76,7 @@ inline std::string GenTilingVariable() {
   codes += "  int32_t align = 1;\n";
   codes += "  int32_t prompt_align = 1;\n";
   codes += "  bool notail = false;\n";
+  codes += "  bool mc_related = false;\n";
   codes += "  TilingVariable *notail_var = nullptr;\n";
   codes += "  uint32_t rel_cons_size = 0u;\n";
   codes += "  uint32_t upper_bound_vars_size = 0u;\n";
@@ -102,6 +103,7 @@ inline std::string GenAxesReorderSolverInput() {
   codes += "  uint32_t all_cons_size = 0u;\n";
   codes += "  double ub_threshold = 0.2f;\n";
   codes += "  double corenum_threshold = 0.4f;\n";
+  codes += "  double perf_threshold = 5000.0f;\n";
   codes += "  Variable **input_vars = nullptr;\n";
   codes += "  TilingVariable **tiling_vars = nullptr;\n";
   codes += "  TilingVariable **pure_mc_vars = nullptr;\n";
@@ -124,7 +126,7 @@ inline std::string GenAxesReorderSolver() {
   codes += "public:\n";
   codes += "  explicit AxesReorderSolver(const AxesReorderSolverInput &input) : input_(input) {}\n";
   codes += GenDestructor();
-  codes += "  bool Run(const bool is_tuning);\n";
+  codes += "  bool Run(const bool is_tuning, const bool enable_auto_tune);\n";
   codes += "protected:\n";
   codes += "  virtual bool CalUsedCoreNum(double &used_core_num) = 0;\n";
   codes += "  virtual bool CalRealUsedCoreNum(int32_t &used_core_num) = 0;\n";
@@ -348,7 +350,7 @@ inline std::string GenNaiveLocalBufTiling() {
   codes += "    for (int32_t val=boundary; val >= var->align; val -= var->align) {\n";
   codes += "      var->SetValue(val);\n";
   codes += "      if (SatisfyCons(var, ConstraintType::LOCAL_BUFFER)) {\n";
-  codes += "        if (SatisfyThresholdUBSize()) {\n";
+  codes += "        if (var->mc_related && SatisfyThresholdUBSize()) {\n";
   codes += "          if (!MulticoreTiling()) {\n";
   codes += "            OP_LOGW(OP_NAME, \"Tune multicore tiling failed\");\n";
   codes += "            return false;\n";
@@ -450,7 +452,7 @@ inline std::string GenLocalBufTiling() {
 
 inline std::string GenAxesReorderRun() {
   std::string codes = "";
-  codes += "bool AxesReorderSolver::Run(const bool is_tuning) {\n";
+  codes += "bool AxesReorderSolver::Run(const bool is_tuning, const bool enable_auto_tune) {\n";
   codes += "  if (!LocalBufTiling(is_tuning)) {\n";
   codes += "    OP_LOGW(OP_NAME, \"local buffer tiling failed\");\n";
   codes += "    return false;\n";
@@ -461,6 +463,19 @@ inline std::string GenAxesReorderRun() {
   codes += "    return false;\n";
   codes += "  }\n";
   codes += "  OP_LOGI(OP_NAME, \"multicore tiling success\");\n";
+  codes += "  while (enable_auto_tune && !is_tuning && (GetPerf() > input_.perf_threshold) && (input_.corenum_threshold <= 1.0f)) {\n";
+  codes += "    OP_LOGI(OP_NAME, \"start tuning, current corenum_threshold: %f\", input_.corenum_threshold);\n";
+  codes += "  if (!LocalBufTiling(true)) {\n";
+  codes += "    OP_LOGW(OP_NAME, \"autotune local buffer tiling failed\");\n";
+  codes += "    return false;\n";
+  codes += "  }\n";
+  codes += "  OP_LOGI(OP_NAME, \"autotune local buffer tiling success\");\n";
+  codes += "  if (!MulticoreTiling()) {\n";
+  codes += "    OP_LOGW(OP_NAME, \"autotune multicore tiling failed\");\n";
+  codes += "    return false;\n";
+  codes += "  }\n";
+  codes += "    input_.corenum_threshold += 0.2;\n";
+  codes +="   }\n";
   codes += "  return true;\n";
   codes += "}\n";
   return codes;

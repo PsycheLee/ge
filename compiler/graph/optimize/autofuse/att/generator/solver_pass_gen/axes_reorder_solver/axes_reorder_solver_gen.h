@@ -94,6 +94,9 @@ namespace att {
     void SetEnableMulticoreUBTradeoff(const bool enable_multicore_ub_tradeoff) {
       enable_multicore_ub_tradeoff_ = enable_multicore_ub_tradeoff;
     }
+    void SetHighPerfTiling(const bool enable_high_perf) {
+      enable_high_perf_ = enable_high_perf;
+    }
   private:
     static bool VarCmp(Expr &a, Expr &b);
     void ReorderVars();
@@ -142,9 +145,11 @@ namespace att {
     Expr head_cost_;
     ExprUintMap is_concat_outer_map_;
     std::vector<Expr> concat_inner_dims_;
+    ExprUintMap mc_related_ub_args_map_;
     double ub_threshold_{0.2};
     double corenum_threshold_{0.4};
     bool enable_multicore_ub_tradeoff_{false};
+    bool enable_high_perf_{false};
   };
   bool CheckExist(const std::vector<Expr> &args, const Expr &check_arg);
   std::string SetRelatedVars(const std::vector<Expr> &rel_tiling_vars, const std::vector<Expr> &rel_cons_vars);

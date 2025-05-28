@@ -391,5 +391,5 @@ TEST_F(TestAxesReorderSolverGen, GenSolverFuncImpl_WithUBAndVariables) {
   solver.hardware_use_map_ = hardware_use_map_;
   solver.enable_multicore_ub_tradeoff_ = true;
   std::string actual = solver.GenSolverFuncImpl();
-  EXPECT_TRUE(actual.find("solver.Run(true)") != std::string::npos);
+  EXPECT_TRUE(actual.find("solver.Run(true, ") != std::string::npos);
 }
