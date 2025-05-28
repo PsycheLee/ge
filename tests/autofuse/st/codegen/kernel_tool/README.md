@@ -35,7 +35,11 @@ make CANN_INSTALL_PATH=/usr/local/Ascend/latest
 #define OP_EVENT(OP_NAME, info, ...) printf("[" OP_NAME "][EVENT]" info "\n", ##VA_ARGS)
 3.autofuse_xxx_op_kernel.cpp文件头加如下两行代码
 #define REGISTER_TILING_DEFAULT(tiling)
-#define GET_TILING_DATA(t, tiling) AutofuseTilingData t = (AutofuseTilingData)tiling;
+#define GET_TILING_DATA(t, tiling)  AutofuseTilingData t = *(AutofuseTilingData*)tiling;
 
 五、执行工具
 ./test_kernel
+
+注：
+app执行如果报找不到so，可以source一下环境变量：
+source /usr/local/Ascend/latest/bin/setenv.bash
