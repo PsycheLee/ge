@@ -68,6 +68,7 @@
 #include "graph/build/memory/checker/atomic_clean_checker.h"
 #include "common/summary_checker.h"
 #include "common/topo_checker.h"
+#include "graph/optimize/autofuse/autofuse_optimize.h"
 
 using namespace std;
 using namespace ge;
@@ -6078,8 +6079,9 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse) {
   td.SetShape((GeShape({4, 5, 6})));
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   auto asc_node = graph->FindFirstNodeMatchType("AscBackend");
   EXPECT_NE(asc_node, nullptr);
@@ -6140,8 +6142,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
   td.SetShape((GeShape({4, 5, 6})));
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   CHECK_GRAPH(AutoFuser_BeforeAutoFuse) {
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
@@ -6197,8 +6199,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious_with_subgraph) 
   td2.SetShape((GeShape({4, 4})));
   td2.SetOriginShape((GeShape({4, 4})));
   inputs.emplace_back(td2);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
     {{"Data", 3},
@@ -6253,8 +6255,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_reshape_handle) {
   td0.SetShape((GeShape({1, 1, 4, 4})));
   td0.SetOriginShape((GeShape({1, 1, 4, 4})));
   inputs.emplace_back(td0);
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
   CHECK_GRAPH(AutoFuser_BeforeAutoFuse) {
     EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
       {{"Reshape", 2},
@@ -6336,8 +6338,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_withcontrolgraph) {
   inputs.emplace_back(td0);
   inputs.emplace_back(td1);
 
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   session_0_var_manager->Destory();
   VarManagerPool::Instance().RemoveVarManager(0);
@@ -6372,8 +6374,8 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_single_op) {
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
 
-  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
-  EXPECT_EQ(ret, SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
 
   auto data_node = graph->FindFirstNodeMatchType(DATA);
   EXPECT_NE(data_node, nullptr);

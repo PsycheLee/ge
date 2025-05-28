@@ -72,20 +72,6 @@ Status MarkAllSymNum(const ComputeGraphPtr &graph) {
   GELOGD("[%s] all symbol num is: %zu.", graph->GetName().c_str(), all_sym_num);
   return GRAPH_SUCCESS;
 }
-
-Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) {
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node);
-    if (AttrUtils::HasAttr(node->GetOpDesc(), kCastInsertBeforeAutoFuse)) {
-      // 控制子图场景
-      const auto owner_graph = node->GetOwnerComputeGraph();
-      GE_ASSERT_NOTNULL(owner_graph);
-      GE_ASSERT_SUCCESS(owner_graph->RemoveNode(node));
-      GELOGI("Delete node:%s(%s) after autofuse", node->GetName().c_str(), node->GetType().c_str());
-    }
-  }
-  return GRAPH_SUCCESS;
-}
 } // namespace
 Status SymbolicInfoPostProcessor::Run(const ComputeGraphPtr &graph) {
   GE_ASSERT_SUCCESS(MarkAllSymNum(graph));
@@ -93,7 +79,6 @@ Status SymbolicInfoPostProcessor::Run(const ComputeGraphPtr &graph) {
 
   GuardCodegen guard_codegen{};
   GE_ASSERT_SUCCESS(guard_codegen.GuardFuncCodegenAndCompile(graph));
-  GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(graph));
   return SUCCESS;
 }
 } // namespace ge

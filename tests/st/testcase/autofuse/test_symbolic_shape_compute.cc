@@ -29,7 +29,6 @@
 #include "graph/optimize/symbolic/symbolic_kernel_factory.h"
 #include "attribute_group/attr_group_shape_env.h"
 #include "stub/gert_runtime_stub.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
 
 namespace ge {
 class SymbolicShapeComputeST : public testing::Test {
@@ -2665,49 +2664,6 @@ TEST_F(SymbolicShapeComputeST, test_unsqueeze_hostcompute_without_symbolic_value
             gert::SymbolShape({Symbol(1), Symbol(1), Symbol(1), Symbol(1)}));
   std::vector<Expression> expect_symbolic_value(1, Symbol(1));
   EXPECT_EQ(attr->symbolic_tensor.GetSymbolicValue(), nullptr);
-}
-
-TEST_F(SymbolicShapeComputeST, test_abnormal_reshape) {
-  auto reshape = OP_CFG(RESHAPE).InCnt(1).OutCnt(1).OutNames({"y"}).Build("reshape1");
-  GeTensorDesc in_desc(GeShape({1, 2, 3, 4}), FORMAT_ND, DT_FLOAT);
-  GeTensorDesc out_desc(GeShape({1, 2, 3, 4}), FORMAT_ND, DT_FLOAT);
-
-  DEF_GRAPH(g1) {
-    CHAIN(NODE(data)->EDGE(0, 0)->NODE(reshape));
-    CHAIN(NODE(reshape)->NODE("NetOutput", NETOUTPUT));
-    CHAIN(NODE(data)->EDGE(0, 0)->NODE(reshape)->EDGE(0, 0)->NODE("NetOutput", NETOUTPUT));
-  };
-  auto graph = ToComputeGraph(g1);
-  auto reshape_node = graph->FindFirstNodeMatchType(RESHAPE);
-  ASSERT_NE(reshape_node, nullptr);
-  reshape_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({1, 2, 3, 4}));
-  reshape_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 3, 4}));
-  reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({1, 24}));
-  reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({1, 24}));
-  reshape_node->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_ND);
-  reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
-  reshape_node->GetOpDesc()->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
-  reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
-
-  auto data_node = graph->FindFirstNodeMatchType(DATA);
-  ASSERT_NE(data_node, nullptr);
-  gert::SymbolShape symol_shape({Symbol(1), Symbol(2), Symbol(3), Symbol(4)});
-  data_node->GetOpDesc()
-      ->MutableOutputDesc(0)
-      ->GetOrCreateAttrsGroup<SymbolicDescAttr>()
-      ->symbolic_tensor.SetSymbolShape(symol_shape);
-
-  ASSERT_EQ(SymbolicInfoPreProcessor::Run(graph), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(reshape_node->GetAllInDataAnchorsSize(), 2);
-
-  SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Infer(graph), ge::SUCCESS);
-  ASSERT_NE(reshape_node, nullptr);
-  auto op_desc = reshape_node->GetOpDesc();
-  auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
-  ASSERT_NE(attr, nullptr);
-  EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(1), Symbol(24)}));
-  std::vector<Expression> expect_symbolic_value(1, Symbol(1));
 }
 
 //         ┌────────┐  (0,0)

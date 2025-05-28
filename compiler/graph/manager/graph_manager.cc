@@ -64,7 +64,6 @@
 #include "graph/passes/feature/input_output_connection_identify_pass.h"
 #include "graph/passes/feature/iterator_op_pass.h"
 #include "graph/passes/feature/link_gen_mask_nodes_pass.h"
-#include "graph/passes/feature/auto_fuse_pass.h"
 #include "graph/passes/shape_optimize/mark_graph_unknown_status_pass.h"
 #include "graph/passes/control_flow_and_stream/merge_pass.h"
 #include "graph/passes/control_flow_and_stream/merge_input_memcpy_pass.h"
@@ -136,11 +135,8 @@
 #include "plugin/graph_optimize/mdat_graph_optimize_plugin.h"
 #include "utils/extern_math_util.h"
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
+#include "graph/optimize/autofuse/autofuse_optimize.h"
 
 namespace ge {
 namespace {
@@ -972,7 +968,9 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
 
   GM_RUN_AND_DUMP_PERF("RefineRunningPrecision",
       stages.optimizer.OptimizeOriginalGraphJudgePrecisionInsert, compute_graph);
-  GE_CHK_STATUS_RET(AutoFuseForGraph(compute_graph, inputs), "Failed to auto fuse optimize for graph:%s",
+  
+  AutofuseOptimize autofuser;
+  GE_CHK_STATUS_RET(autofuser.Run(compute_graph, inputs), "Failed to auto fuse optimize for graph:%s",
       compute_graph->GetName().c_str());
   GM_RUN_AND_DUMP_PERF("RefineRunningFormat",
       stages.optimizer.OptimizeOriginalGraphJudgeFormatInsert, compute_graph);
@@ -4809,33 +4807,6 @@ Status GraphManager::PaRemapped(const GraphId graph_id, const uint64_t va, const
 
   GE_CHECK_NOTNULL(executor_);
   return executor_->PaRemapped(graph_node, va, new_pa, len, cross_ranges);
-}
-
-Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
-  const char_t *enable_auto_fuse = nullptr;
-  MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
-  if (enable_auto_fuse == nullptr) {
-    GELOGI("Auto fuse env is not enabled, skip it.");
-    return SUCCESS;
-  }
-  bool is_single_op_scene = false;
-  ge::AttrUtils::GetBool(compute_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
-  if (is_single_op_scene) {
-    GELOGI("Skip auto fuse for single op scene.");
-    return SUCCESS;
-  }
-
-  GE_ASSERT_SUCCESS(SymbolicInfoPreProcessor::Run(compute_graph));
-  PassManager graph_pass_for_autofuse;
-  GE_TIMESTAMP_START(Symbolize);
-  GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
-                          compute_graph->GetName().c_str());
-  GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
-  GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
-  GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
-  GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
-  GE_DUMP(compute_graph, "After_AutoFusePass");
-  return SUCCESS;
 }
 
 Status GraphManager::ForkGraph(uint32_t origin_graph_id, uint32_t forked_graph_id) {

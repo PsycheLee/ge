@@ -7,7 +7,7 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#include "symbolic_info_pre_processor.h"
+#include "autofuse_optimize.h"
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/passes/standard_optimize/constant_folding/constant_folding_pass.h"
@@ -16,6 +16,13 @@
 #include "common/checker.h"
 #include "graph/operator_factory.h"
 #include "common/plugin/ge_util.h"
+#include "common/checker.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
+#include "graph/passes/feature/auto_fuse_pass.h"
+#include "mmpa/mmpa_api.h"
+#include "common/ge_call_wrapper.h"
 
 namespace ge {
 namespace {
@@ -128,17 +135,65 @@ Status GraphOptimizerBeforeAutofuse(ge::ComputeGraphPtr &compute_graph) {
   GE_ASSERT_SUCCESS(graph_pass.Run(compute_graph));
   return GRAPH_SUCCESS;
 }
-} // namespace
 
-Status SymbolicInfoPreProcessor::Run(ComputeGraphPtr &graph) {
+Status DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) {
+  for (const auto &node : compute_graph->GetAllNodes()) {
+    GE_ASSERT_NOTNULL(node);
+    if (AttrUtils::HasAttr(node->GetOpDesc(), kCastInsertBeforeAutoFuse)) {
+      // 控制子图场景
+      const auto owner_graph = node->GetOwnerComputeGraph();
+      GE_ASSERT_NOTNULL(owner_graph);
+      GE_ASSERT_SUCCESS(owner_graph->RemoveNode(node));
+      GELOGI("Delete node:%s(%s) after autofuse", node->GetName().c_str(), node->GetType().c_str());
+    }
+  }
+  return GRAPH_SUCCESS;
+}
+}
+
+Status AutofuseOptimize::PreProcess(ge::ComputeGraphPtr &compute_graph) {
   // 临时方案：由于当前fe做了精度选择和格式选择分离后，当type不连续时，fe在精度选择接口中插入Cast调整type的逻辑改动工作量较大，
   // 此处GE先在自动融合前帮忙插入Cast算子，并在自动融合后，删除剩余的在自动融合前阶段插入的Cast算子，
   // fe重构时需要在fe实现此逻辑
-  GE_ASSERT_SUCCESS(InsertCastForDataTypeUnconsistantNode(graph));
+  GE_ASSERT_SUCCESS(InsertCastForDataTypeUnconsistantNode(compute_graph));
   // 此处插入Cast，并做常量折叠时，可能存在以下问题，当前通过增加pass处理
   // 1. 当输出分支较多时，插入Cast个数较多，增加CommonSubexpressionEliminationPass消减Cast个数
   // 2. 由于此处提前做了常量折叠，需要对非标Reshape做标准化，增加ReshapeRemovePass和ReshapeRecoveryPass
-  GE_ASSERT_SUCCESS(GraphOptimizerBeforeAutofuse(graph));
+  GE_ASSERT_SUCCESS(GraphOptimizerBeforeAutofuse(compute_graph));
   return GRAPH_SUCCESS;
 }
-} // namespace ge
+
+Status AutofuseOptimize::PostProcess(ge::ComputeGraphPtr &compute_graph) {
+  GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
+  // 做完自动融合之后，需要删除剩余的在InsertCastForDataTypeUnconsistantNode接口插入的Cast算子
+  GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(compute_graph));
+  return GRAPH_SUCCESS;
+}
+
+Status AutofuseOptimize::Run(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
+  const char_t *enable_auto_fuse = nullptr;
+  MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
+  if (enable_auto_fuse == nullptr) {
+    GELOGI("Auto fuse env is not enabled, skip it.");
+    return SUCCESS;
+  }
+  bool is_single_op_scene = false;
+  ge::AttrUtils::GetBool(compute_graph, ge::ATTR_SINGLE_OP_SCENE, is_single_op_scene);
+  if (is_single_op_scene) {
+    GELOGI("Skip auto fuse for single op scene.");
+    return SUCCESS;
+  }
+  GE_ASSERT_SUCCESS(PreProcess(compute_graph));
+  PassManager graph_pass_for_autofuse;
+  GE_TIMESTAMP_START(Symbolize);
+  GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
+                          compute_graph->GetName().c_str());
+  GE_TIMESTAMP_EVENT_END(Symbolize, (std::string("SymbolicShapeInference::Symbolize::") + compute_graph->GetName()).c_str());
+  GE_CHK_STATUS_RET(graph_pass_for_autofuse.AddPass("PreRun::AutoFusePass", new (std::nothrow) AutoFusePass));
+  GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
+
+  GE_ASSERT_SUCCESS(PostProcess(compute_graph));
+  GE_DUMP(compute_graph, "After_AutoFusePass");
+  return SUCCESS;
+}
+}

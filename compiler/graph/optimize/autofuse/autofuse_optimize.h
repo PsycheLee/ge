@@ -7,16 +7,21 @@
  * See LICENSE in the root of the software repository for the full text of the License.
  * ===================================================================================================================*/
 
-#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_SYMBOLIC_INFER_SYMBOLIC_SHAPE_SYMBOLIC_INFO_PRE_PROCESSOR_H_
-#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_SYMBOLIC_INFER_SYMBOLIC_SHAPE_SYMBOLIC_INFO_PRE_PROCESSOR_H_
+#ifndef AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_AUTOFUSE_OPTIMIZE_H_
+#define AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_AUTOFUSE_OPTIMIZE_H_
 
+#include <vector>
 #include "ge_common/ge_api_types.h"
 #include "graph/any_value.h"
+#include "graph/ge_tensor.h"
 
 namespace ge{
-class SymbolicInfoPreProcessor {
+class AutofuseOptimize {
+ private:
+  Status PreProcess(ge::ComputeGraphPtr &compute_graph);
+  Status PostProcess(ge::ComputeGraphPtr &compute_graph);
  public:
-  static Status Run(ComputeGraphPtr &graph);
+  Status Run(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs);
 };
 } // namespace ge
-#endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_SYMBOLIC_INFER_SYMBOLIC_SHAPE_SYMBOLIC_INFO_PRE_PROCESSOR_H_
+#endif // AIR_CXX_COMPILER_GRAPH_OPTIMIZE_AUTOFUSE_AUTOFUSE_OPTIMIZE_H_
