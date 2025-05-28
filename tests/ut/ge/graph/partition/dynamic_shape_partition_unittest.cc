@@ -1231,7 +1231,7 @@ TEST_F(UtestDynamicShapePartition, host_scheduling_dynamic) {
   EXPECT_EQ(partitioner.Partition(), SUCCESS);
   EXPECT_EQ(graph->GetGraphUnknownFlag(), true);
   GetThreadLocalContext().SetGraphOption({});
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 /*

@@ -899,7 +899,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
 
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
   mam.SetAllocationHitCount(1U, 1U);
   rtStream_t stream = (rtStream_t)1;
@@ -955,7 +955,7 @@ TEST_F(ModelArgsManagerUT, UpdateForExecute_OnlyModelIoCalled_IoChanged) {
 
   up = 0;
   ASSERT_EQ(mam.UpdateForExecute(up, stream), SUCCESS);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
 }
 
 
@@ -1188,7 +1188,7 @@ TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
   //davinci_model.init();
   ModelArgsManager mam(davinci_model.get());
   std::vector<TaskInfoPtr> task_list;
-  dlog_setlevel(0,0,1);
+  dlog_setlevel(0,0,0);
   ASSERT_EQ(mam.Init(*(model->GetModelTaskDefPtr()), &task_list), SUCCESS);
 
   TaskArgsRefreshInfo info_high_32_bit = {
@@ -1241,7 +1241,7 @@ TEST_F(ModelArgsManagerUT, GenAddrRefreshOpKernelLaunchArgsInfo_Test) {
   ASSERT_EQ(mam.GenAddrRefreshIndexAndOffset(offset_num), SUCCESS);
   mam.launched_args_unique_ptr_ = nullptr;
   ASSERT_NE(mam.GenKernelLaunchArgs(offset_num), SUCCESS);
-  dlog_setlevel(0,3,1);
+  dlog_setlevel(0,3,0);
 }
 
 TEST_F(ModelArgsManagerUT, GenKernelLaunchArgs_with_300_modelio_Test) {

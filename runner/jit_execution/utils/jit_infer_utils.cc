@@ -18,14 +18,10 @@ namespace ge {
 GraphPrepare JitInferUtils::graph_prepare;
 GraphOptimize JitInferUtils::graph_optimize;
 
-Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<gert::Tensor> &inputs,
+Status JitInferUtils::InferSymbolForGraph(const ComputeGraphPtr &graph, const std::vector<GeTensor> &inputs,
                                           std::vector<NodePtr> &infered_nodes) {
-  std::vector<GeTensor> graph_inputs;
-  for (unsigned int i = 0; i < inputs.size(); i++)
-    graph_inputs.emplace_back(TensorTransUtils::TransRtTensorToGeTensor(inputs[i]));
-
-  PrepareBeforeInferSymbol(graph, graph_inputs);
-  InferGraphAndGetInferredNodes(graph, graph_inputs, infered_nodes);
+  PrepareBeforeInferSymbol(graph, inputs);
+  InferGraphAndGetInferredNodes(graph, inputs, infered_nodes);
   return SUCCESS;
 }
 

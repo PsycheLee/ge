@@ -60,6 +60,7 @@ class TaskScheduler {
 
  private:
   ge::Status StartUp();
+  ge::Status EndUp();
   void RecycleTaskWhenExecuteFailed();
   bool ExecuteTasks(TaskWorkerId *curr_worker_group_ids);
   ge::Status RecycleTasks();

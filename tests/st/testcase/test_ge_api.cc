@@ -856,7 +856,7 @@ TEST_F(GeApiTest, tes_AddGraph_fail_log) {
 }
 
 TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -950,7 +950,7 @@ TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync) {
 }
 
 TEST_F(GeApiTest, test_GeSessionExecuteGraphWithStreamAsync) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -1021,7 +1021,7 @@ TEST_F(GeApiTest, test_GeSessionExecuteGraphWithStreamAsync) {
 }
 
 TEST_F(GeApiTest, test_ExecuteGraphWithStreamAsync_without_compile) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   gert::GertRuntimeStub runtime_stub;
   std::unique_ptr<ArgsChecker> args_checker;
@@ -1144,7 +1144,7 @@ TEST_F(GeApiTest, session_execute_invalid) {
   std::vector<ge::Tensor> ge_inputs;
   std::vector<ge::Tensor> ge_outputs;
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // incorrect input
   EXPECT_NE(SUCCESS, session.RunGraphWithStreamAsync(graph_id, nullptr, ge_inputs, ge_outputs));
   EXPECT_NE(SUCCESS, session.ExecuteGraphWithStreamAsync(graph_id, nullptr, inputs, outputs));
@@ -1172,11 +1172,11 @@ TEST_F(GeApiTest, session_execute_invalid) {
   // empty graph
   session1.AddGraph(3, GraphUtilsEx::CreateGraphFromComputeGraph(compute_graph1));
   EXPECT_NE(SUCCESS, session1.ExecuteGraphWithStreamAsync(4, nullptr, inputs, outputs));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   // key log for RunGraphWithStreamAsync failed for tool analyze
   const char_t *kKeyLogOnFial = "Run graph with stream async failed";
   GertRuntimeStub runtime_stub;
@@ -1190,7 +1190,7 @@ TEST_F(GeApiTest, test_RunGraphWithStreamAsync_fail_log) {
   Status ret = sess.RunGraphWithStreamAsync(10000, nullptr, inputs, outputs);  // invalid graph id
   EXPECT_NE(ret, SUCCESS);
   ASSERT_TRUE(runtime_stub.GetSlogStub().FindLog(DLOG_ERROR, kKeyLogOnFial) >= 0);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   runtime_stub.Clear();
 }
 

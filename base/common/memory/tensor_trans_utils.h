@@ -27,6 +27,7 @@ class TensorTransUtils {
     return gert::Tensor();
   }
   static GeTensor TransRtTensorToGeTensor(const gert::Tensor &input);
+  static Status TransRtTensorToGeTensor(const gert::Tensor &src, GeTensor &dst);
 
   static Status TransGeTensorsToRtTensors(const std::vector<GeTensor> &srcs, std::vector<gert::Tensor> &dsts){
     (void)srcs;

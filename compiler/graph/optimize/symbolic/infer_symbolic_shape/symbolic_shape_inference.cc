@@ -113,60 +113,6 @@ graphStatus CreateExpression(const ge::DataType dtype, const uint8_t *ptr, size_
   return ge::GRAPH_SUCCESS;
 }
 
-OpDescPtr CreateTensorShape(const GeTensorDesc &data_tensor) {
-  GeTensorPtr tensor = MakeShared<GeTensor>();
-  GE_ASSERT_NOTNULL(tensor, "New GeTensor failed");
-
-  tensor->MutableTensorDesc().SetDataType(DT_INT64);
-  tensor->MutableTensorDesc().SetFormat(FORMAT_ND);
-  const auto& dst_ge_shape = data_tensor.GetOriginShape();
-  auto dim_cnt = static_cast<int64_t>(dst_ge_shape.GetDimNum());
-  if (dim_cnt == 0) {  // if the dim_cnt is 0, the tensor is a scalar
-    tensor->MutableTensorDesc().SetShape(GeShape({0}));
-  } else {
-    tensor->MutableTensorDesc().SetShape(GeShape(std::vector<int64_t>({dim_cnt})));
-    auto dst_shape = MakeUnique<int64_t[]>(dim_cnt);
-    GE_ASSERT_NOTNULL(dst_shape, "Malloc buffer failed, size:%zu", dim_cnt);
-    for (int64_t i = 0; i < dim_cnt; ++i) {
-      dst_shape[i] = dst_ge_shape.GetDim(static_cast<size_t>(i));
-    }
-    GE_ASSERT_GRAPH_SUCCESS(
-        tensor->SetData(reinterpret_cast<const uint8_t *>(dst_shape.get()), dim_cnt * sizeof(int64_t)),
-        "Set data to tensor failed");
-  }
-  tensor->MutableTensorDesc().SetOriginShape(tensor->MutableTensorDesc().GetShape());
-  GELOGD("Create shape input dim [%s]", dst_ge_shape.ToString().c_str());
-  return OpDescUtils::CreateConstOp(tensor);
-}
-
-Status RecoverAbnormalReshape(const NodePtr &reshape_node) {
-  GE_ASSERT_NOTNULL(reshape_node);
-  if (reshape_node->GetType() != RESHAPE || reshape_node->GetAllInDataAnchorsSize() == 2U) {
-    return ge::SUCCESS;
-  }
-  GELOGI("Start recover abnormal reshape node %s[%s]", reshape_node->GetNamePtr(), reshape_node->GetTypePtr());
-  auto output_desc = reshape_node->GetOpDesc()->GetOutputDescPtr(0);
-  GE_ASSERT_NOTNULL(output_desc);
-  GE_ASSERT_TRUE(!output_desc->GetShape().IsUnknownShape(),
-                 "reshape output shape is unknown shape while current reshape node %s[%s] is abnormal",
-                 reshape_node->GetNamePtr(), reshape_node->GetTypePtr());
-
-  auto shape_op_desc = CreateTensorShape(*output_desc);
-  GE_ASSERT_NOTNULL(shape_op_desc, "[Create][TensorShape] Failed to add shape for reshape");
-
-  auto compute_graph = reshape_node->GetOwnerComputeGraph();
-  GE_ASSERT_NOTNULL(compute_graph);
-
-  auto shape_node = compute_graph->AddNode(shape_op_desc);
-  GE_ASSERT_NOTNULL(shape_node, "Add node:%s(%s) to graph:%s failed", shape_op_desc->GetNamePtr(),
-                    shape_op_desc->GetTypePtr(), compute_graph->GetName().c_str());
-  GE_ASSERT_SUCCESS(reshape_node->AddLinkFrom(shape_node));
-  GELOGD("[Reshape][Const] In %s Add edge between op:%s(%s)(out_index:0) and op:%s(%s)(in_index:1) success.",
-         compute_graph->GetName().c_str(), shape_node->GetNamePtr(), shape_node->GetTypePtr(),
-         reshape_node->GetNamePtr(), RESHAPE);
-  return ge::SUCCESS;
-}
-
 bool SupportSymbolizeValue(const char *op_type, const GeTensorDescPtr tensor_desc) {
   GE_ASSERT_NOTNULL(op_type);
   GE_ASSERT_NOTNULL(tensor_desc);
@@ -470,8 +416,6 @@ Status SymbolicShapeInference::Infer(const ComputeGraphPtr &graph) const {
       continue;
     }
 
-    // 1. 在FE的融合阶段，一些融合pass会产生非标的reshape算子，reshape算子只有一个输入一个输出，输出是静态，恢复一下该非标reshape
-    GE_ASSERT_SUCCESS(RecoverAbnormalReshape(node));
     const auto ret = InferOneNode(node);
     GE_ASSERT_TRUE((ret == SUCCESS) || (ret == UNSUPPORTED), "[InferOneNode] failed,name[%s]", node->GetName().c_str());
     if (ret == UNSUPPORTED) {

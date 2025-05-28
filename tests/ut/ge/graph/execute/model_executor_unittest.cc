@@ -432,7 +432,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_stream_failed) {
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
@@ -510,7 +510,7 @@ TEST_F(UtestModelExecutorTest, test_check_and_release_event_success) {
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group0");
   HcomTopoInfo::Instance().UnsetGroupOrderedStream(0, "group1");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UtestModelExecutorTest, test_check_and_release_event_failed) {
@@ -2088,12 +2088,12 @@ static void test_run_graph_distribute(ModelExecutor &model_executor) {
 
 TEST_F(UtestModelExecutorTest, test_run_graph_distribute) {
   GetThreadLocalContext().SetGlobalOption({{OPTION_GRAPH_RUN_MODE, "1"}});
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   ModelExecutor model_executor;
   EXPECT_EQ(model_executor.Initialize({}, 0), SUCCESS);
   model_executor.StartRunThread();
   test_run_graph_distribute(model_executor);
   EXPECT_EQ(model_executor.Finalize(), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 } // namespace ge

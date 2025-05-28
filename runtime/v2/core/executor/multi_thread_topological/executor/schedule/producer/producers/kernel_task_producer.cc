@@ -14,7 +14,6 @@
 namespace gert {
 namespace {
 const size_t kMaxGenerateTaskNum = 60;
-const size_t kMaxProduceStartTaskNum = 40;
 bool IsChangeWatcherInExecute(const Node *node) {
   auto node_type = reinterpret_cast<const ExtendedKernelContext *>(&node->context)->GetKernelType();
   if ((node_type != nullptr) &&
@@ -115,6 +114,7 @@ ge::Status KernelTaskProducer::Prepare(const void *execution_data) {
            reinterpret_cast<const ExtendedKernelContext *>(&task->GetTaskNodeList()[0]->context)->GetKernelName());
     priority_start_task_queue.pop();
   }
+  RecoveryPriorityQueue();
   GELOGI("start tasks size: %zu, total kernel num: %zu", start_tasks_.size(), ed->base_ed.node_num);
   return ge::SUCCESS;
 }
@@ -130,28 +130,32 @@ bool KernelTaskProducer::AddKernel(ExecTask &task, Node *node) {
   return true;
 }
 
-void KernelTaskProducer::ReInit() {
-  while (!priority_task_queue_.empty()) {
-    priority_task_queue_.pop();
-  }
+ge::Status KernelTaskProducer::ReInit() {
+  GE_ASSERT_TRUE(priority_task_queue_.size() == start_tasks_.size());
   while (!produced_tasks_.empty()) {
     produced_tasks_.pop();
   }
-  ordered_task_id_ = 0U;
+  GE_ASSERT_TRUE(ordered_task_id_ == start_tasks_.size());
   has_generate_task_num_ = 0U;
-  start_index_ = 0U;
+  return ge::SUCCESS;
 }
 
 ge::Status KernelTaskProducer::StartUp() {
-  ReInit();
-  while ((start_index_ < start_tasks_.size()) && (start_index_ < kMaxProduceStartTaskNum)) {
-    auto &task = start_tasks_[start_index_++];
+  GE_ASSERT_SUCCESS(ReInit());
+  return ge::SUCCESS;
+}
+
+void KernelTaskProducer::RecoveryPriorityQueue() {
+  for (auto task : start_tasks_) {
     task->StartTaskReInit();
-    task->SetTaskId(ordered_task_id_++);
-    priority_task_queue_.push(task);
-    GELOGD("priority q push node: %s",
-           reinterpret_cast<const ExtendedKernelContext *>(&task->GetTaskNodeList()[0]->context)->GetKernelName());
   }
+  priority_task_queue_ = std::priority_queue<ExecTask *, std::vector<ExecTask *>, ExecTaskCompare>(start_tasks_.begin(),
+                                                                                                   start_tasks_.end());
+  ordered_task_id_ = priority_task_queue_.size();
+}
+
+ge::Status KernelTaskProducer::EndUp() {
+  RecoveryPriorityQueue();
   return ge::SUCCESS;
 }
 
@@ -162,17 +166,6 @@ KernelTaskProducer::~KernelTaskProducer() noexcept {
 }
 
 TaskPackage KernelTaskProducer::Produce() {
-  size_t count = 0U;
-  while (start_index_ < start_tasks_.size() && count < thread_num_) {
-    auto &task = start_tasks_[start_index_++];
-    task->StartTaskReInit();
-    task->SetTaskId(ordered_task_id_++);
-    priority_task_queue_.push(task);
-    GELOGD("priority q push node: %s",
-           reinterpret_cast<const ExtendedKernelContext *>(&task->GetTaskNodeList()[0]->context)->GetKernelName());
-    count++;
-  }
-
   if (latest_target_task_ && !latest_target_task_->IsGenWatcher()) {
     GELOGD("latest_target_task %s not execute",
            reinterpret_cast<const ExtendedKernelContext *>(&latest_target_task_->GetTaskNodeList()[0]->context)
@@ -204,6 +197,7 @@ ge::Status KernelTaskProducer::Recycle(TaskPackage &package) {
     if (kernel_ret != ge::GRAPH_SUCCESS) {
       auto execution_data = const_cast<ExecutionData *>(reinterpret_cast<const ExecutionData *>(execution_data_));
       RecoverNodeInDegrees(execution_data);
+      RecoveryPriorityQueue();
       return kernel_ret;
     }
   }
@@ -310,19 +304,6 @@ void KernelTaskProducer::CollectChain(Node *node) {
 }
 
 void KernelTaskProducer::KernelDone(const Node *node, bool is_gen_watcher) {
-  // 如果start_task只在Produce阶段放入priority q，可能出现KernelDone阶段认为所有start task都在队列里，
-  // 而入度计算按照现有的indegree计算，生成了新的task，但是实际上其前驱节点还在未放入队列的start task里
-  size_t count = 0U;
-  while (start_index_ < start_tasks_.size() && count < kMaxProduceStartTaskNum) {
-    auto &task = start_tasks_[start_index_++];
-    task->StartTaskReInit();
-    task->SetTaskId(ordered_task_id_++);
-    priority_task_queue_.push(task);
-    GELOGD("priority q push node: %s",
-           reinterpret_cast<const ExtendedKernelContext *>(&task->GetTaskNodeList()[0]->context)->GetKernelName());
-    count++;
-  }
-
   const auto &cur_task = all_tasks_[node->node_id];
   if (is_gen_watcher) {
     cur_task->SetIsGenWatcher(false);

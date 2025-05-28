@@ -256,13 +256,13 @@ class UtestHybridRt2Executor : public testing::Test {
     is_var_mem_auto_malloc_ = VarManager::Instance(0)->IsVarMemAutoMalloc();
     VarManager::Instance(0)->SetVarMemAutoMalloc(true);
     RTS_STUB_SETUP();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   }
   void TearDown() {
     unsetenv("ENABLE_RUNTIME_V2");
     VarManager::Instance(0)->SetVarMemAutoMalloc(is_var_mem_auto_malloc_);
     RTS_STUB_TEARDOWN();
-    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+    dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   }
   bool is_var_mem_auto_malloc_;
  public:
@@ -1330,7 +1330,7 @@ TEST_F(UtestHybridRt2Executor, ExecuteWithStreamAsync_execute_model_online_dynam
   graph->TopologicalSorting();
   GeModelBuilder builder(graph);
   auto ge_root_model = builder.BuildGeRootModel();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   HybridModel hybrid_model(ge_root_model);
   hybrid_model.root_graph_item_.reset(new GraphItem);
   hybrid_model.root_graph_ = ge_root_model->GetRootGraph();

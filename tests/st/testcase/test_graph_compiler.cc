@@ -6163,6 +6163,68 @@ TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious) {
   ge::GetThreadLocalContext().SetSessionOption(session_options);
 }
 
+TEST_F(GraphCompilerTest, test_graph_with_autofuse_op_precisious_with_subgraph) {
+  char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);
+  char old_ld_path_env[MMPA_MAX_PATH] = {'\0'};
+  (void)mmGetEnv("LD_LIBRARY_PATH", old_ld_path_env, MMPA_MAX_PATH);
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+  auto global_options = ge::GetThreadLocalContext().GetAllGlobalOptions();
+  auto graph_options = ge::GetThreadLocalContext().GetAllGraphOptions();
+  auto session_options = ge::GetThreadLocalContext().GetAllSessionOptions();
+  ge::GetThreadLocalContext().SetGlobalOption({});
+  ge::GetThreadLocalContext().SetGraphOption({});
+  ge::GetThreadLocalContext().SetSessionOption({});
+  std::map<std::string, std::string> options;
+  GetThreadLocalContext().GetOo().Initialize(options, OptionRegistry::GetInstance().GetRegisteredOptTable());
+  mmSetEnv("EXPERIMENTAL_ENABLE_AUTOFUSE", "1", 1);
+  DUMP_GRAPH_WHEN("AutoFuser_BeforeAutoFuse");
+  auto session_0_var_manager = VarManager::Instance(0);
+  session_0_var_manager->Init(0,0,0,0);
+  auto graph = gert::ShareGraph::BuildNeedInsertCastGraphWithSubgraph();
+  GraphManager graph_manager;
+  graph_manager.graph_rebuild_state_ctrl_ = MakeShared<GraphRebuildStateCtrl>();
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td0;
+  inputs.emplace_back(td0);
+  GeTensorDesc td1;
+  td1.SetShape((GeShape({4, 4})));
+  td1.SetOriginShape((GeShape({4, 4})));
+  inputs.emplace_back(td1);
+  GeTensorDesc td2;
+  td2.SetShape((GeShape({4, 4})));
+  td2.SetOriginShape((GeShape({4, 4})));
+  inputs.emplace_back(td2);
+  auto ret = graph_manager.AutoFuseForGraph(graph, inputs);
+  EXPECT_EQ(ret, SUCCESS);
+
+  EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(
+    {{"Data", 3},
+    {"Add", 1},
+    {"If", 1},
+    {"NetOutput", 1}}),
+    "success");
+
+  for (const auto &subgraph: graph->GetAllSubgraphs()) {
+    EXPECT_EQ(gert::SummaryChecker(subgraph).StrictDirectNodeTypes(
+        {{"Data", 1},
+        {"Relu", 1},
+        {"NetOutput", 1}}),
+        "success");
+  }
+  session_0_var_manager->Destory();
+  VarManagerPool::Instance().RemoveVarManager(0);
+  unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
+  mmSetEnv("ASCEND_OPP_PATH", old_opp_path_env, 1);
+  mmSetEnv("LD_LIBRARY_PATH", old_ld_path_env, 1);
+  unsetenv("LD_LIBRARY_PATH");
+  ge::GetThreadLocalContext().SetGlobalOption(global_options);
+  ge::GetThreadLocalContext().SetGraphOption(graph_options);
+  ge::GetThreadLocalContext().SetSessionOption(session_options);
+}
+
 TEST_F(GraphCompilerTest, test_graph_with_autofuse_reshape_handle) {
   char old_opp_path_env[MMPA_MAX_PATH] = {'\0'};
   (void)mmGetEnv("ASCEND_OPP_PATH", old_opp_path_env, MMPA_MAX_PATH);

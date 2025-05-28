@@ -46,10 +46,10 @@ class FlowModelHelperTest : public Test {
 
  protected:
   void SetUp() {
-//    dlog_setlevel(0, 0, 1);
+//    dlog_setlevel(0, 0, 0);
   }
   void TearDown() {
-//    dlog_setlevel(0, 3, 1);
+//    dlog_setlevel(0, 3, 0);
   }
 };
 

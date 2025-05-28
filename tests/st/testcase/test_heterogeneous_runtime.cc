@@ -1931,7 +1931,7 @@ TEST_F(HeterogeneousRuntimeTest, ContainsFindAndAdamWNodes_Success) {
   setenv("ESCLUSTER_CONFIG_PATH", "st_run_data", 1);
   setenv("RANK_SIZE", "8", 1);
   setenv("RANK_ID", "0", 1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   auto ge_dev = GeRunningEnvFaker();
   FakeEmbeddingEngine(ge_dev);
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -1963,12 +1963,12 @@ TEST_F(HeterogeneousRuntimeTest, ContainsFindAndAdamWNodes_Success) {
   unsetenv("ESCLUSTER_CONFIG_PATH");
   unsetenv("RANK_SIZE");
   unsetenv("RANK_ID");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(HeterogeneousRuntimeTest, ContainsFindAndSgdNodes_Success) {
   setenv("ESCLUSTER_CONFIG_PATH", "st_run_data", 1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   auto ge_dev = GeRunningEnvFaker();
   FakeEmbeddingEngine(ge_dev);
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -1998,12 +1998,12 @@ TEST_F(HeterogeneousRuntimeTest, ContainsFindAndSgdNodes_Success) {
   ge_dev.InstallDefault();
   ASSERT_EQ(ret, SUCCESS);
   unsetenv("ESCLUSTER_CONFIG_PATH");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(HeterogeneousRuntimeTest, NewContainsFindAndSgdNodes_Success) {
   setenv("ESCLUSTER_CONFIG_PATH", "st_run_data", 1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   auto ge_dev = GeRunningEnvFaker();
   FakeEmbeddingEngine(ge_dev);
   auto npu_engine = std::make_shared<NPUProcessNodeEngine>();
@@ -2033,7 +2033,7 @@ TEST_F(HeterogeneousRuntimeTest, NewContainsFindAndSgdNodes_Success) {
   ge_dev.InstallDefault();
   ASSERT_EQ(ret, SUCCESS);
   unsetenv("ESCLUSTER_CONFIG_PATH");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(HeterogeneousRuntimeTest, ContainsFindAndRmspropNodes_Success) {

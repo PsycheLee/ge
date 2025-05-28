@@ -548,7 +548,7 @@ TEST_F(UtestTransopWithoutReshapeFusionPass, test_transpose_unknown_shape)
     ge::GraphUtils::AddEdge(transpose_node->GetOutDataAnchor(0), node_c->GetInDataAnchor(0));
 
     ge::TransOpWithoutReshapeFusionPass pass;
-    dlog_setlevel(GE_MODULE_NAME, 0, 1);
+    dlog_setlevel(GE_MODULE_NAME, 0, 0);
     uint32_t status = pass.Run(graph);
     EXPECT_EQ(domi::SUCCESS, status);
     EXPECT_EQ(node->GetOutDataNodes().size(), 1);

@@ -1449,7 +1449,7 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def) {
 }
 
 TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_ptr) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_plus_graph;
   BuildFftsPlusGraph(root_graph, ffts_plus_graph);
@@ -1471,11 +1471,11 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_ptr) {
 
   g_qos_manager_ret = "ERROR";
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_dump) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   ComputeGraphPtr root_graph;
   ComputeGraphPtr ffts_plus_graph;
   BuildFftsPlusGraph(root_graph, ffts_plus_graph);
@@ -1505,7 +1505,7 @@ TEST_F(FftsPlusTest, ffts_plus_graph_dsa_task_def_with_dump) {
   g_qos_manager_ret = "ERROR";
   RunPureStaticFftsPlusGraph(root_graph, ffts_plus_graph, model_task_def);
   DumpManager::GetInstance().RemoveDumpProperties(session_id);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(FftsPlusTest, ffts_plus_graph_cache_persist) {
@@ -1798,9 +1798,9 @@ TEST_F(FftsPlusTest, ffts_plus_graph_load_with_level1update) {
   davinci_model->SetFeatureBaseRefreshable(true);
   std::vector<uint64_t> inputs{0x300};
   std::vector<uint64_t> outputs{0x100};
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   EXPECT_EQ(davinci_model->UpdateKnownNodeArgs(inputs, outputs), SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(model_executor.UnloadGraph(flow_root_model, graph_id), SUCCESS);
   ASSERT_EQ(model_executor.Finalize(), SUCCESS);
 }

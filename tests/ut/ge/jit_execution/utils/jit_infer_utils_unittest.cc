@@ -349,7 +349,6 @@ TEST_F(JitInferUtilsUT, graphContainsInferableConstReduceSumShouldBeContinueInfe
  *    data
  */
 TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV1) {
-  //dlog_setlevel(-1,0,1);
   GeRunningEnvFaker().Reset()
         .Install(FakeOp("Relu").Inputs({"x"}).Outputs({"y"}).InfoStoreAndBuilder("AIcoreEngine").InferShape(SingleIOForwardInfer));
   const auto graph = cg::BuildAddReluTransposeGraph({-1, -1, -1});
@@ -390,7 +389,6 @@ TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV1) {
   node_types_to_count0.emplace("TransposeD", 2);
   node_types_to_count0.emplace("NetOutput", 1);
   EXPECT_EQ(gert::SummaryChecker(graph).StrictDirectNodeTypes(node_types_to_count0), "success");
-  //dlog_setlevel(-1,3,1);
 }
 
 TEST_F(JitInferUtilsUT, AddReluReluTransposeDGraphInferV2) {

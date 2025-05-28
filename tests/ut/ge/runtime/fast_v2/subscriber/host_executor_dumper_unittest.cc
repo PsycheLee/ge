@@ -154,9 +154,9 @@ TEST_F(HostExecutorDumperUT, SaveSessionId_Ok_LoadWithSession) {
 
 TEST_F(HostExecutorDumperUT, NoInit_WithDumperNull) {
   GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   HostExecutorDumper::OnExecuteEvent(0, nullptr, kModelStart, nullptr, kStatusSuccess);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_FALSE(CheckLogExpected(logs, "Start to init dumper."));
 }
@@ -179,9 +179,9 @@ TEST_F(HostExecutorDumperUT, InitHostDumper_Ok_WithDumpStep) {
   const auto dump_step_set = ge::DumpManager::GetInstance().GetDumpProperties(2).GetDumpStep();
   EXPECT_EQ(dump_step_set, dump_step);
   HostExecutorDumper::OnExecuteEvent(0, dumper, kModelStart, nullptr, kStatusSuccess);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 0);
   HostExecutorDumper::OnExecuteEvent(0, dumper, kModelStart, nullptr, kStatusSuccess);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   GlobalDumper::GetInstance()->SetEnableFlags(0);
   EXPECT_EQ(dumper->GetSessionId(), 2);
   EXPECT_EQ(dumper->step_range_.size(), 1);
@@ -244,10 +244,10 @@ TEST_F(HostExecutorDumperUT, DoHostDataDump_WithInvalidPath) {
   op_desc->SetWorkspaceBytes(vector<int64_t>{32});
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 0);
   dumper->DoHostDataDump(dumper->node_names_to_dump_units_["add1"], properties);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_FALSE(CheckLogExpected(logs, "not in the dump step"));
 }
 
@@ -301,18 +301,18 @@ TEST_F(HostExecutorDumperUT, DoHostDataDump_Ok) {
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   ASSERT_TRUE(ge::CreateDirectory(dump_path) == 0);
   GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   dumper->DoHostDataDump(dumper->node_names_to_dump_units_["add1"], properties);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_FALSE(CheckLogExpected(logs, "not in the dump step"));
 
   HostExecutorDumper::OnExecuteEvent(0, dumper, kModelEnd, nullptr, kStatusSuccess);
   EXPECT_EQ(dumper->GetIterationNum(), 1);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 0);
   dumper->DoHostDataDump(dumper->node_names_to_dump_units_["add1"], properties);
   logs = runtime_stub.GetSlogStub().GetLogs();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_TRUE(CheckLogExpected(logs, "not in the dump step"));
   ASSERT_TRUE(mmRmdir(dump_path.c_str()) == 0);
 }
@@ -338,9 +338,9 @@ TEST_F(HostExecutorDumperUT, DoHostDump_WithWrongInputSize) {
   dump_unit.output_shapes.resize(1, nullptr);
   const auto properties = ge::DumpManager::GetInstance().GetDumpProperties(ge::kInferSessionId);
   GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_WARN, 0);
   dumper->DoHostDataDump(dump_unit, properties);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_TRUE(CheckLogExpected(logs, "input addr or output addr size is invalid"));
 }
@@ -369,9 +369,9 @@ TEST_F(HostExecutorDumperUT, DoHostDump_WithNoDumpLayer) {
   EXPECT_FALSE(properties.IsOpDebugOpen());
   EXPECT_FALSE(properties.IsSingleOpNeedDump());
   GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   dumper->DoHostDataDump(dump_unit, properties);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   auto logs = runtime_stub.GetSlogStub().GetLogs();
   EXPECT_TRUE(CheckLogExpected(logs, "no need to dump"));
 }
@@ -403,7 +403,7 @@ TEST_F(HostExecutorDumperUT, DoHostDump_WithInputAddrIsNull) {
   dump_unit.output_shapes.resize(1, nullptr);
 
   GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   EXPECT_EQ(dumper->DoHostDataDump(dump_unit, dump_properties), ge::SUCCESS);
   ASSERT_TRUE(mmRmdir(dump_path.c_str()) == 0);
   auto logs = runtime_stub.GetSlogStub().GetLogs(DLOG_ERROR);  // no error logs

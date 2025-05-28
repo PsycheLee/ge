@@ -1246,10 +1246,10 @@ TEST_F(LLMEngineUTest, RunDecoderMultiAsyncInitSuccess) {
   cluster_info.remote_ip_infos.emplace_back(remote_ip_info);
   clusters.emplace_back(cluster_info);
   std::vector<ge::Status> rets;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(decoder_engine.LinkClusters(clusters, rets, 1), ge::SUCCESS);
   EXPECT_EQ(decoder_engine.UnlinkClusters(clusters, rets, 1), ge::SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 
   ge::Tensor input_tensor;
   llm::LLMUtils::BuildInput(input_tensor, {1, 8192, 8192}, 8192 * 8192);
@@ -1456,7 +1456,7 @@ std::string deploy_cluster_path =
 
 TEST_F(LLMEngineUTest, RunDecoderSyncKvFeedDataFailed) {
   llm::GeApi::instance_.reset(new GeApiStub1());
-//  dlog_setlevel(0, 0, 1);
+//  dlog_setlevel(0, 0, 0);
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
   std::string model_name = "model_" + std::to_string(0);
@@ -1537,7 +1537,7 @@ TEST_F(LLMEngineUTest, RunDecoderSyncKvFeedDataFailed) {
 
 TEST_F(LLMEngineUTest, RunDecoderSeqLenOverLimit) {
   llm::GeApi::instance_.reset(new GeApiStub1());
-//  dlog_setlevel(0, 0, 1);
+//  dlog_setlevel(0, 0, 0);
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
   std::string model_name = "model_" + std::to_string(0);
@@ -1625,7 +1625,7 @@ TEST_F(LLMEngineUTest, RunDecoderSeqLenOverLimit) {
 
 TEST_F(LLMEngineUTest, RunDecoderSyncKvFetchDataFailed) {
   llm::GeApi::instance_.reset(new GeApiStub1());
-  // dlog_setlevel(0, 0, 1);
+  // dlog_setlevel(0, 0, 0);
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
   std::string model_name = "model_" + std::to_string(0);
@@ -1705,7 +1705,7 @@ std::string deploy_cluster_path =
 }
 
 TEST_F(LLMEngineUTest, RunDecoderKvNotExist) {
-  // dlog_setlevel(0, 0, 1);
+  // dlog_setlevel(0, 0, 0);
   llm::GeApi::instance_.reset(new GeApiStubKvNotExist());
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
@@ -1785,7 +1785,7 @@ std::string deploy_cluster_path =
 }
 
 TEST_F(LLMEngineUTest, RunDecoderPullKvTimeout) {
-  // dlog_setlevel(0, 0, 1);
+  // dlog_setlevel(0, 0, 0);
   llm::GeApi::instance_.reset(new GeApiStubKvNotExist());
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
@@ -1947,7 +1947,7 @@ std::string deploy_cluster_path =
 
 TEST_F(LLMEngineUTest, RunDecoderExecuteGraphFetchDataFailed) {
   llm::GeApi::instance_.reset(new GeApiStub1());
-  //  dlog_setlevel(0, 0, 1);
+  //  dlog_setlevel(0, 0, 0);
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
   std::string model_name = "model_" + std::to_string(0);
@@ -3845,7 +3845,7 @@ TEST_F(LLMEngineUTest, ManualBatchingSeqOverLimit) {
 
 TEST_F(LLMEngineUTest, RunDecoderSuccessWithPA) {
   llm::GeApi::instance_.reset(new GeApiStubPa());
-//  dlog_setlevel(0, 0, 1);
+//  dlog_setlevel(0, 0, 0);
   uint64_t prompt_cluster_id = 0U;
   uint64_t decoder_cluster_id = 1U;
   std::string model_name = "model_" + std::to_string(0);

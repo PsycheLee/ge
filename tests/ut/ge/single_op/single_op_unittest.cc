@@ -1241,7 +1241,7 @@ TEST_F(UtestSingleOp, TbeTask_SaveExceptionDumpInfo_EnableExceptionDump) {
   ge::DumpStub::GetInstance().ClearOpInfos();
   ge::DumpStub::GetInstance().SetFuncRet("AdumpAddExceptionOperatorInfo", -1);
   ge::diagnoseSwitch::EnableExceptionDump();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(task->SaveExceptionDumpInfo(), SUCCESS);
 
   // dynamic op, no op_desc saved
@@ -1263,7 +1263,7 @@ TEST_F(UtestSingleOp, TbeTask_SaveExceptionDumpInfo_EnableExceptionDump) {
   EXPECT_EQ(op_info.tensorInfos[2].tensor->GetAddr(), reinterpret_cast<void *>(*arg_base));
 
   delete task;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   DumpStub::GetInstance().ClearOpInfos();
   ge::DumpStub::GetInstance().ClearFuncRet();
   ge::diagnoseSwitch::DisableDumper();
@@ -1298,7 +1298,7 @@ TEST_F(UtestSingleOp, AiCpuTask_SaveExceptionDumpInfo_EnableExceptionDump) {
   ge::DumpStub::GetInstance().ClearOpInfos();
   gert::GlobalDumper::GetInstance()->MutableExceptionDumper()->Clear();
   ge::diagnoseSwitch::EnableExceptionDump();
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(task->SaveExceptionDumpInfo(), SUCCESS);
 
   // dynamic op, no op_desc saved
@@ -1325,7 +1325,7 @@ TEST_F(UtestSingleOp, AiCpuTask_SaveExceptionDumpInfo_EnableExceptionDump) {
   delete[] ptr4;
   delete task;
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   DumpStub::GetInstance().ClearOpInfos();
   ge::diagnoseSwitch::DisableDumper();
 }

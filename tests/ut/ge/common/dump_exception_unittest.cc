@@ -136,10 +136,10 @@ TEST_F(UTEST_dump_exception, LogArgs_WithKeyWord_ValidArgs) {
   op_desc_info.is_host_args = false;
   ExceptionDumper exception_dumper{};
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   exception_dumper.LogExceptionArgs(op_desc_info);
   EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[AIC_INFO] args after execute:"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UTEST_dump_exception, LogTilingData_WithKeyWord) {
@@ -148,10 +148,10 @@ TEST_F(UTEST_dump_exception, LogTilingData_WithKeyWord) {
   op_desc_info.tiling_data = "testtesttesttesttesttesttesttest";
   ExceptionDumper exception_dumper{};
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   exception_dumper.LogExceptionTvmOpInfo(op_desc_info);
   EXPECT_TRUE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[AIC_INFO] tiling_data:"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UTEST_dump_exception, dump_no_input_with_output_set) {
@@ -182,7 +182,7 @@ TEST_F(UTEST_dump_exception, dump_no_input_with_output_set) {
   op_desc_info.output_size = {2};
   ExceptionDumper exception_dumper;
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
 
   // case1: dump mode: output, input will not dump
   exception_dumper.DumpExceptionInput(op_desc_info, "/", false, dump_properties);
@@ -192,7 +192,7 @@ TEST_F(UTEST_dump_exception, dump_no_input_with_output_set) {
   // case2: dump mode: output, workspace will not dump
   exception_dumper.DumpExceptionWorkspace(op_desc_info, "/", false, dump_properties);
   EXPECT_FALSE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Workspace] op"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UTEST_dump_exception, dump_no_output_with_input_set) {
@@ -223,7 +223,7 @@ TEST_F(UTEST_dump_exception, dump_no_output_with_input_set) {
   op_desc_info.output_size = {2};
   ExceptionDumper exception_dumper;
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
 
   // case1: dump mode: input, Output will not dump
   exception_dumper.DumpExceptionOutput(op_desc_info, "/", false, dump_properties);
@@ -233,7 +233,7 @@ TEST_F(UTEST_dump_exception, dump_no_output_with_input_set) {
   // case1: dump mode: input, workspace will not dump
   exception_dumper.DumpExceptionWorkspace(op_desc_info, "/", false, dump_properties);
   EXPECT_FALSE(CheckLogExpected(runtime_stub.GetSlogStub().GetLogs(), "[Dump][Workspace] op"));
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(UTEST_dump_exception, host_dump_all) {
@@ -267,11 +267,11 @@ TEST_F(UTEST_dump_exception, host_dump_all) {
   std::string dump_path = "./dump/";
   ASSERT_TRUE(ge::CreateDirectory(dump_path) == 0);
   std::string dump_file = dump_path + "dumpfile";
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   exception_dumper.DumpExceptionInput(op_desc_info, dump_file, false, dump_properties);
   exception_dumper.DumpExceptionOutput(op_desc_info, dump_file, false, dump_properties);
   exception_dumper.DumpExceptionWorkspace(op_desc_info, dump_file, false, dump_properties);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   ASSERT_TRUE(mmRmdir(dump_path.c_str()) == 0);
 }
 
@@ -305,9 +305,9 @@ TEST_F(UTEST_dump_exception, dump_node_info_wrong) {
   op_desc_info.workspace_bytes = {0};
   ExceptionDumper exception_dumper;
   gert::GertRuntimeStub runtime_stub;
-  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_INFO, 0);
   EXPECT_EQ(exception_dumper.DumpNodeInfo(op_desc_info, "/var", false, false, dump_properties), ge::SUCCESS);
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 
   // exception dump logs for tools analysis, don't modify!!!
   EXPECT_EQ(exception_dumper.DumpNodeInfo(op_desc_info, "/var", true, false, dump_properties), ge::SUCCESS);

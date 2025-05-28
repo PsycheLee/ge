@@ -45,7 +45,7 @@ graphStatus GetOutputShapeFromOriginFormat(size_t dim_num, ge::Format origin_for
     sum_shape->AppendDim(x_shape->GetDim(kFormatNDHWCCDimIdx));  // index of C is 4
     squaresum_shape->MutableDims() = sum_shape->GetDims();
   } else if (origin_format == FORMAT_NDC1HWC0) {
-    GE_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "Input x rank[%zu] can only support 6 when NDHWC", dim_num);
+    GE_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "Input x rank[%zu] can only support 6 when NDC1HWC0", dim_num);
     sum_shape->AppendDim(ge::kSymbolOne);
     sum_shape->AppendDim(ge::kSymbolOne);
     sum_shape->AppendDim(x_shape->GetDim(kFormatNDC1HWC0C1DimIdx));  // index of C1 is 2

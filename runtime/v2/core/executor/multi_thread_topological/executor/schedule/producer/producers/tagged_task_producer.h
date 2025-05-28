@@ -38,6 +38,10 @@ class TaggedTaskProducer : public TaskProducer {
     return ge::SUCCESS;
   }
 
+  virtual ge::Status EndUp() override {
+    return ge::SUCCESS;
+  }
+
  private:
   virtual ge::Status DoRecycleTask(ExecTask &) = 0;
 

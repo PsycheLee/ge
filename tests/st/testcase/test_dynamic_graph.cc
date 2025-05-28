@@ -2659,7 +2659,7 @@ TEST_F(DynamicGraphTest, TestAicpuKernels) {
   BuildAndExecDynamicOnlineModelExp(SUCCESS);
   unsetenv(kEnvOverFlowPath);
 
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(DynamicGraphTest, TesthostAicpuKernels) {
@@ -3451,7 +3451,7 @@ TEST_F(DynamicGraphTest, load_KnownSubgraph_WithSoftsyncop_ExecuteSuccess) {
  * 1. 收到model load event的信息，且model id不为uint32_max
  */
 TEST_F(DynamicGraphTest, ProfilingReport_ReportValidModelId_OnModelLoad) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
   ModelManager::GetInstance().cust_aicpu_so_.clear();
   ProfilingProperties::Instance().SetLoadProfiling(true);
   auto graph = gert::ShareGraph::BuildWithKnownSubgraph();

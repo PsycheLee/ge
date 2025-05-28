@@ -138,8 +138,10 @@
 #include "graph/passes/memory_optimize/concat_notask_pass.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_inference.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_post_processor.h"
+#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
 #include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_shape_symbolizer.h"
 #include "graph/passes/format_optimize/dim1_transpose_to_squeeze_pass.h"
+
 namespace ge {
 namespace {
 const char *const kSummary = "Summary";
@@ -163,7 +165,6 @@ const uint32_t kStartAdd = 1;
 const uint32_t kDoneAdded = 2;
 constexpr uint32_t kDefaultThreadNum = 16U;
 constexpr char const *kUbOriginGraphAttrKey = "_original_fusion_graph";
-constexpr char const *kCastInsertBeforeAutoFuse = "_is_insert_before_autofuse";
 const std::unordered_set<std::string> kDataOpTypes { ge::DATA, ge::AIPPDATA };
 
 bool IsTailingOptimization() {
@@ -4810,85 +4811,6 @@ Status GraphManager::PaRemapped(const GraphId graph_id, const uint64_t va, const
   return executor_->PaRemapped(graph_node, va, new_pa, len, cross_ranges);
 }
 
-Status GraphManager::InsertCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const {
-  size_t insert_cast_op_count = 0UL;
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node);
-    const auto &op_desc = node->GetOpDesc();
-    GE_ASSERT_NOTNULL(op_desc);
-    for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
-      GE_ASSERT_NOTNULL(out_anchor);
-      auto out_data_type = op_desc->GetOutputDesc(out_anchor->GetIdx()).GetDataType();
-      for (const auto peer_in_anchor : out_anchor->GetPeerInDataAnchors()) {
-        GE_ASSERT_NOTNULL(peer_in_anchor);
-        const auto peer_node = peer_in_anchor->GetOwnerNode();
-        GE_ASSERT_NOTNULL(peer_node);
-        const auto &peer_op_desc = peer_node->GetOpDesc();
-        GE_ASSERT_NOTNULL(peer_op_desc);
-        auto peer_in_data_type = peer_op_desc->GetInputDesc(peer_in_anchor->GetIdx()).GetDataType();
-        if (out_data_type != peer_in_data_type) {
-          auto cast_op_name = "insert_before_autofuse_cast_op_" + std::to_string(insert_cast_op_count);
-          insert_cast_op_count++;
-          auto cast_operator = OperatorFactory::CreateOperator(cast_op_name.c_str(), CAST);
-          auto cast_op = OpDescUtils::GetOpDescFromOperator(cast_operator);
-          GE_ASSERT_NOTNULL(cast_op);
-          GE_ASSERT_TRUE(AttrUtils::SetBool(cast_op, kCastInsertBeforeAutoFuse, true));
-          GE_ASSERT_TRUE(AttrUtils::SetInt(cast_op, CAST_ATTR_DST_TYPE, static_cast<int64_t>(peer_in_data_type)));
-          GE_ASSERT_SUCCESS(cast_op->UpdateInputDesc(0, op_desc->GetOutputDesc(out_anchor->GetIdx())));
-          GE_ASSERT_SUCCESS(cast_op->UpdateOutputDesc(0, peer_op_desc->GetInputDesc(peer_in_anchor->GetIdx())));
-          GE_ASSERT_TRUE(GraphUtils::InsertNodeAfter(out_anchor, {peer_in_anchor}, cast_op, 0, 0) != nullptr);
-          GELOGI("Insert node:%s(%s) between node:%s(%s) output:%d and node:%s(%s) input:%d before autofuse.",
-              cast_op->GetName().c_str(), cast_op->GetType().c_str(), op_desc->GetName().c_str(),
-              op_desc->GetType().c_str(), out_anchor->GetIdx(), peer_op_desc->GetName().c_str(),
-              peer_op_desc->GetType().c_str(), peer_in_anchor->GetIdx());
-        }
-      }
-    }
-  }
-  return GRAPH_SUCCESS;
-}
-
-Status GraphManager::DeleteCastForDataTypeUnconsistantNode(const ge::ComputeGraphPtr &compute_graph) const {
-  for (const auto &node : compute_graph->GetAllNodes()) {
-    GE_ASSERT_NOTNULL(node);
-    if (AttrUtils::HasAttr(node->GetOpDesc(), kCastInsertBeforeAutoFuse)) {
-      GE_ASSERT_SUCCESS(compute_graph->RemoveNode(node));
-      GELOGI("Delete node:%s(%s) after autofuse", node->GetName().c_str(), node->GetType().c_str());
-    }
-  }
-  return GRAPH_SUCCESS;
-}
-
-Status GraphManager::AbnormalReshapeRecovery(ge::ComputeGraphPtr &compute_graph) const {
-  GEPass ge_passes(compute_graph);
-  NamesToPass names_to_passes;
-  ReshapeRemovePass reshape_remove_pass;
-  names_to_passes.emplace_back("BeforeAutofuse::ReshapeRemovePass", &reshape_remove_pass);
-  GE_ASSERT_SUCCESS(ge_passes.Run(names_to_passes));
-
-  PassManager graph_pass;
-  GE_ASSERT_SUCCESS(graph_pass.AddPass("BeforeAutofusePass::ReshapeRecoveryPass",
-      new (std::nothrow) ReshapeRecoveryPass));
-  GE_ASSERT_SUCCESS(graph_pass.Run(compute_graph));
-  return GRAPH_SUCCESS;
-}
-
-Status GraphManager::GraphOptimizerBeforeAutofuse(ge::ComputeGraphPtr &compute_graph) const {
-  GE_ASSERT_SUCCESS(AbnormalReshapeRecovery(compute_graph));
-
-  GEPass ge_passes(compute_graph);
-  NamesToPass names_to_passes;
-  ConstantFoldingPass constant_folding_pass;
-  names_to_passes.emplace_back("BeforeAutofuse::ConstantFoldingPass", &constant_folding_pass);
-  GE_ASSERT_SUCCESS(ge_passes.Run(names_to_passes));
-
-  PassManager graph_pass;
-  GE_ASSERT_SUCCESS(graph_pass.AddPass("BeforeAutofusePass::CommonSubexpressionEliminationPass",
-      new (std::nothrow) CommonSubexpressionEliminationPass));
-  GE_ASSERT_SUCCESS(graph_pass.Run(compute_graph));
-  return GRAPH_SUCCESS;
-}
-
 Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs) {
   const char_t *enable_auto_fuse = nullptr;
   MM_SYS_GET_ENV(MM_ENV_EXPERIMENTAL_ENABLE_AUTOFUSE, enable_auto_fuse);
@@ -4902,15 +4824,8 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
     GELOGI("Skip auto fuse for single op scene.");
     return SUCCESS;
   }
-  // 临时方案：由于当前fe做了精度选择和格式选择分离后，当type不连续时，fe在精度选择接口中插入Cast调整type的逻辑改动工作量较大，
-  // 此处GE先在自动融合前帮忙插入Cast算子，并在自动融合后，删除剩余的在自动融合前阶段插入的Cast算子，
-  // fe重构时需要在fe实现此逻辑
-  GE_ASSERT_SUCCESS(InsertCastForDataTypeUnconsistantNode(compute_graph));
-  // 此处插入Cast，并做常量折叠时，可能存在以下问题，当前通过增加pass处理
-  // 1. 当输出分支较多时，插入Cast个数较多，增加CommonSubexpressionEliminationPass消减Cast个数
-  // 2. 由于此处提前做了常量折叠，需要对非标Reshape做标准化，增加ReshapeRemovePass和ReshapeRecoveryPass
-  GE_ASSERT_SUCCESS(GraphOptimizerBeforeAutofuse(compute_graph));
 
+  GE_ASSERT_SUCCESS(SymbolicInfoPreProcessor::Run(compute_graph));
   PassManager graph_pass_for_autofuse;
   GE_TIMESTAMP_START(Symbolize);
   GE_ASSERT_GRAPH_SUCCESS(SymbolicShapeSymbolizer::Symbolize(compute_graph, inputs), "Symbolize graph input failed, graph %s",
@@ -4920,7 +4835,6 @@ Status GraphManager::AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const 
   GE_CHK_STATUS_RET(graph_pass_for_autofuse.Run(compute_graph));
   GE_ASSERT_SUCCESS(SymbolicInfoPostProcessor::Run(compute_graph));
   GE_DUMP(compute_graph, "After_AutoFusePass");
-  GE_ASSERT_SUCCESS(DeleteCastForDataTypeUnconsistantNode(compute_graph));
   return SUCCESS;
 }
 

@@ -4145,7 +4145,7 @@ TEST_F(STEST_helper_runtime, DeployPsModel_Success_EmbeddingService) {
 }
 
 TEST_F(STEST_helper_runtime, DeployPsUpdateModel_Success_EmbeddingService) {
-  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_DEBUG, 0);
   kEmbeddingGraphFlag = 2;
   MmpaStub::GetInstance().SetImpl(std::make_shared<MockMmpaForHeterogeneousRuntime>());
   RuntimeStub::SetInstance(std::make_shared<MockRuntime>());
@@ -4243,7 +4243,7 @@ TEST_F(STEST_helper_runtime, DeployPsUpdateModel_Success_EmbeddingService) {
   RuntimeStub::Reset();
   unsetenv("HELPER_RES_FILE_PATH");
   unsetenv("ESCLUSTER_CONFIG_PATH");
-  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 1);
+  dlog_setlevel(GE_MODULE_NAME, DLOG_ERROR, 0);
 }
 
 TEST_F(STEST_helper_runtime, DeployEmbeddingSaveModel_Success) {

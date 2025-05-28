@@ -461,7 +461,7 @@ TEST_F(UtestGeApi, ge_session_test_fail) {
     {AscendString("ge.optionInvalid"), AscendString("invalid")}};
   gert::GertRuntimeStub runtime_stub;
   runtime_stub.GetSlogStub().Clear();
-  dlog_setlevel(GE_MODULE_NAME, 2, 1);
+  dlog_setlevel(GE_MODULE_NAME, 2, 0);
   Session session2(ascend_options);
   auto find_log = runtime_stub.GetSlogStub().FindWarnLogEndsWith("unsupported option(ge.optionInvalid) by session level, Please check!");
   EXPECT_TRUE(find_log >= -1);
