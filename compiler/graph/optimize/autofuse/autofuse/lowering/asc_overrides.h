@@ -594,7 +594,7 @@ class AscOverrides final : public OpOverrides {
   }
 
   CseVar FloorDiv(const CseVar &x1, const CseVar &x2) override {
-    GE_WARN_ASSERT(false, "FloorDiv %s", CseKey<UnimplementOp>(x1, x2).c_str());
+    return AscOp<ascir_op::FloorDiv>(x1, x2);
   }
 
   CseVar Fmod(const CseVar &x1, const CseVar &x2) override {

@@ -703,7 +703,7 @@ TEST_F(LoopNodeLoweringUT, LoweringReduceSumUnsupportedAllAxis) {
     ASSERT_EQ(LoweringManager::Lowering(node), GRAPH_SUCCESS);
   }
   loop::KernelBox asc_kernel = ge::loop::GetKernelBox(reduce->GetOutDataAnchor(0));
-  ASSERT_EQ(asc_kernel.IsExternKernel(), true);
+  ASSERT_FALSE(asc_kernel.IsExternKernel());
 }
 
 TEST_F(LoopNodeLoweringUT, ComplexBiasaddNHWCLowering) {
@@ -2708,6 +2708,131 @@ TEST_F(LoopNodeLoweringUT, TransposeLowering3) {
   unsetenv("ENABLE_LOWER_TRANSPOSE");
 }
 
+TEST_F(LoopNodeLoweringUT, GeluLowering) {
+  [this]() {
+    auto x = es_graph_->CreateInput(0, "x", nullptr);
+    x.SetSymbolShape({"s0", "s1", "s2"});
+    auto gelu = es::Gelu(x);
+
+    gelu.SetSymbolShape({"s0", "s1", "s2"});
+    es_graph_->SetOutput(gelu, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto gelu = cg->FindNode("Gelu_0");
+  ASSERT_NE(gelu, nullptr);
+
+  ASSERT_EQ(LoweringManager::Lowering(gelu), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(gelu->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+  "tmp0 = ops.Load(\"x:0\")\n"
+  "tmp1 = ops.Scalar(\"DT_FLOAT(3)\")\n"
+  "tmp2 = ops.Broadcast(tmp1, \"[]->[d0, d1, d2]\")\n"
+  "tmp3 = ops.Pow(tmp0, tmp2)\n"
+  "tmp4 = ops.Scalar(\"DT_FLOAT(0.044715)\")\n"
+  "tmp5 = ops.Broadcast(tmp4, \"[]->[d0, d1, d2]\")\n"
+  "tmp6 = ops.Mul(tmp3, tmp5)\n"
+  "tmp7 = ops.Add(tmp0, tmp6)\n"
+  "tmp8 = ops.Scalar(\"DT_FLOAT(0.7978846)\")\n"
+  "tmp9 = ops.Broadcast(tmp8, \"[]->[d0, d1, d2]\")\n"
+  "tmp10 = ops.Mul(tmp7, tmp9)\n"
+  "tmp11 = ops.Tanh(tmp10)\n"
+  "tmp12 = ops.Scalar(\"DT_FLOAT(1)\")\n"
+  "tmp13 = ops.Broadcast(tmp12, \"[]->[d0, d1, d2]\")\n"
+  "tmp14 = ops.Add(tmp11, tmp13)\n"
+  "tmp15 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
+  "tmp16 = ops.Broadcast(tmp15, \"[]->[d0, d1, d2]\")\n"
+  "tmp17 = ops.Mul(tmp0, tmp14)\n"
+  "tmp18 = ops.Mul(tmp17, tmp16)\n"
+  "tmp19 = ops.Mul(tmp0, tmp18)\n"
+  "tmp20 = ops.Store(\"Gelu_0:0\", tmp19)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, FusedMulAddNLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1"});
+    auto data2 = es_graph_->CreateInput(2, "data2", nullptr);
+    data2.SetSymbolShape({"s0", "s1"});
+    auto fused_mul_addn = es::FusedMulAddN(data0, data1, data2);
+    fused_mul_addn.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(fused_mul_addn, 0);
+  }();
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto fused_mul_addn = cg->FindNode("FusedMulAddN_0");
+  ASSERT_NE(fused_mul_addn, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(fused_mul_addn->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.Load(\"data2:0\")\n"
+            "tmp3 = ops.Mul(tmp0, tmp1)\n"
+            "tmp4 = ops.Add(tmp3, tmp2)\n"
+            "tmp5 = ops.Store(\"FusedMulAddN_0:0\", tmp4)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, FloorModLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto data1 = es_graph_->CreateInput(1, "data1", nullptr);
+    data1.SetSymbolShape({"s0", "s1"});
+    auto floor_mod = es::FloorMod(data0, data1);
+    floor_mod.SetSymbolShape({"s0", "s1"});
+    es_graph_->SetOutput(floor_mod, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto floor_mod = cg->FindNode("FloorMod_0");
+  ASSERT_NE(floor_mod, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(floor_mod->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Load(\"data1:0\")\n"
+            "tmp2 = ops.FloorDiv(tmp0, tmp1)\n"
+            "tmp3 = ops.Mul(tmp2, tmp1)\n"
+            "tmp4 = ops.Sub(tmp0, tmp3)\n"
+            "tmp5 = ops.Store(\"FloorMod_0:0\", tmp4)\n");
+}
+
+TEST_F(LoopNodeLoweringUT, L2LossLowering) {
+  [this]() {
+    auto data0 = es_graph_->CreateInput(0, "data0", nullptr);
+    data0.SetSymbolShape({"s0", "s1"});
+    auto l2_loss = es::L2Loss(data0);
+    l2_loss.SetSymbolShape({});
+    es_graph_->SetOutput(l2_loss, 0);
+  }();
+
+  auto graph = es_graph_->Build();
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  auto l2_loss = cg->FindNode("L2Loss_0");
+  ASSERT_NE(l2_loss, nullptr);
+
+  ASSERT_EQ(LoweringManager::LoweringGraph(cg), GRAPH_SUCCESS);
+  auto kernel = ge::loop::GetKernelBox(l2_loss->GetOutDataAnchor(0));
+  ASSERT_FALSE(kernel.IsExternKernel());
+  EXPECT_EQ(kernel.Readable(),
+            "tmp0 = ops.Load(\"data0:0\")\n"
+            "tmp1 = ops.Mul(tmp0, tmp0)\n"
+            "tmp2 = ops.Scalar(\"DT_FLOAT(0.5)\")\n"
+            "tmp3 = ops.Broadcast(tmp2, \"[]->[d0, d1]\")\n"
+            "tmp4 = ops.Mul(tmp1, tmp3)\n"
+            "tmp5 = ops.StoreReduction(\"L2Loss_0:0\", ops.Sum(tmp4, \"[d0, d1]->[]\"))\n");
+}
+
 #define TEST_F_LOWER_INST1(BACKENDOP, OP)                           \
   TEST_F(LoopNodeLoweringUT, Lowering##OP) {                        \
     [this]() {                                                      \
@@ -2829,6 +2954,7 @@ TEST_F_LOWER_INST2(Ne, NotEqual)
 TEST_F_LOWER_INST2(Pow, Pow)
 TEST_F_LOWER_INST2(Sub, Sub)
 TEST_F_LOWER_INST2(TrueDiv, RealDiv)
+TEST_F_LOWER_INST2(FloorDiv, FloorDiv)
 
 TEST_F_LOWER_INST3(ClipByValue, ClipByValue)
 }  // namespace ge

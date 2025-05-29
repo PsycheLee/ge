@@ -36,7 +36,7 @@ Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
   stringstream ss;
   // 如果第2个输入是ub_scalar场景, 初始化x2为ub_scalar对应的变量
   bool is_scalar_scene = (x2.is_constant) || (x2.is_ub_scalar && x2.need_gen_get_value_of_ub_scalar);
-  if (is_scalar_scene && (this->api_name_ != "BitwiseAndExtend")) {
+  if (is_scalar_scene && (this->api_name_ != "BitwiseAndExtend" && this->api_name_ != "FloorDivExtend")) {
     std::string dtype_name;
     GE_CHK_STATUS_RET(Tensor::DtypeName(x2.dtype, dtype_name), 
       "Codegen get data type:%d failed", static_cast<int32_t>(x2.dtype));
@@ -97,4 +97,5 @@ Status BinaryTmpApiCall::Generate(const TPipe &tpipe, const std::vector<ascir::A
 REGISTER_API_CALL_INFO(LogicalOr, BinaryTmpApiCall, LogicalOr);
 REGISTER_API_CALL_INFO(LogicalAnd, BinaryTmpApiCall, LogicalAnd);
 REGISTER_API_CALL_INFO(BitwiseAnd, BinaryTmpApiCall, BitwiseAndExtend);
+REGISTER_API_CALL_INFO(FloorDiv, BinaryTmpApiCall, FloorDivExtend);
 }

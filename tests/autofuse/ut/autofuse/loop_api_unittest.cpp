@@ -651,7 +651,7 @@ TEST_F(LoopApiUT, StoreReductionAllDim) {
   auto reduce_box =
       loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
 
-  EXPECT_TRUE(reduce_box.IsExternKernel());
+  EXPECT_FALSE(reduce_box.IsExternKernel());
 }
 
 TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
@@ -673,7 +673,7 @@ TEST_F(LoopApiUT, StoreReductionAllDimKeepDim) {
   auto reduce_box =
       loop::StoreReduction(loop::ReduceType::SUM, reduce->GetOutDataAnchor(0), box0, src_dims, {0, 1, 2});
 
-  EXPECT_TRUE(reduce_box.IsExternKernel());
+  EXPECT_FALSE(reduce_box.IsExternKernel());
 }
 
 TEST_F(LoopApiUT, StorePackPositiveDim) {

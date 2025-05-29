@@ -76,5 +76,6 @@ PyMODINIT_FUNC PyInit_pyautofuse(void);
   OP(LeakyRelu)        \
   OP(Nop)              \
   OP(Transpose)        \
-  OP(IsFinite)
+  OP(IsFinite)         \
+  OP(FloorDiv)
 #endif

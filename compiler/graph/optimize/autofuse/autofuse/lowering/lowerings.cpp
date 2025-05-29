@@ -1438,6 +1438,7 @@ REGISTER_POINTWISE_LOWER(Sqrt, loop::Sqrt);
 REGISTER_POINTWISE_LOWER(Sub, loop::Sub);
 REGISTER_POINTWISE_LOWER(Tanh, loop::Tanh);
 REGISTER_POINTWISE_LOWER(SelectV2, loop::Where);
+REGISTER_POINTWISE_LOWER(FloorDiv, loop::FloorDiv);
 
 REGISTER_REDUCTION_LOWER(ReduceSum, loop::ReduceType::SUM);
 REGISTER_REDUCTION_LOWER(ReduceSumD, loop::ReduceType::SUM);
@@ -2556,6 +2557,122 @@ REGISTER_LOWERING(TanhGrad) {
   const auto one = loop::Broadcast(scalar_one_var, status);
 
   loop::Store(node->GetOutDataAnchor(0), loop::Mul(dy, loop::Sub(one, loop::Mul(y, y))));
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(Gelu) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  auto x1 = loop::Load(node->GetInDataAnchor(0));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  loop::LoopVar scalar_pow = loop::Scalar("3", dtype);
+  auto scalar_pow_brc = loop::Broadcast(scalar_pow, status);
+  auto pow_res = loop::Pow(x1, scalar_pow_brc);
+  loop::LoopVar scalar_var_1 = loop::Scalar("0.044715", dtype);
+  auto scalar_var_1_brc = loop::Broadcast(scalar_var_1, status);
+  auto pow_mul_add_res = loop::Add(x1, loop::Mul(pow_res, scalar_var_1_brc));
+  loop::LoopVar scalar_var_2 = loop::Scalar("0.7978846", dtype);
+  auto scalar_var_2_brc = loop::Broadcast(scalar_var_2, status);
+  auto tanh_res = loop::Tanh(loop::Mul(pow_mul_add_res, scalar_var_2_brc));
+  loop::LoopVar scalar_var_3 = loop::Scalar("1", dtype);
+  auto scalar_var_3_brc = loop::Broadcast(scalar_var_3, status);
+  auto tanh_add_res = loop::Add(tanh_res, scalar_var_3_brc);
+  loop::LoopVar scalar_var_4 = loop::Scalar("0.5", dtype);
+  auto scalar_var_4_brc = loop::Broadcast(scalar_var_4, status);
+  auto gelu_res = loop::Mul(loop::Mul(x1, tanh_add_res), scalar_var_4_brc);
+  auto res = loop::Mul(x1, gelu_res);
+  loop::Store(node->GetOutDataAnchor(0), res);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(FusedMulAddN) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(2));
+  auto input0 = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  auto input1 = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  auto input2 = node->GetInDataAnchor(2)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(input0);
+  GE_ASSERT_NOTNULL(input1);
+  GE_ASSERT_NOTNULL(input2);
+  std::vector<Expression> input0_exp;
+  std::vector<Expression> input1_exp;
+  std::vector<Expression> input2_exp;
+  GE_WARN_ASSERT(loop::GetBufferShape(input0, input0_exp) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(input1, input1_exp) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(input2, input2_exp) == GRAPH_SUCCESS);
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  indices.emplace_back(input0_exp);
+  indices.emplace_back(input1_exp);
+  indices.emplace_back(input2_exp);
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  auto x1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
+  auto x2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
+  auto x3 = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
+  auto mul_res = loop::Mul(x1, x2);
+  auto add_res = loop::Add(mul_res, x3);
+  loop::Store(node->GetOutDataAnchor(0), add_res);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(FloorMod) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(1));
+  auto input0 = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  auto input1 = node->GetInDataAnchor(1)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(input0);
+  GE_ASSERT_NOTNULL(input1);
+  std::vector<Expression> input0_exp;
+  std::vector<Expression> input1_exp;
+  GE_WARN_ASSERT(loop::GetBufferShape(input0, input0_exp) == GRAPH_SUCCESS);
+  GE_WARN_ASSERT(loop::GetBufferShape(input1, input1_exp) == GRAPH_SUCCESS);
+  loop::Index broadcasted;
+  std::vector<loop::Index> indices;
+  indices.emplace_back(input0_exp);
+  indices.emplace_back(input1_exp);
+  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  auto x1 = loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
+  auto x2 = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
+  auto floor_div_res = loop::FloorDiv(x1, x2);
+  auto mul_res = loop::Mul(floor_div_res, x2);
+  auto sub_res = loop::Sub(x1, mul_res);
+  loop::Store(node->GetOutDataAnchor(0), sub_res);
+  return GRAPH_SUCCESS;
+}
+
+REGISTER_LOWERING(L2Loss) {
+  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
+  GE_ASSERT_NOTNULL(src);
+  GE_ASSERT_NOTNULL(src->GetOwnerNode());
+  GE_ASSERT_NOTNULL(src->GetOwnerNode()->GetOpDesc());
+  auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
+  GE_ASSERT_NOTNULL(desc);
+  auto dtype = desc->GetDataType();
+  auto x1 = loop::Load(node->GetInDataAnchor(0));
+  auto square_res = loop::Mul(x1, x1);
+  vector<Expression> dims;
+  GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
+  std::vector<loop::BroadcastOp::DimKind> status(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  status.resize(dims.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
+  loop::LoopVar scalar_value = loop::Scalar("0.5", dtype);
+  auto scalar_value_brc = loop::Broadcast(scalar_value, status);
+  auto mul_res = loop::Mul(square_res, scalar_value_brc);
+  std::vector<size_t> reduced_axis;
+  for (size_t i = 0U; i < dims.size(); i++) {
+    reduced_axis.emplace_back(i);
+  }
+  loop::StoreReduction(loop::ReduceType::SUM, node->GetOutDataAnchor(0), mul_res, dims, reduced_axis);
   return GRAPH_SUCCESS;
 }
 }  // namespace ge

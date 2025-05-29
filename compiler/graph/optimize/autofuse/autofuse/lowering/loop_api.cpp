@@ -205,17 +205,6 @@ KernelBox StoreReduction(ReduceType type, const ge::OutDataAnchorPtr &dst, const
     GELOGI("Drop lower result %s of %s as it has no sym shape", src.Readable().c_str(), BufferName(dst).c_str());
     return StoreExtern(dst);
   }
-  bool all_one = true;
-  for (auto dst_dim : reduced_dims) {
-    if (dst_dim != Symbol(1)) {
-      all_one = false;
-      break;
-    }
-  }
-  if (all_one) {
-    GELOGI("Reduce is not supported on all axes now");
-    return StoreExtern(dst);
-  }
   if (!src.IsValid()) {
     GELOGI("Drop lower result %s of %s as loop var is invalid", src.Readable().c_str(), BufferName(dst).c_str());
     return StoreExtern(dst);

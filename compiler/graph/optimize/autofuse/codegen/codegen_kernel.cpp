@@ -5035,6 +5035,9 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
   const string kAscendcScalar_divStr = {
     #include "scalar_div_str.h"
   };
+  const string kAscendcFloorDivStr = {
+    #include "floor_div_str.h"
+  };
   const string kAscendcSigmoidStr = {
     #include "sigmoid_str.h"
   };
@@ -5098,7 +5101,8 @@ Status Kernel::GenerateKernelByNode(stringstream& ss, std::unordered_set<const s
     {Gather::Type, {kAscendcGatherStr}},
     {Transpose::Type, {kAscendcTranposeBaseTypeStr, kAscendcTranposeStr}},
     {Where::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
-    {Select::Type, {kAscendcDuplicateStr, kAscendcWhereStr}}
+    {Select::Type, {kAscendcDuplicateStr, kAscendcWhereStr}},
+    {FloorDiv::Type, {kAscendcFloorDivStr}}
   };
   if (this->root_loop.bodys.size() == 0) {
     GELOGE(ge::FAILED, "loop ptr is null, Kernel Generate need after parse graph");

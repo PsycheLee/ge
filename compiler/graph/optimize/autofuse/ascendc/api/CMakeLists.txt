@@ -27,6 +27,7 @@ set(ascendc_api_extend_src
     bitwise_and.h
     gather.h
     subs.h
+    floor_div.h
     )
 
 set(generated_files)
