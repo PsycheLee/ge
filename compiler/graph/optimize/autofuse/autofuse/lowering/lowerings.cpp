@@ -693,7 +693,7 @@ graphStatus BroadCastByInDataAnchors(const vector<InDataAnchorPtr> &indata_ancho
     GE_WARN_ASSERT(sym_attr != nullptr, "No symbolic desc attr for node %s", in_anchor->GetOwnerNode()->GetName().c_str());
     indices.emplace_back(sym_attr->symbolic_tensor.GetOriginSymbolShape().GetDims());
   }
-  GE_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
+  GE_WARN_ASSERT_GRAPH_SUCCESS(Broadcast(indices, broadcasted));
   return GRAPH_SUCCESS;
 }
 
@@ -2246,7 +2246,7 @@ REGISTER_LOWERING(ApplyAdamD) {
     indata_anchors.emplace_back(in_anchor);
   }
   GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
-  GE_ASSERT(indices.size() == 10U);
+  GE_WARN_ASSERT(indices.size() == 10U);
   auto var =  loop::Broadcast(loop::Load(node->GetInDataAnchor(0)), indices[0], broadcasted);
   auto m = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
   auto v = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
@@ -2261,9 +2261,9 @@ REGISTER_LOWERING(ApplyAdamD) {
   (void)AttrUtils::GetBool(node->GetOpDesc(), "use_nesterov", use_nesterov);
 
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(src != nullptr);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
+  GE_WARN_ASSERT(desc != nullptr);
   auto dtype = desc->GetDataType();
   auto one = loop::Scalar("1", dtype);
   std::vector<loop::BroadcastOp::DimKind> status(broadcasted.size(), loop::BroadcastOp::DimKind::NEW_AXIS);
@@ -2293,7 +2293,7 @@ REGISTER_LOWERING(ApplyGradientDescent) {
     indata_anchors.emplace_back(in_anchor);
   }
   GE_WARN_ASSERT_GRAPH_SUCCESS(BroadCastByInDataAnchors(indata_anchors, indices, broadcasted));
-  GE_ASSERT(indices.size() == 3);
+  GE_WARN_ASSERT(indices.size() == 3);
   auto var = loop::Load(node->GetInDataAnchor(0));
   auto alpha = loop::Broadcast(loop::Load(node->GetInDataAnchor(1)), indices[1], broadcasted);
   auto delta = loop::Broadcast(loop::Load(node->GetInDataAnchor(2)), indices[2], broadcasted);
@@ -2311,11 +2311,11 @@ const size_t kFormatNDHWCDimSize = 5U;
 const size_t kFormatNDC1HWC0DimSize = 6U;
 const size_t kFormatNCDHWDimSize = 5U;
 REGISTER_LOWERING(BNTrainingReduce) {
-  GE_ASSERT_NOTNULL(node->GetInDataAnchor(0));
+  GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(src != nullptr);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
+  GE_WARN_ASSERT(desc != nullptr);
   auto format = desc->GetOriginFormat();
   std::vector<ge::Expression> dims;
   GE_WARN_ASSERT(loop::GetBufferShape(src, dims) == GRAPH_SUCCESS);
@@ -2324,27 +2324,27 @@ REGISTER_LOWERING(BNTrainingReduce) {
   std::vector<size_t> reduced_axis;
   size_t dim_num = dims.size();
   if (format == FORMAT_NHWC) {
-    GE_ASSERT(dim_num == kFormatNHWCDimSize, "Input x rank[%zu] can only support 4 when NHWC", dim_num);
+    GE_WARN_ASSERT(dim_num == kFormatNHWCDimSize, "BNTrainingReduce Input x rank[%zu] can only support 4 when NHWC", dim_num);
     reduced_axis = {0, 1, 2}; // index of C is 3
   } else if (format == FORMAT_NCHW) {
-    GE_ASSERT(dim_num >= kFormatNCHWDimMinSize && dim_num <= kFormatNCHWDimMaxSize,
-          "Input x rank[%zu] can only support 2 3 4 when NCHW", dim_num);
+    GE_WARN_ASSERT(dim_num >= kFormatNCHWDimMinSize && dim_num <= kFormatNCHWDimMaxSize,
+          "BNTrainingReduce Input x rank[%zu] can only support 2 3 4 when NCHW", dim_num);
     for (size_t i = 0; i < dim_num; i++) { // index of C is 1
       if (i != kFormatNCHWCDimIdx) {
         reduced_axis.emplace_back(i);
       }
     }
   } else if (format == FORMAT_NDHWC) {
-    GE_ASSERT(dim_num == kFormatNDHWCDimSize, "Input x rank[%zu] can only support 5 when NDHWC", dim_num);
+    GE_WARN_ASSERT(dim_num == kFormatNDHWCDimSize, "BNTrainingReduce Input x rank[%zu] can only support 5 when NDHWC", dim_num);
     reduced_axis = {0, 1, 2, 3}; // index of C is 4
   } else if (format == FORMAT_NDC1HWC0) {
-    GE_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "Input x rank[%zu] can only support 6 when NDC1HWC0", dim_num);
+    GE_WARN_ASSERT(dim_num == kFormatNDC1HWC0DimSize, "BNTrainingReduce Input x rank[%zu] can only support 6 when NDC1HWC0", dim_num);
     reduced_axis = {0, 1, 3, 4};
   } else if (format == FORMAT_NCDHW) {
-    GE_ASSERT(dim_num == kFormatNCDHWDimSize, "Input x rank[%zu] can only support 5 when NCDHW", dim_num);
+    GE_WARN_ASSERT(dim_num == kFormatNCDHWDimSize, "BNTrainingReduce Input x rank[%zu] can only support 5 when NCDHW", dim_num);
     reduced_axis = {0, 2, 3, 4};
   } else {
-    GELOGW("origin_format only support NCHW, NHWC, NDHWC, NCDHW, NDC1HWC0, current origin_format %d", format);
+    GELOGW("BNTrainingReduce origin_format only support NCHW, NHWC, NDHWC, NCDHW, NDC1HWC0, current origin_format %d", format);
     return GRAPH_FAILED;
   }
 
@@ -2356,9 +2356,9 @@ REGISTER_LOWERING(BNTrainingReduce) {
 REGISTER_LOWERING(BNTrainingUpdate) {
   GE_WARN_ASSERT(node->GetInDataAnchor(0) != nullptr);
   auto src = node->GetInDataAnchor(0)->GetPeerOutAnchor();
-  GE_ASSERT_NOTNULL(src);
+  GE_WARN_ASSERT(src != nullptr);
   auto desc = src->GetOwnerNode()->GetOpDesc()->GetOutputDescPtr(src->GetIdx());
-  GE_ASSERT_NOTNULL(desc);
+  GE_WARN_ASSERT(desc != nullptr);
   auto format = desc->GetOriginFormat();
   auto dims = desc->GetShape().GetDims();
   GE_WARN_ASSERT(dims.size() == 4U);
