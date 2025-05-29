@@ -1492,20 +1492,22 @@ TEST_F(GraphCompilerTest, test_build_with_engine_partition_with_attr_group_copye
 TEST_F(GraphCompilerTest, test_build_super_kernel) {
   MockAIcoreEngineEnGenerateTask();
   auto add1 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
-      .Attr("_super_kernel_scope", "scope1");
+      .Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
   auto add2 = OP_CFG(ADD).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
       .Attr("_super_kernel_scope", "scope1");
 
+  auto relu = OP_CFG(RELU).TensorDesc(FORMAT_NCHW, DT_FLOAT, {1, 1, 224, 224})
+      .Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+
   auto data1 = OP_CFG(DATA);
   auto data2 = OP_CFG(DATA);
-  auto print = OP_CFG("Print");
   DEF_GRAPH(g1) {
     CHAIN(NODE("data_1", data1)->EDGE(0, 0)->NODE("add_1", add1));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_1", add1));
     CHAIN(NODE("add_1", add1)->EDGE(0, 0)->NODE("add_2", add2));
     CHAIN(NODE("data_2", data2)->EDGE(0, 1)->NODE("add_2", add2));
-    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("Print", print));
+    CHAIN(NODE("add_2", add2)->EDGE(0, 0)->NODE("relu", relu));
   };
   auto graph = ToGeGraph(g1);
   map<AscendString, AscendString> options;
@@ -1513,6 +1515,7 @@ TEST_F(GraphCompilerTest, test_build_super_kernel) {
   session.AddGraph(1, graph, options);
 
   std::vector<InputTensorInfo> inputs;
+  dlog_setlevel(1,1,1);
   auto ret = session.CompileGraph(1);
   EXPECT_EQ(ret, SUCCESS);
 }
@@ -1522,17 +1525,17 @@ TEST_F(GraphCompilerTest, test_build_super_kernel_cmo) {
   auto graph_optimizer = MockGraphOptimizer(kGraphOptimizerOption::kNormal);
 
   DEF_GRAPH(g1) {
-    const auto matmul_1 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto matmul_1 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_1 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_1 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-    const auto matmul_2 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope1");
-    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope1");
-    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope1");
+    const auto matmul_2 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto dequant_2 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
+    const auto batch_matmul_2 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope1");
 
-    const auto matmul_3 = OP_CFG(MATMUL).Attr("_super_kernel_scope", "scope3");
-    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("_super_kernel_scope", "scope3");
-    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("_super_kernel_scope", "scope3");
+    const auto matmul_3 = OP_CFG(MATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+    const auto dequant_3 = OP_CFG(DEQUANTIZE).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
+    const auto batch_matmul_3 = OP_CFG(BATCHMATMUL).Attr("supportSuperKernel", 1).Attr("_super_kernel_scope", "scope3");
 
     CHAIN(NODE("data1", DATA)->EDGE(0, 0)->NODE("matmul_1", matmul_1)->EDGE(0, 0)->
         NODE("dequant_1", dequant_1)->EDGE(0, 0)->

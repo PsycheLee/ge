@@ -71,6 +71,14 @@ Status SuperKernelPass::Run(ge::ComputeGraphPtr graph) {
     if (super_scope_name.empty()) {
       continue;
     }
+    int64_t support = 0;
+    (void)AttrUtils::GetInt(op_desc, "supportSuperKernel", support);
+    if ((support != 1) && (op_desc->GetType().find("Hcom") == std::string::npos)) {
+      op_desc->DelAttr(super_scope_key);
+      GEEVENT("find super kernel sub op %s(%s) is not support sk, super_scope_name %s, stream_id %ld, so delete attr",
+          op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id);
+      continue;
+    }
     GELOGI("find super kernel sub op %s(%s), super_scope_name %s, stream_id %ld, cur_pos %zu",
         op_desc->GetNamePtr(), op_desc->GetTypePtr(), super_scope_name.c_str(), stream_id, cur_pos);
     ori_super_nodes_[super_scope_name].emplace_back(node);
@@ -126,7 +134,8 @@ Status SuperKernelPass::RefreshAllNodesTopoId(ge::ComputeGraphPtr root_graph) {
 }
 
 Status SuperKernelPass::SelectFusionScope() {
-  std::vector<std::string> no_fusion_scope;
+  std::set<std::string> no_fusion_scope;
+  std::map<std::string, std::vector<int64_t>> scope_cut_id;
   for (auto &super_ops_it : ori_super_nodes_id_) {
     GE_ASSERT_TRUE(!super_ops_it.second.empty());
     auto cur_scope_str = super_ops_it.first;
@@ -157,15 +166,50 @@ Status SuperKernelPass::SelectFusionScope() {
         }
         std::string super_scope_name;
         (void)AttrUtils::GetStr(cur_node->GetOpDesc(), super_scope_key, super_scope_name);
-        if (super_scope_name != cur_scope_str) {
-          GELOGW("node %s stream id %ld index %zu scope %s is not equal %s, can not fusion",
-                 cur_node->GetNamePtr(), cur_stream_id, i, super_scope_name.c_str(), cur_scope_str.c_str());
-          no_fusion_scope.emplace_back(cur_scope_str);
+        int64_t support = 0;
+        (void)AttrUtils::GetInt(cur_node->GetOpDesc(), "supportSuperKernel", support);
+        bool need_cut = (super_scope_name != cur_scope_str) ||
+                        ((support != 1) && (cur_node->GetType().find("Hcom") == std::string::npos));
+        if (need_cut) {
+          GEEVENT("node %s stream id %ld index %zu scope %s, target scope %s, can not fusion, id is %ld, "
+              "supportSuperKernel is %ld", cur_node->GetNamePtr(), cur_stream_id, i, super_scope_name.c_str(),
+              cur_scope_str.c_str(), cur_node->GetOpDesc()->GetId(), support);
+          scope_cut_id[cur_scope_str].emplace_back(cur_node->GetOpDesc()->GetId());
+          no_fusion_scope.insert(cur_scope_str);
           continue;
         }
       }
     }
   }
+  for (const auto &scope : no_fusion_scope) {
+    GE_ASSERT_TRUE(scope_cut_id.find(scope) != scope_cut_id.end());
+    GE_ASSERT_TRUE(ori_super_nodes_.find(scope) != ori_super_nodes_.end());
+    auto &cut_id = scope_cut_id[scope];
+    std::sort(cut_id.begin(), cut_id.end());
+    auto &sub_nodes= ori_super_nodes_[scope];
+    cut_id.insert(cut_id.begin(), (sub_nodes[0]->GetOpDesc()->GetId() - 1));
+    cut_id.emplace_back(sub_nodes[sub_nodes.size() - 1]->GetOpDesc()->GetId() + 1);
+    for (size_t i = 0; i < (cut_id.size() - 1); ++i) {
+      const int64_t begin_id = cut_id[i];
+      const int64_t end_id = cut_id[i + 1];
+      GE_ASSERT_TRUE((end_id > begin_id), "%ld vs %ld", begin_id, end_id);
+      GELOGI("try to judge scope %s cut id form %ld to %ld", scope.c_str(), begin_id, end_id);
+      const std::string new_scope_name = scope + "_split_" + to_string(begin_id) + "_" + to_string(end_id);
+      for (auto &sub_node : sub_nodes) {
+        const int64_t cur_id = sub_node->GetOpDesc()->GetId();
+        if ((cur_id > begin_id) && (cur_id < end_id)) {
+          std::string super_scope_name;
+          if (AttrUtils::GetStr(sub_node->GetOpDesc(), super_scope_key, super_scope_name)) {
+            GE_ASSERT_TRUE(AttrUtils::SetStr(sub_node->GetOpDesc(), super_scope_key, new_scope_name));
+              ori_super_nodes_[new_scope_name].emplace_back(sub_node);
+              GELOGI("refresh node %s scope from %s to %s, id %ld, cut id form %ld to %ld", sub_node->GetNamePtr(),
+                     scope.c_str(), new_scope_name.c_str(), cur_id, begin_id, end_id);
+          }
+        }
+      }
+    }
+  }
+
   // 删除不能融合的
   for (const auto &scope : no_fusion_scope) {
     (void)ori_super_nodes_.erase(scope);
