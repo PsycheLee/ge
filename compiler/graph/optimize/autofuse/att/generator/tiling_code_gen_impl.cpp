@@ -22,13 +22,13 @@
  #include "common/checker.h"
  #include "util/duration.h"
  #include "mmpa/mmpa_api.h"
- #include "common/checker.h"
  #include "base_types_printer.h"
  #include "base/att_const_values.h"
  #include "generator_utils/tilingdata_gen_utils.h"
  #include "tiling_data_gen/tiling_data_generator.h"
  #include "tiling_option_generator/tiling_option_code_generator.h"
  #include "autofuse_config/auto_fuse_config.h"
+ #include "symbolizer/symbolic_utils.h"
  
  namespace att {
  namespace {
