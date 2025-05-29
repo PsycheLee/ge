@@ -468,6 +468,8 @@ TEST_F(TestAscendcApiPerf, BroadcastFourDim) {
 
 // 测试float16到float32的数据类型转换
 TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
+  // 覆盖DEBUG日志
+  dlog_setlevel(GE, 0, 1);
   std::vector<att::TensorShapeInfo> input_shapes;
   std::vector<att::TensorShapeInfo> output_shapes;
   
@@ -476,12 +478,16 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(256), CreateExpr(1024)};
+  input.repeats = {CreateExpr(256), CreateExpr(1024)};
+  input.strides = {CreateExpr(1024), CreateExpr(1)};
   input_shapes.push_back(input);
 
   // 构造输出形状（float32类型）
   att::TensorShapeInfo output;
   output.data_type = "float32";
   output.dims = {CreateExpr(256), CreateExpr(1024)};
+  output.repeats = {CreateExpr(256), CreateExpr(1024)};
+  output.strides = {CreateExpr(1024), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
@@ -498,6 +504,7 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToFloat32) {
   Expr res = pipe_res[PipeType::AIV_VEC];
   EXPECT_EQ(result, ge::SUCCESS);
   EXPECT_EQ(Str(res), Str(expected_value));
+  dlog_setlevel(GE, 3, 0);
 }
 
 // 测试float32到float16的数据类型转换
@@ -509,12 +516,16 @@ TEST_F(TestAscendcApiPerf, TestCastFloat32ToFloat16) {
   att::TensorShapeInfo input;
   input.data_type = "float32";
   input.dims = {CreateExpr(512), CreateExpr(512)};
+  input.repeats = {CreateExpr(512), CreateExpr(512)};
+  input.strides = {CreateExpr(512), CreateExpr(1)};
   input_shapes.push_back(input);
 
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(512), CreateExpr(512)};
-  output_shapes.push_back(output);
+  output.repeats = {CreateExpr(512), CreateExpr(512)};
+  output.strides = {CreateExpr(512), CreateExpr(1)};
+  output_shapes.emplace_back(output);
 
   const float k = 0.0087f;
   const float h = 20.4393f;
@@ -540,11 +551,15 @@ TEST_F(TestAscendcApiPerf, TestCastFloat16ToUint8) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(100), CreateExpr(200)};
+  input.repeats = {CreateExpr(100), CreateExpr(200)};
+  input.strides = {CreateExpr(200), CreateExpr(1)};
   input_shapes.push_back(input);
 
   att::TensorShapeInfo output;
   output.data_type = "uint8";
   output.dims = {CreateExpr(100), CreateExpr(200)};
+  output.repeats = {CreateExpr(100), CreateExpr(200)};
+  output.strides = {CreateExpr(200), CreateExpr(1)};
   output_shapes.push_back(output);
 
   const float k = 0.0083f;
@@ -569,6 +584,8 @@ TEST_F(TestAscendcApiPerf, TestCastEmptyInputShapes) {
   
   output_shapes[0].data_type = "float32";
   output_shapes[0].dims = {CreateExpr(10)};
+  output_shapes[0].repeats = {CreateExpr(10)};
+  output_shapes[0].strides = {CreateExpr(1)};
   
   std::map<PipeType, Expr> pipe_res;
   ge::AscNodePtr node_ptr;
@@ -605,7 +622,11 @@ TEST_F(TestAscendcApiPerf, TestCastUnsupportedDataType) {
   output_shapes[0].data_type = "float32";
   output_shapes[0].data_type_size = 4;
   input_shapes[0].dims = {CreateExpr(100)};
+  input_shapes[0].repeats = {CreateExpr(100)};
+  input_shapes[0].strides = {CreateExpr(1)};
   output_shapes[0].dims = {CreateExpr(100)};
+  output_shapes[0].repeats = {CreateExpr(100)};
+  output_shapes[0].strides = {CreateExpr(1)};
 
   std::map<PipeType, Expr> pipe_res;
   ge::AscNodePtr node_ptr;
@@ -974,12 +995,16 @@ TEST_F(TestAscendcApiPerf, TestLogicalAnd) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(16), CreateExpr(32)};
+  input.repeats = {CreateExpr(16), CreateExpr(32)};
+  input.strides = {CreateExpr(32), CreateExpr(1)};
   input_shapes.push_back(input);
 
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(16), CreateExpr(32)};
+  output.repeats = {CreateExpr(16), CreateExpr(32)};
+  output.strides = {CreateExpr(32), CreateExpr(1)};
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
@@ -1002,12 +1027,16 @@ TEST_F(TestAscendcApiPerf, TestLogicalOr) {
   att::TensorShapeInfo input;
   input.data_type = "float32";
   input.dims = {CreateExpr(8), CreateExpr(16)};
+  input.repeats = {CreateExpr(8), CreateExpr(16)};
+  input.strides = {CreateExpr(16), CreateExpr(1)};
   input_shapes.push_back(input);
 
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float32";
   output.dims = {CreateExpr(8), CreateExpr(16)};
+  output.repeats = {CreateExpr(8), CreateExpr(16)};
+  output.strides = {CreateExpr(16), CreateExpr(1)};
   output_shapes.push_back(output);
 
   // 计算预期结果
@@ -1031,6 +1060,8 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(16), CreateExpr(32)};
+  input.repeats = {CreateExpr(16), CreateExpr(32)};
+  input.strides = {CreateExpr(32), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
@@ -1038,6 +1069,8 @@ TEST_F(TestAscendcApiPerf, TestMoveGmToUb) {
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(16), CreateExpr(32)};
+  output.repeats = {CreateExpr(16), CreateExpr(32)};
+  output.strides = {CreateExpr(32), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -1098,8 +1131,12 @@ TEST_F(TestAscendcApiPerf, TestMoveUnsupportedDataType) {
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
+  input_shapes[0].repeats = {CreateExpr(32)};
+  input_shapes[0].strides = {CreateExpr(1)};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {CreateExpr(32)};
+  output_shapes[0].repeats = {CreateExpr(32)};
+  output_shapes[0].strides = {CreateExpr(1)};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -1929,12 +1966,16 @@ TEST_F(TestAscendcApiPerf, TestWhere) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(32), CreateExpr(64)};
+  input.repeats = {CreateExpr(32), CreateExpr(64)};
+  input.strides = {CreateExpr(64), ge::sym::kSymbolOne};
   input_shapes.push_back(input);
 
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(32), CreateExpr(64)};
+  output.repeats = {CreateExpr(32), CreateExpr(64)};
+  output.strides = {CreateExpr(64), ge::sym::kSymbolOne};
   output_shapes.push_back(output);
 
   std::map<PipeType, Expr> pipe_res;
@@ -2958,12 +2999,16 @@ TEST_F(TestAscendcApiPerf, TestLoadApiBFloat16) {
   att::TensorShapeInfo input;
   input.data_type = "bfloat16";
   input.dims = {CreateExpr(64), CreateExpr(128)};
+  input.repeats = {CreateExpr(64), CreateExpr(128)};
+  input.strides = {CreateExpr(128), CreateExpr(1)};
   input.loc = att::HardwareDef::GM;
   input_shapes.push_back(input);
 
   att::TensorShapeInfo output;
   output.data_type = "bfloat16";
   output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.repeats = {CreateExpr(64), CreateExpr(128)};
+  output.strides = {CreateExpr(128), CreateExpr(1)};
   output.loc = att::HardwareDef::UB;
   output_shapes.push_back(output);
 
@@ -2989,12 +3034,16 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUint8) {
   att::TensorShapeInfo input;
   input.data_type = "uint8";
   input.dims = {CreateExpr(64), CreateExpr(128)};
+  input.repeats = {CreateExpr(64), CreateExpr(128)};
+  input.strides = {CreateExpr(128), ge::sym::kSymbolOne};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
   att::TensorShapeInfo output;
   output.data_type = "uint8";
   output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.repeats = {CreateExpr(64), CreateExpr(128)};
+  output.strides = {CreateExpr(128), ge::sym::kSymbolOne};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -3087,12 +3136,16 @@ TEST_F(TestAscendcApiPerf, TestStoreFloat32) {
   att::TensorShapeInfo input;
   input.data_type = "float32";
   input.dims = {CreateExpr(64), CreateExpr(128)};
+  input.repeats = {CreateExpr(64), CreateExpr(128)};
+  input.strides = {CreateExpr(128), ge::sym::kSymbolOne};
   input.loc = att::HardwareDef::UB;
   input_shapes.push_back(input);
 
   att::TensorShapeInfo output;
   output.data_type = "float32";
   output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.repeats = {CreateExpr(64), CreateExpr(128)};
+  output.strides = {CreateExpr(128), ge::sym::kSymbolOne};
   output.loc = att::HardwareDef::GM;
   output_shapes.push_back(output);
 
@@ -4707,12 +4760,16 @@ TEST_F(TestAscendcApiPerf, TestCopyDifferentLocations) {
   att::TensorShapeInfo input;
   input.data_type = "float16";
   input.dims = {CreateExpr(64), CreateExpr(128)};
+  input.repeats = {CreateExpr(64), CreateExpr(128)};
+  input.strides = {CreateExpr(128), ge::sym::kSymbolOne};
   input_shapes.push_back(input);
 
   // 构造输出形状
   att::TensorShapeInfo output;
   output.data_type = "float16";
   output.dims = {CreateExpr(64), CreateExpr(128)};
+  output.repeats = {CreateExpr(64), CreateExpr(128)};
+  output.strides = {CreateExpr(128), ge::sym::kSymbolOne};
   output_shapes.push_back(output);
 
   // 测试所有可能的硬件位置组合
@@ -4898,6 +4955,8 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     input.data_type = type_size.first;
     input.data_type_size = type_size.second;
     input.dims = {CreateExpr(64), CreateExpr(128)};
+    input.repeats = {CreateExpr(64), CreateExpr(128)};
+    input.strides = {CreateExpr(128), ge::sym::kSymbolOne};
     input.loc = att::HardwareDef::GM;
     input_shapes.push_back(input);
 
@@ -4906,6 +4965,8 @@ TEST_F(TestAscendcApiPerf, TestLoadStoreDataTypeSizes) {
     output.data_type = type_size.first;
     output.data_type_size = type_size.second;
     output.dims = {CreateExpr(64), CreateExpr(128)};
+    output.repeats = {CreateExpr(64), CreateExpr(128)};
+    output.strides = {CreateExpr(128), ge::sym::kSymbolOne};
     output.loc = att::HardwareDef::UB;
     output_shapes.push_back(output);
 
@@ -5833,8 +5894,13 @@ TEST_F(TestAscendcApiPerf, TestLoadApiUnsupportedType) {
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
+  input_shapes[0].repeats = {CreateExpr(32)};
+  input_shapes[0].strides = {ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {CreateExpr(32)};
+  output_shapes[0].repeats = {CreateExpr(32)};
+  output_shapes[0].strides = {ge::sym::kSymbolOne};
+  output_shapes[0].data_type = "int64";
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -5854,8 +5920,12 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForType) {
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
+  input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
+  input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7), ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
+  output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7)};
+  output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z4t_size, CreateExpr(7), ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -5866,7 +5936,10 @@ TEST_F(TestAscendcApiPerf, TestLoadApiForType) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_MTE2];
-  EXPECT_EQ(Str(res), "(((56 * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 238 * z0z1t_size)");
+  // 存在外抛
+  EXPECT_EQ(Str(res),
+            "(((1904 * z4t_size / (((24.1000003814697 / (block_dim)) + 8.47000026702881))) + 27.0100002288818) * 7 * "
+            "z0z1t_size)");
 }
 
 TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
@@ -5877,8 +5950,12 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  input_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  input_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  output_shapes[0].repeats = {z0z1t_size, CreateExpr(7), CreateExpr(34), z6t_size};
+  output_shapes[0].strides = {CreateExpr(7), CreateExpr(34), z6t_size, ge::sym::kSymbolOne};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 
@@ -5889,7 +5966,10 @@ TEST_F(TestAscendcApiPerf, TestStoreApiForType) {
   auto result = perf(input_shapes, output_shapes, node_ptr, pipe_res);
   EXPECT_EQ(result, ge::SUCCESS);
   Expr res = pipe_res[PipeType::AIV_MTE3];
-  EXPECT_EQ(Str(res), "(((272 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879) * 7 * z0z1t_size)");
+  // 存在外抛
+  EXPECT_EQ(Str(res),
+            "(((1904 * z6t_size / (((3.78999996185303 / (block_dim)) + 9.96000003814697))) + 12.0900001525879) * "
+            "z0z1t_size)");
 }
 
 // 测试 StoreApi API 边界条件
@@ -5933,8 +6013,12 @@ TEST_F(TestAscendcApiPerf, TestStoreApiUnsupportedType) {
 
   input_shapes[0].data_type = "int64";
   input_shapes[0].dims = {CreateExpr(32)};
+  input_shapes[0].repeats = {CreateExpr(32)};
+  input_shapes[0].strides = {CreateExpr(1)};
   output_shapes[0].data_type = "int64";
   output_shapes[0].dims = {CreateExpr(32)};
+  output_shapes[0].repeats = {CreateExpr(32)};
+  output_shapes[0].strides = {CreateExpr(1)};
   input_shapes[0].data_type_size = 8;
   output_shapes[0].data_type_size = 8;
 

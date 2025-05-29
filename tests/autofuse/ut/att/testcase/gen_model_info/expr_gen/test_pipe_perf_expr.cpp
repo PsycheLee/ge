@@ -21,7 +21,43 @@
 #include "expr_gen/pipe_perf_expr.h"
 #undef private
 #include "expr_gen/arg_list_manager.h"
+#include "ascendc_ir/ascendc_ir_core/ascendc_ir.h"
+#include "ascir_ops.h"
 
+namespace ge {
+namespace ascir {
+namespace cg {
+Status BuildEqAscendGraphND(ge::AscGraph &graph) {
+  auto s0 = ge::Symbol("S0");
+  auto s2 = ge::Symbol(2);
+  auto s3 = ge::Symbol(10);
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z2 = graph.CreateAxis("z2", s2);
+  auto z3 = graph.CreateAxis("z3", s3);
+  auto [z0T, z0t] = graph.TileSplit(z0.id);
+  auto [z0TB, z0Tb] = graph.BlockSplit(z0T->id);
+  auto data1 = graph.CreateContiguousData("input1", DT_FLOAT, {z0, z2, z3}, {{0}, {1}, {2}}, FORMAT_ND);
+  LOOP(*z0TB) {
+    LOOP(*z0T) {
+      auto load1 = Load("load1", data1).TQue(Position::kPositionVecIn, 1, 1);
+      *load1.vectorized_axis = {z0t->id, z2.id, z3.id};
+      auto eq = Eq("eq", load1, load1);
+      *eq.vectorized_axis = {z0t->id, z2.id, z3.id};
+      auto store1 = Store("store1", load1);
+      auto output1 = Output("output1", store1);
+    }
+  }
+  auto eq = graph.FindNode("eq");
+  GE_ASSERT_NOTNULL(eq);
+  eq->outputs[0].attr.vectorized_strides.resize(3);
+  eq->outputs[0].attr.vectorized_strides[0] = ge::Symbol(32);
+  eq->outputs[0].attr.vectorized_strides[1] = ge::Symbol(16);
+  eq->outputs[0].attr.vectorized_strides[2] = ge::Symbol(1);
+  return ge::SUCCESS;
+}
+}
+}
+}
 namespace att {
 static TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
 class TestPipePerfExpr : public ::testing::Test {
@@ -36,15 +72,6 @@ class TestPipePerfExpr : public ::testing::Test {
   }
   void SetUp() override
   {
-    ge::AscGraph graph("graph");
-    att::FaBeforeAutoFuse(graph);
-    att::FaAfterScheduler(graph);
-    att::FaAfterQueBufAlloc(graph);
-
-    EXPECT_NE(tuning_space, nullptr);
-    att::AscendGraphParser ascend_graph_parser(tuning_space);
-    EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
-    EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   }
   void TearDown() override
   {
@@ -53,13 +80,57 @@ class TestPipePerfExpr : public ::testing::Test {
 
 TEST_F(TestPipePerfExpr, case0)
 {
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
+  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   PipePerfExpr pipe_perf(tuning_space);
   std::map<PipeType, Expr> pipe_costs;
   EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), ge::SUCCESS);
 }
 
+TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
+{
+  dlog_setlevel(GE, 0 , 1);
+  ge::AscGraph graph("graph");
+  ASSERT_EQ(ge::ascir::cg::BuildEqAscendGraphND(graph), ge::SUCCESS);
+  TuningSpacePtr ts = std::make_shared<TuningSpace>();
+  ASSERT_NE(ts, nullptr);
+  att::AscendGraphParser ascend_graph_parser(ts);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
+  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(ts), ge::SUCCESS);
+  PipePerfExpr pipe_perf(ts);
+  std::map<PipeType, Expr> pipe_costs;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), ge::SUCCESS);
+  ASSERT_EQ(pipe_costs.size(), 3);
+  const auto &pipe_vec_cost = pipe_costs[PipeType::AIV_VEC].ToString();
+  // 外抛for循环
+  // dma==2时：((((0.659200012683868 * z0t_size) + 23.2224998474121) * Ceiling((S0 / (z0t_size)))) + 37.3699989318848)
+  // dma==1时：
+  const auto &iter = pipe_vec_cost.find("((47.1041997075081 * Ceiling((S0 / (z0t_size))) * z0t_size) + 37.3699989318848)");
+  EXPECT_TRUE(iter != std::string::npos);
+  for (const auto &pipe_cost : pipe_costs) {
+    std::cout << "pipe_cost.first: " << static_cast<int32_t>(pipe_cost.first)
+              << ", pipe_cost.second: " << pipe_cost.second << std::endl;
+  }
+}
+
 TEST_F(TestPipePerfExpr, case1)
 {
+  ge::AscGraph graph("graph");
+  att::FaBeforeAutoFuse(graph);
+  att::FaAfterScheduler(graph);
+  att::FaAfterQueBufAlloc(graph);
+
+  EXPECT_NE(tuning_space, nullptr);
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  EXPECT_EQ(ascend_graph_parser.GraphParser(graph), ge::SUCCESS);
+  EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   PipePerfExpr pipe_perf(tuning_space);
   std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeOutput, kNodeTbufData};
   std::map<PipeType, Expr> pipe_costs;

@@ -64,9 +64,20 @@ const std::map<std::string, Func> kModelMap = {
     {"SimpleLinear", LinearFunc},
     {"LoadStoreFunc", LoadStoreFunc},
 };
+void InitTensorDefaultStride(const std::vector<Expr> &data_size, std::vector<Expr> &strides) {
+  // 比如repeats = {1, 2, 3, 4}，strides = {2*3*4, 3*4, 4, 1}
+  for (size_t i = data_size.size(); i > 0UL; --i) {
+    if (i == data_size.size()) {
+      strides[i - 1] = ge::sym::kSymbolOne;
+      continue;
+    }
+    strides[i - 1] = data_size[i] * strides[i];
+  }
 }
+}  // namespace
 
-ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype, const std::vector<Expr> &dims, Expr &res) {
+ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, const std::string &output_dtype,
+                   const std::vector<Expr> &dims, Expr &res) {
   /*
   TTODO: 解耦为json文件形式
   */
@@ -95,9 +106,20 @@ ge::Status UtilSinPerf(const std::string &input_dtype, const std::string &output
     TensorShapeInfo input;
     input.data_type = input_dtype;
     input.dims = data_size;
+    input.repeats = data_size; // 默认初始化
+    input.strides.resize(data_size.size());
+    InitTensorDefaultStride(data_size, input.strides);
+    if (!input.strides.empty()) {
+      input.strides.erase(input.strides.begin());
+      input.strides.emplace_back(ge::sym::kSymbolOne);
+    }
     TensorShapeInfo output;
     output.data_type = output_dtype;
     output.dims = data_size;
+    output.repeats = data_size; // 默认初始化
+    output.strides.resize(data_size.size());
+    output.strides = data_size;
+    InitTensorDefaultStride(data_size, output.strides);
     std::vector<TensorShapeInfo> input_shapes = {input};
     std::vector<TensorShapeInfo> output_shapes = {output};
     return op(input_shapes, output_shapes, node, res);

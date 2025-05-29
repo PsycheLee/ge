@@ -109,5 +109,53 @@ REG_ASC_IR(Concat).DynamicInput("x", "T").Output("y", "T").CalcTmpBufSize("CalcC
 REG_ASC_IR(Transpose).Input("x", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_UINT16, DT_INT32, DT_UINT32, DT_FLOAT16, DT_FLOAT})
     .ApiTilingDataType("ConfusionTransposeTiling");
+REG_ASC_IR(Ge)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcGeTmpSize")
+    .UseFirstInputView()
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Eq)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcEqTmpSize")
+    .UseFirstInputView()
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64, DT_INT32})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Ne)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcNeTmpSize")
+    .UseFirstInputView()
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Gt)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcGtTmpSize")
+    .UseFirstInputView()
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64, DT_INT32})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Le)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcLeTmpSize")
+    .UseFirstInputView()
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT, DT_INT64})
+    .DataType("T2", TensorType{DT_UINT8});
+REG_ASC_IR(Lt)
+    .Input("x1", "T1")
+    .Input("x2", "T1")
+    .Output("y", "T2")
+    .CalcTmpBufSize("CalcLtTmpSize")
+    .UseFirstInputView()
+    .DataType("T1", TensorType{DT_FLOAT16, DT_FLOAT})
+    .DataType("T2", TensorType{DT_UINT8});
 }  // namespace ascir
 }

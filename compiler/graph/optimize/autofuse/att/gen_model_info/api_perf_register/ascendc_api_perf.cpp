@@ -22,6 +22,80 @@
 
 using namespace ge::sym;
 namespace att {
+namespace {
+std::string GetVecString(const std::vector<Expr> &dims) {
+  std::string output;
+  for (const auto &dim : dims) {
+    output.append(ge::SymbolicUtils::ToString(dim)).append(",");
+  }
+  return output;
+}
+
+inline std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32_t tensor_index) {
+  return (node != nullptr) ? (node->GetName() + "_output_" + std::to_string(tensor_index)) : "nil_out";
+}
+
+/** 举例:
+  repeats为{z0Tb_size, z0t_size, 2, 10,};
+  strides为{(20 * z0t_size, 20, 10, 1,};
+  vectorized_axis为{z0t, z2, z3};
+  考虑非连续场景:
+  vectorized_stride为{32, 16, 1}  非连续场景
+  连续标记为{true, true, false} {跳过,    32等于16*2,        16不等于10*2}
+                                        z0t_size与z1合轴  z1与z2不合轴
+  考虑连续场景:
+  vectorized_stride为{20, 10, 1}  连续场景
+  连续标记为{true, true, true}  {跳过     20等于10*2,        10不等于1*2}
+                                        z0t_size与z1合轴  z1与z2合轴
+  reduce场景:reduce轴会断掉连续轴的合并
+ **/
+ge::Status MergeTensorContinuousDims(const std::string &tensor_name, TensorShapeInfo &tensor) {
+  Expr axis_size;
+  std::vector<bool> is_continuous;
+  std::vector<Expr> org_dims; // 原始的dim
+  GE_ASSERT_TRUE(tensor.repeats.size() == tensor.strides.size());
+  // 使用repeat和stride重新初始化dims
+  tensor.dims.clear();
+  size_t vectorized_size = tensor.repeats.size();
+  for (size_t i = 0UL; i < vectorized_size; ++i) {
+    org_dims.emplace_back(tensor.repeats[i]);
+    is_continuous.emplace_back(true);
+  }
+  if (org_dims.empty()) {
+    org_dims.emplace_back(ge::sym::kSymbolOne);
+  } else {
+    for (size_t i = (vectorized_size - 1UL); i >= 1UL; --i) {
+      // 判断哪些轴是非连续轴
+      Expr cur_axis_stride = tensor.strides[i] * tensor.repeats[i];
+      if (cur_axis_stride != tensor.strides[i - 1UL]) {
+        is_continuous[i] = false;
+      }
+    }
+    // 合并轴
+    tensor.dims.emplace_back(org_dims[0]);
+    for (size_t i = 1UL; i <= (vectorized_size - 1UL); ++i) {
+      // 连续的两个轴合并
+      Expr product = tensor.dims.back();
+      if (is_continuous[i]) {
+        // 连续轴的dim使用合并原始轴后的两个dim乘积
+        product = org_dims[i] * product;
+        GELOGD("Got continuous axis[%zu], dim[%s] * [%s] = [%s]", i, ge::SymbolicUtils::ToString(org_dims[i]).c_str(),
+               ge::SymbolicUtils::ToString(tensor.dims.back()).c_str(),
+               ge::SymbolicUtils::ToString(product).c_str());
+        tensor.dims.pop_back();
+      } else {
+        // 非连续轴的dim使用stride
+        product = tensor.strides[i - 1UL];
+        GELOGD("Got non-continuous axis[%zu], dim[%s]", i, ge::SymbolicUtils::ToString(product).c_str());
+      }
+      tensor.dims.emplace_back(product);
+    }
+  }
+  GELOGD("Tensor[%s] shape info: merge dims:%s, org dims:%s, continuous:%s", tensor_name.c_str(),
+         tensor.GetDimExpr().c_str(), GetVecString(org_dims).c_str(), ge::ToString(is_continuous).c_str());
+  return ge::SUCCESS;
+}
+}
 // mte
 static const std::string kMoveGmToL1 = "T_LoadTscm";
 static const std::string kMoveL2ToL1 = "CopyL2ToL1";
@@ -95,6 +169,13 @@ static const std::string kWholeReduceMin = "WholeReduceMin";
 static const std::string kWholeReduceSum = "WholeReduceSum";
 static const std::string kZerosLike = "ZerosLike";
 static const std::string kWhere = "Where";
+static const std::string kGe = "Ge";
+static const std::string kEq = "Eq";
+static const std::string kNe = "Ne";
+static const std::string kGt = "Gt";
+static const std::string kLe = "Le";
+static const std::string kLt = "Lt";
+// 工具场景使用API
 static const std::string kConstant = "Constant";
 static const std::string kReduction = "Reduction";
 static const std::string kStoreReduce = "Store_Reduction";
@@ -476,16 +557,40 @@ ge::Status SoftmaxFlashV2([[maybe_unused]]const std::vector<TensorShapeInfo> &in
   return ge::SUCCESS;
 }
 
-ge::Status GetOuterParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims) {
-  GE_ASSERT_TRUE(dims.size() > 0);
+ge::Status GetOuterParams(const vector<Expr> &dims, Expr &outer_repeat, vector<Expr> &used_dims,
+                          const uint32_t dma_max_len = kDmaMaxLen) {
+  // 若dma_max_len为2:
+  // (2, 2, 2)
+  //     used_dims = {2, 2}
+  // repeat=2
+  GE_ASSERT_TRUE(!dims.empty());
   if (dims.size() == 1) {
     used_dims = {dims[0]};
     outer_repeat = ge::sym::kSymbolOne;
   } else {
-    size_t dim_size = dims.size(); 
-    used_dims = {dims[dim_size - kDmaMaxLen], dims[dim_size - 1]};
-    outer_repeat = accumulate(dims.begin(), (dims.end() - kDmaMaxLen), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+    size_t dim_size = dims.size();
+    for (int64_t i = 0L; i < static_cast<int64_t>(dma_max_len); ++i) {
+      used_dims.emplace_back(dims[dim_size - static_cast<int64_t>(dma_max_len) + i]);
+    }
+    outer_repeat =
+        accumulate(dims.begin(), (dims.end() - dma_max_len), CreateExpr(1), [](Expr a, Expr b) { return Mul(a, b); });
+    GELOGD("Got outer loop %s, used dims %s", outer_repeat.Serialize().get(), GetVecString(used_dims).c_str());
   }
+  return ge::SUCCESS;
+}
+
+ge::Status VectorSingleOutWithOuterApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                                       [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                                       [[maybe_unused]] const ge::AscNodePtr &node, std::map<PipeType, Expr> &pipe_res) {
+  GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
+  Expr res;
+  Expr outer_repeat(ge::sym::kSymbolZero);
+  vector<Expr> used_dims;
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims, 1U));
+  GE_ASSERT_SUCCESS(GetPerf(kAdd, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, res));
+  pipe_res[PipeType::AIV_VEC] = outer_repeat * res;
   return ge::SUCCESS;
 }
 
@@ -500,16 +605,17 @@ Loadapi(DataCopy from GM to UB)的性能公式：
   7. overall_mte2 = mte2 * mte2_count + H
   8. 外抛for循环：最外侧两个维度丢到循环次数里面去
 */
-ge::Status LoadApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
-              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-              [[maybe_unused]]const ge::AscNodePtr &node,
-              std::map<PipeType, Expr> &pipe_res) {
+ge::Status LoadApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                   [[maybe_unused]] const ge::AscNodePtr &node, std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   Expr res;
   Expr outer_repeat;
   vector<Expr> used_dims;
-  GE_ASSERT_SUCCESS(GetOuterParams(output_shapes[0].dims, outer_repeat, used_dims));
-  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb, input_shapes[0].data_type, output_shapes[0].data_type, used_dims, res));
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(GetPerf(kMoveGmToUb, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, res));
   pipe_res[PipeType::AIV_MTE2] = outer_repeat * res;
   return ge::SUCCESS;
 }
@@ -526,15 +632,17 @@ StoreApi(DataCopy from UB to GM)的性能公式：
   8. 外抛for循环：最外侧两个维度丢到循环次数里面去
 */
 ge::Status StoreApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
-                [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-                [[maybe_unused]]const ge::AscNodePtr &node,
-                std::map<PipeType, Expr> &pipe_res) {
+                    [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                    [[maybe_unused]] const ge::AscNodePtr &node, std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   Expr res;
   Expr outer_repeat;
   vector<Expr> used_dims;
-  GE_ASSERT_SUCCESS(GetOuterParams(output_shapes[0].dims, outer_repeat, used_dims));
-  GE_ASSERT_SUCCESS(GetPerf(kMoveUbToGm, input_shapes[0].data_type, output_shapes[0].data_type, used_dims, res));
+  auto merged_output_shapes = output_shapes[0];
+  const auto &node_name = (node != nullptr) ? (node->GetName() + "_output_0") : "nil_out";
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(node_name, merged_output_shapes));
+  GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(GetPerf(kMoveUbToGm, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, res));
   pipe_res[PipeType::AIV_MTE3] = outer_repeat * res;
   return ge::SUCCESS;
 }
@@ -657,14 +765,18 @@ Castapi的性能公式：
   fp16tofp32: (0.0147 * data_size + 20.1204) * 调用次数 + 37.37(PIPE头开销)
   fp32tofp16: (0.0087 * data_size + 20.4393) * 调用次数 + 37.37(PIPE头开销)
 */
-ge::Status CastApi([[maybe_unused]]const std::vector<TensorShapeInfo> &input_shapes,
-              [[maybe_unused]]const std::vector<TensorShapeInfo> &output_shapes,
-              [[maybe_unused]]const ge::AscNodePtr &node,
-              std::map<PipeType, Expr> &pipe_res) {
+ge::Status CastApi([[maybe_unused]] const std::vector<TensorShapeInfo> &input_shapes,
+                   [[maybe_unused]] const std::vector<TensorShapeInfo> &output_shapes,
+                   [[maybe_unused]] const ge::AscNodePtr &node, std::map<PipeType, Expr> &pipe_res) {
   GE_ASSERT_TRUE(!input_shapes.empty() && !output_shapes.empty());
   Expr res;
-  GE_ASSERT_SUCCESS(GetPerf(kCast, input_shapes[0].data_type, output_shapes[0].data_type, input_shapes[0].dims, res));
-  pipe_res[PipeType::AIV_VEC] = res;
+  Expr outer_repeat;
+  vector<Expr> used_dims;
+  auto merged_output_shapes = output_shapes[0];
+  GE_ASSERT_SUCCESS(MergeTensorContinuousDims(GetNodeOutTensorName(node, 0), merged_output_shapes));
+  GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims));
+  GE_ASSERT_SUCCESS(GetPerf(kCast, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, res));
+  pipe_res[PipeType::AIV_VEC] = outer_repeat * res;
   return ge::SUCCESS;
 }
 
@@ -1229,8 +1341,10 @@ ge::Status BrcbToOneBlockPerf(const std::string &data_type, Expr first_dim,
   Expr loop_cnt = brcb_rpt_times / brcb_max_rpt_times;
   Expr tail_rpt = brcb_rpt_times - loop_cnt * brcb_max_rpt_times;
   Expr brcb_pad = ge::sym::Ceiling(tail_rpt / (tail_rpt + CreateExpr(1)));
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {brcb_max_rpt_times * ele_per_order}, BrcbApi, brcb_repeat_perf), "Gen BrcbApi perf Failed.");
-  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {tail_rpt * ele_per_order}, BrcbApi, brcb_tail_perf), "Gen BrcbApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {brcb_max_rpt_times * ele_per_order}, BrcbApi, brcb_repeat_perf),
+                    "Gen BrcbApi perf Failed.");
+  GE_ASSERT_SUCCESS(UtilSinPerf(data_type, data_type, {tail_rpt * ele_per_order}, BrcbApi, brcb_tail_perf),
+                    "Gen BrcbApi perf Failed.");
   pipe_res[PipeType::AIV_VEC] = loop_cnt * GetPipeCost(brcb_repeat_perf, PipeType::AIV_VEC) + brcb_pad * GetPipeCost(brcb_tail_perf, PipeType::AIV_VEC);
   return ge::SUCCESS;
 }
@@ -1982,7 +2096,14 @@ REGISTER_EVAL_FUNC(kWholeReduceMax, WholeReduceMaxApi);
 REGISTER_EVAL_FUNC(kWholeReduceMin, WholeReduceMinApi);
 REGISTER_EVAL_FUNC(kWholeReduceSum, WholeReduceSumApi);
 REGISTER_EVAL_FUNC(kZerosLike, DuplicateApi);
-REGISTER_EVAL_FUNC(kWhere, VectorCompute);
+REGISTER_EVAL_FUNC(kWhere, VectorSingleOutWithOuterApi);
+REGISTER_EVAL_FUNC(kGe, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
+REGISTER_EVAL_FUNC(kEq, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
+REGISTER_EVAL_FUNC(kNe, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
+REGISTER_EVAL_FUNC(kGt, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
+REGISTER_EVAL_FUNC(kLe, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
+REGISTER_EVAL_FUNC(kLt, VectorSingleOutWithOuterApi); // 先简单处理，后续需要按照CodeGen实际接口适配
+// 工具场景
 REGISTER_EVAL_FUNC(kConstant, VectorCompute);
 REGISTER_EVAL_FUNC(kReduction, VectorCompute);
 REGISTER_EVAL_FUNC(kStoreReduce, VectorCompute);

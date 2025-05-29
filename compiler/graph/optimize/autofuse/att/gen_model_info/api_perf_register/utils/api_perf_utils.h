@@ -43,6 +43,8 @@ namespace att {
    std::string data_type;
    HardwareDef loc;
    std::vector<Expr> dims;
+   std::vector<Expr> repeats;  // tensor的repeat
+   std::vector<Expr> strides;  // tensor的stride
  };
 
  using Perf = ge::Status (*)(const std::vector<TensorShapeInfo> &input_shapes,

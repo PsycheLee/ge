@@ -19,11 +19,14 @@
 #include <queue>
 #include "arg_list_manager.h"
 #include "common/checker.h"
+#include "common/ge_common/util.h"
 
 namespace att {
+namespace {
 const Expr kVecheadcost = CreateExpr(37.37f);
 const Expr kMte2PipeHeadcost = CreateExpr(1305.67f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
+}
 ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
   Expr axis_size;
   GE_ASSERT_TRUE(tensor->repeat.size() == tensor->stride.size());
@@ -44,6 +47,8 @@ ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_s
   tensor_shape_info.data_type = tensor->data_type;
   tensor_shape_info.loc = tensor->loc;
   tensor_shape_info.data_type_size = tensor->data_type_size;
+  tensor_shape_info.repeats = tensor->repeat;
+  tensor_shape_info.strides = tensor->stride;
   return ge::SUCCESS;
 }
 
@@ -71,10 +76,12 @@ ge::Status PipePerfExpr::GetNodePerf(const NodeInfo &node, std::map<PipeType, Ex
   std::vector<TensorShapeInfo> outputs;
   GE_ASSERT_SUCCESS(GetTensorShapes(node, inputs, outputs), "Get tensor shape failed!");
   for (size_t i = 0; i < inputs.size(); i++) {
-    GELOGD("input[%zu] shape: {%s}", i, inputs[i].GetDimExpr().c_str());
+    GELOGD("node[%s, %s] input[%zu] shape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
+           inputs[i].GetDimExpr().c_str());
   }
   for (size_t i = 0; i < outputs.size(); i++) {
-    GELOGD("output[%zu] shape: {%s}", i, outputs[i].GetDimExpr().c_str());
+    GELOGD("node[%s, %s] output[%zu] shape: {%s}", node.name.c_str(), node.node_type.c_str(), i,
+           outputs[i].GetDimExpr().c_str());
   }
   auto perf_func = EvalCosts::Instance().GetFunc(node_type);
   if (perf_func == nullptr) {
