@@ -242,7 +242,7 @@ std::string DurationGenCommonCode() {
     "    if (!duration_open_now_) {\n" \
     "      return;\n" \
     "    }\n" \
-    "    case_num_ = num;\n" \
+    "    case_num_ += num;\n" \
     "  }\n" \
     "\n" \
     "  void Begin(const DurationType type) {\n" \
@@ -292,6 +292,7 @@ std::string DurationGenCommonCode() {
     "      }\n" \
     "    }\n" \
     "    iter_infos_.clear();\n" \
+    "    case_num_ = 0;\n" \
     "  }\n" \
     "private:\n";
 
@@ -299,7 +300,7 @@ std::string DurationGenCommonCode() {
     code +=
     "  DurationInfo duration_infos_[TILING_FUNC_DURATION_MAX];\n" \
     "  std::vector<IterInfo> iter_infos_;\n" \
-    "  uint32_t case_num_;\n" \
+    "  uint32_t case_num_{0};\n" \
     "};\n" \
     "\n" \
     "static inline void DurationBegin(const DurationType type) {\n" \

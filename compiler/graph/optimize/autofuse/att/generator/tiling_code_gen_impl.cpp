@@ -519,8 +519,6 @@
      tiling_data_vars.insert(input_vars.begin(), input_vars.end());
      auto scope_names = GetHardwareNames(args_manager.GetTotalHardwareCons(config_.do_variable_replace));
      tiling_data_vars.insert(scope_names.begin(), scope_names.end());
-     auto const_vars = GetConstVarNames(args_manager.GetConstVars());
-     tiling_data_vars.insert(const_vars.begin(), const_vars.end());
      auto search_vars = GetVarsNames(args_manager.GetSearchableVars());
      tiling_data_vars.insert(search_vars.begin(), search_vars.end());
      const auto &post_datas = tiling_data_manager_.GetTilingDataWithAnnotation(
