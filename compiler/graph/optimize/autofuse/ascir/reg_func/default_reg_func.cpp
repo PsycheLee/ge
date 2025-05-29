@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "defalut_reg_func.h"
-
 #include <cstdint>
 #include <algorithm>
 
@@ -67,5 +66,41 @@ std::vector<std::unique_ptr<ge::TmpBufDesc>> GetInputDataSizeTmpBuffer(const ge:
     return GetTmpBuffer(total_size);
 }
 
+std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcBinaryApiTmpSize(const ge::AscNode &node)
+{
+  AscNodeInputs node_inputs = node.inputs;
+  // second input is scalar
+  if (node_inputs[1].attr.repeats.empty()) {
+    GELOGD("Node %s[%s] input[%u] repeats is empty", node.GetTypePtr(), node.GetNamePtr(), 1);
+    return CalcDefaultTmpSize(node);
+  }
+
+  // second input is ub_scalar
+  bool is_ub_scalar = false;
+  uint32_t i = 0;
+  for (; i < node_inputs[1].attr.repeats.size(); i++) {
+    GELOGD("Node %s[%s] input[%u] repeat[%u] is : %s", node.GetTypePtr(), node.GetNamePtr(), 1, i,
+           node_inputs[1].attr.repeats[i].Serialize());
+    if (node_inputs[1].attr.repeats[i] == Symbol(1)) {
+      continue;
+    } else {
+      break;
+    }
+  }
+  if (i == node_inputs[1].attr.repeats.size()) {
+    is_ub_scalar = true;
+  }
+  if (is_ub_scalar) {
+    GELOGD("Node %s[%s] input[%u] is ub scalar", node.GetTypePtr(), node.GetNamePtr(), 1);
+    return CalcDefaultTmpSize(node);
+  }
+  GELOGD("Node %s[%s] input[%u] is tensor", node.GetTypePtr(), node.GetNamePtr(), 1);
+  // second input is tensor
+  std::vector<std::unique_ptr<ge::TmpBufDesc>> tmpBufDescs;
+  auto tmp_size = ge::Symbol(0);
+  ge::TmpBufDesc desc = {tmp_size, -1};
+  tmpBufDescs.emplace_back(std::make_unique<ge::TmpBufDesc>(desc));
+  return tmpBufDescs;
+}
 }
 }

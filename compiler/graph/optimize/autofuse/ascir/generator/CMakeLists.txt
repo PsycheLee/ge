@@ -16,6 +16,7 @@ add_library(ascir_builtin_ops SHARED
         ../reg_func/logical_or.cpp
         ../reg_func/sigmoid.cpp
         ../reg_func/sign.cpp
+        ../reg_func/sub.cpp
         ../reg_func/truediv.cpp
         ../reg_func/isnan.cpp
         ../reg_func/tanh.cpp
@@ -72,6 +73,7 @@ target_sources(aihac_codegen PRIVATE
     ../reg_func/logical_or.cpp
     ../reg_func/sigmoid.cpp
     ../reg_func/sign.cpp
+    ../reg_func/sub.cpp
     ../reg_func/truediv.cpp
     ../reg_func/isnan.cpp
     ../reg_func/tanh.cpp
@@ -89,4 +91,5 @@ target_include_directories(aihac_codegen PRIVATE
     ${METADEF_DIR}/inc/graph/ascendc_ir
     ${METADEF_DIR}/inc/external
     ${METADEF_DIR}/graph/ascendc_ir/generator
+    ${ops_header_dir}
 )

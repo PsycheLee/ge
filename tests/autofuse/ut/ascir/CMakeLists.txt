@@ -17,6 +17,7 @@ add_library(test_ascir_ut OBJECT
     reg_func/test_reg_func_rsqrt.cpp
     reg_func/test_reg_func_sigmoid.cpp
     reg_func/test_reg_func_sign.cpp
+    reg_func/test_reg_func_sub.cpp
     reg_func/test_reg_func_tanh.cpp
     reg_func/test_reg_func_truediv.cpp
     reg_func/test_reg_func_where.cpp

@@ -128,7 +128,7 @@ REG_ASC_IR(All).Input("x", "T").Output("y", "T").CalcTmpBufSize("CalcReduceTmpSi
 
 REG_ASC_IR(Add).Input("x1", "T").Input("x2", "T").Output("y", "T")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
-REG_ASC_IR(Sub).Input("x1", "T").Input("x2", "T").Output("y", "T")
+REG_ASC_IR(Sub).Input("x1", "T").Input("x2", "T").Output("y", "T").CalcTmpBufSize("CalcSubTmpSize")
     .DataType("T", TensorType{DT_INT16, DT_INT32, DT_FLOAT16, DT_FLOAT});
 REG_ASC_IR(Div).Input("x1", "T").Input("x2", "T").Output("y", "T").CalcTmpBufSize("CalcDivTmpSize")
     .DataType("T", TensorType{DT_FLOAT16, DT_FLOAT});

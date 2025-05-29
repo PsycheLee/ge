@@ -19,7 +19,7 @@ namespace ge {
 namespace ascir {
 std::vector<std::unique_ptr<ge::TmpBufDesc>> CalcDivTmpSize(const ge::AscNode &node)
 {
-    return CalcDefaultTmpSize(node);
+  return CalcBinaryApiTmpSize(node);
 }
 }
 }
