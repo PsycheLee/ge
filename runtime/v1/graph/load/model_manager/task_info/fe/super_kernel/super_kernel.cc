@@ -28,6 +28,7 @@ Status SuperKernel::Launch(rtStream_t stream, const uint32_t dump_flag,
   rtArgsEx_t args_ex = {};
   args_ex.args = device_args_addr_;
   args_ex.argsSize = static_cast<uint32_t>(sizeof(args));
+  args_ex.isNoNeedH2DCopy = 1U;
   GE_CHK_RT_RET(rtKernelLaunchWithFlagV2(func_stub, block_dim_, &args_ex, nullptr, stream, dump_flag, nullptr));
   return SUCCESS;
 }

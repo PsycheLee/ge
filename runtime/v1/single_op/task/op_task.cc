@@ -581,6 +581,7 @@ Status TbeOpTask::ExtendArgSizeIfNeed(size_t new_size) {
   arg_size_ = new_size;
   args_ex_.args = args_.get();
   args_ex_.argsSize = static_cast<uint32_t>(arg_size_);
+  args_ex_.isNoNeedH2DCopy = 0U;
   return SUCCESS;
 }
 
@@ -1652,6 +1653,7 @@ void AiCpuCCTask::SetKernelArgs(std::unique_ptr<uint8_t[]> args, const size_t ar
   arg_size_ = arg_size;
   args_ex_.args = args_.get();
   args_ex_.argsSize = static_cast<uint32_t>(arg_size_);
+  args_ex_.isNoNeedH2DCopy = 0U;
 }
 
 void AiCpuCCTask::SetSoName(const std::string &so_name) { so_name_ = so_name; }
