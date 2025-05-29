@@ -21,6 +21,8 @@ bool SliceSplitFusionStrategy::CanFuse(const NodePtr &node1, const NodePtr &node
   // node2为slice和split类型时，不支持垂直向前融合
   if (BackendUtils::IsVertical(node1, node2) && 
       (attr1->GetFuseType() != loop::FuseType::kSliceSplit && attr2->HasFuseType(loop::FuseType::kSliceSplit))) {
+    GELOGD("node1 %s(not Split/Slice) and node2 %s(Split/Slice) can not fuse", node1->GetName().c_str(),
+           node2->GetName().c_str());
     return false;
   }
   if (BackendUtils::IsVertical(node1, node2) &&

@@ -38,8 +38,44 @@ constexpr int32_t kBaseOfIntegerValue = 10;
 const char_t *const kNpuCollectPath = "NPU_COLLECT_PATH";
 const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
 const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
+
+enum class DumpGraphLevel:int64_t {
+  kDumpGraphLevel1 = 1,
+};
 } // namespace
 
+bool IsStrNotNum(const std::string &val) {
+  return std::any_of(val.begin(), val.end(), [](char c) { return !isdigit(c); });
+}
+
+bool NeedDumpGraphByWhitelist(const std::string &env_val, const std::string &suffix) {
+  const auto &whitelist_names = StringUtils::Split(env_val, '|');
+  return std::any_of(whitelist_names.begin(), whitelist_names.end(), [&](const std::string &name) {
+    return suffix.find(name) != std::string::npos;
+  });
+}
+
+bool NoNeedDumpGraphBySuffix(const std::string &suffix) {
+  char_t dump_graph_level_str[MMPA_MAX_PATH] = {'\0'};
+  const int32_t res = mmGetEnv(kDumpGraphLevel, &(dump_graph_level_str[0U]), static_cast<uint32_t>(MMPA_MAX_PATH));
+  if (res != EN_OK) {
+    return false;
+  }
+
+  const std::string env_val(dump_graph_level_str);
+  if (IsStrNotNum(env_val)) {
+    return !NeedDumpGraphByWhitelist(env_val, suffix);
+  }
+
+  const int64_t dump_graph_level = std::strtol(dump_graph_level_str, nullptr, kBaseOfIntegerValue);
+  if (dump_graph_level == static_cast<int64_t>(DumpGraphLevel::kDumpGraphLevel1)) {
+    return false;
+  }
+
+  GELOGW("DUMP_GRAPH_LEVEL %ld is invalid, no need dump", dump_graph_level);
+  return true;
+}
 
 bool IsNoNeedDump() {
   char dump_ge_graph[MMPA_MAX_PATH] = {'\0'};
@@ -94,7 +130,7 @@ std::stringstream GetDumpGraphPrefixAndCreateDir(const std::string &module_name)
 
 void AutofuseUtils::DumpGraphToOnnx(const ge::ComputeGraph &compute_graph, const std::string &module_name,
                                     const std::string &suffix) {
-  if (IsNoNeedDump()) {
+  if (IsNoNeedDump() || NoNeedDumpGraphBySuffix(suffix)) {
     return;
   }
 
@@ -104,7 +140,7 @@ void AutofuseUtils::DumpGraphToOnnx(const ge::ComputeGraph &compute_graph, const
 
 void AutofuseUtils::DumpGEGraph(const ge::ComputeGraphPtr &graph, const std::string &module_name,
                                 const std::string &suffix) {
-  if (IsNoNeedDump()) {
+  if (IsNoNeedDump() || NoNeedDumpGraphBySuffix(suffix)) {
     return;
   }
 

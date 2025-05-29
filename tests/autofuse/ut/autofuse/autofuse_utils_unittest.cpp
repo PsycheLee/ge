@@ -553,4 +553,53 @@ TEST_F(AutofuseUtilsTest, DumpGraphToOnnx_ok3) {
   unsetenv(kAscendWorkPathEnvName);
 }
 
+TEST_F(AutofuseUtilsTest, NoNeedDumpGraphBySuffix_ok) {
+  auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data1");
+  auto data2 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Data2");
+  auto addn1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {2,2,3,4}).InCnt(2).OutCnt(1).OutNames({"y"})
+                   .Build("AddN1");
+  auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                   .OutNames({"y"}).Build("Shape");
+  DEF_GRAPH(g) {
+    CHAIN(NODE(data1)->EDGE(0, 0)->NODE(addn1));
+    CHAIN(NODE(data2)->EDGE(0, 1)->NODE(addn1));
+    CHAIN(NODE(addn1)->EDGE(0, 0)->NODE(shape)->NODE("NetOutput", kNetOutputType));
+  };
+  auto graph = ToComputeGraph(g);
+  for (const auto &node : graph->GetAllNodes()) {
+    SetAttrsGroup(node);
+  }
+  EXPECT_EQ(graph->GetAllNodesSize(), 5);
+
+  const char_t *const kDumpGEGraph = "DUMP_GE_GRAPH";
+  const char_t *const kDumpGraphPath = "DUMP_GRAPH_PATH";
+  const char_t *const kDumpGraphLevel = "DUMP_GRAPH_LEVEL";
+  setenv(kDumpGEGraph, "2", 1);
+  setenv(kDumpGraphPath, "./tmp111", 1);
+  // 不设置DUMP_GRAPH_LEVEL，不dump
+  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "");
+  system(("rm -rf " + std::string("./tmp111")).c_str());
+
+  setenv(kDumpGraphLevel, "one", 1);
+  // suffix为空不dump
+  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "");
+  system(("rm -rf " + std::string("./tmp111")).c_str());
+  // suffix不为空
+  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "tmp_suffix");
+  system(("rm -rf " + std::string("./tmp111")).c_str());
+  // suffix不为空，DUMP_GRAPH_LEVEL = 1
+  setenv(kDumpGraphLevel, "1", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "tmp");
+  system(("rm -rf " + std::string("./tmp111")).c_str());
+  // suffix不为空，DUMP_GRAPH_LEVEL = 2
+  setenv(kDumpGraphLevel, "2", 1);
+  AutofuseUtils::DumpGraphToOnnx(*graph, "tmp_module_name", "tmp");
+  system(("rm -rf " + std::string("./tmp111")).c_str());
+  unsetenv(kDumpGEGraph);
+  unsetenv(kDumpGraphPath);
+  unsetenv(kDumpGraphLevel);
+}
+
 }  // namespace ge
