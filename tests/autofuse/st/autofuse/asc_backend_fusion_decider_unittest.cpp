@@ -2238,6 +2238,25 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateDataAndOutputI
   }
 }
 
+/**
+ *           netoutput1
+ *          /    |     \
+ * shapeNo1  shapeNo2  concat
+ *        \/        /  | \
+ *       huberLoss1    |  \
+ *      /       |      |   \
+ * data1  data2    data3   data4
+ *
+ ********************************
+ *           netoutput1
+ *          /    |   |
+ * shapeNo1 shapeNo2 |
+ *        \/         |
+ *        FusedAscBc_1
+ *       /    |  \   \
+ *     /      |   \   \
+ * data1   data2 data3 data4
+ */
 TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRefsFusedComputeGraph_Ok) {
   auto data1 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("data1");
@@ -2247,12 +2266,12 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
                    .OutNames({"y"}).Build("data3");
   auto data4 = OP_CFG("Data").TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(0).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("data4");
-  auto huber_loss1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
+  auto huber_loss1 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(2).InNames({"x"})
                          .OutNames({"y"}).Build("HuberLoss1");
-  auto add = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
-                 .OutNames({"y"}).Build("Add");
   auto shape = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
                    .OutNames({"y"}).Build("ShapeNo1");
+  auto shape2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(1).OutCnt(1).InNames({"x"})
+                    .OutNames({"y"}).Build("ShapeNo2");
   auto huber_loss2 = OP_CFG(kAscBackendType).TensorDesc(FORMAT_ND, DT_FLOAT, {1,2,3,4}).InCnt(3).OutCnt(1).InNames({"x"})
                          .OutNames({"y"}).Build("HuberLoss2");
   DEF_GRAPH(g1) {
@@ -2260,12 +2279,13 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
     CHAIN(NODE(data2)->EDGE(0, 1)->NODE(huber_loss1));
     CHAIN(NODE(data3)->EDGE(0, 2)->NODE(huber_loss1));
     CHAIN(NODE(data3)->EDGE(0, 1)->NODE(huber_loss2));
-    CHAIN(NODE(data4)->EDGE(0, 0)->NODE(add));
-    CHAIN(NODE(add)->EDGE(0, 2)->NODE(huber_loss2));
+    CHAIN(NODE(data4)->EDGE(0, 2)->NODE(huber_loss2));
     CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(shape));
-    CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(huber_loss2));
+    CHAIN(NODE(huber_loss1)->EDGE(0, 0)->NODE(shape2));
+    CHAIN(NODE(huber_loss1)->EDGE(1, 0)->NODE(huber_loss2));
     CHAIN(NODE(shape)->EDGE(0, 0)->NODE("NetOutput", kNetOutputType));
-    CHAIN(NODE(huber_loss2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(shape2)->EDGE(0, 1)->NODE("NetOutput", kNetOutputType));
+    CHAIN(NODE(huber_loss2)->EDGE(0, 2)->NODE("NetOutput", kNetOutputType));
   };
   auto graph = ToComputeGraph(g1);
   for (const auto &node : graph->GetAllNodes()) {
@@ -2288,7 +2308,7 @@ TEST_F(AscBackendFusionDeciderTest, AscBackendFusionDecider_UpdateNetoutputMulRe
 
   AscBackendPostProcessor post_processor;
   EXPECT_EQ(post_processor.Do(graph), SUCCESS);
-
+  BackendUtils::UpdateFusedAscBackendNetOutput(fused_node);
   auto &fused_compute_graph = fused_attr->GetFuseComputeGraph();
   ASSERT_NE(fused_compute_graph, nullptr);
   auto output_size = fused_node->GetAllOutDataAnchorsSize();

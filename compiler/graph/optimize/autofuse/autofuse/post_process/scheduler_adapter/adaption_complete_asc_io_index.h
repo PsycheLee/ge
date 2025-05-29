@@ -41,49 +41,6 @@ inline Status SetOutputIndex(const NodePtr &output_node, int64_t index) {
   return SUCCESS;
 }
 
-inline Status UpdateFusedAscBackendNetOutput(const ComputeGraphPtr &fused_compute_graph) {
-  const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
-  GE_ASSERT_NOTNULL(netoutput);
-  std::vector<InDataAnchorPtr> in_data_anchors;
-  for (const auto &netoutput_in_anchor : netoutput->GetAllInDataAnchors()) {
-    GE_ASSERT_NOTNULL(netoutput_in_anchor);
-    in_data_anchors.push_back(netoutput_in_anchor);
-  }
-
-  // Eliminate Duplicates
-  RemoveDuplicatesConditional(in_data_anchors, [](const InDataAnchorPtr &a, const InDataAnchorPtr &b) {
-    return a->GetPeerOutAnchor() == b->GetPeerOutAnchor();
-  });
-  std::vector<int32_t> in_data_anchor_indexes;
-  for (const auto &in_data_anchor : in_data_anchors) {
-    GE_ASSERT_NOTNULL(in_data_anchor);
-    in_data_anchor_indexes.push_back(in_data_anchor->GetIdx());
-  }
-
-  // 创建新的NetOutput, 把去重后原来NetOutput的输入anchor移过来
-  const auto net_output_node = BackendUtils::CreateNetOutput(fused_compute_graph, in_data_anchors.size());
-  GE_ASSERT_NOTNULL(net_output_node);
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(net_output_node, netoutput, in_data_anchor_indexes, {}));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(fused_compute_graph, netoutput));
-  NodeUtils::UnlinkAll(*netoutput);
-  return SUCCESS;
-}
-
-inline Status UpdateIndexForFusedAscBackendNode(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
-  for (const auto &node : ge_or_fused_asc_backend_graph->GetDirectNode()) {
-    if (node->GetType() != kFusedAscBackendType) {
-      continue;
-    }
-    GELOGI("FusedAscBackend node(%s), type:%s.", node->GetName().c_str(), node->GetType().c_str());
-    const auto *attr = BackendUtils::GetNodeAutoFuseAttr(node);
-    GE_ASSERT_NOTNULL(attr);
-    auto &fused_compute_graph = attr->GetFuseComputeGraph();
-    GE_ASSERT_NOTNULL(fused_compute_graph);
-    GE_ASSERT_SUCCESS(UpdateFusedAscBackendNetOutput(fused_compute_graph));
-  }
-  return SUCCESS;
-}
-
 inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
   // asc graph输入输出index值对应设置
   int64_t index = -1;
@@ -116,9 +73,6 @@ inline Status CompleteAscIoIndex(AscGraph &asc_graph, const NodePtr &asc_node) {
 
 inline Status CompleteIndexAttrForAscGraph(const ComputeGraphPtr &ge_or_fused_asc_backend_graph) {
   GE_ASSERT_SUCCESS(ProcessAscBackendNodes(ge_or_fused_asc_backend_graph, CompleteAscIoIndex, "complete_asc_io_index"));
-
-  // 针对FusedAscBackendNode节点，删除其NetOutput节点上的冗余的in_anchors
-  GE_ASSERT_SUCCESS(UpdateIndexForFusedAscBackendNode(ge_or_fused_asc_backend_graph));
   return SUCCESS;
 }
 }  // namespace asc_adapt

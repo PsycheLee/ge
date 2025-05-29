@@ -340,6 +340,9 @@ Status FusionStrategySolver::Fuse(const ComputeGraphPtr &graph) const {
     if ((attr == nullptr) || (attr->GetFuseComputeGraph() == nullptr)) {
       continue;
     }
+    GE_ASSERT_SUCCESS(
+        BackendUtils::UpdateSubgraphOutputAttr(attr->GetFuseComputeGraph(), fused_ascbc_node->shared_from_this()));
+    GE_ASSERT_SUCCESS(BackendUtils::UpdateFusedAscBackendNetOutput(fused_ascbc_node->shared_from_this()));
     const auto fused_graph_attr = attr->GetFuseComputeGraph()->GetAttrsGroup<AutoFuseAttrs>();
     if ((fused_graph_attr == nullptr) || GetInterAttrs(fused_graph_attr).possible_fusion_nodes.empty()) {
       continue;

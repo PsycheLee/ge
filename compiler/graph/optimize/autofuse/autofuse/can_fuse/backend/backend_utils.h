@@ -288,6 +288,17 @@ class BackendUtils {
   static Status UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, const NodePtr &node);
 
   /**
+   * 该函数用于更新FusedAscBackend子图的NetOutput节点的输入anchor与外部FusedAscBackend节点的输出保持一致
+   * 主要逻辑包括：
+   * 在FusedAscBackend子图中根据NetOutput节点输入anchor的输出peer_out_anchor判断其是否为同一个
+   * 对同一个peer_out_anchor输出的进行去重后更新NetOutput节点，保证其与FusedAscBackend节点的输出一致
+   *
+   * @param node 需要处理的节点指针
+   * @return 返回 SUCCESS 表示更新成功，否则返回错误状态
+   */
+  static Status UpdateFusedAscBackendNetOutput(const NodePtr &node);
+
+  /**
    * 该函数用于更新子图的输出节点列表，删除指定的输出节点索引。
    * 主要逻辑包括：
    * 1. 根据 subgraph_link_map 中的索引，确定需要删除的输出节点位置。

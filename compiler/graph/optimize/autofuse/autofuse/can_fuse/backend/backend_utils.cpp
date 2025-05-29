@@ -1266,11 +1266,17 @@ Status BackendUtils::GetNodeFusedGraph(const NodePtr &node, ComputeGraphPtr &fus
 
 void BackendUtils::GetOutputMap(const std::vector<std::pair<int32_t, int32_t>> &link_map,
                                 const uint32_t node_out_node_size, std::vector<int32_t> &node_output_map) {
+  std::vector<std::pair<int32_t, int32_t>> temp_link_map = link_map;
   for (auto i = 0U; i < node_out_node_size; i++) {
-    auto it = std::find_if(link_map.begin(), link_map.end(), [i](const std::pair<int32_t, int32_t> &pair) {
+    if (temp_link_map.empty()){
+      node_output_map.push_back(i);
+      continue;
+    }
+    auto it = std::find_if(temp_link_map.begin(), temp_link_map.end(), [i](const std::pair<int32_t, int32_t> &pair) {
       return static_cast<uint32_t>(pair.first) == i;
     });
-    if (it != link_map.end()) {
+    if (it != temp_link_map.end()) {
+      temp_link_map.erase(it);
       continue;
     }
 
@@ -1312,6 +1318,54 @@ Status BackendUtils::UpdateSubgraphOutputAttr(const ComputeGraphPtr &subgraph, c
   } else {
     GE_ASSERT_SUCCESS(ResetFusedSubgraphOutputsAttr(node));
   }
+  return SUCCESS;
+}
+
+inline Status UpdateFusedAscBackendNetOutputReally(const ComputeGraphPtr &fused_compute_graph,
+                                                   const std::vector<int32_t> &in_data_anchor_indexes) {
+  const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netoutput);
+  // 创建新的NetOutput, 把需要保留的输入anchor_index保留下来
+  const auto net_output_node = BackendUtils::CreateNetOutput(fused_compute_graph, in_data_anchor_indexes.size());
+  GE_ASSERT_NOTNULL(net_output_node);
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(net_output_node, netoutput, in_data_anchor_indexes, {}));
+  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(fused_compute_graph, netoutput));
+  NodeUtils::UnlinkAll(*netoutput);
+  return SUCCESS;
+}
+
+Status BackendUtils::UpdateFusedAscBackendNetOutput(const NodePtr &node) {
+  const auto *attr = BackendUtils::GetNodeAutoFuseAttr(node);
+  GE_ASSERT_NOTNULL(attr);
+  auto &fused_compute_graph = attr->GetFuseComputeGraph();
+  GE_ASSERT_NOTNULL(fused_compute_graph);
+  const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
+  GE_ASSERT_NOTNULL(netoutput);
+  std::vector<InDataAnchorPtr> in_data_anchors;
+  for (const auto &netoutput_in_anchor : netoutput->GetAllInDataAnchors()) {
+    GE_ASSERT_NOTNULL(netoutput_in_anchor);
+    in_data_anchors.push_back(netoutput_in_anchor);
+  }
+  size_t in_anchor_size = in_data_anchors.size();
+  // Eliminate Duplicates
+  asc_adapt::RemoveDuplicatesConditional(in_data_anchors, [](const InDataAnchorPtr &a, const InDataAnchorPtr &b) {
+    return a->GetPeerOutAnchor() == b->GetPeerOutAnchor();
+  });
+
+  if (in_data_anchors.size() == in_anchor_size) {
+    // 去重后数量无变化，无需更新netoutput
+    GELOGD("node %s(%s) no need update NetOutput and in anchor size:%zu", node->GetNamePtr(), node->GetType().c_str(),
+           in_anchor_size);
+    return SUCCESS;
+  }
+  std::vector<int32_t> in_data_anchor_indexes;
+  for (const auto &in_data_anchor : in_data_anchors) {
+    GE_ASSERT_NOTNULL(in_data_anchor);
+    in_data_anchor_indexes.push_back(in_data_anchor->GetIdx());
+  }
+  GELOGD("node %s(%s) UpdateFusedAscBackendNetOutput in_data_anchor_indexes:%s", node->GetNamePtr(),
+         node->GetType().c_str(), AutofuseUtils::VectorToStr(in_data_anchor_indexes).c_str());
+  UpdateFusedAscBackendNetOutputReally(fused_compute_graph, in_data_anchor_indexes);
   return SUCCESS;
 }
 
@@ -1905,19 +1959,6 @@ bool BackendUtils::IsVertical(const NodePtr &node1, const NodePtr &node2) {
   return false;
 }
 
-inline Status UpdateFusedAscBackendNetOutput(const ComputeGraphPtr &fused_compute_graph,
-                                             const std::vector<int32_t> &in_data_anchor_indexes) {
-  const auto netoutput = fused_compute_graph->GetOrUpdateNetOutputNode();
-  GE_ASSERT_NOTNULL(netoutput);
-  // 创建新的NetOutput, 把需要保留的输入anchor_index保留下来
-  const auto net_output_node = BackendUtils::CreateNetOutput(fused_compute_graph, in_data_anchor_indexes.size());
-  GE_ASSERT_NOTNULL(net_output_node);
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::ReplaceNodeDataAnchors(net_output_node, netoutput, in_data_anchor_indexes, {}));
-  GE_ASSERT_GRAPH_SUCCESS(GraphUtils::RemoveNodeWithoutRelink(fused_compute_graph, netoutput));
-  NodeUtils::UnlinkAll(*netoutput);
-  return SUCCESS;
-}
-
 Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
   // 如果ascbackend和fusedascbackend融合，ascbackend原来依赖输出一个引用，fusedascbackend链接的这个输入可能是多个引用，这个时候如果需要
   // ascbackend被融合进fusedascbackend，fused_subgraph_outputs就不对了，需要重置fused_subgraph_outputs属性
@@ -1963,7 +2004,7 @@ Status BackendUtils::ResetFusedSubgraphOutputsAttr(const NodePtr &node) {
     }
     GELOGD("node %s(%s) UpdateFusedAscBackendNetOutput in_data_anchor_indexes:%s", node->GetNamePtr(),
            node->GetType().c_str(), AutofuseUtils::VectorToStr(in_data_anchor_indexes).c_str());
-    UpdateFusedAscBackendNetOutput(autofuse_attr->GetFuseComputeGraph(), in_data_anchor_indexes);
+    UpdateFusedAscBackendNetOutputReally(autofuse_attr->GetFuseComputeGraph(), in_data_anchor_indexes);
   }
   GetInterAttrs(autofuse_attr).fused_subgraph_outputs = new_outputs;
   GELOGI("reset node %s(%s) fused subgraph outputs attr success, new fused subgraph outputs size: %zu.",

@@ -191,18 +191,23 @@ Status NodeFuseInfo::GetNodeOutputMap(const NodePtr &node1, const NodePtr &node2
   return SUCCESS;
 }
 
-Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, const uint32_t node_out_node_size,
+// 如果anchor没有连边关系，占据一个位置
+Status NodeFuseInfo::GetNodeOutputIndex(const NodePtr &node, uint32_t &node_out_node_size,
                                         const uint32_t node_out_data_size,
                                         std::vector<uint32_t> &node_output_index) const {
-  node_output_index.resize(node_out_node_size);
-  auto index = 0U;
+  node_out_node_size = 0U;
   for (auto node_output = 0U; node_output < node_out_data_size; node_output++) {
     const auto node_out_anchor = node->GetOutDataAnchor(node_output);
     GE_ASSERT_NOTNULL(node_out_anchor);
     const auto out_size = node_out_anchor->GetPeerInDataAnchors().size();
+    if (out_size == 0U) {
+      node_out_node_size++;
+      node_output_index.push_back(node_output);
+      continue;
+    }
     for (size_t i = 0U; i < out_size; i++) {
-      GE_ASSERT_TRUE(index < node_out_node_size, "size %zu VS size %zu", index, node_out_node_size);
-      node_output_index[index++] = node_output;
+      node_out_node_size++;
+      node_output_index.push_back(node_output);
     }
   }
   return SUCCESS;
@@ -229,8 +234,6 @@ Status NodeFuseInfo::UpdateNodeFuseInfo(const NodePtr &node1, const NodePtr &nod
   node2_in_data_size_ = node2->GetAllInDataAnchorsSize();
   node1_out_data_size_ = node1->GetAllOutDataAnchorsSize();
   node2_out_data_size_ = node2->GetAllOutDataAnchorsSize();
-  node1_out_node_size_ = node1->GetOutDataNodesSize();
-  node2_out_node_size_ = node2->GetOutDataNodesSize();
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node1, node1_out_node_size_, node1_out_data_size_, node1_output_index_));
   GE_ASSERT_SUCCESS(GetNodeOutputIndex(node2, node2_out_node_size_, node2_out_data_size_, node2_output_index_));
   GE_ASSERT_SUCCESS(GetSubgraphSameInputIndex(node1, node2, same_input_map_));

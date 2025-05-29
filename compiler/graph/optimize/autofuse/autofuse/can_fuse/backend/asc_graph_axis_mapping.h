@@ -192,7 +192,7 @@ struct NodeFuseInfo {
    * @param node_output_index 输出索引信息的向量，用于存储结果
    * @return 返回 SUCCESS 表示操作成功，否则返回 FAILED
    */
-  Status GetNodeOutputIndex(const NodePtr &node, const uint32_t node_out_node_size, const uint32_t node_out_data_size,
+  Status GetNodeOutputIndex(const NodePtr &node, uint32_t &node_out_node_size, const uint32_t node_out_data_size,
                             std::vector<uint32_t> &node_output_index) const;
 
   /**
