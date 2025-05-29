@@ -633,7 +633,7 @@ class BackendUtils {
   static Status GetPreAscNode(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor, NodePtr &asc_node);
   static Status GetViewOpNextNodeByLoad(const NodePtr &load_node, NodePtr &finded_node);
   static Status UpdateBroadcastInfoToLoad(AscGraph &asc_graph);
-  static Status FusedBackSteppingViewOp(const NodePtr &asc_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info);
+  static Status FusedBackSteppingViewOp(const NodePtr &data_node, const NodePtr &load_node, ViewOpAttrInfo &attr_info);
   static Status FusedBackSteppingViewOpBroadcast(TensorAttrInfo &temp_graph_attr, TensorAttrInfo &temp_load_attr,
                                                  ViewOpAttrInfo &attr_info);
   static Status GetPreAscNodeAttrs(const NodePtr &parent_node, const InDataAnchorPtr &peer_in_anchor,

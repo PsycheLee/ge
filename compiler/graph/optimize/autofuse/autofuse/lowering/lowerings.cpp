@@ -1257,7 +1257,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
   GE_ASSERT(!num_split_list.empty());
 
   vector<int64_t> size_splits_list = {};
-  if (node->GetType() == "SplitVD") {
+  if (node->GetType() == "SplitVD" || node->GetType() == "SplitV") {
     GE_WARN_ASSERT(GetListIntByInputOrAttr(node, size_splits_list, "size_splits", "size_splits") == GRAPH_SUCCESS);
     GE_ASSERT(!size_splits_list.empty());
     for (size_t i = 0; i < size_splits_list.size(); ++i) {
@@ -1270,7 +1270,7 @@ graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Ex
 }
 
 graphStatus LowerSplit(const NodePtr &node) {
-  const int32_t input_idx = node->GetAllInDataAnchorsSize() == 1U ? 0 : 1;
+  const int32_t input_idx = node->GetType() == "Split" ? 1 : 0;
   const auto x_anchor = node->GetInDataAnchor(input_idx);
   GE_ASSERT_NOTNULL(x_anchor);
   vector<ge::Expression> x_dims;
@@ -1469,6 +1469,7 @@ REGISTER_LOWERING_WITH_EXISTED(StridedSliceD, LowerStridedSlice);
 REGISTER_LOWERING_WITH_EXISTED(Split, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitD, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(SplitVD, LowerSplit);
+REGISTER_LOWERING_WITH_EXISTED(SplitV, LowerSplit);
 REGISTER_LOWERING_WITH_EXISTED(Transpose, LowerTranspose);
 REGISTER_LOWERING_WITH_EXISTED(TransposeD, LowerTranspose);
 
