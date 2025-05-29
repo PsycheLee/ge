@@ -968,7 +968,6 @@ Status GraphManager::PreRunOptimizeOriginalGraph(const GraphNodePtr &graph_node,
 
   GM_RUN_AND_DUMP_PERF("RefineRunningPrecision",
       stages.optimizer.OptimizeOriginalGraphJudgePrecisionInsert, compute_graph);
-  
   AutofuseOptimize autofuser;
   GE_CHK_STATUS_RET(autofuser.Run(compute_graph, inputs), "Failed to auto fuse optimize for graph:%s",
       compute_graph->GetName().c_str());

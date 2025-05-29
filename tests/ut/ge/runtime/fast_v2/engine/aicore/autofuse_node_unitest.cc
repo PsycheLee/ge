@@ -30,7 +30,6 @@
 #include "kernel/common_kernel_impl/tiling.h"
 #include "stub/gert_runtime_stub.h"
 
-
 extern std::string g_qos_manager_stub_mock;
 
 using namespace ge;
@@ -40,6 +39,7 @@ namespace gert {
 namespace kernel {
 std::vector<std::string> InferShapeKernelTrace(const KernelContext *context);
 }
+
 namespace {
 std::string GetAutofuseSoPath() {
   std::string cmake_binary_path = CMAKE_BINARY_DIR;
@@ -48,7 +48,7 @@ std::string GetAutofuseSoPath() {
 
 ge::ComputeGraphPtr BuildAutofuseGraph() {
   auto graph = ShareGraph::AutoFuseNodeGraph();
-  (void)ge::AttrUtils::SetInt(graph, "_all_symbol_num", 16);
+  (void)ge::AttrUtils::SetInt(graph, "_all_symbol_num", 8);
   auto fused_graph_node = graph->FindNode("fused_graph");
   auto fused_graph_node1 = graph->FindNode("fused_graph1");
 
@@ -186,7 +186,6 @@ TEST_F(AutofuseNodeUT, autofuse_convert_test) {
   DumpGraph(execute_graph.get(), "GeneralAutofuseExe");
   gert::GlobalDumper::GetInstance()->SetEnableFlags(0UL);
 }
-
 
 TEST_F(AutofuseNodeUT, autofuse_opkernel_test) {
   GertRuntimeStub stub;
