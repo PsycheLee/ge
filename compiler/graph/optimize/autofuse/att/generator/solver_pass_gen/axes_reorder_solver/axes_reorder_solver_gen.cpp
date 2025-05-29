@@ -250,8 +250,8 @@ std::string AxesReorderSolverGen::GenOriginExpr(const std::vector<Expr> &exprs, 
   return res;
 }
 
-std::string AxesReorderSolverGen::GenOriginBufExpr(const Expr &expr, const std::string &indent) const {
-  std::string res;
+std::pair<std::string, std::string> AxesReorderSolverGen::GenOriginBufExpr(const Expr &expr, const std::string &indent) const {
+  std::string tmp_def;
   ExprExprMap container_args;
   Optimizer ast_optimizer;
   std::map<std::string, ASTNode> ast_expr_map;
@@ -266,19 +266,18 @@ std::string AxesReorderSolverGen::GenOriginBufExpr(const Expr &expr, const std::
     }
   }
   std::string tmp_vars = ast_optimizer.GenerateCode();
-  res += tmp_vars;
+  tmp_def += tmp_vars;
   for (const auto &pair : ast_expr_map) {
     std::string return_expr = ast_optimizer.RebuildExpr(pair.second, 1);
-    res += indent + "double " + pair.first + " = " + return_expr + ";\n";
+    tmp_def += indent + "double " + pair.first + " = " + return_expr + ";\n";
   }
   Parser parser(Str(expr));
   ASTPtr ast = parser.Parse();
   ast_optimizer.Optimize(ast);
   std::string func_tmp_vars = ast_optimizer.GenerateCode();
-  res += func_tmp_vars;
+  tmp_def += func_tmp_vars;
   std::string func_return_expr = ast_optimizer.RebuildExpr(*ast.get(), 1);
-  res += "      int64_t value = " + func_return_expr + " - rel_hw_spec;\n"; 
-  return res;
+  return std::make_pair(tmp_def, func_return_expr);
 }
 
 std::string AxesReorderSolverGen::GenObjFunc() {
@@ -386,13 +385,11 @@ std::string AxesReorderSolverGen::GenUBThresholdFunc() {
     if (pair.first != HardwareDef::UB) {
       continue;
     }
-    for (const auto &arg : pair.second.FreeSymbols()) {
-      auto it = container_expr_.find(arg);
-      if (it != container_expr_.end()) {
-        codes += "  double " + Str(arg) + " = " + Str(it->second) + ";\n";
-      }
-    }
-    codes += "  int32_t ub_size = " + Str(pair.second) + ";\n";
+    auto tmp_func_pair = GenOriginBufExpr(pair.second, "  ");
+    std::string tmp_def = tmp_func_pair.first;
+    std::string func_return_expr = tmp_func_pair.second;
+    codes += tmp_def;
+    codes += "  int32_t ub_size = " + func_return_expr + ";\n";
     ub_exist = true; 
     break;
   }
@@ -467,7 +464,11 @@ std::string AxesReorderSolverGen::GenConsFunc(uint32_t cons_idx, ConsType cons_t
   strs += SetRelatedVars(rel_tiling_vars, rel_cons_vars);
   
   if (cons_type == ConsType::BUFFER) {
-    strs += GenOriginBufExpr(cons, "      ");
+    auto tmp_func_pair = GenOriginBufExpr(cons, "      ");
+    auto tmp_def = tmp_func_pair.first;
+    auto func_return_expr = tmp_func_pair.second;
+    strs += tmp_def;
+    strs += "      int64_t value = " + func_return_expr + "- rel_hw_spec;\n";
   } else if (cons_type == ConsType::CUT) {
     strs += GenOriginExpr({cons}, "      ");
     strs += "      int64_t value = " + Str(cons) + ";\n"; 
