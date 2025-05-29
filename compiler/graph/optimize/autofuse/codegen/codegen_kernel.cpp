@@ -2962,7 +2962,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
     }
   }
 
-  ss << "}," << std::endl << ".tensor = " << y << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, y) << "]," << std::endl
+  ss << "}," << std::endl << ".tensor = &" << y << "," << std::endl
      << "};" << std::endl;
 
   // 生成concat输入参数
@@ -2988,7 +2988,7 @@ Status ConcatApicall(std::string api_name, const TPipe &tpipe, const std::vector
         ss << ", ";
       }
     }
-    ss << "}," << std::endl << ".tensor = " << x << "[" << tpipe.tiler.TensorVectorizedOffset(current_axis, x) << "]," << std::endl
+    ss << "}," << std::endl << ".tensor = &" << x << "," << std::endl
        << "}," << std::endl;
   }
   ss << "};" << std::endl;

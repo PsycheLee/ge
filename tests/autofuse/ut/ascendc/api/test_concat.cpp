@@ -135,12 +135,12 @@ void TestConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
     ConcatParams<T, 2> dst = {
       {first_axis_size, y_last_axis_size},
       {y_stride, 1},
-      l_y,
+      &l_y,
     };
 
     ConcatParams<T, 2> srcs[2] = {
-      {{first_axis_size, x1_last_axis_size}, {x1_stride, 1}, l_x1,},
-      {{first_axis_size, x2_last_axis_size}, {x2_stride, 1}, l_x2,},
+      {{first_axis_size, x1_last_axis_size}, {x1_stride, 1}, &l_x1,},
+      {{first_axis_size, x2_last_axis_size}, {x2_stride, 1}, &l_x2,},
     };
 
     GmToUb(l_x1, x1, srcs[0]);
@@ -337,18 +337,18 @@ void Test8inputConcatExtendLastAxis(std::vector<uint32_t> &input1_shape,
     ConcatParams<T, 2> dst = {
       {first_axis_size, y_last_axis_size},
       {y_stride, 1},
-      l_y,
+      &l_y,
     };
 
     ConcatParams<T, 2> srcs[8] = {
-      {{first_axis_size, x1_last_axis_size}, {x1_stride, 1}, l_x1,},
-      {{first_axis_size, x2_last_axis_size}, {x2_stride, 1}, l_x2,},
-      {{first_axis_size, x3_last_axis_size}, {x3_stride, 1}, l_x3,},
-      {{first_axis_size, x4_last_axis_size}, {x4_stride, 1}, l_x4,},
-      {{first_axis_size, x5_last_axis_size}, {x5_stride, 1}, l_x5,},
-      {{first_axis_size, x6_last_axis_size}, {x6_stride, 1}, l_x6,},
-      {{first_axis_size, x7_last_axis_size}, {x7_stride, 1}, l_x7,},
-      {{first_axis_size, x8_last_axis_size}, {x8_stride, 1}, l_x8,},
+      {{first_axis_size, x1_last_axis_size}, {x1_stride, 1}, &l_x1,},
+      {{first_axis_size, x2_last_axis_size}, {x2_stride, 1}, &l_x2,},
+      {{first_axis_size, x3_last_axis_size}, {x3_stride, 1}, &l_x3,},
+      {{first_axis_size, x4_last_axis_size}, {x4_stride, 1}, &l_x4,},
+      {{first_axis_size, x5_last_axis_size}, {x5_stride, 1}, &l_x5,},
+      {{first_axis_size, x6_last_axis_size}, {x6_stride, 1}, &l_x6,},
+      {{first_axis_size, x7_last_axis_size}, {x7_stride, 1}, &l_x7,},
+      {{first_axis_size, x8_last_axis_size}, {x8_stride, 1}, &l_x8,},
     };
 
     GmToUb(l_x1, x1, srcs[0]);
@@ -512,20 +512,20 @@ void TestConcatExtendInterAxis(std::vector<uint32_t> &input1_shape,
     bool inter = false;
     if (concat_dim == 1) {
       inter = true;
-      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_stride, x1_last_axis_size, 1}, l_x1,};
-      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_stride, x2_last_axis_size, 1}, l_x2,};
+      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_stride, x1_last_axis_size, 1}, &l_x1,};
+      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_stride, x2_last_axis_size, 1}, &l_x2,};
       dst = {
         {first_axis_size, y_inter_size, y_last_size},
         {y_inter_stride, y_last_size, 1},
-        l_y,
+        &l_y,
       };
     } else {
-      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_axis_size * x1_inter_stride, x1_inter_stride, 1}, l_x1,};
-      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_axis_size * x2_inter_stride, x2_inter_stride, 1}, l_x2,};
+      srcs[0] = {{first_axis_size, x1_inter_axis_size, x1_last_axis_size}, {x1_inter_axis_size * x1_inter_stride, x1_inter_stride, 1}, &l_x1,};
+      srcs[1] = {{first_axis_size, x2_inter_axis_size, x2_last_axis_size}, {x2_inter_axis_size * x2_inter_stride, x2_inter_stride, 1}, &l_x2,};
       dst = {
         {first_axis_size, y_inter_size, y_last_size},
         {y_inter_size * y_inter_stride, y_inter_stride, 1},
-        l_y,
+        &l_y,
       };
     }
 
