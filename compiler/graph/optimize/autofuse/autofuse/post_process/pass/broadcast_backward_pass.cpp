@@ -14,6 +14,8 @@
 
 namespace ge {
 namespace {
+std::vector<std::string> view_op_type = {kTransposeType, kSliceType, kConcatType, kGatherType, "Sum", "Mean",
+                                         "Max",          "Min",      "Prod",      "Any",       "All"};
 Status GetSingleNextNode(NodePtr &node, NodePtr &peer_in_node) {
   std::vector<NodePtr> peer_in_nodes;
   GE_ASSERT_SUCCESS(asc_adapt::GetPeerInNodes(node, peer_in_nodes, 0));
@@ -42,28 +44,9 @@ bool IsSingleInAndOutNode(const NodePtr &node) {
 }
 
 bool IsNextViewOp(const NodePtr &cur_node, const NodePtr &next_node) {
-  // 通过判断当前节点的输出信息和下一节点的输出信息是否一致，判断下一节点是否是View类算子
-  AscTensorAttr *cur_output_attr;
-  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(cur_node, cur_output_attr));
-  AscTensorAttr *next_output_attr;
-  GE_ASSERT_SUCCESS(asc_adapt::GetOutputTensorAttr(next_node, next_output_attr));
-  if ((cur_output_attr->axis != next_output_attr->axis) || (cur_output_attr->repeats != next_output_attr->repeats) ||
-      (cur_output_attr->strides != next_output_attr->strides)) {
-    return true;
-  }
-  const auto cur_opdesc = cur_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(cur_opdesc);
-  const auto cur_attr = cur_opdesc->GetOrCreateAttrsGroup<AscNodeAttr>();
-  GE_ASSERT_NOTNULL(cur_attr);
-
-  const auto next_opdesc = next_node->GetOpDesc();
-  GE_ASSERT_NOTNULL(next_opdesc);
-  const auto next_attr = next_opdesc->GetOrCreateAttrsGroup<AscNodeAttr>();
-  GE_ASSERT_NOTNULL(next_attr);
-  if (cur_attr->sched.axis != next_attr->sched.axis) {
-    return true;
-  }
-  return false;
+  // 通过判断当前节点的类型进行判断
+  std::string type = next_node->GetType();
+  return std::find(view_op_type.begin(), view_op_type.end(), type) != view_op_type.end();
 }
 
 bool CanBackward(const NodePtr &cur_node, const NodePtr &next_node) {
