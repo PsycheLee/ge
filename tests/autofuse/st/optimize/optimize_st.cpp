@@ -3237,9 +3237,20 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   broadcast1.y.dtype = ge::DataType::DT_FLOAT;
   broadcast1.attr.api.unit = ComputeUnit::kUnitVector;
 
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = broadcast1.y;
+  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs0.attr.api.type = ge::ApiType::kAPITypeCompute;
+  abs0.attr.sched.axis = {z0.id, z1.id};
+  *abs0.y.axis = {z0.id, z1.id};
+  *abs0.y.repeats = {s0, s1};
+  *abs0.y.strides = {s1, One};
+  abs0.y.dtype = ge::DataType::DT_FLOAT;
+  abs0.attr.api.unit = ComputeUnit::kUnitVector;
+
   ge::ascir_op::Add add0("add0");
   add0.x1 = load0.y;
-  add0.x2 = broadcast1.y;
+  add0.x2 = abs0.y;
   add0.attr.api.compute_type = ComputeType::kComputeElewise;
   add0.attr.api.type = ge::ApiType::kAPITypeCompute;
   add0.attr.sched.axis = {z0.id, z1.id};
@@ -3304,13 +3315,177 @@ TEST_F(OptimizerSt, BufQueAllocator_RemovePad_MemUnique) {
   EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 4UL);
 
   auto impl_graph2 = ge::AscGraphUtils::GetComputeGraph(schedule_results[0].schedule_groups[0].impl_graphs[2]);
-  EXPECT_EQ(impl_graph2->GetAllNodesSize(), 12);
+  EXPECT_EQ(impl_graph2->GetAllNodesSize(), 13);
   EXPECT_NE(impl_graph2->FindNode("broadcast1"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("broadcast1_remove_pad"), nullptr);
   EXPECT_NE(impl_graph2->FindNode("add0"), nullptr);
+  EXPECT_NE(impl_graph2->FindNode("abs0"), nullptr);
   const auto &impl_graph2_brc1 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1"));
+  const auto &impl_graph2_rpd = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("broadcast1_remove_pad"));
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
-  EXPECT_EQ(impl_graph2_add0->outputs[0].attr.buf.id, impl_graph2_brc1->outputs[0].attr.buf.id);
+  const auto &impl_graph2_abs0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("abs0"));
+  EXPECT_EQ(impl_graph2_brc1->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(impl_graph2_rpd->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(impl_graph2_abs0->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(impl_graph2_add0->outputs[0].attr.buf.id, 0);
+}
+
+TEST_F(OptimizerSt, BufQueAllocator_Inplace) {
+  ge::AscGraph graph("BufQueAllocator_Inplace");
+  ge::ascir_op::Data x0("x0", graph);
+  x0.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x0.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x0.ir_attr.SetIndex(0);
+
+  ge::ascir_op::Load load0("load0");
+  load0.x = x0.y;
+  load0.attr.api.compute_type = ComputeType::kComputeLoad;
+  load0.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Abs abs0("abs0");
+  abs0.x = load0.y;
+  abs0.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs1("abs1");
+  abs1.x = abs0.y;
+  abs1.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs1.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs2("abs2");
+  abs2.x = abs1.y;
+  abs2.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs2.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Data x1("x1", graph);
+  x1.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x1.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x1.ir_attr.SetIndex(1);
+
+  ge::ascir_op::Load load1("load1");
+  load1.x = x1.y;
+  load1.attr.api.compute_type = ComputeType::kComputeLoad;
+  load1.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Abs abs4("abs4");
+  abs4.x = load1.y;
+  abs4.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs4.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs5("abs5");
+  abs5.x = abs4.y;
+  abs5.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs5.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Add add0("add0");
+  add0.x1 = abs2.y;
+  add0.x2 = abs5.y;
+  add0.attr.api.compute_type = ComputeType::kComputeElewise;
+  add0.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Add add1("add1");
+  add1.x1 = abs2.y;
+  add1.x2 = add0.y;
+  add1.attr.api.compute_type = ComputeType::kComputeElewise;
+  add1.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs3("abs3");
+  abs3.x = add1.y;
+  abs3.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs3.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs7("abs7");
+  abs7.x = abs3.y;
+  abs7.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs7.attr.api.unit = ComputeUnit::kUnitVector;
+  abs7.y.dtype = DataType::DT_FLOAT16;
+
+  ge::ascir_op::Data x2("x2", graph);
+  x2.attr.api.compute_type = ComputeType::kComputeInvalid;
+  x2.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  x2.ir_attr.SetIndex(2);
+
+  ge::ascir_op::Load load2("load2");
+  load2.x = x2.y;
+  load2.attr.api.compute_type = ComputeType::kComputeLoad;
+  load2.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Add add2("add2");
+  add2.x1 = abs7.y;
+  add2.x2 = load2.y;
+  add2.attr.api.compute_type = ComputeType::kComputeElewise;
+  add2.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Abs abs9("abs9");
+  abs9.x = add2.y;
+  abs9.attr.api.compute_type = ComputeType::kComputeElewise;
+  abs9.attr.api.unit = ComputeUnit::kUnitVector;
+
+  ge::ascir_op::Store store("store");
+  store.x = abs9.y;
+  store.attr.api.compute_type = ComputeType::kComputeStore;
+  store.attr.api.unit = ComputeUnit::kUnitMTE2;
+
+  ge::ascir_op::Output y("y");
+  y.x = store.y;
+  y.attr.api.compute_type = ComputeType::kComputeInvalid;
+  y.attr.api.type = ge::ApiType::kAPITypeBuffer;
+  y.ir_attr.SetIndex(0);
+
+  std::vector<::ascir::ScheduleResult> schedule_results;
+  Status res = optimizer.Optimize(graph, schedule_results);
+  EXPECT_EQ(res, ge::SUCCESS);
+  EXPECT_EQ(schedule_results.size(), 1UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups.size(), 1UL);
+  EXPECT_EQ(schedule_results[0].schedule_groups[0].impl_graphs.size(), 2UL);
+
+  const auto &impl_graph = schedule_results[0].schedule_groups[0].impl_graphs[0];
+  auto load_result = impl_graph.FindNode("load0");  // vec in
+  EXPECT_EQ(load_result->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load_result->outputs[0].attr.mem.reuse_id, 0);
+  auto load1_result = impl_graph.FindNode("load1");  // vec in
+  EXPECT_EQ(load1_result->outputs[0].attr.que.id, 1);
+  EXPECT_EQ(load1_result->outputs[0].attr.mem.reuse_id, 1);
+  auto load2_result = impl_graph.FindNode("load2");  // vec in
+  EXPECT_EQ(load2_result->outputs[0].attr.que.id, 0);
+  EXPECT_EQ(load2_result->outputs[0].attr.mem.reuse_id, 2);
+
+  auto abs0_result = impl_graph.FindNode("abs0");  // vec calc
+  EXPECT_EQ(abs0_result->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(abs0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs1_result = impl_graph.FindNode("abs1");  // vec calc
+  EXPECT_EQ(abs1_result->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(abs1_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs2_result = impl_graph.FindNode("abs2");  // vec calc
+  EXPECT_EQ(abs2_result->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(abs2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  auto abs4_result = impl_graph.FindNode("abs4");  // vec calc
+  EXPECT_EQ(abs4_result->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(abs4_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs5_result = impl_graph.FindNode("abs5");  // vec calc
+  EXPECT_EQ(abs5_result->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(abs5_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  auto add0_result = impl_graph.FindNode("add0");  // vec calc
+  EXPECT_EQ(add0_result->outputs[0].attr.buf.id, 2);
+  EXPECT_EQ(add0_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto add1_result = impl_graph.FindNode("add1");  // vec calc
+  EXPECT_EQ(add1_result->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(add1_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs3_result = impl_graph.FindNode("abs3");  // vec calc
+  EXPECT_EQ(abs3_result->outputs[0].attr.buf.id, 1);
+  EXPECT_EQ(abs3_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto abs7_result = impl_graph.FindNode("abs7");  // vec calc
+  EXPECT_EQ(abs7_result->outputs[0].attr.buf.id, 0);
+  EXPECT_EQ(abs7_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+  auto add2_result = impl_graph.FindNode("add2");  // vec calc
+  EXPECT_EQ(add2_result->outputs[0].attr.buf.id, 2);
+  EXPECT_EQ(add2_result->outputs[0].attr.mem.reuse_id, ge::kIdNone);
+
+  auto abs9_result = impl_graph.FindNode("abs9");  // vecout
+  EXPECT_EQ(abs9_result->outputs[0].attr.que.id, 2);
+  EXPECT_EQ(abs9_result->outputs[0].attr.mem.reuse_id, 3);
 }
 
 TEST_F(OptimizerSt, concat_last1dim) {

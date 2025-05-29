@@ -46,7 +46,11 @@ bool PreHasReduce(ge::AscNode &node) {
   return false;
 }
 
-int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id) {
+int64_t SetReuseIdByPriority(std::queue<int64_t> &free_budget, int64_t &cur_id, const ge::AscTensorAttr *attr,
+                             const optimize::MemReuseAttr &reuse_attr) {
+  if (reuse_attr.reusable && attr != nullptr && attr->buf.id != ge::kIdNone) {
+    return attr->buf.id;
+  }
   int64_t reuse_id;
   if (!free_budget.empty()) {
     reuse_id = free_budget.front();
@@ -68,6 +72,72 @@ int64_t SetReuseIdByDB(std::queue<int64_t> &free_budget, size_t occupied_size, i
   reuse_id = cur_id++;
   return reuse_id;
 }
+
+const std::set<std::string> kApiSupportInplaceInfo = {
+    Neg::Type,     Abs::Type,     Exp::Type,     Sqrt::Type, Rsqrt::Type,     Relu::Type,    Reciprocal::Type,
+    Erf::Type,     Tanh::Type,    Add::Type,     Sub::Type,  Mul::Type,       TrueDiv::Type, Div::Type,
+    Minimum::Type, Maximum::Type, Sigmoid::Type, Pow::Type,  LeakyRelu::Type,
+};
+
+bool IsSupportInplace(const ge::AscNodePtr &node) {
+  // 1. 不在白名单中不支持复用
+  if (kApiSupportInplaceInfo.find(node->GetType()) == kApiSupportInplaceInfo.end()) {
+    GELOGD("Node %s[%s] not support inplace.", node->GetTypePtr(), node->GetNamePtr());
+    return false;
+  }
+  // 2. 当前节点如果是多输出，不支持复用（白名单可保证没有多输出节点，但是还是加一个校验）
+  GE_ASSERT_EQ(node->GetAllOutDataAnchorsSize(), 1U);  // 单输出
+  GE_ASSERT_TRUE(node->GetInDataNodesSize() > 0UL);    // 多输入
+  GE_ASSERT_TRUE(node->GetOutDataNodesSize() > 0UL);   // 单输出，多引用
+
+  // 3. 若节点的任一输入是个单输出多引用，则不支持复用（存在优化空间，当前先不细化）
+  for (const auto &input_node : node->GetInDataNodes()) {
+    if (input_node->GetOutDataNodesSize() > 1U) {
+      GELOGD("Node %s[%s] has %u output， not support inplace.", input_node->GetTypePtr(), input_node->GetNamePtr());
+      return false;
+    }
+  }
+  // 4. 输入输出节点数据类型不同，不支持复用
+  auto tmp_dtype = ge::DT_MAX;
+  for (const auto &input : node->inputs()) {
+    if (tmp_dtype == ge::DT_MAX) {
+      tmp_dtype = input->attr.dtype;
+    } else if (tmp_dtype != input->attr.dtype) {
+      const auto &dtype_str1 = ge::TypeUtils::DataTypeToSerialString(tmp_dtype).c_str();
+      const auto &dtype_str2 = ge::TypeUtils::DataTypeToSerialString(input->attr.dtype).c_str();
+      GELOGD("Node %s[%s] input data type not equal (%s, %s).", node->GetTypePtr(), node->GetNamePtr(), dtype_str1,
+             dtype_str2);
+      return false;
+    }
+  }
+  for (const auto output : node->outputs()) {
+    if (tmp_dtype != output->attr.dtype) {
+      const auto &dtype_str1 = ge::TypeUtils::DataTypeToSerialString(tmp_dtype).c_str();
+      const auto &dtype_str2 = ge::TypeUtils::DataTypeToSerialString(output->attr.dtype).c_str();
+      GELOGD("Node %s[%s] output data type not equal (%s, %s).", node->GetTypePtr(), node->GetNamePtr(), dtype_str1,
+             dtype_str2);
+      return false;
+    }
+    // 5. 输出只支持TBuf复用
+    if (output->attr.mem.alloc_type != ge::AllocType::kAllocTypeBuffer) {
+      GELOGD("Node %s[%s] output buffer type is %u, only support TBuf", node->GetTypePtr(), node->GetNamePtr(),
+             output->attr.mem.alloc_type);
+      return false;
+    }
+  }
+  return true;
+}
+
+ge::AscTensorAttr *GetInplaceReuseInputAttr(const ge::AscNodePtr &node) {
+  // 优先复用输入中，第1个TBuf
+  for (const auto &input : node->inputs()) {
+    if (input->attr.mem.alloc_type == ge::AllocType::kAllocTypeBuffer) {
+      return &input->attr;
+    }
+  }
+  return nullptr;
+}
+
 }  // namespace
 
 namespace optimize {
@@ -400,6 +470,10 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
     if (ScheduleUtils::IsBuffer(node)) {
       continue;
     }
+    bool inplace_able = IsSupportInplace(node);
+    const auto &inplace_input_attr = inplace_able ? GetInplaceReuseInputAttr(node) : nullptr;
+    const auto &inplace_reuse_attr = tensor_attr_to_sch_attr[inplace_input_attr];
+
     for (auto &output : node->outputs()) {
       if (ScheduleUtils::IsStore(node)) {
         continue;
@@ -416,16 +490,20 @@ size_t BufQueAllocator::DoBufQueAllocate(const ge::AscGraph &graph,
         vecin_total.emplace(used_que_id);
       } else if (output->attr.mem.position == ge::Position::kPositionVecOut) {
         // vecout复用vecout
-        int64_t buf_num = (ScheduleUtils::IsBroadcast(node) && !sch_attr.reusable) ? 1 : 2; 
+        int64_t buf_num = (ScheduleUtils::IsBroadcast(node) && !sch_attr.reusable) ? 1 : 2;
         const int64_t used_que_id = SetReuseIdByDB(vecout_free, vecout_occupied.size(), cur_que_id, sch_attr.reusable);
         vecout_occupied.emplace(used_que_id);
         output->attr.que = {.id = used_que_id, .depth = 2, .buf_num = buf_num};
       } else {
         // vec复用vec
-        output->attr.buf.id = sch_attr.reusable ? SetReuseIdByPriority(vec_free[group], cur_buf_id) : cur_buf_id++;
+        output->attr.buf.id = sch_attr.reusable ?
+          SetReuseIdByPriority(vec_free[group], cur_buf_id, inplace_input_attr, inplace_reuse_attr) : cur_buf_id++;
       }
     }
     for (const auto &input : node->inputs()) {
+      if (&input->attr == inplace_input_attr) {
+        continue;
+      }
       auto &sch_attr = tensor_attr_to_sch_attr[&input->attr];
       sch_attr.depends--;
       if (sch_attr.depends != 0 || !sch_attr.reusable) {

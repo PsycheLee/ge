@@ -609,6 +609,8 @@ Status Scheduler::AddRemovePadNode(const ascir::NodeView &node, ascir::ImplGraph
   GE_CHECK_GE(remove_pad_node->GetAllOutDataAnchorsSize(), 1U);
   remove_pad_node->attr = node->attr;
   remove_pad_node->attr.api.compute_type = ge::ComputeType::kComputeElewise;
+  remove_pad_node->attr.api.type = ge::ApiType::kAPITypeCompute;
+  remove_pad_node->attr.api.unit = ge::ComputeUnit::kUnitVector;
   remove_pad_node->inputs[0].attr = node->outputs[0].attr;
   remove_pad_node->outputs[0].attr = node->outputs[0].attr;
   GE_WARN_ASSERT(UnAlignVectorizedStrides(remove_pad_node) == ge::SUCCESS);
