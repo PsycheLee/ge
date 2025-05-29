@@ -87,6 +87,7 @@ Status ConcatFusionCaseGenerator::ResolveConcatDim(const ge::AscNodePtr &concat_
       ++non_one_count;
     }
   }
+  is_first_dim |= (concat_dim == 0UL);
   GELOGI("node:%s input_shape = %s, output_shape = %s, is_first_dim_concat = %d", concat_node->GetName().c_str(),
          ge::ToString(input_repeats).c_str(), ge::ToString(output_repeats).c_str(), is_first_dim);
   return ge::SUCCESS;

@@ -885,12 +885,19 @@ Status Optimizer::MergeContinuousAxis(ascir::ImplGraph &impl_graph) const {
       }
     }
   }
-  // 此处合轴后的轴可以认为是original的
-  for (const auto &axis : new_merged_axes) {
-    axis->type = ge::Axis::Type::kAxisTypeOriginal;
-    axis->from.clear();
+
+  // TTODO 需要考虑删轴等操作,后续优化
+  int64_t attr_axis = -1;
+  int64_t param_size = -1;
+  bool has_gather = ScheduleUtils::GetGatherParams(impl_graph, attr_axis, param_size);
+  if (!has_gather) {
+    // 此处合轴后的轴可以认为是original的
+    for (const auto &axis : new_merged_axes) {
+      axis->type = ge::Axis::Type::kAxisTypeOriginal;
+      axis->from.clear();
+    }
+    GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
   }
-  GE_ASSERT_SUCCESS(ScheduleUtils::RemoveUnusedAxes(impl_graph), "Failed to remove unused axes");
 
   return ge::SUCCESS;
 }

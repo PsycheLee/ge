@@ -145,6 +145,7 @@ Status ScheduleGroupGraphPartitioner::CopyHintGraphAttr(const ::ascir::HintGraph
     axis->name = src_axis->name;
     axis->type = src_axis->type;
     axis->size = src_axis->size;
+    axis->from = src_axis->from;
     dst_graph_attr->axis.push_back(std::move(axis));
   }
   for (const auto &src_size_var : src_graph_attr->size_vars) {
