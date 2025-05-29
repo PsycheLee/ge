@@ -722,28 +722,14 @@ Status TbeTaskBuilderAdapter::InitInputNoPlaceholder() {
   return SUCCESS;
 }
 
-void TbeTaskBuilderAdapter::AppendOptInputForBinaryReuse() {
-  size_t ops_in_size = 0;
-  (void)ge::AttrUtils::GetInt(op_desc_, kOpKernelAllInputSize, ops_in_size);
-  if (KNoNeedAppendOptInputOp.count(op_desc_->GetType()) > 0) {
-    ops_in_size = op_desc_->GetIrInputs().size();
-    FE_LOGI("Op[%s] use ir input size[%zu] append.", op_desc_->GetTypePtr(), ops_in_size);
-  }
-  std::vector<uint32_t> input_type_list;
-  (void)ge::AttrUtils::GetListInt(op_desc_, kInputParaTypeList, input_type_list);
-  size_t op_graph_in_size = input_type_list.size();
-  size_t dyn_add_num = 0;
-  (void)ge::AttrUtils::GetInt(op_desc_, kDyInputsAddNum, dyn_add_num);
-  if (dyn_add_num >= op_graph_in_size) {
-    return;
-  }
-  size_t all_kernel_size = ops_in_size + dyn_add_num;
-  FE_LOGD("Op kernel in size:%zu with graph size:%zu and dy add size:%zu.", ops_in_size,
-          op_graph_in_size, dyn_add_num);
-  for (size_t i = op_graph_in_size; i < all_kernel_size; ++i) {
-    FE_LOGD("Input[%zu] append addr.", i);
-    input_addrs_.push_back(reinterpret_cast<void*>(kTaskPlaceHolderAddr));
-    FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
+void TbeTaskBuilderAdapter::InsertMissOptAddr(size_t &arg_idx, std::vector<uint32_t> &insert_pos_vec) {
+  for (auto insert_pos : insert_pos_vec) {
+    if (arg_idx == insert_pos) {
+      FE_LOGD("Insert optional input in pos %u.", insert_pos);
+      input_addrs_.push_back(reinterpret_cast<void*>(kTaskPlaceHolderAddr));
+      FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
+      arg_idx++;
+    }
   }
   return;
 }
@@ -757,9 +743,13 @@ Status TbeTaskBuilderAdapter::InitInputGenPlaceholder() {
     REPORT_FE_ERROR("[GenTask][InitInput]Node[type=%s,name=%s]: Init input failed.", op_type.c_str(), op_name.c_str());
     return FAILED;
   }
+  std::vector<uint32_t> insert_pos_vec;
+  (void)ge::AttrUtils::GetListInt(op_desc_, kInputInsertOptPosList, insert_pos_vec);
   size_t tmp_input_idx = 0;
   size_t tmp_anchor_idx = 0;
+  size_t arg_idx = 0;
   for (auto const &anchor : node_.GetAllInDataAnchors()) {
+    InsertMissOptAddr(arg_idx, insert_pos_vec);
     tmp_input_idx = index_offset_info.input_index;
     tmp_anchor_idx = index_offset_info.anchor_index;
     if (FeedInputAddrByAnchor(anchor, index_offset_info, true) != SUCCESS) {
@@ -772,10 +762,21 @@ Status TbeTaskBuilderAdapter::InitInputGenPlaceholder() {
       FE_LOGD("Node[type=%s,name=%s]: Add argsInfo for null-opt-input.", op_type.c_str(), op_name.c_str());
       FeedArgsInfo(domi::ArgsInfo_ArgsType_INPUT, domi::ArgsInfo_ArgsFormat_DIRECT_ADDR, 0xFFFFFFFFU);
     }
+    arg_idx++;
   }
-  AppendOptInputForBinaryReuse();
+  InsertMissOptAddr(arg_idx, insert_pos_vec);
   FE_LOGD("Node[type=%s,name=%s]: Init input with addrs size[%zu] finished.", op_type.c_str(), op_name.c_str(),
           input_addrs_.size());
+  size_t ops_in_size = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_, kOpKernelAllInputSize, ops_in_size);
+  size_t dyn_add_num = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_, kDyInputsAddNum, dyn_add_num);
+  size_t all_kernel_size = ops_in_size + dyn_add_num;
+  if (all_kernel_size != arg_idx) {
+    REPORT_FE_ERROR("[GenTask][InitInput]Node[type=%s,name=%s]:Expect In addr size:%zu with real:%zu.",
+                    op_type.c_str(), op_name.c_str(), all_kernel_size, arg_idx);
+    return FAILED;
+  }
   return SUCCESS;
 }
 
@@ -794,14 +795,15 @@ Status TbeTaskBuilderAdapter::InitInput() {
   }
   std::string opt_mode;
   (void)ge::AttrUtils::GetStr(op_desc_, "optionalInputMode", opt_mode);
+  Status ret;
   if (opt_mode == "gen_placeholder") {
-    (void)InitInputGenPlaceholder();
+    ret = InitInputGenPlaceholder();
   } else {
-    (void)InitInputNoPlaceholder();
+    ret = InitInputNoPlaceholder();
   }
 
   FE_LOGD("Node[type=%s,name=%s]: Init input finished.", op_type.c_str(), op_name.c_str());
-  return SUCCESS;
+  return ret;
 }
 
 bool TbeTaskBuilderAdapter::GetUnknownShapeFlag() {

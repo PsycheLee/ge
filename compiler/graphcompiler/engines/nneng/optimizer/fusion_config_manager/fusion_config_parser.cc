@@ -19,6 +19,7 @@
 #include "common/util/error_manager/error_manager.h"
 #include "common/util/json_util.h"
 #include "common/fe_type_utils.h"
+#include "common/platform_utils.h"
 #include "fusion_rule_manager/fusion_rule_parser/fusion_rule_parser_utils.h"
 #include "graph/ge_local_context.h"
 #include "register/pass_option_utils.h"
@@ -57,7 +58,7 @@ const int32_t RESERVED_FOR_DOWN_PRIORITY = 10000;
 const uint64_t kBit0Mask = 0x1UL;
 
 FusionConfigParser::FusionConfigParser(std::string engine_name)
-  : is_first_init_(true), engine_name_(std::move(engine_name)) {}
+  : is_first_init_(true), has_support_fusion_pass_(false), engine_name_(std::move(engine_name)) {}
 
 FusionConfigParser::~FusionConfigParser() = default;
 
@@ -156,6 +157,29 @@ bool FusionConfigParser::GetFusionSwitchInCompileLevel(const std::string &pass_n
     return false;
   }
   return true;
+}
+
+bool FusionConfigParser::CheckPassIsWhiteListControl(const std::string &pass_name,
+                                                     const GraphFusionPassType &pass_type) const {
+  std::string config_name = "fusion config or fusion switch file";
+  if (pass_type == CUSTOM_AI_CORE_GRAPH_PASS ||
+      pass_type == CUSTOM_VECTOR_CORE_GRAPH_PASS || !has_support_fusion_pass_) {
+    FE_LOGD("Pass[%s] is custom_pass or cur_soc don't have white list, can be configured on/off by %s.",
+            pass_name.c_str(), config_name.c_str());
+    return false;
+  }
+  if (support_fusion_pass_vec_.empty()) {
+    FE_LOGD("Cur_soc white list is configured empty, all graph fusion pass force close.");
+    return true;
+  }
+  auto it = std::find(support_fusion_pass_vec_.begin(), support_fusion_pass_vec_.end(), pass_name);
+  if (it != support_fusion_pass_vec_.end()) {
+    FE_LOGD("Pass:[%s] is in white list, can be configured on/off by %s.", pass_name.c_str(), config_name.c_str());
+    return false;
+  } else {
+    FE_LOGD("Pass:[%s] isn't in white list, force close.", pass_name.c_str());
+    return true;
+  }
 }
 
 bool FusionConfigParser::GetFusionSwitchByName(const std::string &pass_name, const std::string &pass_type,
@@ -432,6 +456,36 @@ Status FusionConfigParser::ParseFusionConfigFile() {
   FE_TIMECOST_END(ParseFusionConfigFile, "FusionConfigParser::ParseFusionConfigFile");
   FE_LOGI("[%s] ParseFusionConfigFile success.", engine_name_.c_str());
   return SUCCESS;
+}
+
+void FusionConfigParser::ParseSupportFusionPassFile() {
+  FE_LOGD("Begin to parse support fusion pass file for [%s].", engine_name_.c_str());
+  FE_TIMECOST_START(ParseSupportFusionPassFile);
+  string support_fusion_pass_file_path = Configuration::Instance(engine_name_).GetSupportFusionPassFilePath();
+  FE_LOGD("Support fusion pass file path is %s.", support_fusion_pass_file_path.c_str());
+  nlohmann::json support_fusion_pass_file_json;
+  if (ReadJsonFile(support_fusion_pass_file_path, support_fusion_pass_file_json) != SUCCESS) {
+    FE_LOGW("[GraphOpt][Init][ParseFusConfig] Read Json content from file:[%s] unsuccess.",
+             support_fusion_pass_file_path.c_str());
+    return;
+  }
+
+  std::string short_soc_version = PlatformUtils::Instance().GetShortSocVersion();
+  auto iter = support_fusion_pass_file_json.find(short_soc_version);
+  if (iter != support_fusion_pass_file_json.end()) {
+    has_support_fusion_pass_ = true;
+    std::string cur_support_fusion_pass = iter.value();
+    support_fusion_pass_vec_ = StringUtils::Split(StringUtils::Trim(cur_support_fusion_pass), ',');
+    FE_LOGD("Support fusion pass vec is %s with cur_soc_version[%s].",
+             StringUtils::StrVecToString(support_fusion_pass_vec_).c_str(), short_soc_version.c_str());
+  } else {
+    has_support_fusion_pass_ = false;
+    FE_LOGI("Not configure support fusion pass with cur soc_version[%s].", short_soc_version.c_str());
+  }
+
+  FE_TIMECOST_END(ParseSupportFusionPassFile, "FusionConfigParser::ParseSupportFusionPassFile");
+  FE_LOGI("[%s] ParseSupportFusionPassFile success.", engine_name_.c_str());
+  return;
 }
 
 void FusionConfigParser::ConstructFusionSwitchMap(const nlohmann::json &custom_pass_config_json,

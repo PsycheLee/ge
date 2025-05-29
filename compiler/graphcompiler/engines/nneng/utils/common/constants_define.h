@@ -43,6 +43,7 @@ const std::string DSA_CORE_CONFIG_KEY_GRAPH_FILE = "fusionrulemgr.dsacore.graphf
 const std::string DSA_CORE_CONFIG_KEY_CUSTOM_FILE = "fusionrulemgr.dsacore.customfilepath";
 const std::string FUSION_CONFIG_BUILT_IN_FILE = "fusion.config.built-in.file";
 const std::string FUSION_CONFIG_COMPILER_FILE = "fusion.config.compiler.file";
+const std::string SUPPORT_FUSSION_PASS_FILE = "built-in.support.pass.file";
 
 // constants value
 const int32_t PRIORITY_START_NUM = 0;

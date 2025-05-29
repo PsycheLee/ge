@@ -86,7 +86,8 @@
 #include "graph/model_serialize.h"
 #include "graph/ge_attr_value.h"
 #include "graph/detail/model_serialize_imp.h"
-
+#include "ops_store/sub_op_info_store.h"
+#include "ops_store/ops_kernel_manager.h"
 #undef private
 #undef protected
 #define SET_SIZE 128
@@ -244,6 +245,8 @@ protected:
         dsa_ops_kernel_builder_ptr_->Initialize(options);
         auto space_registry = std::make_shared<gert::OpImplSpaceRegistry>();
         gert::DefaultOpImplSpaceRegistry::GetInstance().SetDefaultSpaceRegistry(space_registry);
+        OpsKernelManager::Instance(fe::AI_CORE_NAME).Finalize();
+        OpsKernelManager::Instance(fe::AI_CORE_NAME).Initialize();
     }
 
     void TearDown()
@@ -334,6 +337,60 @@ protected:
     if (type == 5) {
       ge::AttrUtils::SetListInt(node->GetOpDesc(), ge::ATTR_NAME_OUTPUT_MEM_TYPE_LIST, {1<<16});
     }
+    ge::AttrUtils::SetBool(node->GetOpDesc(), "support_dynamicshape", false);
+    ge::AttrUtils::SetStr(node->GetOpDesc(), "_kernelname", "kernelname");
+
+    SetOpDecSize(node);
+    return node;
+  }
+  static NodePtr CreateIFANode()
+  {
+    FeTestOpDescBuilder builder;
+    builder.SetName("test_tvm");
+    builder.SetType("IncreFlashAttention");
+    builder.SetInputs({1, 2, 3, 6});
+    builder.SetOutputs({1});
+    builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "a");
+    builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "b0");
+    builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "b1");
+    // builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "c");
+    // builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "d");
+    // builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "e");
+    // builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "f");
+    builder.AddInputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "g");
+    builder.AddOutputDesc({1,1,1,1}, ge::FORMAT_NCHW, ge::DT_FLOAT, 0, "out");
+    auto node = builder.Finish();
+    auto op_desc = node->GetOpDesc();
+    (void)ge::AttrUtils::SetInt(op_desc, kOpKernelAllInputSize, 7);
+    ge::AttrUtils::SetInt(op_desc, "_fe_imply_type", static_cast<int>(EN_IMPL_HW_TBE));
+    std::vector<uint32_t> input_type_list = {0, 2, 2, 1};
+    (void)ge::AttrUtils::SetListInt(op_desc, kInputParaTypeList, input_type_list);
+    std::vector<std::string> input_name_list = {"a", "b", "b","g"};
+    (void)ge::AttrUtils::SetListStr(op_desc, kInputNameList, input_name_list);
+    std::vector<uint32_t> output_type_list = {0};
+    (void)ge::AttrUtils::SetListInt(op_desc, kOutputParaTypeList, output_type_list);
+    std::vector<std::string> output_name_list = {"out"};
+    (void)ge::AttrUtils::SetListStr(op_desc, kOutputNameList, output_name_list);
+
+    (void)ge::AttrUtils::SetStr(op_desc, fe::kAttrDynamicParamMode, fe::kFoldedWithDesc);
+    (void)ge::AttrUtils::SetStr(op_desc, fe::kAttrOptionalInputMode, fe::kGenPlaceholder);
+
+    auto pure_op_desc = node->GetOpDescBarePtr();
+    pure_op_desc->AppendIrInput("a", ge::kIrInputRequired);
+    pure_op_desc->AppendIrInput("b", ge::kIrInputDynamic);
+    pure_op_desc->AppendIrInput("c", ge::kIrInputOptional);
+    pure_op_desc->AppendIrInput("d", ge::kIrInputOptional);
+    pure_op_desc->AppendIrInput("e", ge::kIrInputOptional);
+    pure_op_desc->AppendIrInput("f", ge::kIrInputOptional);
+    pure_op_desc->AppendIrInput("g", ge::kIrInputOptional);
+    pure_op_desc->AppendIrOutput("out", ge::kIrOutputRequired);
+
+    const char tbeBin[] = "tbe_bin";
+    vector<char> buffer(tbeBin, tbeBin+strlen(tbeBin));
+    OpKernelBinPtr tbeKernelPtr = std::make_shared<OpKernelBin>("test_tvm", std::move(buffer));
+    node->GetOpDesc()->SetExtAttr(OP_EXTATTR_NAME_TBE_KERNEL, tbeKernelPtr);
+
+    ge::AttrUtils::SetStr(node->GetOpDesc(), "tvm_magic", "RT_DEV_BINARY_MAGIC_ELF");
     ge::AttrUtils::SetBool(node->GetOpDesc(), "support_dynamicshape", false);
     ge::AttrUtils::SetStr(node->GetOpDesc(), "_kernelname", "kernelname");
 
@@ -698,6 +755,24 @@ TEST_F(STEST_TaskBuilder, mix_dynamic_node_generate_task_1)
   Status status = task_builder_->GenerateKernelTask(*node, context_, task_defs);
   EXPECT_EQ(status, fe::SUCCESS);
   EXPECT_EQ(ge::AttrUtils::HasAttr(node->GetOpDesc(), ATTR_NAME_MIX_CORE_NUM_VEC), true);
+}
+
+TEST_F(STEST_TaskBuilder, test_op_args_format_1)
+{
+  PlatformInfoManager::Instance().opti_compilation_infos_.SetSocVersion("Ascend310P3");
+  std::vector<domi::TaskDef> task_defs;
+  ge::NodePtr node = CreateIFANode();
+  ge::AttrUtils::SetStr(node->GetOpDesc(), fe::ATTR_NAME_CUBE_VECTOR_CORE_TYPE, fe::kCoreTypeAIC);
+  auto graph = std::make_shared<ComputeGraph>("test");
+  (void)node->SetOwnerComputeGraph(graph);
+  graph->SetGraphUnknownFlag(true);
+  graph->SetParentNode(node);
+  Status status = task_builder_->GenerateKernelTask(*node, context_, task_defs);
+  EXPECT_EQ(status, fe::SUCCESS);
+  EXPECT_EQ(task_defs.size(), 1);
+  auto &task = task_defs[0];
+  auto args_format_str = task.kernel().context().args_format();
+  EXPECT_STREQ(args_format_str.c_str(), "{i0*}{i_desc1}{i2*}{i3*}{i4*}{i5*}{i6*}{o0*}");
 }
 
 ComputeGraphPtr BuildGraph_Readonly_ScopeWrite1() {

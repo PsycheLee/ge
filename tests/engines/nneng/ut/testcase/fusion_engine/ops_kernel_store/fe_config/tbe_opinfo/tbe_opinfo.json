@@ -406,5 +406,57 @@
             "paramType":"optional",
             "shape":"all"
         }
+    },
+    "IncreFlashAttention":{
+        "input0":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"a",
+            "paramType":"required"
+        },
+        "input1":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"b",
+            "paramType":"dynamic"
+        },
+        "input2":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"c",
+            "paramType":"optional"
+        },
+        "input3":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"d",
+            "paramType":"optional"
+        },
+        "input4":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"e",
+            "paramType":"optional"
+        },
+        "input5":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"f",
+            "paramType":"optional"
+        },
+        "input6":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"g",
+            "paramType":"optional"
+        },
+        "output0":{
+            "dtype":"float16,float,int32",
+            "format":"NCHW,NCHW,NCHW",
+            "name":"out",
+            "needCompile":"true",
+            "paramType":"required",
+            "shape":"all"
+        }
     }
 }

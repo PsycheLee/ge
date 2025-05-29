@@ -744,4 +744,51 @@ TEST_F(GRAPH_FUSION_UT, converage_19) {
   Status ret = PadShapeTo4Dim(filter_format, filter_dims, filter_dims4_d);
   EXPECT_EQ(ret, fe::SUCCESS);
 }
+
+TEST_F(GRAPH_FUSION_UT, converage_20) {
+  const std::string engine_name = fe::AI_CORE_NAME;
+  const std::string current_dir = "./";
+  const std::string json_path = current_dir + "plugin/opskernel/fusion_pass/config/";
+  CreateDir(json_path);
+  const std::string supportFusionPassFileName = json_path + "support_fusion_pass.json";
+  std::string ori_support_fusion_pass_json_path = GetCodeDir() + "/tests/engines/nneng/st/testcase/fusion_config_manager/builtin_config/support_fusion_pass.json";
+  std::ifstream ifs1(ori_support_fusion_pass_json_path);
+  if (!ifs1.is_open()) {
+    printf("open json[%s] failed, %s", ori_support_fusion_pass_json_path.c_str(), strerror(errno));
+  }
+  nlohmann::json ori_support_fusion_pass_json_value;
+  ifs1 >> ori_support_fusion_pass_json_value;
+  CreateFileAndFillContent(supportFusionPassFileName, ori_support_fusion_pass_json_value, true);
+  Configuration::Instance(engine_name).lib_path_ = current_dir;
+  string soc_version = "Hi3796CV300CS";
+  PlatformUtils::Instance().short_soc_version_ = soc_version;
+  fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
+
+  RegisterPassFunc(CreateFunc);
+  EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+    std::cout << "pass " << pass.name << " is on." << std::endl;
+  }
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 23);
+
+  fusion_priority_mgr_ -> has_graph_fusion_inited_ = false;
+  soc_version = "Ascend910";
+  PlatformUtils::Instance().short_soc_version_ = soc_version;
+  fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
+  EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+    std::cout << "pass " << pass.name << " is on." << std::endl;
+  }
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 19);
+  fusion_priority_mgr_ -> has_graph_fusion_inited_ = false;
+  soc_version = "Ascend310";
+  PlatformUtils::Instance().short_soc_version_ = soc_version;
+  fusion_priority_mgr_->fusion_config_parser_ptr_->ParseSupportFusionPassFile();
+  EXPECT_EQ(SUCCESS, fusion_priority_mgr_->SortGraphFusion());
+  for (auto pass : fusion_priority_mgr_->sorted_graph_fusion_vec_) {
+    std::cout << "pass " << pass.name << " is on." << std::endl;
+  }
+  EXPECT_EQ(fusion_priority_mgr_->sorted_graph_fusion_vec_.size(), 36);
+  system(("rm -rf " + current_dir + "plugin").c_str());
+}
 }

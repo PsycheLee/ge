@@ -17,6 +17,7 @@
 #include "graph/compute_graph.h"
 #include "graph/utils/graph_utils.h"
 #include "graph/args_format_desc.h"
+#include "ops_store/ops_kernel_manager.h"
 
 namespace fe {
 class ArgsFormatConstructor {
@@ -32,15 +33,17 @@ class ArgsFormatConstructor {
   Status ConstructInArgsDesc();
   void ConstructArgsDescByGraph();
   void AddDynamicDesc(const std::pair<size_t, size_t> &range, size_t ir_index, bool is_input);
-  void ConstructInArgsDescPostProc(size_t &ir_index);
-  bool GetOpInputInfo(std::vector<uint32_t> &input_type_list, std::vector<std::string> &input_name_list,
-                      std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range);
+  bool FindOptInsertPos(size_t ir_idx, const std::vector<InputOrOutputInfoPtr>& input_infos,
+      std::vector<std::string> &input_name_list, size_t &insert_pos) const;
+  bool InsertMissOptInput(std::vector<uint32_t> &input_type_list, std::vector<int32_t> &input_graph_idx,
+                          std::vector<std::string> &input_name_list, size_t exp_num) const;
+  bool GetOpInputInfo(std::vector<uint32_t> &input_type_list, std::vector<int32_t> &input_graph_idx,
+      std::vector<std::string> &input_name_list, std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range);
   bool GetOpOutputInfo(std::vector<uint32_t> &output_type_list, std::vector<std::string> &output_name_list,
                        std::map<size_t, std::pair<size_t, size_t>> &ir_out_2_range);
   void ConstructOptOutputArgs(size_t ir_index);
   Status ConstructOutArgsDescByOps(const std::vector<std::pair<std::string, ge::IrOutputType>> &ir_outputs);
   Status ConstructInArgsDescByOps(const std::vector<std::pair<std::string, ge::IrInputType>> &ir_inputs);
-  void AppendOptInputByOps(size_t& arg_id);
   const ge::OpDescPtr op_desc_{nullptr};
   ge::ArgsFormatDesc format_desc_;
   std::vector<int64_t> dyn_io_v_;
@@ -53,14 +56,6 @@ class ArgsFormatConstructor {
   bool is_ffts_plus_{false};
   bool by_ir_{false};
   bool need_sync_{false};
-};
-
-const std::unordered_set<string> KNoNeedAppendOptInputOp = {
-    "MatmulAllReduce",
-    "MatmulAllReduceAddRmsNorm",
-    "MatmulReduceScatter",
-    "AllGatherMatmul",
-    "InplaceMatmulAllReduceAddRmsNorm"
 };
 }  // namespace fe
 #endif  // GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_OPS_KERNEL_BUILDER_TASK_BUILDER_ARGS_FROMAT_CONSTRUCTOR_H_

@@ -39,6 +39,7 @@ FusionPriorityManager::~FusionPriorityManager() = default;
 
 Status FusionPriorityManager::Initialize() {
   FE_CHECK_NOTNULL(fusion_config_parser_ptr_);
+  fusion_config_parser_ptr_->ParseSupportFusionPassFile();
   return fusion_config_parser_ptr_->ParseFusionConfigFile();
 }
 
@@ -296,7 +297,12 @@ Status FusionPriorityManager::GetGraphFusionPassInfosByType(const GraphFusionPas
                       GetPassTypeString(pass_type).c_str());
       return FAILED;
   }
+
   for (const auto &iter : graph_fusion_descs) {
+    if (fusion_config_parser_ptr_->CheckPassIsWhiteListControl(iter.first, pass_type)) {
+      continue;
+    }
+
     if (!fusion_config_parser_ptr_->GetFusionSwitchByName(iter.first, GRAPH_FUSION, iter.second.attr,
                                                           is_single_op_scene)) {
       FE_LOGD("The graph fusion pass[%s] switch is off.", iter.first.c_str());
@@ -307,6 +313,7 @@ Status FusionPriorityManager::GetGraphFusionPassInfosByType(const GraphFusionPas
                                           iter.second);
     priority++;
   }
+  
   FE_LOGI("The total number of pass(switch on) for type[%s] is %zu.", GetPassTypeString(pass_type).c_str(),
           graph_fusion_pass_vector.size());
   return SUCCESS;

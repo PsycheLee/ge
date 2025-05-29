@@ -18,7 +18,6 @@
 #include "graph/debug/ge_attr_define.h"
 #include "graph/utils/op_desc_utils.h"
 #include "register/graph_optimizer/fusion_common/unknown_shape_utils.h"
-#include "ops_store/ops_kernel_manager.h"
 
 namespace fe {
 void ArgsFormatConstructor::AddDynamicDesc(const std::pair<size_t, size_t> &range, size_t ir_index, bool is_input) {
@@ -67,8 +66,90 @@ bool GetOutIrIndexByName(const std::vector<std::pair<std::string, ge::IrOutputTy
   return false;
 }
 
+bool FindInputInGraph(size_t idx, const std::vector<InputOrOutputInfoPtr>& input_infos,
+                      std::vector<std::string> &input_name_list) {
+  auto &input_name = input_infos[idx]->GetName();
+  auto paramType = input_infos[idx]->GetParamType();
+  if (paramType == REQUIRED || paramType == DYNAMIC) {
+    return true;
+  }
+  auto input_size = input_name_list.size();
+  for (size_t j = 0; j < input_size; ++j) {
+    FE_LOGD("Input name [%s].", input_name_list[j].c_str());
+    if (input_name == input_name_list[j]) {
+      return true;
+    }
+  }
+  FE_LOGD("Input name [%s] not find, with input size %zu.", input_name.c_str(), input_size);
+  return false;
+}
+
+bool ArgsFormatConstructor::FindOptInsertPos(size_t ir_idx, const std::vector<InputOrOutputInfoPtr>& input_infos,
+    std::vector<std::string> &input_name_list, size_t &insert_pos) const {
+  insert_pos = 0;
+  if (ir_idx == 0) {
+    return true;
+  }
+  auto &pre_input_name = input_infos[ir_idx - 1]->GetName();
+  for (size_t j = input_name_list.size(); j > 0; --j) {
+    if (pre_input_name == input_name_list[j - 1]) {
+      insert_pos = j;
+      break;
+    }
+  }
+  if (insert_pos == 0) {
+    REPORT_FE_ERROR("[ArgsFormatConstructor] Op[name=%s,type=%s]Not find pre input name [%s].",
+                    op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), pre_input_name.c_str());
+    return false;
+  }
+  return true;
+}
+
+bool ArgsFormatConstructor::InsertMissOptInput(std::vector<uint32_t> &input_type_list,
+    std::vector<int32_t> &input_graph_idx, std::vector<std::string> &input_name_list, size_t exp_num) const {
+  int64_t imply_type = -1;
+  (void)ge::AttrUtils::GetInt(op_desc_, FE_IMPLY_TYPE, imply_type);
+  OpKernelInfoPtr op_kernel_info_ptr = OpsKernelManager::Instance(op_desc_->GetOpEngineName())
+      .GetOpKernelInfoByOpType(static_cast<OpImplType>(imply_type), op_desc_->GetType());
+  if (op_kernel_info_ptr == nullptr) {
+    REPORT_FE_ERROR("[ArgsFormatConstructor] Op[name=%s,type=%s]Get kernel info failed.",
+                    op_desc_->GetName().c_str(), op_desc_->GetType().c_str());
+    return false;
+  }
+  const auto &input_infos = op_kernel_info_ptr->GetAllInputInfo();
+  std::vector<uint32_t> insert_pos_vec;
+  for (size_t i = 0; i < input_infos.size(); ++i) {
+    if (FindInputInGraph(i, input_infos, input_name_list)) {
+      continue;
+    }
+    size_t insert_pos = 0;
+    if (!FindOptInsertPos(i, input_infos, input_name_list, insert_pos)) {
+      return false;
+    }
+    auto &input_name = input_infos[i]->GetName();
+    FE_LOGD("Insert miss optional input [%s] at pos[%zu].", input_name.c_str(), insert_pos);
+    insert_pos_vec.emplace_back(insert_pos);
+    input_type_list.insert(input_type_list.begin() + insert_pos, static_cast<uint32_t>(OPTIONAL));
+    input_name_list.insert(input_name_list.begin() + insert_pos, input_name);
+    input_graph_idx.insert(input_graph_idx.begin() + insert_pos, -1);
+  }
+  for (size_t i = 0; i < input_name_list.size(); ++i) {
+    FE_LOGD("After reconstruct input name [%s].", input_name_list[i].c_str());
+  }
+  if (input_type_list.size() != exp_num) {
+    REPORT_FE_ERROR("[ArgsFormatConstructor] Op[name=%s,type=%s]In size[%zu] not equal[%zu].",
+                    op_desc_->GetName().c_str(), op_desc_->GetType().c_str(), input_type_list.size(), exp_num);
+    return false;
+  }
+  (void)ge::AttrUtils::SetListInt(op_desc_, kInputParaTypeList, input_type_list);
+  (void)ge::AttrUtils::SetListStr(op_desc_, kInputNameList, input_name_list);
+  (void)ge::AttrUtils::SetListInt(op_desc_, kInputInsertOptPosList, insert_pos_vec);
+  return true;
+}
+
 bool ArgsFormatConstructor::GetOpInputInfo(std::vector<uint32_t> &input_type_list,
-    std::vector<std::string> &input_name_list, std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range) {
+    std::vector<int32_t> &input_graph_idx, std::vector<std::string> &input_name_list,
+    std::map<size_t, std::pair<size_t, size_t>> &ir_input_2_range) {
   (void)ge::AttrUtils::GetListInt(op_desc_, kInputParaTypeList, input_type_list);
   (void)ge::AttrUtils::GetListStr(op_desc_, kInputNameList, input_name_list);
   // (ir index, (input index on graph, range))
@@ -76,44 +157,46 @@ bool ArgsFormatConstructor::GetOpInputInfo(std::vector<uint32_t> &input_type_lis
     FE_LOGW("Get ir input range failed.");
     return false;
   }
-  if (input_type_list.size() != input_name_list.size()) {
-    FE_LOGW("Input name size[%zu] not equal with type size[%zu].", input_name_list.size(), input_type_list.size());
+  size_t input_size = input_name_list.size();
+  if (input_type_list.size() != input_size) {
+    FE_LOGW("Input name size[%zu] not equal with type size[%zu].", input_size, input_type_list.size());
     return false;
+  }
+  for (size_t i = 0; i < input_size; ++i) {
+    input_graph_idx.emplace_back(i);
   }
   size_t all_num = 0;
+  size_t exp_num = 0;
   for (const auto &range : ir_input_2_range) {
     all_num += range.second.second;
+    if (range.second.second > 1) {
+      exp_num += (range.second.second - 1);
+    }
   }
-  if (all_num > input_name_list.size()) {
-    FE_LOGW("Input name size[%zu] less size by ir[%zu].", input_name_list.size(), all_num);
+  if (all_num > input_size) {
+    FE_LOGW("Input name size[%zu] less size by ir[%zu].", input_size, all_num);
     return false;
   }
-  return true;
-}
+  FE_LOGD("Op[%s] dynamic input expand num is %zu.", op_desc_->GetNamePtr(), exp_num);
+  (void)ge::AttrUtils::SetInt(op_desc_, kDyInputsAddNum, exp_num);
 
-void ArgsFormatConstructor::ConstructInArgsDescPostProc(size_t &ir_index) {
-  if (!dyn_io_vv_.empty()) {
-    (void)ge::AttrUtils::SetListListInt(op_desc_, kDyInputsIndexes, dyn_io_vv_);
-    dyn_add_num_ = 0;
-    for (const auto &dy_in_v : dyn_io_vv_) {
-      if (!dy_in_v.empty()) {
-        dyn_add_num_ += dy_in_v.size() - 1;
-      }
-    }
-    FE_LOGD("Op[%s] dynamic expand num is %zu.", op_desc_->GetNamePtr(), dyn_add_num_);
-    (void)ge::AttrUtils::SetInt(op_desc_, kDyInputsAddNum, dyn_add_num_);
+  size_t ops_in_size = 0;
+  (void)ge::AttrUtils::GetInt(op_desc_, kOpKernelAllInputSize, ops_in_size);
+  exp_num += ops_in_size;
+  FE_LOGD("Op expect input num[%zu] with real[%zu].", exp_num, input_size);
+  if (!is_input_gen_place_ || (exp_num <= input_size)) {
+    return true;
   }
-  ir_index++;
-  AppendOptInputByOps(ir_index);
-  return;
+  return InsertMissOptInput(input_type_list, input_graph_idx, input_name_list, exp_num);
 }
 
 Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pair<std::string, ge::IrInputType>>
                                                       &ir_inputs) {
   std::vector<uint32_t> input_type_list;
+  std::vector<int32_t> input_graph_idx;
   std::vector<std::string> input_name_list;
   std::map<size_t, std::pair<size_t, size_t>> ir_input_2_range;
-  if (!GetOpInputInfo(input_type_list, input_name_list, ir_input_2_range)) {
+  if (!GetOpInputInfo(input_type_list, input_graph_idx, input_name_list, ir_input_2_range)) {
     return FAILED;
   }
   size_t in_num = input_type_list.size();
@@ -137,8 +220,9 @@ Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pa
       }
       format_desc_.Append(ge::AddrType::INPUT, ir_index);
     } else if (input_type == static_cast<uint32_t>(OpParamType::OPTIONAL)) {
-      bool is_used = (op_desc_->GetInputDesc(in_idx).IsValid() == ge::GRAPH_SUCCESS);
-      FE_LOGD("Ir Input[%u] used flag is %d.", in_idx, is_used);
+      auto graph_idx = input_graph_idx[in_idx];
+      bool is_used = (graph_idx != -1 && op_desc_->GetInputDesc(graph_idx).IsValid() == ge::GRAPH_SUCCESS);
+      FE_LOGD("Ir Input[%u] with graph id[%d] used flag is %d.", in_idx, graph_idx, is_used);
       if (is_used || is_input_gen_place_) {
         format_desc_.Append(ge::AddrType::INPUT, ir_index);
       }
@@ -157,7 +241,9 @@ Status ArgsFormatConstructor::ConstructInArgsDescByOps(const std::vector<std::pa
       return FAILED;
     }
   }
-  ConstructInArgsDescPostProc(ir_index);
+  if (!dyn_io_vv_.empty()) {
+    (void)ge::AttrUtils::SetListListInt(op_desc_, kDyInputsIndexes, dyn_io_vv_);
+  }
   return SUCCESS;
 }
 
@@ -264,32 +350,6 @@ inline bool NeedConstructByIR(const ge::OpDescPtr op_desc, bool is_dy_folded, bo
   return ret;
 }
 
-void ArgsFormatConstructor::AppendOptInputByOps(size_t& arg_id) {
-  if (!is_input_gen_place_) {
-    return;
-  }
-  size_t ops_in_size = 0;
-  (void)ge::AttrUtils::GetInt(op_desc_, kOpKernelAllInputSize, ops_in_size);
-  if (KNoNeedAppendOptInputOp.count(op_desc_->GetType()) > 0) {
-    ops_in_size = op_desc_->GetIrInputs().size();
-    FE_LOGI("Op[%s] use ir input size[%zu] append.", op_desc_->GetTypePtr(), ops_in_size);
-  }
-  std::vector<uint32_t> input_type_list;
-  (void)ge::AttrUtils::GetListInt(op_desc_, kInputParaTypeList, input_type_list);
-  size_t op_graph_in_size = input_type_list.size();
-  if (dyn_add_num_ >= op_graph_in_size) {
-    return;
-  }
-
-  size_t all_kernel_size = ops_in_size + dyn_add_num_;
-  FE_LOGD("Op kernel in size:%zu with graph size:%zu and dy add size:%zu.", ops_in_size,
-          op_graph_in_size, dyn_add_num_);
-  for (size_t i = op_graph_in_size; i < all_kernel_size; ++i) {
-    format_desc_.Append(ge::AddrType::INPUT, arg_id++);
-  }
-  return;
-}
-
 void ArgsFormatConstructor::ConstructArgsDescByGraph() {
   format_desc_.Clear();
   if (need_sync_) {
@@ -307,7 +367,6 @@ void ArgsFormatConstructor::ConstructArgsDescByGraph() {
       format_desc_.Append(ge::AddrType::PLACEHOLDER);
     }
   }
-  AppendOptInputByOps(all_num);
   all_num = op_desc_->GetOutputsSize();
   arg_id = 0;
   for (size_t id = 0; id < all_num; ++id) {

@@ -371,6 +371,7 @@ TEST_F(AICoreOpsKernelBuilderTest, GenManualMixAICAIVCtxDef_success)
   ge::RunContext context = CreateContext();
   std::vector<domi::TaskDef> tasks;
   (void)ge::AttrUtils::SetBool(src_op, fe::kTypeFFTSPlus, true);
+(void)ge::AttrUtils::SetInt(src_op, kOpKernelAllInputSize, 2);
   ffts::ThreadSliceMapPtr slice_info_ptr = make_shared<ffts::ThreadSliceMap>();
   slice_info_ptr->thread_mode = static_cast<uint32_t>(ffts::ThreadMode::MANUAL_THREAD);
   src_op->SetExtAttr(ffts::kAttrSgtStructInfo, slice_info_ptr);
