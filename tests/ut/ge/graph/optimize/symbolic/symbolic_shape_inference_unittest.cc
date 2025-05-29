@@ -27,7 +27,8 @@
 #include "register/op_impl_register_v2_impl.h"
 #include <common_error_codes.h>
 #include "graph/optimize/symbolic/shape_env_guarder.h"
-#include "graph/optimize/symbolic/infer_symbolic_shape/symbolic_info_pre_processor.h"
+#include "graph/optimize/autofuse/autofuse_optimize.h"
+#include "common/env_path.h"
 
 namespace ge {
 REG_OP(Pow)
@@ -599,6 +600,10 @@ TEST_F(SymbolicShapeInferenceUT, test_unsupport_subgraph) {
 }
 
 TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
+  auto ascend_install_path = EnvPath().GetAscendInstallPath();
+  setenv("ASCEND_OPP_PATH", (ascend_install_path + "/opp").c_str(), 1);
+  setenv("LD_LIBRARY_PATH", (ascend_install_path + "/runtime/lib64").c_str(), 1);
+
   auto reshape = OP_CFG(RESHAPE).InCnt(1).OutCnt(1).OutNames({"y"}).Build("reshape1");
   GeTensorDesc in_desc(GeShape({1, 2, 3, 4}), FORMAT_ND, DT_FLOAT);
   GeTensorDesc out_desc(GeShape({1, 2, 3, 4}), FORMAT_ND, DT_FLOAT);
@@ -619,27 +624,38 @@ TEST_F(SymbolicShapeInferenceUT, test_abnormal_reshape) {
   reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
   reshape_node->GetOpDesc()->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
   reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
+  reshape_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  reshape_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
 
   auto data_node = graph->FindFirstNodeMatchType(DATA);
   ASSERT_NE(data_node, nullptr);
-  gert::SymbolShape symol_shape({Symbol(1), Symbol(2), Symbol(3), Symbol(4)});
-  data_node->GetOpDesc()
-      ->MutableOutputDesc(0)
-      ->GetOrCreateAttrsGroup<SymbolicDescAttr>()
-      ->symbolic_tensor.SetSymbolShape(symol_shape);
-  
-  ASSERT_EQ(SymbolicInfoPreProcessor::Run(graph), ge::GRAPH_SUCCESS);
-  EXPECT_EQ(reshape_node->GetAllInDataAnchorsSize(), 2);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetShape(GeShape({1, 2, 3, 4}));
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetOriginShape(GeShape({1, 2, 3, 4}));
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetShape(GeShape({1, 2, 3, 4}));
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginShape(GeShape({1, 2, 3, 4}));
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetFormat(FORMAT_ND);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetFormat(FORMAT_ND);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetOriginFormat(FORMAT_ND);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetOriginFormat(FORMAT_ND);
+  data_node->GetOpDesc()->MutableInputDesc(0)->SetDataType(DT_FLOAT);
+  data_node->GetOpDesc()->MutableOutputDesc(0)->SetDataType(DT_FLOAT);
+  ge::AttrUtils::SetInt(data_node->GetOpDesc(), "index", 0);
 
-  SymbolicShapeInference ssi;
-  ASSERT_EQ(ssi.Infer(graph), ge::GRAPH_SUCCESS);
+  std::vector<GeTensor> inputs;
+  GeTensorDesc td;
+  td.SetShape((GeShape({1, 2, 3, 4})));
+  td.SetOriginShape((GeShape({1, 2, 3, 4})));
+  inputs.emplace_back(td);
 
-  ASSERT_NE(reshape_node, nullptr);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
+
   auto op_desc = reshape_node->GetOpDesc();
   auto attr = op_desc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_NE(attr, nullptr);
   EXPECT_EQ(attr->symbolic_tensor.GetOriginSymbolShape(), gert::SymbolShape({Symbol(1), Symbol(24)}));
-  std::vector<Expression> expect_symbolic_value(1, Symbol(1));
+  unsetenv("ASCEND_OPP_PATH");
+  unsetenv("LD_LIBRARY_PATH");
 }
 
 //         ┌────────┐  (0,0)

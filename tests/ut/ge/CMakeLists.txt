@@ -295,6 +295,7 @@ set(COMPILER_COMMON_SRC_FILES
     "${AIR_CODE_DIR}/compiler/graph/optimize/graph_optimize.cc"
     "${AIR_CODE_DIR}/compiler/graph/optimize/mem_rw_conflict_optimize.cc"
     "${AIR_CODE_DIR}/compiler/graph/optimize/summary_optimize.cc"
+    "${AIR_CODE_DIR}/compiler/graph/optimize/autofuse/autofuse_optimize.cc"
     "${AIR_CODE_DIR}/compiler/graph/partition/base_cluster.cc"
     "${AIR_CODE_DIR}/compiler/graph/partition/base_partitioner.cc"
     "${AIR_CODE_DIR}/compiler/graph/partition/dynamic_shape_partition.cc"

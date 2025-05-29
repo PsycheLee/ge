@@ -354,3 +354,86 @@ TEST_F(BinaryGraphBuilderUT, return_remaining_graph_input_node_with_desc_when_or
       EXPECT_EQ(in_node->GetOpDesc()->GetOutputDescPtr(0)->GetDataType(), DT_FLOAT);
   }
 }
+
+/*
+ *   data1  data2
+ *      \    /
+ *       sub
+ *        |
+ *     netoutput
+ */
+ut::GraphBuilder TestSubgraphBuilder() {
+  ut::GraphBuilder graph_builder = ut::GraphBuilder("branch_graph");
+  std::vector<int64_t> shape1 = {1,1};
+  auto data1 = graph_builder.AddNode("data1_1", "Data", 1, 1, FORMAT_NCHW, DT_INT32, shape1);
+  auto data1_desc = data1->GetOpDesc();
+  EXPECT_NE(data1_desc, nullptr);
+  AttrUtils::SetInt(data1_desc, "_parent_node_index", 0);
+  std::vector<int64_t> shape2 = {2,2};
+  auto data2 = graph_builder.AddNode("data2_1", "Data", 1, 1, FORMAT_NCHW, DT_INT32, shape2);
+  auto data2_desc = data2->GetOpDesc();
+  EXPECT_NE(data2_desc, nullptr);
+  AttrUtils::SetInt(data2_desc, "_parent_node_index", 1);
+
+  auto sub = graph_builder.AddNode("Sub", "Sub", 2, 1);
+  std::vector<int64_t> shape3 = {8,8};
+  auto netoutput = graph_builder.AddNode("output", NETOUTPUT, 1, 0, FORMAT_NCHW, DT_INT32, shape3);
+  auto input0_desc = netoutput->GetOpDesc()->MutableInputDesc(0);
+  EXPECT_NE(input0_desc, nullptr);
+  AttrUtils::SetInt(input0_desc, "_parent_node_index", 0);
+
+  graph_builder.AddDataEdge(data1, 0, sub, 0);
+  graph_builder.AddDataEdge(data2, 0, sub, 1);
+  graph_builder.AddDataEdge(sub, 0, netoutput, 0);
+  return graph_builder;
+}
+
+/*
+ *   data1  data2
+ *     \     /
+ *      case
+ *        |
+ *    netoutput
+ */
+ut::GraphBuilder GraphBuilder() {
+  ut::GraphBuilder graph_builder = ut::GraphBuilder("root_graph");
+  auto data1 = graph_builder.AddNode("data1", "Data", 0, 1);
+  auto data2 = graph_builder.AddNode("data2", "Data", 0, 1);
+  auto case_node = graph_builder.AddNode("case", CASE, 2, 1);
+  auto netoutput = graph_builder.AddNode("netoutput", NETOUTPUT, 1, 0);
+  graph_builder.AddDataEdge(data1, 0, case_node, 0);
+  graph_builder.AddDataEdge(data2, 0, case_node, 1);
+  graph_builder.AddDataEdge(case_node, 0, netoutput, 0);
+
+  auto parent_graph = graph_builder.GetGraph();
+  auto subgraph_builder = TestSubgraphBuilder();
+  auto subgraph = subgraph_builder.GetGraph();
+  case_node->GetOpDesc()->AddSubgraphName(subgraph->GetName());
+  case_node->GetOpDesc()->SetSubgraphInstanceName(0, subgraph->GetName());
+  subgraph->SetParentNode(case_node);
+  subgraph->SetParentGraph(parent_graph);
+  EXPECT_EQ(parent_graph->AddSubgraph(subgraph->GetName(), subgraph), GRAPH_SUCCESS);
+  return graph_builder;
+}
+
+TEST_F(BinaryGraphBuilderUT, return_sliced_graph_with_subgrapg_when_infered_node_contain_subgraph) {
+  auto graph_builder = GraphBuilder();
+  auto parent_graph = graph_builder.GetGraph();
+  auto subgraphs = parent_graph->GetAllSubgraphs();
+  EXPECT_EQ(subgraphs.size(), 1);
+
+  auto data1_node = parent_graph->FindNode("data1");
+  auto data2_node = parent_graph->FindNode("data2");
+  auto case_node = parent_graph->FindNode("case");
+  std::vector<NodePtr> sliced_nodes{data1_node, data2_node, case_node};
+
+  auto sliced_graph = graph_builder_.BuildGraph(sliced_nodes, "Sliced_Graph");
+  EXPECT_NE(sliced_graph, nullptr);
+  auto new_subgraphs = sliced_graph->GetAllSubgraphs();
+  EXPECT_EQ(new_subgraphs.size(), 1);
+  auto new_case_node = sliced_graph->FindNode("case");
+  const auto &subgraph_names = new_case_node->GetOpDesc()->GetSubgraphInstanceNames();
+  EXPECT_EQ(subgraph_names.size(), 1);
+  auto subgraph = sliced_graph->GetSubgraph(subgraph_names[0]);
+  EXPECT_EQ(subgraph->GetAllNodesSize(), 4);
+}

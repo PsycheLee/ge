@@ -67,6 +67,7 @@
 #include "graph/load/model_manager/model_manager.h"
 #include "common/compliant_share_graph.h"
 #include "faker/space_registry_faker.h"
+#include "graph/optimize/autofuse/autofuse_optimize.h"
 
 using namespace std;
 using namespace testing;
@@ -4966,7 +4967,10 @@ TEST_F(UtestGraphManagerTest, Autofuse_BasicGraph) {
   AttrUtils::SetStr(compute_graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(compute_graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
   PneModelPtr pne_model = nullptr;
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
+
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5020,7 +5024,8 @@ TEST_F(UtestGraphManagerTest, Autofuse_GraphWithControlGraph) {
   AttrUtils::SetStr(graph, ATTR_NAME_PROCESS_NODE_ENGINE_ID, PNE_ID_NPU);
   AttrUtils::SetStr(graph, ATTR_NAME_SESSION_GRAPH_ID, "1");
   PneModelPtr pne_model = nullptr;
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5044,7 +5049,8 @@ TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_Shape) {
   inputs.emplace_back(td);
   inputs.emplace_back(td);
 
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5069,7 +5075,8 @@ TEST_F(UtestGraphManagerTest, AutoFuse_BasicGraph_SingleOp) {
   inputs.emplace_back(td);
   AttrUtils::SetBool(compute_graph, ge::ATTR_SINGLE_OP_SCENE, true);
 
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5099,7 +5106,8 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu) {
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
 
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5124,7 +5132,8 @@ TEST_F(UtestGraphManagerTest, AutoFuse_AbsAddRelu_Shape) {
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
 
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5148,7 +5157,8 @@ TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandle) {
   td.SetShape((GeShape({4, 5, 6})));
   td.SetOriginShape((GeShape({4, 5, 6})));
   inputs.emplace_back(td);
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");
@@ -5175,7 +5185,8 @@ TEST_F(UtestGraphManagerTest, AutoFuse_OpPrecisionHandleWithConstInput) {
   td.SetShape((GeShape({2, 1, 3})));
   td.SetOriginShape((GeShape({2, 1, 3})));
   inputs.emplace_back(td);
-  EXPECT_EQ(graph_manager.AutoFuseForGraph(compute_graph, inputs), ge::SUCCESS);
+  AutofuseOptimize autofuser;
+  ASSERT_EQ(autofuser.Run(compute_graph, inputs), ge::GRAPH_SUCCESS);
   gert::UnLoadDefaultSpaceRegistry();
   unsetenv("EXPERIMENTAL_ENABLE_AUTOFUSE");
   unsetenv("ASCEND_OPP_PATH");

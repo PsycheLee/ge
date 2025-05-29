@@ -258,8 +258,7 @@ class GraphManager : public ProcessNodeEngineImpl {
 
   Status PaRemapped(const GraphId graph_id, const uint64_t va, const uint64_t new_pa, const uint64_t len,
                     std::vector<std::pair<uint64_t, uint64_t>> &cross_ranges) const;
-  
-  Status AutoFuseForGraph(ge::ComputeGraphPtr &compute_graph, const std::vector<GeTensor> &inputs);
+
   // temporary solution, set rebuild_ctrl from external to share variable change between different graph_manager object
   void SetExternalGraphRebuildStateCtrl(std::shared_ptr<GraphRebuildStateCtrl> &rebuild_ctrl);
   Status SetFrozenInputAttrs(const FlowModelPtr &flow_root_model, const GraphNodePtr &graph_node) const;

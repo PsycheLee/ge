@@ -68,6 +68,7 @@ class BinaryGraphBuilder {
                                   const std::vector<OutDataAnchorPtr> &peer_out_data_anchors,
                                   const std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const;
   Status RemoveOutputNode(const BinaryGraphIOLinkage &io_link, std::vector<OutControlAnchorPtr> &peer_out_ctrl_anchors) const;
+  Status CopySubgraph(const ComputeGraphPtr &graph, const std::vector<NodePtr> &nodes) const;
  private:
   GraphMapping binary_graph_mapping_;
 };

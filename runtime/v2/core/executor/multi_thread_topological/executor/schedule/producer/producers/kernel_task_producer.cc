@@ -42,7 +42,7 @@ bool IsStopGenWatcherNode(const Node *node) {
 KernelTaskProducer::KernelTaskProducer(size_t task_capacity, size_t thread_num)
     : task_allocator_(task_capacity), thread_num_(thread_num) {}
 
-void KernelTaskProducer::RecoverNodeInDegrees(ExecutionData *execution_data) {
+void KernelTaskProducer::RecoverNodeInDegrees(const ExecutionData *execution_data) {
   size_t node_num = execution_data->base_ed.node_num;
   for (size_t index = 0U; index < node_num; ++index) {
     auto indegree = all_tasks_[index]->GetRecoveryIndegree();
@@ -195,7 +195,7 @@ ge::Status KernelTaskProducer::Recycle(TaskPackage &package) {
     }
     auto kernel_ret = task->GetKernelRet();
     if (kernel_ret != ge::GRAPH_SUCCESS) {
-      auto execution_data = const_cast<ExecutionData *>(reinterpret_cast<const ExecutionData *>(execution_data_));
+      auto execution_data = reinterpret_cast<const ExecutionData *>(execution_data_);
       RecoverNodeInDegrees(execution_data);
       RecoveryPriorityQueue();
       return kernel_ret;
@@ -259,7 +259,7 @@ void KernelTaskProducer::CollectStartTasks(
   }
 }
 
-void KernelTaskProducer::CollectChain(Node *node) {
+void KernelTaskProducer::CollectChain(const Node *node) {
   auto execution_data = reinterpret_cast<const ExecutionData *>(execution_data_);
   auto node_id = node->node_id;
   auto &task = all_tasks_[node_id];
