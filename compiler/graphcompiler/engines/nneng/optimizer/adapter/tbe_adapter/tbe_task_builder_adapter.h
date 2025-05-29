@@ -115,6 +115,8 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
 
   Status InitInputNoPlaceholder();
 
+  void InsertMissOptAddr(size_t &arg_idx, std::vector<uint32_t> &insert_pos_vec);
+
   Status InitInputGenPlaceholder();
 
   Status GetInputIndexOffsetInfos(InputIndexOffsetInfo &index_offset_info);
@@ -127,8 +129,6 @@ class TbeTaskBuilderAdapter : public TaskBuilderAdapter {
   void AppendArgsTilingData(vector<void *> &device_addrs);
 
   void AppendGlobalData(vector<void *> &device_addrs);
-
-  void AppendOptInputForBinaryReuse();
 };
 }  // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_ADAPTER_TBE_ADAPTER_TBE_TASK_BUILDER_ADAPTER_H_

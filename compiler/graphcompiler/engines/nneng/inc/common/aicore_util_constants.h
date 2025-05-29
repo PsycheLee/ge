@@ -185,6 +185,7 @@ constexpr const char* kInputParaTypeList = "_input_para_type_list";
 constexpr const char* kOutputParaTypeList = "_output_para_type_list";
 constexpr const char* kInputNameList = "_input_name_list";
 constexpr const char* kOutputNameList = "_output_name_list";
+constexpr const char* kInputInsertOptPosList = "_input_insert_opt_pos_list";
 const std::string kModelBinFileSuffix = ".om";
 const std::string kDefaultTrueStr = "1";
 constexpr const char* kOpDebugConfig = "op_debug_config";

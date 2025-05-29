@@ -848,9 +848,6 @@ TEST_F(STEST_TbeTaskBuilderAdapter, InitInputOnEachMode) {
   op_desc->AppendIrInput("__input1", ge::kIrInputDynamic);
   op_desc->AppendIrInput("__input2", ge::kIrInputRequired);
   op_desc->AppendIrInput("__input3", ge::kIrInputOptional);
-  op_desc->AppendIrInput("__input4", ge::kIrInputOptional);
-  op_desc->AppendIrInput("__input5", ge::kIrInputOptional);
-  op_desc->AppendIrInput("__input6", ge::kIrInputOptional);
 
   // i0 i1 i2 null i3
   std::vector<uint32_t> input_type_list;
@@ -858,7 +855,7 @@ TEST_F(STEST_TbeTaskBuilderAdapter, InitInputOnEachMode) {
   input_type_list.emplace_back(2);
   input_type_list.emplace_back(0);
   input_type_list.emplace_back(1);
-  (void)ge::AttrUtils::SetInt(adapter_->op_desc_, kOpKernelAllInputSize, 7);
+  (void)ge::AttrUtils::SetInt(adapter_->op_desc_, kOpKernelAllInputSize, 4);
   (void)ge::AttrUtils::SetListInt(adapter_->op_desc_, kInputParaTypeList, input_type_list);
   auto res = adapter_->InitInputNoPlaceholder();
   EXPECT_EQ(res, fe::SUCCESS);
@@ -870,9 +867,6 @@ TEST_F(STEST_TbeTaskBuilderAdapter, InitInputOnEachMode) {
   input_addrs_.emplace_back(reinterpret_cast<void *>(20));
   input_addrs_.emplace_back(reinterpret_cast<void *>(kTaskPlaceHolderAddr));
   input_addrs_.emplace_back(reinterpret_cast<void *>(30));
-  input_addrs_.emplace_back(reinterpret_cast<void *>(kTaskPlaceHolderAddr));
-  input_addrs_.emplace_back(reinterpret_cast<void *>(kTaskPlaceHolderAddr));
-  input_addrs_.emplace_back(reinterpret_cast<void *>(kTaskPlaceHolderAddr));
   EXPECT_EQ(adapter_->input_addrs_, input_addrs_);
 }
 
