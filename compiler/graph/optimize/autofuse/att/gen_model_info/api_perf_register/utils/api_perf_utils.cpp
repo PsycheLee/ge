@@ -20,7 +20,8 @@ std::string GetDefaultDataType(const std::string dtype) {
         {"uint32", "float32"},
         {"int32", "float32"},
         {"uint64", "float32"},
-        {"int64", "float32"}
+        {"int64", "float32"},
+        {"float32", "float32"},
     };
     auto it = kTypeToDType.find(dtype);
     if (it != kTypeToDType.end()) {
@@ -82,21 +83,25 @@ ge::Status GetPerf(const std::string &optype, const std::string &input_dtype, co
   TTODO: 解耦为json文件形式
   */
   Json params_data = Json::parse(kparams_info);
-  GE_ASSERT_TRUE(params_data.find(optype) != params_data.end(), "Optype[%s] not found!", optype.c_str());
-  auto op_model = params_data.at(optype);
-  std::string model_type = op_model.at("model_type");
-  GE_ASSERT_TRUE(kModelMap.find(model_type) != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(), optype.c_str());
+  const auto &opt_type_param = params_data.find(optype);
+  GE_ASSERT_TRUE(opt_type_param != params_data.end(), "Optype[%s] not found!", optype.c_str());
+  auto op_model = opt_type_param.value();
+  const auto &model_type_param = op_model.find("model_type");
+  std::string model_type = model_type_param.value();
   auto model_params = op_model.at("model_params");
   std::string dtype = input_dtype + "to" + output_dtype;
   if (model_params.find(dtype) == model_params.end()) {
     GELOGW("Dtype[%s] is not registered for optype[%s]!", dtype.c_str(), optype.c_str());
     dtype = GetDefaultDataType(input_dtype) + "to" + GetDefaultDataType(output_dtype);
     GELOGD("Use default dtype[%s] for optype[%s].", dtype.c_str(), optype.c_str());
-    auto used_params = model_params.at(dtype);
   }
-  auto used_params = model_params.at(dtype);
-  Func perf_func = kModelMap.at(model_type);
-  GE_ASSERT_SUCCESS(perf_func(used_params, dims, res), "Get Perf Func failed!");
+  const auto used_params = model_params.find(dtype);
+  GE_ASSERT_TRUE(used_params != model_params.end(), "Dtype[%s] for optype[%s] not found!", dtype.c_str(),
+                 optype.c_str());
+  const auto &perf_func = kModelMap.find(model_type);
+  GE_ASSERT_TRUE(perf_func != kModelMap.end(), "Model type[%s] for optype[%s] not found!", model_type.c_str(),
+                 optype.c_str());
+  GE_ASSERT_SUCCESS(perf_func->second(used_params.value(), dims, res), "Get Perf Func failed!");
   return ge::SUCCESS;
 }
 

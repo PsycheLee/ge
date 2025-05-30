@@ -606,7 +606,7 @@ ge::Status VectorSingleOutWithOuterApi([[maybe_unused]] const std::vector<Tensor
   auto merged_output_shapes = output_shapes[0];
   GE_ASSERT_SUCCESS(MergeTensorContinuousDims(GetNodeOutTensorName(node, 0), merged_output_shapes));
   GE_ASSERT_SUCCESS(GetOuterParams(merged_output_shapes.dims, outer_repeat, used_dims, 1U));
-  GE_ASSERT_SUCCESS(GetPerf(kAdd, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, res));
+  GE_ASSERT_SUCCESS(GetPerf(kCast, input_shapes[0].data_type, merged_output_shapes.data_type, used_dims, res));
   pipe_res[PipeType::AIV_VEC] = outer_repeat * res;
   return ge::SUCCESS;
 }

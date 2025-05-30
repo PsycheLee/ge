@@ -97,9 +97,9 @@ TEST_F(TestPipePerfExpr, case0)
 
 TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
 {
-  dlog_setlevel(GE, 0 , 1);
   ge::AscGraph graph("graph");
   ASSERT_EQ(ge::ascir::cg::BuildEqAscendGraphND(graph), ge::SUCCESS);
+  graph.FindNode("eq")->outputs[0].attr.dtype = ge::DT_UINT8;
   TuningSpacePtr ts = std::make_shared<TuningSpace>();
   ASSERT_NE(ts, nullptr);
   att::AscendGraphParser ascend_graph_parser(ts);
@@ -112,13 +112,12 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   ASSERT_EQ(pipe_costs.size(), 3);
   std::vector<std::pair<Expr, Expr>> replace_vars;
   for (const auto &pair : exe_times) {
-    replace_vars.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.exe_time.GetStr().c_str())));
+    EXPECT_EQ(pair.second.exe_time.GetStr(), "Ceiling((S0 / (z0t_size)))");
   }
-  const auto &pipe_vec_cost = pipe_costs[PipeType::AIV_VEC].Replace(replace_vars).ToString();
+  const auto &pipe_vec_cost = pipe_costs[PipeType::AIV_VEC].ToString();
   // 外抛for循环
-  // dma==2时：((((0.659200012683868 * z0t_size) + 23.2224998474121) * Ceiling((S0 / (z0t_size)))) + 37.3699989318848)
   // dma==1时：
-  const auto &iter = pipe_vec_cost.find("((47.1041997075081 * Ceiling((S0 / (z0t_size))) * z0t_size) + 37.3699989318848)");
+  const auto &iter = pipe_vec_cost.find("((41.1570010781288 * eq_exe_time * z0t_size) + 37.3699989318848)");
   EXPECT_TRUE(iter != std::string::npos);
   for (const auto &pipe_cost : pipe_costs) {
     std::cout << "pipe_cost.first: " << static_cast<int32_t>(pipe_cost.first)
