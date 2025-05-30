@@ -1251,6 +1251,21 @@ graphStatus LowerStridedSlice(const NodePtr &node) {
   return GRAPH_SUCCESS;
 }
 
+bool CheckEndDimHasOne(const NodePtr &node){
+  for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
+    std::vector<Expression> output_dims;
+    GE_WARN_ASSERT_GRAPH_SUCCESS(loop::GetBufferShape(out_anchor, output_dims));
+    if (!output_dims.empty()) {
+      auto index = output_dims.size() - 1;
+      if (output_dims[index] == Symbol(1)) {
+        GELOGI("output end dim has 1, not lowering.");
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 graphStatus ComputeSplitSplits(const NodePtr &node, Expression &x_dim, vector<Expression> &size_splits) {
   vector<int64_t> num_split_list = {};
   GE_WARN_ASSERT(GetListIntByInputOrAttr(node, num_split_list, "num_split", "num_split") == GRAPH_SUCCESS);
@@ -1293,7 +1308,11 @@ graphStatus LowerSplit(const NodePtr &node) {
   if (split_dim < 0) {
     split_dim += static_cast<int64_t>(x_dims.size());
   }
-  ComputeSplitSplits(node, x_dims[split_dim], size_splits);
+  GE_WARN_ASSERT_GRAPH_SUCCESS(ComputeSplitSplits(node, x_dims[split_dim], size_splits));
+
+  if (CheckEndDimHasOne(node)) {
+    return GRAPH_FAILED;
+  }
   Expression offset = Symbol(0);
   int32_t index = 0;
   for (const auto &out_anchor : node->GetAllOutDataAnchors()) {
