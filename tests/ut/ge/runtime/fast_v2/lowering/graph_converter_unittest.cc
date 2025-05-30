@@ -213,7 +213,7 @@ TEST_F(GraphConverterUT, MainGraphWithoutAnyOutputs_ConstructOk) {
   ge::AttrUtils::SetStr(assign->GetOpDesc(), "_ge_attr_lowering_func", "_lower_assign");
   graph->TopologicalSorting();
 
-auto root_model = GeModelBuilder(graph).BuildGeRootModel();
+  auto root_model = GeModelBuilder(graph).BuildGeRootModel();
   auto global_data = GlobalDataFaker(root_model).Build();
   auto model_desc_holder = ModelDescHolderFaker().Build();
   auto exe_graph =

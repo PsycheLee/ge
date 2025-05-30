@@ -4896,6 +4896,10 @@ void DavinciModel::Run() {
       break;
     }
 
+    if (!copy_host_input_indexes_.empty()) {
+      GELOGW("ge.exec.hostInputIndexes does not support RunGraphAsync!");
+    }
+
     SetRunningFlag(true);
     InputData current_data = data_wrapper->GetInput();
     std::shared_ptr<RunArgs> args = data_wrapper->GetRunArgs();
@@ -6167,11 +6171,13 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
     if (pls == kPlaceHostData) {
       // 如果是随路拷贝的内存，做h2h的拷贝, 并设置更新策略
       // 随路拷贝不会更新args table表中input地址，不会触发io段的更新
-      if (copy_host_input_indexes_.count(io_idx) > 0) {
+      if (is_input && (copy_host_input_indexes_.count(io_idx) > 0)) {
         GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
         GE_ASSERT_EOK(
           memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
-            data, buffer_length));
+            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%lu, src host addr:%p, src len:%lu",
+            io_idx, copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
+            data, buffer_length);
         ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
       } else {
         // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
@@ -6194,9 +6200,12 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(std::vector<std::pair<ui
         ret_up = std::max(ret_up, id_to_plicy[id]);
       }
     }
+
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s.", (is_input ? "Input" : "Output"), io_idx,
-            ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id], ((pls == kPlaceHostData) ? "host" : "device"));
+      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s, is copy host:%zu.",
+        (is_input ? "Input" : "Output"), io_idx, ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id],
+        ((pls == kPlaceHostData) ? "host" : "device"),
+        ((pls == kPlaceHostData) ? copy_host_input_indexes_.count(io_idx) : 0u));
     }
   }
 
@@ -6236,11 +6245,13 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
     if (pls == kPlaceHostData) {
       // 如果时随路拷贝的内存，做h2h的拷贝, 并设置更新策略
       // 随路拷贝不会更新args table表中input地址，不会触发io段的更新
-      if (copy_host_input_indexes_.count(io_idx) > 0) {
+      if (is_input && (copy_host_input_indexes_.count(io_idx) > 0)) {
         GE_ASSERT_TRUE(copy_host_input_infos_[io_idx].host_addr != nullptr);
         GE_ASSERT_EOK(
           memcpy_s(copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
-            data, buffer_length));
+            data, buffer_length), "io index:%u, dst host addr:%p, dst len:%lu, src host addr:%p, src len:%lu",
+            io_idx, copy_host_input_infos_[io_idx].host_addr, copy_host_input_infos_[io_idx].tensor_size,
+            data, buffer_length);
         ret_up = std::max(ret_up, static_cast<uint32_t>(ModelArgsManager::KUpdateHostInput));
       } else {
         // 支持零拷贝，但用户给的host内存，要校验fm内存有没有申请零拷贝段
@@ -6263,8 +6274,10 @@ Status DavinciModel::ConstructZeroCopyIoActiveBaseAddrs(const std::vector<std::p
       }
     }
     if (logLevel_ <= DLOG_INFO) {
-      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s.", (is_input ? "Input" : "Output"), io_idx,
-            ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id], ((pls == kPlaceHostData) ? "host" : "device"));
+      GELOGI("[%s] index:%u, user_addr:0x%lx, active_base_addr:0x%lx, pls:%s, is copy host index:%zu.",
+        (is_input ? "Input" : "Output"), io_idx, ge::PtrToValue(data), allocation_ids_to_active_base_addr_[id],
+        ((pls == kPlaceHostData) ? "host" : "device"),
+        ((pls == kPlaceHostData) ? copy_host_input_indexes_.count(io_idx) : 0u));
     }
   }
 

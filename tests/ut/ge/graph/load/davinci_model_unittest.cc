@@ -3536,6 +3536,7 @@ TEST_F(UtestDavinciModel, run_with_task) {
   DavinciModel model(0, g_local_call_back);
   model.SetId(1);
   model.isGraphLevelSat_ = true;
+  (void)model.copy_host_input_indexes_.insert(0U);
 
   InputData input_data;
   OutputData output_data;

@@ -853,7 +853,8 @@ TEST_F(GeExecutorTest, sample_davinci_model_static_memory) {
     // RunArgs of Graph.
     GEThreadLocalContext context;
     context.SetGraphOption({{OPTION_EXEC_DYNAMIC_EXECUTE_MODE, "lazy_recompile"},
-                            {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"}});
+                            {OPTION_EXEC_ENABLE_COPY_OUTPUT_ADDR, "1"},
+                            {"ge.exec.hostInputIndexes", "0"}});
     error_message::Context error_context;
     graph_node->Lock();
     std::shared_ptr<RunArgs> arg;

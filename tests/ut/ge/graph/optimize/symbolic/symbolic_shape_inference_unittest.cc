@@ -980,8 +980,9 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBroadCastGraphWithGuard) {
   EXPECT_EQ(std::string(add_symbol_shape.GetDim(2).Serialize().get()), "3");
   EXPECT_EQ(std::string(add_symbol_shape.GetDim(3).Serialize().get()), "s4");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  const std::set<std::string> expect_guard = {"ExpectNe(1, s4)", "ExpectEq(3, s3)", "ExpectEq(s0, s2)", "ExpectNe(1, s1)"};
-  ASSERT_EQ(guard_infos.size(), 4);
+  const std::set<std::string> expect_guard = {"ExpectNe(1, s4)", "ExpectEq(3, s3)", "ExpectEq(s0, s2)", "ExpectNe(1, s1)", "ExpectNe(0, s0)",
+                                              "ExpectNe(0, s1)", "ExpectNe(0, s2)", "ExpectNe(0, s3)", "ExpectNe(0, s4)"};
+  ASSERT_EQ(guard_infos.size(), 9);
   for (auto &iter : guard_infos) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
@@ -1623,9 +1624,9 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForSqueezeAllDimWithGuard) {
   EXPECT_EQ(std::string(squeeze_symbol_shape.GetDim(1).Serialize().get()), "3");
   EXPECT_EQ(std::string(squeeze_symbol_shape.GetDim(2).Serialize().get()), "s2");
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 3);
+  ASSERT_EQ(guard_infos.size(), 6);
   const std::set<std::string> expect_guard =
-      {"ExpectNe(1, s2)", "ExpectNe(1, s0)", "ExpectEq(1, s1)"};
+      {"ExpectNe(1, s2)", "ExpectNe(1, s0)", "ExpectEq(1, s1)", "ExpectNe(0, s0)", "ExpectNe(0, s1)", "ExpectNe(0, s2)"};
   for (auto &iter : guard_infos) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
@@ -2033,9 +2034,10 @@ TEST_F(SymbolicShapeInferenceUT, InferShapeForBatchMatmulGraphWithGuard) {
   EXPECT_EQ(std::string(assert_guard_infos[0].expr.Serialize().get()), "ExpectEq(2, s4)");
 
   const std::vector<SymbolCheckInfo> guard_infos = shape_env_attr->GetAllSymbolCheckInfos();
-  ASSERT_EQ(guard_infos.size(), 4);
+  ASSERT_EQ(guard_infos.size(), 12);
   const std::set<std::string> expect_guard =
-      {"ExpectEq(1, s6)", "ExpectNe(3, s6)", "ExpectNe(1, s5)", "ExpectNe(1, s2)"};
+      {"ExpectEq(1, s6)", "ExpectNe(3, s6)", "ExpectNe(1, s5)", "ExpectNe(1, s2)", "ExpectNe(0, s0)", "ExpectNe(0, s1)",
+       "ExpectNe(0, s2)", "ExpectNe(0, s3)", "ExpectNe(0, s4)", "ExpectNe(0, s5)", "ExpectNe(0, s6)", "ExpectNe(0, s7)"};
   for (auto &iter : guard_infos) {
     EXPECT_NE(expect_guard.find(std::string(iter.expr.Serialize().get())), expect_guard.end());
   }
@@ -2522,6 +2524,63 @@ TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_placement_devi
   ASSERT_NE(opdesc, nullptr);
   auto attr = opdesc->GetOutputDesc(0).GetAttrsGroup<SymbolicDescAttr>();
   ASSERT_EQ(attr, nullptr);
+}
+
+TEST_F(SymbolicShapeInferenceUT, EmptyTensorSymbolic) {
+  auto data0 = EsCreateGraphInputWithDetails(graph_, 0, "data_0", nullptr);
+  ASSERT_EQ(EsSetGraphOutput(data0, 0), 0);
+  auto graph = std::unique_ptr<Graph>(static_cast<Graph *>(EsBuildGraph(graph_)));
+
+  auto cg = GraphUtilsEx::GetComputeGraph(*graph);
+  ASSERT_NE(cg, nullptr);
+
+  auto data_node0 = cg->FindNode("data_0");
+  ASSERT_NE(data_node0, nullptr);
+  auto data_op_desc0 = data_node0->GetOpDesc();
+  ge::AttrUtils::SetInt(data_op_desc0, "index", 0);
+  data_op_desc0->MutableInputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  data_op_desc0->MutableInputDesc(0)->SetDataType(DT_INT64);
+  data_op_desc0->MutableOutputDesc(0)->SetShape(GeShape({-1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetOriginShape(GeShape({-1, -1, -1}));
+  data_op_desc0->MutableOutputDesc(0)->SetDataType(DT_INT64);
+
+  std::vector<ge::GeTensor> input_vec;
+  std::vector<int64_t> dims_vec0 = {0, 0, 3};
+  ge::Shape shape0({dims_vec0});
+  ge::TensorDesc td0{shape0, ge::FORMAT_ND, DT_INT64};
+  td0.SetOriginShape(shape0);
+  ge::Tensor tensor0{td0};
+  input_vec.emplace_back(ge::TensorAdapter::AsGeTensor(tensor0));
+
+  ASSERT_EQ(SymbolicShapeSymbolizer::Symbolize(cg, input_vec), ge::SUCCESS);
+  auto shape_env_attr = cg->GetAttrsGroup<ShapeEnvAttr>();
+  ASSERT_NE(shape_env_attr, nullptr);
+  const auto symbols = shape_env_attr->GetAllSym2Src();
+  ASSERT_EQ(symbols.size(), 3);
+  auto sym2 = symbols[0].first;
+  auto sym1 = symbols[1].first;
+  auto sym0 = symbols[2].first;
+  const auto guards = shape_env_attr->GetAllSymbolCheckInfos();
+  EXPECT_EQ(guards.size(), 3);
+  EXPECT_EQ(shape_env_attr->HasSymbolCheckInfo(sym::Eq(sym0, Symbol(0))), true);
+  EXPECT_EQ(shape_env_attr->HasSymbolCheckInfo(sym::Eq(sym1, Symbol(0))), true);
+  EXPECT_EQ(shape_env_attr->HasSymbolCheckInfo(sym::Ne(sym2, Symbol(0))), true);
+
+  // 化简能力
+  ge::ShapeEnvGuarder shape_env_guarder(shape_env_attr);
+  auto expr1 = sym::Ceiling(sym0 * Symbol(5)) + sym::Min(Symbol(2), sym0) * sym::Max(Symbol(2), sym0);
+  EXPECT_EQ(expr1.Simplify(), Symbol(0));
+  EXPECT_EQ(std::string(expr1.Simplify().Serialize().get()), "0");
+  auto expr2 = sym::Min(sym::Pow(sym0, Symbol(2)), sym::Max(Symbol(3), sym0) * sym0);
+  EXPECT_EQ(expr2.Simplify(), Symbol(0));
+  EXPECT_EQ(std::string(expr2.Simplify().Serialize().get()), "0");
+  auto expr3 = sym::Floor(sym::Neg(sym0) + Symbol(2)) - sym::Mod(Symbol(5), Symbol(3));
+  EXPECT_EQ(expr3.Simplify(), Symbol(0));
+  EXPECT_EQ(std::string(expr3.Simplify().Serialize().get()), "0");
+  auto expr4 = sym::Abs(sym0 + Symbol(2)) / Symbol(2) * sym0;
+  EXPECT_EQ(expr4.Simplify(), Symbol(0));
+  EXPECT_EQ(std::string(expr4.Simplify().Serialize().get()), "0");
 }
 
 TEST_F(SymbolicShapeInferenceUT, test_symbolize_value_not_support_float16) {
