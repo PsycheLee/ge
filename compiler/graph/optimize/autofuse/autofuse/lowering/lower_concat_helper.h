@@ -20,7 +20,6 @@ class LowerConcatHelper {
  public:
   explicit LowerConcatHelper(NodePtr fused_asc_backend_node);
   static graphStatus LiftingPoorPerfFusedAscBackendOps(const ComputeGraphPtr &graph);
-  graphStatus LiftingPoorPerfFusedAscBackendOp();
  private:
   enum class ConcatCase : int32_t {
     kFirstDim = 0,
@@ -28,13 +27,15 @@ class LowerConcatHelper {
     kOther = 2,
     kNoLifting = 3,
   };
+  graphStatus LiftingPoorPerfFusedAscBackendOp();
   bool FindConcatAscBackendNode();
   static AscNodePtr FindConcatNode(const AscGraph &asc_graph);
 
   graphStatus ParseConcatNode();
   graphStatus ParseConcatCase();
   graphStatus NeedLifting(bool &need_lifting);
-  graphStatus UnfoldFusedAscBackend();
+  graphStatus UnfoldFusedAscBackend() const;
+  bool CheckGraph() const;
 
   ComputeGraphPtr graph_;
   NodePtr fused_asc_backend_node_;

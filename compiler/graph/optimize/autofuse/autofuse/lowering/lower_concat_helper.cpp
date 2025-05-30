@@ -146,7 +146,7 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
       {{ConcatCase::kFirstDim, "first_dim"}, {ConcatCase::kAllAligned, "aligned"}, {ConcatCase::kOther, "other"}};
   static const std::map<ConcatCase, ge::float64_t> kCaseToRatio{
       {ConcatCase::kFirstDim, 0.0},
-      {ConcatCase::kAllAligned, 0.25},
+      {ConcatCase::kAllAligned, 0.3333},
       {ConcatCase::kOther, 0.3333},
   };
   GE_CHK_BOOL_RET_SPECIAL_STATUS(concat_asc_backend_node_->GetAllInDataAnchorsSize() > kMaxInputNum, GRAPH_SUCCESS,
@@ -173,19 +173,32 @@ graphStatus LowerConcatHelper::NeedLifting(bool &need_lifting) {
   return GRAPH_SUCCESS;
 }
 
-graphStatus LowerConcatHelper::UnfoldFusedAscBackend() {
-  auto output_node = graph_->FindFirstNodeMatchType(NETOUTPUT);
-  GE_WARN_ASSERT(output_node != nullptr);
-  auto in_num = output_node->GetAllInDataAnchorsSize();
-  auto out_num = fused_asc_backend_node_->GetAllOutDataAnchorsSize();
-  bool output_matches = (in_num == out_num);
-  GE_LOGW_IF((!output_matches), "[%s] IO not match: %u, %u", fused_asc_backend_node_->GetNamePtr(), in_num, out_num);
-  if (output_matches) {
+graphStatus LowerConcatHelper::UnfoldFusedAscBackend() const {
+  auto is_valid_graph = CheckGraph();
+  GE_LOGW_IF(!is_valid_graph, "[%s] skip unfold, graph is abnormal", fused_asc_backend_node_->GetNamePtr());
+  if (is_valid_graph) {
+    GELOGI("FusedAscBackend node name = [%s], AscBackend node name = [%s], concat node name = [%s]",
+           fused_asc_backend_node_->GetNamePtr(), concat_asc_backend_node_->GetNamePtr(), concat_node_->GetNamePtr());
     auto parent_graph = fused_asc_backend_node_->GetOwnerComputeGraph();
-    GE_ASSERT_SUCCESS(GraphUtils::UnfoldGraph(graph_, parent_graph, fused_asc_backend_node_, nullptr),
-                      "Failed to unfold graph");
-    (void) parent_graph->TopologicalSorting();
+    GE_ASSERT_GRAPH_SUCCESS(GraphUtils::UnfoldGraph(graph_, parent_graph, fused_asc_backend_node_, nullptr),
+                            "Failed to unfold graph");
+    GE_ASSERT_GRAPH_SUCCESS(parent_graph->TopologicalSorting());
   }
   return GRAPH_SUCCESS;
+}
+
+bool LowerConcatHelper::CheckGraph() const {
+  auto output_node = graph_->FindFirstNodeMatchType(NETOUTPUT);
+  GE_WARN_ASSERT(output_node != nullptr);
+  auto in_num = graph_->GetInputNodes().size();
+  auto parent_in_num = static_cast<size_t>(fused_asc_backend_node_->GetAllInDataAnchorsSize());
+  GE_WARN_ASSERT(in_num == parent_in_num, "[%s] input not match, in_num = %u, parent_node in_num = %u",
+                 fused_asc_backend_node_->GetNamePtr(), in_num, parent_in_num);
+
+  auto out_num = output_node->GetAllInDataAnchorsSize();
+  auto parent_out_num = fused_asc_backend_node_->GetAllOutDataAnchorsSize();
+  GE_WARN_ASSERT(out_num == parent_out_num, "[%s] output not match, out_num = %u, parent out_num = %u",
+                 fused_asc_backend_node_->GetNamePtr(), out_num, parent_out_num);
+  return true;
 }
 }  // namespace ge
