@@ -35,6 +35,46 @@ inline std::string GetNodeOutTensorName(const ge::AscNodePtr &node, const uint32
   return (node != nullptr) ? (node->GetName() + "_output_" + std::to_string(tensor_index)) : "nil_out";
 }
 
+void UpdateIsContinous(const TensorShapeInfo &tensor, std::vector<bool> &is_continuous) {
+  for (size_t i = (tensor.repeats.size() - 1UL); i >= 1UL; --i) {
+    // 判断哪些轴是非连续轴
+    if (tensor.strides[i] == 0) {
+      continue;
+    }
+    size_t cur = i - 1UL;
+    Expr cur_axis_stride = tensor.strides[i] * tensor.repeats[i];
+    while (cur >= 1UL && tensor.strides[cur] == 0) {
+      --cur;
+    }
+    if (tensor.strides[cur] != 0 && cur_axis_stride != tensor.strides[cur]) {
+      is_continuous[i] = false;
+    }
+  }
+}
+
+void UpdateTensorDim(const std::vector<bool> is_continuous, const std::vector<Expr> &org_dims, TensorShapeInfo &tensor) {
+  for (size_t i = 1UL; i <= (tensor.repeats.size() - 1UL); ++i) {
+    Expr product = tensor.dims.back();
+    if (is_continuous[i]) {
+      // 连续轴的dim使用合并原始轴后的两个dim乘积
+      product = org_dims[i] * product;
+      GELOGD("Got continuous axis[%zu], dim[%s] * [%s] = [%s]", i, ge::SymbolicUtils::ToString(org_dims[i]).c_str(),
+              ge::SymbolicUtils::ToString(tensor.dims.back()).c_str(),
+              ge::SymbolicUtils::ToString(product).c_str());
+      tensor.dims.pop_back();
+    } else {
+      // 非连续轴的dim使用stride
+      size_t cur = i - 1UL;
+      while (cur >= 1UL && tensor.strides[cur] == 0) {
+        --cur;
+      }
+      product = tensor.strides[cur];
+      GELOGD("Got non-continuous axis[%zu], dim[%s]", i, ge::SymbolicUtils::ToString(product).c_str());
+    }
+    tensor.dims.emplace_back(product);
+  }
+}
+
 /** 举例:
   repeats为{z0Tb_size, z0t_size, 2, 10,};
   strides为{(20 * z0t_size, 20, 10, 1,};
@@ -64,32 +104,9 @@ ge::Status MergeTensorContinuousDims(const std::string &tensor_name, TensorShape
   if (org_dims.empty()) {
     org_dims.emplace_back(ge::sym::kSymbolOne);
   } else {
-    for (size_t i = (vectorized_size - 1UL); i >= 1UL; --i) {
-      // 判断哪些轴是非连续轴
-      Expr cur_axis_stride = tensor.strides[i] * tensor.repeats[i];
-      if (cur_axis_stride != tensor.strides[i - 1UL]) {
-        is_continuous[i] = false;
-      }
-    }
-    // 合并轴
+    UpdateIsContinous(tensor, is_continuous);
     tensor.dims.emplace_back(org_dims[0]);
-    for (size_t i = 1UL; i <= (vectorized_size - 1UL); ++i) {
-      // 连续的两个轴合并
-      Expr product = tensor.dims.back();
-      if (is_continuous[i]) {
-        // 连续轴的dim使用合并原始轴后的两个dim乘积
-        product = org_dims[i] * product;
-        GELOGD("Got continuous axis[%zu], dim[%s] * [%s] = [%s]", i, ge::SymbolicUtils::ToString(org_dims[i]).c_str(),
-               ge::SymbolicUtils::ToString(tensor.dims.back()).c_str(),
-               ge::SymbolicUtils::ToString(product).c_str());
-        tensor.dims.pop_back();
-      } else {
-        // 非连续轴的dim使用stride
-        product = tensor.strides[i - 1UL];
-        GELOGD("Got non-continuous axis[%zu], dim[%s]", i, ge::SymbolicUtils::ToString(product).c_str());
-      }
-      tensor.dims.emplace_back(product);
-    }
+    UpdateTensorDim(is_continuous, org_dims, tensor);
   }
   GELOGD("Tensor[%s] shape info: merge dims:%s, org dims:%s, continuous:%s", tensor_name.c_str(),
          tensor.GetDimExpr().c_str(), GetVecString(org_dims).c_str(), ge::ToString(is_continuous).c_str());

@@ -1,0 +1,120 @@
+/**
+ * Copyright (C) Huawei Technologies Co., Ltd. 2024 All rights reserved.
+ *
+ * Licensed unde the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the license is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and limitations under the License.
+ */
+#include <iostream>
+#include "gtest/gtest.h"
+#include "test_brc_buf_graph.h"
+#include "parser/ascend_graph_parser.h"
+#include "expr_gen/arg_list_manager.h"
+#include "expr_gen/exe_time_pass.h"
+
+namespace att {
+class TestExeTimePass : public ::testing::Test {
+ public:
+  static void TearDownTestCase()
+  {
+    std::cout << "Test end." << std::endl;
+  }
+  static void SetUpTestCase()
+  {
+    std::cout << "Test begin." << std::endl;
+  }
+  void SetUp() override
+  {
+  }
+  void TearDown() override
+  {
+  }
+};
+
+void GetExeTime(const TuningSpacePtr &tuning_space, ExeTime &exe_cast0, ExeTime &exe_store) {
+  ExeTimePassManager exe_mgr(tuning_space);
+  Expr exe_time;
+  for (const auto &node : tuning_space->node_infos) {
+    exe_time = CreateExpr(1U);
+    for (auto &loop_axis : node.loop_axes) {
+        exe_time = ge::sym::Mul(exe_time, loop_axis->repeat);
+    }
+    if (node.name == "cast0") {
+        exe_cast0 = exe_mgr.UpdateNodeExeTime(node, exe_time);
+    } else if (node.name == "store") {
+        exe_store = exe_mgr.UpdateNodeExeTime(node, exe_time);
+    }
+  }
+}
+
+TEST_F(TestExeTimePass, case1)
+{
+  ge::AscGraph graph("graph");
+  att::BrcBufBeforeAutoFuse1(graph);
+  att::BrcBufAfterScheduler1(graph);
+  att::BrcBufAfterQueBufAlloc1(graph);
+  TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  auto ret = ascend_graph_parser.GraphParser(graph);
+  ExeTime exe_time_cast0;
+  ExeTime exe_time_store;
+  GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
+  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "z0z2Tb_size");
+  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+}
+
+TEST_F(TestExeTimePass, case2)
+{
+  ge::AscGraph graph("graph");
+  att::BrcBufBeforeAutoFuse2(graph);
+  att::BrcBufAfterScheduler1(graph);
+  att::BrcBufAfterQueBufAlloc1(graph);
+  TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  auto ret = ascend_graph_parser.GraphParser(graph);
+  ExeTime exe_time_cast0;
+  ExeTime exe_time_store;
+  GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
+  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "(IsEqual(Ceiling((Z1 / (z1t_size))), 1.0f) ? 1 : z0z2Tb_size)");
+  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+}
+
+TEST_F(TestExeTimePass, case3)
+{
+  ge::AscGraph graph("graph");
+  att::BrcBufBeforeAutoFuse3(graph);
+  att::BrcBufAfterScheduler3(graph);
+  att::BrcBufAfterQueBufAlloc3(graph);
+  TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  auto ret = ascend_graph_parser.GraphParser(graph);
+  ExeTime exe_time_cast0;
+  ExeTime exe_time_store;
+  GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
+  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "z0z2Tb_size");
+  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+}
+
+TEST_F(TestExeTimePass, case4)
+{
+  ge::AscGraph graph("graph");
+  att::BrcBufBeforeAutoFuse4(graph);
+  att::BrcBufAfterScheduler4(graph);
+  att::BrcBufAfterQueBufAlloc4(graph);
+  TuningSpacePtr tuning_space = std::make_shared<TuningSpace>();
+  att::AscendGraphParser ascend_graph_parser(tuning_space);
+  auto ret = ascend_graph_parser.GraphParser(graph);
+  ExeTime exe_time_cast0;
+  ExeTime exe_time_store;
+  GetExeTime(tuning_space, exe_time_cast0, exe_time_store);
+  EXPECT_EQ(exe_time_cast0.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+  EXPECT_EQ(exe_time_store.exe_time.GetStr(), "(Ceiling((Z1 / (z1t_size))) * z0z2Tb_size)");
+}
+}

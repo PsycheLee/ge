@@ -212,6 +212,7 @@ struct NodeInfo {
   std::vector<SubAxis *> loop_axes; // node loop size
   uint32_t depth = 1U; // node 输出tensor mem队列深度最大值
   ge::AscNodePtr node_ptr;
+  std::set<std::string> from_data; // 隶属的Data节点名称
 };
 
 struct Container {

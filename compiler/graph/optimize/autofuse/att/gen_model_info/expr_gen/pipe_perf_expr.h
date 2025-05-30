@@ -20,6 +20,7 @@
 #include "base/base_types.h"
 #include "parser/tuning_space.h"
 #include "set_operation.h"
+#include "exe_time_pass.h"
 #include "api_perf_register/ascendc_api_perf.h"
 
 namespace att {
@@ -29,7 +30,7 @@ class PipePerfExpr {
 public:
   explicit PipePerfExpr(const TuningSpacePtr &tuning_space) : tuning_space_(tuning_space) {}
   ~PipePerfExpr() = default;
-  ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs);
+  ge::Status GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, ExeTime, ExprCmp> &exe_times);
 
 private:
   // 把tensor信息转换为tensor shape
@@ -40,7 +41,7 @@ private:
   ge::Status GetNodePerf(const NodeInfo &node, std::map<PipeType, Expr> &node_perf);
   
   // 获取node loop times
-  ge::Status GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const;
+  ge::Status GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, ExeTime &cur_exe_time) const;
 
   ge::Status AddPerf(const Expr &node_exe_times, const std::map<PipeType, Expr> &node_perf, std::map<PipeType, Expr> &pipe_costs) const;
   

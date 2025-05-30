@@ -94,6 +94,8 @@ namespace att
     std::pair<std::string, std::string> L2SolverDtFuncGen();
     std::pair<std::string, std::string> GeneralSolverDtFuncGen();
 
+    void AddConcatInnerDims(const Expr &arg, std::vector<Expr> &concat_inner_dims);
+
     ArgsManager args_manager_;
     uint32_t case_id_;
     std::string tiling_data_type_;

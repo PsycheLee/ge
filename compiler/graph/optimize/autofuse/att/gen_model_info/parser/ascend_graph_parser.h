@@ -90,6 +90,9 @@ private:
   // 更新共存tensor信息，设置tensor对应的container
   void UpdateContainer(ContainerPtr &container, const int32_t new_id);
 
+  // 获取节点归属于哪些Data节点
+  ge::Status GetNodeFromData(const ge::AscNodePtr &ge_node, NodeInfo &node_info);
+
   // 转换node信息到tuning space
   ge::Status ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs, const ge::AscGraph &graph);
 

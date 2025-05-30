@@ -1585,24 +1585,36 @@
    return ge::SUCCESS;
  }
  
- ge::Status TilingCodeGenImpl::GenVariableNameNotes(const ArgsManager &args_manager) {
+ ge::Status TilingCodeGenImpl::GenVariableAnnotation(const ArgsManager &args_manager) {
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
+   std::string annotations;
    auto variable_names = args_manager.GetContainerNames();
+   auto variable_exe_time = args_manager.GetExeTimeReplaceVars();
    if (config_.do_variable_replace && !variable_names.empty()) {
-     tiling_func_.AddLine("/*");
-     tiling_func_.AddLine("  Tensor used for tiling case " + tiling_id + " is:");
+     annotations += " Tensor used for tiling case " + tiling_id + " is:\n";
      for (const auto &pair : variable_names) {
-       tiling_func_.AddLine("  " + Str(pair.first) + ":" + pair.second);
+       annotations += "  " + Str(pair.first) + ":" + pair.second + "\n";
      }
-     tiling_func_.AddLine("*/");
+   }
+   if (!variable_exe_time.empty()) {
+    annotations += " Exe time used for tiling case " + tiling_id + " is:\n";
+    for (const auto &pair : variable_exe_time) {
+      annotations += "  " + Str(pair.first) + ":" + Str(pair.second) + "\n";
+    }
+   }
+   if (!annotations.empty()) {
+    tiling_func_.AddLine("/*");
+    tiling_func_.AddLine(annotations);
+    tiling_func_.AddLine("*/");
    }
    return ge::SUCCESS;
  }
 
  ge::Status TilingCodeGenImpl::GenTilingCaseImpl(const ModelInfo &model_info) {
    ArgsManager args_manager(model_info);
+   GE_ASSERT_TRUE(args_manager.Process(false), "Args manager process failed.");
    std::string tiling_id = std::to_string(args_manager.GetTilingCaseId());
-   GE_ASSERT_SUCCESS(GenVariableNameNotes(args_manager));
+   GE_ASSERT_SUCCESS(GenVariableAnnotation(args_manager));
    tiling_func_.AddLine("class TilingCase" + tiling_id + "Impl : public TilingCaseImpl {");
    tiling_func_.AddLine(" public:");
    tiling_func_.AddLine("  TilingCase" + tiling_id + "Impl(uint32_t corenum) : TilingCaseImpl(corenum) {\n");
@@ -1759,8 +1771,8 @@
        continue;
      }
      tiling_func_.AddLine("  double Get" + iter->second + "(" + config_.tiling_data_type_name + "& tiling_data) {");
-     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap()));
-     tiling_func_.AddLine("    return " + Str(pair.second) + ";");
+     tiling_func_.AddLine(GenRelatedVars({pair.second}, args_manager.GetContainerMap(), args_manager.GetExeTimeRelatedVars()));
+     tiling_func_.AddLine("    return " + Str(pair.second.Replace(args_manager.GetExeTimeReplaceVars())) + ";");
      tiling_func_.AddLine("  }");
      tiling_func_.AddLine("");
    }
@@ -1812,12 +1824,12 @@
      if (iter != kPipetypeNameMap.end()) {
        funcs.emplace_back(pair.second);
        expression = CreateExpr(iter->second.c_str());
-       codes += "    double " + Str(expression) + " = " + Str(pair.second) + ";\n";
+       codes += "    double " + Str(expression) + " = " + Str(pair.second.Replace(args_manager.GetExeTimeReplaceVars())) + ";\n";
        expr = (!IsValid(expr)) ? expression : ge::sym::Max(expr, expression);
      }
    }
    funcs.emplace_back(head_cost);
-   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap()));
+   tiling_func_.AddLine(GenRelatedVars(funcs, args_manager.GetContainerMap(), args_manager.GetExeTimeRelatedVars()));
    tiling_func_.AddLine(codes);
    if (!IsValid(expr)) {
      tiling_func_.AddLine("    return 0;");

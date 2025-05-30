@@ -79,6 +79,18 @@ void GeneralSolverGen::SetMaxValue(const ExprExprMap &max_value) {
   }
 }
 
+void GeneralSolverGen::SetReplaceVars(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+  for (const auto &var : replace_vars) {
+    replace_vars_.emplace_back(var);
+  }
+}
+
+void GeneralSolverGen::SetExeTimeMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &exe_time_map) {
+  for (const auto &pair : exe_time_map) {
+    exe_time_map_[pair.first] = pair.second;
+  }
+}
+
 void GeneralSolverGen::SetMinValue(const ExprExprMap &min_value) {
   for (const auto &pair : min_value) {
     min_value_[pair.first] = pair.second;
@@ -200,15 +212,31 @@ void GeneralSolverGen::FixVar(uint64_t var_idx, uint32_t value) {
 
 std::string GeneralSolverGen::GetDoubleVars(const std::string &indent, const std::vector<Expr> &related_expr) {
   std::string codes;
+  std::set<std::string> rec;
   std::set<std::string> used_args;
+  for (const auto &expr : related_expr) {
+    for (const auto &arg : expr.FreeSymbols()) {
+      auto iter = exe_time_map_.find(arg);
+      if (iter != exe_time_map_.end()) {
+        for (const auto &item : iter->second) {
+          rec.insert(Str(item));
+        }
+      }
+    }
+  }
   for (size_t i = 0u; i < search_args_.size(); i++) {
+    std::string arg_name = Str(search_args_[i]);
     if (IsValid(search_args_[i])) {
       if (fixed_args_.find(i) != fixed_args_.end()) {
         continue;
       }
+      if (rec.find(arg_name) != rec.end()) {
+        used_args.insert(arg_name);
+        continue;
+      }
       for (const auto &expr : related_expr) {
         if (expr.ContainVar(search_args_[i])) {
-          used_args.insert(Str(search_args_[i]));
+          used_args.insert(arg_name);
           break;
         }
       }
@@ -450,9 +478,10 @@ bool GeneralSolverGen::GenSubFunc(const std::map<std::string, Expr> &funcs) {
     if (!IsValid(pair.second)) {
       continue;
     }
-    impl_codes_ += "    double " + pair.first + " = " + Str(pair.second) + ";\n";
+    Expr expr = pair.second.Replace(replace_vars_);
+    impl_codes_ += "    double " + pair.first + " = " + Str(expr) + ";\n";
     impl_codes_ += "    OP_LOGD(OP_NAME, \"[PROF]" + pair.first + " = %f\", " + pair.first + ");\n";
-    impl_codes_ += "    OP_LOGD(OP_NAME, \"[PROF]The expression of " + pair.first + " is " + Str(pair.second) + "\");\n";
+    impl_codes_ += "    OP_LOGD(OP_NAME, \"[PROF]The expression of " + pair.first + " is " + Str(expr) + "\");\n";
   }
   return true;
 }
@@ -553,7 +582,7 @@ bool GeneralSolverGen::GenGetSmoothObj() {
         continue;
       }
       related_expr.emplace_back(pair.second);
-      pipe_strs += "    double " + pair.first + " = " + GetSmoothString(Str(pair.second)) + ";\n";
+      pipe_strs += "    double " + pair.first + " = " + GetSmoothString(Str(pair.second.Replace(replace_vars_))) + ";\n";
     }
     related_expr.emplace_back(head_cost_);
     impl_codes_ += GetDoubleVars("    ", related_expr);

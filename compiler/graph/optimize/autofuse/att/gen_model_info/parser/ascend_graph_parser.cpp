@@ -698,6 +698,30 @@ void AscendGraphParser::UpdateContainer(ContainerPtr &container, const int32_t n
   }
 }
 
+ge::Status AscendGraphParser::GetNodeFromData(const ge::AscNodePtr &ge_node, NodeInfo &node_info) {
+  if (node_info.node_type == "Data") {
+    node_info.from_data.insert(node_info.name);
+    GELOGD("[%s] is Data node.", node_info.name.c_str());
+    return ge::SUCCESS;
+  }
+  for (const auto &input_node : ge_node->GetInNodes()) {
+    for (const auto &node : tuning_space_->node_infos) {
+      if (node.name != input_node->GetName()) {
+        continue;
+      }
+      for (const auto &node_name : node.from_data) {
+        node_info.from_data.insert(node_name);
+      }
+    }
+  }
+  std::string log;
+  for (const auto &node_name : node_info.from_data) {
+    log += node_name + ", ";
+  }
+  GELOGD("[%s] from Data node {%s}.", node_info.name.c_str(), log.c_str());
+  return ge::SUCCESS;
+}
+
 ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, const ScheduleAttr &attrs,
                                            const ge::AscGraph &graph) {
   static const std::map<ge::ComputeUnit, std::string> kUnitMap = {
@@ -741,6 +765,7 @@ ge::Status AscendGraphParser::ConvertNodeInfos(const ge::AscNodePtr &ge_node, co
       }
     }
   }
+  GE_ASSERT_SUCCESS(GetNodeFromData(ge_node, node_info));
   tuning_space_->node_infos.emplace_back(node_info);
   return ge::SUCCESS;
 }

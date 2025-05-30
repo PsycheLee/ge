@@ -22,7 +22,7 @@ const std::string GenCheckNull(const std::string var, const std::string indent, 
 const std::string GenNullThrow(const std::string var, const std::string indent);
 const std::string AddAnotationBlock(std::string strs, std::string indent = "");
 const std::string AddAnotationLine(std::string strs, std::string indent = "");
-const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr);
+const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr, const std::map<Expr, std::vector<Expr>, ExprCmp> &args);
 const std::string GenBufRelatedVars(const Expr &func, const ExprExprMap &container_expr);
 const std::map<HardwareDef, std::string> kHardwareNameMap = {
   {HardwareDef::GM, "hbm_size"},

@@ -91,7 +91,8 @@ TEST_F(TestPipePerfExpr, case0)
   EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(tuning_space), ge::SUCCESS);
   PipePerfExpr pipe_perf(tuning_space);
   std::map<PipeType, Expr> pipe_costs;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), ge::SUCCESS);
+  std::map<Expr, ExeTime, ExprCmp> exe_times;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times), ge::SUCCESS);
 }
 
 TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
@@ -106,9 +107,14 @@ TEST_F(TestPipePerfExpr, case_get_perf_for_loop)
   EXPECT_EQ(ArgListManager::GetInstance().LoadArgList(ts), ge::SUCCESS);
   PipePerfExpr pipe_perf(ts);
   std::map<PipeType, Expr> pipe_costs;
-  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs), ge::SUCCESS);
+  std::map<Expr, ExeTime, ExprCmp> exe_times;
+  EXPECT_EQ(pipe_perf.GetPerfExpr(pipe_costs, exe_times), ge::SUCCESS);
   ASSERT_EQ(pipe_costs.size(), 3);
-  const auto &pipe_vec_cost = pipe_costs[PipeType::AIV_VEC].ToString();
+  std::vector<std::pair<Expr, Expr>> replace_vars;
+  for (const auto &pair : exe_times) {
+    replace_vars.emplace_back(std::make_pair(pair.first, CreateExpr(pair.second.exe_time.GetStr().c_str())));
+  }
+  const auto &pipe_vec_cost = pipe_costs[PipeType::AIV_VEC].Replace(replace_vars).ToString();
   // 外抛for循环
   // dma==2时：((((0.659200012683868 * z0t_size) + 23.2224998474121) * Ceiling((S0 / (z0t_size)))) + 37.3699989318848)
   // dma==1时：

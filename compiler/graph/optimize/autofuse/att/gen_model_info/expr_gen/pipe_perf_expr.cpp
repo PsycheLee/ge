@@ -26,7 +26,23 @@ namespace {
 const Expr kVecheadcost = CreateExpr(37.37f);
 const Expr kMte2PipeHeadcost = CreateExpr(1305.67f);
 const Expr kMte3PipeHeadcost = CreateExpr(497.36f);
+void UpdateDim(const std::vector<Expr> &stride, std::vector<Expr> &dims) {
+  for (size_t i = stride.size() - 1UL; i >= 1UL; --i) {
+    if (stride[i] == 0) {
+      continue;
+    }
+    size_t cur = i - 1UL;
+    while (cur >= 1UL && stride[cur] == 0) {
+      --cur;
+    }
+    if (stride[cur] != 0) {
+      dims[i] = stride[cur];
+    }
+    break;
+  }
 }
+}
+
 ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_shape_info) {
   Expr axis_size;
   GE_ASSERT_TRUE(tensor->repeat.size() == tensor->stride.size());
@@ -37,12 +53,7 @@ ge::Status GetTensorShapeInfo(const TensorPtr &tensor, TensorShapeInfo &tensor_s
   if (tensor_shape_info.dims.empty()) {
     tensor_shape_info.dims.emplace_back(ge::sym::kSymbolOne);
   } else {
-    for (size_t i = vectorized_size - 1UL; i >= 1UL; --i) {
-      if (tensor->stride[i] != 0) {
-        tensor_shape_info.dims[i] = tensor->stride[i - 1UL];
-        break;
-      }
-    }
+    UpdateDim(tensor->stride, tensor_shape_info.dims);
   }
   tensor_shape_info.data_type = tensor->data_type;
   tensor_shape_info.loc = tensor->loc;
@@ -124,13 +135,16 @@ bool PipePerfExpr::CheckInputL2ApiNodes(const NodeInfo &node, const std::vector<
   return false;
 }
 
-ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, Expr &exe_time) const {
-  exe_time = CreateExpr(1U);
+ge::Status PipePerfExpr::GetNodeExeTime(const NodeInfo &node, const ExeTimePassManager &exe_time_mgr, ExeTime &cur_exe_time) const {
+  Expr exe_time = CreateExpr(1U);
   for (auto &loop_axis : node.loop_axes) {
     exe_time = ge::sym::Mul(exe_time, loop_axis->repeat);
   }
   GE_ASSERT_TRUE(IsValid(exe_time), "Get node exe times expr failed.");
-  ArgListManager::GetInstance().SetArgExpr(node.name, exe_time);
+  cur_exe_time = exe_time_mgr.UpdateNodeExeTime(node, exe_time);
+  std::string exe_time_name = node.name + "_exe_time";
+  cur_exe_time.variable = CreateExpr(exe_time_name.c_str());
+  ArgListManager::GetInstance().SetArgExpr(exe_time_name, cur_exe_time.variable);
   return ge::SUCCESS;
 }
 
@@ -162,9 +176,10 @@ ge::Status PipePerfExpr::AddPerf(const Expr &node_exe_times, const std::map<Pipe
   return ge::SUCCESS;
 }
 
-ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
+ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs, std::map<Expr, ExeTime, ExprCmp> &exe_times) {
   std::unordered_set<std::string> skip_node_types = {kNodeData, kNodeWorkspace, kNodeWorkspaceWithInput, kNodeOutput,
                                                      kNodeTbufData, kScalar};
+  ExeTimePassManager exe_time_mgr(tuning_space_);
   for (const auto &node : tuning_space_->node_infos) {
     // 跳过不算pipe性能的node
     if (skip_node_types.count(node.node_type) != 0U) {
@@ -176,14 +191,15 @@ ge::Status PipePerfExpr::GetPerfExpr(std::map<PipeType, Expr> &pipe_costs) {
     if (is_input_from_l2) {
       return ge::SUCCESS;
     } else {
-      Expr node_exe_times;
-      GE_ASSERT_SUCCESS(GetNodeExeTime(node, node_exe_times),
+      ExeTime node_exe_times;
+      GE_ASSERT_SUCCESS(GetNodeExeTime(node, exe_time_mgr, node_exe_times),
                          "Get node [%s] exec times failed.", node.name.c_str());
-      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.Str().get());
+      exe_times[node_exe_times.variable] = node_exe_times;
+      GELOGD("Get node [%s] exe times [%s]", node.name.c_str(), node_exe_times.exe_time.GetStr().c_str());
       std::map<PipeType, Expr> node_perf;
       GE_ASSERT_SUCCESS(GetNodePerf(node, node_perf),
                          "Get node [%s] perf failed.", node.name.c_str());
-      GE_ASSERT_SUCCESS(AddPerf(node_exe_times, node_perf, pipe_costs));
+      GE_ASSERT_SUCCESS(AddPerf(node_exe_times.variable, node_perf, pipe_costs));
     }
   }
   auto iter = pipe_costs.find(PipeType::AIV_MTE2);

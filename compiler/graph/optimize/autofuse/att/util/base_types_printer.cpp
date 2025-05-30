@@ -73,14 +73,20 @@ void AnalysisArg(const Expr &arg, const ExprExprMap &container_expr, std::set<st
   }
 }
 
-const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr) {
+const std::string GenRelatedVars(const std::vector<Expr> &funcs, const ExprExprMap &container_expr, const std::map<Expr, std::vector<Expr>, ExprCmp> &args) {
   std::string ret;
   std::set<std::string> arg_names;
   ExprExprMap params_map;
-  std::string core_num = BaseTypeUtils::DumpHardware(HardwareDef::CORENUM);
   for (const auto &func : funcs) {
     for (const auto &arg : func.FreeSymbols()) {
-      AnalysisArg(arg, container_expr, arg_names, params_map);
+      auto iter = args.find(arg);
+      if (iter != args.end()) {
+        for (const auto &item : iter->second) {
+          arg_names.insert(Str(item));
+        }
+      } else {
+        AnalysisArg(arg, container_expr, arg_names, params_map);
+      }
     }
   }
   for (const auto &arg_name : arg_names) {

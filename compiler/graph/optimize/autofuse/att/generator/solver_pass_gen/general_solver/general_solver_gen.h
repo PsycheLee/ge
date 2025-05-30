@@ -59,6 +59,8 @@ namespace att
     void SetInitValue(const ExprExprMap &init_value);
     void SetInputArgs(const std::vector<Expr> &input_args);
     void SetInnestDim(const std::vector<Expr> &innest_dim);
+    void SetReplaceVars(const std::vector<std::pair<Expr, Expr>> &replace_vars);
+    void SetExeTimeMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &exe_time_map);
 
     void FixVar(uint64_t var_idx, uint32_t value);
     void FixRange(uint64_t var_idx, uint16_t lower_bound, uint16_t upper_bound);
@@ -125,6 +127,8 @@ namespace att
     ExprExprMap min_value_;
 
     Expr head_cost_;
+    std::vector<std::pair<Expr, Expr>> replace_vars_;
+    std::map<Expr, std::vector<Expr>, ExprCmp> exe_time_map_;
 
     std::map<std::string, Expr> obj_;
     std::map<std::string, Expr> buffer_cost_;

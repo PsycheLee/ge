@@ -78,6 +78,17 @@ namespace att {
     void SetVarPriority(const ExprUintMap &priority) { priority_map_ = priority; }
     void SetContainerExpr(const ExprExprMap &container_expr) { container_expr_ = container_expr; }
     void SetContainerNames(const std::map<Expr, std::string, ExprCmp> &container_names) { container_names_ = container_names; }
+    void SetReplaceVars(const std::vector<std::pair<Expr, Expr>> &replace_vars) {
+      for (const auto &var : replace_vars) {
+        replace_vars_.emplace_back(var);
+      }
+    }
+
+    void SetExeTimeMap(const std::map<Expr, std::vector<Expr>, ExprCmp> &exe_time_map) {
+      for (const auto &pair : exe_time_map) {
+        exe_time_map_[pair.first] = pair.second;
+      }
+    }
     void Arrange();
     void SetObjFunc(const Expr &head_cost, const std::map<PipeType, Expr> pipe_2_obj_map) {
       head_cost_ = head_cost;
@@ -137,6 +148,8 @@ namespace att {
     ExprUintMap arg_align_map_;
     ExprUintMap arg_prompt_align_map_;
     ExprExprMap container_expr_;
+    std::vector<std::pair<Expr, Expr>> replace_vars_;
+    std::map<Expr, std::vector<Expr>, ExprCmp> exe_time_map_;
     std::map<Expr, std::string, ExprCmp> container_names_;
     std::map<HardwareDef, Expr> hardware_use_map_;
     std::map<Expr, std::vector<Expr>, ExprCmp> from_axes_map_;

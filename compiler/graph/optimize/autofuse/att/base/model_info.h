@@ -90,6 +90,25 @@ struct InputTensor {
   int32_t format;
 };
 
+struct IfCase {
+  Expr cond;
+  Expr choice_a;
+  Expr choice_b;
+  std::string GetStr() const {
+    if (!IsValid(cond) || !IsValid(choice_b)) {
+      return Str(choice_a);
+    } else {
+      return "(IsEqual(" + Str(cond) + ", 1.0f) ? " + Str(choice_a) + " : " + Str(choice_b) + ")";
+    }
+  }
+};
+
+struct ExeTime {
+  Expr variable;
+  IfCase exe_time;
+  std::vector<Expr> related_vars;
+};
+
 struct GraphInputInfo {
   std::map<uint32_t, Optional> optional_atts; // graph的可选属性信息 key:index
   std::map<uint32_t, InputTensor> input_atts; // graph的输入tensor信息 key:index
@@ -163,6 +182,7 @@ struct ModelInfo {
   ReuseScheduleGroupPtr reuse_schedule_group; // 标记reuse group信息
   ExprExprMap variable_expr_map; //用于记录tensor的表达式
   std::map<Expr, std::string, ExprCmp> variable_name_map; //用于记录tensor的名称
+  std::map<Expr, ExeTime, ExprCmp> exe_time_map; //用于记录exe_time的名称
   uint32_t output_size;
   bool enable_ub_mc_tradeoff{false}; // 使能多核ub权衡，存在非连续搬运的时候使能
 };
