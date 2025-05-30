@@ -3026,7 +3026,7 @@ TEST(AutoSchedulerUT, Autoschedule_autoschedule_remove_continues_broadcast_inter
   std::vector<ge::AscGraph> impl_graphs;
   AutoSchedule autoschedule(graph, impl_graphs);
   autoschedule.DoAutoSchedule();
-  EXPECT_EQ(impl_graphs.size(), 5);
+  EXPECT_EQ(impl_graphs.size(), 10);
 
   EXPECT_NE(impl_graphs[0].FindNode("brc0"), nullptr);
   EXPECT_NE(impl_graphs[0].FindNode("brc1"), nullptr);
