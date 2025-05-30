@@ -5029,3 +5029,71 @@ TEST_F(TestOptimizer, BufQueAllocator_RemovePad_MemUnique) {
   const auto &impl_graph2_add0 = std::dynamic_pointer_cast<ge::AscNode>(impl_graph2->FindNode("add0"));
   EXPECT_EQ(impl_graph2_add0->outputs[0].attr.buf.id, impl_graph2_brc1->outputs[0].attr.buf.id);
 }
+
+TEST_F(TestOptimizer, GatherLastAxisTest) {
+  ge::AscGraph graph("gather_last_axis");
+
+  auto s0 = graph.CreateSizeVar("s0");
+  auto s1 = graph.CreateSizeVar("s1");
+  auto s2 = graph.CreateSizeVar("s2");
+
+  auto z0 = graph.CreateAxis("z0", s0);
+  auto z1 = graph.CreateAxis("z1", s1);
+  auto z2 = graph.CreateAxis("z2", s2);
+
+  Data x1("x1");
+  graph.AddNode(x1);
+  x1.attr.sched.axis = {z0.id};
+  x1.y.dtype = ge::DT_FLOAT;
+  *x1.y.repeats = {s0};
+  *(x1.y.axis) = {z0.id};
+
+  Data x2("x2");
+  graph.AddNode(x2);
+  x2.attr.sched.axis = {z1.id, z2.id};
+  x2.y.dtype = ge::DT_INT64;
+  *x2.y.repeats = {s1, s2};
+  *(x2.y.axis) = {z1.id, z2.id};
+
+  Gather gather("gather");
+  graph.AddNode(gather);
+  gather.x1 = x1.y;
+  gather.x2 = x2.y;
+  gather.attr.sched.axis = {z1.id, z2.id};
+  gather.ir_attr.SetAxis(0);
+  gather.y.dtype = ge::DT_FLOAT;
+  *gather.y.axis = {z1.id, z2.id};
+  *gather.y.repeats = {s1, s2};
+  *gather.y.strides = {s2, One};
+  gather.attr.tmp_buffers = {{{ge::Symbol(81920), -1}, MemAttr()}};
+
+  ge::ascir_op::Abs abs("abs");
+  graph.AddNode(abs);
+  abs.x = gather.y;
+  abs.attr.sched.axis = {z1.id, z2.id};
+  abs.y.dtype = ge::DT_FLOAT;
+  *abs.y.repeats = {s1, s2};
+  *abs.y.strides = {s2, One};
+
+  Store store("store");
+  graph.AddNode(store);
+  store.x = abs.y;
+  store.attr.sched.axis = {z1.id, z2.id};
+  store.y.dtype = ge::DT_FLOAT;
+  *store.y.axis = {z1.id, z2.id};
+  *store.y.repeats = {s1, s2};
+  *store.y.strides = {s2, One};
+
+  Output y("y");
+  graph.AddNode(y);
+  y.x = store.y;
+  y.attr.sched.axis = {z1.id, z2.id};
+  y.y.dtype = ge::DT_FLOAT;
+  *y.y.axis = {z1.id, z2.id};
+
+  optimize::AscGraphInfoComplete::CompleteApiInfo(graph);
+  std::vector<optimize::ScheduleTask> schedule_tasks;
+  int res = optimize::ScheduleTaskGenerator::GenerateTasks(graph, schedule_tasks);
+  ASSERT_EQ(res, 0);
+  ASSERT_EQ(schedule_tasks.size(), 1);
+}

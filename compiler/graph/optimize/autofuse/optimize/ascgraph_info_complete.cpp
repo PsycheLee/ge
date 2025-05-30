@@ -71,7 +71,7 @@ void CompleteConcatApiInfo(ge::AscNodePtr &node) {
 void CompleteGatherApiInfo(ge::AscNodePtr &node) {
   node->attr.api.compute_type = ge::ComputeType::kComputeGather;
   node->attr.api.type = ge::ApiType::kAPITypeCompute;
-  node->attr.api.unit = ge::ComputeUnit::kUnitVector;
+  node->attr.api.unit = ge::ComputeUnit::kUnitMTE2;
 }
 
 enum class TraversalDirection : int32_t {
