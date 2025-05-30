@@ -22,6 +22,8 @@ class GenerateCMOInvalidTask : public GenerateCMOTaskBase {
                       const std::vector<CmoAttr> &cmo_attrs) override;
   Status ParseTensorInfo(const CmoAttr &cmo_attr, const TaskArgs &task_args, ge::DataType &data_type,
                          int64_t &complex_cmo_id, uint64_t &source_addr, uint32_t &length_inner) const;
+ private:
+  bool GetComplexCmoId(const CmoAttr &cmo_attr, int64_t &complex_cmo_id) const;
 };
 }  // namespace fe
 #endif  // AIR_COMPILER_GRAPHCOMPILER_ENGINES_NNENG_OPTIMIZER_OPS_KERNEL_BUILDER_TASK_BUILDER_CMO_TASK_GENERATE_CMO_INVALID_TASK_H_

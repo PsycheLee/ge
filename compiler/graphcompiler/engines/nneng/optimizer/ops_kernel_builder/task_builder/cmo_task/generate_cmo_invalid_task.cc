@@ -36,8 +36,14 @@ Status GenerateCMOInvalidTask::GenerateTask(std::vector<domi::TaskDef> &task_def
     }
     rtCMOType cmoType = rtCMOType::rtCMOInvalid;
     cmo_task_def->set_cmo_type(static_cast<uint32_t>(cmoType));
+    int64_t complex_cmo_id_reuse = 0;
     // gen cmo id
-    uint32_t cmo_id = static_cast<uint32_t>(CMOIdGenStrategy::Instance().GenerateCMOId(node_));
+    uint32_t cmo_id = 0;
+    if (GetComplexCmoId(cmo_attr, complex_cmo_id_reuse)) {
+      cmo_id = static_cast<uint32_t>(complex_cmo_id_reuse & 0x00000000ffffffff);
+    } else {
+      cmo_id = static_cast<uint32_t>(CMOIdGenStrategy::Instance().GenerateCMOId(node_));
+    }
     if (cmo_id == 0) {
       FE_LOGW("Generate cmo id for mode[%s] failed, not launch cmo task.", node_.GetName().c_str());
       return FAILED;
@@ -131,5 +137,53 @@ Status GenerateCMOInvalidTask::ParseTensorInfo(const CmoAttr &cmo_attr, const Ta
     source_addr = ge::PtrToValue(task_args.workspace_addrs.at(cmo_attr.object_index));
   }
   return SUCCESS;
+}
+
+bool GenerateCMOInvalidTask::GetComplexCmoId(const CmoAttr &cmo_attr, int64_t &complex_cmo_id) const {
+  ge::NodePtr node = cmo_attr.node;
+  if (cmo_attr.object == CmoTypeObject::INPUT || cmo_attr.object == CmoTypeObject::WEIGHT) {
+    auto input_size = node->GetOpDesc()->GetAllInputsSize();
+    if (cmo_attr.object_index >= static_cast<int32_t>(input_size)) {
+      FE_LOGW("Node[%s] input object_index[%d] is out of range[%zu]",
+              cmo_attr.node->GetName().c_str(), cmo_attr.object_index, input_size);
+      return false;
+    }
+    ge::GeTensorDescPtr tensor_desc_ptr = node->GetOpDesc()->MutableInputDesc(cmo_attr.object_index);
+    FE_CHECK_NOTNULL(tensor_desc_ptr);
+    if (!ge::AttrUtils::HasAttr(tensor_desc_ptr, "_complex_cmo_id")) {
+      return false;
+    }
+    (void)ge::AttrUtils::GetInt(tensor_desc_ptr, "_complex_cmo_id", complex_cmo_id);
+    FE_LOGD("Get invalid task complex cmo id[%ld] from node[%s] success.", complex_cmo_id, node->GetName().c_str());
+  } else if (cmo_attr.object == CmoTypeObject::OUTPUT) {
+    auto output_size = node->GetOpDesc()->GetAllOutputsDescSize();
+    if (cmo_attr.object_index >= static_cast<int32_t>(output_size)) {
+      FE_LOGW("Node[%s] output object_index[%d] is out of range[%d]",
+              cmo_attr.node->GetName().c_str(), cmo_attr.object_index, output_size);
+      return false;
+    }
+    ge::GeTensorDescPtr tensor_desc_ptr = node->GetOpDesc()->MutableOutputDesc(cmo_attr.object_index);
+    if (!ge::AttrUtils::HasAttr(tensor_desc_ptr, "_complex_cmo_id")) {
+      return false;
+    }
+    (void)ge::AttrUtils::GetInt(tensor_desc_ptr, "_complex_cmo_id", complex_cmo_id);
+    FE_LOGD("Get invalid task complex cmo id[%ld] from node[%s] success.", complex_cmo_id, node->GetName().c_str());
+  } else {
+    auto workspace_bytes = node->GetOpDesc()->GetWorkspaceBytes();
+    if (cmo_attr.object_index >= static_cast<int32_t>(workspace_bytes.size())) {
+      FE_LOGW("Node[%s] workspace object_index[%d] is out of range[%zu]",
+              cmo_attr.node->GetName().c_str(), cmo_attr.object_index, workspace_bytes.size());
+      return false;
+    }
+    if (!ge::AttrUtils::HasAttr(
+        node->GetOpDesc(), "_worksapce_" + std::to_string(cmo_attr.object_index) + "_complex_cmo_id")) {
+      return false;
+    }
+    (void)ge::AttrUtils::GetInt(node->GetOpDesc(),
+                                "_worksapce_" + std::to_string(cmo_attr.object_index) + "_complex_cmo_id",
+                                complex_cmo_id);
+    FE_LOGD("Get invalid task complex cmo id[%ld] from node[%s] success.", complex_cmo_id, node->GetName().c_str());
+  }
+  return true;
 }
 }
